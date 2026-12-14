@@ -1,0 +1,66 @@
+{
+  filename: "guide"
+  id: "5100000000000002"
+  group: ""
+  order_index: 1
+  icon: { id: "minecraft:chest" }
+  default_quest_shape: "circle"
+  quests: [
+    {
+      id: "5200000000000101"
+      x: -3.0d
+      y: 0.0d
+      icon: { id: "minecraft:torch" }
+      shape: "hexagon"
+      size: 1.25d
+      tasks: [{
+        id: "5300000000000101"
+        type: "item"
+        item: { count: 1, id: "minecraft:torch" }
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000000102"
+      x: -1.0d
+      y: 0.0d
+      icon: { id: "minecraft:chest" }
+      dependencies: ["5200000000000101"]
+      tasks: [{
+        id: "5300000000000102"
+        type: "item"
+        item: { count: 1, id: "minecraft:chest" }
+        consume_items: false
+      }]
+      rewards: [{ id: "5400000000000101", type: "xp", xp: 10 }]
+    }
+    {
+      id: "5200000000000103"
+      x: 1.0d
+      y: 0.0d
+      icon: { id: "minecraft:barrel" }
+      dependencies: ["5200000000000102"]
+      tasks: [{
+        id: "5300000000000103"
+        type: "item"
+        item: { count: 1, id: "minecraft:barrel" }
+        consume_items: false
+      }]
+      rewards: [{ id: "5400000000000102", type: "xp", xp: 10 }]
+    }
+    {
+      id: "5200000000000104"
+      x: 3.0d
+      y: 0.0d
+      icon: { id: "sencly:terminal" }
+      dependencies: ["5200000000000103"]
+      shape: "hexagon"
+      size: 1.25d
+      tasks: [{
+        id: "5300000000000104"
+        type: "checkmark"
+      }]
+      rewards: [{ id: "5400000000000103", type: "xp", xp: 20 }]
+    }
+  ]
+}

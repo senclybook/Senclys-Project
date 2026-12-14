@@ -17,6 +17,10 @@ LIB = GAME / "libraries"
 JDK = CACHE / "JAVA21"
 if not (JDK / "bin/javac.exe").exists():
     JDK = Path(os.environ.get("JAVA_HOME", ""))
+if not (JDK / "bin/javac.exe").exists():
+    JDK = Path(os.environ.get("APPDATA", "")) / ".minecraft/runtime/java-runtime-delta"
+if not (JDK / "bin/javac.exe").exists():
+    raise RuntimeError("缺少 JDK 21：设置 JAVA_HOME，或放到 .build/JAVA21，或保留 Mojang 的 java-runtime-delta")
 LOCK = json.loads((ROOT / "mods.lock.json").read_text(encoding="utf8"))
 DEPS = [entry["file"] for entry in LOCK.values()]
 PACK = ROOT / "pack"
@@ -73,7 +77,7 @@ def compile_mod(p, dest, test=False):
     if test:
         sources += list((ROOT/"src/test/java").rglob("*.java"))
         classpath += [dest.parent/LOCK[k]["file"] for k in ("ftbquests","ftblibrary","ftbteams","architectury","jei")]
-    with tempfile.TemporaryDirectory(dir=CACHE) as tmp:
+    with tempfile.TemporaryDirectory(dir=CACHE, ignore_cleanup_errors=True) as tmp:
         output = Path(tmp)
         shutil.copytree(ROOT/"src/main/resources",output,dirs_exist_ok=True)
         subprocess.run([JDK/"bin/javac.exe", "-proc:none", "-encoding","UTF-8","--release","21",

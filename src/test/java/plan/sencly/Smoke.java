@@ -228,13 +228,13 @@ public final class Smoke {
                     check(wheel && pinShown && SurveyHud.pinned==null,"scroll selects target, persists on release, removed node clears pin");
                     check(liveMotion,"client received moving half-slot snapshots");
                     var file=ClientQuestFile.INSTANCE;
-                    check(file!=null && file.getAllChapters().size()==6 && file.getAllTasks().size()==55,"client quest sync");
+                    check(file!=null && file.getAllChapters().size()==7 && file.getAllTasks().size()==63,"client quest sync");
                     var ch=file.getAllChapters().getFirst();
                     System.out.println("[SMOKE] chapter "+ch.getTitle().getString());
                     check(ch.getTitle().getString().contains("第一条采矿线"),"Chinese quest title");
-                    check(file.getAllChapters().stream().flatMap(c->c.getQuests().stream()).allMatch(q->!q.getDescription().isEmpty()),"55 quest descriptions");
+                    check(file.getAllChapters().stream().flatMap(c->c.getQuests().stream()).allMatch(q->!q.getDescription().isEmpty()),"63 quest descriptions");
                     check(file.getAllChapters().stream().anyMatch(c->c.getTitle().getString().contains("动力车间")),"industrial chapter localized");
-                    check(file.getAllChapters().stream().filter(c->c.getTitle().getString().contains("纪元")).count()==3,"three localized eras");
+                    check(file.getAllChapters().stream().filter(c->c.getTitle().getString().contains("纪元")).count()==4,"four localized eras");
                     for(var e2:java.util.Map.of("i","sencly.production","j","ftbquests.quests","m","ftbchunks.map","n","ftbchunks.add_waypoint",
                             "y","findme.search","f7","moreoverlays.lightoverlay.desc","f9","moreoverlays.chunkbounds.desc").entrySet()) {
                         var matches=java.util.Arrays.stream(mc.options.keyMappings)
@@ -579,9 +579,9 @@ public final class Smoke {
         tick++;
         if(tick==20) {
             var file=ServerQuestFile.INSTANCE;
-            check(file!=null && file.getAllTasks().size()==55 && file.getAllChapters().size()==6,"server quest graph");
+            check(file!=null && file.getAllTasks().size()==63 && file.getAllChapters().size()==7,"server quest graph");
             check(file.getQuest(0x5200000000000012L)!=null,"industrial branch endpoint");
-            for(long[] pair:new long[][]{{0x101,1},{0x201,0x12},{0x301,0x204},{0x401,0x304},{0x404,0x403}})
+            for(long[] pair:new long[][]{{0x101,1},{0x201,0x12},{0x301,0x204},{0x401,0x304},{0x404,0x403},{0x601,0x404},{0x605,0x604},{0x205,0x201},{0x305,0x302},{0x405,0x402}})
                 check(file.getQuest(0x5200000000000000L+pair[0]).hasDependency(file.getQuest(0x5200000000000000L+pair[1])),
                     "quest dependency "+Long.toHexString(pair[0])+" <- "+Long.toHexString(pair[1]));
             BeltMotion motion=new BeltMotion();

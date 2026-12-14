@@ -24,7 +24,7 @@ def archive(name, entries):
 def bundle():
     DIST.mkdir(exist_ok=True)
     files = [ROOT / n for n in ("README.md", "mods.lock.json", ".gitignore",
-                                  "tools/build.py", "tools/Art.java", "tools/models.py", "tools/smoke.py", "tools/bundle.py",
+                                  "tools/QuestAudit.java", "tools/build.py", "tools/Art.java", "tools/models.py", "tools/smoke.py", "tools/bundle.py",
                                   "docs/scan.png", "docs/dock.png", "docs/technology.png", "docs/factory.png", "docs/arrival-a.png", "docs/arrival-b.png",
                                   "docs/freighter.png", "docs/wreck.png", "docs/belt.png", "docs/line.png", "docs/foundry.png",
                                   "docs/quests.png", "docs/settings.png", f"docs/{RELEASE}-test.txt")]

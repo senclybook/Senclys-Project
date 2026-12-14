@@ -22,9 +22,9 @@ ServerEvents.recipes(event => {
   make('copper_wire', 4, ['S'], {S:'create:copper_sheet'})
   make('coil', 1, [' W ', 'WSW', ' W '], {W:'sencly:copper_wire', S:'create:shaft'})
   make('machine_frame', 2, ['IAI', 'A A', 'IAI'], {I:'create:iron_sheet', A:'create:andesite_alloy'})
+  make('motor', 1, [' I ', 'CSC', ' I '], {I:'create:iron_sheet', C:'sencly:coil', S:'create:shaft'})
   make('circuit', 2, ['WRW', 'PGP'], {W:'sencly:copper_wire', R:'minecraft:redstone',
     P:'create:copper_sheet', G:'minecraft:glass'})
-  make('motor', 1, [' I ', 'CSC', ' I '], {I:'create:iron_sheet', C:'sencly:coil', S:'create:shaft'})
 
   // 第二阶段：破碎和装配可以独立开工。旧设备可以继续作为升级材料。
   make('crusher', 1, ['G G', 'IFI', ' M '], {G:'create:cogwheel', I:'create:iron_sheet',
@@ -48,12 +48,29 @@ ServerEvents.recipes(event => {
   event.shaped(Item.of('sencly:splitter',4), [' B ','BCB',' B '],
     {B:'sencly:belt',C:'sencly:circuit'}).id('sencly:splitter_batch')
 
+  // 仿 GTNH 的电路工序：基板靠搅拌器混合，覆铜靠压块机，蚀刻靠鼓风机水洗。
+  event.custom({
+    type:'create:mixing', ingredients:[{item:'minecraft:paper'}, {item:'minecraft:paper'},
+      {item:'minecraft:clay_ball'}],
+    results:[{id:'sencly:circuit_board',count:2}]
+  }).id('sencly:mix_board')
+  event.custom({
+    type:'create:compacting', ingredients:[{item:'sencly:circuit_board'}, {item:'sencly:copper_wire'}],
+    results:[{id:'sencly:coated_board',count:1}]
+  }).id('sencly:coat_board')
+  event.custom({
+    type:'create:splashing', ingredients:[{item:'sencly:coated_board'}],
+    results:[{id:'sencly:circuit',count:2}]
+  }).id('sencly:etch_circuit')
+
   // 第三阶段：DSP 式零部件树。微晶元件 → 处理器；电动机 → 电磁涡轮 → 粒子容器 → 空间翘曲器。
   // 尺寸保持 3×3 或 3×2，便于自动装配台按槽位取料。
-  make('micro_crystal', 2, [' G ','GRG',' W '],
-    {G:'minecraft:glass', R:'minecraft:redstone', W:'sencly:copper_wire'})
-  make('processor', 1, ['CMC',' W '],
-    {C:'sencly:circuit', M:'sencly:micro_crystal', W:'sencly:copper_wire'})
+  make('vacuum_tube', 2, [' G ','GWG',' G '],
+    {G:'minecraft:glass', W:'sencly:copper_wire'})
+  make('micro_crystal', 2, [' V ','GRG',' W '],
+    {V:'sencly:vacuum_tube', G:'minecraft:glass', R:'minecraft:redstone', W:'sencly:copper_wire'})
+  make('processor', 1, ['CMC',' V '],
+    {C:'sencly:circuit', M:'sencly:micro_crystal', V:'sencly:vacuum_tube'})
   make('turbine', 1, [' I ','CMC',' I '],
     {I:'create:iron_sheet', C:'sencly:coil', M:'sencly:motor'})
   make('particle_container', 1, [' T ','TFC',' C '],

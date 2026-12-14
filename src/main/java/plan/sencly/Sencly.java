@@ -43,13 +43,16 @@ public final class Sencly {
     static final DeferredItem<Item> WIRE=part("copper_wire","铜板手工分线 4 根 · 动力锯切出 6 根");
     static final DeferredItem<Item> COIL=part("coil","线圈可绕制，也可用动力搅拌器批量制作");
     static final DeferredItem<Item> FRAME=part("machine_frame","破碎机、装配台和二级矿机的通用机架");
-    static final DeferredItem<Item> CIRCUIT=part("circuit","用于自动装配、二级采矿和批量制造分流器");
+    static final DeferredItem<Item> CIRCUIT=part("circuit","覆铜板水洗蚀刻 · 装配台、二级矿机与分流器共用");
     static final DeferredItem<Item> MOTOR=part("motor","双线圈驱动 · 破碎、装配与采矿共用");
     static final DeferredItem<Item> MICRO=part("micro_crystal","玻璃、红石与铜线合成的感光元件");
     static final DeferredItem<Item> PROCESSOR=part("processor","控制核心 · 电路板与微晶元件制成，空间翘曲器的关键");
     static final DeferredItem<Item> TURBINE=part("turbine","电磁涡轮 · 线圈与电动机驱动，粒子容器的动力核心");
     static final DeferredItem<Item> CONTAINER=part("particle_container","粒子容器 · 组装空间翘曲器的外壳");
     static final DeferredItem<Item> WARPER=part("space_warper","空间翘曲器 · 星港启航的导航核心");
+    static final DeferredItem<Item> VACUUM=part("vacuum_tube","玻璃与铜线封成的真空管 · 电子零件的起点");
+    static final DeferredItem<Item> BOARD=part("circuit_board","纸浆与黏土压合的绝缘基板");
+    static final DeferredItem<Item> COATED=part("coated_board","基板压上铜箔，水洗蚀刻后才成为电路板");
 
     static DeferredItem<Item> part(String id,String tip) {
         return ITEMS.registerItem(id,p->new TipItem(p,tip));

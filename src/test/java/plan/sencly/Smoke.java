@@ -441,7 +441,7 @@ public final class Smoke {
     }
     static void industrial(ServerLevel l,ServerPlayer player) {
         check(net.neoforged.fml.ModList.get().isLoaded("kubejs") && net.neoforged.fml.ModList.get().isLoaded("rhino"),"KubeJS and Rhino active");
-        for(var name:new String[]{"saw_wire","mix_coils"}) check(l.getRecipeManager().byKey(ResourceLocation.fromNamespaceAndPath("sencly",name)).isPresent(),"Create processing "+name);
+        for(var name:new String[]{"saw_wire","mix_coils","mix_board","coat_board","etch_circuit"}) check(l.getRecipeManager().byKey(ResourceLocation.fromNamespaceAndPath("sencly",name)).isPresent(),"Create processing "+name);
         plant=line.south(28);
         for(var floor:BlockPos.betweenClosed(plant.offset(-6,-1,-5),plant.offset(12,-1,10)))
             l.setBlockAndUpdate(floor,Blocks.SMOOTH_STONE.defaultBlockState());
@@ -598,7 +598,7 @@ public final class Smoke {
                 "commissioning joins three industrial branches");
             check(p.getInventory().contains(new ItemStack(Sencly.TERMINAL.get())), "starter terminal");
             check(p.getInventory().contains(Sencly.guide()), "first login handbook");
-            for(String key:new String[]{"terminal","star_alloy","star_belts","star_mechanisms","miner","belt","miner_batch","belt_batch","smelter","splitter","visor","visor_mk2","wrench","extractor","extractor_mk2","power_cell","charging_dock","micro_crystal","processor","turbine","particle_container","space_warper"})
+            for(String key:new String[]{"terminal","star_alloy","star_belts","star_mechanisms","miner","belt","miner_batch","belt_batch","smelter","splitter","visor","visor_mk2","wrench","extractor","extractor_mk2","power_cell","charging_dock","micro_crystal","processor","turbine","particle_container","space_warper","vacuum_tube"})
                 check(l.getRecipeManager().byKey(ResourceLocation.fromNamespaceAndPath("sencly",key)).isPresent(),key);
             var natural=Industry.scan(l,p.blockPosition());
             System.out.println("[SMOKE] natural veins "+natural);

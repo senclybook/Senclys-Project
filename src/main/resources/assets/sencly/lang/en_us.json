@@ -31,5 +31,8 @@
   "item.sencly.processor": "Processor",
   "item.sencly.turbine": "Electromagnetic Turbine",
   "item.sencly.particle_container": "Particle Container",
-  "item.sencly.space_warper": "Space Warper"
+  "item.sencly.space_warper": "Space Warper",
+  "item.sencly.vacuum_tube": "Vacuum Tube",
+  "item.sencly.circuit_board": "Circuit Board",
+  "item.sencly.coated_board": "Copper-Clad Board"
 }

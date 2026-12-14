@@ -33,5 +33,8 @@
   "item.sencly.processor": "处理器",
   "item.sencly.turbine": "电磁涡轮",
   "item.sencly.particle_container": "粒子容器",
-  "item.sencly.space_warper": "空间翘曲器"
+  "item.sencly.space_warper": "空间翘曲器",
+  "item.sencly.vacuum_tube": "真空管",
+  "item.sencly.circuit_board": "电路基板",
+  "item.sencly.coated_board": "覆铜板"
 }

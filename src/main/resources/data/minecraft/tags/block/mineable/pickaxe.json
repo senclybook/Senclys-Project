@@ -11,6 +11,7 @@
     "sencly:redstone_deposit",
     "sencly:crusher",
     "sencly:assembler",
-    "sencly:miner_mk2"
+    "sencly:miner_mk2",
+    "sencly:charging_dock"
   ]
 }

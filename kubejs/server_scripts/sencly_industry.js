@@ -14,6 +14,10 @@ ServerEvents.recipes(event => {
   make('extractor_mk2', 1, [' D ','CEC',' M '], {D:'minecraft:diamond', C:'sencly:coil',
     E:'sencly:extractor', M:'sencly:motor'})
 
+  make('power_cell', 1, [' C ','RGR',' C '], {C:'create:copper_sheet', R:'minecraft:redstone', G:'minecraft:glass'})
+  make('charging_dock', 1, [' W ','CFC','IRI'], {W:'sencly:coil', C:'create:copper_sheet',
+    F:'minecraft:furnace', I:'minecraft:iron_ingot', R:'minecraft:redstone'})
+
   // 第一阶段：每块铜板可分成四根线，动力锯节材。
   make('copper_wire', 4, ['S'], {S:'create:copper_sheet'})
   make('coil', 1, [' W ', 'WSW', ' W '], {W:'sencly:copper_wire', S:'create:shaft'})

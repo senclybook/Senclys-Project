@@ -101,6 +101,11 @@ public class Art {
         vein(block,"coal_deposit",0x0f111c,0x1b2130,0x2a3047,0x434f6b,0x98a5c1);
         vein(block,"redstone_deposit",0x500c30,0x9c1545,0xe91d43,0xff4545,0xffb580);
         industrial(block);
+        write(item+"power_cell.png",1,
+            "......####......",".....#aaha#.....","....##gggg##....","...#wwwwwwwg#...",
+            "...#g######g#...","...#g#tttt#g#...","...#g#cccc#g#...","...#g######g#...",
+            "...#g#tttt#g#...","...#g#cccc#g#...","...#g######g#...","...#g#tttt#g#...",
+            "...#g#cccc#g#...","...#g######g#...","...#wwwaawwg#...","....########....");
         write(item+"wrench.png",1,
             "..........##..#.",".........#ww##w#","........#wc##ww#","........#wc#wwg#",
             "........#wwwwg#.",".......#dgcgg#..","......#dgd###...",".....#dgd#......",

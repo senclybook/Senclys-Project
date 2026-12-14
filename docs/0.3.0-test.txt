@@ -2,19 +2,19 @@ no wreck during first-bay
 no wreck during first-freighter
 no wreck during first-burst
 no wreck during first-ground
-all opening shots, duration 8737 ms
+all opening shots, duration 8767 ms
 natural end restores HUD without pending cue
 arrival ends at player eye height
-local terrain and current save wreck BlockPos{x=253, y=63, z=178}
+local terrain and current save wreck BlockPos{x=215, y=63, z=182}
 re-open first save before recovery, no replay and same wreck
 no wreck during bay
 no wreck during freighter
 no wreck during burst
 no wreck during ground
-all opening shots, duration 8761 ms
+all opening shots, duration 8730 ms
 natural end restores HUD without pending cue
 arrival ends at player eye height
-local terrain and current save wreck BlockPos{x=10, y=63, z=44}
+local terrain and current save wreck BlockPos{x=5, y=63, z=43}
 different procedural sites in two new saves
 click skips without swallowing input
 W skips without a menu
@@ -55,6 +55,8 @@ visor_mk2
 wrench
 extractor
 extractor_mk2
+power_cell
+charging_dock
 new normal terrain and deposit scan
 rotate machine
 fresh 10000 unit deposit
@@ -155,6 +157,8 @@ FE simulated and actual charge
 empty extractor cannot draw power
 redstone field recharge
 Mk.II charge survives item copy
+power cell starts empty, caps at 8000 FE and simulated drain is safe
+offhand transfer only fills deficit and preserves redstone
 salvage advancement completes first quest
 full inventory blocks output
 vanilla book unlock crusher
@@ -176,6 +180,13 @@ feed furnace
 extractor and splitter in 100 ticks 10+10
 one coal produces eight ingots then waits, stores 4+4 charge 0 raw 3
 belt refuel and resume
+dock consumes no idle fuel
+dock FE input and simulation
+dock rejects overfill, unrelated inputs and duplicate item
+dock redstone pause
+partial charge persists in save
+empty cell -> belt -> dock -> belt -> full cell, two charcoal used
+full dock holds item at blocked output
 reject short route
 link outpost
 deny empty start
@@ -190,19 +201,20 @@ local copper fallback after loss
 live intruders
 destroyed outpost cleans wave and preserves base
 held swap key highlights live redstone deposit, release clears scan
+scroll selects target, persists on release, removed node clears pin
 client received moving half-slot snapshots
 client quest sync
 Chinese quest title
-52 quest descriptions
+55 quest descriptions
 industrial chapter localized
 three localized eras
-unique key f9
 unique key f7
 unique key n
 unique key m
 unique key y
 unique key j
 unique key i
+unique key f9
 pinyin finds miner in JEI
 J opens FTB quest screen
 I opens production settings

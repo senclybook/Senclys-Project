@@ -30,6 +30,7 @@ import net.neoforged.neoforge.registries.DeferredItem;
 import org.joml.Vector3f;
 
 final class FieldKit {
+    static final DeferredItem<Cell> CELL=Sencly.ITEMS.registerItem("power_cell",Cell::new);
     static final DeferredItem<Wrench> WRENCH=Sencly.ITEMS.registerItem("wrench",Wrench::new);
     static final DeferredItem<Visor> VISOR=Sencly.ITEMS.registerItem("visor",p->new Visor(p,64));
     static final DeferredItem<Visor> VISOR2=Sencly.ITEMS.registerItem("visor_mk2",p->new Visor(p,96));
@@ -40,7 +41,9 @@ final class FieldKit {
         bus.addListener(FieldKit::capabilities);
     }
     private static void capabilities(RegisterCapabilitiesEvent event) {
-        event.registerItem(Capabilities.EnergyStorage.ITEM,(stack,ctx)->new Battery(stack),LASER.get(),LASER2.get());
+        event.registerItem(Capabilities.EnergyStorage.ITEM,(stack,ctx)->new Battery(stack),LASER.get(),LASER2.get(),CELL.get());
+        event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK,Industry.MACHINE.get(),
+            (machine,side)->machine instanceof Dock dock?dock:null);
     }
     static void issue(ServerPlayer p) {
         var visor=new ItemStack(VISOR.get());
@@ -91,15 +94,33 @@ final class FieldKit {
         }
     }
 
+    static final class Cell extends Item {
+        static final int CAPACITY=8000;
+        Cell(Properties p) { super(p.stacksTo(1)); }
+        @Override public boolean isBarVisible(ItemStack s) { return true; }
+        @Override public int getBarWidth(ItemStack s) { return Math.round(13f*new Battery(s).getEnergyStored()/CAPACITY); }
+        @Override public int getBarColor(ItemStack s) { return 0x24f6dd; }
+        @Override public void appendHoverText(ItemStack s,TooltipContext ctx,List<Component> out,TooltipFlag f) {
+            out.add(Component.literal(new Battery(s).getEnergyStored()+" / "+CAPACITY+" FE").withStyle(ChatFormatting.AQUA));
+            out.add(Component.literal("放入充电台补电 · 可重复充放"));
+            out.add(Component.literal("副手持电池，主手持开采器潜行右键转移电量"));
+        }
+    }
+
     // The same stack data drives the FE capability, hotbar and extraction checks.
     record Battery(ItemStack stack) implements IEnergyStorage {
-        @Override public int getMaxEnergyStored() { return ((Extractor)stack.getItem()).capacity; }
+        @Override public int getMaxEnergyStored() { return stack.getItem() instanceof Extractor tool?tool.capacity:Cell.CAPACITY; }
         @Override public int getEnergyStored() {
             var data=stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY);
+            if(stack.getItem() instanceof Cell) return Math.clamp(data.copyTag().getInt("stored"),0,Cell.CAPACITY);
             return getMaxEnergyStored()-Math.clamp(data.copyTag().getInt("spent"),0,getMaxEnergyStored());
         }
         private void set(int value) {
             CustomData.update(DataComponents.CUSTOM_DATA,stack,n->{
+                if(stack.getItem() instanceof Cell) {
+                    if(value==0) n.remove("stored"); else n.putInt("stored",value);
+                    return;
+                }
                 int spent=getMaxEnergyStored()-value;
                 if(spent==0) n.remove("spent"); else n.putInt("spent",spent);
             });
@@ -111,13 +132,18 @@ final class FieldKit {
         }
         boolean spend(int cost) {
             int old=getEnergyStored();
-            if(old<cost) return false;
+            if(cost<=0 || old<cost) return false;
             set(old-cost);
             return true;
         }
-        @Override public int extractEnergy(int max,boolean simulate) { return 0; }
+        @Override public int extractEnergy(int max,boolean simulate) {
+            if(!canExtract()) return 0;
+            int amount=Math.clamp(max,0,getEnergyStored());
+            if(!simulate && amount>0) spend(amount);
+            return amount;
+        }
         @Override public boolean canReceive() { return true; }
-        @Override public boolean canExtract() { return false; }
+        @Override public boolean canExtract() { return stack.getItem() instanceof Cell; }
     }
     static final class Extractor extends Item {
         final int range,period,capacity,cost;
@@ -125,7 +151,7 @@ final class FieldKit {
         Extractor(Properties props,int range,int period,int capacity,int cost) {
             super(props.stacksTo(1));
             this.range=range; this.period=period; this.capacity=capacity; this.cost=cost;
-            beam=new DustParticleOptions(range>16?new Vector3f(1,.52f,.11f):new Vector3f(.08f,1,.96f),.55f);
+            beam=new DustParticleOptions(range>16?new Vector3f(1,.52f,.11f):new Vector3f(.08f,1,.96f),.28f);
         }
         @Override public boolean isBarVisible(ItemStack s) { return true; }
         @Override public int getBarWidth(ItemStack s) { return Math.round(13f*new Battery(s).getEnergyStored()/capacity); }
@@ -133,7 +159,7 @@ final class FieldKit {
         @Override public void appendHoverText(ItemStack s,TooltipContext ctx,List<Component> out,TooltipFlag f) {
             out.add(Component.literal(new Battery(s).getEnergyStored()+" / "+capacity+" FE · 每次 "+cost+" FE").withStyle(ChatFormatting.AQUA));
             out.add(Component.literal("按住右键开采 · "+range+" 格 · 每秒 "+20/period+" 次"));
-            out.add(Component.literal("潜行右键消耗 1 红石补充 2,000 FE · 支持 FE 充电"));
+            out.add(Component.literal("潜行右键优先用副手电池 · 无电池时 1 红石补 2,000 FE"));
             out.add(Component.literal("露天矿直接入包 · 普通矿石原地掉落"));
         }
         @Override public int getUseDuration(ItemStack stack,LivingEntity user) { return 72000; }
@@ -149,6 +175,16 @@ final class FieldKit {
                 if(!l.isClientSide) {
                     int slot=p.getInventory().findSlotMatchingItem(new ItemStack(Items.REDSTONE));
                     if(power.getEnergyStored()==capacity) note(p,"电量已满");
+                    else if(p.getOffhandItem().is(CELL.get())) {
+                        var source=new Battery(p.getOffhandItem());
+                        int moved=source.extractEnergy(capacity-power.getEnergyStored(),false);
+                        if(moved==0) note(p,"副手电池已耗尽 · 放入充电台补电");
+                        else {
+                            power.receiveEnergy(moved,false);
+                            note(p,"转入 "+moved+" FE · 电池剩余 "+source.getEnergyStored()+" FE");
+                            p.getCooldowns().addCooldown(this,10);
+                        }
+                    }
                     else if(slot<0 && !p.isCreative()) note(p,"背包中需要 1 份红石粉");
                     else {
                         if(!p.isCreative()) p.getInventory().removeItem(slot,1);
@@ -189,7 +225,9 @@ final class FieldKit {
                 return;
             }
             if(level.isClientSide) {
-                var start=p.getEyePosition().add(p.getLookAngle().scale(.55)).add(0,-.29,0);
+                var lateral=p.getLookAngle().cross(new Vec3(0,1,0)).normalize()
+                    .scale(p.getMainArm()==net.minecraft.world.entity.HumanoidArm.RIGHT?.23:-.23);
+                var start=p.getEyePosition().add(p.getLookAngle().scale(.65)).add(lateral).add(0,-.19,0);
                 var delta=hit.getLocation().subtract(start);
                 int steps=(int)(delta.length()*3)+1;
                 for(int i=0;i<=steps;i++) {

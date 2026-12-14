@@ -26,6 +26,16 @@ public final class BeltRenderer implements BlockEntityRenderer<Machine> {
     }
 
     @Override public void render(Machine m,float partial,PoseStack pose,MultiBufferSource buffer,int light,int overlay) {
+        if(m instanceof Dock && !m.cargo.isEmpty() && m.getLevel()!=null) {
+            pose.pushPose();
+            pose.translate(.5-m.direction().getStepX()*.07,.79,.5-m.direction().getStepZ()*.07);
+            pose.mulPose(Axis.YP.rotationDegrees(-m.direction().toYRot()));
+            pose.mulPose(Axis.XP.rotationDegrees(-90));
+            pose.scale(.46f,.46f,.46f);
+            items.renderStatic(m.cargo,ItemDisplayContext.FIXED,light,overlay,pose,buffer,m.getLevel(),0);
+            pose.popPose();
+            return;
+        }
         if(!m.belt || m.getLevel()==null || m.motion==null) return;
         double time=m.getLevel().getGameTime()+(double)partial-BeltMotion.DELAY;
         if(world.get()!=m.getLevel()) {

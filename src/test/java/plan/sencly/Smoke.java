@@ -45,7 +45,7 @@ public final class Smoke {
     static long firstFrame, lastFrame;
     static volatile boolean waitingOnFilm;
     static int beltFrames;
-    static boolean liveMotion,probe,release,scanned;
+    static boolean liveMotion,probe,release,scanned,wheel,pinShown,dockShot;
     static final BlockPos testNode=new BlockPos(8,119,7);
     static int oreBefore;
     static int menuWait;
@@ -175,6 +175,15 @@ public final class Smoke {
             swap.setDown(true);
             mc.options.keyUse.setDown(true);
         }
+        if(tick>=47 && tick<64 && SurveyHud.held>=SurveyHud.HOLD && !wheel && !SurveyHud.contacts.isEmpty()) {
+            var e2=new net.neoforged.neoforge.client.event.InputEvent.MouseScrollingEvent(0,-1,false,false,false,0,0);
+            SurveyHud.scroll(e2);
+            wheel=e2.isCanceled() && SurveyHud.pinned!=null;
+        }
+        if(tick>=68 && tick<=74 && SurveyHud.held==0 && SurveyHud.pinned!=null && !pinShown) {
+            pinShown=SurveyHud.pinned.pos().equals(testNode);
+            if(pinShown) net.minecraft.client.Screenshot.grab(mc.gameDirectory,"navigation.png",mc.getMainRenderTarget(),c->{});
+        }
         if(tick>=53 && tick<65 && !scanned && SurveyHud.held>=SurveyHud.HOLD) {
             scanned=SurveyHud.contacts.stream().anyMatch(c->c.pos().equals(testNode)) &&
                 mc.player.getMainHandItem().is(FieldKit.LASER.get());
@@ -208,17 +217,22 @@ public final class Smoke {
             industrialCapture=true;
             net.minecraft.client.Screenshot.grab(mc.gameDirectory,"factory.png",mc.getMainRenderTarget(),c->{});
         }
+        if(tick>=440 && !dockShot && mc.screen==null && mc.level!=null) {
+            dockShot=true;
+            net.minecraft.client.Screenshot.grab(mc.gameDirectory,"dock.png",mc.getMainRenderTarget(),c->{});
+        }
         if(requestsBook && mc.level!=null) {
             try {
                 if(++questTicks==1) {
                     check(scanned && SurveyHud.held==0,"held swap key highlights live redstone deposit, release clears scan");
+                    check(wheel && pinShown && SurveyHud.pinned==null,"scroll selects target, persists on release, removed node clears pin");
                     check(liveMotion,"client received moving half-slot snapshots");
                     var file=ClientQuestFile.INSTANCE;
-                    check(file!=null && file.getAllChapters().size()==6 && file.getAllTasks().size()==52,"client quest sync");
+                    check(file!=null && file.getAllChapters().size()==6 && file.getAllTasks().size()==55,"client quest sync");
                     var ch=file.getAllChapters().getFirst();
                     System.out.println("[SMOKE] chapter "+ch.getTitle().getString());
                     check(ch.getTitle().getString().contains("第一条采矿线"),"Chinese quest title");
-                    check(file.getAllChapters().stream().flatMap(c->c.getQuests().stream()).allMatch(q->!q.getDescription().isEmpty()),"52 quest descriptions");
+                    check(file.getAllChapters().stream().flatMap(c->c.getQuests().stream()).allMatch(q->!q.getDescription().isEmpty()),"55 quest descriptions");
                     check(file.getAllChapters().stream().anyMatch(c->c.getTitle().getString().contains("动力车间")),"industrial chapter localized");
                     check(file.getAllChapters().stream().filter(c->c.getTitle().getString().contains("纪元")).count()==3,"three localized eras");
                     for(var e2:java.util.Map.of("i","sencly.production","j","ftbquests.quests","m","ftbchunks.map","n","ftbchunks.add_waypoint",
@@ -565,7 +579,7 @@ public final class Smoke {
         tick++;
         if(tick==20) {
             var file=ServerQuestFile.INSTANCE;
-            check(file!=null && file.getAllTasks().size()==52 && file.getAllChapters().size()==6,"server quest graph");
+            check(file!=null && file.getAllTasks().size()==55 && file.getAllChapters().size()==6,"server quest graph");
             check(file.getQuest(0x5200000000000012L)!=null,"industrial branch endpoint");
             for(long[] pair:new long[][]{{0x101,1},{0x201,0x12},{0x301,0x204},{0x401,0x304},{0x404,0x403}})
                 check(file.getQuest(0x5200000000000000L+pair[0]).hasDependency(file.getQuest(0x5200000000000000L+pair[1])),
@@ -584,7 +598,7 @@ public final class Smoke {
                 "commissioning joins three industrial branches");
             check(p.getInventory().contains(new ItemStack(Sencly.TERMINAL.get())), "starter terminal");
             check(p.getInventory().contains(Sencly.guide()), "first login handbook");
-            for(String key:new String[]{"terminal","star_alloy","star_belts","star_mechanisms","miner","belt","miner_batch","belt_batch","smelter","splitter","visor","visor_mk2","wrench","extractor","extractor_mk2"})
+            for(String key:new String[]{"terminal","star_alloy","star_belts","star_mechanisms","miner","belt","miner_batch","belt_batch","smelter","splitter","visor","visor_mk2","wrench","extractor","extractor_mk2","power_cell","charging_dock"})
                 check(l.getRecipeManager().byKey(ResourceLocation.fromNamespaceAndPath("sencly",key)).isPresent(),key);
             var natural=Industry.scan(l,p.blockPosition());
             System.out.println("[SMOKE] natural veins "+natural);
@@ -700,6 +714,17 @@ public final class Smoke {
             var advanced=new FieldKit.Battery(upgraded);
             check(advanced.getEnergyStored()==12000 && advanced.spend(80) && new FieldKit.Battery(upgraded.copy()).getEnergyStored()==11920,
                 "Mk.II charge survives item copy");
+            var cell=new ItemStack(FieldKit.CELL.get());
+            var source=cell.getCapability(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.ITEM);
+            check(source!=null && source.getEnergyStored()==0 && source.receiveEnergy(9000,false)==8000 &&
+                source.extractEnergy(9000,true)==8000 && source.getEnergyStored()==8000,"power cell starts empty, caps at 8000 FE and simulated drain is safe");
+            p.setItemInHand(InteractionHand.OFF_HAND,cell);
+            p.setShiftKeyDown(true);
+            FieldKit.LASER.get().use(l,p,InteractionHand.MAIN_HAND);
+            p.setShiftKeyDown(false);
+            check(source.getEnergyStored()==6000 && battery.getEnergyStored()==4000 &&
+                p.getInventory().countItem(Items.REDSTONE)==oreBefore+node.mined,"offhand transfer only fills deficit and preserves redstone");
+            p.setItemInHand(InteractionHand.OFF_HAND,ItemStack.EMPTY);
             p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Sencly.TERMINAL.get()));
             for(int x=-3;x<=9;x++) l.setBlockAndUpdate(new BlockPos(x,117,7),Blocks.AIR.defaultBlockState());
             l.setBlockAndUpdate(testNode,Blocks.AIR.defaultBlockState());
@@ -781,6 +806,47 @@ public final class Smoke {
             p.teleportTo(l,plant.getX()+6.5,plant.getY()+5,plant.getZ()+7.5,148,40);
         }
         if(tick==385) {
+            var pos=line.south(42);
+            for(var floor:BlockPos.betweenClosed(pos.offset(-5,-1,-2),pos.offset(6,-1,6)))
+                l.setBlockAndUpdate(floor,Blocks.SMOOTH_STONE.defaultBlockState());
+            var dock=(Dock)place(l,pos,Industry.DOCK.get());
+            var source=barrel(l,pos.west(2));
+            var fuel=barrel(l,pos.above());
+            fuel.setItem(0,new ItemStack(Items.CHARCOAL,3));
+            dock.process(l.getGameTime());
+            check(fuel.getItem(0).getCount()==3 && dock.charge==0,"dock consumes no idle fuel");
+            source.setItem(0,new ItemStack(FieldKit.CELL.get()));
+            place(l,pos.west(),Industry.BELT.get()).extract=true;
+            place(l,pos.east(),Industry.BELT.get());
+            barrel(l,pos.east(2));
+            var other=pos.east().south(2);
+            var pad=(Dock)place(l,other,Industry.DOCK.get());
+            var cap=l.getCapability(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.BLOCK,other,Direction.UP);
+            check(cap!=null && cap.receiveEnergy(9999,true)==8000 && pad.charge==0 &&
+                cap.receiveEnergy(4000,false)==4000 && pad.charge==4000,"dock FE input and simulation");
+            check(pad.accept(new ItemStack(Items.COAL)) && !pad.accept(new ItemStack(Items.COAL)) &&
+                !pad.accept(new ItemStack(Items.STONE)) && pad.accept(new ItemStack(FieldKit.CELL.get())) &&
+                !pad.accept(new ItemStack(FieldKit.LASER.get())),"dock rejects overfill, unrelated inputs and duplicate item");
+            l.setBlockAndUpdate(other.south(),Blocks.REDSTONE_BLOCK.defaultBlockState());
+            pad.process(l.getGameTime());
+            check(pad.charge==8000 && new FieldKit.Battery(pad.cargo).getEnergyStored()==0,"dock redstone pause");
+            l.setBlockAndUpdate(other.south(),Blocks.AIR.defaultBlockState());
+            pad.process(l.getGameTime());
+            var restored=(Dock)copy(l,pad);
+            check(restored.charge==7500 && new FieldKit.Battery(restored.cargo).getEnergyStored()==500,"partial charge persists in save");
+            l.setBlockAndUpdate(pos.offset(3,0,4),Blocks.SMOOTH_STONE.defaultBlockState());
+            p.teleportTo(l,3.7,113,46.7,141,31);
+        }
+        if(tick==510) {
+            var pos=line.south(42);
+            var dock=(Dock)l.getBlockEntity(pos);
+            var dest=(BarrelBlockEntity)l.getBlockEntity(pos.east(2));
+            var fuel=(BarrelBlockEntity)l.getBlockEntity(pos.above());
+            check(dest.getItem(0).is(FieldKit.CELL.get()) && new FieldKit.Battery(dest.getItem(0)).getEnergyStored()==8000 &&
+                dock.charge==0 && dock.cargo.isEmpty() && fuel.getItem(0).getCount()==1,"empty cell -> belt -> dock -> belt -> full cell, two charcoal used");
+            var pad=(Dock)l.getBlockEntity(pos.east().south(2));
+            check(pad.charge==0 && pad.cargo.is(FieldKit.CELL.get()) &&
+                new FieldKit.Battery(pad.cargo).getEnergyStored()==8000,"full dock holds item at blocked output");
             p.teleportTo(l,line.getX()+4,line.getY()+1,line.getZ()+4,150,29);
             home=line.west(48).north(3);
             front=home.east(48);
@@ -809,7 +875,7 @@ public final class Smoke {
         }
         if(tick>20 && tick%100==0 && r.active!=null)
             System.out.println("[SMOKE] "+tick+" wave="+r.active.wave+" shield="+r.active.shield+" hull="+r.active.hull);
-        if(tick>=385 && r.active==null) {
+        if(tick>=510 && r.active==null) {
             var b=(BarrelBlockEntity)l.getBlockEntity(home);
             int used=11-b.getItem(0).getCount();
             check(r.wins==1 && p.getInventory().contains(new ItemStack(Sencly.CORE.get())),"three waves and reward");

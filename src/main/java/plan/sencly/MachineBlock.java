@@ -52,6 +52,13 @@ final class MachineBlock extends Block implements EntityBlock {
 
     @Override protected ItemInteractionResult useItemOn(ItemStack stack,BlockState state,Level level,BlockPos pos,
                                                        Player player,InteractionHand hand,BlockHitResult hit) {
+        if(state.is(Industry.DOCK.get()) && (Dock.supports(stack) || Machine.isFuel(stack))) {
+            if(!level.isClientSide && level.getBlockEntity(pos) instanceof Dock dock) {
+                if(!player.isSpectator() && player.mayBuild() && dock.accept(stack) && !player.isCreative()) stack.shrink(1);
+                dock.describe(player);
+            }
+            return ItemInteractionResult.sidedSuccess(level.isClientSide);
+        }
         if((state.is(Industry.SMELTER.get())||state.is(Industry.CRUSHER.get())) && Smelter.ingredient(stack,state.is(Industry.CRUSHER.get()))) {
             if(!level.isClientSide && level.getBlockEntity(pos) instanceof Smelter furnace) {
                 int count=furnace.loadStack(stack);

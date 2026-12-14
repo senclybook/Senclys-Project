@@ -26,7 +26,12 @@ public final class SenclyJade implements IWailaPlugin {
                 return;
             }
             if(!(target.getBlockEntity() instanceof Machine m)) return;
-            if(m instanceof Assembler a) {
+            if(m instanceof Dock dock) {
+                tip.add(Component.literal(dock.status()+" · 朝"+dock.side()).withStyle(ChatFormatting.AQUA));
+                if(!m.cargo.isEmpty()) tip.add(m.cargo.getHoverName());
+                tip.add(Component.literal(dock.energy()));
+                tip.add(Component.literal("空手取回 · 顶部供煤 · 红石暂停"));
+            } else if(m instanceof Assembler a) {
                 tip.add(Component.literal(a.job()+" · 出口朝"+a.side()).withStyle(ChatFormatting.AQUA));
                 tip.add(a.status());
                 tip.add(Component.literal("调度器潜行右键切换 · 副手样品直选"));

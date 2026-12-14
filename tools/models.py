@@ -1,4 +1,4 @@
-"""Generate the seven original Sencly block models. Coordinates are in sixteenths, output faces north."""
+"""Generate the original Sencly block models. Coordinates are in sixteenths, output faces north."""
 import json
 from pathlib import Path
 
@@ -153,11 +153,28 @@ def logistics(m, split):
             b("shell", x, 4, 10, x+1.5, 5, 16)
 
 
+def charging_dock(m):
+    b = m.box
+    chassis(m, "titan")
+    b("carbon", 2, 8, 4, 14, 10, 15)
+    b("lamp", 3, 10, 4.25, 13, 10.5, 14.25)
+    b("alloy", 3.5, 10.5, 4.75, 12.5, 11, 13.75)
+    for x in (1, 12.5):
+        b("shell", x, 8, 2, x+2.5, 12, 14.5, up="vent")
+        b("amber", x, 12, 2, x+2.5, 13, 4)
+        b("titan", x, 12, 11, x+2.5, 15, 14.5)
+        b("lamp", x+.25, 15, 11.25, x+2.25, 15.5, 14.25)
+    b("shell", 4, 10, 14.25, 12, 14, 15.5)
+    b("carbon", 4.5, 11, 14, 11.5, 13.5, 14.25)
+    for x in (5, 7.25, 9.5):
+        b("lamp", x, 11.5, 13.85, x+1.5, 13, 14)
+
+
 def generate(root):
     for name, builder in {
         "belt": lambda m: logistics(m, False), "splitter": lambda m: logistics(m, True),
         "miner": lambda m: miner(m, False), "miner_mk2": lambda m: miner(m, True),
-        "crusher": crusher, "smelter": smelter, "assembler": assembler,
+        "charging_dock": charging_dock, "crusher": crusher, "smelter": smelter, "assembler": assembler,
     }.items():
         model = Model()
         builder(model)

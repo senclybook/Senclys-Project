@@ -13,28 +13,50 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.neoforged.neoforge.client.event.InputEvent;
 import org.joml.Vector3f;
 
 @EventBusSubscriber(modid="sencly",value=Dist.CLIENT)
 public final class SurveyHud {
     record Contact(BlockPos pos,String name,int color,String reserve) {}
     static final int HOLD=7;
+    static Contact pinned;
+    private static net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension;
+    private static boolean same(Contact a, Contact b) {
+        return a!=null && b!=null && a.pos.equals(b.pos) && a.color==b.color;
+    }
     static int held,radius;
     static final List<Contact> contacts=new ArrayList<>();
 
     private static void clear() { held=radius=0; contacts.clear(); }
-    @SubscribeEvent public static void exit(ClientPlayerNetworkEvent.LoggingOut event) { clear(); }
+    @SubscribeEvent public static void exit(ClientPlayerNetworkEvent.LoggingOut event) { clear(); pinned=null; dimension=null; }
+
+    @SubscribeEvent public static void scroll(InputEvent.MouseScrollingEvent e) {
+        if(held<HOLD || Minecraft.getInstance().screen!=null || e.getScrollDeltaY()==0) return;
+        int current=0;
+        for(int i=0;i<contacts.size();i++) if(same(contacts.get(i),pinned)) current=i+1;
+        int choice=Math.floorMod(current+(e.getScrollDeltaY()<0?1:-1),contacts.size()+1);
+        pinned=choice==0?null:contacts.get(choice-1);
+        e.setCanceled(true);
+    }
 
     // Consume vanilla swap clicks only with a visor equipped. A tap sends the vanilla
     // swap action on release. Reading the binding also respects custom controls.
     @SubscribeEvent public static void input(ClientTickEvent.Pre event) {
         var mc=Minecraft.getInstance();
         var p=mc.player;
-        if(p==null || mc.level==null || mc.screen!=null ||
-            !p.isAlive() || p.isSpectator() || Opening.elapsed()>=0 || OpeningCue.pending ||
-            !(p.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof FieldKit.Visor visor)) {
-            clear(); return;
+        if(mc.level==null || mc.level.dimension()!=dimension) {
+            pinned=null;
+            dimension=mc.level==null?null:mc.level.dimension();
         }
+        if(p==null || mc.level==null || !p.isAlive() || p.isSpectator() || Opening.elapsed()>=0 || OpeningCue.pending ||
+            !(p.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof FieldKit.Visor visor)) {
+            clear(); pinned=null; return;
+        }
+        if(mc.screen!=null) { clear(); return; }
+        if(pinned!=null && (pinned.pos.closerToCenterThan(p.position(),3) ||
+            mc.level.hasChunkAt(pinned.pos) && (!(mc.level.getBlockEntity(pinned.pos) instanceof OreCell cell)
+                || cell.left(Production.client,mc.level.getGameTime())==0))) pinned=null;
         var key=mc.options.keySwapOffhand;
         boolean click=key.consumeClick();
         if(held==0 && !click) return;
@@ -63,16 +85,31 @@ public final class SurveyHud {
 
     @SubscribeEvent public static void render(RenderGuiEvent.Post event) {
         var mc=Minecraft.getInstance();
-        if(held<HOLD || mc.options.hideGui || mc.screen!=null || mc.player==null || mc.level==null ||
+        if((held<HOLD && pinned==null) || mc.options.hideGui || mc.screen!=null || mc.player==null || mc.level==null ||
             Opening.elapsed()>=0 || OpeningCue.pending) return;
         var g=event.getGuiGraphics();
         var camera=mc.gameRenderer.getMainCamera();
         int w=g.guiWidth(),h=g.guiHeight(), row=radius>64?23:13;
-        int x=w-(radius>64?157:115),y=Math.max(28,h/4);
-        int bottom=y+26+Math.max(1,contacts.size())*row;
+        if(held<HOLD) {
+            var delta=pinned.pos.getCenter().subtract(camera.getPosition());
+            double target=Math.toDegrees(Math.atan2(-delta.x,delta.z));
+            float turn=net.minecraft.util.Mth.wrapDegrees((float)target-camera.getYRot());
+            String indicator=Math.abs(turn)<8?"↑":Math.abs(turn)>165?"↓":turn>0?"→":"←";
+            String label=indicator+"  "+pinned.name+"   "+Math.round(delta.length())+" m";
+            int half=mc.font.width(label)/2+7;
+            // Keep navigation in the survey column, clear of the vanilla action bar.
+            int right=w-6,top=Math.max(68,h/4);
+            g.fill(right-half*2,top,right,top+15,0xd009192b);
+            g.fill(right-half*2,top,right-half*2+2,top+15,pinned.color);
+            g.drawCenteredString(mc.font,label,right-half,top+3,pinned.color);
+            return;
+        }
+        int x=w-(radius>64?157:124),y=Math.max(28,h/4);
+        int bottom=y+40+Math.max(1,contacts.size())*row;
         g.fill(x,y,w-6,bottom,0xd009192b);
         g.fill(x,y,x+2,bottom,0xff42e3d7);
         g.drawString(mc.font,"矿脉勘测  /  "+radius+" m",x+8,y+6,0xffaafcf4);
+        g.drawString(mc.font,pinned==null?"滚轮选矿 · 松开导航":"滚轮切换 · 空档取消",x+8,bottom-13,0xff95bdce);
         y+=21;
         if(contacts.isEmpty()) g.drawString(mc.font,"未发现露天矿",x+8,y,0xffafc4d9);
         double scale=h*.5/Math.tan(Math.toRadians(mc.options.fov().get()*.5));
@@ -82,6 +119,10 @@ public final class SurveyHud {
             int index=Math.floorMod((int)Math.round(Math.atan2(d.x,-d.z)*4/Math.PI),8);
             String dir=new String[]{"北","东北","东","东南","南","西南","西","西北"}[index];
             String label=c.name+"  "+dir+"  "+Math.round(d.length())+" m";
+            if(same(c,pinned)) {
+                g.fill(x+3,y-2,w-7,y+row-2,0xff284961);
+                g.fill(x+2,y-2,x+5,y+row-2,c.color);
+            }
             g.drawString(mc.font,label,x+8,y,c.color);
             if(radius>64) {
                 String info=c.pos.toShortString()+"  "+c.reserve.split(" / ")[0];

@@ -25,5 +25,7 @@
   "item.sencly.visor": "巡矿目镜 Mk.I",
   "item.sencly.visor_mk2": "巡矿目镜 Mk.II",
   "item.sencly.extractor": "便携激光开采器 Mk.I",
-  "item.sencly.extractor_mk2": "便携激光开采器 Mk.II"
+  "item.sencly.extractor_mk2": "便携激光开采器 Mk.II",
+  "block.sencly.charging_dock": "感应充电台",
+  "item.sencly.power_cell": "便携储能电池"
 }

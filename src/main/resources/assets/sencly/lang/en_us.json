@@ -23,5 +23,7 @@
   "item.sencly.visor": "Survey Visor Mk.I",
   "item.sencly.visor_mk2": "Survey Visor Mk.II",
   "item.sencly.extractor": "Portable Laser Extractor Mk.I",
-  "item.sencly.extractor_mk2": "Portable Laser Extractor Mk.II"
+  "item.sencly.extractor_mk2": "Portable Laser Extractor Mk.II",
+  "block.sencly.charging_dock": "Induction Charging Dock",
+  "item.sencly.power_cell": "Portable Power Cell"
 }

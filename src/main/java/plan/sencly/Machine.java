@@ -32,6 +32,7 @@ class Machine extends BlockEntity {
     BeltMotion motion;
 
     static Machine create(BlockPos pos,BlockState state) {
+        if(state.is(Industry.DOCK.get())) return new Dock(pos,state);
         if(state.is(Industry.ASSEMBLER.get())) return new Assembler(pos,state);
         if(state.is(Industry.SMELTER.get())||state.is(Industry.CRUSHER.get())) return new Smelter(pos,state);
         if(state.is(Industry.SPLITTER.get())) return new Splitter(pos,state);
@@ -86,14 +87,15 @@ class Machine extends BlockEntity {
 
     static boolean isFuel(ItemStack stack) { return stack.is(Items.COAL)||stack.is(Items.CHARCOAL); }
     void refuel() {
+        if(takeFuel()) charge=PER_COAL;
+    }
+    boolean takeFuel() {
         var source=level.getCapability(Capabilities.ItemHandler.BLOCK,worldPosition.above(),Direction.DOWN);
-        if(source==null) return;
+        if(source==null) return false;
         for(int i=0;i<source.getSlots();i++) {
-            if(isFuel(source.getStackInSlot(i)) && isFuel(source.extractItem(i,1,false))) {
-                charge=PER_COAL;
-                return;
-            }
+            if(isFuel(source.getStackInSlot(i)) && isFuel(source.extractItem(i,1,false))) return true;
         }
+        return false;
     }
 
     boolean mine(Production rules,long time) {

@@ -1,0 +1,7 @@
+{
+    minimap: {
+        enabled: true
+        position: "top_left"
+        font_scale: 1.0d
+    }
+}

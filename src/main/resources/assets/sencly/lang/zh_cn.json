@@ -1,0 +1,13 @@
+{
+  "key.sencly.production": "采运设置",
+  "key.categories.sencly": "天书工程",
+  "config.jade.plugin_sencly.deposit": "露天矿储量",
+  "config.jade.plugin_sencly.machine": "采运设备状态",
+  "block.sencly.iron_deposit": "露天铁矿",
+  "block.sencly.copper_deposit": "露天铜矿",
+  "block.sencly.coal_deposit": "露天煤矿",
+  "block.sencly.belt": "基础运输带",
+  "block.sencly.miner": "采矿机 Mk.I",
+  "item.sencly.terminal": "星港调度器",
+  "item.sencly.star_core": "星核碎片"
+}

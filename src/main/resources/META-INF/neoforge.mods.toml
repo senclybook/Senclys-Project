@@ -1,0 +1,29 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="sencly"
+version="0.2.0"
+displayName="天书工程 · Sencly‘s Project"
+description="勘探露天矿脉，建造采矿机与运输带。用机械动力生产铜板，为可选的前哨防守供应物资。"
+authors="Sencly"
+logoFile="sencly.png"
+
+[[dependencies.sencly]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+side="BOTH"
+
+[[dependencies.sencly]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.211,21.2)"
+side="BOTH"
+
+[[dependencies.sencly]]
+modId="create"
+type="required"
+versionRange="[6.0.6,7)"
+side="BOTH"

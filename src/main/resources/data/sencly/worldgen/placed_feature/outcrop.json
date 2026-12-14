@@ -1,0 +1,6 @@
+{
+  "feature":"sencly:outcrop",
+  "placement":[
+    {"type":"minecraft:biome"}
+  ]
+}

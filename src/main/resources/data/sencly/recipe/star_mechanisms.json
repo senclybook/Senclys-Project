@@ -1,0 +1,5 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [{"item":"sencly:star_core"},{"item":"minecraft:gold_ingot"}],
+  "result": {"id":"create:precision_mechanism","count":2}
+}

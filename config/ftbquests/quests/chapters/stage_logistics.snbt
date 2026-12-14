@@ -1,0 +1,89 @@
+{
+  filename: "stage_logistics"
+  id: "5100000000000003"
+  group: ""
+  order_index: 2
+  icon: { id: "sencly:belt" }
+  default_quest_shape: "circle"
+  quests: [
+    {
+      id: "5200000000000301"
+      x: -3.0d
+      y: 0.0d
+      icon: { id: "sencly:miner" }
+      dependencies: ["5200000000000204"]
+      tasks: [{
+        id: "5300000000000301"
+        type: "item"
+        item: { count: 1, id: "sencly:miner" }
+        count: 4L
+        consume_items: false
+      }]
+      rewards: [{
+        id: "5400000000000301"
+        type: "item"
+        item: { count: 32, id: "minecraft:coal" }
+      }]
+    }
+    {
+      id: "5200000000000302"
+      x: -1.0d
+      y: 0.0d
+      icon: { id: "sencly:belt" }
+      dependencies: ["5200000000000301"]
+      tasks: [{
+        id: "5300000000000302"
+        type: "item"
+        item: { count: 1, id: "sencly:belt" }
+        count: 32L
+        consume_items: false
+      }]
+      rewards: [{
+        id: "5400000000000302"
+        type: "item"
+        item: { count: 16, id: "sencly:belt" }
+      }]
+    }
+    {
+      id: "5200000000000303"
+      x: 1.0d
+      y: 0.0d
+      icon: { id: "minecraft:barrel" }
+      dependencies: ["5200000000000302"]
+      tasks: [{
+        id: "5300000000000303"
+        type: "item"
+        item: { count: 1, id: "minecraft:barrel" }
+        count: 8L
+        consume_items: false
+      }]
+      rewards: [{
+        id: "5400000000000303"
+        type: "item"
+        item: { count: 4, id: "minecraft:chest" }
+      }]
+    }
+    {
+      id: "5200000000000304"
+      x: 3.0d
+      y: 0.0d
+      icon: { id: "create:copper_sheet" }
+      shape: "hexagon"
+      size: 1.25d
+      dependencies: ["5200000000000303"]
+      tasks: [{
+        id: "5300000000000304"
+        type: "item"
+        item: { count: 1, id: "create:copper_sheet" }
+        count: 32L
+        consume_items: false
+      }]
+      rewards: [{
+        id: "5400000000000304"
+        type: "xp"
+        xp: 300
+      }]
+    }
+  ]
+}
+

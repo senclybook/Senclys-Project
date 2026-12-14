@@ -26,5 +26,10 @@
   "item.sencly.extractor": "Portable Laser Extractor Mk.I",
   "item.sencly.extractor_mk2": "Portable Laser Extractor Mk.II",
   "block.sencly.charging_dock": "Induction Charging Dock",
-  "item.sencly.power_cell": "Portable Power Cell"
+  "item.sencly.power_cell": "Portable Power Cell",
+  "item.sencly.micro_crystal": "Microcrystalline Component",
+  "item.sencly.processor": "Processor",
+  "item.sencly.turbine": "Electromagnetic Turbine",
+  "item.sencly.particle_container": "Particle Container",
+  "item.sencly.space_warper": "Space Warper"
 }

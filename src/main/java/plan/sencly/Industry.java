@@ -70,6 +70,8 @@ final class Industry {
             event.accept(REFINER.get());
             event.accept(Sencly.WIRE.get()); event.accept(Sencly.COIL.get()); event.accept(Sencly.FRAME.get());
             event.accept(Sencly.CIRCUIT.get()); event.accept(Sencly.MOTOR.get());
+            event.accept(Sencly.MICRO.get()); event.accept(Sencly.PROCESSOR.get()); event.accept(Sencly.TURBINE.get());
+            event.accept(Sencly.CONTAINER.get()); event.accept(Sencly.WARPER.get());
         }
         if(tab.equals("minecraft:tools_and_utilities")) {
             event.accept(FieldKit.CELL.get()); event.accept(FieldKit.WRENCH.get()); event.accept(FieldKit.VISOR.get()); event.accept(FieldKit.VISOR2.get());

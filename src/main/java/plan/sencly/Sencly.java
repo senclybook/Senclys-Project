@@ -45,6 +45,11 @@ public final class Sencly {
     static final DeferredItem<Item> FRAME=part("machine_frame","破碎机、装配台和二级矿机的通用机架");
     static final DeferredItem<Item> CIRCUIT=part("circuit","用于自动装配、二级采矿和批量制造分流器");
     static final DeferredItem<Item> MOTOR=part("motor","双线圈驱动 · 破碎、装配与采矿共用");
+    static final DeferredItem<Item> MICRO=part("micro_crystal","玻璃、红石与铜线合成的感光元件");
+    static final DeferredItem<Item> PROCESSOR=part("processor","控制核心 · 电路板与微晶元件制成，空间翘曲器的关键");
+    static final DeferredItem<Item> TURBINE=part("turbine","电磁涡轮 · 线圈与电动机驱动，粒子容器的动力核心");
+    static final DeferredItem<Item> CONTAINER=part("particle_container","粒子容器 · 组装空间翘曲器的外壳");
+    static final DeferredItem<Item> WARPER=part("space_warper","空间翘曲器 · 星港启航的导航核心");
 
     static DeferredItem<Item> part(String id,String tip) {
         return ITEMS.registerItem(id,p->new TipItem(p,tip));

@@ -47,4 +47,17 @@ ServerEvents.recipes(event => {
     S:'create:copper_sheet', W:'sencly:copper_wire', P:'#minecraft:planks'}).id('sencly:belt_roll')
   event.shaped(Item.of('sencly:splitter',4), [' B ','BCB',' B '],
     {B:'sencly:belt',C:'sencly:circuit'}).id('sencly:splitter_batch')
+
+  // 第三阶段：DSP 式零部件树。微晶元件 → 处理器；电动机 → 电磁涡轮 → 粒子容器 → 空间翘曲器。
+  // 尺寸保持 3×3 或 3×2，便于自动装配台按槽位取料。
+  make('micro_crystal', 2, [' G ','GRG',' W '],
+    {G:'minecraft:glass', R:'minecraft:redstone', W:'sencly:copper_wire'})
+  make('processor', 1, ['CMC',' W '],
+    {C:'sencly:circuit', M:'sencly:micro_crystal', W:'sencly:copper_wire'})
+  make('turbine', 1, [' I ','CMC',' I '],
+    {I:'create:iron_sheet', C:'sencly:coil', M:'sencly:motor'})
+  make('particle_container', 1, [' T ','TFC',' C '],
+    {T:'sencly:turbine', F:'sencly:machine_frame', C:'create:copper_sheet'})
+  make('space_warper', 1, ['PMP',' W ',' I '],
+    {P:'sencly:processor', M:'create:precision_mechanism', W:'sencly:particle_container', I:'create:iron_sheet'})
 })

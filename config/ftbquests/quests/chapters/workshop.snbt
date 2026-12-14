@@ -190,5 +190,62 @@
       }]
       rewards: [{ id: "6400000000000013", type: "xp", xp: 30 }]
     }
+    {
+      id: "6200000000000014"
+      x: -1.0d
+      y: 3.0d
+      icon: { id: "sencly:micro_crystal" }
+      dependencies: ["6200000000000002", "6200000000000007"]
+      tasks: [{
+        id: "6300000000000014"
+        type: "item"
+        item: { count: 2, id: "sencly:micro_crystal" }
+        consume_items: false
+      }]
+      rewards: [{ id: "6400000000000014", type: "xp", xp: 20 }]
+    }
+    {
+      id: "6200000000000015"
+      x: 0.5d
+      y: 3.0d
+      icon: { id: "sencly:processor" }
+      dependencies: ["6200000000000014", "6200000000000007"]
+      tasks: [{
+        id: "6300000000000015"
+        type: "item"
+        item: { count: 1, id: "sencly:processor" }
+        consume_items: false
+      }]
+      rewards: [{ id: "6400000000000015", type: "xp", xp: 30 }]
+    }
+    {
+      id: "6200000000000016"
+      x: 2.0d
+      y: 3.0d
+      icon: { id: "sencly:turbine" }
+      dependencies: ["6200000000000005", "6200000000000003"]
+      tasks: [{
+        id: "6300000000000016"
+        type: "item"
+        item: { count: 1, id: "sencly:turbine" }
+        consume_items: false
+      }]
+      rewards: [{ id: "6400000000000016", type: "xp", xp: 30 }]
+    }
+    {
+      id: "6200000000000017"
+      x: 3.5d
+      y: 3.0d
+      icon: { id: "sencly:particle_container" }
+      shape: "hexagon"
+      dependencies: ["6200000000000016", "6200000000000004", "6200000000000001"]
+      tasks: [{
+        id: "6300000000000017"
+        type: "item"
+        item: { count: 1, id: "sencly:particle_container" }
+        consume_items: false
+      }]
+      rewards: [{ id: "6400000000000017", type: "xp", xp: 40 }]
+    }
   ]
 }

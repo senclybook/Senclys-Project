@@ -598,7 +598,7 @@ public final class Smoke {
                 "commissioning joins three industrial branches");
             check(p.getInventory().contains(new ItemStack(Sencly.TERMINAL.get())), "starter terminal");
             check(p.getInventory().contains(Sencly.guide()), "first login handbook");
-            for(String key:new String[]{"terminal","star_alloy","star_belts","star_mechanisms","miner","belt","miner_batch","belt_batch","smelter","splitter","visor","visor_mk2","wrench","extractor","extractor_mk2","power_cell","charging_dock"})
+            for(String key:new String[]{"terminal","star_alloy","star_belts","star_mechanisms","miner","belt","miner_batch","belt_batch","smelter","splitter","visor","visor_mk2","wrench","extractor","extractor_mk2","power_cell","charging_dock","micro_crystal","processor","turbine","particle_container","space_warper"})
                 check(l.getRecipeManager().byKey(ResourceLocation.fromNamespaceAndPath("sencly",key)).isPresent(),key);
             var natural=Industry.scan(l,p.blockPosition());
             System.out.println("[SMOKE] natural veins "+natural);

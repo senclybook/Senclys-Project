@@ -43,16 +43,26 @@ public class QuestAudit {
    }
   }
   for(String id:deps.keySet())visit(id,new HashSet<>());
-  must(chapters==7&&eras==4&&deps.size()==65&&tasks==65,"counts");
-  for(int[] edge:new int[][]{{105,1},{101,105},{19,3},{601,404},{602,601},{603,602},{604,603},{605,604},{205,201},{305,302},{405,402},{508,507}}) {
+  must(chapters==7&&eras==4&&deps.size()==70&&tasks==70,"counts");
+  for(int[] edge:new int[][]{{105,1},{101,105},{19,3},{601,404},{602,601},{603,602},{604,603},{205,201},{305,302},{405,402},{508,507},{606,604}}) {
    var id="5200000000000"+String.format("%03d",edge[0]);
    must(deps.get(id).equals(Set.of("5200000000000"+String.format("%03d",edge[1]))),id);
   }
+  must(deps.get("6200000000000014").equals(Set.of("6200000000000002","6200000000000007")),"micro crystal deps");
+  must(deps.get("6200000000000015").equals(Set.of("6200000000000014","6200000000000007")),"processor deps");
+  must(deps.get("6200000000000016").equals(Set.of("6200000000000005","6200000000000003")),"turbine deps");
+  must(deps.get("6200000000000017").equals(Set.of("6200000000000016","6200000000000004","6200000000000001")),"container deps");
   must(deps.get("5200000000000201").equals(Set.of("5200000000000012","5200000000000015","5200000000000017","5200000000000018")),"era1 gate");
   must(lang.getString("chapter.5100000000000005.title").equals("序章 · 落地第一课"),"prologue title");
   must(lang.contains("chapter.5100000000000005.chapter_subtitle"),"prologue subtitle");
   must(lang.getString("quest.5200000000000105.title").equals("第一张工作台"),"workbench title");
   must(lang.getString("quest.5200000000000019.title").equals("精炼机 Mk.I"),"refiner quest title");
+  must(lang.getString("quest.6200000000000014.title").equals("微晶元件"),"micro crystal title");
+  must(lang.getString("quest.6200000000000015.title").equals("处理器"),"processor title");
+  must(lang.getString("quest.6200000000000016.title").equals("电磁涡轮"),"turbine title");
+  must(lang.getString("quest.6200000000000017.title").equals("粒子容器"),"container title");
+  must(lang.getString("quest.5200000000000606.title").equals("空间翘曲器"),"warper title");
+  must(deps.get("5200000000000605").equals(Set.of("5200000000000604","5200000000000606")),"warper joins final gate");
   System.out.println("FTB Library OK: "+ids.size()+" unique IDs, "+chapters+" chapters, "+eras+" eras, "+tasks+" tasks; translations, quantities, positions and acyclic links OK");
  }
 }

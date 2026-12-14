@@ -24,7 +24,9 @@ final class Assembler extends Machine {
         new Plan("splitter_batch","分流器 · 批量"), new Plan("miner_batch","一代矿机 · 批量"),
         new Plan("miner_mk2","二代矿机"), new Plan("smelter","自动冶炼炉"), new Plan("crusher","辊式破碎机"),
         new Plan("assembler","自动装配台"), new Plan("belt_batch","运输带 · 铜板"),
-        new Plan("belt","运输带 · 铜锭"), new Plan("miner","一代矿机"), new Plan("splitter","分流器")
+        new Plan("belt","运输带 · 铜锭"), new Plan("miner","一代矿机"), new Plan("splitter","分流器"),
+        new Plan("micro_crystal","微晶元件"), new Plan("processor","处理器"), new Plan("turbine","电磁涡轮"),
+        new Plan("particle_container","粒子容器"), new Plan("space_warper","空间翘曲器")
     };
     int plan=-1;
     String state="请先选择配方";

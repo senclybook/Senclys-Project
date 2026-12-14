@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "sencly:block/refiner",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "sencly:block/refiner",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "sencly:block/refiner",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "sencly:block/refiner",
+      "y": 270
+    }
+  }
+}

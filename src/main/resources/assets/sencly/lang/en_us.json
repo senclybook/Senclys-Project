@@ -7,5 +7,6 @@
   "block.sencly.belt": "Basic Conveyor",
   "block.sencly.miner": "Miner Mk.I",
   "item.sencly.terminal": "Relay Terminal",
-  "item.sencly.star_core": "Stellar Shard"
+  "item.sencly.star_core": "Stellar Shard",
+  "block.sencly.refiner": "Refiner Mk.I"
 }

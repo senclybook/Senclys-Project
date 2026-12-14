@@ -9,5 +9,6 @@
   "block.sencly.belt": "基础运输带",
   "block.sencly.miner": "采矿机 Mk.I",
   "item.sencly.terminal": "星港调度器",
-  "item.sencly.star_core": "星核碎片"
+  "item.sencly.star_core": "星核碎片",
+  "block.sencly.refiner": "精炼机 Mk.I"
 }

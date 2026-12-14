@@ -95,7 +95,9 @@ final class Industry {
     static final DeferredBlock<Deposit> COAL = Industry.ore("coal", Items.COAL);
     static final DeferredBlock<MachineBlock> MINER = Industry.machine("miner", false);
     static final DeferredBlock<MachineBlock> BELT = Industry.machine("belt", true);
+    static final DeferredBlock<RefinerBlock> REFINER = Industry.refiner("refiner");
     static final Supplier<BlockEntityType<Machine>> MACHINE = TYPES.register("machine", () -> BlockEntityType.Builder.of(Machine::new, (Block[])new Block[]{(Block)MINER.get(), (Block)BELT.get()}).build(null));
+    static final Supplier<BlockEntityType<Refiner>> REFINER_TYPE = TYPES.register("refiner", () -> BlockEntityType.Builder.of(Refiner::new, (Block[])new Block[]{(Block)REFINER.get()}).build(null));
     static final Supplier<BlockEntityType<OreCell>> CELL = TYPES.register("deposit", () -> BlockEntityType.Builder.of(OreCell::new, (Block[])new Block[]{(Block)IRON.get(), (Block)COPPER.get(), (Block)COAL.get()}).build(null));
 
     Industry() {
@@ -114,6 +116,7 @@ final class Industry {
         if (string.equals("minecraft:redstone_blocks")) {
             buildCreativeModeTabContentsEvent.accept((ItemLike)MINER.get());
             buildCreativeModeTabContentsEvent.accept((ItemLike)BELT.get());
+            buildCreativeModeTabContentsEvent.accept((ItemLike)REFINER.get());
             buildCreativeModeTabContentsEvent.accept((ItemLike)Sencly.TERMINAL.get());
         }
         if (string.equals("minecraft:natural_blocks")) {
@@ -127,6 +130,12 @@ final class Industry {
         DeferredBlock deferredBlock = BLOCKS.registerBlock(string, properties -> new MachineBlock((BlockBehaviour.Properties)properties, bl), BlockBehaviour.Properties.of().strength(1.6f, 4.0f).sound(SoundType.METAL).noOcclusion().pushReaction(PushReaction.BLOCK));
         Sencly.ITEMS.registerSimpleBlockItem((Holder)deferredBlock);
         return deferredBlock;
+    }
+
+    private static DeferredBlock<RefinerBlock> refiner(String id) {
+        DeferredBlock<RefinerBlock> block = BLOCKS.registerBlock(id, properties -> new RefinerBlock((BlockBehaviour.Properties)properties), BlockBehaviour.Properties.of().strength(1.6f, 4.0f).sound(SoundType.METAL).noOcclusion().pushReaction(PushReaction.BLOCK));
+        Sencly.ITEMS.registerSimpleBlockItem((Holder)block);
+        return block;
     }
 
     private static DeferredBlock<Deposit> ore(String string, Item item) {

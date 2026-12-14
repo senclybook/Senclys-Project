@@ -1,0 +1,6 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [{"item":"sencly:splitter"}, {"item":"sencly:circuit"}],
+  "result": {"id":"sencly:sorter", "count":1}
+}

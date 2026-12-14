@@ -136,7 +136,7 @@ def logistics(m, split):
     b = m.box
     b("carbon", 0, 0, 0, 16, 2, 16)
     if split:
-        b("alloy", .5, 2, .5, 15.5, 6, 15.5, north="hatch", east="hatch", south="hatch", west="vent")
+        b("alloy", .5, 2, .5, 15.5, 6, 15.5, north="hatch", east="hatch", south="hatch", west="hatch")
         b("shell", 0, 6, 0, 16, 8, 16)
         b("carbon", 2, 8, 2, 14, 10, 14, up="fork")
         b("lamp", 4, 8, .25, 12, 9, 1.75)

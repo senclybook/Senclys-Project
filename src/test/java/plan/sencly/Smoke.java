@@ -8,6 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -32,6 +33,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 @EventBusSubscriber(modid="sencly")
 public final class Smoke {
+    private static final int QUEST_CHAPTERS=7, QUEST_COUNT=70;
     static boolean launched;
     static volatile boolean done;
     static volatile int tick, arrivalTicks;
@@ -228,11 +230,11 @@ public final class Smoke {
                     check(wheel && pinShown && SurveyHud.pinned==null,"scroll selects target, persists on release, removed node clears pin");
                     check(liveMotion,"client received moving half-slot snapshots");
                     var file=ClientQuestFile.INSTANCE;
-                    check(file!=null && file.getAllChapters().size()==7 && file.getAllTasks().size()==63,"client quest sync");
-                    var ch=file.getAllChapters().getFirst();
-                    System.out.println("[SMOKE] chapter "+ch.getTitle().getString());
-                    check(ch.getTitle().getString().contains("第一条采矿线"),"Chinese quest title");
-                    check(file.getAllChapters().stream().flatMap(c->c.getQuests().stream()).allMatch(q->!q.getDescription().isEmpty()),"63 quest descriptions");
+                    check(file!=null && file.getAllChapters().size()==QUEST_CHAPTERS && file.getAllTasks().size()==QUEST_COUNT,"client quest sync");
+                    for(String title:new String[]{"序章 · 落地第一课","第一章 · 第一条采矿线"})
+                        check(file.getAllChapters().stream().anyMatch(c->title.equals(c.getTitle().getString())),"Chinese quest title: "+title);
+                    var quests=file.getAllChapters().stream().flatMap(c->c.getQuests().stream()).toList();
+                    check(quests.size()==QUEST_COUNT && quests.stream().allMatch(q->!q.getDescription().isEmpty()),"all quest descriptions");
                     check(file.getAllChapters().stream().anyMatch(c->c.getTitle().getString().contains("动力车间")),"industrial chapter localized");
                     check(file.getAllChapters().stream().filter(c->c.getTitle().getString().contains("纪元")).count()==4,"four localized eras");
                     for(var e2:java.util.Map.of("i","sencly.production","j","ftbquests.quests","m","ftbchunks.map","n","ftbchunks.add_waypoint",
@@ -383,28 +385,84 @@ public final class Smoke {
 
         var pos=sorting.east(6);
         var s=(Splitter)place(l,pos,Industry.SPLITTER.get());
-        barrel(l,pos.east());
         var iron=new ItemStack(Items.RAW_IRON);
         var copper=new ItemStack(Items.RAW_COPPER);
         p.setItemInHand(InteractionHand.OFF_HAND,iron.copy());
         click(p,pos,true);
-        check(p.getOffhandItem().is(Items.RAW_IRON) && s.filter==Items.RAW_IRON,"offhand type copied without taking sample");
+        check(p.getOffhandItem().is(Items.RAW_IRON) && s.direction()==Direction.EAST,"junction ignores samples");
+        p.setItemInHand(InteractionHand.OFF_HAND,ItemStack.EMPTY);
+        p.setShiftKeyDown(false);
         check(s.accept(iron) && s.accept(copper) && !s.accept(iron),"splitter bounded queue");
         s.process(10);
-        check(s.blocked && count(l,pos.east(),Items.RAW_IRON)==0,"blocked filter cannot leak to other output");
-        var saved=(Splitter)copy(l,s);
-        check(saved.filter==Items.RAW_IRON && saved.head.is(Items.RAW_IRON) && saved.cargo.is(Items.RAW_COPPER),"save filter and both queued stacks");
+        check(s.blocked && s.head.is(Items.RAW_IRON) && s.cargo.is(Items.RAW_COPPER),"blocked junction retains both items");
+        var legacy=s.saveWithoutMetadata(l.registryAccess());
+        legacy.putString("filter","minecraft:raw_iron");
+        legacy.remove("outputNext");
+        legacy.putBoolean("rightNext",false);
+        s.loadAdditional(legacy,l.registryAccess());
+        barrel(l,pos.east());
         barrel(l,pos.south());
         s.process(15);
         s.process(20);
-        check(count(l,pos.south(),Items.RAW_IRON)==1 && count(l,pos.east(),Items.RAW_COPPER)==1,"resume sorted outputs in order");
-        p.setItemInHand(InteractionHand.OFF_HAND,ItemStack.EMPTY);
-        click(p,pos,true);
-        p.setShiftKeyDown(false);
-        check(s.filter==Items.AIR,"clear filter with empty offhand");
+        check(count(l,pos.east(),Items.RAW_IRON)==1 && count(l,pos.south(),Items.RAW_COPPER)==1
+            && !s.saveWithoutMetadata(l.registryAccess()).contains("filter"),"legacy FIFO resumes without sorting");
+
+        var east=place(l,pos.east(),Industry.BELT.get());
+        var south=place(l,pos.south(),Industry.BELT.get());
+        var north=place(l,pos.north(),Industry.BELT.get());
+        var west=place(l,pos.west(),Industry.BELT.get());
+        for(var dir:new Direction[]{Direction.NORTH,Direction.SOUTH,Direction.WEST})
+            l.setBlockAndUpdate(pos.relative(dir),Industry.BELT.get().defaultBlockState().setValue(MachineBlock.FACING,dir));
+        l.setBlockAndUpdate(pos.east(),east.getBlockState().setValue(MachineBlock.FACING,Direction.WEST));
+        Machine[] lanes={south,west,north};
+        int[] delivered=new int[3];
+        for(int n=0;n<12;n++) {
+            long pulse=25+5*n;
+            check(east.push(iron,pulse),"junction accepts front input");
+            s.process(pulse);
+            if(n==4) s.loadAdditional(s.saveWithoutMetadata(l.registryAccess()),l.registryAccess());
+            for(int i=0;i<3;i++) {
+                if(lanes[i].cargo.is(Items.RAW_IRON)) delivered[i]++;
+                lanes[i].cargo=ItemStack.EMPTY;
+            }
+        }
+        check(java.util.Arrays.equals(delivered,new int[]{4,4,4}) && east.cargo.isEmpty(),"three-way split with cursor reload");
+        l.setBlockAndUpdate(pos.south(),south.getBlockState().setValue(MachineBlock.FACING,Direction.NORTH));
+        l.setBlockAndUpdate(pos.north(),north.getBlockState().setValue(MachineBlock.FACING,Direction.SOUTH));
+        Machine[] feeders={east,south,north};
+        int[] merged=new int[3];
+        for(int n=0;n<15;n++) {
+            long pulse=90+5*n;
+            for(var belt:feeders) belt.head=copper.copy();
+            for(int i=0;i<3;i++) {
+                if(feeders[i].push(feeders[i].head,pulse)) {
+                    feeders[i].head=ItemStack.EMPTY;
+                    merged[i]++;
+                }
+            }
+            s.process(pulse);
+            check(west.cargo.is(Items.RAW_COPPER),"rotated belts merge to rear outlet");
+            west.cargo=ItemStack.EMPTY;
+        }
+        for(var belt:feeders) belt.head=ItemStack.EMPTY;
+        s.process(170);
+        check(merged[0]>=5 && merged[1]>=5 && merged[2]>=5 && merged[0]+merged[1]+merged[2]==15+west.cargo.getCount()
+            && s.head.isEmpty() && s.cargo.isEmpty(),"fair merge without starvation, duplication or loss");
+        west.cargo=ItemStack.EMPTY;
+
+        var sorter=(Sorter)place(l,pos,Industry.SORTER.get());
+        sorter.configure(iron);
+        barrel(l,pos.east());
         l.setBlockAndUpdate(pos.south(),Blocks.AIR.defaultBlockState());
-        for(int n=0;n<4;n++) { s.accept(iron); s.process(25+5*n); }
-        check(count(l,pos.east(),Items.RAW_IRON)==4 && ((Splitter)copy(l,s)).rightNext,"alternate mode redirects around missing branch");
+        check(sorter.accept(iron) && sorter.accept(copper),"separate sorter buffers two items");
+        sorter.process(175);
+        check(sorter.blocked && sorter.head.is(Items.RAW_IRON) &&
+            count(l,pos.east(),Items.RAW_IRON)==0,"sorter does not misroute when filtered outlet is blocked");
+        barrel(l,pos.south());
+        sorter.process(180);
+        sorter.process(185);
+        check(count(l,pos.south(),Items.RAW_IRON)==1 && count(l,pos.east(),Items.RAW_COPPER)==1 &&
+            sorter.head.isEmpty() && sorter.cargo.isEmpty(),"separate sorter sends matching items right, rest straight");
 
         pos=sorting.west(4);
         var kiln=(Smelter)place(l,pos,Industry.SMELTER.get());
@@ -439,9 +497,23 @@ public final class Smoke {
         if(machine instanceof Smelter) machine.accept(new ItemStack(Items.COAL));
         return machine;
     }
+    static void recipeType(ServerLevel l,String name,String expected) {
+        var id=ResourceLocation.fromNamespaceAndPath("sencly",name);
+        var loaded=l.getRecipeManager().byKey(id).orElseThrow(()->new AssertionError("missing recipe "+id));
+        var actual=BuiltInRegistries.RECIPE_TYPE.getKey(loaded.value().getType());
+        check(ResourceLocation.parse(expected).equals(actual),id+" is "+expected+", was "+actual);
+    }
     static void industrial(ServerLevel l,ServerPlayer player) {
         check(net.neoforged.fml.ModList.get().isLoaded("kubejs") && net.neoforged.fml.ModList.get().isLoaded("rhino"),"KubeJS and Rhino active");
-        for(var name:new String[]{"saw_wire","mix_coils","mix_board","coat_board","etch_circuit"}) check(l.getRecipeManager().byKey(ResourceLocation.fromNamespaceAndPath("sencly",name)).isPresent(),"Create processing "+name);
+        check(net.neoforged.fml.ModList.get().isLoaded("oritech"),"Oritech active");
+        for(var name:new String[]{"saw_wire","mix_coils","electric_frame","electric_motor"})
+            recipeType(l,name,"oritech:foundry");
+        for(var name:new String[]{"mix_board","coat_board","etch_circuit","vacuum_tube","micro_crystal","processor"})
+            recipeType(l,name,"oritech:assembler");
+        for(var name:new String[]{"bootstrap_generator","bootstrap_foundry","bootstrap_pulverizer","bootstrap_electric_assembler","oritech_motor_adapter"})
+            recipeType(l,name,"minecraft:crafting");
+        check(l.getRecipeManager().byKey(ResourceLocation.fromNamespaceAndPath("sencly","space_warper")).isEmpty(),
+            "legacy warper item has no recipe before its era");
         plant=line.south(28);
         for(var floor:BlockPos.betweenClosed(plant.offset(-6,-1,-5),plant.offset(12,-1,10)))
             l.setBlockAndUpdate(floor,Blocks.SMOOTH_STONE.defaultBlockState());
@@ -501,10 +573,10 @@ public final class Smoke {
                 source.setItem(slot++,sample.copy());
                 grid.add(sample);
             }
-            int width=grid.size()==1?1:3;
+            int width=live instanceof net.minecraft.world.item.crafting.ShapedRecipe shaped ? shaped.getWidth() : grid.size()==1?1:3;
+            while(grid.size()%width!=0) grid.add(ItemStack.EMPTY);
             var input=net.minecraft.world.item.crafting.CraftingInput.of(width,grid.size()/width,grid);
-            var match=l.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING,input,l).orElseThrow();
-            check(match.id().getNamespace().equals("sencly") && match.id().getPath().equals(name),"crafting grid matches "+name);
+            check(live.matches(input,l),"crafting grid matches "+name);
             if(n==0) {
                 l.setBlockAndUpdate(a.getBlockPos().west(),Blocks.REDSTONE_BLOCK.defaultBlockState());
                 for(int i=0;i<9;i++) a.process(i*5);
@@ -526,13 +598,22 @@ public final class Smoke {
         a.configure(new ItemStack(Sencly.COIL.get()));
         check(a.accept(new ItemStack(Sencly.WIRE.get())) && !a.accept(new ItemStack(Items.DIRT)),"belt feeds assembler input buffer");
         check(a.buffered()==1,"assembler buffer holds belt item");
-        for(int i=0;i<Assembler.SLOTS;i++) a.input.set(i,ItemStack.EMPTY);
+        a.cargo=ItemStack.EMPTY;
+        a.recipeId="sencly:processor";
+        a.loadAdditional(a.saveWithoutMetadata(l.registryAccess()),l.registryAccess());
+        for(int i=0;i<8;i++) a.process(800+i*5);
+        check(a.recipeId.equals("sencly:processor") && a.buffered()==1 && a.input.get(0).is(Sencly.WIRE.get()),
+            "legacy powered recipe preserves queued input");
+        int wireBefore=player.getInventory().countItem(Sencly.WIRE.get());
+        a.collect(player);
+        check(a.buffered()==0 && player.getInventory().countItem(Sencly.WIRE.get())==wireBefore+1,
+            "legacy queued input is recoverable");
         a.cargo=ItemStack.EMPTY;
         a.configure(new ItemStack(Items.STICK));
         check(a.recipeId.equals("minecraft:stick"),"assembler selects vanilla recipe by sample");
         check(a.accept(new ItemStack(Items.OAK_PLANKS,2)) && a.buffered()==2,"assembler accepts planks via belt");
         for(int i=0;i<8;i++) a.process(900+i*5);
-        check(a.cargo.is(Items.STICK) && a.cargo.getCount()==2 && a.buffered()==0,"assembler crafts vanilla recipe from buffer");
+        check(a.cargo.is(Items.STICK) && a.cargo.getCount()==4 && a.buffered()==0,"assembler crafts vanilla recipe from buffer");
         a.cargo=ItemStack.EMPTY;
         var r=(Refiner)station(l,9,6,Industry.REFINER.get(),Direction.EAST);
         check(Refiner.smeltable(l,new ItemStack(Items.SAND)) && !Refiner.smeltable(l,new ItemStack(Items.DIRT)),"refiner reads smelting recipes");
@@ -540,6 +621,11 @@ public final class Smoke {
         for(int i=0;i<20;i++) r.process(i*5);
         check(r.head.is(Items.GLASS) && r.cargo.isEmpty() && r.charge==7,"refiner halves furnace time");
         barrel(l,a.getBlockPos().east());
+        // Seed two fresh batches after the separate blocked-output and migration checks.
+        source.clearContent();
+        source.setItem(0,new ItemStack(Sencly.WIRE.get(),8));
+        source.setItem(1,new ItemStack(Sencly.createItem("shaft"),2));
+        a.configure(new ItemStack(Sencly.COIL.get()));
         var ore=plant.west(4);
         l.setBlockAndUpdate(ore.below(),Industry.REDSTONE.get().defaultBlockState());
         station(l,-4,0,Industry.MINER.get(),Direction.SOUTH);
@@ -595,11 +681,19 @@ public final class Smoke {
         tick++;
         if(tick==20) {
             var file=ServerQuestFile.INSTANCE;
-            check(file!=null && file.getAllTasks().size()==63 && file.getAllChapters().size()==7,"server quest graph");
+            check(file!=null && file.getAllTasks().size()==QUEST_COUNT && file.getAllChapters().size()==QUEST_CHAPTERS,"server quest graph");
             check(file.getQuest(0x5200000000000012L)!=null,"industrial branch endpoint");
-            for(long[] pair:new long[][]{{0x101,1},{0x201,0x12},{0x301,0x204},{0x401,0x304},{0x404,0x403},{0x601,0x404},{0x605,0x604},{0x205,0x201},{0x305,0x302},{0x405,0x402}})
-                check(file.getQuest(0x5200000000000000L+pair[0]).hasDependency(file.getQuest(0x5200000000000000L+pair[1])),
-                    "quest dependency "+Long.toHexString(pair[0])+" <- "+Long.toHexString(pair[1]));
+            final long base=0x5200000000000000L;
+            // First entry is the quest; remaining entries are the complete set of direct prerequisites.
+            for(long[] row:new long[][]{
+                {0x105,1},{0x101,0x105},{0x19,3},{0x201,0x12,0x15,0x17,0x18},{0x204,0x203},{0x301,0x204},{0x401,0x304},
+                {0x404,0x403},{0x601,0x403},{0x602,0x601},{0x603,0x602},{0x604,0x603},{0x606,0x604},{0x605,0x604},
+                {0x205,0x201},{0x305,0x302},{0x405,0x402},{0x508,0x507}}) {
+                var quest=file.getQuest(base+row[0]);
+                check(quest!=null && quest.streamDependencies().count()==row.length-1,"quest prerequisites "+Long.toHexString(row[0]));
+                for(int i=1;i<row.length;i++)
+                    check(quest.hasDependency(file.getQuest(base+row[i])),"quest dependency "+Long.toHexString(row[0])+" <- "+Long.toHexString(row[i]));
+            }
             BeltMotion motion=new BeltMotion();
             motion.record(100,new ItemStack(Items.RAW_IRON),ItemStack.EMPTY,Direction.WEST,false);
             var old=motion.sample(104);
@@ -608,13 +702,19 @@ public final class Smoke {
             motion.record(100,ItemStack.EMPTY,ItemStack.EMPTY,Direction.NORTH,false);
             check(motion.sample(104.9)==old && motion.sample(105).head().is(Items.RAW_IRON) &&
                 motion.sample(106).progress(106)==.2f,"ordered half-slot handoff and stale update ignored");
-            check(file.getQuest(0x6200000000000001L).hasDependency(file.getQuest(0x5200000000000004L)),
-                "copper sheet opens the workshop chapter");
-            check(file.getQuest(0x6200000000000013L).streamDependencies().count()==3,
-                "commissioning joins three industrial branches");
+            final long workshopBase=0x6200000000000000L;
+            for(long[] row:new long[][]{
+                {workshopBase+1,base+4},
+                {workshopBase+7,workshopBase+2,workshopBase+6,base+0x204},
+                {workshopBase+0x13,workshopBase+9,workshopBase+0x12,workshopBase+0x11}}) {
+                var quest=file.getQuest(row[0]);
+                check(quest!=null && quest.streamDependencies().count()==row.length-1,"workshop prerequisites "+Long.toHexString(row[0]));
+                for(int i=1;i<row.length;i++)
+                    check(quest.hasDependency(file.getQuest(row[i])),"workshop dependency "+Long.toHexString(row[0])+" <- "+Long.toHexString(row[i]));
+            }
             check(p.getInventory().contains(new ItemStack(Sencly.TERMINAL.get())), "starter terminal");
             check(p.getInventory().contains(Sencly.guide()), "first login handbook");
-            for(String key:new String[]{"terminal","star_alloy","star_belts","star_mechanisms","miner","belt","miner_batch","belt_batch","smelter","splitter","visor","visor_mk2","wrench","extractor","extractor_mk2","power_cell","charging_dock","micro_crystal","processor","turbine","particle_container","space_warper","vacuum_tube"})
+            for(String key:new String[]{"terminal","star_alloy","star_belts","star_mechanisms","miner","belt","miner_batch","belt_batch","smelter","splitter","visor","visor_mk2","wrench","extractor","extractor_mk2","power_cell","charging_dock","turbine","particle_container"})
                 check(l.getRecipeManager().byKey(ResourceLocation.fromNamespaceAndPath("sencly",key)).isPresent(),key);
             var natural=Industry.scan(l,p.blockPosition());
             System.out.println("[SMOKE] natural veins "+natural);

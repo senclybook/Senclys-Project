@@ -11,7 +11,7 @@
       x: -4.0d
       y: 0.0d
       icon: { id: "minecraft:book" }
-      dependencies: ["5200000000000404"]
+      dependencies: ["5200000000000403"]
       tasks: [{
         id: "5300000000000601"
         type: "checkmark"
@@ -26,12 +26,12 @@
       id: "5200000000000602"
       x: -2.0d
       y: 0.0d
-      icon: { id: "create:precision_mechanism" }
+      icon: { id: "sencly:circuit" }
       dependencies: ["5200000000000601"]
       tasks: [{
         id: "5300000000000602"
         type: "item"
-        item: { count: 1, id: "create:precision_mechanism" }
+        item: { count: 1, id: "sencly:circuit" }
         count: 8L
         consume_items: false
       }]
@@ -45,13 +45,13 @@
       id: "5200000000000603"
       x: 0.0d
       y: 0.0d
-      icon: { id: "create:copper_sheet" }
+      icon: { id: "sencly:copper_wire" }
       dependencies: ["5200000000000602"]
       tasks: [{
         id: "5300000000000603"
         type: "item"
-        item: { count: 1, id: "create:copper_sheet" }
-        count: 128L
+        item: { count: 1, id: "sencly:copper_wire" }
+        count: 32L
         consume_items: false
       }]
       rewards: [{
@@ -64,13 +64,13 @@
       id: "5200000000000604"
       x: 2.0d
       y: 0.0d
-      icon: { id: "create:andesite_alloy" }
+      icon: { id: "sencly:processor" }
       dependencies: ["5200000000000603"]
       tasks: [{
         id: "5300000000000604"
         type: "item"
-        item: { count: 1, id: "create:andesite_alloy" }
-        count: 128L
+        item: { count: 1, id: "sencly:processor" }
+        count: 4L
         consume_items: false
       }]
       rewards: [{
@@ -86,7 +86,7 @@
       icon: { id: "sencly:star_core" }
       shape: "hexagon"
       size: 1.5d
-      dependencies: ["5200000000000604", "5200000000000606"]
+      dependencies: ["5200000000000604"]
       tasks: [{
         id: "5300000000000605"
         type: "checkmark"
@@ -106,9 +106,7 @@
       dependencies: ["5200000000000604"]
       tasks: [{
         id: "5300000000000606"
-        type: "item"
-        item: { count: 1, id: "sencly:space_warper" }
-        consume_items: false
+        type: "custom"
       }]
       rewards: [{ id: "5400000000000606", type: "xp", xp: 400 }]
     }

@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "materials": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "sencly:splitter"
+          }
+        ]
+      }
+    },
+    "known": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipe": "sencly:sorter"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "materials",
+      "known"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "sencly:sorter"
+    ]
+  }
+}

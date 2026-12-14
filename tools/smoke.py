@@ -3,15 +3,16 @@ from build import *
 
 def run():
     p, jar = profile()
+    CACHE.mkdir(exist_ok=True)
     run = Path(tempfile.mkdtemp(prefix="smoke-", dir=CACHE))
     print("Test game:",run,flush=True)
     (run/"mods").mkdir()
     (run/"natives").mkdir()
     install_pack_files(run,"version:3955\nlang:zh_cn\npauseOnLostFocus:false\nonboardAccessibility:false\n"
                            "renderDistance:5\nsimulationDistance:6\nsoundCategory_master:0.0\nmaxFps:40\nguiScale:2\n")
-    for d in DEPS:
-        shutil.copyfile(jar.parent/"mods"/d,run/"mods"/d)
-    compile_mod(p,run/"mods"/MOD,test=True)
+    for name, source in dependency_files(jar.parent).items():
+        shutil.copyfile(source,run/"mods"/name)
+    compile_modules(p, run/"mods", selected_modules(), test=True)
     libs=libraries(p)
     local_jar = run/"test-1.21.1.jar"
     shutil.copyfile(jar,local_jar)

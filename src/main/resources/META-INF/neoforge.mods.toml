@@ -30,3 +30,10 @@ modId="create"
 type="required"
 versionRange="[6.0.6,7)"
 side="BOTH"
+
+[[dependencies.sencly]]
+modId="oritech"
+type="optional"
+versionRange="[1.2.14]"
+ordering="AFTER"
+side="BOTH"

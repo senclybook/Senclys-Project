@@ -29,13 +29,12 @@ final class Assembler extends Machine {
     record Plan(String id,String title) {}
     static final Plan[] PLANS={
         new Plan("copper_wire","铜线"), new Plan("coil","铜线圈"), new Plan("machine_frame","标准机架"),
-        new Plan("circuit","基础电路板"), new Plan("motor","电动机"), new Plan("belt_roll","运输带 · 整卷"),
-        new Plan("splitter_batch","分流器 · 批量"), new Plan("miner_batch","一代矿机 · 批量"),
+        new Plan("motor","电动机"), new Plan("belt_roll","运输带 · 整卷"),
+        new Plan("splitter_batch","分合器 · 批量"), new Plan("miner_batch","一代矿机 · 批量"),
         new Plan("miner_mk2","二代矿机"), new Plan("smelter","自动冶炼炉"), new Plan("crusher","辊式破碎机"),
         new Plan("assembler","装配台 Mk.I"), new Plan("belt_batch","运输带 · 铜板"),
-        new Plan("belt","运输带 · 铜锭"), new Plan("miner","一代矿机"), new Plan("splitter","分流器"),
-        new Plan("vacuum_tube","真空管"), new Plan("micro_crystal","微晶元件"), new Plan("processor","处理器"),
-        new Plan("turbine","电磁涡轮"), new Plan("particle_container","粒子容器"), new Plan("space_warper","空间翘曲器")
+        new Plan("belt","运输带 · 铜锭"), new Plan("miner","一代矿机"), new Plan("splitter","分合器"),
+        new Plan("turbine","电磁涡轮"), new Plan("particle_container","粒子容器")
     };
     final NonNullList<ItemStack> input=NonNullList.withSize(SLOTS,ItemStack.EMPTY);
     String recipeId="";
@@ -168,7 +167,7 @@ final class Assembler extends Machine {
         if(recipeId.isEmpty()) return "装配待命";
         for(var plan:PLANS) if(recipeId.equals("sencly:"+plan.id)) return plan.title;
         var recipe=live();
-        if(recipe==null) return "装配待命";
+        if(recipe==null) return "旧配方已停用 · 请重选";
         return recipe.getResultItem(level.registryAccess()).getHoverName().getString();
     }
     Component status() {

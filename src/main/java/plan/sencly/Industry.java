@@ -45,10 +45,11 @@ final class Industry {
     static final DeferredBlock<MachineBlock> BELT=machine("belt",true);
     static final DeferredBlock<MachineBlock> SMELTER=machine("smelter",false);
     static final DeferredBlock<MachineBlock> DOCK=machine("charging_dock",false);
+    static final DeferredBlock<MachineBlock> SORTER=machine("sorter",false);
     static final DeferredBlock<MachineBlock> SPLITTER=machine("splitter",false);
     static final DeferredBlock<MachineBlock> REFINER=machine("refiner",false);
     static final Supplier<BlockEntityType<Machine>> MACHINE=TYPES.register("machine",
-        ()->BlockEntityType.Builder.of(Machine::create,MINER.get(),BELT.get(),SMELTER.get(),SPLITTER.get(),CRUSHER.get(),MINER2.get(),ASSEMBLER.get(),DOCK.get(),REFINER.get()).build(null));
+        ()->BlockEntityType.Builder.of(Machine::create,MINER.get(),BELT.get(),SMELTER.get(),SPLITTER.get(),SORTER.get(),CRUSHER.get(),MINER2.get(),ASSEMBLER.get(),DOCK.get(),REFINER.get()).build(null));
 
     static final Supplier<BlockEntityType<OreCell>> CELL=TYPES.register("deposit",
         ()->BlockEntityType.Builder.of(OreCell::new,IRON.get(),COPPER.get(),COAL.get(),REDSTONE.get()).build(null));
@@ -65,7 +66,7 @@ final class Industry {
         String tab=event.getTabKey().location().toString();
         if(tab.equals("minecraft:redstone_blocks")) {
             event.accept(MINER.get()); event.accept(BELT.get());
-            event.accept(SMELTER.get()); event.accept(SPLITTER.get()); event.accept(Sencly.TERMINAL.get());
+            event.accept(SMELTER.get()); event.accept(SPLITTER.get()); event.accept(SORTER.get()); event.accept(Sencly.TERMINAL.get());
             event.accept(DOCK.get()); event.accept(MINER2.get()); event.accept(ASSEMBLER.get()); event.accept(CRUSHER.get());
             event.accept(REFINER.get());
             event.accept(Sencly.WIRE.get()); event.accept(Sencly.COIL.get()); event.accept(Sencly.FRAME.get());

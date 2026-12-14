@@ -1,0 +1,4 @@
+{
+  "parent": "sencly:block/splitter",
+  "textures": {"alloy": "minecraft:block/oxidized_copper"}
+}

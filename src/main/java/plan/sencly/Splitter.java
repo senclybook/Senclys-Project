@@ -1,30 +1,57 @@
 package plan.sencly;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
 
 final class Splitter extends Machine {
-    boolean rightNext;
-    Item filter=Items.AIR;
+    // Clockwise offsets from the painted front. The two cursors are independent.
+    private int inputNext,outputNext;
 
     Splitter(BlockPos pos,BlockState state) { super(pos,state); }
 
-    // Store a type only. The player's sample and its components never enter the inventory.
-    void configure(ItemStack sample) {
-        filter=sample.isEmpty()?Items.AIR:sample.getItem();
-        blocked=false;
+    private Direction port(int index) {
+        Direction front=direction();
+        return switch(index&3) {
+            case 0 -> front;
+            case 1 -> front.getClockWise();
+            case 2 -> front.getOpposite();
+            default -> front.getCounterClockWise();
+        };
+    }
+
+    boolean receive(Machine source,Direction from,ItemStack item) {
+        if(!head.isEmpty() && !cargo.isEmpty()) return false;
+        // Adjacent junctions have no belt arrows. Only connect a painted
+        // outlet to an unpainted inlet, never two bidirectional ports.
+        if(source instanceof Splitter && (from==port(0) || from==port(1))) return false;
+        if(!source.belt) return accept(item);
+        // Other belts push in fixed tick order. Yield to an earlier ready
+        // input, not to an empty belt or a belt in a non-ticking chunk.
+        for(int i=0;i<4;i++) {
+            int index=(inputNext+i)&3;
+            Direction side=port(index);
+            if(side==from) {
+                inputNext=(index+1)&3;
+                return accept(item);
+            }
+            BlockPos pos=worldPosition.relative(side);
+            if(level.hasChunkAt(pos) && ((ServerLevel)level).shouldTickBlocksAt(ChunkPos.asLong(pos))
+                && level.getBlockEntity(pos) instanceof Machine m && m.belt
+                && m.direction()==side.getOpposite() && !m.head.isEmpty()) return false;
+        }
+        return false;
     }
 
     @Override boolean accept(ItemStack stack) {
+        if(stack.isEmpty()) return false;
         if(head.isEmpty()) head=stack.copyWithCount(1);
         else if(cargo.isEmpty()) cargo=stack.copyWithCount(1);
         else return false;
@@ -39,42 +66,47 @@ final class Splitter extends Machine {
             cargo=ItemStack.EMPTY;
             sync();
         }
-        boolean sorted=filter!=Items.AIR;
-        boolean right=sorted?head.is(filter):rightNext;
-        boolean sent=push(head,time,right?direction().getClockWise():direction());
-        if(!sent && !sorted) {
-            right=!right;
-            sent=push(head,time,right?direction().getClockWise():direction());
-        }
-        if(sent) {
-            rightNext=!right;
+        for(int i=0;i<4;i++) {
+            int index=(outputNext+i)&3;
+            Direction out=port(index);
+            // Machine.push rejects any belt pointing back into us. Preserve the
+            // old front/right rule for direct inventories and production blocks.
+            if(index>=2) {
+                BlockPos pos=worldPosition.relative(out);
+                if(!level.hasChunkAt(pos) || !(level.getBlockEntity(pos) instanceof Machine m && m.belt)) continue;
+            }
+            if(!push(head,time,out)) continue;
+            outputNext=(index+1)&3;
             head=cargo;
             cargo=ItemStack.EMPTY;
+            blocked=false;
+            sync();
+            return;
         }
-        if(sent || !blocked) {
-            blocked=!sent;
+        if(!blocked) {
+            blocked=true;
             sync();
         }
     }
 
     Component mode() {
-        return filter==Items.AIR?Component.literal("均分 · 直行与右转轮流出货"):
-            Component.literal("右转 ").append(filter.getDescription()).append(" · 其余直行");
+        return Component.literal("自动分合 · 直连容器或机器："+side()+"及其右侧");
     }
 
     @Override void describe(Player p) {
-        p.displayClientMessage(Component.literal("主出口朝"+side()+" · ").append(mode()),true);
+        p.displayClientMessage(mode(),true);
     }
 
     @Override protected void saveAdditional(CompoundTag tag,HolderLookup.Provider lookup) {
         super.saveAdditional(tag,lookup);
-        tag.putBoolean("rightNext",rightNext);
-        if(filter!=Items.AIR) tag.putString("filter",BuiltInRegistries.ITEM.getKey(filter).toString());
+        tag.putInt("inputNext",inputNext);
+        tag.putInt("outputNext",outputNext);
     }
+
     @Override protected void loadAdditional(CompoundTag tag,HolderLookup.Provider lookup) {
         super.loadAdditional(tag,lookup);
-        rightNext=tag.getBoolean("rightNext");
-        var key=ResourceLocation.tryParse(tag.getString("filter"));
-        filter=key==null?Items.AIR:BuiltInRegistries.ITEM.get(key);
+        inputNext=tag.getInt("inputNext")&3;
+        // Legacy samples never represented inventory. Ignore them, keeping both FIFO slots.
+        outputNext=tag.contains("outputNext") ? tag.getInt("outputNext")&3 : (tag.getBoolean("rightNext")?1:0);
     }
 }

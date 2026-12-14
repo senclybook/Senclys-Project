@@ -67,15 +67,12 @@ final class FieldKit {
                 var rot=player.isShiftKeyDown()?Rotation.COUNTERCLOCKWISE_90:Rotation.CLOCKWISE_90;
                 level.setBlockAndUpdate(pos,state.rotate(level,pos,rot));
                 if(level.getBlockEntity(pos) instanceof Machine m) {
-                    String note=m instanceof Splitter?" · 侧口朝"+side(m.direction().getClockWise()):"";
-                    player.displayClientMessage(Component.literal("§b出口朝"+m.side()+note),true);
+                    if(m instanceof Splitter || m instanceof Sorter) m.describe(player);
+                    else player.displayClientMessage(Component.literal("§b出口朝"+m.side()),true);
                 }
                 level.playSound(null,pos,SoundEvents.COPPER_BULB_TURN_ON,SoundSource.BLOCKS,.55f,1.4f);
             }
             return InteractionResult.sidedSuccess(level.isClientSide);
-        }
-        private String side(net.minecraft.core.Direction d) {
-            return switch(d) {case NORTH->"北";case SOUTH->"南";case EAST->"东";default->"西";};
         }
         @Override public void appendHoverText(ItemStack s,TooltipContext ctx,List<Component> out,TooltipFlag f) {
             out.add(Component.literal("右键机器或带子转动出口 · 潜行时反向旋转").withStyle(ChatFormatting.AQUA));

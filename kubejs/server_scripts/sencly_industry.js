@@ -1,80 +1,81 @@
-// 天书工程 · 动力车间。配方 ID 同时供 JEI 和装配台 Mk.I 读取。
+// 天书工程：Create 仅用于开荒，通电后由 Oritech 接手常用件与精密制造。
 ServerEvents.recipes(event => {
-  const make = (id, count, shape, parts) => {
-    event.shaped(Item.of('sencly:' + id, count), shape, parts).id('sencly:' + id)
+  const mc = id => 'minecraft:' + id
+  const s = id => 'sencly:' + id
+  const o = id => 'oritech:' + id
+  const make = (id, count, shape, parts, output) => {
+    event.shaped(Item.of(output || s(id), count), shape, parts).id(s(id))
   }
+  // 格式与 Oritech 1.2.14 随包配方相同；重复的条目分别占用输入槽。
+  const powered = (id, machine, out, count, time, items) => {
+    event.custom({ type: o(machine), ingredients: items.map(item => ({ item })),
+      results: [{ id: out, count }], time }).id(s(id))
+  }
+  const foundry = (id, out, count, a, b) => powered(id, 'foundry', out, count, 80, [a,b])
+  const assemble = (id, out, count, time, a, b, c, d) =>
+    powered(id, 'assembler', s(out), count, time, [a,b,c,d])
 
-  // 外勤装备。现场补给可重做，二级装备沿用原机。
-  make('wrench', 1, ['I I',' C ',' I '], {I:'minecraft:iron_ingot', C:'minecraft:copper_ingot'})
-  make('visor', 1, ['CCC','GRG'], {C:'minecraft:copper_ingot', G:'minecraft:glass', R:'minecraft:redstone'})
-  make('extractor', 1, [' G ','CRC',' I '], {G:'minecraft:glass', C:'minecraft:copper_ingot',
-    R:'minecraft:redstone', I:'minecraft:iron_ingot'})
-  make('visor_mk2', 1, ['SCS','GVG'], {S:'create:iron_sheet', C:'sencly:circuit',
-    G:'minecraft:amethyst_shard', V:'sencly:visor'})
-  make('extractor_mk2', 1, [' D ','CEC',' M '], {D:'minecraft:diamond', C:'sencly:coil',
-    E:'sencly:extractor', M:'sencly:motor'})
+  const iron = mc('iron_ingot')
+  const copper = mc('copper_ingot')
+  const redstone = mc('redstone')
+  const steel = o('steel_ingot')
+  const wire = s('copper_wire')
+  const coil = s('coil')
+  const motor = s('motor')
+  const frame = s('machine_frame')
+  const circuit = s('circuit')
 
-  make('power_cell', 1, [' C ','RGR',' C '], {C:'create:copper_sheet', R:'minecraft:redstone', G:'minecraft:glass'})
-  make('charging_dock', 1, [' W ','CFC','IRI'], {W:'sencly:coil', C:'create:copper_sheet',
-    F:'minecraft:furnace', I:'minecraft:iron_ingot', R:'minecraft:redstone'})
-
-  // 第一阶段：每块铜板可分成四根线，动力锯节材。
+  // 仅开荒工艺；每项均另有电气化途径。
   make('copper_wire', 4, ['S'], {S:'create:copper_sheet'})
-  make('coil', 1, [' W ', 'WSW', ' W '], {W:'sencly:copper_wire', S:'create:shaft'})
+  make('coil', 1, [' W ', 'WSW', ' W '], {W:wire, S:'create:shaft'})
   make('machine_frame', 2, ['IAI', 'A A', 'IAI'], {I:'create:iron_sheet', A:'create:andesite_alloy'})
-  make('motor', 1, [' I ', 'CSC', ' I '], {I:'create:iron_sheet', C:'sencly:coil', S:'create:shaft'})
-  make('circuit', 2, ['WRW', 'PGP'], {W:'sencly:copper_wire', R:'minecraft:redstone',
-    P:'create:copper_sheet', G:'minecraft:glass'})
+  make('motor', 1, [' I ', 'CSC', ' I '], {I:'create:iron_sheet', C:coil, S:'create:shaft'})
+  make('bootstrap_generator', 1, ['CCC','MFM','IRI'],
+    {C:copper,M:motor,F:mc('furnace'),I:iron,R:redstone}, o('basic_generator_block'))
+  make('bootstrap_foundry', 1, ['CCC','CBC','EME'],
+    {C:copper,B:mc('cauldron'),E:o('electrum_ingot'),M:motor}, o('foundry_block'))
 
-  // 第二阶段：破碎和装配可以独立开工。旧设备可以继续作为升级材料。
-  make('crusher', 1, ['G G', 'IFI', ' M '], {G:'create:cogwheel', I:'create:iron_sheet',
-    F:'sencly:machine_frame', M:'sencly:motor'})
-  make('assembler', 1, [' C ', 'MTM', 'BFB'], {C:'sencly:circuit', M:'sencly:motor',
-    T:'minecraft:crafting_table', B:'sencly:belt', F:'sencly:machine_frame'})
-  make('miner_mk2', 1, [' C ', 'MDM', 'IFI'], {C:'sencly:circuit', M:'sencly:motor',
-    D:'sencly:miner', I:'create:iron_sheet', F:'sencly:machine_frame'})
+  // 旧存档不用为找到镍矿而强制加载新区块。
+  make('bootstrap_pulverizer', 1, ['SIS','BCB','SMS'],
+    {S:steel,I:iron,B:mc('copper_block'),C:mc('piston'),M:motor}, o('pulverizer_block'))
 
-  event.custom({
-    type:'create:cutting', ingredients:[{item:'create:copper_sheet'}],
-    processing_time:70, results:[{id:'sencly:copper_wire',count:6}]
-  }).id('sencly:saw_wire')
-  event.custom({
-    type:'create:mixing', ingredients:[{item:'sencly:copper_wire'}, {item:'sencly:copper_wire'},
-      {item:'sencly:copper_wire'}, {item:'sencly:copper_wire'}, {item:'create:shaft'}, {item:'create:shaft'}],
-    results:[{id:'sencly:coil',count:2}]
-  }).id('sencly:mix_coils')
-  event.shaped(Item.of('sencly:belt',48), ['NNN','SWS','PPP'], {N:'minecraft:iron_nugget',
-    S:'create:copper_sheet', W:'sencly:copper_wire', P:'#minecraft:planks'}).id('sencly:belt_roll')
-  event.shaped(Item.of('sencly:splitter',4), [' B ','BCB',' B '],
-    {B:'sencly:belt',C:'sencly:circuit'}).id('sencly:splitter_batch')
+  // Foundry 可以自给；挖矿或旧库存不必再交给 Create。
+  foundry('saw_wire', wire, 6, copper, copper)
+  foundry('mix_coils', coil, 2, wire, iron)
+  foundry('electric_frame', frame, 2, steel, iron)
+  foundry('electric_motor', motor, 1, coil, steel)
+  make('oritech_motor_adapter', 1, ['CMC'], {C:copper,M:motor}, o('motor'))
 
-  // 仿 GTNH 的电路工序：基板靠搅拌器混合，覆铜靠压块机，蚀刻靠鼓风机水洗。
-  event.custom({
-    type:'create:mixing', ingredients:[{item:'minecraft:paper'}, {item:'minecraft:paper'},
-      {item:'minecraft:clay_ball'}],
-    results:[{id:'sencly:circuit_board',count:2}]
-  }).id('sencly:mix_board')
-  event.custom({
-    type:'create:compacting', ingredients:[{item:'sencly:circuit_board'}, {item:'sencly:copper_wire'}],
-    results:[{id:'sencly:coated_board',count:1}]
-  }).id('sencly:coat_board')
-  event.custom({
-    type:'create:splashing', ingredients:[{item:'sencly:coated_board'}],
-    results:[{id:'sencly:circuit',count:2}]
-  }).id('sencly:etch_circuit')
+  // 以合金和电机开启电装，不强制先去下界/末地或依赖世界生成。
+  make('bootstrap_electric_assembler', 1, ['CEC','MAM','FBF'],
+    {C:copper,E:o('electrum_ingot'),M:motor,A:steel,F:frame,B:mc('blast_furnace')}, o('assembler_block'))
 
-  // 第三阶段：DSP 式零部件树。微晶元件 → 处理器；电动机 → 电磁涡轮 → 粒子容器 → 空间翘曲器。
-  // 尺寸保持 3×3 或 3×2，便于装配台 Mk.I 备料。
-  make('vacuum_tube', 2, [' G ','GWG',' G '],
-    {G:'minecraft:glass', W:'sencly:copper_wire'})
-  make('micro_crystal', 2, [' V ','GRG',' W '],
-    {V:'sencly:vacuum_tube', G:'minecraft:glass', R:'minecraft:redstone', W:'sencly:copper_wire'})
-  make('processor', 1, ['CMC',' V '],
-    {C:'sencly:circuit', M:'sencly:micro_crystal', V:'sencly:vacuum_tube'})
-  make('turbine', 1, [' I ','CMC',' I '],
-    {I:'create:iron_sheet', C:'sencly:coil', M:'sencly:motor'})
-  make('particle_container', 1, [' T ','TFC',' C '],
-    {T:'sencly:turbine', F:'sencly:machine_frame', C:'create:copper_sheet'})
-  make('space_warper', 1, ['PMP',' W ',' I '],
-    {P:'sencly:processor', M:'create:precision_mechanism', W:'sencly:particle_container', I:'create:iron_sheet'})
+  assemble('mix_board', 'circuit_board', 2, 72, mc('paper'), mc('paper'), mc('clay_ball'), mc('clay_ball'))
+  assemble('coat_board', 'coated_board', 2, 72, s('circuit_board'), s('circuit_board'), wire, wire)
+  assemble('etch_circuit', 'circuit', 2, 80, s('coated_board'), redstone, wire, mc('glass'))
+  assemble('vacuum_tube', 'vacuum_tube', 2, 72, mc('glass'), mc('glass'), wire, copper)
+  assemble('micro_crystal', 'micro_crystal', 2, 96, s('vacuum_tube'), mc('glass'), redstone, wire)
+  assemble('processor', 'processor', 1, 144, circuit, circuit, s('micro_crystal'), s('vacuum_tube'))
+
+  // 沿用旧物品及可用的工作台/装配台预设 ID。
+  make('wrench', 1, ['I I',' C ',' I '], {I:iron, C:copper})
+  make('visor', 1, ['CCC','GRG'], {C:copper, G:mc('glass'), R:redstone})
+  make('extractor', 1, [' G ','CRC',' I '], {G:mc('glass'), C:copper, R:redstone, I:iron})
+  make('visor_mk2', 1, ['SCS','GVG'], {S:steel, C:circuit, G:mc('amethyst_shard'), V:s('visor')})
+  make('extractor_mk2', 1, [' D ','CEC',' M '], {D:mc('diamond'), C:coil, E:s('extractor'), M:motor})
+  make('power_cell', 1, [' W ','RGR',' W '], {W:wire, R:redstone, G:mc('glass')})
+  make('charging_dock', 1, [' W ','CFC','IRI'],
+    {W:coil, C:copper, F:mc('furnace'), I:iron, R:redstone})
+  make('crusher', 1, ['I I', 'SFS', ' M '], {I:iron, S:steel, F:frame, M:motor})
+  make('assembler', 1, [' C ', 'MTM', 'BFB'], {C:circuit, M:motor, T:mc('crafting_table'), B:s('belt'), F:frame})
+  make('miner_mk2', 1, [' C ', 'MDM', 'IFI'], {C:circuit, M:motor, D:s('miner'), I:iron, F:frame})
+  make('electric_miner', 1, ['ICI', ' F ', ' I '], {C:copper,I:iron,F:frame}, s('miner'))
+  make('electric_smelter', 1, [' C ', 'IFI', ' C '], {C:copper,I:iron,F:mc('blast_furnace')}, s('smelter'))
+  make('belt_roll', 48, ['NNN','CWC','PPP'], {N:mc('iron_nugget'), C:copper, W:wire, P:'#minecraft:planks'})
+  make('splitter_batch', 4, [' B ','BCB',' B '], {B:s('belt'), C:circuit})
+  make('turbine', 1, [' I ','CMC',' I '], {I:steel,C:coil,M:motor})
+  make('particle_container', 1, [' T ','TFC',' C '], {T:s('turbine'), F:frame, C:copper})
+
+  // 旧翘曲器物品仍注册，保留存档；当前不提供工作台或机器配方。
+  event.remove({ id: s('space_warper') })
 })

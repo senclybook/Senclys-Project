@@ -43,7 +43,7 @@ public final class Sencly {
     static final DeferredItem<Item> WIRE=part("copper_wire","铜板手工分线 4 根 · 动力锯切出 6 根");
     static final DeferredItem<Item> COIL=part("coil","线圈可绕制，也可用动力搅拌器批量制作");
     static final DeferredItem<Item> FRAME=part("machine_frame","破碎机、装配台和二级矿机的通用机架");
-    static final DeferredItem<Item> CIRCUIT=part("circuit","覆铜板水洗蚀刻 · 装配台、二级矿机与分流器共用");
+    static final DeferredItem<Item> CIRCUIT=part("circuit","覆铜板水洗蚀刻 · 装配台、二级矿机与分合器共用");
     static final DeferredItem<Item> MOTOR=part("motor","双线圈驱动 · 破碎、装配与采矿共用");
     static final DeferredItem<Item> MICRO=part("micro_crystal","玻璃、红石与铜线合成的感光元件");
     static final DeferredItem<Item> PROCESSOR=part("processor","控制核心 · 电路板与微晶元件制成，空间翘曲器的关键");
@@ -173,7 +173,7 @@ public final class Sencly {
         if(state.getBlock() instanceof MachineBlock) {
             if(p.isShiftKeyDown() && p.level().getBlockEntity(event.getPos()) instanceof Machine device) {
                 if(device.belt) device.extract=!device.extract;
-                else if(device instanceof Splitter s) s.configure(p.getOffhandItem());
+                else if(device instanceof Sorter sorter) sorter.configure(p.getOffhandItem());
                 else if(device instanceof Assembler a) a.configure(p.getOffhandItem());
                 device.sync();
                 device.describe(p);
@@ -238,10 +238,11 @@ public final class Sencly {
             "§1§l基础运输带§r\n\n放置时朝向你的视线。\n调度器右键旋转机器，\n每秒最多通过4件。\n四台标准矿机可合流。\n箭头朝下一个方块。\n\n末端接箱子或木桶，\n也可接装好煤的熔炉。\n堵住时货物停在带上，\n空手右键可取回。\n合成配方请查 JEI。",
             "§1§l扩建车间§r\n\n用3铁锭、1铜锭和\n1安山合金做矿机。\n铜锭配3铁粒、2木板\n做12段基础带。\n\n先把铜锭压成铜板，\n同样的铁粒和木板\n就能做24段带。\n用铜板还可一次造\n两台矿机。按R查配方。",
             "§1§l自动冶炼炉§r\n\n用熔炉、2铁锭和\n2铜板做冶炼炉。\n从侧面送入粗铁、\n粗铜或粗金，箭头\n一端接带或木桶。\n\n煤炭或木炭供8锭，\n每秒出1锭。可右键\n加煤、机顶放煤桶，\n或接单独的供煤带。",
-            "§1§l分流与筛选§r\n\n让货物从背面进入。\n箭头向前和向右交替\n出货，堵一路走另一路。\n\n主手持调度器，副手\n拿样品，潜行右键\n分流器。同类物品右转，\n其余直行。堵塞时等待。\n副手留空重复操作，\n即可恢复均分。",
+            "§1§l物品筛选器§r\n\n分合器加基础电路板合成。\n背面和左侧进货。\n主手持调度器，副手\n拿样品，潜行右键。\n同类右转，其余直行。\n出口堵塞时等待。\n\n副手留空再操作，\n清除样品，全部直行。",
+            "§1§l传送带分合器§r\n\n在运输带上放置。\n四面带子朝内进货，\n其余带子轮流出货。\n\n一进可分两路或三路，\n多进可合成一路。\n堵一路就跳过，\n全堵时原地等待。\n\n直连容器或机器时，\n按机顶两个箭头出货。",
             "§1§l从仓库出货§r\n\n把基础带紧贴木桶、\n箱子或原版熔炉类方块。\n箭头背向容器。\n\n主手持调度器，潜行\n右键第一段运输带，\n开关后方取货。熔炉\n只从底部取出物品。\n\n准星指向机器查状态。",
             "§1§l动力车间§r\n\n压出第一块铜板后，\n按 J 选第二章。\n铁板和合金做机架。\n铜线缠上传动杆，\n两个线圈做一台电机。\n\n地表红色矿斑产红石。\n红石粉、玻璃、铜线\n和铜板合成电路板。\n按 R 查看合成摆法。",
-            "§1§l一矿两锭§r\n\n矿机出粗矿，送入\n辊式破碎机，每秒\n得到两份粉碎矿。\n接分流器，分别送到\n两台自动冶炼炉。\n\n每加工八份原矿，\n破碎用一块煤，\n冶炼另用两块煤。\n挑战模式还要给矿机\n单独供煤。",
+            "§1§l一矿两锭§r\n\n矿机出粗矿，送入\n辊式破碎机，每秒\n得到两份粉碎矿。\n接分合器，分别送到\n两台自动冶炼炉。\n\n每加工八份原矿，\n破碎用一块煤，\n冶炼另用两块煤。\n挑战模式还要给矿机\n单独供煤。",
             "§1§l装配台 Mk.I§r\n\n对标工作台，认全部\n3×3以内的合成配方。\n机顶可放原料木桶，\n或让传送带直接投料，\n也能手持原料右键放入。\n\n调度器潜行右键切换\n预设，副手放成品\n可直接选择配方。\n箭头方向接成品桶，\n给红石信号可暂停。",
             "§1§l二代采矿机§r\n\n一代矿机可直接升级。\n二代采速是一代两倍，\n上限每秒四份。\n标准模式每秒两份。\n\n用一台二代矿机接\n两台破碎机、四台炉，\n正常每秒可得四锭，\n刚好装满一条主带。",
             "§1§l可选 · 一号前哨§r\n\n采矿无需开战。\n要开辟前哨时，先在\n主世界另放一个木桶。\n调度器右键设为母港。\n\n周围32格抑制自然\n刷怪，别忘了围好墙。\n普通右键木桶时，\n手中请换别的物品。",

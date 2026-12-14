@@ -35,6 +35,7 @@ class Machine extends BlockEntity {
         if(state.is(Industry.DOCK.get())) return new Dock(pos,state);
         if(state.is(Industry.ASSEMBLER.get())) return new Assembler(pos,state);
         if(state.is(Industry.SMELTER.get())||state.is(Industry.CRUSHER.get())) return new Smelter(pos,state);
+        if(state.is(Industry.SORTER.get())) return new Sorter(pos,state);
         if(state.is(Industry.SPLITTER.get())) return new Splitter(pos,state);
         if(state.is(Industry.REFINER.get())) return new Refiner(pos,state);
         return new Machine(pos,state);
@@ -156,8 +157,10 @@ class Machine extends BlockEntity {
         if(!level.hasChunkAt(to)) return false;
         var target=level.getBlockEntity(to);
         if(target instanceof Machine next) {
-            if(next.direction()==out.getOpposite() ||
-                !((ServerLevel)level).shouldTickBlocksAt(ChunkPos.asLong(to))) return false;
+            if(!((ServerLevel)level).shouldTickBlocksAt(ChunkPos.asLong(to))) return false;
+            if(next instanceof Splitter junction) return junction.receive(this,out.getOpposite(),item);
+            if(next.direction()==out.getOpposite()) return false;
+            if(next instanceof Sorter && next.direction().getClockWise()==out.getOpposite()) return false;
             if(!next.belt) return next.accept(item);
             next.advance(time);
             if(!next.cargo.isEmpty()) return false;
@@ -196,7 +199,7 @@ class Machine extends BlockEntity {
         if(!head.isEmpty()) {
             p.getInventory().placeItemBackInInventory(head);
             head=ItemStack.EMPTY;
-            if(this instanceof Splitter && !cargo.isEmpty()) {
+            if((this instanceof Splitter || this instanceof Sorter) && !cargo.isEmpty()) {
                 head=cargo;
                 cargo=ItemStack.EMPTY;
             }

@@ -36,13 +36,21 @@ final class MachineBlock extends Block implements EntityBlock {
 
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) { b.add(FACING); }
     @Override public BlockState getStateForPlacement(BlockPlaceContext ctx) {
+        var existing=ctx.getLevel().getBlockState(ctx.getClickedPos());
+        if((this==Industry.SPLITTER.get() || this==Industry.SORTER.get()) && existing.is(Industry.BELT.get()))
+            return defaultBlockState().setValue(FACING,existing.getValue(FACING));
         return defaultBlockState().setValue(FACING,ctx.getHorizontalDirection());
+    }
+    @Override protected boolean canBeReplaced(BlockState state,BlockPlaceContext ctx) {
+        // Use normal BlockItem placement checks, including permissions and collision.
+        return (belt && (ctx.getItemInHand().is(Industry.SPLITTER.get().asItem()) || ctx.getItemInHand().is(Industry.SORTER.get().asItem())))
+            || super.canBeReplaced(state,ctx);
     }
     @Override protected BlockState rotate(BlockState state,Rotation rotation) {
         return state.setValue(FACING,rotation.rotate(state.getValue(FACING)));
     }
     @Override protected VoxelShape getShape(BlockState s,BlockGetter l,BlockPos pos,CollisionContext c) {
-        return belt?TRACK:s.is(Industry.SPLITTER.get())?FORK:super.getShape(s,l,pos,c);
+        return belt?TRACK:(s.is(Industry.SPLITTER.get()) || s.is(Industry.SORTER.get()))?FORK:super.getShape(s,l,pos,c);
     }
     @Override public BlockEntity newBlockEntity(BlockPos pos,BlockState state) { return Machine.create(pos,state); }
     @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level l,BlockState state,BlockEntityType<T> type) {
@@ -109,6 +117,7 @@ final class MachineBlock extends Block implements EntityBlock {
 
     @Override protected void onRemove(BlockState state,Level level,BlockPos pos,BlockState next,boolean moving) {
         if(!next.is(this) && !level.isClientSide && level.getBlockEntity(pos) instanceof Machine m) {
+            if(belt && (next.is(Industry.SPLITTER.get()) || next.is(Industry.SORTER.get()))) popResource(level,pos,new ItemStack(this));
             if(!m.cargo.isEmpty()) popResource(level,pos,m.cargo);
             if(!m.head.isEmpty()) popResource(level,pos,m.head);
             if(m instanceof Assembler assembler) {

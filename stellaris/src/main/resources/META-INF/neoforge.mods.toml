@@ -1,0 +1,28 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="sencly_stellaris"
+version="0.1.0"
+displayName="Sencly · 星系规划"
+description="按存档保存初始恒星系的布局与资源规划，不改写地形。"
+
+[[dependencies.sencly_stellaris]]
+modId="sencly"
+type="required"
+versionRange="[0.3.0,0.4.0)"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.sencly_stellaris]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+side="BOTH"
+
+[[dependencies.sencly_stellaris]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.211,21.2)"
+side="BOTH"

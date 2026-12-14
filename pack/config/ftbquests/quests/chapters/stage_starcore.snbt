@@ -26,13 +26,13 @@
       id: "5200000000000402"
       x: -1.0d
       y: 0.0d
-      icon: { id: "create:andesite_alloy" }
+      icon: { id: "sencly:motor" }
       dependencies: ["5200000000000401"]
       tasks: [{
         id: "5300000000000402"
         type: "item"
-        item: { count: 1, id: "create:andesite_alloy" }
-        count: 64L
+        item: { count: 1, id: "sencly:motor" }
+        count: 8L
         consume_items: false
       }]
       rewards: [{
@@ -45,13 +45,13 @@
       id: "5200000000000403"
       x: 1.0d
       y: 0.0d
-      icon: { id: "create:copper_sheet" }
+      icon: { id: "sencly:machine_frame" }
       dependencies: ["5200000000000402"]
       tasks: [{
         id: "5300000000000403"
         type: "item"
-        item: { count: 1, id: "create:copper_sheet" }
-        count: 64L
+        item: { count: 1, id: "sencly:machine_frame" }
+        count: 12L
         consume_items: false
       }]
       rewards: [{
@@ -84,13 +84,13 @@
       id: "5200000000000405"
       x: -1.0d
       y: 2.0d
-      icon: { id: "create:precision_mechanism" }
+      icon: { id: "sencly:micro_crystal" }
       shape: "diamond"
       dependencies: ["5200000000000402"]
       tasks: [{
         id: "5300000000000405"
         type: "item"
-        item: { count: 1, id: "create:precision_mechanism" }
+        item: { count: 1, id: "sencly:micro_crystal" }
         count: 2L
         consume_items: false
       }]

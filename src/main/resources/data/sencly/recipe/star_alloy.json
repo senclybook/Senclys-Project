@@ -1,0 +1,5 @@
+{
+  "type": "create:pressing",
+  "ingredients": [{"item":"sencly:star_core"}],
+  "results": [{"id":"create:andesite_alloy","count":12}]
+}

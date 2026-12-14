@@ -1,0 +1,94 @@
+package plan.sencly;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
+
+final class MachineBlock extends Block implements EntityBlock {
+    static final DirectionProperty FACING=BlockStateProperties.HORIZONTAL_FACING;
+    static final VoxelShape TRACK=Block.box(0,0,0,16,5,16);
+    static final VoxelShape FORK=Block.box(0,0,0,16,10,16);
+    final boolean belt;
+
+    MachineBlock(Properties p,boolean belt) {
+        super(p);
+        this.belt=belt;
+        registerDefaultState(defaultBlockState().setValue(FACING,Direction.NORTH));
+    }
+
+    @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) { b.add(FACING); }
+    @Override public BlockState getStateForPlacement(BlockPlaceContext ctx) {
+        return defaultBlockState().setValue(FACING,ctx.getHorizontalDirection());
+    }
+    @Override protected BlockState rotate(BlockState state,Rotation rotation) {
+        return state.setValue(FACING,rotation.rotate(state.getValue(FACING)));
+    }
+    @Override protected VoxelShape getShape(BlockState s,BlockGetter l,BlockPos pos,CollisionContext c) {
+        return belt?TRACK:s.is(Industry.SPLITTER.get())?FORK:super.getShape(s,l,pos,c);
+    }
+    @Override public BlockEntity newBlockEntity(BlockPos pos,BlockState state) { return Machine.create(pos,state); }
+    @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level l,BlockState state,BlockEntityType<T> type) {
+        if(l.isClientSide || type!=Industry.MACHINE.get()) return null;
+        return (level,pos,s,be)->((Machine)be).tick();
+    }
+
+    @Override protected ItemInteractionResult useItemOn(ItemStack stack,BlockState state,Level level,BlockPos pos,
+                                                       Player player,InteractionHand hand,BlockHitResult hit) {
+        if((state.is(Industry.SMELTER.get())||state.is(Industry.CRUSHER.get())) && Smelter.ingredient(stack,state.is(Industry.CRUSHER.get()))) {
+            if(!level.isClientSide && level.getBlockEntity(pos) instanceof Smelter furnace) {
+                int count=furnace.loadStack(stack);
+                if(!player.isCreative()) stack.shrink(count);
+                furnace.describe(player);
+            }
+            return ItemInteractionResult.sidedSuccess(level.isClientSide);
+        }
+        if((state.is(Industry.MINER.get())||state.is(Industry.MINER2.get())) && Machine.isFuel(stack) && Production.get(level).fuel()) {
+            if(!level.isClientSide && level.getBlockEntity(pos) instanceof Machine machine) {
+                if(machine.charge==0) {
+                    machine.charge=Machine.PER_COAL;
+                    if(!player.isCreative()) stack.shrink(1);
+                    machine.sync();
+                }
+                machine.describe(player);
+            }
+            return ItemInteractionResult.sidedSuccess(level.isClientSide);
+        }
+        return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+    }
+
+    @Override protected InteractionResult useWithoutItem(BlockState state,Level level,BlockPos pos,Player player,BlockHitResult hit) {
+        if(!player.getMainHandItem().isEmpty()) return InteractionResult.PASS;
+        if(!level.isClientSide && level.getBlockEntity(pos) instanceof Machine machine) {
+            machine.collect(player);
+        }
+        return InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    @Override protected void onRemove(BlockState state,Level level,BlockPos pos,BlockState next,boolean moving) {
+        if(!next.is(this) && !level.isClientSide && level.getBlockEntity(pos) instanceof Machine m) {
+            if(!m.cargo.isEmpty()) popResource(level,pos,m.cargo);
+            if(!m.head.isEmpty()) popResource(level,pos,m.head);
+            m.head=ItemStack.EMPTY;
+            m.cargo=ItemStack.EMPTY;
+        }
+        super.onRemove(state,level,pos,next,moving);
+    }
+}

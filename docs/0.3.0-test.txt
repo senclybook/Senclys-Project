@@ -1,0 +1,210 @@
+no wreck during first-bay
+no wreck during first-freighter
+no wreck during first-burst
+no wreck during first-ground
+all opening shots, duration 8737 ms
+natural end restores HUD without pending cue
+arrival ends at player eye height
+local terrain and current save wreck BlockPos{x=253, y=63, z=178}
+re-open first save before recovery, no replay and same wreck
+no wreck during bay
+no wreck during freighter
+no wreck during burst
+no wreck during ground
+all opening shots, duration 8761 ms
+natural end restores HUD without pending cue
+arrival ends at player eye height
+local terrain and current save wreck BlockPos{x=10, y=63, z=44}
+different procedural sites in two new saves
+click skips without swallowing input
+W skips without a menu
+wreck barrel and signal light
+no equipment before recovery
+cannot claim from spawn
+survivor and location persist before claim
+right click claims wreck
+starter machines and supplies recovered
+visor fitted, wrench and charged extractor issued
+claim once per player
+salvage fallback within four blocks if barrel destroyed
+server quest graph
+industrial branch endpoint
+quest dependency 101 <- 1
+quest dependency 201 <- 12
+quest dependency 301 <- 204
+quest dependency 401 <- 304
+quest dependency 404 <- 403
+late snapshot holds at endpoint
+ordered half-slot handoff and stale update ignored
+copper sheet opens the workshop chapter
+commissioning joins three industrial branches
+starter terminal
+first login handbook
+terminal
+star_alloy
+star_belts
+star_mechanisms
+miner
+belt
+miner_batch
+belt_batch
+smelter
+splitter
+visor
+visor_mk2
+wrench
+extractor
+extractor_mk2
+new normal terrain and deposit scan
+rotate machine
+fresh 10000 unit deposit
+optional coal requirement
+rotate machine
+fresh 10000 unit deposit
+optional coal requirement
+rotate machine
+fresh 10000 unit deposit
+optional coal requirement
+all three minerals on seed 328
+natural redstone patch found by survey
+generated mineral block entity
+generated mineral block entity
+generated mineral block entity
+generated mineral block entity
+exact 10000 units then depletion
+infinite leaves finite count unchanged
+10 minute regeneration
+ore count persistence
+world settings persistence
+64 buffer and full auto-stop
+rebuild keeps ore consumption
+craft sencly:miner x1
+craft sencly:miner_batch x2
+craft sencly:belt x12
+craft sencly:belt_batch x24
+craft sencly:smelter x1
+craft sencly:splitter x2
+reserve exactly one coal
+container extraction opt-in
+extract toggle and persistence
+offhand type copied without taking sample
+splitter bounded queue
+blocked filter cannot leak to other output
+save filter and both queued stacks
+resume sorted outputs in order
+clear filter with empty offhand
+alternate mode redirects around missing branch
+batch loading capacity and ore isolation
+reject invalid and mixed ore
+partial smelt saved
+auto-feed from top and copper ingot
+incompatible output pauses processing
+full output retains materials and heat
+resume smelting gold and save output
+KubeJS and Rhino active
+Create processing saw_wire
+Create processing mix_coils
+Mk.II 2/s and belt cap
+crusher accepts raw only
+two-slot output guard leaves input and fuel intact
+double copper and charge
+double gold
+assembly starts idle
+assembler sample selection
+assembly shortage takes nothing
+crafting grid matches copper_wire
+redstone stops assembler
+auto assemble copper_wire x4
+plan and product persist
+crafting grid matches coil
+auto assemble coil x1
+crafting grid matches machine_frame
+auto assemble machine_frame x2
+crafting grid matches circuit
+auto assemble circuit x2
+crafting grid matches motor
+auto assemble motor x1
+crafting grid matches belt_roll
+auto assemble belt_roll x48
+crafting grid matches splitter_batch
+auto assemble splitter_batch x4
+crafting grid matches miner_batch
+auto assemble miner_batch x2
+crafting grid matches miner_mk2
+auto assemble miner_mk2 x1
+crafting grid matches smelter
+auto assemble smelter x1
+crafting grid matches crusher
+auto assemble crusher x1
+crafting grid matches assembler
+auto assemble assembler x1
+crafting grid matches belt_batch
+auto assemble belt_batch x24
+crafting grid matches belt
+auto assemble belt x12
+crafting grid matches miner
+auto assemble miner x1
+crafting grid matches splitter
+auto assemble splitter x2
+blocked output preserves next batch
+wrench turns output clockwise
+sneak reverses output without toggling extraction
+long F does not swap hands
+remote extraction, shared node debit and FE cost x2
+FE simulated and actual charge
+empty extractor cannot draw power
+redstone field recharge
+Mk.II charge survives item copy
+salvage advancement completes first quest
+full inventory blocks output
+vanilla book unlock crusher
+vanilla book unlock assembler
+vanilla book unlock miner_mk2
+vanilla book unlock splitter_batch
+redstone extracted and delivered
+two automated coil batches delivered
+full belt with both slots and save
+Mk.II to two crushers to four furnaces, 100 ticks 10 raw -> 20 ingots
+miner 5 units in 100 game ticks, measured 5
+merged belt 20 units in 100 game ticks, measured 20
+standalone mine works without fuel
+infinite miner keeps finite reserve
+challenge consumes fuel
+resume to barrel
+corner belt to barrel
+feed furnace
+extractor and splitter in 100 ticks 10+10
+one coal produces eight ingots then waits, stores 4+4 charge 0 raw 3
+belt refuel and resume
+reject short route
+link outpost
+deny empty start
+first shipment
+abort without losing route
+three waves and reward
+navigation and auto-supply, copper plates used=8
+save round trip
+restart
+lost wave preserves route without reward
+local copper fallback after loss
+live intruders
+destroyed outpost cleans wave and preserves base
+held swap key highlights live redstone deposit, release clears scan
+client received moving half-slot snapshots
+client quest sync
+Chinese quest title
+52 quest descriptions
+industrial chapter localized
+three localized eras
+unique key f9
+unique key f7
+unique key n
+unique key m
+unique key y
+unique key j
+unique key i
+pinyin finds miner in JEI
+J opens FTB quest screen
+I opens production settings
+world owner applies infinite from GUI
+restore standard over network

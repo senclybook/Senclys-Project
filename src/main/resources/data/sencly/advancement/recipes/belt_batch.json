@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "materials": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "create:copper_sheet"
+          }
+        ]
+      }
+    },
+    "known": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipe": "sencly:belt_batch"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "materials",
+      "known"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "sencly:belt_batch"
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "replace": false,
+  "values": [
+    "sencly:iron_deposit",
+    "sencly:copper_deposit",
+    "sencly:coal_deposit",
+    "sencly:miner",
+    "sencly:belt",
+    "sencly:smelter",
+    "sencly:splitter",
+    "sencly:redstone_deposit",
+    "sencly:crusher",
+    "sencly:assembler",
+    "sencly:miner_mk2"
+  ]
+}

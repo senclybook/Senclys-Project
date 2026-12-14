@@ -1,0 +1,13 @@
+{
+    version: 13
+    fallback_locale: "zh_cn"
+    default_quest_shape: "circle"
+    default_consume_items: false
+    default_autoclaim_rewards: "disabled"
+    detection_delay: 20
+    progression_mode: "linear"
+    pause_game: false
+    show_lock_icons: true
+    drop_book_on_death: false
+    drop_loot_crates: false
+}

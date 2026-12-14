@@ -1,0 +1,845 @@
+package plan.sencly;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import dev.ftb.mods.ftbquests.client.ClientQuestFile;
+import dev.ftb.mods.ftbquests.quest.ServerQuestFile;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.*;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+
+@EventBusSubscriber(modid="sencly")
+public final class Smoke {
+    static boolean launched;
+    static volatile boolean done;
+    static volatile int tick, arrivalTicks;
+    static boolean wreckShot;
+    static BlockPos spawn;
+    static boolean captured, beltCapture, foundryCapture;
+    static BlockPos foundry, sorting;
+    static int straightStart,rightStart;
+    static int questTicks,frameIndex,arrived;
+    static volatile boolean introDone;
+    static long firstFrame, lastFrame;
+    static volatile boolean waitingOnFilm;
+    static int beltFrames;
+    static boolean liveMotion,probe,release,scanned;
+    static final BlockPos testNode=new BlockPos(8,119,7);
+    static int oreBefore;
+    static int menuWait;
+    static volatile int session;
+    static volatile BlockPos serverWreck;
+    static BlockPos firstWreck;
+    static boolean aerial;
+    static void changeWorld(Minecraft mc) {
+        mc.level.disconnect();
+        mc.disconnect(new TitleScreen());
+        mc.setScreen(new TitleScreen());
+        launched=false; session++; arrived=0; frameIndex=0; firstFrame=lastFrame=0; aerial=false; serverWreck=null;
+    }
+    static volatile boolean requestsBook;
+    static BlockPos line, bus;
+    static int baseline, oreAtStart;
+    static String screen;
+    static BlockPos home,front;
+    static final StringBuilder results=new StringBuilder();
+    static void check(boolean valid,String label) {
+        if(!valid) throw new AssertionError(label);
+        System.out.println("[SMOKE] PASS "+label);
+        results.append(label).append("\n");
+    }
+
+    static boolean industrialCapture;
+    static BlockPos plant;
+    static java.util.List<BlockPos> outlets;
+    static int ingotsBefore,minerBefore;
+    static int capturedFrames;
+    @SubscribeEvent(priority=net.neoforged.bus.api.EventPriority.LOWEST)
+    public static void footage(net.neoforged.neoforge.client.event.RenderFrameEvent.Post e) {
+        if(!Boolean.getBoolean("sencly.capture")) return;
+        if(tick>=173 && tick<=226 && tick>beltFrames) {
+            var game=Minecraft.getInstance();
+            beltFrames=tick;
+            net.minecraft.client.Screenshot.grab(game.gameDirectory,String.format("flow-%03d.png",tick-173),game.getMainRenderTarget(),c->{});
+        }
+        if(Opening.elapsed()<0 || session!=0) return;
+        int n=(int)(Opening.elapsed()*20/1000);
+        if(n<capturedFrames) return;
+        capturedFrames=n+1;
+        var mc=Minecraft.getInstance();
+        net.minecraft.client.Screenshot.grab(mc.gameDirectory,String.format("intro-%03d.png",n),mc.getMainRenderTarget(),c->{});
+    }
+
+    @SubscribeEvent public static void client(ClientTickEvent.Post e) {
+        if(!Boolean.getBoolean("sencly.test")) return;
+        Minecraft mc=Minecraft.getInstance();
+        if(done) { mc.stop(); return; }
+        String name=mc.screen==null?"game":mc.screen.getClass().getName();
+        if(!name.equals(screen)) { System.out.println("[SMOKE] "+name); screen=name; }
+        if(!launched && mc.screen instanceof TitleScreen && mc.getOverlay()==null) {
+            if(++menuWait<12) return;
+            menuWait=0;
+            launched=true;
+            if(session==1) {
+                mc.createWorldOpenFlows().openWorld("ArrivalA",()->{ System.err.println("World re-open failed"); done=true; });
+            } else {
+                String world=session==0?"ArrivalA":"SenclyTest";
+                var settings=new LevelSettings(world,GameType.CREATIVE,false,Difficulty.NORMAL,true,
+                    new GameRules(),WorldDataConfiguration.DEFAULT);
+                mc.createWorldOpenFlows().createFreshLevel(world,settings,new WorldOptions(session==0?832881L:328L,false,false),
+                    WorldPresets::createNormalWorldDimensions,mc.screen);
+            }
+            return;
+        }
+        if(session==1 && mc.level!=null && mc.player!=null && mc.screen==null) {
+            if(++arrived==60) {
+                try {
+                    check(Opening.elapsed()<0 && !OpeningCue.pending && firstWreck.equals(serverWreck),
+                        "re-open first save before recovery, no replay and same wreck");
+                    changeWorld(mc);
+                } catch(Throwable err) { err.printStackTrace(); done=true; }
+            }
+            return;
+        }
+        if(!introDone && mc.level!=null && mc.player!=null && mc.screen==null) {
+            try {
+                long ms=Opening.elapsed();
+                if(ms>850 && ms<5000 && mc.gameRenderer.getMainCamera().getPosition().y>mc.player.getY()+12) aerial=true;
+                if(++arrived==1) System.out.println("[SMOKE] opening pending="+OpeningCue.pending+" time="+ms);
+                if(ms>=0 && firstFrame==0) firstFrame=net.minecraft.Util.getMillis()-ms;
+                if(frameIndex<4 && ms>=new int[]{750,3450,4770,7590}[frameIndex]) {
+                    String fileName=(session==0?"first-":"")+new String[]{"bay","freighter","burst","ground"}[frameIndex++];
+                    check(waitingOnFilm && serverWreck!=null && !mc.level.getBlockState(serverWreck).is(Blocks.BARREL),
+                        "no wreck during "+fileName);
+                    System.out.println("[SMOKE] opening "+fileName+" "+ms);
+                    net.minecraft.client.Screenshot.grab(mc.gameDirectory,fileName+".png",mc.getMainRenderTarget(),c->{});
+                }
+                if(firstFrame!=0 && ms<0) {
+                    if(lastFrame==0) lastFrame=net.minecraft.Util.getMillis();
+                    if(net.minecraft.Util.getMillis()-lastFrame<2500 && (waitingOnFilm || serverWreck==null ||
+                            !mc.level.getBlockState(serverWreck).is(Blocks.BARREL))) return;
+                    long played=lastFrame-firstFrame;
+                    check(frameIndex==4 && played>=Opening.LENGTH && played<Opening.LENGTH+1200,"all opening shots, duration "+played+" ms");
+                    check(!OpeningCue.pending && mc.screen==null && !mc.options.hideGui,"natural end restores HUD without pending cue");
+                    check(mc.gameRenderer.getMainCamera().getPosition().distanceTo(mc.player.getEyePosition())<.5,"arrival ends at player eye height");
+                    check(aerial && serverWreck!=null && OpeningCue.target.equals(serverWreck) &&
+                        mc.level.getBlockState(serverWreck).is(Blocks.BARREL),"local terrain and current save wreck "+serverWreck);
+                    if(session==0) {
+                        firstWreck=serverWreck;
+                        changeWorld(mc);
+                        return;
+                    }
+                    check(!firstWreck.equals(serverWreck),"different procedural sites in two new saves");
+                    OpeningCue.pending=true;
+                    var mouse=new net.neoforged.neoforge.client.event.InputEvent.MouseButton.Pre(0,1,0);
+                    Opening.mouse(mouse);
+                    check(!mouse.isCanceled() && !OpeningCue.pending,"click skips without swallowing input");
+                    OpeningCue.pending=true;
+                    Opening.key(new net.neoforged.neoforge.client.event.InputEvent.Key(87,0,1,0));
+                    check(!OpeningCue.pending,"W skips without a menu");
+                    introDone=true;
+                }
+                if(arrived>330) throw new AssertionError("intro never started");
+            } catch(Throwable error) { error.printStackTrace(); done=true; }
+        }
+        if(arrivalTicks>=35 && !wreckShot && mc.screen==null && mc.level!=null) {
+            wreckShot=true;
+            net.minecraft.client.Screenshot.grab(mc.gameDirectory,"wreck.png",mc.getMainRenderTarget(),c->{});
+        }
+        if(tick>=34 && tick<65 && !probe && mc.level!=null) {
+            probe=true;
+            var swap=mc.options.keySwapOffhand;
+            net.minecraft.client.KeyMapping.click(swap.getKey());
+            swap.setDown(true);
+            mc.options.keyUse.setDown(true);
+        }
+        if(tick>=53 && tick<65 && !scanned && SurveyHud.held>=SurveyHud.HOLD) {
+            scanned=SurveyHud.contacts.stream().anyMatch(c->c.pos().equals(testNode)) &&
+                mc.player.getMainHandItem().is(FieldKit.LASER.get());
+            if(scanned) net.minecraft.client.Screenshot.grab(mc.gameDirectory,"scan.png",mc.getMainRenderTarget(),c->{});
+        }
+        if(tick>=65 && !release) {
+            release=true;
+            mc.options.keySwapOffhand.setDown(false);
+            mc.options.keyUse.setDown(false);
+        }
+        if(tick>=140 && !captured && mc.screen==null && mc.level!=null) {
+            captured=true;
+            net.minecraft.client.Screenshot.grab(mc.gameDirectory,"line.png",mc.getMainRenderTarget(),c->{});
+        }
+        if(tick>=173 && tick<225 && mc.level!=null && bus!=null &&
+            mc.level.getBlockEntity(bus.east(5)) instanceof Machine belt && belt.motion!=null) {
+            double time=mc.level.getGameTime()-BeltMotion.DELAY;
+            var frame=belt.motion.sample(time);
+            if(frame!=null && !frame.head().isEmpty() && frame.progress(time)>0 && frame.progress(time)<1)
+                liveMotion=true;
+        }
+        if(tick>=205 && !beltCapture && mc.screen==null && mc.level!=null) {
+            beltCapture=true;
+            net.minecraft.client.Screenshot.grab(mc.gameDirectory,"belt.png",mc.getMainRenderTarget(),c->{});
+        }
+        if(tick>=295 && !foundryCapture && mc.screen==null && mc.level!=null) {
+            foundryCapture=true;
+            net.minecraft.client.Screenshot.grab(mc.gameDirectory,"foundry.png",mc.getMainRenderTarget(),c->{});
+        }
+        if(tick>=360 && !industrialCapture && mc.screen==null && mc.level!=null) {
+            industrialCapture=true;
+            net.minecraft.client.Screenshot.grab(mc.gameDirectory,"factory.png",mc.getMainRenderTarget(),c->{});
+        }
+        if(requestsBook && mc.level!=null) {
+            try {
+                if(++questTicks==1) {
+                    check(scanned && SurveyHud.held==0,"held swap key highlights live redstone deposit, release clears scan");
+                    check(liveMotion,"client received moving half-slot snapshots");
+                    var file=ClientQuestFile.INSTANCE;
+                    check(file!=null && file.getAllChapters().size()==6 && file.getAllTasks().size()==52,"client quest sync");
+                    var ch=file.getAllChapters().getFirst();
+                    System.out.println("[SMOKE] chapter "+ch.getTitle().getString());
+                    check(ch.getTitle().getString().contains("第一条采矿线"),"Chinese quest title");
+                    check(file.getAllChapters().stream().flatMap(c->c.getQuests().stream()).allMatch(q->!q.getDescription().isEmpty()),"52 quest descriptions");
+                    check(file.getAllChapters().stream().anyMatch(c->c.getTitle().getString().contains("动力车间")),"industrial chapter localized");
+                    check(file.getAllChapters().stream().filter(c->c.getTitle().getString().contains("纪元")).count()==3,"three localized eras");
+                    for(var e2:java.util.Map.of("i","sencly.production","j","ftbquests.quests","m","ftbchunks.map","n","ftbchunks.add_waypoint",
+                            "y","findme.search","f7","moreoverlays.lightoverlay.desc","f9","moreoverlays.chunkbounds.desc").entrySet()) {
+                        var matches=java.util.Arrays.stream(mc.options.keyMappings)
+                            .filter(k->k.getKey().getName().equals("key.keyboard."+e2.getKey())).toList();
+                        check(matches.size()==1 && matches.getFirst().getName().equals("key."+e2.getValue()),"unique key "+e2.getKey());
+                    }
+                    var filter=mezz.jei.common.Internal.getJeiRuntime().getIngredientFilter();
+                    filter.setFilterText("caikuangji");
+                    boolean matches=filter.getFilteredItemStacks().stream().anyMatch(item->item.is(Industry.MINER.get().asItem()));
+                    filter.setFilterText("");
+                    check(matches,"pinyin finds miner in JEI");
+                    net.minecraft.client.KeyMapping.click(com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM.getOrCreate(74));
+                }
+                if(questTicks==28) {
+                    check(mc.screen instanceof dev.ftb.mods.ftblibrary.ui.ScreenWrapper wrapper &&
+                        wrapper.getGui() instanceof dev.ftb.mods.ftbquests.client.gui.quests.QuestScreen,"J opens FTB quest screen");
+                    net.minecraft.client.Screenshot.grab(mc.gameDirectory,"quests.png",mc.getMainRenderTarget(),c->{});
+                }
+                if(questTicks==31 && mc.screen instanceof dev.ftb.mods.ftblibrary.ui.ScreenWrapper w &&
+                     w.getGui() instanceof dev.ftb.mods.ftbquests.client.gui.quests.QuestScreen screen) {
+                    screen.selectChapter(ClientQuestFile.INSTANCE.getAllChapters().stream()
+                        .filter(c->c.getTitle().getString().contains("动力车间")).findFirst().orElseThrow());
+                }
+                if(questTicks==44) net.minecraft.client.Screenshot.grab(mc.gameDirectory,"technology.png",mc.getMainRenderTarget(),c->{});
+                if(questTicks==48) mc.setScreen(null);
+                if(questTicks==52) net.minecraft.client.KeyMapping.click(com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM.getOrCreate(73));
+                if(questTicks==65) {
+                    check(mc.screen instanceof ProductionScreen,"I opens production settings");
+                    net.minecraft.client.Screenshot.grab(mc.gameDirectory,"settings.png",mc.getMainRenderTarget(),c->{});
+                }
+                if(questTicks==70) {
+                    var menu=(ProductionScreen)mc.screen;
+                    menu.preset(Production.FREE);
+                    menu.save();
+                }
+                if(questTicks==94) {
+                    check(Production.client.equals(Production.FREE),"world owner applies infinite from GUI");
+                    net.neoforged.neoforge.network.PacketDistributor.sendToServer(Production.STANDARD);
+                }
+                if(questTicks>=118) {
+                    check(Production.client.equals(Production.STANDARD),"restore standard over network");
+                    Files.writeString(Path.of("PASS"),results.toString());
+                    done=true;
+                }
+            } catch(Throwable ex) { ex.printStackTrace(); done=true; }
+        }
+    }
+
+    static void click(ServerPlayer p,BlockPos pos) { click(p,pos,false); }
+
+    static void click(ServerPlayer p,BlockPos pos,boolean sneak) {
+        // The local player may have opened the guide or inspected the barrel between waves.
+        p.getInventory().selected=0;
+        p.setShiftKeyDown(sneak);
+        p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Sencly.TERMINAL.get()));
+        var hit=new BlockHitResult(Vec3.atCenterOf(pos),Direction.UP,pos,false);
+        var event=new PlayerInteractEvent.RightClickBlock(p,InteractionHand.MAIN_HAND,pos,hit);
+        NeoForge.EVENT_BUS.post(event);
+        if(!event.isCanceled()) throw new AssertionError("terminal click");
+    }
+
+    @SubscribeEvent public static void server(ServerTickEvent.Post e) {
+        if(done||requestsBook||!launched||!Boolean.getBoolean("sencly.test")) return;
+        ServerLevel l=e.getServer().overworld();
+        if(l.players().isEmpty()) return;
+        serverWreck=Route.get(l).wreck;
+        waitingOnFilm=Route.get(l).deferred && serverWreck!=null && !l.getBlockState(serverWreck).is(Blocks.BARREL);
+        if(!introDone) return;
+        try { run(l,l.players().getFirst()); }
+        catch(Throwable ex) {
+            ex.printStackTrace();
+            done=true;
+        }
+    }
+
+    static void craft(ServerLevel level,String grid,net.minecraft.world.level.block.Block expected,int number) {
+        var inputs=new java.util.ArrayList<ItemStack>();
+        for(char c:grid.toCharArray()) inputs.add(switch(c) {
+            case 'I' -> new ItemStack(Items.IRON_INGOT);
+            case 'C' -> new ItemStack(Items.COPPER_INGOT);
+            case 'A' -> new ItemStack(Sencly.createItem("andesite_alloy"));
+            case 'S' -> new ItemStack(Sencly.createItem("copper_sheet"));
+            case 'B' -> new ItemStack(Industry.BELT.get());
+            case 'N' -> new ItemStack(Items.IRON_NUGGET);
+            case 'F' -> new ItemStack(Items.FURNACE);
+            case 'P' -> new ItemStack(Items.BIRCH_PLANKS);
+            default -> ItemStack.EMPTY;
+        });
+        var input=net.minecraft.world.item.crafting.CraftingInput.of(3,grid.length()/3,inputs);
+        var recipe=level.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING,input,level).orElseThrow();
+        var out=recipe.value().assemble(input,level.registryAccess());
+        check(out.is(expected.asItem()) && out.getCount()==number,"craft "+recipe.id()+" x"+number);
+    }
+
+    static Machine place(ServerLevel l,BlockPos pos,MachineBlock block) {
+        l.setBlockAndUpdate(pos,block.defaultBlockState().setValue(MachineBlock.FACING,Direction.EAST));
+        return (Machine)l.getBlockEntity(pos);
+    }
+    static BarrelBlockEntity barrel(ServerLevel l,BlockPos pos) {
+        l.setBlockAndUpdate(pos,Blocks.BARREL.defaultBlockState());
+        return (BarrelBlockEntity)l.getBlockEntity(pos);
+    }
+    static int count(ServerLevel l,BlockPos pos,net.minecraft.world.item.Item item) {
+        return ((BarrelBlockEntity)l.getBlockEntity(pos)).countItem(item);
+    }
+    static Machine copy(ServerLevel level,Machine m) {
+        var copy=Machine.create(m.getBlockPos(),m.getBlockState());
+        copy.loadAdditional(m.saveWithoutMetadata(level.registryAccess()),level.registryAccess());
+        return copy;
+    }
+
+    static void workshop(ServerLevel l,ServerPlayer p) {
+        craft(l,"ICI A  I ",Industry.MINER.get(),1);
+        craft(l,"ISIPAPISI",Industry.MINER.get(),2);
+        craft(l,"NNNPCP",Industry.BELT.get(),12);
+        craft(l,"NNNPSP",Industry.BELT.get(),24);
+        craft(l," S IFI S ",Industry.SMELTER.get(),1);
+        craft(l," B BAB C ",Industry.SPLITTER.get(),2);
+
+        foundry=line.south(9);
+        for(var floor:BlockPos.betweenClosed(foundry.offset(-7,-1,-2),foundry.offset(11,-1,11)))
+            l.setBlockAndUpdate(floor,Blocks.SMOOTH_STONE.defaultBlockState());
+        for(var ore:BlockPos.betweenClosed(foundry.offset(-1,-1,-1),foundry.offset(0,-1,1)))
+            l.setBlockAndUpdate(ore,Industry.IRON.get().defaultBlockState());
+        place(l,foundry,Industry.MINER.get());
+        place(l,foundry.east(),Industry.BELT.get());
+        var f=(Smelter)place(l,foundry.east(2),Industry.SMELTER.get());
+        check(f.accept(new ItemStack(Items.COAL)) && !f.accept(new ItemStack(Items.COAL)),"reserve exactly one coal");
+        place(l,foundry.east(3),Industry.BELT.get());
+        place(l,foundry.east(4),Industry.SPLITTER.get());
+        place(l,foundry.east(5),Industry.BELT.get());
+        barrel(l,foundry.east(6));
+        for(int z=1;z<=2;z++)
+            l.setBlockAndUpdate(foundry.east(4).south(z),Industry.BELT.get().defaultBlockState().setValue(MachineBlock.FACING,Direction.SOUTH));
+        barrel(l,foundry.east(4).south(3));
+
+        sorting=foundry.south(8);
+        barrel(l,sorting).setItem(0,new ItemStack(Items.COAL,64));
+        var pull=place(l,sorting.east(),Industry.BELT.get());
+        check(!pull.extract,"container extraction opt-in");
+        click(p,sorting.east(),true);
+        check(pull.extract && copy(l,pull).extract && pull.direction()==Direction.EAST,"extract toggle and persistence");
+        place(l,sorting.east(2),Industry.SPLITTER.get());
+        barrel(l,sorting.east(3));
+        barrel(l,sorting.east(2).south());
+
+        var pos=sorting.east(6);
+        var s=(Splitter)place(l,pos,Industry.SPLITTER.get());
+        barrel(l,pos.east());
+        var iron=new ItemStack(Items.RAW_IRON);
+        var copper=new ItemStack(Items.RAW_COPPER);
+        p.setItemInHand(InteractionHand.OFF_HAND,iron.copy());
+        click(p,pos,true);
+        check(p.getOffhandItem().is(Items.RAW_IRON) && s.filter==Items.RAW_IRON,"offhand type copied without taking sample");
+        check(s.accept(iron) && s.accept(copper) && !s.accept(iron),"splitter bounded queue");
+        s.process(10);
+        check(s.blocked && count(l,pos.east(),Items.RAW_IRON)==0,"blocked filter cannot leak to other output");
+        var saved=(Splitter)copy(l,s);
+        check(saved.filter==Items.RAW_IRON && saved.head.is(Items.RAW_IRON) && saved.cargo.is(Items.RAW_COPPER),"save filter and both queued stacks");
+        barrel(l,pos.south());
+        s.process(15);
+        s.process(20);
+        check(count(l,pos.south(),Items.RAW_IRON)==1 && count(l,pos.east(),Items.RAW_COPPER)==1,"resume sorted outputs in order");
+        p.setItemInHand(InteractionHand.OFF_HAND,ItemStack.EMPTY);
+        click(p,pos,true);
+        p.setShiftKeyDown(false);
+        check(s.filter==Items.AIR,"clear filter with empty offhand");
+        l.setBlockAndUpdate(pos.south(),Blocks.AIR.defaultBlockState());
+        for(int n=0;n<4;n++) { s.accept(iron); s.process(25+5*n); }
+        check(count(l,pos.east(),Items.RAW_IRON)==4 && ((Splitter)copy(l,s)).rightNext,"alternate mode redirects around missing branch");
+
+        pos=sorting.west(4);
+        var kiln=(Smelter)place(l,pos,Industry.SMELTER.get());
+        check(kiln.loadStack(new ItemStack(Items.RAW_IRON,60))==60 &&
+            kiln.loadStack(new ItemStack(Items.RAW_GOLD,16))==0 &&
+            kiln.loadStack(new ItemStack(Items.RAW_IRON,16))==4 && kiln.cargo.getCount()==64 &&
+            kiln.loadStack(new ItemStack(Items.RAW_IRON,16))==0,"batch loading capacity and ore isolation");
+        kiln.cargo=ItemStack.EMPTY;
+        var supply=barrel(l,pos.above());
+        supply.setItem(0,new ItemStack(Items.CHARCOAL,2));
+        check(!kiln.accept(new ItemStack(Items.STONE)) && kiln.accept(copper) && !kiln.accept(iron),"reject invalid and mixed ore");
+        kiln.process(5);
+        var snapshot=(Smelter)copy(l,kiln);
+        check(snapshot.progress==5 && snapshot.charge==8 && snapshot.cargo.is(Items.RAW_COPPER),"partial smelt saved");
+        for(int n=2;n<=4;n++) kiln.process(n*5);
+        check(kiln.head.is(Items.COPPER_INGOT) && kiln.charge==7 && supply.getItem(0).getCount()==1,"auto-feed from top and copper ingot");
+        kiln.accept(new ItemStack(Items.RAW_GOLD));
+        for(int n=0;n<4;n++) kiln.process(n*5);
+        check(kiln.cargo.is(Items.RAW_GOLD) && kiln.charge==7,"incompatible output pauses processing");
+        kiln.head=new ItemStack(Items.GOLD_INGOT,64);
+        for(int n=0;n<4;n++) kiln.process(n*5);
+        check(kiln.cargo.is(Items.RAW_GOLD) && kiln.charge==7,"full output retains materials and heat");
+        kiln.head=ItemStack.EMPTY;
+        for(int n=0;n<4;n++) kiln.process(n*5);
+        check(kiln.head.is(Items.GOLD_INGOT) && kiln.charge==6 && ((Smelter)copy(l,kiln)).head.is(Items.GOLD_INGOT),"resume smelting gold and save output");
+    }
+
+    static Machine station(ServerLevel l,int x,int z,MachineBlock block,Direction facing) {
+        var pos=plant.offset(x,0,z);
+        l.setBlockAndUpdate(pos,block.defaultBlockState().setValue(MachineBlock.FACING,facing));
+        var machine=(Machine)l.getBlockEntity(pos);
+        if(machine instanceof Smelter) machine.accept(new ItemStack(Items.COAL));
+        return machine;
+    }
+    static void industrial(ServerLevel l,ServerPlayer player) {
+        check(net.neoforged.fml.ModList.get().isLoaded("kubejs") && net.neoforged.fml.ModList.get().isLoaded("rhino"),"KubeJS and Rhino active");
+        for(var name:new String[]{"saw_wire","mix_coils"}) check(l.getRecipeManager().byKey(ResourceLocation.fromNamespaceAndPath("sencly",name)).isPresent(),"Create processing "+name);
+        plant=line.south(28);
+        for(var floor:BlockPos.betweenClosed(plant.offset(-6,-1,-5),plant.offset(12,-1,10)))
+            l.setBlockAndUpdate(floor,Blocks.SMOOTH_STONE.defaultBlockState());
+        for(var ore:BlockPos.betweenClosed(plant.offset(-1,-1,-1),plant.offset(0,-1,0)))
+            l.setBlockAndUpdate(ore,Industry.IRON.get().defaultBlockState());
+        var miner=station(l,0,0,Industry.MINER2.get(),Direction.EAST);
+        check(miner.period(Production.STANDARD)==10 && miner.period(new Production(1000,5,false,false,false))==5,"Mk.II 2/s and belt cap");
+        station(l,1,0,Industry.BELT.get(),Direction.EAST);
+        station(l,2,0,Industry.SPLITTER.get(),Direction.EAST);
+        station(l,3,0,Industry.CRUSHER.get(),Direction.EAST);
+        station(l,4,0,Industry.SPLITTER.get(),Direction.EAST);
+        station(l,5,0,Industry.SMELTER.get(),Direction.EAST);
+        station(l,4,1,Industry.SMELTER.get(),Direction.SOUTH);
+        station(l,2,1,Industry.CRUSHER.get(),Direction.SOUTH);
+        station(l,2,2,Industry.SPLITTER.get(),Direction.SOUTH);
+        station(l,2,3,Industry.SMELTER.get(),Direction.SOUTH);
+        station(l,1,2,Industry.SMELTER.get(),Direction.WEST);
+        outlets=java.util.List.of(plant.east(6),plant.east(4).south(2),plant.east(2).south(4),plant.south(2));
+        for(var out:outlets) barrel(l,out);
+        var test=(Smelter)station(l,9,0,Industry.CRUSHER.get(),Direction.EAST);
+        check(test.accept(new ItemStack(Items.RAW_COPPER)) && !test.accept(new ItemStack(Sencly.createItem("crushed_raw_copper"))),"crusher accepts raw only");
+        test.head=new ItemStack(Sencly.createItem("crushed_raw_copper"),63);
+        for(int i=0;i<5;i++) test.process(100+i*5);
+        check(test.head.getCount()==63 && test.cargo.getCount()==1 && test.charge==8,"two-slot output guard leaves input and fuel intact");
+        test.head=ItemStack.EMPTY;
+        for(int i=0;i<4;i++) test.process(150+i*5);
+        check(test.head.is(Sencly.createItem("crushed_raw_copper")) && test.head.getCount()==2 && test.charge==7,"double copper and charge");
+        test.head=ItemStack.EMPTY;
+        test.accept(new ItemStack(Items.RAW_GOLD));
+        for(int i=0;i<4;i++) test.process(200+i*5);
+        check(test.head.is(Sencly.createItem("crushed_raw_gold")) && test.head.getCount()==2,"double gold");
+
+        var a=(Assembler)station(l,9,3,Industry.ASSEMBLER.get(),Direction.EAST);
+        var source=barrel(l,a.getBlockPos().above());
+        check(a.plan<0,"assembly starts idle");
+        player.setItemInHand(InteractionHand.OFF_HAND,new ItemStack(Sencly.MOTOR.get()));
+        click(player,a.getBlockPos(),true);
+        player.setShiftKeyDown(false);
+        check(a.job().equals("电动机") && player.getOffhandItem().is(Sencly.MOTOR.get()),"assembler sample selection");
+        player.setItemInHand(InteractionHand.OFF_HAND,ItemStack.EMPTY);
+        Sencly.give(player,new ItemStack(Sencly.MOTOR.get()));
+        Sencly.give(player,new ItemStack(Sencly.CIRCUIT.get()));
+        source.setItem(0,new ItemStack(Sencly.COIL.get(),1));
+        for(int i=0;i<8;i++) a.process(i*5);
+        check(source.getItem(0).getCount()==1 && a.cargo.isEmpty() && !a.missing.isEmpty(),"assembly shortage takes nothing");
+        for(int n=0;n<Assembler.PLANS.length;n++) {
+            a.plan=n;
+            var name=Assembler.PLANS[n].id();
+            var live=(net.minecraft.world.item.crafting.CraftingRecipe)l.getRecipeManager()
+                .byKey(ResourceLocation.fromNamespaceAndPath("sencly",name)).orElseThrow().value();
+            source.clearContent();
+            int slot=0;
+            var grid=new java.util.ArrayList<ItemStack>();
+            for(var ing:live.getIngredients()) {
+                if(ing.isEmpty()) {grid.add(ItemStack.EMPTY);continue;}
+                var sample=ing.getItems()[0].copyWithCount(1);
+                source.setItem(slot++,sample.copy());
+                grid.add(sample);
+            }
+            int width=grid.size()==1?1:3;
+            var input=net.minecraft.world.item.crafting.CraftingInput.of(width,grid.size()/width,grid);
+            var match=l.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING,input,l).orElseThrow();
+            check(match.id().getNamespace().equals("sencly") && match.id().getPath().equals(name),"crafting grid matches "+name);
+            if(n==0) {
+                l.setBlockAndUpdate(a.getBlockPos().west(),Blocks.REDSTONE_BLOCK.defaultBlockState());
+                for(int i=0;i<9;i++) a.process(i*5);
+                check(a.cargo.isEmpty() && !source.isEmpty(),"redstone stops assembler");
+                l.setBlockAndUpdate(a.getBlockPos().west(),Blocks.AIR.defaultBlockState());
+            }
+            for(int i=0;i<8;i++) a.process(i*5);
+            check(ItemStack.matches(a.cargo,live.getResultItem(l.registryAccess())) && source.isEmpty(),
+                "auto assemble "+name+" x"+a.cargo.getCount());
+            var copy=(Assembler)copy(l,a);
+            if(n==0) check(copy.plan==a.plan && copy.cargo.getCount()==4,"plan and product persist");
+            a.cargo=ItemStack.EMPTY;
+        }
+        a.configure(new ItemStack(Sencly.COIL.get()));
+        source.setItem(0,new ItemStack(Sencly.WIRE.get(),8));
+        source.setItem(1,new ItemStack(Sencly.createItem("shaft"),2));
+        for(int i=0;i<18;i++) a.process(i*5);
+        check(a.cargo.getCount()==1 && source.getItem(0).getCount()==4 && source.getItem(1).getCount()==1,"blocked output preserves next batch");
+        barrel(l,a.getBlockPos().east());
+        var ore=plant.west(4);
+        l.setBlockAndUpdate(ore.below(),Industry.REDSTONE.get().defaultBlockState());
+        station(l,-4,0,Industry.MINER.get(),Direction.SOUTH);
+        barrel(l,ore.south());
+    }
+
+    static int iron(ServerLevel l) {
+        return outlets.stream().mapToInt(p->count(l,p,Items.IRON_INGOT)).sum();
+    }
+    static void run(ServerLevel l,ServerPlayer p) throws Exception {
+        Route r=Route.get(l);
+        if(++arrivalTicks==1) {
+            spawn=p.blockPosition();
+            var at=r.wreck;
+            System.out.println("[SMOKE] wreck "+at+" spawn "+spawn);
+            check(at!=null && l.getBlockState(at).is(Blocks.BARREL) && l.getBlockState(at.above(2)).is(Blocks.SEA_LANTERN),"wreck barrel and signal light");
+            check(r.awaiting.contains(p.getUUID()) && !r.enrolled.contains(p.getUUID()) &&
+                !p.getInventory().contains(new ItemStack(Sencly.TERMINAL.get())),"no equipment before recovery");
+            check(!Sencly.recover(p,r),"cannot claim from spawn");
+            var restored=Route.load(r.save(new net.minecraft.nbt.CompoundTag(),l.registryAccess()),l.registryAccess());
+            check(restored.wreck.equals(at) && restored.awaiting.contains(p.getUUID()),"survivor and location persist before claim");
+            p.getAbilities().flying=true;
+            p.onUpdateAbilities();
+            p.teleportTo(l,at.getX()+2.5,at.getY()+7,at.getZ()-13.0,7,19);
+        }
+        if(arrivalTicks<47) return;
+        if(arrivalTicks==47) {
+            var at=r.wreck;
+            p.teleportTo(l,at.getX()+.5,at.getY()+1,at.getZ()-1.5,0,25);
+            var event=new PlayerInteractEvent.RightClickBlock(p,InteractionHand.MAIN_HAND,at,
+                new BlockHitResult(at.getCenter(),Direction.NORTH,at,false));
+            NeoForge.EVENT_BUS.post(event);
+            check(event.isCanceled() && r.enrolled.contains(p.getUUID()) && !r.awaiting.contains(p.getUUID()),"right click claims wreck");
+            check(p.getInventory().countItem(Industry.MINER.get().asItem())==1 &&
+                p.getInventory().countItem(Industry.BELT.get().asItem())==16 && p.getInventory().countItem(Items.BREAD)==8,
+                "starter machines and supplies recovered");
+            check(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).is(FieldKit.VISOR.get())
+                && p.getInventory().countItem(FieldKit.LASER.get())==1 && p.getInventory().countItem(FieldKit.WRENCH.get())==1,
+                "visor fitted, wrench and charged extractor issued");
+            check(!Sencly.recover(p,r) && p.getInventory().countItem(Industry.MINER.get().asItem())==1,"claim once per player");
+            // Recreate an unclaimed survivor in this isolated test. Loss of the barrel must not lock the kit.
+            r.enrolled.remove(p.getUUID());
+            r.awaiting.add(p.getUUID());
+            p.getInventory().clearContent();
+            l.setBlockAndUpdate(at,Blocks.AIR.defaultBlockState());
+            Wreck.signal(l,r);
+            check(r.enrolled.contains(p.getUUID()) && p.getInventory().countItem(Industry.MINER.get().asItem())==1,
+                "salvage fallback within four blocks if barrel destroyed");
+            p.teleportTo(l,spawn.getX()+.5,spawn.getY(),spawn.getZ()+.5,0,0);
+            p.getAbilities().flying=false;
+            p.onUpdateAbilities();
+        }
+        tick++;
+        if(tick==20) {
+            var file=ServerQuestFile.INSTANCE;
+            check(file!=null && file.getAllTasks().size()==52 && file.getAllChapters().size()==6,"server quest graph");
+            check(file.getQuest(0x5200000000000012L)!=null,"industrial branch endpoint");
+            for(long[] pair:new long[][]{{0x101,1},{0x201,0x12},{0x301,0x204},{0x401,0x304},{0x404,0x403}})
+                check(file.getQuest(0x5200000000000000L+pair[0]).hasDependency(file.getQuest(0x5200000000000000L+pair[1])),
+                    "quest dependency "+Long.toHexString(pair[0])+" <- "+Long.toHexString(pair[1]));
+            BeltMotion motion=new BeltMotion();
+            motion.record(100,new ItemStack(Items.RAW_IRON),ItemStack.EMPTY,Direction.WEST,false);
+            var old=motion.sample(104);
+            check(old.progress(104)==.8f && old.progress(105.5)==1 && old.progress(110)==1,"late snapshot holds at endpoint");
+            motion.record(105,ItemStack.EMPTY,new ItemStack(Items.RAW_IRON),Direction.NORTH,false);
+            motion.record(100,ItemStack.EMPTY,ItemStack.EMPTY,Direction.NORTH,false);
+            check(motion.sample(104.9)==old && motion.sample(105).head().is(Items.RAW_IRON) &&
+                motion.sample(106).progress(106)==.2f,"ordered half-slot handoff and stale update ignored");
+            check(file.getQuest(0x6200000000000001L).hasDependency(file.getQuest(0x5200000000000004L)),
+                "copper sheet opens the workshop chapter");
+            check(file.getQuest(0x6200000000000013L).streamDependencies().count()==3,
+                "commissioning joins three industrial branches");
+            check(p.getInventory().contains(new ItemStack(Sencly.TERMINAL.get())), "starter terminal");
+            check(p.getInventory().contains(Sencly.guide()), "first login handbook");
+            for(String key:new String[]{"terminal","star_alloy","star_belts","star_mechanisms","miner","belt","miner_batch","belt_batch","smelter","splitter","visor","visor_mk2","wrench","extractor","extractor_mk2"})
+                check(l.getRecipeManager().byKey(ResourceLocation.fromNamespaceAndPath("sencly",key)).isPresent(),key);
+            var natural=Industry.scan(l,p.blockPosition());
+            System.out.println("[SMOKE] natural veins "+natural);
+            check(!natural.isEmpty(),"new normal terrain and deposit scan");
+            line=new BlockPos(0,112,0);
+            for(var floor:BlockPos.betweenClosed(line.offset(-5,-1,-6),line.offset(10,-1,8)))
+                l.setBlockAndUpdate(floor,Blocks.SMOOTH_STONE.defaultBlockState());
+            p.teleportTo(l,line.getX()+4.5,line.getY()+1,line.getZ()+4.5,155,27);
+            for(int z=-2;z<=2;z+=2) {
+                BlockPos a=line.south(z);
+                for(int x=-1;x<=1;x++) for(int j=-1;j<=0;j++)
+                    l.setBlockAndUpdate(a.offset(x,-1,j),(z==0?Industry.COPPER:z<0?Industry.IRON:Industry.COAL).get().defaultBlockState());
+                l.setBlockAndUpdate(a,Industry.MINER.get().defaultBlockState());
+                click(p,a);
+                check(((Machine)l.getBlockEntity(a)).direction()==Direction.EAST,"rotate machine");
+                for(int i=1;i<=4;i++)
+                    l.setBlockAndUpdate(a.east(i),Industry.BELT.get().defaultBlockState().setValue(MachineBlock.FACING,Direction.EAST));
+                l.setBlockAndUpdate(a.east(5),(z<0?Blocks.FURNACE:Blocks.BARREL).defaultBlockState());
+                var m=(Machine)l.getBlockEntity(a);
+                check(m.ore()!=null && m.ore().left(r.production,l.getGameTime())==10000,"fresh 10000 unit deposit");
+                check(!m.mine(Production.HARD,l.getGameTime()),"optional coal requirement");
+            }
+            check(natural.keySet().containsAll(java.util.List.of(Industry.IRON.get(),Industry.COPPER.get(),Industry.COAL.get())),"all three minerals on seed 328");
+            if(!natural.containsKey(Industry.REDSTONE.get())) natural=Industry.scan(l,new BlockPos(0,64,0));
+            check(natural.containsKey(Industry.REDSTONE.get()),"natural redstone patch found by survey");
+            for(var pos:natural.values())
+                check(l.getBlockEntity(pos) instanceof OreCell c && c.mined==0,"generated mineral block entity");
+            // Count a full 10k depletion without accelerating time in the rest of the world.
+            var sample=new OreCell(line,Industry.IRON.get().defaultBlockState());
+            for(int k=0;k<10000;k++) if(!sample.take(r.production,k)) throw new AssertionError("early depletion "+k);
+            check(sample.mined==10000&&!sample.take(r.production,10000),"exact 10000 units then depletion");
+            check(sample.take(Production.FREE,11000)&&sample.mined==10000,"infinite leaves finite count unchanged");
+            var regen=new Production(10000,20,false,false,true);
+            check(!sample.take(regen,21998) && sample.take(regen,21999) && sample.mined==1,"10 minute regeneration");
+            var savedOre=new OreCell(line,Industry.IRON.get().defaultBlockState());
+            savedOre.loadAdditional(sample.saveWithoutMetadata(l.registryAccess()),l.registryAccess());
+            check(savedOre.mined==1 && savedOre.lastUse==21999,"ore count persistence");
+            r.production=Production.FREE;
+            check(Route.load(r.save(new net.minecraft.nbt.CompoundTag(),l.registryAccess()),l.registryAccess()).production.equals(Production.FREE),
+                "world settings persistence");
+            r.production=Production.STANDARD;
+            // Four independently ticking miners feed a single eastbound line from the north.
+            bus=line.north(4);
+            for(int x=0;x<8;x++)
+                l.setBlockAndUpdate(bus.east(x),Industry.BELT.get().defaultBlockState().setValue(MachineBlock.FACING,Direction.EAST));
+            for(int x=0;x<4;x++) {
+                var a=bus.east(x).north();
+                l.setBlockAndUpdate(a.below(),Industry.IRON.get().defaultBlockState());
+                l.setBlockAndUpdate(a,Industry.MINER.get().defaultBlockState().setValue(MachineBlock.FACING,Direction.SOUTH));
+            }
+            l.setBlockAndUpdate(bus.east(8),Blocks.BARREL.defaultBlockState());
+            var ref=line.west(4);
+            l.setBlockAndUpdate(ref.below(),Industry.IRON.get().defaultBlockState());
+            l.setBlockAndUpdate(ref,Industry.MINER.get().defaultBlockState());
+            var idle=(Machine)l.getBlockEntity(ref);
+            for(int k=0;k<64;k++) if(!idle.mine(r.production,l.getGameTime())) throw new AssertionError("buffer stopped");
+            check(idle.cargo.getCount()==64 && idle.ore().mined==64&&!idle.mine(r.production,l.getGameTime())&&
+                idle.ore().mined==64,"64 buffer and full auto-stop");
+            l.setBlockAndUpdate(ref,Blocks.AIR.defaultBlockState());
+            l.setBlockAndUpdate(ref,Industry.MINER.get().defaultBlockState());
+            check(((Machine)l.getBlockEntity(ref)).ore().mined==64,"rebuild keeps ore consumption");
+            var end=(BarrelBlockEntity)l.getBlockEntity(line.east(5));
+            for(int i=0;i<end.getContainerSize();i++) end.setItem(i,new ItemStack(Items.STONE,64));
+            l.setBlockAndUpdate(line.south(2).east(4),Industry.BELT.get().defaultBlockState().setValue(MachineBlock.FACING,Direction.SOUTH));
+            l.setBlockAndUpdate(line.south(3).east(4),Blocks.BARREL.defaultBlockState());
+            workshop(l,p);
+            industrial(l,p);
+        }
+        if(tick==25) {
+            p.setShiftKeyDown(false);
+            var device=testNode.west(2);
+            var m=place(l,device,Industry.BELT.get());
+            p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(FieldKit.WRENCH.get()));
+            var hit=new BlockHitResult(Vec3.atCenterOf(device),Direction.UP,device,false);
+            var ctx=new net.minecraft.world.item.context.UseOnContext(p,InteractionHand.MAIN_HAND,hit);
+            FieldKit.WRENCH.get().useOn(ctx);
+            check(m.direction()==Direction.SOUTH,"wrench turns output clockwise");
+            p.setShiftKeyDown(true);
+            FieldKit.WRENCH.get().useOn(ctx);
+            check(m.direction()==Direction.EAST && !m.extract,"sneak reverses output without toggling extraction");
+            p.setShiftKeyDown(false);
+            l.setBlockAndUpdate(device,Blocks.AIR.defaultBlockState());
+            for(int x=-3;x<=9;x++) {
+                l.setBlockAndUpdate(new BlockPos(x,117,7),Blocks.SMOOTH_STONE.defaultBlockState());
+                l.setBlockAndUpdate(new BlockPos(x,118,7),Blocks.AIR.defaultBlockState());
+                l.setBlockAndUpdate(new BlockPos(x,119,7),Blocks.AIR.defaultBlockState());
+            }
+            l.setBlockAndUpdate(testNode,Industry.REDSTONE.get().defaultBlockState());
+            p.teleportTo(l,-2.5,118,7.5,-90,0);
+            p.getInventory().selected=0;
+            p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(FieldKit.LASER.get()));
+            p.setItemInHand(InteractionHand.OFF_HAND,ItemStack.EMPTY);
+            oreBefore=p.getInventory().countItem(Items.REDSTONE);
+        }
+        if(tick==76) {
+            var stack=p.getMainHandItem();
+            check(stack.is(FieldKit.LASER.get()) && p.getOffhandItem().isEmpty(),"long F does not swap hands");
+            var node=(OreCell)l.getBlockEntity(testNode);
+            var battery=new FieldKit.Battery(stack);
+            check(node.mined>0 && p.getInventory().countItem(Items.REDSTONE)==oreBefore+node.mined &&
+                battery.getEnergyStored()==4000-100*node.mined,"remote extraction, shared node debit and FE cost x"+node.mined);
+            var cap=stack.getCapability(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.ITEM);
+            check(cap!=null && cap.receiveEnergy(4000,true)==100*node.mined && cap.getEnergyStored()<4000 &&
+                cap.receiveEnergy(4000,false)==100*node.mined && battery.getEnergyStored()==4000,"FE simulated and actual charge");
+            battery.spend(4000);
+            check(!battery.spend(1) && FieldKit.LASER.get().use(l,p,InteractionHand.MAIN_HAND).getResult()==
+                net.minecraft.world.InteractionResult.FAIL,"empty extractor cannot draw power");
+            p.setShiftKeyDown(true);
+            FieldKit.LASER.get().use(l,p,InteractionHand.MAIN_HAND);
+            p.setShiftKeyDown(false);
+            check(battery.getEnergyStored()==2000,"redstone field recharge");
+            var upgraded=new ItemStack(FieldKit.LASER2.get());
+            var advanced=new FieldKit.Battery(upgraded);
+            check(advanced.getEnergyStored()==12000 && advanced.spend(80) && new FieldKit.Battery(upgraded.copy()).getEnergyStored()==11920,
+                "Mk.II charge survives item copy");
+            p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Sencly.TERMINAL.get()));
+            for(int x=-3;x<=9;x++) l.setBlockAndUpdate(new BlockPos(x,117,7),Blocks.AIR.defaultBlockState());
+            l.setBlockAndUpdate(testNode,Blocks.AIR.defaultBlockState());
+        }
+        if(tick==90) {
+            l.setBlockAndUpdate(line.offset(3,0,5),Blocks.SMOOTH_STONE.defaultBlockState());
+            p.teleportTo(l,line.getX()+3.1,line.getY()+1,line.getZ()+5.7,141,26);
+            var file=ServerQuestFile.INSTANCE;
+            check(file.getTeamData(p).orElseThrow().isCompleted(file.getQuest(0x5200000000000001L)),"salvage advancement completes first quest");
+            var end=(BarrelBlockEntity)l.getBlockEntity(line.east(5));
+            var stuck=(Machine)l.getBlockEntity(line.east(4));
+            check(stuck.head.is(Items.RAW_COPPER) && end.getItem(0).is(Items.STONE),"full inventory blocks output");
+            end.setItem(0,ItemStack.EMPTY);
+        }
+        if(tick>20 && tick<380 && tick%5==0) {
+            for(int[] point:new int[][]{{3,0},{5,0},{4,1},{2,1},{2,3},{1,2}}) {
+                var f=(Smelter)l.getBlockEntity(plant.offset(point[0],0,point[1]));
+                if(f.charge==0) f.accept(new ItemStack(Items.COAL));
+            }
+        }
+        if(tick==130) {
+            ingotsBefore=iron(l);
+            minerBefore=((Machine)l.getBlockEntity(plant)).ore().mined;
+            for(String id:new String[]{"crusher","assembler","miner_mk2","splitter_batch"})
+                check(p.getRecipeBook().contains(ResourceLocation.fromNamespaceAndPath("sencly",id)),"vanilla book unlock "+id);
+            check(count(l,plant.west(4).south(),Items.REDSTONE)>0,"redstone extracted and delivered");
+            check(count(l,plant.east(10).south(3),Sencly.COIL.get())==2,"two automated coil batches delivered");
+            straightStart=count(l,sorting.east(3),Items.COAL);
+            rightStart=count(l,sorting.east(2).south(),Items.COAL);
+            baseline=((BarrelBlockEntity)l.getBlockEntity(bus.east(8))).getItem(0).getCount();
+            oreAtStart=((Machine)l.getBlockEntity(line)).ore().mined;
+            var m=(Machine)l.getBlockEntity(bus.east(6));
+            var restored=new Machine(m.getBlockPos(),m.getBlockState());
+            restored.loadAdditional(m.saveWithoutMetadata(l.registryAccess()),l.registryAccess());
+            check(m.head.is(Items.RAW_IRON)&&m.cargo.is(Items.RAW_IRON)&&ItemStack.matches(m.head,restored.head)
+                &&ItemStack.matches(m.cargo,restored.cargo),"full belt with both slots and save");
+        }
+        if(tick==165) {
+            p.teleportTo(l,5.55,112,-1.65,165,31);
+        }
+        if(tick==230) {
+            int units=iron(l)-ingotsBefore;
+            int minedUnits=((Machine)l.getBlockEntity(plant)).ore().mined-minerBefore;
+            check(minedUnits==10 && units==20,"Mk.II to two crushers to four furnaces, 100 ticks "+minedUnits+" raw -> "+units+" ingots");
+            int sent=((BarrelBlockEntity)l.getBlockEntity(bus.east(8))).getItem(0).getCount()-baseline;
+            int mined=((Machine)l.getBlockEntity(line)).ore().mined-oreAtStart;
+            check(mined==5,"miner 5 units in 100 game ticks, measured "+mined);
+            check(sent==20,"merged belt 20 units in 100 game ticks, measured "+sent);
+            var alone=(Machine)l.getBlockEntity(line.west(4));
+            check(alone.cargo.is(Items.RAW_IRON)&&alone.charge==0,"standalone mine works without fuel");
+            var count=alone.ore().mined;
+            check(alone.mine(Production.FREE,l.getGameTime())&&alone.ore().mined==count,"infinite miner keeps finite reserve");
+            alone.charge=1;
+            check(alone.mine(Production.HARD,l.getGameTime())&&alone.charge==0,"challenge consumes fuel");
+            check(((BarrelBlockEntity)l.getBlockEntity(line.east(5))).getItem(0).is(Items.RAW_COPPER),"resume to barrel");
+            check(((BarrelBlockEntity)l.getBlockEntity(line.south(3).east(4))).getItem(0).is(Items.COAL),"corner belt to barrel");
+            check(((net.minecraft.world.Container)l.getBlockEntity(line.north(2).east(5))).getItem(0).is(Items.RAW_IRON),"feed furnace");
+            int straight=count(l,sorting.east(3),Items.COAL)-straightStart;
+            int right=count(l,sorting.east(2).south(),Items.COAL)-rightStart;
+            check(straight==10 && right==10,"extractor and splitter in 100 ticks "+straight+"+"+right);
+            l.setBlockAndUpdate(new BlockPos(6,114,14),Blocks.SMOOTH_STONE.defaultBlockState());
+            p.teleportTo(l,6.2,115,14.8,149,36);
+        }
+        // The last ingot must traverse a splitter and three more belt tiles (up to 35 ticks).
+        if(tick==255) {
+            var f=(Smelter)l.getBlockEntity(foundry.east(2));
+            check(f.charge==0 && !f.cargo.isEmpty() && count(l,foundry.east(6),Items.IRON_INGOT)==4 &&
+                count(l,foundry.east(4).south(3),Items.IRON_INGOT)==4,"one coal produces eight ingots then waits, stores "+count(l,foundry.east(6),Items.IRON_INGOT)+"+"+count(l,foundry.east(4).south(3),Items.IRON_INGOT)+" charge "+f.charge+" raw "+f.cargo.getCount());
+            l.setBlockAndUpdate(foundry.east(2).north(),Industry.BELT.get().defaultBlockState().setValue(MachineBlock.FACING,Direction.SOUTH));
+            var coal=(Machine)l.getBlockEntity(foundry.east(2).north());
+            coal.cargo=new ItemStack(Items.COAL);
+            coal.entry=Direction.SOUTH;
+            coal.sync();
+        }
+        if(tick==325) {
+            var f=(Smelter)l.getBlockEntity(foundry.east(2));
+            check(f.charge<=6 && f.charge>=4,"belt refuel and resume");
+            l.setBlockAndUpdate(plant.offset(6,4,7),Blocks.SMOOTH_STONE.defaultBlockState());
+            p.teleportTo(l,plant.getX()+6.5,plant.getY()+5,plant.getZ()+7.5,148,40);
+        }
+        if(tick==385) {
+            p.teleportTo(l,line.getX()+4,line.getY()+1,line.getZ()+4,150,29);
+            home=line.west(48).north(3);
+            front=home.east(48);
+            for(var floor:BlockPos.betweenClosed(front.offset(-16,-1,-16),front.offset(16,-1,16)))
+                l.setBlockAndUpdate(floor,Blocks.STONE.defaultBlockState());
+            l.setBlockAndUpdate(home,Blocks.BARREL.defaultBlockState());
+            l.setBlockAndUpdate(front,Blocks.BARREL.defaultBlockState());
+            click(p,home);
+            r.interact(p,home.east(4),false);
+            check(home.equals(r.home)&&r.front==null,"reject short route");
+            click(p,front);
+            check(front.equals(r.front),"link outpost");
+            click(p,front);
+            check(r.active==null,"deny empty start");
+            var b=(BarrelBlockEntity)l.getBlockEntity(home);
+            b.setItem(0,new ItemStack(Sencly.createItem("copper_sheet"),12));
+            click(p,front);
+            check(r.active!=null && b.getItem(0).getCount()==11,"first shipment");
+            r.interact(p,front,true);
+            check(r.active==null && r.front!=null,"abort without losing route");
+            click(p,front);
+            for(int i=0;i<300 && r.active!=null;i++) {
+                if(r.active.delay==0) for(var h:r.active.mobs) h.teleportTo(front.getX(),front.getY()+1,front.getZ());
+                r.active.tick(l,r);
+            }
+        }
+        if(tick>20 && tick%100==0 && r.active!=null)
+            System.out.println("[SMOKE] "+tick+" wave="+r.active.wave+" shield="+r.active.shield+" hull="+r.active.hull);
+        if(tick>=385 && r.active==null) {
+            var b=(BarrelBlockEntity)l.getBlockEntity(home);
+            int used=11-b.getItem(0).getCount();
+            check(r.wins==1 && p.getInventory().contains(new ItemStack(Sencly.CORE.get())),"three waves and reward");
+            check(used>=7,"navigation and auto-supply, copper plates used="+used);
+            var saved=Route.load(r.save(new net.minecraft.nbt.CompoundTag(),l.registryAccess()),l.registryAccess());
+            check(saved.enrolled.contains(p.getUUID())&&front.equals(saved.front)&&saved.wins==1,"save round trip");
+            b.setItem(0,new ItemStack(Sencly.createItem("copper_sheet"),1));
+            click(p,front);
+            Raid raid=r.active;
+            check(raid!=null,"restart");
+            raid.wave=2;
+            raid.delay=1;
+            raid.tick(l,r);
+            for(var h:raid.mobs) h.teleportTo(front.getX(),front.getY()+1,front.getZ());
+            raid.tick(l,r);
+            check(r.active==null && r.wins==1 && r.front.equals(front),"lost wave preserves route without reward");
+            var fb=(BarrelBlockEntity)l.getBlockEntity(front);
+            fb.setItem(0,new ItemStack(Sencly.createItem("copper_sheet"),1));
+            click(p,front);
+            raid=r.active;
+            check(raid!=null && fb.getItem(0).isEmpty(),"local copper fallback after loss");
+            raid.delay=1;
+            raid.tick(l,r);
+            var mobs=java.util.List.copyOf(raid.mobs);
+            check(!mobs.isEmpty(),"live intruders");
+            l.setBlockAndUpdate(front,Blocks.AIR.defaultBlockState());
+            r.tick(l);
+            check(r.active==null && r.front==null && home.equals(r.home) && mobs.stream().noneMatch(h->h.isAlive()),
+                "destroyed outpost cleans wave and preserves base");
+            requestsBook=true;
+        }
+    }
+}

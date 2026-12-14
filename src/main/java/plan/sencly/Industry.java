@@ -1,0 +1,177 @@
+package plan.sencly;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.function.Supplier;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour.Properties;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.feature.Feature;
+import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
+import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
+import net.minecraft.world.level.material.PushReaction;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.registries.DeferredBlock;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+final class Industry {
+    static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks("sencly");
+    static final DeferredRegister<BlockEntityType<?>> TYPES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE,"sencly");
+    static final DeferredRegister<Feature<?>> FEATURES = DeferredRegister.create(Registries.FEATURE,"sencly");
+    static final IntegerProperty LEGACY_RESERVE = IntegerProperty.create("reserve",1,32);
+    static final DeferredBlock<Deposit> IRON=ore("iron",Items.RAW_IRON);
+    static final DeferredBlock<Deposit> COPPER=ore("copper",Items.RAW_COPPER);
+    static final DeferredBlock<Deposit> COAL=ore("coal",Items.COAL);
+    static final DeferredBlock<Deposit> REDSTONE=ore("redstone",Items.REDSTONE);
+    static final DeferredBlock<MachineBlock> MINER2=machine("miner_mk2",false);
+    static final DeferredBlock<MachineBlock> ASSEMBLER=machine("assembler",false);
+    static final DeferredBlock<MachineBlock> CRUSHER=machine("crusher",false);
+    static final DeferredBlock<MachineBlock> MINER=machine("miner",false);
+    static final DeferredBlock<MachineBlock> BELT=machine("belt",true);
+    static final DeferredBlock<MachineBlock> SMELTER=machine("smelter",false);
+    static final DeferredBlock<MachineBlock> SPLITTER=machine("splitter",false);
+    static final Supplier<BlockEntityType<Machine>> MACHINE=TYPES.register("machine",
+        ()->BlockEntityType.Builder.of(Machine::create,MINER.get(),BELT.get(),SMELTER.get(),SPLITTER.get(),CRUSHER.get(),MINER2.get(),ASSEMBLER.get()).build(null));
+
+    static final Supplier<BlockEntityType<OreCell>> CELL=TYPES.register("deposit",
+        ()->BlockEntityType.Builder.of(OreCell::new,IRON.get(),COPPER.get(),COAL.get(),REDSTONE.get()).build(null));
+
+    static void register(IEventBus bus) {
+        FEATURES.register("outcrop",Outcrop::new);
+        BLOCKS.register(bus);
+        TYPES.register(bus);
+        FEATURES.register(bus);
+        bus.addListener(Industry::tab);
+    }
+
+    static void tab(BuildCreativeModeTabContentsEvent event) {
+        String tab=event.getTabKey().location().toString();
+        if(tab.equals("minecraft:redstone_blocks")) {
+            event.accept(MINER.get()); event.accept(BELT.get());
+            event.accept(SMELTER.get()); event.accept(SPLITTER.get()); event.accept(Sencly.TERMINAL.get());
+            event.accept(MINER2.get()); event.accept(ASSEMBLER.get()); event.accept(CRUSHER.get());
+            event.accept(Sencly.WIRE.get()); event.accept(Sencly.COIL.get()); event.accept(Sencly.FRAME.get());
+            event.accept(Sencly.CIRCUIT.get()); event.accept(Sencly.MOTOR.get());
+        }
+        if(tab.equals("minecraft:tools_and_utilities")) {
+            event.accept(FieldKit.WRENCH.get()); event.accept(FieldKit.VISOR.get()); event.accept(FieldKit.VISOR2.get());
+            event.accept(FieldKit.LASER.get()); event.accept(FieldKit.LASER2.get());
+        }
+        if(tab.equals("minecraft:natural_blocks")) {
+            event.accept(COPPER.get()); event.accept(IRON.get()); event.accept(COAL.get()); event.accept(REDSTONE.get());
+        }
+    }
+
+    private static DeferredBlock<MachineBlock> machine(String id,boolean belt) {
+        var block=BLOCKS.registerBlock(id,p->new MachineBlock(p,belt),
+            Properties.of().strength(1.6f,4).sound(SoundType.METAL).noOcclusion().pushReaction(PushReaction.BLOCK));
+        Sencly.ITEMS.registerSimpleBlockItem(block);
+        return block;
+    }
+
+    private static DeferredBlock<Deposit> ore(String id,Item material) {
+        var block=BLOCKS.registerBlock(id+"_deposit",p->new Deposit(p,material),
+            Properties.of().strength(3,3).sound(SoundType.STONE).requiresCorrectToolForDrops().pushReaction(PushReaction.BLOCK));
+        Sencly.ITEMS.registerSimpleBlockItem(block);
+        return block;
+    }
+
+    static final class Deposit extends Block implements EntityBlock {
+        @Override public OreCell newBlockEntity(BlockPos pos,BlockState state) { return new OreCell(pos,state); }
+        final Item material;
+        Deposit(Properties p,Item material) {
+            super(p);
+            this.material=material;
+            registerDefaultState(defaultBlockState().setValue(LEGACY_RESERVE,32));
+        }
+        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) { b.add(LEGACY_RESERVE); }
+    }
+
+    // A single patch is always one mineral. Confine all writes to the decorating chunk.
+    static final class Outcrop extends Feature<NoneFeatureConfiguration> {
+        Outcrop() { super(NoneFeatureConfiguration.CODEC); }
+        @Override public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> ctx) {
+            var level=ctx.level();
+            var rng=ctx.random();
+            // Sample a few sites so coasts and rough terrain can still get surface minerals.
+            for(int attempt=0;attempt<4;attempt++) {
+                int x=(ctx.origin().getX() & ~15)+3+rng.nextInt(10);
+                int z=(ctx.origin().getZ() & ~15)+3+rng.nextInt(10);
+                int y=level.getHeight(Heightmap.Types.WORLD_SURFACE_WG,x,z)-1;
+                if(!ground(level.getBlockState(new BlockPos(x,y,z)))) continue;
+                int roll=rng.nextInt(5);
+                // Thin out metal patches for redstone without reducing the chance of coal.
+                Deposit ore=(roll!=4 && ((x*31+z*7+y)&7)==0?REDSTONE:roll<2?COPPER:roll<4?IRON:COAL).get();
+                int placed=0;
+                for(int dx=-2;dx<=2;dx++) for(int dz=-2;dz<=2;dz++) {
+                    if(dx*dx+dz*dz>1+rng.nextInt(5)) continue;
+                    int h=level.getHeight(Heightmap.Types.WORLD_SURFACE_WG,x+dx,z+dz)-1;
+                    if(Math.abs(h-y)>1) continue;
+                    BlockPos pos=new BlockPos(x+dx,h,z+dz);
+                    var state=level.getBlockState(pos);
+                    if(!ground(state)) continue;
+                    level.setBlock(pos,ore.defaultBlockState(),2);
+                    placed++;
+                }
+                if(placed>0) return true;
+            }
+            return false;
+        }
+        private boolean ground(BlockState state) {
+            return state.is(Blocks.GRASS_BLOCK)||state.is(Blocks.DIRT)||state.is(Blocks.STONE)||
+                state.is(Blocks.SAND)||state.is(Blocks.RED_SAND)||state.is(Blocks.GRAVEL)||
+                state.is(Blocks.PODZOL)||state.is(Blocks.COARSE_DIRT)||state.is(Blocks.TERRACOTTA)||
+                state.is(Blocks.SNOW_BLOCK)||state.is(Blocks.MYCELIUM)||state.is(Blocks.MUD)||
+                state.is(Blocks.GRANITE)||state.is(Blocks.ANDESITE)||state.is(Blocks.DIORITE);
+        }
+    }
+
+    // Player-initiated only. Never create or force-load chunks to answer a scan.
+    static Map<Deposit,BlockPos> scan(ServerLevel level,BlockPos origin) {
+        return scan(level,origin,64,Production.get(level));
+    }
+
+    static Map<Deposit,BlockPos> scan(net.minecraft.world.level.Level level,BlockPos origin,int radius,Production rules) {
+        Map<Deposit,BlockPos> found=new LinkedHashMap<>();
+        int ox=origin.getX(), oz=origin.getZ();
+        for(int cx=(ox-radius)>>4;cx<=(ox+radius)>>4;cx++) for(int cz=(oz-radius)>>4;cz<=(oz+radius)>>4;cz++) {
+            var chunk=level.getChunkSource().getChunkNow(cx,cz);
+            if(chunk==null) continue;
+            var cursor=new BlockPos.MutableBlockPos();
+            for(int x=cx*16;x<cx*16+16;x++) for(int z=cz*16;z<cz*16+16;z++) {
+                if((x-ox)*(x-ox)+(z-oz)*(z-oz)>radius*radius) continue;
+                int y=chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x&15,z&15);
+                cursor.set(x,y,z);
+                if(chunk.getBlockState(cursor).getBlock() instanceof Deposit d) {
+                    if(level.getBlockEntity(cursor) instanceof OreCell c && c.left(rules,level.getGameTime())==0) continue;
+                    var old=found.get(d);
+                    if(old==null || cursor.distSqr(origin)<old.distSqr(origin)) found.put(d,cursor.immutable());
+                }
+            }
+        }
+        return found;
+    }
+
+    static void survey(ServerPlayer p) {
+        if(p.getCooldowns().isOnCooldown(Sencly.TERMINAL.get())) return;
+        p.getCooldowns().addCooldown(Sencly.TERMINAL.get(),20);
+        var found=scan(p.serverLevel(),p.blockPosition());
+        if(found.isEmpty()) Sencly.tell(p,"64 格内未发现露天矿。试着前往主世界的新平原或沙漠。");
+        found.forEach((ore,pos)->Sencly.tell(p,ore.getName().getString()+"  "+pos.toShortString()));
+    }
+}

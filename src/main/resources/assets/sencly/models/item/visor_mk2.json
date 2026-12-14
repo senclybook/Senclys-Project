@@ -1,0 +1,25 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "sencly:item/visor_mk2"
+  },
+  "display": {
+    "head": {
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        7.75
+      ],
+      "scale": [
+        1.1,
+        1.1,
+        1
+      ]
+    }
+  }
+}

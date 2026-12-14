@@ -1,0 +1,59 @@
+package plan.sencly;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import snownee.jade.api.*;
+import snownee.jade.api.config.IPluginConfig;
+
+/** Uses the machine and block states already synchronized to the player. */
+@WailaPlugin
+public final class SenclyJade implements IWailaPlugin {
+    @Override public void registerClient(IWailaClientRegistration registry) {
+        registry.registerBlockComponent(new Readout("deposit"),Industry.Deposit.class);
+        registry.registerBlockComponent(new Readout("machine"),MachineBlock.class);
+    }
+
+    private record Readout(String name) implements IBlockComponentProvider {
+        @Override public ResourceLocation getUid() {
+            return ResourceLocation.fromNamespaceAndPath("sencly",name);
+        }
+        @Override public void appendTooltip(ITooltip tip,BlockAccessor target,IPluginConfig config) {
+            var rules=Production.get(target.getLevel());
+            long time=target.getLevel().getGameTime();
+            if(target.getBlockEntity() instanceof OreCell cell) {
+                tip.add(Component.literal("本格储量  "+cell.display(rules,time)).withStyle(ChatFormatting.AQUA));
+                return;
+            }
+            if(!(target.getBlockEntity() instanceof Machine m)) return;
+            if(m instanceof Assembler a) {
+                tip.add(Component.literal(a.job()+" · 出口朝"+a.side()).withStyle(ChatFormatting.AQUA));
+                tip.add(a.status());
+                tip.add(Component.literal("调度器潜行右键切换 · 副手样品直选"));
+            } else if(m instanceof Smelter f) {
+                tip.add(Component.literal(f.status()+" · 出口朝"+m.side()).withStyle(ChatFormatting.AQUA));
+                var raw=m.cargo.isEmpty()?Component.literal("原料"):m.cargo.getHoverName().copy();
+                var product=m.head.isEmpty()?Component.literal("成品"):m.head.getHoverName().copy();
+                tip.add(raw.append(" "+m.cargo.getCount()+" → ").append(product).append(" "+m.head.getCount()+" · 余热 "+m.charge+" 次"));
+            } else if(m instanceof Splitter s) {
+                tip.add(Component.literal("主出口朝"+m.side()+" · ").append(s.mode()).withStyle(ChatFormatting.AQUA));
+                if(m.blocked) tip.add(Component.literal("等待出口接收").withStyle(ChatFormatting.GOLD));
+                tip.add(Component.literal("副手放样品，潜行用调度器右键设置"));
+            } else if(m.belt) {
+                if(m.extract) tip.add(Component.literal("后方取货已开启").withStyle(ChatFormatting.AQUA));
+                var item=m.head.isEmpty()?m.cargo:m.head;
+                tip.add(Component.literal("朝"+m.side()+" · 4 件/秒 · ").append(
+                    item.isEmpty()?Component.literal("空载"):item.getHoverName()));
+                if(m.blocked) tip.add(Component.literal("等待下游接收，检查方向和仓容").withStyle(ChatFormatting.GOLD));
+            } else {
+                OreCell cell=m.ore();
+                String ore=cell==null?"正下方没有露天矿":cell.display(rules,time);
+                tip.add(Component.literal("余量 "+ore+" · 暂存 "+m.cargo.getCount()+"/64").withStyle(ChatFormatting.AQUA));
+                tip.add(Component.literal(m.speed(rules)+" 份/秒 · 朝"+m.side()+" · "+
+                    (rules.fuel()?"燃料 "+m.charge+" 次":"免燃料")));
+                if(m.cargo.getCount()>=Machine.CAPACITY) tip.add(Component.literal("满仓暂停 · 空手右键收取").withStyle(ChatFormatting.GOLD));
+                else if(rules.fuel() && m.charge==0) tip.add(Component.literal("右键加煤或从机顶容器补给"));
+            }
+        }
+    }
+}

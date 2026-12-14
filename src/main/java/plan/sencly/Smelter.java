@@ -1,0 +1,105 @@
+package plan.sencly;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.state.BlockState;
+
+// The rear slot is one stack of raw metal. Finished ingots have a separate buffer.
+final class Smelter extends Machine {
+    private final boolean crusher;
+    private static final class Ore {
+        static final Item IRON=Sencly.createItem("crushed_raw_iron");
+        static final Item COPPER=Sencly.createItem("crushed_raw_copper");
+        static final Item GOLD=Sencly.createItem("crushed_raw_gold");
+    }
+    Smelter(BlockPos pos,BlockState state) { super(pos,state); crusher=state.is(Industry.CRUSHER.get()); }
+
+    private Item result(ItemStack raw) { return result(raw,crusher); }
+    private static Item result(ItemStack raw,boolean crush) {
+        if(raw.isEmpty()) return Items.AIR;
+        if(raw.is(Items.RAW_IRON) || (!crush && raw.is(Ore.IRON))) return crush?Ore.IRON:Items.IRON_INGOT;
+        if(raw.is(Items.RAW_COPPER) || (!crush && raw.is(Ore.COPPER))) return crush?Ore.COPPER:Items.COPPER_INGOT;
+        if(raw.is(Items.RAW_GOLD) || (!crush && raw.is(Ore.GOLD))) return crush?Ore.GOLD:Items.GOLD_INGOT;
+        return Items.AIR;
+    }
+
+    static boolean ingredient(ItemStack stack,boolean crush) { return isFuel(stack)||result(stack,crush)!=Items.AIR; }
+
+    // Hand loading may fill a stack. Conveyor transfer remains exactly one item.
+    int loadStack(ItemStack stack) {
+        if(isFuel(stack)) return accept(stack)?1:0;
+        if(result(stack)==Items.AIR || (!cargo.isEmpty() &&
+                !ItemStack.isSameItemSameComponents(cargo,stack))) return 0;
+        int n=Math.min(stack.getCount(),Math.min(CAPACITY,stack.getMaxStackSize())-cargo.getCount());
+        if(n<=0) return 0;
+        if(cargo.isEmpty()) cargo=stack.copyWithCount(n); else cargo.grow(n);
+        sync();
+        return n;
+    }
+
+    @Override boolean accept(ItemStack stack) {
+        if(isFuel(stack)) {
+            if(charge!=0) return false;
+            charge=PER_COAL;
+        } else {
+            if(result(stack)==Items.AIR) return false;
+            if(cargo.isEmpty()) cargo=stack.copyWithCount(1);
+            else if(ItemStack.isSameItemSameComponents(cargo,stack) && cargo.getCount()<cargo.getMaxStackSize()) cargo.grow(1);
+            else return false;
+        }
+        sync();
+        return true;
+    }
+
+    private boolean room(Item output) {
+        return head.isEmpty() || (head.is(output) && head.getCount()<=CAPACITY-(crusher?2:1));
+    }
+
+    @Override void process(long time) {
+        boolean changed=false;
+        boolean hadOutput=!head.isEmpty();
+        if(hadOutput && push(head,time)) { head.shrink(1); changed=true; }
+        var output=result(cargo);
+        if(output!=Items.AIR && room(output)) {
+            if(charge==0) {
+                refuel();
+                if(charge!=0) changed=true;
+            }
+            if(charge>0) {
+                progress+=STEP;
+                setChanged();
+                if(progress>=20) {
+                    progress=0;
+                    charge--;
+                    cargo.shrink(1);
+                    int yield=crusher?2:1;
+                    if(head.isEmpty()) head=new ItemStack(output,yield);
+                    else head.grow(yield);
+                    if(!hadOutput && push(head,time)) head.shrink(1);
+                    changed=true;
+                    ((ServerLevel)level).sendParticles(crusher?ParticleTypes.CRIT:ParticleTypes.FLAME,worldPosition.getX()+0.5,
+                        worldPosition.getY()+1.03,worldPosition.getZ()+0.5,2,0.11,0.04,0.11,0.01);
+                }
+            }
+        }
+        if(changed) sync();
+    }
+
+    String status() {
+        if(head.getCount()>=CAPACITY || (!cargo.isEmpty() && !room(result(cargo)))) return "清空出料口";
+        if(cargo.isEmpty()) return crusher?"等待粗铁、粗铜或粗金":"等待粗矿或粉碎矿";
+        if(charge==0) return "缺煤 · 机顶木桶可续煤";
+        return crusher?"破碎中 · 每秒 1 份变 2 份":"冶炼中 · 每秒 1 锭";
+    }
+
+    @Override void describe(Player p) {
+        p.displayClientMessage(Component.literal(status()+" · 原料 "+cargo.getCount()+" · 成品 "+head.getCount()
+            +" · 余热 "+charge+" 次 · 朝"+side()),true);
+    }
+}

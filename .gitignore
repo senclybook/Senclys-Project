@@ -1,0 +1,16 @@
+.build/
+dist/
+__pycache__/
+*.class
+*.log
+*.jar
+/PCL/
+/mods/
+/saves/
+/logs/
+/screenshots/
+/crash-reports/
+/options.txt
+/天书工程*.json
+/servers.dat*
+/usercache.json

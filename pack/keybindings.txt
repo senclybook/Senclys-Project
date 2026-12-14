@@ -1,0 +1,7 @@
+key_key.ftbquests.quests:key.keyboard.j
+key_key.ftbchunks.map:key.keyboard.m
+key_key.ftbchunks.add_waypoint:key.keyboard.n
+key_key.findme.search:key.keyboard.y
+key_key.invtweaks_sort_either.desc:key.mouse.middle
+key_key.moreoverlays.lightoverlay.desc:key.keyboard.f7
+key_key.moreoverlays.chunkbounds.desc:key.keyboard.f9

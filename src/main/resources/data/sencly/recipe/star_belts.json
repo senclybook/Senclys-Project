@@ -1,0 +1,5 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [{"item":"sencly:star_core"},{"item":"minecraft:string"}],
+  "result": {"id":"create:belt_connector","count":8}
+}

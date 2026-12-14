@@ -1,0 +1,11 @@
+{
+  "key.sencly.production": "采运设置",
+  "key.categories.sencly": "天书工程",
+  "block.sencly.iron_deposit": "Iron Outcrop",
+  "block.sencly.copper_deposit": "Copper Outcrop",
+  "block.sencly.coal_deposit": "Coal Outcrop",
+  "block.sencly.belt": "Basic Conveyor",
+  "block.sencly.miner": "Miner Mk.I",
+  "item.sencly.terminal": "Relay Terminal",
+  "item.sencly.star_core": "Stellar Shard"
+}

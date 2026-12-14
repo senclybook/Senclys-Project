@@ -46,8 +46,9 @@ final class Industry {
     static final DeferredBlock<MachineBlock> SMELTER=machine("smelter",false);
     static final DeferredBlock<MachineBlock> DOCK=machine("charging_dock",false);
     static final DeferredBlock<MachineBlock> SPLITTER=machine("splitter",false);
+    static final DeferredBlock<MachineBlock> REFINER=machine("refiner",false);
     static final Supplier<BlockEntityType<Machine>> MACHINE=TYPES.register("machine",
-        ()->BlockEntityType.Builder.of(Machine::create,MINER.get(),BELT.get(),SMELTER.get(),SPLITTER.get(),CRUSHER.get(),MINER2.get(),ASSEMBLER.get(),DOCK.get()).build(null));
+        ()->BlockEntityType.Builder.of(Machine::create,MINER.get(),BELT.get(),SMELTER.get(),SPLITTER.get(),CRUSHER.get(),MINER2.get(),ASSEMBLER.get(),DOCK.get(),REFINER.get()).build(null));
 
     static final Supplier<BlockEntityType<OreCell>> CELL=TYPES.register("deposit",
         ()->BlockEntityType.Builder.of(OreCell::new,IRON.get(),COPPER.get(),COAL.get(),REDSTONE.get()).build(null));
@@ -66,6 +67,7 @@ final class Industry {
             event.accept(MINER.get()); event.accept(BELT.get());
             event.accept(SMELTER.get()); event.accept(SPLITTER.get()); event.accept(Sencly.TERMINAL.get());
             event.accept(DOCK.get()); event.accept(MINER2.get()); event.accept(ASSEMBLER.get()); event.accept(CRUSHER.get());
+            event.accept(REFINER.get());
             event.accept(Sencly.WIRE.get()); event.accept(Sencly.COIL.get()); event.accept(Sencly.FRAME.get());
             event.accept(Sencly.CIRCUIT.get()); event.accept(Sencly.MOTOR.get());
         }

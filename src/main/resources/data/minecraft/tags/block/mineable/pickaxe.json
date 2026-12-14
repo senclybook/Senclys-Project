@@ -12,6 +12,7 @@
     "sencly:crusher",
     "sencly:assembler",
     "sencly:miner_mk2",
-    "sencly:charging_dock"
+    "sencly:charging_dock",
+    "sencly:refiner"
   ]
 }

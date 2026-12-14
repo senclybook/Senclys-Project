@@ -59,6 +59,14 @@ final class MachineBlock extends Block implements EntityBlock {
             }
             return ItemInteractionResult.sidedSuccess(level.isClientSide);
         }
+        if(state.is(Industry.REFINER.get()) && Refiner.ingredient(stack)) {
+            if(!level.isClientSide && level.getBlockEntity(pos) instanceof Refiner refiner) {
+                int count=refiner.loadStack(stack);
+                if(!player.isCreative()) stack.shrink(count);
+                refiner.describe(player);
+            }
+            return ItemInteractionResult.sidedSuccess(level.isClientSide);
+        }
         if((state.is(Industry.SMELTER.get())||state.is(Industry.CRUSHER.get())) && Smelter.ingredient(stack,state.is(Industry.CRUSHER.get()))) {
             if(!level.isClientSide && level.getBlockEntity(pos) instanceof Smelter furnace) {
                 int count=furnace.loadStack(stack);

@@ -170,11 +170,24 @@ def charging_dock(m):
         b("lamp", x, 11.5, 13.85, x+1.5, 13, 14)
 
 
+def refiner(m):
+    b = m.box
+    chassis(m, "amber")
+    # 三条并排的精炼管，比冶炼炉矮一截，机顶留排气口。
+    for x in (4.0, 7.0, 10.0):
+        b("alloy", x, 8, 5.5, x+2.0, 12, 13.0, north="hatch")
+        b("hot", x+.25, 12, 5.75, x+1.75, 12.5, 12.75)
+        b("lamp", x+.5, 8.5, 5.25, x+1.5, 11.5, 5.6)
+    b("shell", 3.25, 8, 12.75, 12.75, 12.5, 14, south="vent")
+    b("amber", 3.25, 8, 5.25, 4.0, 12.5, 14.0)
+
+
 def generate(root):
     for name, builder in {
         "belt": lambda m: logistics(m, False), "splitter": lambda m: logistics(m, True),
         "miner": lambda m: miner(m, False), "miner_mk2": lambda m: miner(m, True),
         "charging_dock": charging_dock, "crusher": crusher, "smelter": smelter, "assembler": assembler,
+        "refiner": refiner,
     }.items():
         model = Model()
         builder(model)

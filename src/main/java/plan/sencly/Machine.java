@@ -36,6 +36,7 @@ class Machine extends BlockEntity {
         if(state.is(Industry.ASSEMBLER.get())) return new Assembler(pos,state);
         if(state.is(Industry.SMELTER.get())||state.is(Industry.CRUSHER.get())) return new Smelter(pos,state);
         if(state.is(Industry.SPLITTER.get())) return new Splitter(pos,state);
+        if(state.is(Industry.REFINER.get())) return new Refiner(pos,state);
         return new Machine(pos,state);
     }
 
@@ -203,7 +204,7 @@ class Machine extends BlockEntity {
         } else if(!cargo.isEmpty()) {
             p.getInventory().placeItemBackInInventory(cargo);
             cargo=ItemStack.EMPTY;
-            if(this instanceof Smelter) progress=0;
+            if(this instanceof Smelter || this instanceof Refiner) progress=0;
         } else { describe(p); return; }
         sync();
     }

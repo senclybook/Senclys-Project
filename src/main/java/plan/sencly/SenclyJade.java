@@ -40,6 +40,11 @@ public final class SenclyJade implements IWailaPlugin {
                 var raw=m.cargo.isEmpty()?Component.literal("原料"):m.cargo.getHoverName().copy();
                 var product=m.head.isEmpty()?Component.literal("成品"):m.head.getHoverName().copy();
                 tip.add(raw.append(" "+m.cargo.getCount()+" → ").append(product).append(" "+m.head.getCount()+" · 余热 "+m.charge+" 次"));
+            } else if(m instanceof Refiner r) {
+                tip.add(Component.literal(r.status()+" · 出口朝"+m.side()).withStyle(ChatFormatting.AQUA));
+                var raw=m.cargo.isEmpty()?Component.literal("原料"):m.cargo.getHoverName().copy();
+                var product=m.head.isEmpty()?Component.literal("成品"):m.head.getHoverName().copy();
+                tip.add(raw.append(" "+m.cargo.getCount()+" → ").append(product).append(" "+m.head.getCount()+" · 余热 "+m.charge+" 次"));
             } else if(m instanceof Splitter s) {
                 tip.add(Component.literal("主出口朝"+m.side()+" · ").append(s.mode()).withStyle(ChatFormatting.AQUA));
                 if(m.blocked) tip.add(Component.literal("等待出口接收").withStyle(ChatFormatting.GOLD));

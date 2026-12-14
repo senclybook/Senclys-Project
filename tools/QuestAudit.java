@@ -43,11 +43,15 @@ public class QuestAudit {
    }
   }
   for(String id:deps.keySet())visit(id,new HashSet<>());
-  must(chapters==7&&eras==4&&deps.size()==63&&tasks==63,"counts");
-  for(int[] edge:new int[][]{{601,404},{602,601},{603,602},{604,603},{605,604},{205,201},{305,302},{405,402},{508,507}}) {
+  must(chapters==7&&eras==4&&deps.size()==64&&tasks==64,"counts");
+  for(int[] edge:new int[][]{{105,1},{101,105},{601,404},{602,601},{603,602},{604,603},{605,604},{205,201},{305,302},{405,402},{508,507}}) {
    var id="5200000000000"+edge[0];
-   must(deps.get(id).equals(Set.of("5200000000000"+edge[1])),id);
+   must(deps.get(id).equals(Set.of("5200000000000"+String.format("%03d",edge[1]))),id);
   }
+  must(deps.get("5200000000000201").equals(Set.of("5200000000000012","5200000000000015","5200000000000017","5200000000000018")),"era1 gate");
+  must(lang.getString("chapter.5100000000000005.title").equals("序章 · 落地第一课"),"prologue title");
+  must(lang.contains("chapter.5100000000000005.chapter_subtitle"),"prologue subtitle");
+  must(lang.getString("quest.5200000000000105.title").equals("第一张工作台"),"workbench title");
   System.out.println("FTB Library OK: "+ids.size()+" unique IDs, "+chapters+" chapters, "+eras+" eras, "+tasks+" tasks; translations, quantities, positions and acyclic links OK");
  }
 }

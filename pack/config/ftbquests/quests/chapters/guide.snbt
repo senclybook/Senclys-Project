@@ -2,13 +2,26 @@
   filename: "guide"
   id: "5100000000000005"
   group: ""
-  order_index: 2
-  icon: { id: "minecraft:chest" }
+  order_index: 0
+  icon: { id: "minecraft:crafting_table" }
   default_quest_shape: "circle"
   quests: [
     {
-      id: "5200000000000101"
+      id: "5200000000000105"
+      x: -5.0d
+      y: 0.0d
+      icon: { id: "minecraft:crafting_table" }
       dependencies: ["5200000000000001"]
+      tasks: [{
+        id: "5300000000000105"
+        type: "item"
+        item: { count: 1, id: "minecraft:crafting_table" }
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000000101"
+      dependencies: ["5200000000000105"]
       x: -3.0d
       y: 0.0d
       icon: { id: "minecraft:torch" }

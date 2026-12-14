@@ -2,7 +2,7 @@
   filename: "workshop"
   id: "6100000000000001"
   group: ""
-  order_index: 1
+  order_index: 2
   icon: { id: "sencly:assembler" }
   default_quest_shape: "circle"
   quests: [

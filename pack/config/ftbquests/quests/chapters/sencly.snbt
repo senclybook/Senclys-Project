@@ -2,7 +2,7 @@
   filename: "sencly"
   id: "5100000000000001"
   group: ""
-  order_index: 0
+  order_index: 1
   icon: { id: "sencly:miner" }
   default_quest_shape: "circle"
   quests: [

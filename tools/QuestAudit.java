@@ -56,7 +56,7 @@ public class QuestAudit {
   must(lang.getString("chapter.5100000000000005.title").equals("序章 · 落地第一课"),"prologue title");
   must(lang.contains("chapter.5100000000000005.chapter_subtitle"),"prologue subtitle");
   must(lang.getString("quest.5200000000000105.title").equals("第一张工作台"),"workbench title");
-  must(lang.getString("quest.5200000000000019.title").equals("精炼机 Mk.I"),"refiner quest title");
+  must(lang.getString("quest.5200000000000019.title").equals("精炼站 Mk.I"),"refiner quest title");
   must(lang.getString("quest.6200000000000014.title").equals("微晶元件"),"micro crystal title");
   must(lang.getString("quest.6200000000000015.title").equals("处理器"),"processor title");
   must(lang.getString("quest.6200000000000016.title").equals("电磁涡轮"),"turbine title");

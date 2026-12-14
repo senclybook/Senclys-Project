@@ -476,7 +476,7 @@ public final class Smoke {
 
         var a=(Assembler)station(l,9,3,Industry.ASSEMBLER.get(),Direction.EAST);
         var source=barrel(l,a.getBlockPos().above());
-        check(a.plan<0,"assembly starts idle");
+        check(a.recipeId.isEmpty(),"assembly starts idle");
         player.setItemInHand(InteractionHand.OFF_HAND,new ItemStack(Sencly.MOTOR.get()));
         click(player,a.getBlockPos(),true);
         player.setShiftKeyDown(false);
@@ -488,8 +488,8 @@ public final class Smoke {
         for(int i=0;i<8;i++) a.process(i*5);
         check(source.getItem(0).getCount()==1 && a.cargo.isEmpty() && !a.missing.isEmpty(),"assembly shortage takes nothing");
         for(int n=0;n<Assembler.PLANS.length;n++) {
-            a.plan=n;
             var name=Assembler.PLANS[n].id();
+            a.recipeId="sencly:"+name;
             var live=(net.minecraft.world.item.crafting.CraftingRecipe)l.getRecipeManager()
                 .byKey(ResourceLocation.fromNamespaceAndPath("sencly",name)).orElseThrow().value();
             source.clearContent();
@@ -515,7 +515,7 @@ public final class Smoke {
             check(ItemStack.matches(a.cargo,live.getResultItem(l.registryAccess())) && source.isEmpty(),
                 "auto assemble "+name+" x"+a.cargo.getCount());
             var copy=(Assembler)copy(l,a);
-            if(n==0) check(copy.plan==a.plan && copy.cargo.getCount()==4,"plan and product persist");
+            if(n==0) check(copy.recipeId.equals(a.recipeId) && copy.cargo.getCount()==4,"plan and product persist");
             a.cargo=ItemStack.EMPTY;
         }
         a.configure(new ItemStack(Sencly.COIL.get()));
@@ -523,6 +523,22 @@ public final class Smoke {
         source.setItem(1,new ItemStack(Sencly.createItem("shaft"),2));
         for(int i=0;i<18;i++) a.process(i*5);
         check(a.cargo.getCount()==1 && source.getItem(0).getCount()==4 && source.getItem(1).getCount()==1,"blocked output preserves next batch");
+        a.configure(new ItemStack(Sencly.COIL.get()));
+        check(a.accept(new ItemStack(Sencly.WIRE.get())) && !a.accept(new ItemStack(Items.DIRT)),"belt feeds assembler input buffer");
+        check(a.buffered()==1,"assembler buffer holds belt item");
+        for(int i=0;i<Assembler.SLOTS;i++) a.input.set(i,ItemStack.EMPTY);
+        a.cargo=ItemStack.EMPTY;
+        a.configure(new ItemStack(Items.STICK));
+        check(a.recipeId.equals("minecraft:stick"),"assembler selects vanilla recipe by sample");
+        check(a.accept(new ItemStack(Items.OAK_PLANKS,2)) && a.buffered()==2,"assembler accepts planks via belt");
+        for(int i=0;i<8;i++) a.process(900+i*5);
+        check(a.cargo.is(Items.STICK) && a.cargo.getCount()==2 && a.buffered()==0,"assembler crafts vanilla recipe from buffer");
+        a.cargo=ItemStack.EMPTY;
+        var r=(Refiner)station(l,9,6,Industry.REFINER.get(),Direction.EAST);
+        check(Refiner.smeltable(l,new ItemStack(Items.SAND)) && !Refiner.smeltable(l,new ItemStack(Items.DIRT)),"refiner reads smelting recipes");
+        check(r.accept(new ItemStack(Items.SAND)) && r.accept(new ItemStack(Items.COAL)) && r.charge==8,"refiner takes any smeltable item and fuel");
+        for(int i=0;i<20;i++) r.process(i*5);
+        check(r.head.is(Items.GLASS) && r.cargo.isEmpty() && r.charge==7,"refiner halves furnace time");
         barrel(l,a.getBlockPos().east());
         var ore=plant.west(4);
         l.setBlockAndUpdate(ore.below(),Industry.REDSTONE.get().defaultBlockState());

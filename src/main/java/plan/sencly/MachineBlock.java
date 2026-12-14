@@ -59,7 +59,17 @@ final class MachineBlock extends Block implements EntityBlock {
             }
             return ItemInteractionResult.sidedSuccess(level.isClientSide);
         }
-        if(state.is(Industry.REFINER.get()) && Refiner.ingredient(stack)) {
+        if(state.is(Industry.ASSEMBLER.get())) {
+            if(level.getBlockEntity(pos) instanceof Assembler assembler && assembler.wants(stack)) {
+                if(!level.isClientSide && !player.isSpectator() && player.mayBuild()) {
+                    int moved=assembler.load(stack);
+                    if(!player.isCreative()) stack.shrink(moved);
+                    assembler.describe(player);
+                }
+                return ItemInteractionResult.sidedSuccess(level.isClientSide);
+            }
+        }
+        if(state.is(Industry.REFINER.get()) && Refiner.ingredient(level,stack)) {
             if(!level.isClientSide && level.getBlockEntity(pos) instanceof Refiner refiner) {
                 int count=refiner.loadStack(stack);
                 if(!player.isCreative()) stack.shrink(count);
@@ -101,6 +111,13 @@ final class MachineBlock extends Block implements EntityBlock {
         if(!next.is(this) && !level.isClientSide && level.getBlockEntity(pos) instanceof Machine m) {
             if(!m.cargo.isEmpty()) popResource(level,pos,m.cargo);
             if(!m.head.isEmpty()) popResource(level,pos,m.head);
+            if(m instanceof Assembler assembler) {
+                for(int i=0;i<Assembler.SLOTS;i++) {
+                    if(assembler.input.get(i).isEmpty()) continue;
+                    popResource(level,pos,assembler.input.get(i));
+                    assembler.input.set(i,ItemStack.EMPTY);
+                }
+            }
             m.head=ItemStack.EMPTY;
             m.cargo=ItemStack.EMPTY;
         }

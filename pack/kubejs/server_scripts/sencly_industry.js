@@ -1,4 +1,4 @@
-// 天书工程 · 动力车间。配方 ID 同时供 JEI 和自动装配台读取。
+// 天书工程 · 动力车间。配方 ID 同时供 JEI 和装配台 Mk.I 读取。
 ServerEvents.recipes(event => {
   const make = (id, count, shape, parts) => {
     event.shaped(Item.of('sencly:' + id, count), shape, parts).id('sencly:' + id)
@@ -64,7 +64,7 @@ ServerEvents.recipes(event => {
   }).id('sencly:etch_circuit')
 
   // 第三阶段：DSP 式零部件树。微晶元件 → 处理器；电动机 → 电磁涡轮 → 粒子容器 → 空间翘曲器。
-  // 尺寸保持 3×3 或 3×2，便于自动装配台按槽位取料。
+  // 尺寸保持 3×3 或 3×2，便于装配台 Mk.I 备料。
   make('vacuum_tube', 2, [' G ','GWG',' G '],
     {G:'minecraft:glass', W:'sencly:copper_wire'})
   make('micro_crystal', 2, [' V ','GRG',' W '],

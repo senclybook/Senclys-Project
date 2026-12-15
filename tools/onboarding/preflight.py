@@ -1,0 +1,159 @@
+"""Read-only check of a Sencly instance. No installs, saves, network or backups.
+
+python -B preflight.py INSTANCE [--lock mods.lock.json]
+0 = recognized 70 or 78 with matching markers; 2 = stop. Passing does not
+identify a disposable copy or prove game compatibility. Never overwrite a live
+instance. With --lock, check four industrial mods and the four pinned team dependencies.
+Industrial JS must match 722de3b (UTF-8 BOM, line endings and surrounding
+whitespace ignored). A missing, f80c7cf or unrecognized script warns on 70
+(pre-upgrade) but stops on 78 (post-upgrade), even without --lock.
+"""
+import argparse
+import hashlib
+import json
+import re
+import sys
+from pathlib import Path
+from zipfile import ZipFile, BadZipFile
+
+try:
+    import tomllib
+except ImportError:  # Python 3.10, no downloads required.
+    tomllib = None
+
+VERSIONS = {"create": "6.0.6", "kubejs": "2101.7.1-build.181",
+            "rhino": "2101.2.7-build.81", "oritech": "1.2.14"}
+TEAM_LOCK = {
+    "ftbteams": "f1a3efab1b1fa19f08fb9f9d614ca3665649e43a9eb8072b3cc5223e945c1ca1",
+    "ftbquests": "fa3b2c45610c562f44b1f24449e9c06e24f09a43bcc2ac8ac8606481c281c534",
+    "ftblibrary": "b3c2c77dca9401bc1d38ca47c63472d4da784f8ff2685c900fc4e883cd230b27",
+    "architectury": "5ec578f814e8cca87aeffa6e424032e78d9ea5ea6b603dd834c2dc13c31141ee",
+}
+BASE = {f"52{100*i+n:014d}" for i, count in enumerate((19, 5, 5, 5, 5, 8, 6))
+        for n in range(1, count+1)} | {f"62{n:014d}" for n in range(1, 18)}
+NEW = BASE | {f"52{n:014d}" for n in range(801, 809)}
+GUIDE = "plan/sencly/OpeningGuide.class"
+RESEARCH = "plan/sencly/research/Research.class"
+META = "META-INF/neoforge.mods.toml"
+
+
+SCRIPT = Path("kubejs/server_scripts/sencly_industry.js")
+# 722de3b expands Rhino object properties and corrects belt/splitter batch outputs.
+FIXED_JS = "475c0ab53fcbd29199c9b599f2be6b20b81641488284df56c62701ce3c7c95c5"
+OLD_JS = "2142da647c3c3bf51d946d1c76990056f6479bb5a4bb2e00539a2556ee6b2498"
+
+
+def check_script(root, count):
+    try:
+        text = (root / SCRIPT).read_text(encoding="utf-8-sig")
+    except FileNotFoundError:
+        problem = "缺失"
+    except UnicodeDecodeError:
+        problem = "非 UTF-8，无法核验"
+    else:
+        digest = hashlib.sha256(text.strip().encode("utf-8")).hexdigest()
+        if digest == FIXED_JS:
+            return
+        problem = ("旧版 f80c7cf，缺少 Rhino 和批量配方修复" if digest == OLD_JS
+                   else "自定义或未知版本，无法核验，请保留原文件并比对差异")
+    reason = f"{SCRIPT}：{problem}"
+    if count == 78:
+        raise ValueError(reason + "。重制版要求 722de3b 脚本")
+    print(f"警告：{reason}。升级副本时请核对并同步 722de3b 脚本。", file=sys.stderr)
+
+
+def definitions(text):
+    if tomllib:
+        return tomllib.loads(text).get("mods", [])
+    # 3.10 fallback for this pack's literal [[mods]] headers only. Never
+    # include [[dependencies.*]] or section-like lines in descriptions.
+    text = re.sub(r"(?s)(\"\"\"|''').*?\1", '""', text)
+    result = []
+    current = None
+    for line in text.splitlines():
+        if line.lstrip().startswith("["):
+            current = None
+            if re.fullmatch(r"\s*\[\[\s*mods\s*\]\]\s*(?:#.*)?", line):
+                current = {}
+                result.append(current)
+        elif current is not None:
+            pair = re.fullmatch(r"""\s*(modId|version)\s*=\s*(["'])(.*?)\2\s*(?:#.*)?""", line)
+            if pair:
+                current[pair[1]] = pair[3]
+    return result
+
+
+def classify(root):
+    chapters = root / "config/ftbquests/quests/chapters"
+    ids = []
+    for path in chapters.rglob("*.snbt"):
+        text = path.read_text(encoding="utf-8-sig")
+        if "first_flight" in path.name.lower() or "first_flight" in text.lower():
+            raise ValueError("first_flight 首航分支（75 任务或混合版本）：请保留原实例，不可覆盖")
+        ids.extend(re.findall(r'^\s*id:\s*"([56]2[0-9A-F]{14})"', text, re.M))
+    if len(ids) == 75:
+        raise ValueError("75 任务，可能是首航分支：不可覆盖")
+    if len(ids) != len(set(ids)) or set(ids) not in (BASE, NEW):
+        raise ValueError(f"任务结构不明或重复（识别到 {len(ids)} 个编号）：不可覆盖")
+    return len(ids)
+
+
+def check(root, lock=None):
+    count = classify(root)
+    versions = VERSIONS.copy()
+    if lock:
+        versions.update({'ftbteams': '2101.1.4', 'ftbquests': '2101.1.16', 'ftblibrary': '2101.1.21', 'architectury': '13.0.8'})
+    found = {}
+    for jar in sorted((root / "mods").iterdir()):
+        if not jar.is_file() or jar.suffix.lower() != ".jar":
+            continue
+        with ZipFile(jar) as z:
+            if META not in z.namelist():
+                continue
+            for mod in definitions(z.read(META).decode("utf-8-sig")):
+                key = mod["modId"]
+                if key not in (*versions, "sencly", "sencly_arrival", "sencly_outpost", "sencly_stellaris"):
+                    continue
+                if key in found:
+                    raise ValueError(f"{key} 重复：{found[key][0].name}、{jar.name}")
+                found[key] = (jar, mod.get("version"), GUIDE in z.namelist(), RESEARCH in z.namelist())
+    missing = {"sencly", *versions} - found.keys()
+    if missing:
+        raise ValueError("缺少模组：" + ", ".join(sorted(missing)))
+    core, _, guide, research = found["sencly"]
+    if not research or guide != (count == 78):
+        raise ValueError(f"{count} 任务与 {core.name} 不匹配：Research={research}, OpeningGuide={guide}")
+    hashes = json.loads(lock.read_text(encoding="utf-8-sig")) if lock else None
+    for key, expected in versions.items():
+        jar, actual, *_ = found[key]
+        if actual != expected:
+            raise ValueError(f"{jar.name}：{key} 应为 {expected}，实际 {actual}")
+        if lock:
+            if key in TEAM_LOCK and hashes[key]["sha256"] != TEAM_LOCK[key]:
+                raise ValueError(f"{key} 锁文件不是本候选版本，请保留原实例")
+            digest = hashlib.sha256()
+            with jar.open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1024*1024), b""):
+                    digest.update(chunk)
+            if digest.hexdigest() != hashes[key]["sha256"]:
+                raise ValueError(f"{jar.name}：{key} SHA-256 不符")
+    check_script(root, count)
+    return "70 任务 · 旧科研版" if count == 70 else "78 任务 · 重制版"
+
+
+def main():
+    parser = argparse.ArgumentParser(description="只读预检，不修改实例。无法区分正式实例和副本。")
+    parser.add_argument("instance", type=Path, help="包含 mods 和 config 的目录")
+    parser.add_argument("--lock", type=Path, help="用指定的 mods.lock.json 额外校验八项依赖 SHA-256")
+    args = parser.parse_args()
+    try:
+        label = check(args.instance, args.lock)
+    except (OSError, ValueError, BadZipFile, KeyError, TypeError, RuntimeError) as error:
+        print(f"停止，其他版本请保留原实例，不要覆盖：{error}", file=sys.stderr)
+        return 2
+    print(f"{label}。只读检查通过（{'版本及哈希' if args.lock else '版本标记，未核对依赖哈希'}），不代表这是副本。")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,30 @@
+{
+  "type": "sencly:research_shaped",
+  "category": "redstone",
+  "pattern": [
+    " E ",
+    "SLS"
+  ],
+  "key": {
+    "E": {
+      "item": "oritech:electrum_ingot"
+    },
+    "S": {
+      "item": "oritech:steel_ingot"
+    },
+    "L": {
+      "item": "sencly:crystal_lattice"
+    }
+  },
+  "result": {
+    "id": "sencly:structure_substrate",
+    "count": 4
+  },
+  "requires": "structure",
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "oritech"
+    }
+  ]
+}

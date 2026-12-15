@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "sencly:block/fluid_pump"
+    },
+    "facing=east": {
+      "model": "sencly:block/fluid_pump",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "sencly:block/fluid_pump",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "sencly:block/fluid_pump",
+      "y": 270
+    }
+  }
+}

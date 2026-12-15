@@ -50,7 +50,7 @@ MODULES = (
     ModuleSpec(MOD, "sencly", CORE_VERSION, ".", "plan/sencly/Sencly.class", requires_core=False, run_art=True),
     ModuleSpec(ARRIVAL, "sencly_arrival", CORE_VERSION, "modules/arrival", "plan/sencly/arrival/SenclyArrival.class"),
     ModuleSpec(OUTPOST, "sencly_outpost", CORE_VERSION, "modules/outpost", "plan/sencly/outpost/SenclyOutpost.class"),
-    ModuleSpec(STELLAR, "sencly_stellaris", STELLAR_VERSION, "stellaris", "plan/sencly/stellaris/Stellaris.class"),
+    ModuleSpec(STELLAR, "sencly_stellaris", STELLAR_VERSION, "modules/stellaris", "plan/sencly/stellaris/Stellaris.class"),
 )
 MODULE_BY_JAR = {m.jar: m for m in MODULES}
 
@@ -118,7 +118,7 @@ def install_pack_files(folder, options):
     shutil.copytree(PACK / "config", folder / "config", dirs_exist_ok=True)
     shutil.copytree(PACK / "kubejs", folder / "kubejs", dirs_exist_ok=True)
     keys = (PACK / "keybindings.txt").read_text(encoding="utf8").strip()
-    (folder / "options.txt").write_text(options.rstrip() + "\n" + keys + "\n", encoding="utf8")
+    (folder / "options.txt").write_text(options.rstrip() + "\ntutorialStep:none\n" + keys + "\n", encoding="utf8")
 
 
 def selected_modules():
@@ -190,10 +190,10 @@ def compile_mod(p, dest, test=False, extra_jars=()):
         classpath.append(dest.parent / MOD)
     classpath.extend(extra_jars)
     sources = list((root / "src/main/java").rglob("*.java"))
-    classpath.append(dest.parent / LOCK["jade"]["file"])
+    classpath += [dest.parent / LOCK[k]["file"] for k in ("jade", "ftbteams", "ftblibrary", "architectury", "jei")]
     if test:
         sources += list((ROOT / "src/test/java").rglob("*.java"))
-        classpath += [dest.parent / LOCK[k]["file"] for k in ("ftbquests", "ftblibrary", "ftbteams", "architectury", "jei")]
+        classpath += [dest.parent / LOCK[k]["file"] for k in ("ftbquests",)]
     CACHE.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=CACHE, ignore_cleanup_errors=True) as tmp:
         output = Path(tmp)
@@ -201,7 +201,7 @@ def compile_mod(p, dest, test=False, extra_jars=()):
         subprocess.run([JDK / "bin/javac.exe", "-proc:none", "-encoding", "UTF-8", "--release", "21",
                         "-classpath", os.pathsep.join(map(str, classpath)), "-d", output, *sources], check=True)
         if spec.run_art:
-            subprocess.run([JDK / "bin/java.exe", "-Dfile.encoding=UTF-8", ROOT / "tools/Art.java", output], check=True)
+            subprocess.run([JDK / "bin/java.exe", "-Dfile.encoding=UTF-8", ROOT / "tools/art/Art.java", output], check=True)
         if not test and spec.run_art:
             (STAGE / "PCL").mkdir(exist_ok=True, parents=True)
             shutil.copyfile(output / "sencly.png", STAGE / "PCL/Logo.png")

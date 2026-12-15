@@ -28,11 +28,13 @@ def bundle():
     for name in modules:
         validate_module(DIST / name)
 
-    files = [ROOT / n for n in ("README.md", "mods.lock.json", ".gitignore",
-                                  "tools/QuestAudit.java", "tools/build.py", "tools/Art.java", "tools/models.py", "tools/smoke.py", "tools/bundle.py", "tools/test_bundle.py", "tools/fetch_locked_addons.py",
-                                  "docs/scan.png", "docs/dock.png", "docs/technology.png", "docs/factory.png", "docs/arrival-a.png", "docs/arrival-b.png",
-                                  "docs/freighter.png", "docs/wreck.png", "docs/belt.png", "docs/line.png", "docs/foundry.png",
-                                  "docs/quests.png", "docs/settings.png", "docs/oritech-electric-handoff.md", "docs/sencly-modules.md", "stellaris/README.md", f"docs/{RELEASE}-test.txt")]
+    files = [ROOT / n for n in ("README.md", "mods.lock.json", ".gitignore", "modules/stellaris/README.md")]
+    for folder in (ROOT / "tools", ROOT / "docs"):
+        for path in sorted(folder.rglob("*")):
+            if "__pycache__" in path.parts or not path.is_file():
+                continue
+            if path.suffix in {".py", ".java", ".md", ".txt", ".csv", ".png", ".patch", ".cjs"}:
+                files.append(path)
     source_folders = [
         (ROOT / spec.rel_root / "src") if spec.rel_root != "." else (ROOT / "src")
         for spec in MODULES
@@ -41,7 +43,7 @@ def bundle():
         if not folder.exists():
             continue
         for path in sorted(folder.rglob("*")):
-            if path.is_file() and path.suffix in {".java", ".mcmeta", ".toml", ".json", ".snbt", ".txt", ".js"}:
+            if path.is_file() and path.suffix in {".java", ".mcmeta", ".toml", ".json", ".snbt", ".txt", ".js", ".png", ".ogg"}:
                 files.append(path)
     archive("source", [(path, path.relative_to(ROOT).as_posix()) for path in files])
 

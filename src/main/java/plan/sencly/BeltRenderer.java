@@ -17,6 +17,8 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 @EventBusSubscriber(modid="sencly",value=Dist.CLIENT)
 public final class BeltRenderer implements BlockEntityRenderer<Machine> {
     final ItemRenderer items;
+    // Render only a type sample, never a player's stack or its components.
+    private final java.util.Map<net.minecraft.world.item.Item,ItemStack> samples=new java.util.IdentityHashMap<>();
     private java.lang.ref.WeakReference<net.minecraft.world.level.Level> world=new java.lang.ref.WeakReference<>(null);
     private double clock;
     BeltRenderer(BlockEntityRendererProvider.Context ctx) { items=ctx.getItemRenderer(); }
@@ -36,6 +38,25 @@ public final class BeltRenderer implements BlockEntityRenderer<Machine> {
             pose.popPose();
             return;
         }
+        if((m instanceof Sorter || m instanceof Splitter) && m.getLevel()!=null) {
+            // The two models share a 10/16-high lid. A small sample sits
+            // on the filter's right port; a junction shows only stalled stock.
+            boolean sorter=m instanceof Sorter;
+            ItemStack icon=sorter ? samples.computeIfAbsent(((Sorter)m).filter,ItemStack::new)
+                                  : (m.blocked ? m.head : ItemStack.EMPTY);
+            if(icon.isEmpty()) return;
+            Direction right=m.direction().getClockWise();
+            double offset=sorter ? .235 : 0;
+            float scale=sorter ? .28f : .4f;
+            pose.pushPose();
+            pose.translate(.5+right.getStepX()*offset,.64+scale*.25,.5+right.getStepZ()*offset);
+            pose.mulPose(Axis.YP.rotationDegrees(-m.direction().toYRot()));
+            pose.mulPose(Axis.XP.rotationDegrees(-90));
+            pose.scale(scale,scale,scale);
+            items.renderStatic(icon,ItemDisplayContext.FIXED,light,overlay,pose,buffer,m.getLevel(),0);
+            pose.popPose();
+            return;
+        }
         if(!m.belt || m.getLevel()==null || m.motion==null) return;
         double time=m.getLevel().getGameTime()+(double)partial-BeltMotion.DELAY;
         if(world.get()!=m.getLevel()) {
@@ -46,7 +67,7 @@ public final class BeltRenderer implements BlockEntityRenderer<Machine> {
         var frame=m.motion.sample(clock);
         if(frame==null) return;
         float t=frame.progress(clock);
-        draw(m,frame.cargo(),frame.entry(),(t-1)*0.5f,pose,buffer,light,overlay);
+        draw(m,frame.cargo(),frame.entry(),(frame.entryProgress(clock)-1)*0.5f,pose,buffer,light,overlay);
         draw(m,frame.head(),m.direction(),frame.blocked()?0.5f:t*0.5f,pose,buffer,light,overlay);
     }
     private void draw(Machine m,ItemStack item,Direction dir,float distance,PoseStack pose,

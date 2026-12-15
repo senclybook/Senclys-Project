@@ -8,7 +8,10 @@ import net.minecraft.world.item.ItemStack;
  * Late packets hold the last endpoint instead of rewinding a half-block. */
 final class BeltMotion {
     static final int DELAY=2;
-    record Frame(long tick, ItemStack cargo, ItemStack head, Direction entry, boolean blocked) {
+    record Frame(long tick, ItemStack cargo, ItemStack head, Direction entry, boolean blocked, boolean waiting) {
+        float entryProgress(double time) {
+            return waiting ? 1f : progress(time);
+        }
         float progress(double time) {
             return (float)Math.clamp((time-tick)/Machine.STEP,0.0,1.0);
         }
@@ -21,8 +24,13 @@ final class BeltMotion {
             if(tick<last) return;
             if(tick==last) frames.removeLast();
         }
+        // A jam can leave the rear slot occupied for many steps. A fresh
+        // sync must not replay its arrival. A newly filled slot still moves.
+        Frame previous=frames.peekLast();
+        boolean waiting=blocked && !cargo.isEmpty() && previous!=null && entry==previous.entry()
+            && ItemStack.isSameItemSameComponents(previous.cargo(),cargo);
         if(frames.size()==4) frames.removeFirst();
-        frames.addLast(new Frame(tick,cargo.copy(),head.copy(),entry,blocked));
+        frames.addLast(new Frame(tick,cargo.copy(),head.copy(),entry,blocked,waiting));
     }
     Frame sample(double time) {
         var it=frames.descendingIterator();

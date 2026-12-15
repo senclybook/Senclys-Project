@@ -195,4 +195,4 @@ def generate(root):
 
 
 if __name__ == "__main__":
-    generate(Path(__file__).resolve().parents[1] / "src/main/resources")
+    generate(Path(__file__).resolve().parents[2] / "src/main/resources")

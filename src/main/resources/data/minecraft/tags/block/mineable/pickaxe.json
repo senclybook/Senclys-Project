@@ -14,6 +14,16 @@
     "sencly:assembler",
     "sencly:miner_mk2",
     "sencly:charging_dock",
-    "sencly:refiner"
+    "sencly:refiner",
+    "sencly:matrix_lab",
+    "sencly:jam_alarm",
+    "sencly:warehouse",
+    "sencly:fluid_pipe",
+    "sencly:fluid_pump",
+    "sencly:fluid_tank",
+    "sencly:accumulator",
+    "sencly:coal_generator",
+    "sencly:power_cable",
+    "sencly:power_pole"
   ]
 }

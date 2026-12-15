@@ -38,7 +38,7 @@ import plan.sencly.outpost.Raid;
 
 @EventBusSubscriber(modid="sencly")
 public final class Smoke {
-    private static final int QUEST_CHAPTERS=7, QUEST_COUNT=76;
+    private static final int QUEST_CHAPTERS=8, QUEST_COUNT=78;
     static boolean launched;
     static volatile boolean done;
     static volatile int tick, arrivalTicks;
@@ -664,20 +664,28 @@ public final class Smoke {
                 new BlockHitResult(at.getCenter(),Direction.NORTH,at,false));
             NeoForge.EVENT_BUS.post(event);
             check(event.isCanceled() && r.enrolled.contains(p.getUUID()) && !r.awaiting.contains(p.getUUID()),"right click claims wreck");
-            check(p.getInventory().countItem(Industry.MINER.get().asItem())==1 &&
-                p.getInventory().countItem(Industry.BELT.get().asItem())==16 && p.getInventory().countItem(Items.BREAD)==8,
-                "starter machines and supplies recovered");
+            check(p.getInventory().countItem(Items.STONE_AXE)==1 &&
+                p.getInventory().countItem(Items.OAK_LOG)==3 && p.getInventory().countItem(Items.COAL)==4 &&
+                p.getInventory().countItem(Items.BREAD)==6 && p.getInventory().countItem(Items.REDSTONE)==2 &&
+                p.getInventory().countItem(Sencly.TERMINAL.get())==1 && p.getInventory().contains(Sencly.guide()),
+                "starter tools, guide and supplies recovered");
+            check(p.getInventory().countItem(Industry.MINER.get().asItem())==0 &&
+                p.getInventory().countItem(Industry.BELT.get().asItem())==0 &&
+                p.getInventory().items.stream().noneMatch(s -> net.minecraft.core.registries.BuiltInRegistries.ITEM
+                    .getKey(s.getItem()).getNamespace().equals("create")), "no starter production line");
             check(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).is(FieldKit.VISOR.get())
                 && p.getInventory().countItem(FieldKit.LASER.get())==1 && p.getInventory().countItem(FieldKit.WRENCH.get())==1,
                 "visor fitted, wrench and charged extractor issued");
-            check(!Sencly.recover(p,r) && p.getInventory().countItem(Industry.MINER.get().asItem())==1,"claim once per player");
+            check(!Sencly.recover(p,r) && p.getInventory().countItem(Items.STONE_AXE)==1 &&
+                p.getInventory().countItem(Items.OAK_LOG)==3,"claim once per player");
             // Recreate an unclaimed survivor in this isolated test. Loss of the barrel must not lock the kit.
             r.enrolled.remove(p.getUUID());
             r.awaiting.add(p.getUUID());
             p.getInventory().clearContent();
             l.setBlockAndUpdate(at,Blocks.AIR.defaultBlockState());
             Wreck.signal(l,r);
-            check(r.enrolled.contains(p.getUUID()) && p.getInventory().countItem(Industry.MINER.get().asItem())==1,
+            check(r.enrolled.contains(p.getUUID()) && p.getInventory().countItem(Items.STONE_AXE)==1 &&
+                p.getInventory().countItem(Items.OAK_LOG)==3,
                 "salvage fallback within four blocks if barrel destroyed");
             p.teleportTo(l,spawn.getX()+.5,spawn.getY(),spawn.getZ()+.5,0,0);
             p.getAbilities().flying=false;
@@ -691,10 +699,9 @@ public final class Smoke {
             final long base=0x5200000000000000L;
             // First entry is the quest; remaining entries are the complete set of direct prerequisites.
             for(long[] row:new long[][]{
-                {0x105,1},{0x101,0x105},{0x19,3},{0x201,0x12,0x15,0x17,0x18},{0x204,0x203},
-                {0x206,0x204},{0x207,0x204},{0x208,0x206},{0x209,0x206,0x207},
-                {0x301,0x204},{0x306,0x208,0x209,0x303},{0x307,0x208,0x209},{0x304,0x306},
-                {0x401,0x304},{0x404,0x403},{0x601,0x403},{0x602,0x601,0x307},{0x603,0x602},{0x604,0x603},{0x606,0x604},{0x605,0x604},
+                {0x105,1},{0x101,0x105},{0x19,3},{0x201,0x204},{0x204,0x6200000000000005L - base},
+                {0x801,0x204},{0x803,0x802},{0x804,0x803},{0x808,0x807},
+                {0x404,0x403},{0x601,0x403},{0x602,0x601},{0x603,0x602},{0x604,0x603},{0x606,0x604},{0x605,0x604},
                 {0x205,0x201},{0x305,0x302},{0x405,0x402},{0x508,0x507}}) {
                 var quest=file.getQuest(base+row[0]);
                 check(quest!=null && quest.streamDependencies().count()==row.length-1,"quest prerequisites "+Long.toHexString(row[0]));
@@ -712,7 +719,7 @@ public final class Smoke {
             final long workshopBase=0x6200000000000000L;
             for(long[] row:new long[][]{
                 {workshopBase+1,base+4},
-                {workshopBase+7,workshopBase+2,workshopBase+6,base+0x307},
+                {workshopBase+7,base+0x804},
                 {workshopBase+0x13,workshopBase+9,workshopBase+0x12,workshopBase+0x11}}) {
                 var quest=file.getQuest(row[0]);
                 check(quest!=null && quest.streamDependencies().count()==row.length-1,"workshop prerequisites "+Long.toHexString(row[0]));

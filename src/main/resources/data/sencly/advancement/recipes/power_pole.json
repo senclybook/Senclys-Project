@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "materials": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "minecraft:copper_ingot"
+          }
+        ]
+      }
+    },
+    "known": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipe": "sencly:power_pole"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "materials",
+      "known"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "sencly:power_pole"
+    ]
+  }
+}

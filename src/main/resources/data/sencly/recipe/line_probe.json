@@ -1,0 +1,28 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "energy",
+  "category": "redstone",
+  "pattern": [
+    " GC",
+    " WI",
+    "I  "
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:glass"
+    },
+    "C": {
+      "item": "sencly:coil"
+    },
+    "W": {
+      "item": "sencly:copper_wire"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    }
+  },
+  "result": {
+    "id": "sencly:line_probe",
+    "count": 1
+  }
+}

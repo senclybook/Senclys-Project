@@ -1,0 +1,47 @@
+{
+  "assemble": {
+    "subtitle": "subtitles.sencly.assemble",
+    "sounds": [
+      {
+        "name": "minecraft:block.iron_trapdoor.close",
+        "type": "event"
+      }
+    ]
+  },
+  "jam": {
+    "subtitle": "subtitles.sencly.jam",
+    "sounds": [
+      "sencly:jam"
+    ]
+  },
+  "scan": {
+    "subtitle": "subtitles.sencly.scan",
+    "sounds": [
+      "sencly:scan"
+    ]
+  },
+  "jet": {
+    "subtitle": "subtitles.sencly.jet",
+    "sounds": [
+      "sencly:jet"
+    ]
+  },
+  "wire": {
+    "subtitle": "subtitles.sencly.wire",
+    "sounds": [
+      "sencly:wire"
+    ]
+  },
+  "pump": {
+    "subtitle": "subtitles.sencly.pump",
+    "sounds": [
+      "sencly:pump"
+    ]
+  },
+  "generator": {
+    "subtitle": "subtitles.sencly.generator",
+    "sounds": [
+      "sencly:generator"
+    ]
+  }
+}

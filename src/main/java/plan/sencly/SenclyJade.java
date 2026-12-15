@@ -9,7 +9,42 @@ import snownee.jade.api.config.IPluginConfig;
 /** Uses the machine and block states already synchronized to the player. */
 @WailaPlugin
 public final class SenclyJade implements IWailaPlugin {
+    @Override public void register(IWailaCommonRegistration registry) {
+        registry.registerBlockDataProvider(LabReadout.INSTANCE, MatrixManufacturer.class);
+    }
+
+    private enum LabReadout implements IBlockComponentProvider, IServerDataProvider<BlockAccessor> {
+        INSTANCE;
+        @Override public ResourceLocation getUid() {
+            return ResourceLocation.fromNamespaceAndPath("sencly", "matrix_lab");
+        }
+        @Override public void appendServerData(net.minecraft.nbt.CompoundTag data, BlockAccessor target) {
+            if (target.getBlockEntity() instanceof MatrixManufacturer lab) {
+                var status = new net.minecraft.nbt.CompoundTag();
+                lab.writeStatus(status);
+                data.put("SenclyLab", status);
+            }
+        }
+        @Override public void appendTooltip(ITooltip tip, BlockAccessor target, IPluginConfig config) {
+            var status = target.getServerData().getCompound("SenclyLab");
+            String mode = status.getString("Mode");
+            if (mode.isBlank()) return;
+            boolean research = mode.equals("research");
+            tip.add(Component.translatable("jade.sencly.lab." + mode)
+                .withStyle(research || mode.equals("working") ? ChatFormatting.AQUA : ChatFormatting.GOLD));
+            if (!research) {
+                var line = Component.literal(status.getInt("FE") + " FE");
+                if (status.contains("Product")) {
+                    line.append(" · ").append(MatrixManufacturer.item(status.getString("Product")).getDescription())
+                        .append(" " + status.getInt("Progress") + "%");
+                }
+                tip.add(line);
+            }
+        }
+    }
+
     @Override public void registerClient(IWailaClientRegistration registry) {
+        registry.registerBlockComponent(LabReadout.INSTANCE, MatrixContent.Lab.class);
         registry.registerBlockComponent(new Readout("deposit"),Industry.Deposit.class);
         registry.registerBlockComponent(new Readout("machine"),MachineBlock.class);
     }

@@ -8,6 +8,7 @@
   quests: [
     {
       id: "5200000000000601"
+      optional: true
       x: -4.0d
       y: 0.0d
       icon: { id: "minecraft:book" }
@@ -16,18 +17,17 @@
         id: "5300000000000601"
         type: "checkmark"
       }]
-      rewards: [{
-        id: "5400000000000601"
-        type: "xp"
-        xp: 100
-      }]
+      rewards: [
+        { id: "5400000000000601", type: "item", item: { count: 1, id: "minecraft:paper" }, count: 8 }
+      ]
     }
     {
       id: "5200000000000602"
+      optional: true
       x: -2.0d
       y: 0.0d
       icon: { id: "sencly:circuit" }
-      dependencies: ["5200000000000601", "5200000000000307"]
+      dependencies: ["5200000000000601"]
       tasks: [{
         id: "5300000000000602"
         type: "item"
@@ -35,14 +35,13 @@
         count: 8L
         consume_items: false
       }]
-      rewards: [{
-        id: "5400000000000602"
-        type: "xp"
-        xp: 200
-      }]
+      rewards: [
+        { id: "5400000000000602", type: "item", item: { count: 1, id: "minecraft:copper_ingot" }, count: 6 }
+      ]
     }
     {
       id: "5200000000000603"
+      optional: true
       x: 0.0d
       y: 0.0d
       icon: { id: "sencly:copper_wire" }
@@ -54,14 +53,13 @@
         count: 32L
         consume_items: false
       }]
-      rewards: [{
-        id: "5400000000000603"
-        type: "xp"
-        xp: 200
-      }]
+      rewards: [
+        { id: "5400000000000603", type: "item", item: { count: 1, id: "minecraft:glass" }, count: 8 }
+      ]
     }
     {
       id: "5200000000000604"
+      optional: true
       x: 2.0d
       y: 0.0d
       icon: { id: "sencly:processor" }
@@ -73,42 +71,40 @@
         count: 4L
         consume_items: false
       }]
-      rewards: [{
-        id: "5400000000000604"
-        type: "xp"
-        xp: 200
-      }]
+      rewards: [
+        { id: "5400000000000604", type: "item", item: { count: 1, id: "minecraft:golden_carrot" }, count: 8 }
+      ]
     }
     {
       id: "5200000000000605"
+      optional: true
       x: 4.0d
       y: 0.0d
-      icon: { id: "sencly:star_core" }
-      shape: "hexagon"
-      size: 1.5d
+      icon: { id: "minecraft:paper" }
       dependencies: ["5200000000000604"]
       tasks: [{
         id: "5300000000000605"
         type: "checkmark"
       }]
-      rewards: [{
-        id: "5400000000000605"
-        type: "xp"
-        xp: 1000
-      }]
+      rewards: [
+        { id: "5400000000000605", type: "item", item: { count: 1, id: "minecraft:glass" }, count: 8 }
+      ]
     }
     {
       id: "5200000000000606"
+      optional: true
+      invisible: true
       x: 2.0d
-      y: -2.0d
+      y: 2.0d
       icon: { id: "sencly:space_warper" }
-      shape: "hexagon"
       dependencies: ["5200000000000604"]
       tasks: [{
         id: "5300000000000606"
         type: "custom"
       }]
-      rewards: [{ id: "5400000000000606", type: "xp", xp: 400 }]
+      rewards: [
+        { id: "5400000000000606", type: "item", item: { count: 1, id: "minecraft:golden_carrot" }, count: 8 }
+      ]
     }
   ]
 }

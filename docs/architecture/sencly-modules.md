@@ -7,7 +7,7 @@
 - **sencly-core**（模组 ID：`sencly`，源码：`src/`）：负责工厂机器（矿机、运输带、分合器、筛选器、精炼站、自动冶炼炉、破碎机、装配台、充电台）、露天矿生成、采运设置、外勤装备与 Jade 提示，以及纯数据存档容器 `Route`。核心**不包含任何 Mixin**、不包含开场演出渲染或战斗波次逻辑，通过 `SenclyHooks` 向子模块提供轻量扩展点，绝不反向引用子模块。
 - **sencly-arrival**（模组 ID：`sencly_arrival`，源码：`modules/arrival/`）：强依赖 `sencly [0.3.0,0.4.0)`。负责长明号开场跃出货舱演出（`Opening` / `Cab`）、残骸选址与信标（`Wreck`）、开场网络包（`OpeningCue`）及客户端相机 Mixin（`sencly_arrival.client.mixins.json`）。若移除该 JAR，核心会在玩家首次登录时自动降级为直接发放开局物资，不阻塞游玩。
 - **sencly-outpost**（模组 ID：`sencly_outpost`，源码：`modules/outpost/`）：强依赖 `sencly [0.3.0,0.4.0)`。负责母港安全区（32 格抑怪）、48～80 格前哨航线补给（`OutpostService`）与三波星潮防守（`Raid`）。纯和平建厂配置可直接移除该 JAR，不影响任何工厂与存档数据。
-- **sencly-stellaris**（模组 ID：`sencly_stellaris`，源码：`stellaris/`）：强依赖 `sencly [0.3.0,0.4.0)`，负责初始恒星系布局规划与资源保底，不重新注册核心物品。
+- **sencly-stellaris**（模组 ID：`sencly_stellaris`，源码：`modules/stellaris/`）：强依赖 `sencly [0.3.0,0.4.0)`，负责初始恒星系布局规划与资源保底，不重新注册核心物品。
 - **整合包层**（`pack/` / `config/` / `kubejs/`）：负责电力流程（Oritech 接班）、跨模组配方、FTB Quests 任务与依赖版本锁定。
 
 ## 依赖检查与构建校验

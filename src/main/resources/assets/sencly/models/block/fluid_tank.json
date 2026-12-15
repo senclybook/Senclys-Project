@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "sencly:block/fluid_port",
+    "bottom": "sencly:block/fluid_port",
+    "side": "sencly:block/fluid_tank"
+  }
+}

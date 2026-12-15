@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "sencly:block/matrix_lab"
+    }
+  }
+}

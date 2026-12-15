@@ -1,0 +1,41 @@
+package plan.sencly.research;
+
+import java.util.*;
+import net.minecraft.nbt.CompoundTag;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import plan.sencly.personal.PersonalTech;
+import static plan.sencly.personal.PersonalTech.Track.DIG;
+import static plan.sencly.research.ResearchTree.*;
+
+@EventBusSubscriber(modid = "sencly")
+public final class TeamProgressTest {
+    private static void check(boolean b) {
+        if (!b) throw new AssertionError("team tech migration/isolation");
+    }
+    @SubscribeEvent public static void start(ServerStartedEvent e) {
+        if (!Boolean.getBoolean("sencly.test.research")) return;
+        UUID a = UUID.randomUUID(), b = UUID.randomUUID(), player = UUID.randomUUID();
+        var old = new CompoundTag();
+        PersonalTech.save(old, new PersonalTech.Node(DIG, 2));
+        var copy = old.copy();
+        var ledger = new TeamProgress();
+        check(ledger.migrate(player, a, old) && old.equals(copy));
+        check(ledger.adopt(a, Set.of("energy")));
+        var wallet = new Cost(12,8,0);
+        var paid = new ArrayList<Cost>();
+        check(unlock(ledger.entry(a).known,"structure",wallet,paid::add) == Result.PAID);
+        check(unlock(ledger.entry(a).known,"structure",wallet,paid::add) == Result.DONE);
+        check(unlock(ledger.entry(b).known,"structure",wallet,paid::add) == Result.LOCKED);
+        check(paid.equals(List.of(wallet)));
+        var tag = ledger.save(new CompoundTag(), e.getServer().registryAccess());
+        var reloaded = TeamProgress.read(tag, e.getServer().registryAccess());
+        check(reloaded.valid && !reloaded.adopt(b, Set.of("energy")) && reloaded.migrate(player,b,old));
+        check(reloaded.entry(a).known.equals(Set.of("energy","structure")) && reloaded.entry(b).known.isEmpty());
+        check(PersonalTech.rank(reloaded.entry(a).personal,DIG)==2 && PersonalTech.rank(reloaded.entry(b).personal,DIG)==0);
+        tag.getCompound("Teams").getCompound(a.toString()).remove("Known");
+        check(!TeamProgress.read(tag, e.getServer().registryAccess()).valid);
+        System.out.println("SENCLY_TEAM_PROGRESS_PASS");
+    }
+}

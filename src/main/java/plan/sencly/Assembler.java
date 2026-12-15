@@ -5,13 +5,11 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingInput;
@@ -271,8 +269,7 @@ final class Assembler extends Machine {
         cargo=out;
         missing=ItemStack.EMPTY;
         state="自动装配 · 每批 2 秒";
-        ((ServerLevel)level).sendParticles(ParticleTypes.WAX_OFF,worldPosition.getX()+.5,
-            worldPosition.getY()+.9,worldPosition.getZ()+.5,3,.4,.12,.4,.02);
+        MachineFx.ASSEMBLE.pulse(level,worldPosition,direction(),true);
         sync();
     }
     @Override protected void saveAdditional(CompoundTag tag,HolderLookup.Provider lookup) {

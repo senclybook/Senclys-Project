@@ -50,6 +50,12 @@ class ReleaseTests(unittest.TestCase):
 
             with patch.object(bundle, "build", side_effect=lambda: write_jar("fresh")):
                 bundle.bundle()
+            textures = sorted((bundle.ROOT / "src/main/resources/assets/sencly/textures").rglob("*.png"))
+            with ZipFile(next(bundle.DIST.glob("*-source.zip"))) as source:
+                for texture in textures:
+                    self.assertEqual(source.read(texture.relative_to(bundle.ROOT).as_posix()),
+                                     texture.read_bytes())
+                self.assertIn("docs/qa/dsp-stage-checklist.md", source.namelist())
             with ZipFile(next(bundle.DIST.glob("*-update-*.zip"))) as update:
                 self.assertEqual([n for n in update.namelist() if n.endswith(".jar")],
                                  ["mods/" + bundle.MOD])
@@ -62,7 +68,7 @@ class ReleaseTests(unittest.TestCase):
             folder = Path(tmp)
             (folder / "modules/arrival").mkdir(parents=True)
             (folder / "modules/outpost").mkdir(parents=True)
-            (folder / "stellaris").mkdir()
+            (folder / "modules/stellaris").mkdir(parents=True)
             with patch.dict(os.environ, SENCLY_CORE_ONLY="0"):
                 self.assertEqual(builder.selected_modules(), (builder.MOD, builder.ARRIVAL, builder.OUTPOST, builder.STELLAR))
             with patch.dict(os.environ, SENCLY_CORE_ONLY="1"):
@@ -119,7 +125,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(recipe["key"]["F"]["item"], "minecraft:furnace")
         lang = Path("config/ftbquests/quests/lang/zh_cn.snbt")
         text = (bundle.PACK / lang).read_text(encoding="utf8")
-        self.assertIn("熔炉放中间，上、下、左、右各放一个铜锭", text)
+        self.assertIn("熔炉放中间，上下左右各放 1 个铜锭", text)
         if (bundle.ROOT / lang).exists():
             self.assertEqual(text, (bundle.ROOT / lang).read_text(encoding="utf8"))
 

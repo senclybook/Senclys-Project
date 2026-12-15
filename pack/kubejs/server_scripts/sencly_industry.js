@@ -8,8 +8,8 @@ ServerEvents.recipes(event => {
   }
   // 格式与 Oritech 1.2.14 随包配方相同；重复的条目分别占用输入槽。
   const powered = (id, machine, out, count, time, items) => {
-    event.custom({ type: o(machine), ingredients: items.map(item => ({ item })),
-      results: [{ id: out, count }], time }).id(s(id))
+    event.custom({ type: o(machine), ingredients: items.map(item => ({ item: item })),
+      results: [{ id: out, count: count }], time: time }).id(s(id))
   }
   const foundry = (id, out, count, a, b) => powered(id, 'foundry', out, count, 80, [a,b])
   const assemble = (id, out, count, time, a, b, c, d) =>
@@ -71,8 +71,8 @@ ServerEvents.recipes(event => {
   make('miner_mk2', 1, [' C ', 'MDM', 'IFI'], {C:circuit, M:motor, D:s('miner'), I:iron, F:frame})
   make('electric_miner', 1, ['ICI', ' F ', ' I '], {C:copper,I:iron,F:frame}, s('miner'))
   make('electric_smelter', 1, [' C ', 'IFI', ' C '], {C:copper,I:iron,F:mc('blast_furnace')}, s('smelter'))
-  make('belt_roll', 48, ['NNN','CWC','PPP'], {N:mc('iron_nugget'), C:copper, W:wire, P:'#minecraft:planks'})
-  make('splitter_batch', 4, [' B ','BCB',' B '], {B:s('belt'), C:circuit})
+  make('belt_roll', 48, ['NNN','CWC','PPP'], {N:mc('iron_nugget'), C:copper, W:wire, P:'#minecraft:planks'}, s('belt'))
+  make('splitter_batch', 4, [' B ','BCB',' B '], {B:s('belt'), C:circuit}, s('splitter'))
   make('turbine', 1, [' I ','CMC',' I '], {I:steel,C:coil,M:motor})
   make('particle_container', 1, [' T ','TFC',' C '], {T:s('turbine'), F:frame, C:copper})
 

@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 from zipfile import ZipFile
 
 # Satisfy build.py's import-time JDK check; no subprocess runs in these tests.
@@ -23,13 +23,15 @@ class ReleaseTests(unittest.TestCase):
         with TemporaryDirectory(dir=bundle.ROOT) as tmp, patch.object(bundle, "DIST", Path(tmp)):
             jar = bundle.DIST / bundle.MOD
 
-            def write_jar(content, smoke=False):
+            def write_jar(content, smoke=False, mixin=False):
                 with ZipFile(jar, "w") as z:
                     z.writestr("META-INF/neoforge.mods.toml", f'[[mods]]\nmodId="sencly"\nversion="{bundle.RELEASE}"')
                     z.writestr("plan/sencly/Sencly.class", b"")
                     z.writestr("marker", content)
                     if smoke:
                         z.writestr("plan/sencly/Smoke.class", b"")
+                    if mixin:
+                        z.writestr("sencly.client.mixins.json", "{}")
 
             write_jar("stale")
             with patch.object(bundle, "archive") as archive, patch.object(bundle, "build") as build:
@@ -39,6 +41,10 @@ class ReleaseTests(unittest.TestCase):
                 archive.assert_not_called()
                 build.side_effect = lambda: write_jar("test", smoke=True)
                 with self.assertRaisesRegex(ValueError, "Smoke"):
+                    bundle.bundle()
+                archive.assert_not_called()
+                build.side_effect = lambda: write_jar("test", mixin=True)
+                with self.assertRaisesRegex(ValueError, "mixin-free"):
                     bundle.bundle()
                 archive.assert_not_called()
 
@@ -54,43 +60,56 @@ class ReleaseTests(unittest.TestCase):
     def test_staging_and_selection(self):
         with TemporaryDirectory() as tmp, patch.object(builder, "ROOT", Path(tmp)):
             folder = Path(tmp)
-            (folder/"stellaris").mkdir()
+            (folder / "modules/arrival").mkdir(parents=True)
+            (folder / "modules/outpost").mkdir(parents=True)
+            (folder / "stellaris").mkdir()
             with patch.dict(os.environ, SENCLY_CORE_ONLY="0"):
-                self.assertEqual(builder.selected_modules(), (builder.MOD, builder.STELLAR))
+                self.assertEqual(builder.selected_modules(), (builder.MOD, builder.ARRIVAL, builder.OUTPOST, builder.STELLAR))
             with patch.dict(os.environ, SENCLY_CORE_ONLY="1"):
                 self.assertEqual(builder.selected_modules(), (builder.MOD,))
-            stale = folder/"sencly-0.3.0.jar"
+            stale = folder / "sencly-0.3.0.jar"
             stale.touch()
             with self.assertRaisesRegex(ValueError, "extra JARs"):
-                builder.check_stage(folder, (builder.MOD, builder.STELLAR))
+                builder.check_stage(folder, (builder.MOD, builder.ARRIVAL, builder.OUTPOST, builder.STELLAR))
             self.assertTrue(stale.exists())
 
-    def test_stellaris(self):
+    def test_satellite_modules(self):
         with TemporaryDirectory() as tmp:
-            jar = Path(tmp)/builder.STELLAR
-            def write(version="0.1.0", dep="required", duplicate=False):
-                with ZipFile(jar, "w") as z:
-                    z.writestr("META-INF/neoforge.mods.toml",
-                               f'[[mods]]\nmodId="sencly_stellaris"\nversion="{version}"\n'
-                               f'[[dependencies.sencly_stellaris]]\nmodId="sencly"\ntype="{dep}"\n'
-                               'versionRange="[0.3.0,0.4.0)"')
-                    z.writestr("plan/sencly/stellaris/Stellaris.class", b"")
-                    if duplicate:
-                        z.writestr("plan/sencly/Sencly.class", b"")
-            write()
-            builder.validate_module(jar)
-            for kwargs in (dict(version="1"), dict(dep="optional"), dict(duplicate=True)):
-                write(**kwargs)
-                with self.assertRaises(ValueError):
-                    builder.validate_module(jar)
+            for spec in builder.MODULES:
+                if not spec.requires_core:
+                    continue
+                jar = Path(tmp) / spec.jar
+
+                def write(version=spec.version, dep="required", duplicate=False):
+                    with ZipFile(jar, "w") as z:
+                        z.writestr("META-INF/neoforge.mods.toml",
+                                   f'[[mods]]\nmodId="{spec.mod_id}"\nversion="{version}"\n'
+                                   f'[[dependencies.{spec.mod_id}]]\nmodId="sencly"\ntype="{dep}"\n'
+                                   'versionRange="[0.3.0,0.4.0)"')
+                        z.writestr(spec.entrypoint, b"")
+                        if duplicate:
+                            z.writestr("plan/sencly/Sencly.class", b"")
+
+                write()
+                builder.validate_module(jar)
+                for kwargs in (dict(version="9.9.9"), dict(dep="optional"), dict(duplicate=True)):
+                    write(**kwargs)
+                    with self.assertRaises(ValueError):
+                        builder.validate_module(jar)
 
     def test_smoke_modules(self):
-        from unittest.mock import call
         folder = Path("mods")
+        mods = (builder.MOD, builder.ARRIVAL, builder.OUTPOST, builder.STELLAR)
         with patch.object(builder, "compile_mod") as compile_one, patch.object(builder, "validate_module"):
-            smoke.compile_modules({}, folder, (builder.MOD, builder.STELLAR), test=True)
+            smoke.compile_modules({}, folder, mods, test=True)
             self.assertEqual(compile_one.call_args_list, [
-                call({}, folder/builder.MOD, test=True), call({}, folder/builder.STELLAR, test=False)])
+                call({}, folder / builder.MOD, test=False),
+                call({}, folder / builder.ARRIVAL, test=False),
+                call({}, folder / builder.OUTPOST, test=False),
+                call({}, folder / builder.STELLAR, test=False),
+                call({}, folder / builder.MOD, test=True, extra_jars=[
+                    folder / builder.ARRIVAL, folder / builder.OUTPOST, folder / builder.STELLAR]),
+            ])
 
     def test_refiner(self):
         recipe = json.loads((bundle.ROOT / "src/main/resources/data/sencly/recipe/refiner.json")

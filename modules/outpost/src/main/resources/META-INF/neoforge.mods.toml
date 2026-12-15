@@ -1,0 +1,28 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="sencly_outpost"
+version="0.3.0"
+displayName="天书工程 · 前哨航线与星潮防守模块"
+description="母港安全区、48~80 格前哨航线补给与可选三波星潮防守。"
+authors="Sencly"
+
+[[dependencies.sencly_outpost]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+side="BOTH"
+
+[[dependencies.sencly_outpost]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.211,21.2)"
+side="BOTH"
+
+[[dependencies.sencly_outpost]]
+modId="sencly"
+type="required"
+versionRange="[0.3.0,0.4.0)"
+side="BOTH"

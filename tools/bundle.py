@@ -2,7 +2,7 @@
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 
-from build import ROOT, MOD, PACK, VERSION, build, digest, selected_modules, validate_module
+from build import MODULES, ROOT, MOD, PACK, VERSION, build, digest, selected_modules, validate_module
 
 DIST = ROOT / "dist"
 RELEASE = VERSION.rsplit(" ", 1)[1]
@@ -33,7 +33,13 @@ def bundle():
                                   "docs/scan.png", "docs/dock.png", "docs/technology.png", "docs/factory.png", "docs/arrival-a.png", "docs/arrival-b.png",
                                   "docs/freighter.png", "docs/wreck.png", "docs/belt.png", "docs/line.png", "docs/foundry.png",
                                   "docs/quests.png", "docs/settings.png", "docs/oritech-electric-handoff.md", "docs/sencly-modules.md", "stellaris/README.md", f"docs/{RELEASE}-test.txt")]
-    for folder in (ROOT / "src", ROOT / "stellaris/src", PACK):
+    source_folders = [
+        (ROOT / spec.rel_root / "src") if spec.rel_root != "." else (ROOT / "src")
+        for spec in MODULES
+    ]
+    for folder in (*source_folders, PACK):
+        if not folder.exists():
+            continue
         for path in sorted(folder.rglob("*")):
             if path.is_file() and path.suffix in {".java", ".mcmeta", ".toml", ".json", ".snbt", ".txt", ".js"}:
                 files.append(path)

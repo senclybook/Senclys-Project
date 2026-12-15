@@ -1,0 +1,31 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="sencly_arrival"
+version="0.3.0"
+displayName="天书工程 · 长明号开场与残骸模块"
+description="长明号跃出货舱演出、客户端镜头控制、残骸选址与信标回收。"
+authors="Sencly"
+
+[[mixins]]
+config="sencly_arrival.client.mixins.json"
+
+[[dependencies.sencly_arrival]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+side="BOTH"
+
+[[dependencies.sencly_arrival]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.211,21.2)"
+side="BOTH"
+
+[[dependencies.sencly_arrival]]
+modId="sencly"
+type="required"
+versionRange="[0.3.0,0.4.0)"
+side="BOTH"

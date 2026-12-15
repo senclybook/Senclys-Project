@@ -14,9 +14,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.Filterable;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.MobSpawnType;
-import net.minecraft.world.entity.monster.Enemy;
-import net.minecraft.world.entity.monster.Husk;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.component.WrittenBookContent;
 import net.minecraft.world.level.Level;
@@ -24,8 +21,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
-import net.neoforged.neoforge.event.entity.living.MobSpawnEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -35,9 +30,9 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 @Mod("sencly")
 public final class Sencly {
     static final DeferredRegister.Items ITEMS = DeferredRegister.createItems("sencly");
-    static final DeferredItem<Item> TERMINAL = ITEMS.registerItem("terminal", p -> new TipItem(p,
+    public static final DeferredItem<Item> TERMINAL = ITEMS.registerItem("terminal", p -> new TipItem(p,
         "I 调节采运难度 · J 任务书", "对空右键勘探 · 右键机器转向", "右键木桶设置航线 · 再点前哨启动", "潜行点站撤销 · 潜行对空补书"));
-    static final DeferredItem<Item> CORE = ITEMS.registerItem("star_core", p -> new TipItem(p,
+    public static final DeferredItem<Item> CORE = ITEMS.registerItem("star_core", p -> new TipItem(p,
         "辊压获得 12 安山合金", "加线换 8 传送带 · 加金锭换 2 精密构件"));
 
     static final DeferredItem<Item> WIRE=part("copper_wire","铜板手工分线 4 根 · 动力锯切出 6 根");
@@ -62,15 +57,12 @@ public final class Sencly {
         Industry.register(bus);
         FieldKit.register(bus);
         bus.addListener(Production::register);
-        bus.addListener(OpeningCue::register);
         ITEMS.register(bus);
         var events = NeoForge.EVENT_BUS;
         events.addListener(this::login);
         events.addListener(this::useBlock);
         events.addListener(this::useAir);
         events.addListener(this::tick);
-        events.addListener(this::cleanup);
-        events.addListener(this::safeZone);
     }
 
     private static class TipItem extends Item {
@@ -81,15 +73,15 @@ public final class Sencly {
         }
     }
 
-    static Item createItem(String path) {
+    public static Item createItem(String path) {
         return BuiltInRegistries.ITEM.getOptional(ResourceLocation.fromNamespaceAndPath("create",path)).orElseThrow();
     }
 
-    static void give(ServerPlayer player, ItemStack stack) {
+    public static void give(ServerPlayer player, ItemStack stack) {
         if (!player.addItem(stack)) player.drop(stack, false);
     }
 
-    static void tell(ServerPlayer p, String msg) {
+    public static void tell(ServerPlayer p, String msg) {
         p.sendSystemMessage(Component.literal("◆ 天书工程  ").withStyle(ChatFormatting.GOLD)
             .append(Component.literal(msg).withStyle(ChatFormatting.AQUA)));
     }
@@ -100,36 +92,42 @@ public final class Sencly {
         net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p,route.production);
         if(route.enrolled.contains(p.getUUID())) {
             recovered(p);
-            tell(p,route.home==null?"I 采运设置 · 调度器对空右键找矿，右键机器调整出口。":route.status());
+            var outpost = SenclyHooks.outpost;
+            tell(p, (outpost == null || !outpost.isHomeSet(route))
+                ? "I 采运设置 · 调度器对空右键找矿，右键机器调整出口。" : outpost.status(route));
             return;
         }
-        if(route.wreck==null) {
-            route.wreck=Wreck.locate(p.server.overworld(),p.blockPosition());
-            route.signalOnly=route.wreck==null;
-            if(route.signalOnly) route.wreck=p.blockPosition().immutable();
-            route.deferred=true;
-            route.setDirty();
+        var arrival = SenclyHooks.arrival;
+        if (arrival != null) {
+            arrival.onLogin(p, route);
+            return;
         }
-        if(route.awaiting.add(p.getUUID())) {
+        // Fallback when sencly-arrival is omitted: issue the starter kit directly.
+        if (route.enrolled.add(p.getUUID())) {
+            route.awaiting.remove(p.getUUID());
+            route.pendingArrival.remove(p.getUUID());
             route.setDirty();
-            if(route.deferred) route.pendingArrival.add(p.getUUID());
+            issueStarterKit(p);
         }
-        route.watching.remove(p.getUUID());
-        if(!route.deferred) tell(p,"「长明号」最后一次应答来自 "+route.wreck.toShortString()+"。循信标寻找橙白色残骸，右键舱口的补给桶。按 J 查看任务。");
     }
 
-    private static void recovered(ServerPlayer p) {
+    public static void recovered(ServerPlayer p) {
         var task=p.server.getAdvancements().get(ResourceLocation.fromNamespaceAndPath("sencly","salvage"));
         if(task!=null) p.getAdvancements().award(task,"recovered");
     }
 
-    static boolean recover(ServerPlayer p,Route route) {
+    public static boolean recover(ServerPlayer p,Route route) {
         if(route.deferred || p.isSpectator() || p.level().dimension()!=Level.OVERWORLD || route.wreck==null ||
             !route.wreck.closerToCenterThan(p.position(),6) || !route.awaiting.contains(p.getUUID()) ||
             !route.enrolled.add(p.getUUID())) return false;
         route.awaiting.remove(p.getUUID());
         route.pendingArrival.remove(p.getUUID());
         route.setDirty();
+        issueStarterKit(p);
+        return true;
+    }
+
+    private static void issueStarterKit(ServerPlayer p) {
         recovered(p);
         tell(p,"舱锁已解除。货单上，你的名字旁多了一行小字。先活下来，再把这颗星球连上航线。");
         give(p, new ItemStack(TERMINAL.get()));
@@ -148,7 +146,6 @@ public final class Sencly {
         give(p, new ItemStack(Items.BREAD,8));
         FieldKit.issue(p);
         tell(p,"I 采运设置 · J 任务书 · M 地图 · N 标记。手持调度器对空右键找矿。");
-        return true;
     }
 
     private void useBlock(PlayerInteractEvent.RightClickBlock event) {
@@ -156,7 +153,8 @@ public final class Sencly {
             && event.getLevel().dimension()==Level.OVERWORLD && !event.isCanceled() &&
             event.getLevel().getBlockState(event.getPos()).is(Blocks.BARREL)) {
             var r=Route.get(player.server.overworld());
-            if(event.getPos().equals(r.wreck) && recover(player,r)) {
+            var arrival = SenclyHooks.arrival;
+            if (arrival != null && arrival.onBarrelClick(player, event.getPos(), r)) {
                 event.setCanceled(true);
                 event.setCancellationResult(InteractionResult.SUCCESS);
                 return;
@@ -193,7 +191,12 @@ public final class Sencly {
             tell(p,"请在主世界以非旁观模式操作。");
             return;
         }
-        Route.get(p.serverLevel()).interact(p, event.getPos().immutable(), p.isShiftKeyDown());
+        var outpost = SenclyHooks.outpost;
+        if (outpost != null) {
+            outpost.interact(p, event.getPos().immutable(), p.isShiftKeyDown(), Route.get(p.serverLevel()));
+        } else {
+            tell(p, "前哨防守模块（sencly-outpost）未安装，当前为纯和平工厂模式。");
+        }
     }
 
     private void useAir(PlayerInteractEvent.RightClickItem event) {
@@ -205,28 +208,22 @@ public final class Sencly {
         } else {
             Industry.survey(p);
             Route route=Route.get(p.server.overworld());
-            if(route.home!=null) tell(p,route.status());
+            var outpost = SenclyHooks.outpost;
+            if (outpost != null && outpost.isHomeSet(route)) tell(p, outpost.status(route));
         }
     }
 
     private void tick(ServerTickEvent.Post event) {
         ServerLevel level=event.getServer().overworld();
-        if (level.getGameTime()%5==0) Route.get(level).tick(level);
-        if (level.getGameTime()%20==0) Wreck.signal(level,Route.get(level));
-    }
-
-    private void cleanup(EntityJoinLevelEvent event) {
-        // A mission is transient. Never leave old mission mobs behind after reloading a save.
-        if (event.loadedFromDisk() && event.getEntity() instanceof Husk h && h.getTags().contains(Raid.TAG))
-            event.setCanceled(true);
-    }
-
-    private void safeZone(MobSpawnEvent.PositionCheck event) {
-        if (event.getSpawnType()!=MobSpawnType.NATURAL || !(event.getEntity() instanceof Enemy)
-            || !(event.getLevel() instanceof ServerLevel level) || level.dimension()!=Level.OVERWORLD) return;
-        BlockPos home=Route.get(level).home;
-        if (home!=null && home.distSqr(event.getEntity().blockPosition())<=32*32)
-            event.setResult(MobSpawnEvent.PositionCheck.Result.FAIL);
+        Route route = Route.get(level);
+        if (level.getGameTime()%5==0) {
+            var outpost = SenclyHooks.outpost;
+            if (outpost != null) outpost.tick(level, route);
+        }
+        if (level.getGameTime()%20==0) {
+            var arrival = SenclyHooks.arrival;
+            if (arrival != null) arrival.tick(level, route);
+        }
     }
 
     static ItemStack guide() {

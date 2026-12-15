@@ -1,4 +1,5 @@
-"""Offline builder for a standalone PCL instance. Reads only the listed game files."""
+"""Offline declarative multi-module builder for a standalone PCL instance."""
+from dataclasses import dataclass
 import hashlib
 import json
 import os
@@ -14,6 +15,8 @@ CACHE = ROOT / ".build"
 VERSION = "天书工程 · Sencly‘s Project 0.3.0"
 CORE_VERSION = VERSION.rsplit(" ", 1)[1]
 MOD = f"sencly-core-{CORE_VERSION}.jar"
+ARRIVAL = f"sencly-arrival-{CORE_VERSION}.jar"
+OUTPOST = f"sencly-outpost-{CORE_VERSION}.jar"
 STELLAR_VERSION = "0.1.0"
 STELLAR = f"sencly-stellaris-{STELLAR_VERSION}.jar"
 GAME = Path(os.environ.get("SENCLY_MC", "D:/.minecraft"))
@@ -31,9 +34,31 @@ ADDONS = Path(os.environ.get("SENCLY_ADDONS", ROOT / ".build/oritech-addons"))
 PACK = ROOT / "pack"
 STAGE = CACHE / VERSION
 
+
+@dataclass(frozen=True)
+class ModuleSpec:
+    jar: str
+    mod_id: str
+    version: str
+    rel_root: str
+    entrypoint: str
+    requires_core: bool = True
+    run_art: bool = False
+
+
+MODULES = (
+    ModuleSpec(MOD, "sencly", CORE_VERSION, ".", "plan/sencly/Sencly.class", requires_core=False, run_art=True),
+    ModuleSpec(ARRIVAL, "sencly_arrival", CORE_VERSION, "modules/arrival", "plan/sencly/arrival/SenclyArrival.class"),
+    ModuleSpec(OUTPOST, "sencly_outpost", CORE_VERSION, "modules/outpost", "plan/sencly/outpost/SenclyOutpost.class"),
+    ModuleSpec(STELLAR, "sencly_stellaris", STELLAR_VERSION, "stellaris", "plan/sencly/stellaris/Stellaris.class"),
+)
+MODULE_BY_JAR = {m.jar: m for m in MODULES}
+
+
 def digest(path, alg="sha256"):
     with path.open("rb") as fp:
         return hashlib.file_digest(fp, alg).hexdigest()
+
 
 def dependency_files(folder):
     """Find and hash-check every dependency without modifying the profile."""
@@ -62,23 +87,24 @@ def profile():
         p = json.loads(meta.read_text(encoding="utf-8-sig"))
         if p.get("clientVersion") != "1.21.1" or "21.1.211" not in p["arguments"]["game"]:
             continue
-        jar = folder / (folder.name+".jar")
-        if not jar.is_file() or digest(jar,"sha1")!="30c73b1c5da787909b2f73340419fdf13b9def88":
+        jar = folder / (folder.name + ".jar")
+        if not jar.is_file() or digest(jar, "sha1") != "30c73b1c5da787909b2f73340419fdf13b9def88":
             continue
         try:
             dependency_files(folder)
         except FileNotFoundError:
             continue
-        p["id"]=VERSION
-        return p,jar
+        p["id"] = VERSION
+        return p, jar
     raise RuntimeError("缺少 1.21.1 / NeoForge 21.1.211 实例或指定依赖")
+
 
 def libraries(p):
     out = {}
     for entry in p["libraries"]:
         artifact = entry["downloads"]["artifact"]
         f = LIB / artifact["path"]
-        if "rules" in entry and not any(r.get("os",{}).get("name")=="windows" for r in entry["rules"]):
+        if "rules" in entry and not any(r.get("os", {}).get("name") == "windows" for r in entry["rules"]):
             continue
         if "natives-windows-" in f.name:
             continue
@@ -87,16 +113,22 @@ def libraries(p):
         out[f] = None
     return list(out)
 
+
 def install_pack_files(folder, options):
-    shutil.copytree(PACK/"config",folder/"config",dirs_exist_ok=True)
-    shutil.copytree(PACK/"kubejs",folder/"kubejs",dirs_exist_ok=True)
-    keys = (PACK/"keybindings.txt").read_text(encoding="utf8").strip()
-    (folder/"options.txt").write_text(options.rstrip()+"\n"+keys+"\n",encoding="utf8")
+    shutil.copytree(PACK / "config", folder / "config", dirs_exist_ok=True)
+    shutil.copytree(PACK / "kubejs", folder / "kubejs", dirs_exist_ok=True)
+    keys = (PACK / "keybindings.txt").read_text(encoding="utf8").strip()
+    (folder / "options.txt").write_text(options.rstrip() + "\n" + keys + "\n", encoding="utf8")
+
 
 def selected_modules():
-    if os.getenv("SENCLY_CORE_ONLY") == "1" or not (ROOT/"stellaris").exists():
+    if os.getenv("SENCLY_CORE_ONLY") == "1":
         return (MOD,)
-    return MOD, STELLAR
+    picked = []
+    for spec in MODULES:
+        if not spec.requires_core or (ROOT / spec.rel_root).exists():
+            picked.append(spec.jar)
+    return tuple(picked)
 
 
 def check_stage(folder, modules):
@@ -108,6 +140,9 @@ def check_stage(folder, modules):
 
 
 def validate_module(path, test=False):
+    spec = MODULE_BY_JAR.get(path.name)
+    if spec is None:
+        raise ValueError(f"Unknown module JAR: {path.name}")
     with ZipFile(path) as jar:
         names = jar.namelist()
         if not test and any(n.endswith(("/Smoke.class", "/GalaxyTest.class")) for n in names):
@@ -116,77 +151,91 @@ def validate_module(path, test=False):
         if names.count(meta) != 1:
             raise ValueError(f"Invalid metadata: {path}")
         data = tomllib.loads(jar.read(meta).decode("utf8"))
-        expected = {MOD: ("sencly", CORE_VERSION), STELLAR: ("sencly_stellaris", STELLAR_VERSION)}
         actual = [(m.get("modId"), m.get("version")) for m in data.get("mods", [])]
-        if actual != [expected[path.name]]:
+        if actual != [(spec.mod_id, spec.version)]:
             raise ValueError(f"Unexpected module/version: {actual}")
-        core = "plan/sencly/Sencly.class"
-        stellar = "plan/sencly/stellaris/Stellaris.class"
-        if (names.count(core), names.count(stellar)) != ((1, 0) if path.name == MOD else (0, 1)):
-            raise ValueError("Missing or duplicate module entrypoint")
-        if path.name == STELLAR:
-            deps = data.get("dependencies", {}).get("sencly_stellaris", [])
+        for other in MODULES:
+            expected_count = 1 if other.jar == spec.jar else 0
+            if names.count(other.entrypoint) != expected_count:
+                raise ValueError(f"Missing or duplicate module entrypoint: {other.entrypoint} in {path.name}")
+        if not spec.requires_core:
+            if any(n.endswith(".mixins.json") for n in names):
+                raise ValueError(f"Core module must remain mixin-free: {path.name}")
+            if any(n.startswith(("plan/sencly/arrival/", "plan/sencly/outpost/")) for n in names):
+                raise ValueError(f"Core module leaked satellite classes: {path.name}")
+        else:
+            deps = data.get("dependencies", {}).get(spec.mod_id, [])
             if not any(d.get("modId") == "sencly" and d.get("type") == "required"
                        and d.get("versionRange") == "[0.3.0,0.4.0)" for d in deps):
-                raise ValueError("Stellaris must require sencly")
+                raise ValueError(f"{spec.mod_id} must require sencly")
 
 
 def compile_modules(p, folder, modules, test=False):
+    # First compile core and all satellite modules cleanly so each release JAR is isolated.
     for name in modules:
-        compile_mod(p, folder/name, test=test and name == MOD)
-        validate_module(folder/name, test=test and name == MOD)
+        compile_mod(p, folder / name, test=False)
+        validate_module(folder / name, test=False)
+    # In integration-test mode, recompile core with Smoke.java against the built satellite JARs.
+    if test and MOD in modules:
+        compile_mod(p, folder / MOD, test=True, extra_jars=[folder / m for m in modules if m != MOD])
+        validate_module(folder / MOD, test=True)
 
 
-def compile_mod(p, dest, test=False):
-    classpath = libraries(p) + list((LIB/"net/neoforged/neoforge/21.1.211").glob("*.jar")) + list(
-        (LIB/"net/minecraft/client/1.21.1-20240808.144430").glob("*-srg.jar"))
-    stellar = dest.name == STELLAR
-    root = ROOT/"stellaris" if stellar else ROOT
-    if stellar:
-        classpath.append(dest.parent/MOD)
-    sources = list((root/"src/main/java").rglob("*.java"))
-    classpath.append(dest.parent/LOCK["jade"]["file"])
+def compile_mod(p, dest, test=False, extra_jars=()):
+    spec = MODULE_BY_JAR[dest.name]
+    classpath = libraries(p) + list((LIB / "net/neoforged/neoforge/21.1.211").glob("*.jar")) + list(
+        (LIB / "net/minecraft/client/1.21.1-20240808.144430").glob("*-srg.jar"))
+    root = ROOT if spec.rel_root == "." else ROOT / spec.rel_root
+    if spec.requires_core:
+        classpath.append(dest.parent / MOD)
+    classpath.extend(extra_jars)
+    sources = list((root / "src/main/java").rglob("*.java"))
+    classpath.append(dest.parent / LOCK["jade"]["file"])
     if test:
-        sources += list((ROOT/"src/test/java").rglob("*.java"))
-        classpath += [dest.parent/LOCK[k]["file"] for k in ("ftbquests","ftblibrary","ftbteams","architectury","jei")]
+        sources += list((ROOT / "src/test/java").rglob("*.java"))
+        classpath += [dest.parent / LOCK[k]["file"] for k in ("ftbquests", "ftblibrary", "ftbteams", "architectury", "jei")]
+    CACHE.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=CACHE, ignore_cleanup_errors=True) as tmp:
         output = Path(tmp)
-        shutil.copytree(root/"src/main/resources",output,dirs_exist_ok=True)
-        subprocess.run([JDK/"bin/javac.exe", "-proc:none", "-encoding","UTF-8","--release","21",
-                        "-classpath",os.pathsep.join(map(str,classpath)), "-d",output, *sources],check=True)
-        if not stellar:
-            subprocess.run([JDK/"bin/java.exe","-Dfile.encoding=UTF-8",ROOT/"tools/Art.java",output],check=True)
-        if not test and not stellar:
-            shutil.copyfile(output/"sencly.png",STAGE/"PCL/Logo.png")
-        with ZipFile(dest,"w",compression=ZIP_DEFLATED) as z:
+        shutil.copytree(root / "src/main/resources", output, dirs_exist_ok=True)
+        subprocess.run([JDK / "bin/javac.exe", "-proc:none", "-encoding", "UTF-8", "--release", "21",
+                        "-classpath", os.pathsep.join(map(str, classpath)), "-d", output, *sources], check=True)
+        if spec.run_art:
+            subprocess.run([JDK / "bin/java.exe", "-Dfile.encoding=UTF-8", ROOT / "tools/Art.java", output], check=True)
+        if not test and spec.run_art:
+            (STAGE / "PCL").mkdir(exist_ok=True, parents=True)
+            shutil.copyfile(output / "sencly.png", STAGE / "PCL/Logo.png")
+        with ZipFile(dest, "w", compression=ZIP_DEFLATED) as z:
             for f in sorted(output.rglob("*")):
                 if f.is_file():
-                    if f.suffix in (".json",".mcmeta"):
+                    if f.suffix in (".json", ".mcmeta"):
                         json.loads(f.read_text(encoding="utf8"))
-                    z.write(f,f.relative_to(output).as_posix())
+                    z.write(f, f.relative_to(output).as_posix())
+
 
 def build():
     p, jar = profile()
-    for folder in ("mods","PCL"):
-        (STAGE/folder).mkdir(exist_ok=True, parents=True)
+    for folder in ("mods", "PCL"):
+        (STAGE / folder).mkdir(exist_ok=True, parents=True)
     modules = selected_modules()
-    check_stage(STAGE/"mods", modules)
-    (STAGE/(VERSION+".json")).write_text(json.dumps(p,ensure_ascii=False,indent=2), encoding="utf8")
-    shutil.copyfile(jar, STAGE/(VERSION+".jar"))
+    check_stage(STAGE / "mods", modules)
+    (STAGE / (VERSION + ".json")).write_text(json.dumps(p, ensure_ascii=False, indent=2), encoding="utf8")
+    shutil.copyfile(jar, STAGE / (VERSION + ".jar"))
     for name, source in dependency_files(jar.parent).items():
-        shutil.copyfile(source,STAGE/"mods"/name)
-    (STAGE/"PCL/Setup.ini").write_text(
+        shutil.copyfile(source, STAGE / "mods" / name)
+    (STAGE / "PCL/Setup.ini").write_text(
         "VersionArgumentIndie:1\nVersionArgumentIndieV2:True\nLogo:PCL\\Logo.png\nLogoCustom:True\n"
-        "CustomInfo:Sencly | I 采运设置 · J 任务 | 1.21.1 NeoForge\n",encoding="utf8")
-    install_pack_files(STAGE,"version:3955\nlang:zh_cn\nrenderDistance:10\nsimulationDistance:8\n")
-    compile_modules(p, STAGE/"mods", modules)
-    dist=ROOT/"dist"
+        "CustomInfo:Sencly | I 采运设置 · J 任务 | 1.21.1 NeoForge\n", encoding="utf8")
+    install_pack_files(STAGE, "version:3955\nlang:zh_cn\nrenderDistance:10\nsimulationDistance:8\n")
+    compile_modules(p, STAGE / "mods", modules)
+    dist = ROOT / "dist"
     dist.mkdir(exist_ok=True)
     for name in modules:
-        shutil.copyfile(STAGE/"mods"/name, dist/name)
-    for f in sorted((STAGE/"mods").iterdir()):
-        print(f.name,digest(f))
-    print("Built",STAGE)
+        shutil.copyfile(STAGE / "mods" / name, dist / name)
+    for f in sorted((STAGE / "mods").iterdir()):
+        print(f.name, digest(f))
+    print("Built", STAGE)
 
-if __name__=="__main__":
+
+if __name__ == "__main__":
     build()

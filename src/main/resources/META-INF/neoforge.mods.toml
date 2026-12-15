@@ -10,9 +10,6 @@ description="勘探露天矿脉，搭建自动采矿、破碎、冶炼和装配�
 authors="Sencly"
 logoFile="sencly.png"
 
-[[mixins]]
-config="sencly.client.mixins.json"
-
 [[dependencies.sencly]]
 modId="minecraft"
 type="required"

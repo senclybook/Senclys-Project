@@ -49,7 +49,7 @@ public final class SurveyHud {
             pinned=null;
             dimension=mc.level==null?null:mc.level.dimension();
         }
-        if(p==null || mc.level==null || !p.isAlive() || p.isSpectator() || Opening.elapsed()>=0 || OpeningCue.pending ||
+        if(p==null || mc.level==null || !p.isAlive() || p.isSpectator() || SenclyHooks.isCutsceneActive() ||
             !(p.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof FieldKit.Visor visor)) {
             clear(); pinned=null; return;
         }
@@ -86,7 +86,7 @@ public final class SurveyHud {
     @SubscribeEvent public static void render(RenderGuiEvent.Post event) {
         var mc=Minecraft.getInstance();
         if((held<HOLD && pinned==null) || mc.options.hideGui || mc.screen!=null || mc.player==null || mc.level==null ||
-            Opening.elapsed()>=0 || OpeningCue.pending) return;
+            SenclyHooks.isCutsceneActive()) return;
         var g=event.getGuiGraphics();
         var camera=mc.gameRenderer.getMainCamera();
         int w=g.guiWidth(),h=g.guiHeight(), row=radius>64?23:13;

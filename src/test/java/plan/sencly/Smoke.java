@@ -30,6 +30,11 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import plan.sencly.arrival.Opening;
+import plan.sencly.arrival.OpeningCue;
+import plan.sencly.arrival.Wreck;
+import plan.sencly.outpost.OutpostService;
+import plan.sencly.outpost.Raid;
 
 @EventBusSubscriber(modid="sencly")
 public final class Smoke {
@@ -971,27 +976,30 @@ public final class Smoke {
             l.setBlockAndUpdate(home,Blocks.BARREL.defaultBlockState());
             l.setBlockAndUpdate(front,Blocks.BARREL.defaultBlockState());
             click(p,home);
-            r.interact(p,home.east(4),false);
+            OutpostService.interact(r,p,home.east(4),false);
             check(home.equals(r.home)&&r.front==null,"reject short route");
             click(p,front);
             check(front.equals(r.front),"link outpost");
             click(p,front);
-            check(r.active==null,"deny empty start");
+            check(OutpostService.active(r)==null,"deny empty start");
             var b=(BarrelBlockEntity)l.getBlockEntity(home);
             b.setItem(0,new ItemStack(Sencly.createItem("copper_sheet"),12));
             click(p,front);
-            check(r.active!=null && b.getItem(0).getCount()==11,"first shipment");
-            r.interact(p,front,true);
-            check(r.active==null && r.front!=null,"abort without losing route");
+            check(OutpostService.active(r)!=null && b.getItem(0).getCount()==11,"first shipment");
+            OutpostService.interact(r,p,front,true);
+            check(OutpostService.active(r)==null && r.front!=null,"abort without losing route");
             click(p,front);
-            for(int i=0;i<300 && r.active!=null;i++) {
-                if(r.active.delay==0) for(var h:r.active.mobs) h.teleportTo(front.getX(),front.getY()+1,front.getZ());
-                r.active.tick(l,r);
+            for(int i=0;i<300 && OutpostService.active(r)!=null;i++) {
+                Raid cur=OutpostService.active(r);
+                if(cur.delay==0) for(var h:cur.mobs) h.teleportTo(front.getX(),front.getY()+1,front.getZ());
+                cur.tick(l,r);
             }
         }
-        if(tick>20 && tick%100==0 && r.active!=null)
-            System.out.println("[SMOKE] "+tick+" wave="+r.active.wave+" shield="+r.active.shield+" hull="+r.active.hull);
-        if(tick>=510 && r.active==null) {
+        if(tick>20 && tick%100==0 && OutpostService.active(r)!=null) {
+            Raid cur=OutpostService.active(r);
+            System.out.println("[SMOKE] "+tick+" wave="+cur.wave+" shield="+cur.shield+" hull="+cur.hull);
+        }
+        if(tick>=510 && OutpostService.active(r)==null) {
             var b=(BarrelBlockEntity)l.getBlockEntity(home);
             int used=11-b.getItem(0).getCount();
             check(r.wins==1 && p.getInventory().contains(new ItemStack(Sencly.CORE.get())),"three waves and reward");
@@ -1000,26 +1008,26 @@ public final class Smoke {
             check(saved.enrolled.contains(p.getUUID())&&front.equals(saved.front)&&saved.wins==1,"save round trip");
             b.setItem(0,new ItemStack(Sencly.createItem("copper_sheet"),1));
             click(p,front);
-            Raid raid=r.active;
+            Raid raid=OutpostService.active(r);
             check(raid!=null,"restart");
             raid.wave=2;
             raid.delay=1;
             raid.tick(l,r);
             for(var h:raid.mobs) h.teleportTo(front.getX(),front.getY()+1,front.getZ());
             raid.tick(l,r);
-            check(r.active==null && r.wins==1 && r.front.equals(front),"lost wave preserves route without reward");
+            check(OutpostService.active(r)==null && r.wins==1 && r.front.equals(front),"lost wave preserves route without reward");
             var fb=(BarrelBlockEntity)l.getBlockEntity(front);
             fb.setItem(0,new ItemStack(Sencly.createItem("copper_sheet"),1));
             click(p,front);
-            raid=r.active;
+            raid=OutpostService.active(r);
             check(raid!=null && fb.getItem(0).isEmpty(),"local copper fallback after loss");
             raid.delay=1;
             raid.tick(l,r);
             var mobs=java.util.List.copyOf(raid.mobs);
             check(!mobs.isEmpty(),"live intruders");
             l.setBlockAndUpdate(front,Blocks.AIR.defaultBlockState());
-            r.tick(l);
-            check(r.active==null && r.front==null && home.equals(r.home) && mobs.stream().noneMatch(h->h.isAlive()),
+            OutpostService.tick(r,l);
+            check(OutpostService.active(r)==null && r.front==null && home.equals(r.home) && mobs.stream().noneMatch(h->h.isAlive()),
                 "destroyed outpost cleans wave and preserves base");
             requestsBook=true;
         }

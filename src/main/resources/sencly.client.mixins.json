@@ -1,8 +1,0 @@
-{
-  "required": true,
-  "minVersion": "0.8",
-  "package": "plan.sencly.mixin",
-  "compatibilityLevel": "JAVA_21",
-  "client": ["ArrivalCamera"],
-  "injectors": {"defaultRequire": 1}
-}

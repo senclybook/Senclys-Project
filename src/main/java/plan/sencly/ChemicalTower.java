@@ -1,0 +1,384 @@
+package plan.sencly;
+
+import java.util.*;
+import java.util.function.Supplier;
+import net.minecraft.core.*;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.*;
+import net.minecraft.world.entity.player.*;
+import net.minecraft.world.inventory.*;
+import net.minecraft.world.item.*;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.entity.*;
+import net.minecraft.world.level.block.state.BlockBehaviour.Properties;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.PushReaction;
+import net.minecraft.world.phys.BlockHitResult;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.wrapper.InvWrapper;
+import net.neoforged.neoforge.registries.DeferredBlock;
+import net.neoforged.neoforge.registries.DeferredItem;
+import plan.sencly.multiblock.MultiblockBlocks;
+import plan.sencly.multiblock.MultiblockBlueprint;
+import plan.sencly.multiblock.MultiblockHost;
+
+/**
+ * GTNH-style Pre-Titanium Chemical Reaction Tower (3x3x3 stackable up to 4 tiers for 2.5x speed).
+ * Produces Graphite, Sulfur, Sulfuric Acid, Refined Fuel, Plastic Sheets, Silicon Wafers,
+ * plus high-yield chemical circuit & micro-crystal lines.
+ */
+public final class ChemicalTower {
+    private ChemicalTower() {}
+
+    static final int OUT_PRIMARY = 7, OUT_BYPRODUCT = 8, SIZE = 9, CAPACITY = 48_000, RATE = 60;
+
+    static final DeferredBlock<Block> CHEM_CASING = Industry.BLOCKS.registerBlock("chem_casing", Block::new,
+        Properties.of().strength(3.0F, 8.0F).sound(SoundType.METAL).requiresCorrectToolForDrops().pushReaction(PushReaction.BLOCK));
+
+    static final DeferredBlock<ReactorBlock> REACTOR = Industry.BLOCKS.registerBlock("chemical_reactor", ReactorBlock::new,
+        Properties.of().strength(3.0F, 8.0F).sound(SoundType.METAL).requiresCorrectToolForDrops().lightLevel(s -> 6).pushReaction(PushReaction.BLOCK));
+
+    static final DeferredItem<BlockItem> CHEM_CASING_ITEM = Sencly.ITEMS.registerItem("chem_casing",
+        p -> ItemHints.block(CHEM_CASING.get(), p, "chem_casing"));
+    static final DeferredItem<BlockItem> REACTOR_ITEM = Sencly.ITEMS.registerItem("chemical_reactor",
+        p -> ItemHints.block(REACTOR.get(), p, "chemical_reactor"));
+
+    public static final DeferredItem<Item> GRAPHITE = Sencly.part("graphite");
+    public static final DeferredItem<Item> SULFUR_DUST = Sencly.part("sulfur_dust");
+    public static final DeferredItem<Item> SULFURIC_ACID = Sencly.part("sulfuric_acid");
+    public static final DeferredItem<Item> REFINED_FUEL = Sencly.part("refined_fuel");
+    public static final DeferredItem<Item> PLASTIC_SHEET = Sencly.part("plastic_sheet");
+    public static final DeferredItem<Item> SILICON_WAFER = Sencly.part("silicon_wafer");
+
+    static final Supplier<BlockEntityType<ReactorBE>> TYPE = Industry.TYPES.register("chemical_reactor",
+        () -> BlockEntityType.Builder.of(ReactorBE::new, REACTOR.get()).build(null));
+
+    record Reaction(String id, int ticks, Map<String, Integer> inputs,
+                    String primary, int primaryCount, String byproduct, int byproductCount) {}
+
+    // Ordered from more specific multi-ingredient recipes to simpler base recipes so reactions never collide.
+    static final List<Reaction> REACTIONS = List.of(
+        new Reaction("chem_circuit", 100,
+            Map.of("sencly:plastic_sheet", 2, "sencly:copper_wire", 2, "sencly:sulfuric_acid", 1),
+            "sencly:circuit", 4, "", 0),
+        new Reaction("chem_micro_crystal", 100,
+            Map.of("sencly:silicon_wafer", 1, "minecraft:glass", 2, "minecraft:redstone", 1),
+            "sencly:micro_crystal", 4, "", 0),
+        new Reaction("silicon_wafer", 140,
+            Map.of("minecraft:sand", 4, "sencly:graphite", 1, "sencly:sulfuric_acid", 1),
+            "sencly:silicon_wafer", 2, "", 0),
+        new Reaction("plastic_sheet", 120,
+            Map.of("sencly:refined_fuel", 1, "sencly:graphite", 1, "minecraft:clay_ball", 1),
+            "sencly:plastic_sheet", 4, "", 0),
+        new Reaction("sulfuric_acid", 120,
+            Map.of("sencly:sulfur_dust", 2, "minecraft:iron_ingot", 1, "minecraft:glass", 1),
+            "sencly:sulfuric_acid", 2, "", 0),
+        new Reaction("refined_fuel", 100,
+            Map.of("minecraft:coal", 2, "sencly:graphite", 1, "minecraft:redstone", 1),
+            "sencly:refined_fuel", 2, "", 0),
+        new Reaction("sulfur_extraction", 100,
+            Map.of("minecraft:redstone", 2, "minecraft:coal", 1),
+            "sencly:sulfur_dust", 2, "sencly:graphite", 1),
+        new Reaction("coal_coking", 100,
+            Map.of("minecraft:coal", 2, "minecraft:sand", 1),
+            "sencly:graphite", 2, "sencly:sulfur_dust", 1)
+    );
+
+    static Item item(String id) {
+        return id.isEmpty() ? Items.AIR : BuiltInRegistries.ITEM.get(ResourceLocation.parse(id));
+    }
+
+    static void register(IEventBus bus) {
+        bus.addListener(ChemicalTower::capabilities);
+        bus.addListener(ChemicalTower::tab);
+    }
+
+    private static void capabilities(RegisterCapabilitiesEvent e) {
+        e.registerBlockEntity(Capabilities.ItemHandler.BLOCK, TYPE.get(), (be, side) -> be.port);
+        e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, TYPE.get(), (be, side) -> be);
+    }
+
+    private static void tab(BuildCreativeModeTabContentsEvent e) {
+        if (e.getTabKey().location().toString().equals("minecraft:redstone_blocks")) {
+            e.accept(CHEM_CASING_ITEM.get());
+            e.accept(REACTOR_ITEM.get());
+            e.accept(GRAPHITE.get());
+            e.accept(SULFUR_DUST.get());
+            e.accept(SULFURIC_ACID.get());
+            e.accept(REFINED_FUEL.get());
+            e.accept(PLASTIC_SHEET.get());
+            e.accept(SILICON_WAFER.get());
+        }
+    }
+
+    static final class ReactorBlock extends Block implements EntityBlock {
+        ReactorBlock(Properties p) { super(p); }
+
+        @Override public ReactorBE newBlockEntity(BlockPos pos, BlockState state) { return new ReactorBE(pos, state); }
+
+        @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level l, BlockState s, BlockEntityType<T> t) {
+            return l.isClientSide || t != TYPE.get() ? null : (w, p, st, be) -> ((ReactorBE) be).tickServer((ServerLevel) w);
+        }
+
+        @Override protected void onRemove(BlockState s, Level l, BlockPos pos, BlockState next, boolean moving) {
+            if (!l.isClientSide && !next.is(this)) Containers.dropContentsOnDestroy(s, next, l, pos);
+            super.onRemove(s, l, pos, next, moving);
+        }
+
+        private void interact(Player player, Level level, BlockPos pos) {
+            if (!(player instanceof ServerPlayer server) || server.isSpectator()) return;
+            if (!(level.getBlockEntity(pos) instanceof ReactorBE be)) return;
+            var res = be.checkAndUpdate((ServerLevel) level);
+            if (!res.formed()) {
+                MultiblockBlocks.ProjectorItem.inspect((ServerLevel) level, server, pos, be);
+            } else {
+                server.openMenu(be);
+            }
+        }
+
+        @Override protected ItemInteractionResult useItemOn(ItemStack stack, BlockState s, Level l, BlockPos pos,
+                Player p, InteractionHand hand, BlockHitResult hit) {
+            if (hand != InteractionHand.MAIN_HAND || stack.isEmpty()) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            interact(p, l, pos);
+            return ItemInteractionResult.sidedSuccess(l.isClientSide);
+        }
+
+        @Override protected InteractionResult useWithoutItem(BlockState s, Level l, BlockPos pos, Player p, BlockHitResult hit) {
+            interact(p, l, pos);
+            return InteractionResult.sidedSuccess(l.isClientSide);
+        }
+    }
+
+    static final class ReactorBE extends BaseContainerBlockEntity implements IEnergyStorage, WorldlyContainer, MultiblockHost {
+        private NonNullList<ItemStack> items = NonNullList.withSize(SIZE, ItemStack.EMPTY);
+        boolean formed;
+        int tiers = 1, missingCount;
+        private MultiblockBlueprint.Facing lastFacing = MultiblockBlueprint.Facing.NORTH;
+        private int energy, progress, progressCarry, checkTicks;
+        private String running = "";
+
+        ReactorBE(BlockPos pos, BlockState state) { super(TYPE.get(), pos, state); }
+
+        @Override public MultiblockBlueprint blueprint() { return MultiblockBlueprint.CHEMICAL_TOWER; }
+        @Override public MultiblockBlueprint.Facing preferredFacing() { return lastFacing; }
+        @Override public IItemHandler multiblockItems() { return formed ? port : null; }
+        @Override public int receiveMultiblockEnergy(int maxReceive, boolean simulate) { return receiveEnergy(maxReceive, simulate); }
+
+        @Override public MultiblockBlueprint.CheckResult checkAndUpdate(ServerLevel server) {
+            var res = MultiblockHost.validateAndBind(server, worldPosition, MultiblockBlueprint.CHEMICAL_TOWER, lastFacing);
+            boolean changed = formed != res.formed() || tiers != res.tiers() || missingCount != res.mismatches().size();
+            formed = res.formed();
+            tiers = res.formed() ? res.tiers() : 0;
+            missingCount = res.mismatches().size();
+            lastFacing = res.facing();
+            if (changed) setChanged();
+            return res;
+        }
+
+        private boolean canInsertOutput(int slot, String itemId, int count) {
+            if (itemId.isEmpty() || count <= 0) return true;
+            Item product = item(itemId);
+            if (product == Items.AIR) return false;
+            ItemStack cur = items.get(slot);
+            return cur.isEmpty() || (ItemStack.isSameItemSameComponents(cur, new ItemStack(product))
+                && cur.getCount() + count <= cur.getMaxStackSize());
+        }
+
+        private boolean hasInputs(Reaction rx) {
+            for (var e : rx.inputs.entrySet()) {
+                int need = e.getValue();
+                Item wanted = item(e.getKey());
+                if (wanted == Items.AIR) return false;
+                for (int i = 0; i < OUT_PRIMARY && need > 0; i++)
+                    if (items.get(i).is(wanted)) need -= items.get(i).getCount();
+                if (need > 0) return false;
+            }
+            return true;
+        }
+
+        private boolean ready(Reaction rx) {
+            return canInsertOutput(OUT_PRIMARY, rx.primary, rx.primaryCount)
+                && canInsertOutput(OUT_BYPRODUCT, rx.byproduct, rx.byproductCount)
+                && hasInputs(rx);
+        }
+
+        private Reaction nextReaction() {
+            Reaction fallback = null;
+            for (Reaction rx : REACTIONS) {
+                if (!ready(rx)) continue;
+                if (progress == 0 || rx.id.equals(running)) return rx;
+                if (fallback == null) fallback = rx;
+            }
+            return fallback;
+        }
+
+        void writeJade(CompoundTag data) {
+            if (level instanceof ServerLevel server) checkAndUpdate(server);
+            data.putBoolean("Formed", formed);
+            data.putInt("Tiers", tiers);
+            data.putInt("Missing", missingCount);
+            data.putInt("FE", energy);
+            if (!formed) {
+                data.putString("Mode", "unformed");
+                return;
+            }
+            Reaction rx = nextReaction();
+            if (rx == null) {
+                data.putString("Mode", REACTIONS.stream().anyMatch(this::hasInputs) ? "full" : "feed");
+                return;
+            }
+            data.putString("Mode", energy < RATE ? "power" : "working");
+            data.putInt("Progress", rx.id.equals(running) ? progress * 100 / rx.ticks : 0);
+            data.putString("Product", rx.primary);
+        }
+
+        void tickServer(ServerLevel server) {
+            if (checkTicks++ % 20 == 0) checkAndUpdate(server);
+            if (!formed || energy < RATE) return;
+            Reaction rx = nextReaction();
+            if (rx == null) return;
+            if (!running.equals(rx.id)) {
+                running = rx.id;
+                progress = 0;
+                progressCarry = 0;
+            }
+            int mult = MultiblockBlueprint.speedNumerator(tiers);
+            energy -= RATE;
+            progressCarry += mult;
+            progress += progressCarry / 2;
+            progressCarry %= 2;
+            if (progress >= rx.ticks) {
+                for (var e : rx.inputs.entrySet()) {
+                    int need = e.getValue();
+                    Item wanted = item(e.getKey());
+                    for (int i = 0; i < OUT_PRIMARY && need > 0; i++) {
+                        ItemStack stack = items.get(i);
+                        if (!stack.is(wanted)) continue;
+                        int used = Math.min(stack.getCount(), need);
+                        stack.shrink(used);
+                        need -= used;
+                        if (stack.isEmpty()) items.set(i, ItemStack.EMPTY);
+                    }
+                }
+                emitOutput(OUT_PRIMARY, rx.primary, rx.primaryCount);
+                emitOutput(OUT_BYPRODUCT, rx.byproduct, rx.byproductCount);
+                progress = 0;
+                progressCarry = 0;
+                MachineFx.ASSEMBLE.pulse(server, worldPosition, Direction.NORTH, true);
+            }
+            setChanged();
+        }
+
+        private void emitOutput(int slot, String id, int count) {
+            if (id.isEmpty() || count <= 0) return;
+            if (items.get(slot).isEmpty()) items.set(slot, new ItemStack(item(id), count));
+            else items.get(slot).grow(count);
+        }
+
+        @Override public int getContainerSize() { return SIZE; }
+        @Override protected NonNullList<ItemStack> getItems() { return items; }
+        @Override protected void setItems(NonNullList<ItemStack> contents) { items = contents; }
+        @Override protected Component getDefaultName() { return Component.translatable("container.sencly.chemical_reactor"); }
+
+        @Override public boolean canPlaceItem(int slot, ItemStack stack) {
+            if (slot < 0 || slot >= OUT_PRIMARY || stack.isEmpty()) return false;
+            String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+            for (Reaction rx : REACTIONS) if (rx.inputs.containsKey(id)) return true;
+            return false;
+        }
+
+        @Override public int[] getSlotsForFace(Direction side) { return new int[]{0,1,2,3,4,5,6,7,8}; }
+        @Override public boolean canPlaceItemThroughFace(int slot, ItemStack stack, Direction side) {
+            if (!formed || !canPlaceItem(slot, stack)) return false;
+            for (int i = 0; i < OUT_PRIMARY; i++) if (i != slot && items.get(i).is(stack.getItem())) return false;
+            return true;
+        }
+        @Override public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction side) {
+            return formed && (slot == OUT_PRIMARY || slot == OUT_BYPRODUCT);
+        }
+
+        private final IItemHandler port = new IItemHandler() {
+            private final InvWrapper inv = new InvWrapper(ReactorBE.this);
+            @Override public int getSlots() { return SIZE; }
+            @Override public ItemStack getStackInSlot(int slot) { return getItem(slot); }
+            @Override public int getSlotLimit(int slot) { return getMaxStackSize(); }
+            @Override public boolean isItemValid(int slot, ItemStack stack) { return canPlaceItem(slot, stack); }
+            @Override public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+                return canPlaceItemThroughFace(slot, stack, null) ? inv.insertItem(slot, stack, simulate) : stack;
+            }
+            @Override public ItemStack extractItem(int slot, int amount, boolean simulate) {
+                return (slot == OUT_PRIMARY || slot == OUT_BYPRODUCT) && formed && amount > 0
+                    ? inv.extractItem(slot, amount, simulate) : ItemStack.EMPTY;
+            }
+        };
+
+        @Override public int receiveEnergy(int amount, boolean simulate) {
+            if (!canReceive() || amount <= 0) return 0;
+            int accepted = Math.min(amount, CAPACITY - energy);
+            if (!simulate && accepted > 0) { energy += accepted; setChanged(); }
+            return accepted;
+        }
+        @Override public int extractEnergy(int amount, boolean simulate) { return 0; }
+        @Override public boolean canReceive() { return energy < CAPACITY; }
+        @Override public boolean canExtract() { return false; }
+        @Override public int getEnergyStored() { return energy; }
+        @Override public int getMaxEnergyStored() { return CAPACITY; }
+
+        @Override protected AbstractContainerMenu createMenu(int id, Inventory inv) {
+            return new AbstractContainerMenu(MenuType.GENERIC_9x1, id) {
+                @Override public boolean stillValid(Player p) { return formed && ReactorBE.this.stillValid(p); }
+                @Override public ItemStack quickMoveStack(Player p, int index) {
+                    if (!stillValid(p) || index < 0 || index >= slots.size()) return ItemStack.EMPTY;
+                    Slot src = slots.get(index);
+                    if (!src.hasItem()) return ItemStack.EMPTY;
+                    ItemStack stack = src.getItem(), before = stack.copy();
+                    if (index < SIZE ? !moveItemStackTo(stack, SIZE, slots.size(), true)
+                            : !canPlaceItem(0, stack) || !moveItemStackTo(stack, 0, OUT_PRIMARY, false)) return ItemStack.EMPTY;
+                    if (stack.isEmpty()) src.setByPlayer(ItemStack.EMPTY);
+                    else src.setChanged();
+                    src.onTake(p, stack);
+                    return before;
+                }
+                {
+                    for (int i = 0; i < SIZE; i++) {
+                        addSlot(new Slot(ReactorBE.this, i, 8 + 18 * i, 18) {
+                            @Override public boolean mayPlace(ItemStack stack) { return canPlaceItem(getContainerSlot(), stack); }
+                        });
+                    }
+                    for (int i = 0; i < 27; i++) addSlot(new Slot(inv, i + 9, 8 + 18 * (i % 9), 49 + 18 * (i / 9)));
+                    for (int i = 0; i < 9; i++) addSlot(new Slot(inv, i, 8 + 18 * i, 107));
+                }
+            };
+        }
+
+        @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider reg) {
+            super.loadAdditional(tag, reg);
+            items = NonNullList.withSize(SIZE, ItemStack.EMPTY);
+            ContainerHelper.loadAllItems(tag, items, reg);
+            energy = Math.clamp(tag.getInt("Energy"), 0, CAPACITY);
+            running = tag.getString("Running");
+            progress = 0;
+            for (Reaction rx : REACTIONS) if (rx.id.equals(running))
+                progress = Math.clamp(tag.getInt("Progress"), 0, rx.ticks - 1);
+        }
+
+        @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider reg) {
+            super.saveAdditional(tag, reg);
+            ContainerHelper.saveAllItems(tag, items, reg);
+            tag.putInt("Energy", energy);
+            tag.putString("Running", running);
+            tag.putInt("Progress", progress);
+        }
+    }
+}

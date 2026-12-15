@@ -111,13 +111,15 @@ public final class TieredPower {
         return PowerMath.solarOutput(openSky, isDay, raining, thundering);
     }
 
-    /** Returns burn ticks at THERMAL_RATE (180 FE/t) for supported high-density solid fuels, or 0 if unsupported. */
+    /** Returns burn ticks at THERMAL_RATE (180 FE/t) for supported high-density solid/chemical fuels, or 0 if unsupported. */
     public static int thermalBurnTicks(ItemStack stack) {
         if (stack.isEmpty()) return 0;
         if (stack.is(Items.COAL) || stack.is(Items.CHARCOAL)) return 80;        // 14,400 FE
         if (stack.is(Items.COAL_BLOCK)) return 800;                              // 144,000 FE
         if (stack.is(Items.BLAZE_ROD)) return 300;                               // 54,000 FE
         if (stack.is(Items.DRIED_KELP_BLOCK)) return 100;                        // 18,000 FE
+        if (stack.is(ChemicalTower.GRAPHITE.get())) return 200;                  // 36,000 FE (2.5x coal)
+        if (stack.is(ChemicalTower.REFINED_FUEL.get())) return 500;              // 90,000 FE (6.25x coal)
         return 0;
     }
 

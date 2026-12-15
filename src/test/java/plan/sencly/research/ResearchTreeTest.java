@@ -14,19 +14,20 @@ public final class ResearchTreeTest {
     }
     public static void main(String[] args) {
         var energy = NODES.get("energy");
+        var chemistry = NODES.get("chemistry");
         var structure = NODES.get("structure");
         var precision = NODES.get("precision");
         var survey = NODES.get("orbital_survey");
         var flight = NODES.get("interstellar_flight");
         var titanium = NODES.get("titanium_metallurgy");
-        check(energy != null && structure != null && precision != null
+        check(energy != null && chemistry != null && structure != null && precision != null
             && survey != null && flight != null && titanium != null);
         invalid(List.of(energy, energy));
         invalid(List.of(structure));
         invalid(List.of(new Node("energy", "cycle", List.of("titanium_metallurgy"), energy.cost()),
-            structure, precision, survey, flight, titanium));
+            chemistry, structure, precision, survey, flight, titanium));
         // Topological order from reversed input must place every parent before its children.
-        var ordered = List.copyOf(validate(List.of(titanium, flight, survey, precision, structure, energy)).values());
+        var ordered = List.copyOf(validate(List.of(titanium, flight, survey, precision, structure, chemistry, energy)).values());
         for (int i = 0; i < ordered.size(); i++) {
             for (String parent : ordered.get(i).parents()) {
                 int pIdx = -1;
@@ -42,8 +43,8 @@ public final class ResearchTreeTest {
         check(unlock(known, titanium.id(), rich, spent::add) == Result.LOCKED);
         check(known.isEmpty() && spent.isEmpty());
 
-        // Unlock home-planet chain + orbital_survey; verify dual-parent gate on interstellar_flight.
-        for (var node : List.of(energy, structure, precision)) {
+        // Unlock home-planet chain + chemistry + orbital_survey; verify dual-parent gate on interstellar_flight.
+        for (var node : List.of(energy, chemistry, structure, precision)) {
             var cost = node.cost();
             int before = spent.size();
             for (int i = 0; i < 3; i++) {
@@ -75,6 +76,6 @@ public final class ResearchTreeTest {
             check(spent.size() == before + 1 && spent.get(before).equals(cost));
         }
         check(known.equals(NODES.keySet()));
-        System.out.println("PASS: 6-node DAG, dual-parent interstellar_flight gate, every matrix shortage, exact payment and duplicate refusal");
+        System.out.println("PASS: 7-node DAG (incl. pre-titanium chemistry), dual-parent interstellar_flight gate, shortages & exact payment");
     }
 }

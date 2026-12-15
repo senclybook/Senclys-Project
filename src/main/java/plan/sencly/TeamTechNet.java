@@ -128,18 +128,20 @@ public final class TeamTechNet {
     private static int[] layout(String id, int index) {
         return switch(id) {
             case "energy" -> new int[]{0, 0};
-            case "structure" -> new int[]{0, 1};
-            case "precision" -> new int[]{0, 2};
+            case "chemistry" -> new int[]{0, 1};
+            case "structure" -> new int[]{0, 2};
+            case "precision" -> new int[]{0, 3};
             case "orbital_survey" -> new int[]{1, 0};
             case "interstellar_flight" -> new int[]{1, 1};
             case "titanium_metallurgy" -> new int[]{1, 2};
-            default -> new int[]{index / 3, index % 3};
+            default -> new int[]{index / 4, index % 4};
         };
     }
 
     private static String iconForTech(String id) {
         return switch(id) {
             case "energy" -> "sencly:matrix_red";
+            case "chemistry" -> "sencly:chemical_reactor";
             case "structure" -> "sencly:matrix_yellow";
             case "precision" -> "sencly:jam_alarm";
             case "orbital_survey" -> "sencly_stellaris:star_chart";
@@ -173,6 +175,7 @@ public final class TeamTechNet {
             };
             String detail=switch(n.id()){
                 case "energy"->"解锁储能基片、太阳能板与高阶热能发电机，进入第二章制造能量矩阵（红）。";
+                case "chemistry"->"解锁多方块化工反应塔，开启高纯石墨、硫粉、硫酸、精炼燃油、塑料片与硅晶圆化工线（钛前化工）。";
                 case "structure"->"解锁光晶格、晶构基片与能量枢纽/蓄电池（跨星运电），进入第三章制造结构矩阵（黄）。";
                 case "precision"->"解锁堵料报警器，完善母星自动化产线监控。";
                 case "orbital_survey"->"解锁恒星系星图与 /sencly_stellaris chart，定位隔壁首航星与钛矿。";

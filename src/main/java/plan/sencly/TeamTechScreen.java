@@ -73,13 +73,15 @@ public final class TeamTechScreen extends Screen {
     @Override public boolean isPauseScreen(){return false;}
 
     @Override protected void init(){
-        w=Math.min(520,width-8);
-        h=Math.min(304,height-8);
+        w=Math.min(548,width-8);
+        h=Math.min(308,height-8);
         x=(width-w)/2;
         y=(height-h)/2;
-        step=(w-4)/3;
         rowHeight=(h-92)/3;
     }
+
+    private int cols(){ return personal ? 3 : 4; }
+    private int colStep(){ return (w-6)/cols(); }
 
     @Override public void tick(){
         if(noticeTicks>0) noticeTicks--;
@@ -136,7 +138,7 @@ public final class TeamTechScreen extends Screen {
         }
     }
 
-    private int left(Node n){return x+7+step*n.col();}
+    private int left(Node n){return x+6+colStep()*n.col();}
     private int top(Node n){
         if(personal) return y+44+rowHeight*n.row();
         return y+56+(rowHeight+22)*n.row();
@@ -168,7 +170,7 @@ public final class TeamTechScreen extends Screen {
             selectNext();
             return true;
         }
-        for(var n:visible()) if(in(mx,my,left(n),top(n),step-10,boxHeight())){
+        for(var n:visible()) if(in(mx,my,left(n),top(n),colStep()-8,boxHeight())){
             long now=System.currentTimeMillis();
             boolean dbl=n.id().equals(lastClickId) && now-lastClickAt<320;
             lastClickId=n.id();
@@ -195,12 +197,19 @@ public final class TeamTechScreen extends Screen {
     }
 
     private void drawConnector(GuiGraphics g, Node parent, Node child, int color){
-        int bh=boxHeight(), bw=step-10;
+        int bh=boxHeight(), bw=colStep()-8;
         int pa=left(parent), pb=top(parent), ca=left(child), cb=top(child);
-        if(parent.row()==child.row() && child.col()>parent.col()){
+        if(parent.row()==child.row() && child.col()==parent.col()+1){
             int mid=(cb+cb+bh)/2;
             g.fill(pa+bw,mid,ca,mid+1,color);
             g.fill(ca-4,mid-2,ca-2,mid+3,color);
+        } else if(parent.row()==child.row() && child.col()>parent.col()+1){
+            // Skip-column arc over the top gap so energy -> structure passes cleanly above chemistry!
+            int pMidX=pa+bw/2, cMidX=ca+bw/2, arcY=pb-6;
+            g.fill(pMidX,arcY,pMidX+1,pb,color);
+            g.fill(Math.min(pMidX,cMidX),arcY,Math.max(pMidX,cMidX)+1,arcY+1,color);
+            g.fill(cMidX,arcY,cMidX+1,cb,color);
+            g.fill(cMidX-2,cb-3,cMidX+3,cb-1,color);
         } else {
             int pMidX=pa+bw/2, cMidX=ca+bw/2;
             int pBottom=pb+bh, gapY=(pBottom+cb)/2;
@@ -247,8 +256,8 @@ public final class TeamTechScreen extends Screen {
         // Subtle tech-grid dots
         for(int a=x+10;a<x+w-6;a+=14) for(int b=y+46;b<y+h-54;b+=14) g.fill(a,b,a+1,b+1,0xff20364a);
         if(!personal){
-            label(g,"第一阶 · 母星矩阵科研（蓝 → 红 → 黄）",x+8,y+44,w-16,DIM);
-            label(g,"第二阶 · 星际航行与隔壁星钛冶金",x+8,y+56+rowHeight+9,w-16,GOLD);
+            label(g,"第一阶 · 母星科研与钛前化工（蓝 → 红 → 化工 → 黄）",x+8,y+44,w-16,DIM);
+            label(g,"第二阶 · 星际航行与隔壁星钛冶金（钛后解锁物流塔）",x+8,y+56+rowHeight+9,w-16,GOLD);
         }
 
         // Render DAG edges behind node cards
@@ -260,7 +269,7 @@ public final class TeamTechScreen extends Screen {
         }
 
         // Render node cards with crisp GTNH 32x32 item icons
-        int bh=boxHeight(), bw=step-10;
+        int bh=boxHeight(), bw=colStep()-8;
         for(var n:list){
             int a=left(n),b=top(n),r=a+bw,d=b+bh;
             int state=n.done()?ACTIVE:!n.ready()?DIM:!n.affordable(view)?GOLD:TEXT;

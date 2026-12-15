@@ -42,7 +42,8 @@ public final class MultiblockBlueprint {
         CONTROLLER("主控方块", 1),
         CASING("标准工业机械方块", 2),
         GLASS("科研观察玻璃", 3),
-        BASE_CASING("工业机械方块 / 能源仓 / 物料仓", 4);
+        BASE_CASING("工业机械方块 / 能源仓 / 物料仓", 4),
+        CHEM_CASING("耐腐化工机械方块", 5);
 
         public final String label;
         public final int colorCode;
@@ -98,6 +99,16 @@ public final class MultiblockBlueprint {
      *   Top cap (3x3):          8 perimeter machine_casing + 1 center research_glass skylight
      */
     public static final MultiblockBlueprint MATRIX_TOWER = buildMatrixTower();
+
+    /**
+     * Canonical GTNH 3x3x3(+stackable) Chemical Reaction Tower (pre-titanium chemistry):
+     *   Layer -1 (base, 3x3):   9x machine_casing (any base slot replaceable by energy_hatch or item_hatch)
+     *   Layer  0 (core, 3x3):   front-center = chemical_reactor controller, 4 corners = chem_casing,
+     *                           3 side/back walls = research_glass, center = air (hollow reaction chamber)
+     *   Extra tiers (2..4):     stackable ring of 4 corner chem_casing + 4 wall research_glass + hollow center
+     *   Top cap (3x3):          8 perimeter chem_casing + 1 center machine_casing pressure vent
+     */
+    public static final MultiblockBlueprint CHEMICAL_TOWER = buildChemicalTower();
 
     /**
      * Future-ready 5x5x5 Planetary Logistics Tower blueprint (registered early for preview/extensibility).
@@ -157,12 +168,58 @@ public final class MultiblockBlueprint {
         return new MultiblockBlueprint("sencly:matrix_tower", "sencly:matrix_lab", base, ring, cap, 4);
     }
 
+    private static MultiblockBlueprint buildChemicalTower() {
+        List<Slot> base = new ArrayList<>();
+        for (int lz = 0; lz <= 2; lz++) {
+            for (int lx = -1; lx <= 1; lx++) {
+                base.add(new Slot(lx, -1, lz, Role.BASE_CASING, "sencly:machine_casing"));
+            }
+        }
+        for (int lz = 0; lz <= 2; lz++) {
+            for (int lx = -1; lx <= 1; lx++) {
+                if (lx == 0 && lz == 0) {
+                    base.add(new Slot(lx, 0, lz, Role.CONTROLLER, "sencly:chemical_reactor"));
+                } else if (lx == 0 && lz == 1) {
+                    base.add(new Slot(lx, 0, lz, Role.AIR, "minecraft:air"));
+                } else if (Math.abs(lx) == 1 && (lz == 0 || lz == 2)) {
+                    base.add(new Slot(lx, 0, lz, Role.CHEM_CASING, "sencly:chem_casing"));
+                } else {
+                    base.add(new Slot(lx, 0, lz, Role.GLASS, "sencly:research_glass"));
+                }
+            }
+        }
+        List<Slot> ring = new ArrayList<>();
+        for (int lz = 0; lz <= 2; lz++) {
+            for (int lx = -1; lx <= 1; lx++) {
+                if (lx == 0 && lz == 1) {
+                    ring.add(new Slot(lx, 1, lz, Role.AIR, "minecraft:air"));
+                } else if (Math.abs(lx) == 1 && (lz == 0 || lz == 2)) {
+                    ring.add(new Slot(lx, 1, lz, Role.CHEM_CASING, "sencly:chem_casing"));
+                } else {
+                    ring.add(new Slot(lx, 1, lz, Role.GLASS, "sencly:research_glass"));
+                }
+            }
+        }
+        List<Slot> cap = new ArrayList<>();
+        for (int lz = 0; lz <= 2; lz++) {
+            for (int lx = -1; lx <= 1; lx++) {
+                if (lx == 0 && lz == 1) {
+                    cap.add(new Slot(lx, 1, lz, Role.CASING, "sencly:machine_casing"));
+                } else {
+                    cap.add(new Slot(lx, 1, lz, Role.CHEM_CASING, "sencly:chem_casing"));
+                }
+            }
+        }
+        return new MultiblockBlueprint("sencly:chemical_tower", "sencly:chemical_reactor", base, ring, cap, 4);
+    }
+
     public static boolean matchesRole(Role role, String controllerId, String actualBlockId) {
         return switch (role) {
             case AIR -> actualBlockId.equals("minecraft:air") || actualBlockId.equals("minecraft:cave_air")
                     || actualBlockId.equals("minecraft:void_air");
             case CONTROLLER -> actualBlockId.equals(controllerId);
             case CASING -> actualBlockId.equals("sencly:machine_casing");
+            case CHEM_CASING -> actualBlockId.equals("sencly:chem_casing");
             case GLASS -> actualBlockId.equals("sencly:research_glass");
             case BASE_CASING -> actualBlockId.equals("sencly:machine_casing")
                     || actualBlockId.equals("sencly:energy_hatch")

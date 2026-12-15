@@ -1,0 +1,25 @@
+{
+  "type": "sencly:research_shaped",
+  "research": "chemistry",
+  "category": "building",
+  "pattern": [
+    "CIC",
+    "IMI",
+    "CIC"
+  ],
+  "key": {
+    "C": {
+      "item": "minecraft:copper_ingot"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "M": {
+      "item": "sencly:machine_casing"
+    }
+  },
+  "result": {
+    "id": "sencly:chem_casing",
+    "count": 4
+  }
+}

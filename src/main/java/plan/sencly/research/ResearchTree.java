@@ -22,6 +22,7 @@ public final class ResearchTree {
     }
     public static final Map<String,Node> NODES = validate(List.of(
         new Node("energy", "储能基片 → 能量矩阵（红）", List.of(), new Cost(8,0,0)),
+        new Node("chemistry", "基础化工工程", List.of("energy"), new Cost(10,4,0)),
         new Node("structure", "晶构基片 → 结构矩阵（黄）", List.of("energy"), new Cost(12,8,0)),
         new Node("precision", "精密工程", List.of("structure"), new Cost(16,12,8)),
         new Node("orbital_survey", "恒星系勘测", List.of("structure"), new Cost(16,12,4)),

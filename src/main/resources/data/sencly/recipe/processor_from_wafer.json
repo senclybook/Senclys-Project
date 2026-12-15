@@ -1,0 +1,25 @@
+{
+  "type": "sencly:research_shaped",
+  "research": "chemistry",
+  "category": "redstone",
+  "pattern": [
+    "PCP",
+    "CWC",
+    "PPP"
+  ],
+  "key": {
+    "P": {
+      "item": "sencly:plastic_sheet"
+    },
+    "C": {
+      "item": "sencly:circuit"
+    },
+    "W": {
+      "item": "sencly:silicon_wafer"
+    }
+  },
+  "result": {
+    "id": "sencly:processor",
+    "count": 2
+  }
+}

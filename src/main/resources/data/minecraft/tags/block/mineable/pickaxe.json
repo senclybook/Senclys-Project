@@ -32,6 +32,8 @@
     "sencly:machine_casing",
     "sencly:research_glass",
     "sencly:energy_hatch",
-    "sencly:item_hatch"
+    "sencly:item_hatch",
+    "sencly:chem_casing",
+    "sencly:chemical_reactor"
   ]
 }

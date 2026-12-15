@@ -56,6 +56,7 @@ public final class MultiblockPreviewRenderer {
                 case 2 -> { r = 0.45f; gr = 0.90f; b = 1.00f; } // Research glass: sky blue
                 case 3 -> { r = 1.00f; gr = 0.32f; b = 0.28f; } // Wrong/blocking block: bright red
                 case 4 -> { r = 1.00f; gr = 0.80f; b = 0.35f; } // Base casing / hatch slot: warm gold
+                case 5 -> { r = 0.35f; gr = 0.95f; b = 0.52f; } // Chemical casing: industrial emerald-green
                 default -> { r = 0.35f; gr = 0.95f; b = 0.85f; } // Standard casing: cyan
             }
             double x0 = g.pos().getX() - cam.x + 0.03;

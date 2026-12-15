@@ -76,6 +76,22 @@ public final class MultiblockBlueprintTest {
             && MultiblockBlueprint.speedNumerator(3) == 4 && MultiblockBlueprint.speedNumerator(4) == 5,
             "tier speed scaling");
 
-        System.out.println("PASS: MultiblockBlueprint 4-way rotation, 1-4 tier stacking, base hatches, mismatch diagnostics");
+        // 7. Chemical Reaction Tower (3x3x3..3x6x3 with chem_casing + base hatches)
+        for (Facing f : Facing.values()) {
+            for (int tier = 1; tier <= 4; tier++) {
+                Map<Pos, String> chemWorld = new HashMap<>();
+                for (Slot s : MultiblockBlueprint.CHEMICAL_TOWER.slotsForTiers(tier)) {
+                    chemWorld.put(f.toWorld(origin, s.lx(), s.ly(), s.lz()), s.preferredBlockId());
+                }
+                Pos chE = f.toWorld(origin, 0, -1, 2);
+                chemWorld.put(chE, "sencly:energy_hatch");
+                CheckResult cr = MultiblockBlueprint.CHEMICAL_TOWER.validate(
+                    origin, Facing.NORTH, p -> chemWorld.getOrDefault(p, "minecraft:air"));
+                check(cr.formed() && cr.tiers() == tier && cr.energyHatches().equals(List.of(chE)),
+                    "chem tower must form facing=" + f + " tier=" + tier);
+            }
+        }
+
+        System.out.println("PASS: MultiblockBlueprint (Matrix + Chemical Towers) 4-way rotation, 1-4 tier stacking, base hatches");
     }
 }

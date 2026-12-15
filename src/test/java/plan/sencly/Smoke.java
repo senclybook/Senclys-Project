@@ -38,7 +38,7 @@ import plan.sencly.outpost.Raid;
 
 @EventBusSubscriber(modid="sencly")
 public final class Smoke {
-    private static final int QUEST_CHAPTERS=7, QUEST_COUNT=70;
+    private static final int QUEST_CHAPTERS=7, QUEST_COUNT=76;
     static boolean launched;
     static volatile boolean done;
     static volatile int tick, arrivalTicks;
@@ -616,7 +616,7 @@ public final class Smoke {
         a.cargo=ItemStack.EMPTY;
         a.configure(new ItemStack(Items.STICK));
         check(a.recipeId.equals("minecraft:stick"),"assembler selects vanilla recipe by sample");
-        check(a.accept(new ItemStack(Items.OAK_PLANKS,2)) && a.buffered()==2,"assembler accepts planks via belt");
+        check(a.accept(new ItemStack(Items.OAK_PLANKS)) && a.accept(new ItemStack(Items.OAK_PLANKS)) && a.buffered()==2,"assembler accepts planks via belt");
         for(int i=0;i<8;i++) a.process(900+i*5);
         check(a.cargo.is(Items.STICK) && a.cargo.getCount()==4 && a.buffered()==0,"assembler crafts vanilla recipe from buffer");
         a.cargo=ItemStack.EMPTY;
@@ -691,8 +691,10 @@ public final class Smoke {
             final long base=0x5200000000000000L;
             // First entry is the quest; remaining entries are the complete set of direct prerequisites.
             for(long[] row:new long[][]{
-                {0x105,1},{0x101,0x105},{0x19,3},{0x201,0x12,0x15,0x17,0x18},{0x204,0x203},{0x301,0x204},{0x401,0x304},
-                {0x404,0x403},{0x601,0x403},{0x602,0x601},{0x603,0x602},{0x604,0x603},{0x606,0x604},{0x605,0x604},
+                {0x105,1},{0x101,0x105},{0x19,3},{0x201,0x12,0x15,0x17,0x18},{0x204,0x203},
+                {0x206,0x204},{0x207,0x204},{0x208,0x206},{0x209,0x206,0x207},
+                {0x301,0x204},{0x306,0x208,0x209,0x303},{0x307,0x208,0x209},{0x304,0x306},
+                {0x401,0x304},{0x404,0x403},{0x601,0x403},{0x602,0x601,0x307},{0x603,0x602},{0x604,0x603},{0x606,0x604},{0x605,0x604},
                 {0x205,0x201},{0x305,0x302},{0x405,0x402},{0x508,0x507}}) {
                 var quest=file.getQuest(base+row[0]);
                 check(quest!=null && quest.streamDependencies().count()==row.length-1,"quest prerequisites "+Long.toHexString(row[0]));
@@ -710,7 +712,7 @@ public final class Smoke {
             final long workshopBase=0x6200000000000000L;
             for(long[] row:new long[][]{
                 {workshopBase+1,base+4},
-                {workshopBase+7,workshopBase+2,workshopBase+6,base+0x204},
+                {workshopBase+7,workshopBase+2,workshopBase+6,base+0x307},
                 {workshopBase+0x13,workshopBase+9,workshopBase+0x12,workshopBase+0x11}}) {
                 var quest=file.getQuest(row[0]);
                 check(quest!=null && quest.streamDependencies().count()==row.length-1,"workshop prerequisites "+Long.toHexString(row[0]));

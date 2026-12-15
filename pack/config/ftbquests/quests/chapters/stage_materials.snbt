@@ -104,5 +104,83 @@
         xp: 60
       }]
     }
+    {
+      id: "5200000000000206"
+      x: 5.0d
+      y: -1.5d
+      icon: { id: "oritech:electrum_ingot" }
+      dependencies: ["5200000000000204"]
+      tasks: [{
+        id: "5300000000000206"
+        type: "item"
+        item: { count: 1, id: "oritech:electrum_ingot" }
+        count: 4L
+        consume_items: false
+      }]
+      rewards: [{
+        id: "5400000000000206"
+        type: "item"
+        item: { count: 4, id: "minecraft:redstone" }
+      }]
+    }
+    {
+      id: "5200000000000207"
+      x: 5.0d
+      y: 1.5d
+      icon: { id: "oritech:steel_ingot" }
+      dependencies: ["5200000000000204"]
+      tasks: [{
+        id: "5300000000000207"
+        type: "item"
+        item: { count: 1, id: "oritech:steel_ingot" }
+        count: 4L
+        consume_items: false
+      }]
+      rewards: [{
+        id: "5400000000000207"
+        type: "item"
+        item: { count: 8, id: "minecraft:coal" }
+      }]
+    }
+    {
+      id: "5200000000000208"
+      x: 7.0d
+      y: -1.5d
+      icon: { id: "oritech:energy_pipe" }
+      dependencies: ["5200000000000206"]
+      tasks: [{
+        id: "5300000000000208"
+        type: "item"
+        item: { count: 1, id: "oritech:energy_pipe" }
+        count: 6L
+        consume_items: false
+      }]
+      rewards: [{
+        id: "5400000000000208"
+        type: "item"
+        item: { count: 6, id: "oritech:energy_pipe" }
+      }]
+    }
+    {
+      id: "5200000000000209"
+      x: 7.0d
+      y: 1.5d
+      icon: { id: "oritech:foundry_block" }
+      shape: "hexagon"
+      size: 1.25d
+      dependencies: ["5200000000000206", "5200000000000207"]
+      tasks: [{
+        id: "5300000000000209"
+        type: "item"
+        item: { count: 1, id: "oritech:foundry_block" }
+        count: 1L
+        consume_items: false
+      }]
+      rewards: [{
+        id: "5400000000000209"
+        type: "item"
+        item: { count: 16, id: "minecraft:copper_ingot" }
+      }]
+    }
   ]
 }

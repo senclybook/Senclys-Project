@@ -2,19 +2,19 @@ no wreck during first-bay
 no wreck during first-freighter
 no wreck during first-burst
 no wreck during first-ground
-all opening shots, duration 8767 ms
+all opening shots, duration 8728 ms
 natural end restores HUD without pending cue
 arrival ends at player eye height
-local terrain and current save wreck BlockPos{x=215, y=63, z=182}
+local terrain and current save wreck BlockPos{x=228, y=63, z=183}
 re-open first save before recovery, no replay and same wreck
 no wreck during bay
 no wreck during freighter
 no wreck during burst
 no wreck during ground
-all opening shots, duration 8730 ms
+all opening shots, duration 8729 ms
 natural end restores HUD without pending cue
 arrival ends at player eye height
-local terrain and current save wreck BlockPos{x=5, y=63, z=43}
+local terrain and current save wreck BlockPos{x=5, y=63, z=45}
 different procedural sites in two new saves
 click skips without swallowing input
 W skips without a menu
@@ -29,15 +29,76 @@ claim once per player
 salvage fallback within four blocks if barrel destroyed
 server quest graph
 industrial branch endpoint
-quest dependency 101 <- 1
+quest prerequisites 105
+quest dependency 105 <- 1
+quest prerequisites 101
+quest dependency 101 <- 105
+quest prerequisites 19
+quest dependency 19 <- 3
+quest prerequisites 201
 quest dependency 201 <- 12
+quest dependency 201 <- 15
+quest dependency 201 <- 17
+quest dependency 201 <- 18
+quest prerequisites 204
+quest dependency 204 <- 203
+quest prerequisites 206
+quest dependency 206 <- 204
+quest prerequisites 207
+quest dependency 207 <- 204
+quest prerequisites 208
+quest dependency 208 <- 206
+quest prerequisites 209
+quest dependency 209 <- 206
+quest dependency 209 <- 207
+quest prerequisites 301
 quest dependency 301 <- 204
+quest prerequisites 306
+quest dependency 306 <- 208
+quest dependency 306 <- 209
+quest dependency 306 <- 303
+quest prerequisites 307
+quest dependency 307 <- 208
+quest dependency 307 <- 209
+quest prerequisites 304
+quest dependency 304 <- 306
+quest prerequisites 401
 quest dependency 401 <- 304
+quest prerequisites 404
 quest dependency 404 <- 403
+quest prerequisites 601
+quest dependency 601 <- 403
+quest prerequisites 602
+quest dependency 602 <- 601
+quest dependency 602 <- 307
+quest prerequisites 603
+quest dependency 603 <- 602
+quest prerequisites 604
+quest dependency 604 <- 603
+quest prerequisites 606
+quest dependency 606 <- 604
+quest prerequisites 605
+quest dependency 605 <- 604
+quest prerequisites 205
+quest dependency 205 <- 201
+quest prerequisites 305
+quest dependency 305 <- 302
+quest prerequisites 405
+quest dependency 405 <- 402
+quest prerequisites 508
+quest dependency 508 <- 507
 late snapshot holds at endpoint
 ordered half-slot handoff and stale update ignored
-copper sheet opens the workshop chapter
-commissioning joins three industrial branches
+workshop prerequisites 6200000000000001
+workshop dependency 6200000000000001 <- 5200000000000004
+workshop prerequisites 6200000000000007
+workshop dependency 6200000000000007 <- 6200000000000002
+workshop dependency 6200000000000007 <- 6200000000000006
+workshop dependency 6200000000000007 <- 5200000000000307
+workshop prerequisites 6200000000000013
+workshop dependency 6200000000000013 <- 6200000000000009
+workshop dependency 6200000000000013 <- 6200000000000012
+workshop dependency 6200000000000013 <- 6200000000000011
 starter terminal
 first login handbook
 terminal
@@ -57,6 +118,8 @@ extractor
 extractor_mk2
 power_cell
 charging_dock
+turbine
+particle_container
 new normal terrain and deposit scan
 rotate machine
 fresh 10000 unit deposit
@@ -89,13 +152,42 @@ craft sencly:splitter x2
 reserve exactly one coal
 container extraction opt-in
 extract toggle and persistence
-offhand type copied without taking sample
+junction ignores samples
 splitter bounded queue
-blocked filter cannot leak to other output
-save filter and both queued stacks
-resume sorted outputs in order
-clear filter with empty offhand
-alternate mode redirects around missing branch
+blocked junction retains both items
+legacy FIFO resumes without sorting
+junction accepts front input
+junction accepts front input
+junction accepts front input
+junction accepts front input
+junction accepts front input
+junction accepts front input
+junction accepts front input
+junction accepts front input
+junction accepts front input
+junction accepts front input
+junction accepts front input
+junction accepts front input
+three-way split with cursor reload
+rotated belts merge to rear outlet
+rotated belts merge to rear outlet
+rotated belts merge to rear outlet
+rotated belts merge to rear outlet
+rotated belts merge to rear outlet
+rotated belts merge to rear outlet
+rotated belts merge to rear outlet
+rotated belts merge to rear outlet
+rotated belts merge to rear outlet
+rotated belts merge to rear outlet
+rotated belts merge to rear outlet
+rotated belts merge to rear outlet
+rotated belts merge to rear outlet
+rotated belts merge to rear outlet
+rotated belts merge to rear outlet
+fair merge without starvation, duplication or loss
+separate sorter buffers two items
+sorter does not misroute when filtered outlet is blocked
+separate sorter sends matching items right, rest straight
 batch loading capacity and ore isolation
 reject invalid and mixed ore
 partial smelt saved
@@ -104,8 +196,23 @@ incompatible output pauses processing
 full output retains materials and heat
 resume smelting gold and save output
 KubeJS and Rhino active
-Create processing saw_wire
-Create processing mix_coils
+Oritech active
+sencly:saw_wire is oritech:foundry, was oritech:foundry
+sencly:mix_coils is oritech:foundry, was oritech:foundry
+sencly:electric_frame is oritech:foundry, was oritech:foundry
+sencly:electric_motor is oritech:foundry, was oritech:foundry
+sencly:mix_board is oritech:assembler, was oritech:assembler
+sencly:coat_board is oritech:assembler, was oritech:assembler
+sencly:etch_circuit is oritech:assembler, was oritech:assembler
+sencly:vacuum_tube is oritech:assembler, was oritech:assembler
+sencly:micro_crystal is oritech:assembler, was oritech:assembler
+sencly:processor is oritech:assembler, was oritech:assembler
+sencly:bootstrap_generator is minecraft:crafting, was minecraft:crafting
+sencly:bootstrap_foundry is minecraft:crafting, was minecraft:crafting
+sencly:bootstrap_pulverizer is minecraft:crafting, was minecraft:crafting
+sencly:bootstrap_electric_assembler is minecraft:crafting, was minecraft:crafting
+sencly:oritech_motor_adapter is minecraft:crafting, was minecraft:crafting
+legacy warper item has no recipe before its era
 Mk.II 2/s and belt cap
 crusher accepts raw only
 two-slot output guard leaves input and fuel intact
@@ -122,8 +229,6 @@ crafting grid matches coil
 auto assemble coil x1
 crafting grid matches machine_frame
 auto assemble machine_frame x2
-crafting grid matches circuit
-auto assemble circuit x2
 crafting grid matches motor
 auto assemble motor x1
 crafting grid matches belt_roll
@@ -148,7 +253,21 @@ crafting grid matches miner
 auto assemble miner x1
 crafting grid matches splitter
 auto assemble splitter x2
+crafting grid matches turbine
+auto assemble turbine x1
+crafting grid matches particle_container
+auto assemble particle_container x1
 blocked output preserves next batch
+belt feeds assembler input buffer
+assembler buffer holds belt item
+legacy powered recipe preserves queued input
+legacy queued input is recoverable
+assembler selects vanilla recipe by sample
+assembler accepts planks via belt
+assembler crafts vanilla recipe from buffer
+refiner reads smelting recipes
+refiner takes any smeltable item and fuel
+refiner halves furnace time
 wrench turns output clockwise
 sneak reverses output without toggling extraction
 long F does not swap hands
@@ -204,17 +323,18 @@ held swap key highlights live redstone deposit, release clears scan
 scroll selects target, persists on release, removed node clears pin
 client received moving half-slot snapshots
 client quest sync
-Chinese quest title
-55 quest descriptions
+Chinese quest title: 序章 · 落地第一课
+Chinese quest title: 第一章 · 第一条采矿线
+all quest descriptions
 industrial chapter localized
-three localized eras
-unique key f7
-unique key n
-unique key m
+four localized eras
 unique key y
-unique key j
-unique key i
+unique key m
+unique key n
+unique key f7
 unique key f9
+unique key i
+unique key j
 pinyin finds miner in JEI
 J opens FTB quest screen
 I opens production settings

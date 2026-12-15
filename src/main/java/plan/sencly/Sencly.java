@@ -35,19 +35,19 @@ public final class Sencly {
     public static final DeferredItem<Item> CORE = ITEMS.registerItem("star_core", p -> new TipItem(p,
         "辊压获得 12 安山合金", "加线换 8 传送带 · 加金锭换 2 精密构件"));
 
-    static final DeferredItem<Item> WIRE=part("copper_wire","铜板手工分线 4 根 · 动力锯切出 6 根");
-    static final DeferredItem<Item> COIL=part("coil","线圈可绕制，也可用动力搅拌器批量制作");
-    static final DeferredItem<Item> FRAME=part("machine_frame","破碎机、装配台和二级矿机的通用机架");
-    static final DeferredItem<Item> CIRCUIT=part("circuit","覆铜板水洗蚀刻 · 装配台、二级矿机与分合器共用");
-    static final DeferredItem<Item> MOTOR=part("motor","双线圈驱动 · 破碎、装配与采矿共用");
-    static final DeferredItem<Item> MICRO=part("micro_crystal","玻璃、红石与铜线合成的感光元件");
-    static final DeferredItem<Item> PROCESSOR=part("processor","控制核心 · 电路板与微晶元件制成，空间翘曲器的关键");
+    static final DeferredItem<Item> WIRE=part("copper_wire","开荒由铜板分线 4 根 · 通电后铸造机 2 铜锭产 6 根");
+    static final DeferredItem<Item> COIL=part("coil","开荒绕制 1 个 · 通电后铸造机铜线配铁锭产 2 个");
+    static final DeferredItem<Item> FRAME=part("machine_frame","开荒由铁板与安山合金合成 · 通电后铸造机钢铁量产");
+    static final DeferredItem<Item> CIRCUIT=part("circuit","Oritech 电动装配机蚀刻 · 装配台、二级矿机与处理器核心");
+    static final DeferredItem<Item> MOTOR=part("motor","开荒双线圈驱动 · 通电后铸造机线圈配钢锭量产");
+    static final DeferredItem<Item> MICRO=part("micro_crystal","Oritech 电动装配机封装 · 真空管、玻璃、红石与铜线");
+    static final DeferredItem<Item> PROCESSOR=part("processor","Oritech 电动装配机组装 · 星港首航控制核心");
     static final DeferredItem<Item> TURBINE=part("turbine","电磁涡轮 · 线圈与电动机驱动，粒子容器的动力核心");
     static final DeferredItem<Item> CONTAINER=part("particle_container","粒子容器 · 组装空间翘曲器的外壳");
-    static final DeferredItem<Item> WARPER=part("space_warper","空间翘曲器 · 星港启航的导航核心");
-    static final DeferredItem<Item> VACUUM=part("vacuum_tube","玻璃与铜线封成的真空管 · 电子零件的起点");
-    static final DeferredItem<Item> BOARD=part("circuit_board","纸浆与黏土压合的绝缘基板");
-    static final DeferredItem<Item> COATED=part("coated_board","基板压上铜箔，水洗蚀刻后才成为电路板");
+    static final DeferredItem<Item> WARPER=part("space_warper","空间翘曲器 · 远航预留导航核心");
+    static final DeferredItem<Item> VACUUM=part("vacuum_tube","Oritech 电动装配机封制 · 玻璃、铜线与铜锭");
+    static final DeferredItem<Item> BOARD=part("circuit_board","Oritech 电动装配机压合 · 纸与黏土球的绝缘基板");
+    static final DeferredItem<Item> COATED=part("coated_board","基板压上铜线，进电动装配机配红石与玻璃制成电路板");
 
     static DeferredItem<Item> part(String id,String tip) {
         return ITEMS.registerItem(id,p->new TipItem(p,tip));
@@ -238,7 +238,7 @@ public final class Sencly {
             "§1§l物品筛选器§r\n\n分合器加基础电路板合成。\n背面和左侧进货。\n主手持调度器，副手\n拿样品，潜行右键。\n同类右转，其余直行。\n出口堵塞时等待。\n\n副手留空再操作，\n清除样品，全部直行。",
             "§1§l传送带分合器§r\n\n在运输带上放置。\n四面带子朝内进货，\n其余带子轮流出货。\n\n一进可分两路或三路，\n多进可合成一路。\n堵一路就跳过，\n全堵时原地等待。\n\n直连容器或机器时，\n按机顶两个箭头出货。",
             "§1§l从仓库出货§r\n\n把基础带紧贴木桶、\n箱子或原版熔炉类方块。\n箭头背向容器。\n\n主手持调度器，潜行\n右键第一段运输带，\n开关后方取货。熔炉\n只从底部取出物品。\n\n准星指向机器查状态。",
-            "§1§l动力车间§r\n\n压出第一块铜板后，\n按 J 选第二章。\n铁板和合金做机架。\n铜线缠上传动杆，\n两个线圈做一台电机。\n\n地表红色矿斑产红石。\n红石粉、玻璃、铜线\n和铜板合成电路板。\n按 R 查看合成摆法。",
+            "§1§l动力与电力接班§r\n\n压出第一块铜板后，\n按 J 选第二章做首批\n铜线、线圈和电动机。\n\n在纪元 I 造出 Oritech\n基础发电机、输电管与\n铸造机，即可告别冲压。\n电子件改由电动装配机\n加工，按 R 查最新配方。",
             "§1§l一矿两锭§r\n\n矿机出粗矿，送入\n辊式破碎机，每秒\n得到两份粉碎矿。\n接分合器，分别送到\n两台自动冶炼炉。\n\n每加工八份原矿，\n破碎用一块煤，\n冶炼另用两块煤。\n挑战模式还要给矿机\n单独供煤。",
             "§1§l装配台 Mk.I§r\n\n对标工作台，认全部\n3×3以内的合成配方。\n机顶可放原料木桶，\n或让传送带直接投料，\n也能手持原料右键放入。\n\n调度器潜行右键切换\n预设，副手放成品\n可直接选择配方。\n箭头方向接成品桶，\n给红石信号可暂停。",
             "§1§l二代采矿机§r\n\n一代矿机可直接升级。\n二代采速是一代两倍，\n上限每秒四份。\n标准模式每秒两份。\n\n用一台二代矿机接\n两台破碎机、四台炉，\n正常每秒可得四锭，\n刚好装满一条主带。",

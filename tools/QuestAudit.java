@@ -66,25 +66,35 @@ public class QuestAudit {
    if(required.add(id))pending.addAll(deps.get(id));
   }
   must(Collections.disjoint(required,Set.of(id(6),id(404),id(606))),"peaceful launch requires defense or warper");
-  must(required.containsAll(Set.of(id(204),id(304),id(402),id(403),id(602),id(603),id(604))),"first-flight supply chain bypass");
+  must(required.containsAll(Set.of(id(204),id(206),id(207),id(208),id(209),id(306),id(307),id(304),id(402),id(403),id(602),id(603),id(604))),"first-flight supply chain bypass");
   for(String quest:required) for(String item:requiredItems.get(quest)){
    if(item.startsWith("create:"))must(Set.of(id(4),id(11)).contains(quest),"late Create inventory gate: "+quest+" "+item);
    must(!item.contains("titanium")&&!item.contains("space_warper")&&!item.contains("star_core")
     &&!item.contains("blaze")&&!item.contains("nether")&&!item.contains("end_stone")&&!item.contains("ender"),"off-world/defense inventory gate: "+quest+" "+item);
   }
   item(204,"oritech:basic_generator_block",1);
+  item(206,"oritech:electrum_ingot",4);
+  item(207,"oritech:steel_ingot",4);
+  item(208,"oritech:energy_pipe",6);
+  item(209,"oritech:foundry_block",1);
+  item(306,"oritech:pulverizer_block",1);
+  item(307,"oritech:assembler_block",1);
   item(304,"oritech:small_copper_dust",3);
   item(402,"sencly:motor",8);
   item(403,"sencly:machine_frame",12);
   item(602,"sencly:circuit",8);
   item(603,"sencly:copper_wire",32);
   item(604,"sencly:processor",4);
-  must(chapters==7&&eras==4&&deps.size()==70&&tasks==70,"counts");
-  for(int[] edge:new int[][]{{105,1},{101,105},{19,3},{404,403},{601,403},{602,601},{603,602},{604,603},{205,201},{305,302},{405,402},{508,507},{606,604}}) {
+  must(chapters==7&&eras==4&&deps.size()==76&&tasks==76,"counts");
+  for(int[] edge:new int[][]{{105,1},{101,105},{19,3},{206,204},{207,204},{208,206},{304,306},{404,403},{601,403},{603,602},{604,603},{205,201},{305,302},{405,402},{508,507},{606,604}}) {
    var id="5200000000000"+String.format("%03d",edge[0]);
    must(deps.get(id).equals(Set.of("5200000000000"+String.format("%03d",edge[1]))),id);
   }
-  must(deps.get("6200000000000007").equals(Set.of("6200000000000002","6200000000000006",id(204))),"powered electronics gate");
+  must(deps.get(id(209)).equals(Set.of(id(206),id(207))),"foundry deps");
+  must(deps.get(id(306)).equals(Set.of(id(208),id(209),id(303))),"pulverizer deps");
+  must(deps.get(id(307)).equals(Set.of(id(208),id(209))),"electric assembler deps");
+  must(deps.get(id(602)).equals(Set.of(id(601),id(307))),"era4 circuit deps");
+  must(deps.get("6200000000000007").equals(Set.of("6200000000000002","6200000000000006",id(307))),"powered electronics gate");
   must(deps.get("6200000000000014").equals(Set.of("6200000000000002","6200000000000007")),"micro crystal deps");
   must(deps.get("6200000000000015").equals(Set.of("6200000000000014","6200000000000007")),"processor deps");
   must(deps.get("6200000000000016").equals(Set.of("6200000000000005","6200000000000003")),"turbine deps");

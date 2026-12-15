@@ -2,5 +2,27 @@
   "parent": "minecraft:item/handheld",
   "textures": {
     "layer0": "sencly:item/extractor_mk2"
+  },
+  "display": {
+    "firstperson_righthand": {
+      "rotation": [ 18, 122, -40 ],
+      "translation": [ 0.0, 2.2, -1.0 ],
+      "scale": [ 0.72, 0.72, 0.72 ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [ 18, -58, 40 ],
+      "translation": [ 0.0, 2.2, -1.0 ],
+      "scale": [ 0.72, 0.72, 0.72 ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [ 0, 90, -50 ],
+      "translation": [ 0.0, 2.5, -1.0 ],
+      "scale": [ 0.78, 0.78, 0.78 ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [ 0, -90, 50 ],
+      "translation": [ 0.0, 2.5, -1.0 ],
+      "scale": [ 0.78, 0.78, 0.78 ]
+    }
   }
 }

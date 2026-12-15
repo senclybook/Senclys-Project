@@ -50,6 +50,8 @@
   "jade.sencly.lab.team_unbound": "制造 · 旧研究站未绑定队伍；在制造模式下右键绑定你的队伍",
   "jade.sencly.lab.tech_locked": "制造 · 研究站所属队伍须先在科技树解锁下方科技",
   "jei.sencly.matrix.requires": "需队伍科技：%s",
+  "jei.sencly.chemical.title": "化工反应塔",
+  "jei.sencly.multiblock.title": "多方块结构蓝图",
   "jade.sencly.lab.feed": "制造 · 等待原料",
   "jade.sencly.lab.power": "制造 · 供电不足，需要 20 FE/t",
   "jade.sencly.lab.working": "制造中",

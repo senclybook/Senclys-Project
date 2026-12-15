@@ -50,6 +50,8 @@
   "jade.sencly.lab.team_unbound": "Production · Use this old lab in Production mode to bind it to your team",
   "jade.sencly.lab.tech_locked": "Production · The lab owner’s team must unlock this technology first",
   "jei.sencly.matrix.requires": "Team research: %s",
+  "jei.sencly.chemical.title": "Chemical Reaction Tower",
+  "jei.sencly.multiblock.title": "Multiblock Structure Blueprint",
   "jade.sencly.lab.feed": "Production · Waiting for ingredients",
   "jade.sencly.lab.power": "Production · Needs 20 FE/t",
   "jade.sencly.lab.working": "Producing matrices",

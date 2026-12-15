@@ -14,10 +14,13 @@ public class DysonArt {
     static BufferedImage img;
     static Graphics2D g;
 
-    // Dark titanium-charcoal chassis + radiant solar gold + cyan plasma + purple & emerald matrix palettes
+    // Dark titanium-charcoal chassis + radiant solar gold + cyan plasma + unified 5-matrix palettes (Blue/Red/Yellow/Purple/Green)
     static final int K = 0x161822, D = 0x2a2d3c, A = 0x454960, B = 0x6e738f, L = 0xa8adc7, W = 0xf2f4ff;
     static final int G0 = 0x6e4710, G1 = 0xa86f18, G2 = 0xdea128, G3 = 0xffd252, G4 = 0xfff2a8;
     static final int T0 = 0x103242, T1 = 0x1a5c72, T2 = 0x2c9ab5, T3 = 0x5ce6f2, T4 = 0xc8ffff;
+    static final int B0 = 0x0b2a66, B1 = 0x1652ad, B2 = 0x2685f0, B3 = 0x6ec2ff, B4 = 0xd9f2ff;
+    static final int R0 = 0x5c0e1d, R1 = 0xa31a2f, R2 = 0xe83344, R3 = 0xff7a7a, R4 = 0xffdede;
+    static final int Y0 = 0x6b4308, Y1 = 0xb07210, Y2 = 0xf0ad1e, Y3 = 0xffde66, Y4 = 0xfff8cf;
     static final int P0 = 0x3b135c, P1 = 0x6b22a3, P2 = 0xa244e8, P3 = 0xd388ff, P4 = 0xf6dcff;
     static final int E0 = 0x0e472d, E1 = 0x1a7a4c, E2 = 0x2cc278, E3 = 0x6ef7b2, E4 = 0xd6ffea;
 
@@ -186,11 +189,19 @@ public class DysonArt {
         rect(G4, 15, 15, 2, 2);
         saveBlock("dyson_top");
 
-        // 5. Purple Information Matrix (32x32 GTNH)
+        // 5. Unified 5-Color DSP/GTNH Matrix Cubes (all matching canonical Green Matrix style!)
+        drawMatrixCube(B0, B1, B2, B3, B4);
+        saveItem("matrix_blue");
+
+        drawMatrixCube(R0, R1, R2, R3, R4);
+        saveItem("matrix_red");
+
+        drawMatrixCube(Y0, Y1, Y2, Y3, Y4);
+        saveItem("matrix_yellow");
+
         drawMatrixCube(P0, P1, P2, P3, P4);
         saveItem("matrix_purple");
 
-        // 6. Green Gravity Matrix (32x32 GTNH)
         drawMatrixCube(E0, E1, E2, E3, E4);
         saveItem("matrix_green");
 

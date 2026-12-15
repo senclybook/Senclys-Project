@@ -191,6 +191,49 @@ public final class Smoke {
                 if(arrived>330) throw new AssertionError("intro never started");
             } catch(Throwable error) { error.printStackTrace(); done=true; }
         }
+        if(Boolean.getBoolean("sencly.fastFrameworkSmoke") && Boolean.getBoolean("sencly.capture") && mc.level!=null && mc.player!=null) {
+            if(!clientInGame && mc.screen==null && MatrixJei.runtime!=null) clientInGame=true;
+            if(clientInGame) {
+                if(fastLaserTicks>=18 && fastLaserTicks<34 && mc.screen==null) {
+                    mc.options.keyUse.setDown(true);
+                    if(fastLaserTicks>=26 && !laserShot1) {
+                        laserShot1=true;
+                        net.minecraft.client.Screenshot.grab(mc.gameDirectory,"laser_mk1.png",mc.getMainRenderTarget(),c->{});
+                    }
+                } else if(fastLaserTicks>=34 && fastLaserTicks<40) {
+                    mc.options.keyUse.setDown(false);
+                } else if(fastLaserTicks>=41 && fastLaserTicks<56 && mc.screen==null) {
+                    mc.options.fov().set(90);
+                    mc.options.keyUse.setDown(true);
+                    if(fastLaserTicks>=48 && !laserShot2) {
+                        laserShot2=true;
+                        net.minecraft.client.Screenshot.grab(mc.gameDirectory,"laser_mk2_fov90.png",mc.getMainRenderTarget(),c->{});
+                    }
+                } else if(fastLaserTicks>=56) {
+                    mc.options.keyUse.setDown(false);
+                    if(fastLaserTicks>=58 && !jeiShot1) {
+                        jeiShot1=true;
+                        MatrixJei.runtime.getRecipesGui().showTypes(java.util.List.of(MultiblockJei.TYPE));
+                    } else if(fastLaserTicks>=68 && !jeiShot1Grab) {
+                        jeiShot1Grab=true;
+                        net.minecraft.client.Screenshot.grab(mc.gameDirectory,"jei_multiblock.png",mc.getMainRenderTarget(),c->{});
+                    } else if(fastLaserTicks>=72 && !jeiShot2) {
+                        jeiShot2=true;
+                        MatrixJei.runtime.getRecipesGui().showTypes(java.util.List.of(MatrixJei.CHEM_TYPE));
+                    } else if(fastLaserTicks>=80 && !jeiShot2Grab) {
+                        jeiShot2Grab=true;
+                        net.minecraft.client.Screenshot.grab(mc.gameDirectory,"jei_chemical.png",mc.getMainRenderTarget(),c->{});
+                    } else if(fastLaserTicks>=84 && !jeiShot3) {
+                        jeiShot3=true;
+                        MatrixJei.runtime.getRecipesGui().showTypes(java.util.List.of(MatrixJei.MATRIX_TYPE));
+                    } else if(fastLaserTicks>=92 && !jeiShot3Grab) {
+                        jeiShot3Grab=true;
+                        net.minecraft.client.Screenshot.grab(mc.gameDirectory,"jei_matrix.png",mc.getMainRenderTarget(),c->{});
+                        mc.setScreen(null);
+                    }
+                }
+            }
+        }
         if(arrivalTicks>=35 && !wreckShot && mc.screen==null && mc.level!=null) {
             wreckShot=true;
             net.minecraft.client.Screenshot.grab(mc.gameDirectory,"wreck.png",mc.getMainRenderTarget(),c->{});
@@ -323,7 +366,9 @@ public final class Smoke {
         if(!event.isCanceled()) throw new AssertionError("terminal click");
     }
 
-    static boolean fastRan;
+    static volatile boolean clientInGame;
+    static boolean fastRan, laserShot1, laserShot2, jeiShot1, jeiShot1Grab, jeiShot2, jeiShot2Grab, jeiShot3, jeiShot3Grab;
+    static int fastLaserTicks;
     @SubscribeEvent public static void server(ServerTickEvent.Post e) {
         if(done||requestsBook||!launched||!Boolean.getBoolean("sencly.test")) return;
         ServerLevel l=e.getServer().overworld();
@@ -331,13 +376,42 @@ public final class Smoke {
             var players=e.getServer().getPlayerList().getPlayers();
             if(players.isEmpty()) return;
             ServerPlayer sp=players.getFirst();
-            if(!fastRan && sp.tickCount>=20 && l.getGameTime()%20==0) {
+            if(Boolean.getBoolean("sencly.capture") && fastLaserTicks<100) {
+                if(!clientInGame) return;
+                fastLaserTicks++;
+                if(fastLaserTicks==15) {
+                    BlockPos base=new BlockPos(0,120,0);
+                    for(int dx=-2;dx<=2;dx++) for(int dz=-2;dz<=5;dz++) {
+                        l.setBlockAndUpdate(base.offset(dx,-1,dz),Blocks.GRASS_BLOCK.defaultBlockState());
+                        for(int dy=0;dy<=3;dy++) l.setBlockAndUpdate(base.offset(dx,dy,dz),Blocks.AIR.defaultBlockState());
+                    }
+                    for(int dx=-1;dx<=1;dx++) for(int dz=2;dz<=4;dz++)
+                        l.setBlockAndUpdate(base.offset(dx,-1,dz),Industry.COPPER.get().defaultBlockState());
+                    sp.teleportTo(l,0.5,120.0,0.5,0f,38f);
+                    sp.getInventory().selected=0;
+                    sp.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(FieldKit.LASER.get()));
+                    sp.setItemInHand(InteractionHand.OFF_HAND,ItemStack.EMPTY);
+                }
+                if(fastLaserTicks==38) {
+                    sp.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(FieldKit.LASER2.get()));
+                }
+                return;
+            }
+            if(!fastRan && sp.tickCount>=20 && MatrixJei.runtime!=null && l.getGameTime()%20==0) {
                 fastRan=true;
                 try {
                     if(line==null) line=sp.blockPosition().above(12);
                     var sq=ServerQuestFile.INSTANCE;
                     check(sq!=null && sq.getAllChapters().size()==QUEST_CHAPTERS && sq.getAllChapters().stream().mapToInt(c->c.getQuests().size()).sum()==QUEST_COUNT,
                         "live FTB Quests loaded: "+QUEST_CHAPTERS+" chapters / "+QUEST_COUNT+" quests");
+                    check(MatrixJei.runtime!=null, "JEI runtime loaded live");
+                    var rm=MatrixJei.runtime.getRecipeManager();
+                    long mbCount=rm.createRecipeLookup(MultiblockJei.TYPE).get().count();
+                    long chemCount=rm.createRecipeLookup(MatrixJei.CHEM_TYPE).get().count();
+                    long crushCount=rm.createRecipeLookup(MatrixJei.CRUSH_TYPE).get().count();
+                    long matCount=rm.createRecipeLookup(MatrixJei.MATRIX_TYPE).get().count();
+                    check(mbCount==6 && chemCount==11 && crushCount==3 && matCount==5,
+                        "JEI live recipes loaded: multiblocks="+mbCount+" chem="+chemCount+" crusher="+crushCount+" matrices="+matCount);
                     verifyNewFrameworks(l, sp);
                     Files.writeString(Path.of("PASS"), results.toString());
                     System.out.println("[SMOKE] FAST FRAMEWORK SMOKE PASS!");

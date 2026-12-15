@@ -1,17 +1,41 @@
 package plan.sencly;
 
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+import org.joml.Vector4f;
 
 final class BeamShape {
+    // Exact emitter lens center on the 32x32 extractor / extractor_mk2 sprites (pixel 27.0, 3.5 -> [0,1]^3 model coords).
+    static final float NOZZLE_X = 27.0f / 32.0f;
+    static final float NOZZLE_Y = (32.0f - 3.5f) / 32.0f;
+    static final float NOZZLE_Z = 0.5f;
+
     interface Sink { void quad(Vec3 a,Vec3 b,Vec3 c,Vec3 d,int color); }
 
+    // Third-person world-space fallback matching the extended hand/nozzle position.
     static Vec3 start(Vec3 eye,Vec3 target,float yaw,boolean rightHand) {
         double angle=Math.toRadians(yaw);
         Vec3 right=new Vec3(-Math.cos(angle),0,-Math.sin(angle));
         Vec3 forward=target.subtract(eye).normalize();
         Vec3 down=forward.cross(right).normalize();
         double near=Math.min(1,eye.distanceTo(target)*.65);
-        return eye.add(forward.scale(.63*near)).add(right.scale((rightHand?.23:-.23)*near)).add(down.scale(.18*near));
+        return eye.add(forward.scale(.62*near)).add(right.scale((rightHand?.36:-.36)*near)).add(down.scale(.28*near));
+    }
+
+    /**
+     * Unprojects a first-person hand nozzle screen coordinate (ndcX, ndcY) into world-relative-to-camera space
+     * at depth {@code depth} in front of the camera so the beam start maps to the exact same screen pixel as the
+     * 3D held model's emitter tip regardless of world FOV, aspect ratio, pitch/yaw, or view bobbing.
+     */
+    static Vec3 unprojectNdc(float ndcX, float ndcY, float depth, Matrix4f worldModelView, Matrix4f worldProjection) {
+        float m00 = worldProjection.m00();
+        float m11 = worldProjection.m11();
+        if (Math.abs(m00) < 1e-5f || Math.abs(m11) < 1e-5f) return new Vec3(0, 0, -depth);
+        float vx = ndcX * depth / m00;
+        float vy = ndcY * depth / m11;
+        Vector4f rel = new Vector4f(vx, vy, -depth, 1.0f);
+        new Matrix4f(worldModelView).invert().transform(rel);
+        return new Vec3(rel.x, rel.y, rel.z);
     }
 
     static void emit(Vec3 start,Vec3 end,Vec3 normal,double distance,double age,int period,boolean mk2,Sink out) {
@@ -23,10 +47,11 @@ final class BeamShape {
         int tint=mk2?0xff922b:0x14e7ff;
         double pulse=Math.pow(1-age%period/period,4);
         double width=(.45+.55*Math.min(age/3,1))*(.009+.004*pulse);
+        double startScale=Math.clamp(start.length()/.45,.28,1.0);
         double scale=Math.clamp(distance/8,.45,2);
         // Camera-facing sheath, luminous filament and a travelling charge.
-        strip(out,start,end,side,width,width*scale,0x70000000|tint);
-        strip(out,start,end,side,width*.32,width*.38*scale,0xffecffff);
+        strip(out,start,end,side,width*startScale,width*scale,0x70000000|tint);
+        strip(out,start,end,side,width*.32*startScale,width*.38*scale,0xffecffff);
         double t=age%6/6;
         strip(out,start.lerp(end,Math.max(0,t-.13)),start.lerp(end,t),side,0,width*1.25,0xde000000|tint);
         double size=scale*(.048+.026*pulse);

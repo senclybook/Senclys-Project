@@ -1,10 +1,13 @@
 package plan.sencly;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -12,11 +15,57 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import org.joml.Matrix4f;
+import org.joml.Vector4f;
 
 /** Local cosmetic feedback only. No particle entities or retained target after release. */
 @EventBusSubscriber(modid="sencly",value=Dist.CLIENT)
 public final class ExtractorBeam {
+    private static boolean hasHandNdc;
+    private static float handNdcX;
+    private static float handNdcY;
+
+    /**
+     * Captures the exact screen-space NDC position of the held extractor's emitter nozzle every frame,
+     * automatically incorporating the live model JSON display transform, 70° hand FOV, view bobbing,
+     * hurt tilt, equip progress, and mouse-turn hand sway.
+     */
+    @SubscribeEvent public static void onRenderHand(RenderHandEvent event) {
+        if(event.getHand()!=InteractionHand.MAIN_HAND) return;
+        var stack=event.getItemStack();
+        if(!(stack.getItem() instanceof FieldKit.Extractor)) {
+            hasHandNdc=false;
+            return;
+        }
+        var mc=Minecraft.getInstance();
+        var player=mc.player;
+        if(player==null || !mc.options.getCameraType().isFirstPerson()) {
+            hasHandNdc=false;
+            return;
+        }
+        boolean right=player.getMainArm()==HumanoidArm.RIGHT;
+        var ctx=right ? ItemDisplayContext.FIRST_PERSON_RIGHT_HAND : ItemDisplayContext.FIRST_PERSON_LEFT_HAND;
+        var model=mc.getItemRenderer().getModel(stack,mc.level,player,0);
+
+        PoseStack ps=new PoseStack();
+        ps.mulPose(RenderSystem.getModelViewMatrix());
+        ps.mulPose(event.getPoseStack().last().pose());
+        ps.translate((right ? 1 : -1) * 0.56f, -0.52f + event.getEquipProgress() * -0.6f, -0.72f);
+        model.getTransforms().getTransform(ctx).apply(!right, ps);
+        ps.translate(-0.5f, -0.5f, -0.5f);
+
+        Vector4f clip=new Vector4f(BeamShape.NOZZLE_X, BeamShape.NOZZLE_Y, BeamShape.NOZZLE_Z, 1.0f);
+        ps.last().pose().transform(clip);
+        RenderSystem.getProjectionMatrix().transform(clip);
+        if(clip.w>1e-4f) {
+            handNdcX=clip.x/clip.w;
+            handNdcY=clip.y/clip.w;
+            hasHandNdc=true;
+        }
+    }
+
     @SubscribeEvent public static void draw(RenderLevelStageEvent event) {
         if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
         var mc=Minecraft.getInstance();
@@ -41,15 +90,44 @@ public final class ExtractorBeam {
         Vec3 face=impact.add(normal.scale(.006));
         double distance=eye.distanceTo(impact);
         if(distance<.12) return;
-        Vec3 muzzle=BeamShape.start(eye,impact,p.getViewYRot(partial),p.getMainArm()==HumanoidArm.RIGHT);
-        // At a corner the hand can be behind a wall even though the crosshair is clear.
-        if(blocked(p,eye,muzzle) || blocked(p,muzzle,face)) muzzle=eye.lerp(impact,.25);
+
         var camera=event.getCamera().getPosition();
+        var pose=event.getPoseStack().last();
+        Vec3 startRel;
+        if(mc.options.getCameraType().isFirstPerson()) {
+            float ndcX, ndcY;
+            if(hasHandNdc) {
+                ndcX=handNdcX;
+                ndcY=handNdcY;
+            } else {
+                boolean right=p.getMainArm()==HumanoidArm.RIGHT;
+                var ctx=right ? ItemDisplayContext.FIRST_PERSON_RIGHT_HAND : ItemDisplayContext.FIRST_PERSON_LEFT_HAND;
+                var model=mc.getItemRenderer().getModel(stack,world,p,0);
+                PoseStack ps=new PoseStack();
+                ps.translate((right ? 1 : -1) * 0.56f, -0.52f, -0.72f);
+                model.getTransforms().getTransform(ctx).apply(!right, ps);
+                ps.translate(-0.5f, -0.5f, -0.5f);
+                Vector4f v=new Vector4f(BeamShape.NOZZLE_X, BeamShape.NOZZLE_Y, BeamShape.NOZZLE_Z, 1.0f);
+                ps.last().pose().transform(v);
+                float aspect=(float)mc.getWindow().getWidth()/Math.max(1,mc.getWindow().getHeight());
+                float tanHalf=(float)Math.tan(Math.toRadians(35.0));
+                float denom=Math.max(1e-4f,-v.z);
+                ndcX=v.x/(denom*aspect*tanHalf);
+                ndcY=v.y/(denom*tanHalf);
+            }
+            float depth=(float)Math.clamp(distance*0.35, 0.08, 0.30);
+            Matrix4f worldMv=new Matrix4f(event.getModelViewMatrix()).mul(pose.pose());
+            startRel=BeamShape.unprojectNdc(ndcX, ndcY, depth, worldMv, event.getProjectionMatrix());
+        } else {
+            Vec3 muzzle=BeamShape.start(eye,impact,p.getViewYRot(partial),p.getMainArm()==HumanoidArm.RIGHT);
+            if(blocked(p,eye,muzzle) || blocked(p,muzzle,face)) muzzle=eye.lerp(impact,.25);
+            startRel=muzzle.subtract(camera);
+        }
+
         var source=mc.renderBuffers().bufferSource();
         var type=RenderType.debugQuads();
         var buffer=source.getBuffer(type);
-        var pose=event.getPoseStack().last();
-        BeamShape.emit(muzzle.subtract(camera),face.subtract(camera),normal,distance,
+        BeamShape.emit(startRel,face.subtract(camera),normal,distance,
                 p.getTicksUsingItem()+partial,tool.period,tool.range>16,
                 (a,b,c,d,color)->quad(buffer,pose,a,b,c,d,color));
         source.endBatch(type);

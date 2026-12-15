@@ -92,24 +92,49 @@ public final class MultiblockBlueprintTest {
             }
         }
 
-        // 8. Post-Titanium 5x5x5 PLS & 5x5x7 ILS Multiblock Towers (4-way rotation + base energy/item hatches)
-        for (var bp : List.of(MultiblockBlueprint.PLANETARY_TOWER, MultiblockBlueprint.INTERSTELLAR_TOWER)) {
-            for (Facing f : Facing.values()) {
-                Map<Pos, String> tw = new HashMap<>();
-                for (Slot s : bp.slotsForTiers(1)) {
-                    tw.put(f.toWorld(origin, s.lx(), s.ly(), s.lz()), s.preferredBlockId());
-                }
-                Pos eH = f.toWorld(origin, -2, -1, 2);
-                Pos iH = f.toWorld(origin, 2, -1, 2);
-                tw.put(eH, "sencly:energy_hatch");
-                tw.put(iH, "sencly:item_hatch");
-                CheckResult lr = bp.validate(origin, Facing.NORTH, p -> tw.getOrDefault(p, "minecraft:air"));
-                check(lr.formed() && lr.facing() == f && lr.energyHatches().equals(List.of(eH))
-                    && lr.itemHatches().equals(List.of(iH)),
-                    bp.id() + " must form with hatches facing=" + f + " bad=" + lr.mismatches());
+        // 8. Post-Titanium 3x3x5 PLS & 5x5x7 ILS Multiblock Towers (exact bounds, 4-way rotation + base hatches)
+        for (Facing f : Facing.values()) {
+            Map<Pos, String> plsWorld = new HashMap<>();
+            int minX = 99, maxX = -99, minY = 99, maxY = -99, minZ = 99, maxZ = -99;
+            for (Slot s : MultiblockBlueprint.PLANETARY_TOWER.slotsForTiers(1)) {
+                minX = Math.min(minX, s.lx()); maxX = Math.max(maxX, s.lx());
+                minY = Math.min(minY, s.ly()); maxY = Math.max(maxY, s.ly());
+                minZ = Math.min(minZ, s.lz()); maxZ = Math.max(maxZ, s.lz());
+                plsWorld.put(f.toWorld(origin, s.lx(), s.ly(), s.lz()), s.preferredBlockId());
             }
+            check(maxX - minX + 1 == 3 && maxZ - minZ + 1 == 3 && maxY - minY + 1 == 5,
+                "PLS must be strictly 3x3x5");
+            Pos peH = f.toWorld(origin, -1, -1, 1);
+            Pos piH = f.toWorld(origin, 1, -1, 1);
+            plsWorld.put(peH, "sencly:energy_hatch");
+            plsWorld.put(piH, "sencly:item_hatch");
+            CheckResult pr = MultiblockBlueprint.PLANETARY_TOWER.validate(
+                origin, Facing.NORTH, p -> plsWorld.getOrDefault(p, "minecraft:air"));
+            check(pr.formed() && pr.facing() == f && pr.energyHatches().equals(List.of(peH))
+                && pr.itemHatches().equals(List.of(piH)),
+                "PLS 3x3x5 must form with hatches facing=" + f + " bad=" + pr.mismatches());
+
+            Map<Pos, String> ilsWorld = new HashMap<>();
+            int iMinX = 99, iMaxX = -99, iMinY = 99, iMaxY = -99, iMinZ = 99, iMaxZ = -99;
+            for (Slot s : MultiblockBlueprint.INTERSTELLAR_TOWER.slotsForTiers(1)) {
+                iMinX = Math.min(iMinX, s.lx()); iMaxX = Math.max(iMaxX, s.lx());
+                iMinY = Math.min(iMinY, s.ly()); iMaxY = Math.max(iMaxY, s.ly());
+                iMinZ = Math.min(iMinZ, s.lz()); iMaxZ = Math.max(iMaxZ, s.lz());
+                ilsWorld.put(f.toWorld(origin, s.lx(), s.ly(), s.lz()), s.preferredBlockId());
+            }
+            check(iMaxX - iMinX + 1 == 5 && iMaxZ - iMinZ + 1 == 5 && iMaxY - iMinY + 1 == 7,
+                "ILS must be strictly 5x5x7");
+            Pos ieH = f.toWorld(origin, -2, -1, 2);
+            Pos iiH = f.toWorld(origin, 2, -1, 2);
+            ilsWorld.put(ieH, "sencly:energy_hatch");
+            ilsWorld.put(iiH, "sencly:item_hatch");
+            CheckResult ir = MultiblockBlueprint.INTERSTELLAR_TOWER.validate(
+                origin, Facing.NORTH, p -> ilsWorld.getOrDefault(p, "minecraft:air"));
+            check(ir.formed() && ir.facing() == f && ir.energyHatches().equals(List.of(ieH))
+                && ir.itemHatches().equals(List.of(iiH)),
+                "ILS 5x5x7 must form with hatches facing=" + f + " bad=" + ir.mismatches());
         }
 
-        System.out.println("PASS: MultiblockBlueprint (Matrix + Chemical + 5x5 PLS/ILS Towers) 4-way rotation, stacking & hatches");
+        System.out.println("PASS: MultiblockBlueprint (Matrix + Chemical + 3x3x5 PLS + 5x5x7 ILS) 4-way rotation, bounds & hatches");
     }
 }

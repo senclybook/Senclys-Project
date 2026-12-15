@@ -250,8 +250,8 @@ public final class MultiblockBlocks {
             if (res.formed()) {
                 if (host.blueprint().maxTiers() <= 1) {
                     player.sendSystemMessage(Component.literal(String.format(
-                        "§b✓ 多方块结构已成型！§f规格 5×5 · 能源仓 %d / 物料仓 %d",
-                        res.energyHatches().size(), res.itemHatches().size())));
+                        "§b✓ 多方块结构已成型！§f规格 %s · 能源仓 %d / 物料仓 %d",
+                        host.blueprint().dimensionsLabel(), res.energyHatches().size(), res.itemHatches().size())));
                 } else {
                     double speed = MultiblockBlueprint.speedNumerator(res.tiers()) / 2.0;
                     player.sendSystemMessage(Component.literal(String.format(

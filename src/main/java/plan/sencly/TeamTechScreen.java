@@ -258,7 +258,7 @@ public final class TeamTechScreen extends Screen {
         if(!personal){
             label(g,"第一阶 · 母星科研与钛前化工（蓝 → 红 → 化工 → 黄）",x+8,y+43,w-16,DIM);
             label(g,"第二阶 · 星际航行与隔壁星钛冶金（无人深空式星舰 → 粗钛酸浸）",x+8,y+43+rowHeight,w-16,GOLD);
-            label(g,"第三阶 · 钛后多方块物流网络（5×5×5 行星塔 PLS → 5×5×7 星际塔 ILS）",x+8,y+43+rowHeight*2,w-16,ACTIVE);
+            label(g,"第三阶 · 钛后多方块物流网络（3×3×5 行星塔 PLS → 5×5×7 星际塔 ILS）",x+8,y+43+rowHeight*2,w-16,ACTIVE);
         }
 
         // Render DAG edges behind node cards

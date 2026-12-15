@@ -1,7 +1,10 @@
 """Launch the local NeoForge client for integration testing in a fresh, disposable directory."""
 from build import *
 
+import sys
+
 def run():
+    fast = "--fast" in sys.argv
     p, jar = profile()
     CACHE.mkdir(exist_ok=True)
     run = Path(tempfile.mkdtemp(prefix="smoke-", dir=CACHE))
@@ -20,6 +23,8 @@ def run():
         "classpath":os.pathsep.join(map(str,libs+[local_jar])),"version_name":local_jar.stem,
         "library_directory":LIB,"classpath_separator":os.pathsep}
     vm=["-Xms512M","-Xmx3072M","-Dsencly.test=true","-Dfile.encoding=UTF-8","-Duser.language=en"]
+    if fast:
+        vm.append("-Dsencly.fastFrameworkSmoke=true")
     if os.getenv("SENCLY_CAPTURE")=="1":
         vm.append("-Dsencly.capture=true")
     for part in p["arguments"]["jvm"]:

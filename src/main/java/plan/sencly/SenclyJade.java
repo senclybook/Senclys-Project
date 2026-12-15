@@ -161,7 +161,7 @@ public final class SenclyJade implements IWailaPlugin {
             if (info.isEmpty()) return;
             boolean ils = info.getBoolean("ILS");
             boolean formed = info.getBoolean("Formed");
-            String kind = ils ? "星际物流塔 ILS（5×5×7）" : "行星物流塔 PLS（5×5×5）";
+            String kind = ils ? "星际物流塔 ILS（5×5×7）" : "行星物流塔 PLS（3×3×5）";
             if (!formed) {
                 tip.add(Component.literal(kind + " 未成型 · 缺 " + info.getInt("Missing") + " 处（右键全息投影）")
                     .withStyle(ChatFormatting.GOLD));

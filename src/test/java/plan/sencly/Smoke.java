@@ -105,10 +105,30 @@ public final class Smoke {
         if(done) { mc.stop(); return; }
         String name=mc.screen==null?"game":mc.screen.getClass().getName();
         if(!name.equals(screen)) { System.out.println("[SMOKE] "+name); screen=name; }
+        if(mc.screen instanceof net.minecraft.client.gui.screens.BackupConfirmScreen bcs) {
+            var btns=bcs.children().stream()
+                .filter(c->c instanceof net.minecraft.client.gui.components.Button)
+                .map(c->(net.minecraft.client.gui.components.Button)c).toList();
+            if(btns.size()>=2) { btns.get(1).onPress(); return; }
+        }
+        if(mc.screen instanceof net.minecraft.client.gui.screens.ConfirmScreen cs) {
+            var btns=cs.children().stream()
+                .filter(c->c instanceof net.minecraft.client.gui.components.Button)
+                .map(c->(net.minecraft.client.gui.components.Button)c).toList();
+            if(!btns.isEmpty()) { btns.getFirst().onPress(); return; }
+        }
         if(!launched && mc.screen instanceof TitleScreen && mc.getOverlay()==null) {
             if(++menuWait<12) return;
             menuWait=0;
             launched=true;
+            if(Boolean.getBoolean("sencly.fastFrameworkSmoke")) {
+                session=2; introDone=true;
+                var settings=new LevelSettings("SenclyFrameworkTest",GameType.CREATIVE,false,Difficulty.NORMAL,true,
+                    new GameRules(),WorldDataConfiguration.DEFAULT);
+                mc.createWorldOpenFlows().createFreshLevel("SenclyFrameworkTest",settings,new WorldOptions(328L,false,false),
+                    WorldPresets::createNormalWorldDimensions,mc.screen);
+                return;
+            }
             if(session==1) {
                 mc.createWorldOpenFlows().openWorld("ArrivalA",()->{ System.err.println("World re-open failed"); done=true; });
             } else {
@@ -303,9 +323,32 @@ public final class Smoke {
         if(!event.isCanceled()) throw new AssertionError("terminal click");
     }
 
+    static boolean fastRan;
     @SubscribeEvent public static void server(ServerTickEvent.Post e) {
         if(done||requestsBook||!launched||!Boolean.getBoolean("sencly.test")) return;
         ServerLevel l=e.getServer().overworld();
+        if(Boolean.getBoolean("sencly.fastFrameworkSmoke")) {
+            var players=e.getServer().getPlayerList().getPlayers();
+            if(players.isEmpty()) return;
+            ServerPlayer sp=players.getFirst();
+            if(!fastRan && sp.tickCount>=20) {
+                fastRan=true;
+                try {
+                    if(line==null) line=sp.blockPosition().above(12);
+                    var sq=ServerQuestFile.INSTANCE;
+                    check(sq!=null && sq.getAllChapters().size()==QUEST_CHAPTERS && sq.getAllChapters().stream().mapToInt(c->c.getQuests().size()).sum()==QUEST_COUNT,
+                        "live FTB Quests loaded: "+QUEST_CHAPTERS+" chapters / "+QUEST_COUNT+" quests");
+                    verifyNewFrameworks(l, sp);
+                    Files.writeString(Path.of("PASS"), results.toString());
+                    System.out.println("[SMOKE] FAST FRAMEWORK SMOKE PASS!");
+                } catch(Throwable err) {
+                    err.printStackTrace();
+                } finally {
+                    done=true;
+                }
+            }
+            return;
+        }
         if(l.players().isEmpty()) return;
         serverWreck=Route.get(l).wreck;
         waitingOnFilm=Route.get(l).deferred && serverWreck!=null && !l.getBlockState(serverWreck).is(Blocks.BARREL);
@@ -1038,7 +1081,152 @@ public final class Smoke {
             OutpostService.tick(r,l);
             check(OutpostService.active(r)==null && r.front==null && home.equals(r.home) && mobs.stream().noneMatch(h->h.isAlive()),
                 "destroyed outpost cleans wave and preserves base");
+            verifyNewFrameworks(l, p);
             requestsBook=true;
+        }
+    }
+
+    private static void placeBlueprint(ServerLevel level, BlockPos origin, plan.sencly.multiblock.MultiblockBlueprint bp,
+                                       plan.sencly.multiblock.MultiblockBlueprint.Pos eHatch,
+                                       plan.sencly.multiblock.MultiblockBlueprint.Pos iHatch) {
+        var facing = plan.sencly.multiblock.MultiblockBlueprint.Facing.NORTH;
+        var originPos = plan.sencly.multiblock.MultiblockHost.toPos(origin);
+        for (var s : bp.slotsForTiers(1)) {
+            var wp = facing.toWorld(originPos, s.lx(), s.ly(), s.lz());
+            String id = s.preferredBlockId();
+            if (wp.equals(eHatch)) id = "sencly:energy_hatch";
+            else if (wp.equals(iHatch)) id = "sencly:item_hatch";
+            var blk = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(id));
+            level.setBlockAndUpdate(plan.sencly.multiblock.MultiblockHost.toBlockPos(wp), blk.defaultBlockState());
+        }
+    }
+
+    private static void verifyNewFrameworks(ServerLevel l, ServerPlayer p) {
+        var recipes = l.getServer().getRecipeManager();
+        // 1. Verify all fixed research_shaped, chemistry, power, logistics & starship recipes actually loaded!
+        for (String id : java.util.List.of(
+                "sencly:solar_panel", "sencly:thermal_generator", "sencly:energy_exchanger", "sencly:energy_cell",
+                "sencly:chem_casing", "sencly:chemical_reactor", "sencly:processor_from_wafer",
+                "sencly_stellaris:starship", "sencly_stellaris:logistics_casing", "sencly_stellaris:planetary_tower",
+                "sencly_stellaris:logistics_drone", "sencly_stellaris:interstellar_tower", "sencly_stellaris:logistics_vessel",
+                "sencly_stellaris:stellaris_rocket_engine", "sencly_stellaris:stellaris_rocket_station",
+                "sencly_stellaris:stellaris_rocket_launch_pad", "sencly_stellaris:stellaris_fuel_bucket_from_chem")) {
+            check(recipes.byKey(ResourceLocation.parse(id)).isPresent(), "live recipe loaded: " + id);
+        }
+        // 2. Verify KubeJS Stellaris compat script removed conflicting generators & early rocket core!
+        for (String banned : java.util.List.of(
+                "stellaris:misc/coal_generator", "stellaris:misc/solar_panel",
+                "stellaris:misc/diesel_generator", "stellaris:misc/rocket_engine")) {
+            check(recipes.byKey(ResourceLocation.parse(banned)).isEmpty(), "kubejs disabled conflicting recipe: " + banned);
+        }
+
+        // 3. Verify 3D star_space and external stellaris:moon dimensions loaded live!
+        var spaceKey = plan.sencly.stellaris.StarshipEntity.STAR_SPACE_KEY;
+        var moonKey = net.minecraft.resources.ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse("stellaris:moon"));
+        ServerLevel starSpace = l.getServer().getLevel(spaceKey);
+        ServerLevel moon = l.getServer().getLevel(moonKey);
+        check(starSpace != null, "live 3D star_space dimension loaded");
+        check(moon != null, "live external stellaris:moon dimension loaded");
+
+        // 4. Live 3x3x5 Planetary Logistics Tower (PLS) formation, hatches & drone dispatch!
+        BlockPos plsA = line.north(24);
+        BlockPos plsB = line.north(24).east(12);
+        var facing = plan.sencly.multiblock.MultiblockBlueprint.Facing.NORTH;
+        placeBlueprint(l, plsA, plan.sencly.multiblock.MultiblockBlueprint.PLANETARY_TOWER, null, null);
+        var ePos = facing.toWorld(plan.sencly.multiblock.MultiblockHost.toPos(plsB), -1, -1, 1);
+        var iPos = facing.toWorld(plan.sencly.multiblock.MultiblockHost.toPos(plsB), 1, -1, 1);
+        placeBlueprint(l, plsB, plan.sencly.multiblock.MultiblockBlueprint.PLANETARY_TOWER, ePos, iPos);
+        var supPls = (LogisticsTower.TowerBE) l.getBlockEntity(plsA);
+        var demPls = (LogisticsTower.TowerBE) l.getBlockEntity(plsB);
+        check(supPls != null && demPls != null && supPls.checkAndUpdate(l).formed() && demPls.checkAndUpdate(l).formed(),
+            "3x3x5 PLS multiblock towers formed live");
+        var eCap = l.getCapability(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.BLOCK,
+            plan.sencly.multiblock.MultiblockHost.toBlockPos(ePos), Direction.WEST);
+        var iCap = l.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK,
+            plan.sencly.multiblock.MultiblockHost.toBlockPos(iPos), Direction.EAST);
+        check(eCap != null && eCap.receiveEnergy(1500, false) == 1000 && iCap != null && iCap.getSlots() == 6,
+            "3x3x5 PLS energy_hatch (1000 FE/t) & item_hatch bound");
+        supPls.mode = LogisticsMath.Mode.SUPPLY; supPls.channel = 1; supPls.energy = 20_000;
+        supPls.setItem(0, new ItemStack(Items.IRON_INGOT, 16));
+        supPls.setItem(LogisticsTower.SLOT_DRONES, new ItemStack(LogisticsTower.DRONE.get(), 2));
+        demPls.mode = LogisticsMath.Mode.DEMAND; demPls.channel = 1; demPls.energy = 20_000;
+        for (int t = 0; t < 22; t++) { supPls.tickServer(l); demPls.tickServer(l); }
+        check(demPls.getItem(0).is(Items.IRON_INGOT) && demPls.getItem(0).getCount() == 16 && supPls.getItem(0).isEmpty(),
+            "3x3x5 PLS drone dispatch moved 16 items on channel #1");
+
+        // 5. Live 5x5x7 Cross-Dimension ILS (stellaris:moon -> minecraft:overworld) with full/empty Energy Cell filter!
+        BlockPos ilsMoonPos = new BlockPos(0, 120, 0);
+        BlockPos ilsHomePos = line.north(40);
+        placeBlueprint(moon, ilsMoonPos, plan.sencly.multiblock.MultiblockBlueprint.INTERSTELLAR_TOWER, null, null);
+        placeBlueprint(l, ilsHomePos, plan.sencly.multiblock.MultiblockBlueprint.INTERSTELLAR_TOWER, null, null);
+        var moonIls = (LogisticsTower.TowerBE) moon.getBlockEntity(ilsMoonPos);
+        var homeIls = (LogisticsTower.TowerBE) l.getBlockEntity(ilsHomePos);
+        check(moonIls != null && homeIls != null && moonIls.checkAndUpdate(moon).formed() && homeIls.checkAndUpdate(l).formed(),
+            "5x5x7 ILS towers formed across Moon & Overworld");
+        ItemStack fullCell = new ItemStack(TieredPower.ENERGY_CELL.get());
+        TieredPower.setCellEnergy(fullCell, TieredPower.CELL_CAP);
+        ItemStack emptyCell = new ItemStack(TieredPower.ENERGY_CELL.get());
+        moonIls.mode = LogisticsMath.Mode.SUPPLY; moonIls.channel = 2; moonIls.energy = 40_000;
+        moonIls.setItem(0, emptyCell.copy());
+        moonIls.setItem(1, fullCell.copy());
+        moonIls.setItem(LogisticsTower.SLOT_VESSELS, new ItemStack(LogisticsTower.VESSEL.get(), 1));
+        homeIls.mode = LogisticsMath.Mode.DEMAND; homeIls.channel = 2; homeIls.energy = 40_000;
+        homeIls.setItem(LogisticsTower.SLOT_FILTER, fullCell.copy());
+        for (int t = 0; t < 22; t++) { moonIls.tickServer(moon); homeIls.tickServer(l); }
+        check(homeIls.getItem(0).is(TieredPower.ENERGY_CELL.get())
+                && TieredPower.getCellEnergy(homeIls.getItem(0)) == TieredPower.CELL_CAP
+                && moonIls.getItem(0).is(TieredPower.ENERGY_CELL.get())
+                && TieredPower.getCellEnergy(moonIls.getItem(0)) == 0
+                && moonIls.getItem(1).isEmpty(),
+            "5x5x7 ILS cross-dim Moon->Overworld shipped ONLY full 200k FE cell, leaving empty cell on Moon");
+
+        // 6. Live 3x3x3 Chemical Reaction Tower GTNH 3x Titanium Acid Leaching!
+        BlockPos chemPos = line.north(24).west(10);
+        placeBlueprint(l, chemPos, plan.sencly.multiblock.MultiblockBlueprint.CHEMICAL_TOWER, null, null);
+        var chem = (ChemicalTower.ReactorBE) l.getBlockEntity(chemPos);
+        check(chem != null && chem.checkAndUpdate(l).formed(), "3x3x3 Chemical Tower formed live");
+        chem.receiveEnergy(30_000, false);
+        chem.setItem(0, new ItemStack(plan.sencly.stellaris.StellarisItems.RAW_TITANIUM.get(), 1));
+        chem.setItem(1, new ItemStack(ChemicalTower.SULFURIC_ACID.get(), 1));
+        for (int t = 0; t < 125; t++) chem.tickServer(l);
+        check(chem.getItem(ChemicalTower.OUT_PRIMARY).is(plan.sencly.stellaris.StellarisItems.TITANIUM_DUST.get())
+                && chem.getItem(ChemicalTower.OUT_PRIMARY).getCount() == 3
+                && chem.getItem(ChemicalTower.OUT_BYPRODUCT).is(ChemicalTower.SULFUR_DUST.get()),
+            "Chemical Tower GTNH acid-leach produced 3x titanium_dust + 1x sulfur_dust");
+
+        // 7. Live NMS Starship flight: Overworld -> climb past Y=380 -> 3D star_space -> dive into Moon atmosphere -> stellaris:moon!
+        var ship = new plan.sencly.stellaris.StarshipEntity(l, line.getX() + 0.5, 386.0, line.getZ() + 0.5, 45f, 7777);
+        check(l.addFreshEntity(ship) && ship.getFuel() == 7777, "NMS Starship spawned live in Overworld");
+        ItemStack packed = plan.sencly.stellaris.StarshipItem.createWithFuel(ship.getFuel());
+        check(plan.sencly.stellaris.StarshipItem.readFuel(packed) == 7777, "Starship item fuel NBT round-trip");
+
+        p.teleportTo(l, ship.getX(), ship.getY(), ship.getZ(), 45f, -30f);
+        check(p.startRiding(ship, true), "pilot boarded starship cockpit");
+        ship.tick(); // Breaks past Y=380 -> transfers BOTH pilot & starship to sencly_stellaris:star_space!
+        ServerPlayer inSpacePilot = l.getServer().getPlayerList().getPlayer(p.getUUID());
+        check(inSpacePilot != null && inSpacePilot.serverLevel().dimension().equals(spaceKey)
+                && inSpacePilot.getVehicle() instanceof plan.sencly.stellaris.StarshipEntity,
+            "live seamless climb past Y=380 transferred pilot + starship into 3D star_space");
+
+        var spaceShip = (plan.sencly.stellaris.StarshipEntity) inSpacePilot.getVehicle();
+        // Wait out transitionCooldown and fly directly into Moon's atmospheric shell!
+        var bodies = plan.sencly.stellaris.StarshipNet.serverBodies(l.getServer());
+        var moonBody = plan.sencly.stellaris.StarspaceMath.findByDimension(bodies, "stellaris:moon").orElseThrow();
+        spaceShip.setPos(moonBody.x(), moonBody.y(), moonBody.z());
+        for (int t = 0; t < 72 && inSpacePilot.serverLevel().dimension().equals(spaceKey); t++) {
+            spaceShip.setPos(moonBody.x(), moonBody.y(), moonBody.z());
+            spaceShip.tick();
+            inSpacePilot = l.getServer().getPlayerList().getPlayer(p.getUUID());
+            if (inSpacePilot == null) break;
+        }
+        check(inSpacePilot != null && inSpacePilot.serverLevel().dimension().equals(moonKey)
+                && inSpacePilot.getVehicle() instanceof plan.sencly.stellaris.StarshipEntity moonShip
+                && moonShip.getReentryTicks() > 0 && moonShip.getY() >= 300.0,
+            "live 3D star_space -> stellaris:moon atmospheric re-entry transferred pilot + starship with plasma reentry active");
+        if (inSpacePilot.getVehicle() != null) {
+            var v = inSpacePilot.getVehicle();
+            inSpacePilot.stopRiding();
+            v.discard();
         }
     }
 }

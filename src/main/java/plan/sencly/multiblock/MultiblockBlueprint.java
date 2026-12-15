@@ -92,6 +92,14 @@ public final class MultiblockBlueprint {
     public String controllerId() { return controllerId; }
     public int maxTiers() { return maxTiers; }
 
+    public String dimensionsLabel() {
+        return switch (id) {
+            case "sencly:planetary_tower" -> "3×3×5";
+            case "sencly:interstellar_tower" -> "5×5×7";
+            default -> "3×3×3";
+        };
+    }
+
     /**
      * Canonical GTNH + DSP 3x3x3(+stackable) Matrix Research Tower:
      *   Layer -1 (base, 3x3):   9x machine_casing (any base casing may be replaced by energy_hatch or item_hatch)
@@ -113,22 +121,20 @@ public final class MultiblockBlueprint {
     public static final MultiblockBlueprint CHEMICAL_TOWER = buildChemicalTower();
 
     /**
-     * Post-Titanium GTNH 5x5x5 Planetary Logistics Tower (PLS):
-     *   Layer -1 (5x5 base):    25x logistics_casing (any base slot replaceable by energy_hatch or item_hatch)
-     *   Layer  0 (5x5 ring):    front-center = planetary_tower controller, corners/ribs logistics_casing,
-     *                           side/back windows research_glass, 3x3 hollow core = air
-     *   Layers 1..2 (3x3 shaft):4 corners logistics_casing + 4 faces research_glass + hollow center air
-     *   Layer  3 (5x5 crown):   16 perimeter logistics_casing landing deck + open 3x3 drone launch bay (air)
+     * Post-Titanium GTNH 3x3x5 Planetary Logistics Tower (PLS):
+     *   Layer -1 (3x3 base):    9x logistics_casing (any base slot replaceable by energy_hatch or item_hatch)
+     *   Layer  0 (3x3 core):    front-center = planetary_tower controller, 4 corners logistics_casing,
+     *                           3 side/back walls research_glass, center = air
+     *   Layers 1..2 (3x3 shaft):4 corners logistics_casing + 4 walls research_glass + hollow center air
+     *   Layer  3 (3x3 crown):   8 perimeter logistics_casing launch deck + open center drone bay (air)
      */
-    public static final MultiblockBlueprint PLANETARY_TOWER = buildLogisticsTower(
-        "sencly:planetary_tower", "sencly:planetary_tower", 2);
+    public static final MultiblockBlueprint PLANETARY_TOWER = buildPlanetaryTower();
 
     /**
      * Post-Titanium GTNH 5x5x7 Interstellar Logistics Tower (ILS):
-     *   Same 5x5 base + lower ring + taller 4-layer spire shaft + 5x5 orbital vessel launch crown.
+     *   5x5 base + lower ring + taller 4-layer spire shaft + 5x5 orbital vessel launch crown.
      */
-    public static final MultiblockBlueprint INTERSTELLAR_TOWER = buildLogisticsTower(
-        "sencly:interstellar_tower", "sencly:interstellar_tower", 4);
+    public static final MultiblockBlueprint INTERSTELLAR_TOWER = buildInterstellarTower();
 
     public static MultiblockBlueprint createSimple(String id, String controllerId,
                                                    List<Slot> baseSlots, List<Slot> ringSlots,
@@ -230,7 +236,60 @@ public final class MultiblockBlueprint {
         return new MultiblockBlueprint("sencly:chemical_tower", "sencly:chemical_reactor", base, ring, cap, 4);
     }
 
-    private static MultiblockBlueprint buildLogisticsTower(String id, String controllerId, int shaftLayers) {
+    private static MultiblockBlueprint buildPlanetaryTower() {
+        List<Slot> base = new ArrayList<>();
+        // Layer y = -1: solid 3x3 titanium logistics base (lx in -1..1, lz in 0..2), hatches allowed anywhere!
+        for (int lz = 0; lz <= 2; lz++) {
+            for (int lx = -1; lx <= 1; lx++) {
+                base.add(new Slot(lx, -1, lz, Role.LOGISTICS_BASE, "sencly:logistics_casing"));
+            }
+        }
+        // Layer y = 0: controller at (0,0,0), 4 corners logistics_casing, 3 walls research_glass, hollow center
+        for (int lz = 0; lz <= 2; lz++) {
+            for (int lx = -1; lx <= 1; lx++) {
+                if (lx == 0 && lz == 0) {
+                    base.add(new Slot(lx, 0, lz, Role.CONTROLLER, "sencly:planetary_tower"));
+                } else if (lx == 0 && lz == 1) {
+                    base.add(new Slot(lx, 0, lz, Role.AIR, "minecraft:air"));
+                } else if (Math.abs(lx) == 1 && (lz == 0 || lz == 2)) {
+                    base.add(new Slot(lx, 0, lz, Role.LOGISTICS_CASING, "sencly:logistics_casing"));
+                } else {
+                    base.add(new Slot(lx, 0, lz, Role.GLASS, "sencly:research_glass"));
+                }
+            }
+        }
+        // Layers y = 1..2: 3x3 vertical shaft (4 corners casing + 4 faces glass + hollow center air)
+        for (int y = 1; y <= 2; y++) {
+            for (int lz = 0; lz <= 2; lz++) {
+                for (int lx = -1; lx <= 1; lx++) {
+                    if (lx == 0 && lz == 1) {
+                        base.add(new Slot(lx, y, lz, Role.AIR, "minecraft:air"));
+                    } else if (Math.abs(lx) == 1 && (lz == 0 || lz == 2)) {
+                        base.add(new Slot(lx, y, lz, Role.LOGISTICS_CASING, "sencly:logistics_casing"));
+                    } else {
+                        base.add(new Slot(lx, y, lz, Role.GLASS, "sencly:research_glass"));
+                    }
+                }
+            }
+        }
+        // Layer y = 3: 3x3 launch deck rim (8 casing perimeter + open center drone bay air) -> total 3x3x5!
+        List<Slot> cap = new ArrayList<>();
+        for (int lz = 0; lz <= 2; lz++) {
+            for (int lx = -1; lx <= 1; lx++) {
+                if (lx == 0 && lz == 1) {
+                    cap.add(new Slot(lx, 3, lz, Role.AIR, "minecraft:air"));
+                } else {
+                    cap.add(new Slot(lx, 3, lz, Role.LOGISTICS_CASING, "sencly:logistics_casing"));
+                }
+            }
+        }
+        return new MultiblockBlueprint("sencly:planetary_tower", "sencly:planetary_tower", base, List.of(), cap, 1);
+    }
+
+    private static MultiblockBlueprint buildInterstellarTower() {
+        int shaftLayers = 4;
+        String id = "sencly:interstellar_tower";
+        String controllerId = "sencly:interstellar_tower";
         List<Slot> base = new ArrayList<>();
         // Layer y = -1: solid 5x5 titanium logistics base (lx in -2..2, lz in 0..4), hatches allowed anywhere!
         for (int lz = 0; lz <= 4; lz++) {

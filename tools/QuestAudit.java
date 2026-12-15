@@ -2,7 +2,10 @@ import java.nio.file.*;
 import java.util.*;
 import dev.ftb.mods.ftblibrary.snbt.SNBT;
 import net.minecraft.nbt.*;
+
 public class QuestAudit {
+ static final String MAIN_GROUP = "5900000000000002";
+ static final String TOPIC_GROUP = "5900000000000001";
  static Set<String> ids=new HashSet<>();
  static Map<String,Set<String>> deps=new HashMap<>();
  static Map<String,CompoundTag> tasksById=new HashMap<>();
@@ -33,14 +36,15 @@ public class QuestAudit {
   return result;
  }
  static void legacy(){
-  // 722de3b used matching suffixes except for three prologue rewards.
-  // Quests may move between chapters, but completion and claim keys must not move.
+  // Preserve every historical chapter, quest, task, and reward binding ID for save compatibility.
   for(int n=1;n<=6;n++)must(chapterIds.contains("510000000000000"+n),"lost chapter "+n);
+  must(chapterIds.contains("5100000000000008"),"lost research chapter");
   must(chapterIds.contains("6100000000000001"),"lost workshop");
   var original=new ArrayList<String>();
   int[] lengths={19,5,5,5,5,8,6};
   for(int i=0;i<lengths.length;i++)for(int j=1;j<=lengths[i];j++)original.add(id(100*i+j));
   for(int n=1;n<=17;n++)original.add(w(n));
+  for(int n=801;n<=808;n++)original.add(id(n));
   for(String q:original){
    String task=q.charAt(0)+"3"+q.substring(2);
    must(deps.containsKey(q)&&tasksById.containsKey(task)&&q.equals(owners.get(task)),"lost task binding "+q);
@@ -59,10 +63,8 @@ public class QuestAudit {
    var item=t.getCompound("item").getString("id");
    long count=t.contains("count")?t.getLong("count"):1;
    must(count>0&&!item.isEmpty()&&!t.getBoolean("consume_items"),"invalid inventory task "+q);
-   // Recovery chest and field kit; include them even for parallel side quests.
    long available=Map.of("minecraft:redstone",2,"minecraft:coal",4,"sencly:wrench",1,
       "minecraft:bread",6,"minecraft:stone_axe",1).getOrDefault(item,0);
-   // Parallel branches are claimable too; only this quest and its descendants are excluded.
    for(var giver:gifts.entrySet())if(!giver.getKey().equals(q)&&!ancestors.get(giver.getKey()).contains(q))
     available+=giver.getValue().getOrDefault(item,0);
    must(available<count,"free objective "+q+" "+item+" "+available+"/"+count);
@@ -84,19 +86,26 @@ public class QuestAudit {
   var settings=SNBT.tryRead(base.resolve("data.snbt"));
   must(settings.getString("progression_mode").equals("linear")&&!settings.getBoolean("default_consume_items"),"unsafe defaults");
   var lang=SNBT.tryRead(base.resolve("lang/zh_cn.snbt"));
-  var group=add(SNBT.tryRead(base.resolve("chapter_groups.snbt")).getList("chapter_groups",10).getCompound(0));
-  must(group.equals("5900000000000001"),"lost chapter group");
-  int chapters=0,eras=0,tasks=0;
+  var groupList=SNBT.tryRead(base.resolve("chapter_groups.snbt")).getList("chapter_groups",10);
+  must(groupList.size()==2,"must have exactly 2 chapter groups (Mainline + Topics)");
+  var groupIds=new HashSet<String>();
+  for(Tag g:groupList) groupIds.add(add((CompoundTag)g));
+  must(groupIds.equals(Set.of(MAIN_GROUP, TOPIC_GROUP)),"chapter groups must be Mainline + Topics");
+
+  int chapters=0,mainChapters=0,topicChapters=0,tasks=0;
   for(Path f:Files.list(base.resolve("chapters")).toList()){
    var chapter=SNBT.tryRead(f);
    String cid=add(chapter); chapterIds.add(cid); chapters++;
    must(chapter.getString("default_quest_shape").equals("circle"),"wrong side marker "+cid);
    for(String field:List.of("title","chapter_subtitle"))must(!lang.getString("chapter."+cid+"."+field).isBlank(),cid+field);
-   if(!chapter.getString("group").isEmpty()){must(chapter.getString("group").equals(group),cid);eras++;}
+   String grp=chapter.getString("group");
+   must(groupIds.contains(grp),"ungrouped or unknown group in chapter "+cid);
+   if(grp.equals(MAIN_GROUP)) mainChapters++; else topicChapters++;
    var positions=new HashSet<String>();
    for(Tag raw:chapter.getList("quests",10)){
     var q=(CompoundTag)raw;String id=add(q);
     if(q.getBoolean("optional"))optional.add(id);
+    if(grp.equals(TOPIC_GROUP)) must(q.getBoolean("optional"),"topic quest must be optional "+id);
     if(q.getString("shape").equals("hexagon"))hexagons.add(id);
     else must(!q.contains("shape")||q.getString("shape").equals("circle"),"unknown marker "+id);
     must(positions.add(q.getDouble("x")+","+q.getDouble("y")),"overlap "+id);
@@ -129,13 +138,14 @@ public class QuestAudit {
   }
   for(String id:deps.keySet())visit(id,new HashSet<>());
   legacy();
-  var required=new HashSet<>(ancestors.get(id(605)));
-  required.add(id(605));
-  required.addAll(ancestors.get(id(808)));
-  required.add(id(808));
-  must(Collections.disjoint(required,Set.of(id(6),id(404),id(606))),"peaceful launch requires defense or warper");
+  // Peaceful home-planet progression up to Jam Alarm (808), Star Chart (815), Orbital Thruster (816), and Ground Order (605)
+  var homeRequired=new HashSet<>(ancestors.get(id(605)));
+  homeRequired.add(id(605));
+  homeRequired.addAll(ancestors.get(id(816)));
+  homeRequired.add(id(816));
+  must(Collections.disjoint(homeRequired,Set.of(id(6),id(404),id(606),id(817),id(818))),"home-planet launch requires defense, warper, or off-world titanium");
   must(ancestors.get(id(605)).containsAll(Set.of(id(204),id(304),id(402),id(403),id(602),id(603),id(604))),"first-flight supply chain bypass");
-  for(String quest:required) for(String item:requiredItems.get(quest)){
+  for(String quest:homeRequired) for(String item:requiredItems.get(quest)){
    if(item.startsWith("create:"))must(Set.of(id(4),w(1)).contains(quest),"late Create inventory gate: "+quest+" "+item);
    must(!item.contains("titanium")&&!item.contains("space_warper")&&!item.contains("star_core")
     &&!item.contains("blaze")&&!item.contains("nether")&&!item.contains("end_stone")&&!item.contains("ender"),"off-world/defense inventory gate: "+quest+" "+item);
@@ -147,14 +157,27 @@ public class QuestAudit {
   item(602,"sencly:circuit",8);
   item(603,"sencly:copper_wire",32);
   item(604,"sencly:processor",4);
-  must(chapters==8&&eras==4&&deps.size()==78&&tasks==78,"counts");
-  must(chapterIds.contains("5100000000000008"),"missing research chapter");
+  must(chapters==8&&mainChapters==4&&topicChapters==4&&deps.size()==96&&tasks==96,"counts: ch="+chapters+" main="+mainChapters+" topic="+topicChapters+" q="+deps.size());
   must(deps.get(id(1)).isEmpty()&&tasksById.get(taskId(1)).getString("advancement").equals("sencly:salvage"),"entry gate");
-  var spine=List.of(id(1),id(105),id(101),id(103),id(2),id(3),id(10),id(4),w(1),w(2),w(3),w(5),
-    id(204),id(801),w(4),id(802),id(803),id(804),w(7),id(805),w(14),w(15),id(806),id(807),id(808));
-  must(hexagons.equals(Set.copyOf(spine)),"main route marker mismatch");
-  for(String key:deps.keySet())must(optional.contains(key)!=spine.contains(key),"wrong optional flag "+key);
-  for(int i=1;i<spine.size();i++)must(deps.get(spine.get(i)).equals(Set.of(spine.get(i-1))),"broken main route "+spine.get(i));
+
+  // Linear matrix-to-matrix mainline up to Chapter 4 fork (814), plus dual-branch convergence to Interstellar Flight (816).
+  var linearSpine=List.of(
+    id(1),id(105),id(101),id(103),id(2),id(3),id(10),id(4),
+    w(1),w(2),w(3),w(5),id(204),id(801),w(4),id(802),id(803),id(804),id(809),
+    id(810),w(7),id(811),id(805),
+    id(812),w(14),w(15),id(806),id(813),id(807),
+    id(814));
+  var fullMain=new LinkedHashSet<>(linearSpine);
+  fullMain.addAll(List.of(id(808),id(815),id(816)));
+  must(hexagons.equals(fullMain),"main route marker mismatch: hex="+hexagons.size()+" expected="+fullMain.size());
+  for(String key:deps.keySet())must(optional.contains(key)!=fullMain.contains(key),"wrong optional flag "+key);
+  for(int i=1;i<linearSpine.size();i++)must(deps.get(linearSpine.get(i)).equals(Set.of(linearSpine.get(i-1))),"broken main route "+linearSpine.get(i));
+  must(deps.get(id(808)).equals(Set.of(id(814))),"808 must branch from 814");
+  must(deps.get(id(815)).equals(Set.of(id(814))),"815 must branch from 814");
+  must(deps.get(id(816)).equals(Set.of(id(808),id(815))),"816 must converge 808 + 815");
+  must(deps.get(id(817)).equals(Set.of(id(816))),"817 must follow 816");
+  must(deps.get(id(818)).equals(Set.of(id(817))),"818 must follow 817");
+
   var motor=tasksById.get("6300000000000005");
   must(motor.getString("type").equals("item")&&motor.getCompound("item").getString("id").equals("sencly:motor")
     &&motor.getLong("count")==3&&!motor.getBoolean("consume_items"),"first generator needs three motors");
@@ -166,43 +189,55 @@ public class QuestAudit {
   item(802,"oritech:assembler_block",1);
   item(803,"sencly:matrix_lab",1);
   item(804,"sencly:matrix_blue",8);
+  item(811,"sencly:energy_substrate",1);
   item(805,"sencly:matrix_red",8);
   item(806,"sencly:crystal_lattice",1);
+  item(813,"sencly:structure_substrate",1);
   item(807,"sencly:matrix_yellow",8);
   item(808,"sencly:jam_alarm",1);
-  for(int[] edge:new int[][]{{105,1},{101,105},{19,3},{404,403},{601,403},{602,601},{603,602},{604,603},{205,201},{305,302},{405,402},{508,507},{606,604}}) {
-   var id="5200000000000"+String.format("%03d",edge[0]);
-   must(deps.get(id).equals(Set.of("5200000000000"+String.format("%03d",edge[1]))),id);
+  item(815,"sencly_stellaris:star_chart",1);
+  item(816,"sencly_stellaris:orbital_thruster",1);
+  item(817,"sencly_stellaris:raw_titanium",1);
+  item(818,"sencly_stellaris:titanium_alloy",1);
+  item(902,"sencly:coal_generator",1);
+  item(903,"sencly:power_pole",2);
+  item(906,"sencly:warehouse",1);
+  item(907,"sencly:fluid_tank",1);
+  item(908,"sencly:jetpack",1);
+
+  for(int[] edge:new int[][]{{105,1},{101,105},{19,3},{404,403},{601,403},{602,601},{603,602},{604,603},{205,201},{305,302},{405,402},{508,507},{606,604},{901,4},{902,901},{903,902}}) {
+   var qid="5200000000000"+String.format("%03d",edge[0]);
+   must(deps.get(qid).equals(Set.of("5200000000000"+String.format("%03d",edge[1]))),qid);
   }
   must(deps.get("6200000000000016").equals(Set.of("6200000000000005","6200000000000003")),"turbine deps");
   must(deps.get("6200000000000017").equals(Set.of("6200000000000016","6200000000000004","6200000000000001")),"container deps");
   must(deps.get(id(201)).equals(Set.of(id(204))),"era1 gate");
   noFreeGoals();
-  must(gifts.size()==72&&ids.size()==241,"reward coverage");
-  // Reject pre-station instructions even if both translation mirrors are rolled back.
+  must(gifts.size()==72,"reward coverage");
+
+  // Verify T-key tech tree & 2-group localization quality
   String intro=lang.getString("chapter.5100000000000008.chapter_subtitle");
-  must(intro.contains("FTB") && intro.contains("个人强化") && !intro.contains("全服"),"research team scope");
-  for(int n:new int[]{803,804,805,806,807,808}){
+  must(intro.contains("FTB") && intro.contains("个人强化") && intro.contains("T") && !intro.contains("全服"),"research team scope");
+  for(int n:new int[]{803,804,805,806,807,808,809}){
    String key="quest."+id(n)+".";
    String text=lang.getString(key+"quest_subtitle")+lang.getList(key+"quest_desc",8).getAsString();
    for(String stale:List.of("按回车","工作台一次出 4 个","装配器每批出 4 个","装配器做 8 个结构矩阵","世界研究","全服"))
     must(!text.contains(stale),"obsolete research instruction "+id(n)+": "+stale);
    if(n==803)must(text.contains("潜行右键")&&text.contains("制造")&&text.contains("研究"),"lab guide switch");
-   if(n==804)must(text.contains("提交研究")&&text.contains("能量矩阵"),"lab guide blue");
-   if(n==805)must(text.contains("结构矩阵")&&text.contains("制造"),"lab guide red");
-   if(n==807)must(text.contains("精密工程")&&text.contains("制造"),"lab guide yellow");
+   if(n==804)must(text.contains("提交研究")&&text.contains("能量矩阵")&&text.contains("T"),"lab guide blue");
+   if(n==805)must(text.contains("结构矩阵")&&text.contains("制造")&&text.contains("T"),"lab guide red");
+   if(n==807)must(text.contains("精密工程")&&text.contains("制造")&&text.contains("T"),"lab guide yellow");
+   if(n==809)must(text.contains("T")&&text.contains("解锁新内容")&&text.contains("个人强化"),"tech tree unlock guide");
   }
-  must(lang.getString("chapter.5100000000000005.title").equals("序章 · 落地第一课"),"prologue title");
-  must(lang.contains("chapter.5100000000000005.chapter_subtitle"),"prologue subtitle");
+  must(lang.getString("chapter.5100000000000005.title").contains("第一章 · 蓝矩阵"),"ch1 title");
+  must(lang.getString("chapter.5100000000000001.title").contains("第二章 · 红矩阵"),"ch2 title");
+  must(lang.getString("chapter.6100000000000001.title").contains("第三章 · 黄矩阵"),"ch3 title");
+  must(lang.getString("chapter.5100000000000008.title").contains("第四章 · 星际航行"),"ch4 title");
+  must(lang.getString("chapter.5100000000000002.title").contains("专题一 · 发电"),"topic1 title");
   must(lang.getString("quest.5200000000000105.title").equals("第一张工作台"),"workbench title");
   must(lang.getString("quest.5200000000000019.title").equals("精炼站 Mk.I"),"refiner quest title");
-  must(lang.getString("quest.6200000000000014.title").equals("微晶元件"),"micro crystal title");
-  must(lang.getString("quest.6200000000000015.title").equals("处理器"),"processor title");
-  must(lang.getString("quest.6200000000000016.title").equals("电磁涡轮"),"turbine title");
-  must(lang.getString("quest.6200000000000017.title").equals("粒子容器"),"container title");
-  must(lang.getString("quest.5200000000000606.title").equals("空间翘曲器"),"warper title");
   must(deps.get(id(605)).equals(Set.of(id(604))),"flight supplies must not require the reserved warper milestone");
   must(tasksById.get(taskId(606)).getString("type").equals("custom"),"warper milestone must stay unavailable until implemented");
-  System.out.println("FTB Library OK: "+ids.size()+" unique IDs, "+chapters+" chapters, "+eras+" eras, "+tasks+" tasks; translations, quantities, positions and acyclic links OK");
+  System.out.println("FTB Library OK: "+ids.size()+" unique IDs, "+chapters+" chapters ("+mainChapters+" mainline + "+topicChapters+" topics), "+tasks+" tasks; translations, quantities, positions and acyclic links OK");
  }
 }

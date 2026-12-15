@@ -14,6 +14,9 @@ import net.minecraft.network.chat.*;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.*;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeSerializer;
@@ -23,6 +26,7 @@ import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import static plan.sencly.research.ResearchTree.*;
 
@@ -39,7 +43,56 @@ public final class Research extends SavedData {
         types.register("research_shaped", () -> ResearchShaped.SERIALIZER);
         types.register(bus);
         NeoForge.EVENT_BUS.addListener(Research::commands);
+        NeoForge.EVENT_BUS.addListener(Research::onPlayerTick);
         TeamScope.init();
+    }
+
+    private static void onPlayerTick(PlayerTickEvent.Post e) {
+        if (!(e.getEntity() instanceof ServerPlayer p) || p.tickCount % 20 != 0) return;
+        if (!p.isAlive() || p.isSpectator() || isTreeUnlocked(p)) return;
+        if (hasBlueMatrix(p)) unlockTree(p, true);
+    }
+
+    public static boolean hasBlueMatrix(ServerPlayer p) {
+        Item blue = BuiltInRegistries.ITEM.getOptional(MATRICES.get(0)).orElse(null);
+        if (blue == null) return false;
+        var inv = p.getInventory();
+        for (var section : List.of(inv.items, inv.offhand))
+            for (var stack : section)
+                if (!stack.isEmpty() && stack.is(blue)) return true;
+        return false;
+    }
+
+    public static boolean isTreeUnlocked(ServerPlayer p) {
+        UUID key = teamId(p);
+        var state = ledger(p);
+        return key != null && state != null && state.entry(key).treeUnlocked;
+    }
+
+    public static boolean unlockTree(ServerPlayer p, boolean announce) {
+        UUID key = teamId(p);
+        var state = ledger(p);
+        if (key == null || state == null) return false;
+        var entry = state.entry(key);
+        if (entry.treeUnlocked) return false;
+        entry.treeUnlocked = true;
+        state.setDirty();
+        if (announce) {
+            var server = p.serverLevel().getServer();
+            var banner = Component.literal("§b★ 科技树已点亮！§f已掌握【蓝·电磁矩阵】，按 §e[T] §f可随时打开全队科技树与个人强化面板。");
+            for (var member : server.getPlayerList().getPlayers()) {
+                if (key.equals(teamId(member))) {
+                    member.sendSystemMessage(banner);
+                    member.displayClientMessage(Component.literal("§b★ 科技树已点亮 · 按 [T] 打开"), true);
+                    member.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 0.8f, 1.0f);
+                }
+            }
+        }
+        return true;
+    }
+
+    public static boolean canSubmit(ServerPlayer p) {
+        return isTreeUnlocked(p) || nearLab(p);
     }
 
     private static void commands(RegisterCommandsEvent e) {
@@ -49,6 +102,8 @@ public final class Research extends SavedData {
             .executes(list).then(Commands.literal("list").executes(list)).then(Commands.literal("status").executes(list))
             .then(Commands.literal("import_legacy").requires(src -> src.hasPermission(2))
                 .executes(ctx -> adopt(ctx.getSource().getPlayerOrException())))
+            .then(Commands.literal("unlock_tree").requires(src -> src.hasPermission(2))
+                .executes(ctx -> unlockTree(ctx.getSource().getPlayerOrException(), true) ? 1 : 0))
             .then(Commands.literal("unlock").then(Commands.argument("id", StringArgumentType.word())
                 .suggests((ctx,builder) -> net.minecraft.commands.SharedSuggestionProvider.suggest(NODES.keySet(), builder))
                 .executes(ctx -> research(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx,"id")) ? 1 : 0)))));
@@ -129,7 +184,14 @@ public final class Research extends SavedData {
                 ? null : state.entry(key).personal;
     }
 
-    public static void personalChanged(ServerPlayer p) { ledger(p).setDirty(); }
+    public static void personalChanged(ServerPlayer p) {
+        var state = ledger(p);
+        UUID key = teamId(p);
+        if (state != null) {
+            if (key != null) state.entry(key).treeUnlocked = true;
+            state.setDirty();
+        }
+    }
     public static boolean isUnlocked(ServerPlayer p, String id) {
         UUID key = teamId(p);
         var state = ledger(p);
@@ -193,13 +255,17 @@ public final class Research extends SavedData {
     }
 
     private static void tell(ServerPlayer p, String text) { p.sendSystemMessage(Component.literal(text)); }
-    public static void interact(ServerPlayer p, ItemStack held) { plan.sencly.TeamTechNet.open(p); }
+    public static void interact(ServerPlayer p, ItemStack held) {
+        if (hasBlueMatrix(p)) unlockTree(p, true);
+        plan.sencly.TeamTechNet.open(p);
+    }
     private static int show(ServerPlayer p) {
         var data = ledger(p);
         UUID key = teamId(p);
         if (data == null || key == null) { tell(p, "队伍科研数据不可用，未扣除矩阵。"); return 0; }
-        tell(p, "队伍科技树 | 背包与副手：" + new Wallet(p).available.label());
-        tell(p, "在矩阵研究站 4 格内点击研究，按回车确认扣除。");
+        tell(p, "队伍科技树 | 背包与副手：" + new Wallet(p).available.label()
+            + (data.entry(key).treeUnlocked ? " | 科技树已点亮 [T]" : " | 待点亮（制作蓝矩阵解锁）"));
+        tell(p, "点亮科技树后按 [T] 可随时打开面板并提交研究，或在矩阵研究站旁输入命令研究。");
         for (var node : NODES.values()) {
             boolean done = data.entry(key).known.contains(node.id());
             boolean ready = !done && data.entry(key).known.containsAll(node.parents());
@@ -219,8 +285,8 @@ public final class Research extends SavedData {
         var data = ledger(p);
         UUID key = teamId(p);
         if (data == null || key == null) { tell(p, "队伍科研数据不可用，未扣除矩阵。"); return false; }
-        if (!p.isAlive() || p.isSpectator() || !nearLab(p)) {
-            tell(p, "请站在科研模式的矩阵研究站 4 格内，以非旁观模式提交。");
+        if (!p.isAlive() || p.isSpectator() || !canSubmit(p)) {
+            tell(p, "请先获得【蓝·电磁矩阵】点亮科技树，或站在科研模式矩阵研究站 4 格内提交。");
             return false;
         }
         var wallet = new Wallet(p);
@@ -231,9 +297,11 @@ public final class Research extends SavedData {
             case LOCKED -> tell(p, "需要先研究：" + String.join("、", node.parents()));
             case SHORT -> tell(p, "需要 " + node.cost().label() + "，当前 " + wallet.available.label());
             case PAID -> {
+                data.entry(key).treeUnlocked = true;
                 data.setDirty();
                 p.getInventory().setChanged();
                 p.containerMenu.broadcastChanges();
+                p.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.8f, 1.15f);
                 for (var other : server.getPlayerList().getPlayers())
                     if (key.equals(teamId(other)) && other.containerMenu instanceof net.minecraft.world.inventory.CraftingMenu menu)
                         menu.slotsChanged(menu.getSlot(1).container);

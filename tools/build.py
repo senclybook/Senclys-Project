@@ -225,7 +225,7 @@ def build():
         shutil.copyfile(source, STAGE / "mods" / name)
     (STAGE / "PCL/Setup.ini").write_text(
         "VersionArgumentIndie:1\nVersionArgumentIndieV2:True\nLogo:PCL\\Logo.png\nLogoCustom:True\n"
-        "CustomInfo:Sencly | I 采运设置 · J 任务 | 1.21.1 NeoForge\n", encoding="utf8")
+        "CustomInfo:Sencly | T 科技树 · I 采运 · J 任务 | 1.21.1 NeoForge\n", encoding="utf8")
     install_pack_files(STAGE, "version:3955\nlang:zh_cn\nrenderDistance:10\nsimulationDistance:8\n")
     compile_modules(p, STAGE / "mods", modules)
     dist = ROOT / "dist"

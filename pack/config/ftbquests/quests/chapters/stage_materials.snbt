@@ -2,15 +2,80 @@
   filename: "stage_materials"
   id: "5100000000000002"
   group: "5900000000000001"
-  order_index: 1
-  icon: { id: "minecraft:furnace" }
+  order_index: 0
+  icon: { id: "sencly:coal_generator" }
   default_quest_shape: "circle"
   quests: [
     {
-      id: "5200000000000201"
+      id: "5200000000000901"
       optional: true
       x: -4.0d
-      y: -2.0d
+      y: -1.5d
+      dependencies: ["5200000000000004"]
+      icon: { id: "create:hand_crank" }
+      tasks: [{
+        id: "5300000000000901"
+        type: "checkmark"
+      }]
+    }
+    {
+      id: "5200000000000902"
+      optional: true
+      x: -2.0d
+      y: -1.5d
+      dependencies: ["5200000000000901"]
+      icon: { id: "sencly:coal_generator" }
+      tasks: [{
+        id: "5300000000000902"
+        type: "item"
+        item: { count: 1, id: "sencly:coal_generator" }
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000000903"
+      optional: true
+      x: 0.0d
+      y: -1.5d
+      dependencies: ["5200000000000902"]
+      icon: { id: "sencly:power_pole" }
+      tasks: [{
+        id: "5300000000000903"
+        type: "item"
+        item: { count: 1, id: "sencly:power_pole" }
+        count: 2L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000000904"
+      optional: true
+      x: 2.0d
+      y: -1.5d
+      dependencies: ["5200000000000204"]
+      icon: { id: "oritech:basic_generator_block" }
+      tasks: [{
+        id: "5300000000000904"
+        type: "checkmark"
+      }]
+    }
+    {
+      id: "5200000000000905"
+      optional: true
+      x: 4.0d
+      y: -1.5d
+      dependencies: ["5200000000000814"]
+      icon: { id: "sencly:accumulator" }
+      tasks: [{
+        id: "5300000000000905"
+        type: "checkmark"
+      }]
+    }
+    {
+      id: "5200000000000201"
+      optional: true
+      x: -2.0d
+      y: 1.5d
       dependencies: ["5200000000000204"]
       icon: { id: "minecraft:coal" }
       tasks: [{
@@ -25,46 +90,10 @@
       ]
     }
     {
-      id: "5200000000000202"
-      optional: true
-      x: -2.0d
-      y: -2.0d
-      icon: { id: "minecraft:copper_ingot" }
-      dependencies: ["5200000000000201"]
-      tasks: [{
-        id: "5300000000000202"
-        type: "item"
-        item: { count: 1, id: "minecraft:copper_ingot" }
-        count: 32L
-        consume_items: false
-      }]
-      rewards: [
-        { id: "5400000000000202", type: "item", item: { count: 1, id: "minecraft:coal" }, count: 4 }
-      ]
-    }
-    {
-      id: "5200000000000203"
-      optional: true
-      x: 0.0d
-      y: -2.0d
-      icon: { id: "minecraft:iron_ingot" }
-      dependencies: ["5200000000000202"]
-      tasks: [{
-        id: "5300000000000203"
-        type: "item"
-        item: { count: 1, id: "minecraft:iron_ingot" }
-        count: 32L
-        consume_items: false
-      }]
-      rewards: [
-        { id: "5400000000000203", type: "item", item: { count: 1, id: "minecraft:iron_nugget" }, count: 12 }
-      ]
-    }
-    {
       id: "5200000000000205"
       optional: true
-      x: -4.0d
-      y: 0.0d
+      x: 0.0d
+      y: 1.5d
       icon: { id: "minecraft:charcoal" }
       dependencies: ["5200000000000201"]
       tasks: [{
@@ -79,99 +108,21 @@
       ]
     }
     {
-      id: "5200000000000501"
-      optional: true
-      x: -4.0d
-      y: 2.0d
-      dependencies: ["5200000000000103"]
-      icon: { id: "sencly:visor" }
-      tasks: [{ id: "5300000000000501", type: "checkmark" }]
-      rewards: [
-        { id: "5400000000000501", type: "item", item: { count: 1, id: "minecraft:baked_potato" }, count: 2 }
-      ]
-    }
-    {
-      id: "5200000000000502"
-      optional: true
-      x: -2.0d
-      y: 2.0d
-      dependencies: ["5200000000000501"]
-      icon: { id: "sencly:wrench" }
-      tasks: [{ id: "5300000000000502", type: "checkmark" }]
-      rewards: [
-        { id: "5400000000000502", type: "item", item: { count: 1, id: "minecraft:stick" }, count: 8 }
-      ]
-    }
-    {
-      id: "5200000000000503"
-      optional: true
-      x: 0.0d
-      y: 2.0d
-      dependencies: ["5200000000000502"]
-      icon: { id: "sencly:extractor" }
-      tasks: [{ id: "5300000000000503", type: "checkmark" }]
-      rewards: [
-        { id: "5400000000000503", type: "item", item: { count: 1, id: "minecraft:glass" }, count: 2 }
-      ]
-    }
-    {
-      id: "5200000000000506"
+      id: "6200000000000006"
       optional: true
       x: 2.0d
-      y: 2.0d
-      dependencies: ["5200000000000503"]
-      icon: { id: "sencly:charging_dock" }
-      tasks: [{ id: "5300000000000506", type: "item", item: { count: 1, id: "sencly:charging_dock" }, consume_items: false }]
+      y: 1.5d
+      dependencies: ["6200000000000003"]
+      icon: { id: "minecraft:redstone" }
+      tasks: [{
+        id: "6300000000000006"
+        type: "item"
+        item: { count: 1, id: "minecraft:redstone" }
+        count: 4L
+        consume_items: false
+      }]
       rewards: [
-        { id: "5400000000000506", type: "item", item: { count: 1, id: "minecraft:glass" }, count: 2 }
-      ]
-    }
-    {
-      id: "5200000000000507"
-      optional: true
-      x: 4.0d
-      y: 2.0d
-      dependencies: ["5200000000000506"]
-      icon: { id: "sencly:power_cell" }
-      tasks: [{ id: "5300000000000507", type: "item", item: { count: 1, id: "sencly:power_cell" }, consume_items: false }]
-      rewards: [
-        { id: "5400000000000507", type: "item", item: { count: 1, id: "minecraft:iron_nugget" }, count: 6 }
-      ]
-    }
-    {
-      id: "5200000000000508"
-      optional: true
-      x: 6.0d
-      y: 2.0d
-      dependencies: ["5200000000000507"]
-      icon: { id: "sencly:belt" }
-      tasks: [{ id: "5300000000000508", type: "checkmark" }]
-      rewards: [
-        { id: "5400000000000508", type: "item", item: { count: 1, id: "minecraft:oak_log" }, count: 4 }
-      ]
-    }
-    {
-      id: "5200000000000504"
-      optional: true
-      x: -2.0d
-      y: 4.0d
-      dependencies: ["5200000000000503"]
-      icon: { id: "sencly:visor_mk2" }
-      tasks: [{ id: "5300000000000504", type: "item", item: { count: 1, id: "sencly:visor_mk2" }, consume_items: false }]
-      rewards: [
-        { id: "5400000000000504", type: "item", item: { count: 1, id: "minecraft:golden_carrot" }, count: 3 }
-      ]
-    }
-    {
-      id: "5200000000000505"
-      optional: true
-      x: 2.0d
-      y: 4.0d
-      dependencies: ["5200000000000503"]
-      icon: { id: "sencly:extractor_mk2" }
-      tasks: [{ id: "5300000000000505", type: "item", item: { count: 1, id: "sencly:extractor_mk2" }, consume_items: false }]
-      rewards: [
-        { id: "5400000000000505", type: "item", item: { count: 1, id: "minecraft:glass" }, count: 3 }
+        { id: "6400000000000006", type: "item", item: { count: 1, id: "minecraft:glass" }, count: 3 }
       ]
     }
   ]

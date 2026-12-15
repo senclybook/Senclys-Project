@@ -38,7 +38,7 @@ import plan.sencly.outpost.Raid;
 
 @EventBusSubscriber(modid="sencly")
 public final class Smoke {
-    private static final int QUEST_CHAPTERS=8, QUEST_COUNT=78;
+    private static final int QUEST_CHAPTERS=8, QUEST_COUNT=96;
     static boolean launched;
     static volatile boolean done;
     static volatile int tick, arrivalTicks;
@@ -236,13 +236,13 @@ public final class Smoke {
                     check(liveMotion,"client received moving half-slot snapshots");
                     var file=ClientQuestFile.INSTANCE;
                     check(file!=null && file.getAllChapters().size()==QUEST_CHAPTERS && file.getAllTasks().size()==QUEST_COUNT,"client quest sync");
-                    for(String title:new String[]{"序章 · 落地第一课","第一章 · 第一条采矿线"})
+                    for(String title:new String[]{"第一章 · 蓝矩阵（木石开荒至点亮科技树）","第二章 · 红矩阵（电磁科研至能量矩阵）"})
                         check(file.getAllChapters().stream().anyMatch(c->title.equals(c.getTitle().getString())),"Chinese quest title: "+title);
                     var quests=file.getAllChapters().stream().flatMap(c->c.getQuests().stream()).toList();
                     check(quests.size()==QUEST_COUNT && quests.stream().allMatch(q->!q.getDescription().isEmpty()),"all quest descriptions");
-                    check(file.getAllChapters().stream().anyMatch(c->c.getTitle().getString().contains("动力车间")),"industrial chapter localized");
-                    check(file.getAllChapters().stream().filter(c->c.getTitle().getString().contains("纪元")).count()==4,"four localized eras");
-                    for(var e2:java.util.Map.of("i","sencly.production","j","ftbquests.quests","m","ftbchunks.map","n","ftbchunks.add_waypoint",
+                    check(file.getAllChapters().stream().anyMatch(c->c.getTitle().getString().contains("专题一 · 发电")),"power topic chapter localized");
+                    check(file.getAllChapters().stream().filter(c->c.getTitle().getString().contains("专题")).count()==4,"four localized topics");
+                    for(var e2:java.util.Map.of("i","sencly.production","t","sencly.tech_tree","j","ftbquests.quests","m","ftbchunks.map","n","ftbchunks.add_waypoint",
                             "y","findme.search","f7","moreoverlays.lightoverlay.desc","f9","moreoverlays.chunkbounds.desc").entrySet()) {
                         var matches=java.util.Arrays.stream(mc.options.keyMappings)
                             .filter(k->k.getKey().getName().equals("key.keyboard."+e2.getKey())).toList();
@@ -263,7 +263,7 @@ public final class Smoke {
                 if(questTicks==31 && mc.screen instanceof dev.ftb.mods.ftblibrary.ui.ScreenWrapper w &&
                      w.getGui() instanceof dev.ftb.mods.ftbquests.client.gui.quests.QuestScreen screen) {
                     screen.selectChapter(ClientQuestFile.INSTANCE.getAllChapters().stream()
-                        .filter(c->c.getTitle().getString().contains("动力车间")).findFirst().orElseThrow());
+                        .filter(c->c.getTitle().getString().contains("专题一 · 发电")).findFirst().orElseThrow());
                 }
                 if(questTicks==44) net.minecraft.client.Screenshot.grab(mc.gameDirectory,"technology.png",mc.getMainRenderTarget(),c->{});
                 if(questTicks==48) mc.setScreen(null);
@@ -700,7 +700,7 @@ public final class Smoke {
             // First entry is the quest; remaining entries are the complete set of direct prerequisites.
             for(long[] row:new long[][]{
                 {0x105,1},{0x101,0x105},{0x19,3},{0x201,0x204},{0x204,0x6200000000000005L - base},
-                {0x801,0x204},{0x803,0x802},{0x804,0x803},{0x808,0x807},
+                {0x801,0x204},{0x803,0x802},{0x804,0x803},{0x809,0x804},{0x810,0x809},{0x808,0x814},{0x815,0x814},{0x816,0x808,0x815},
                 {0x404,0x403},{0x601,0x403},{0x602,0x601},{0x603,0x602},{0x604,0x603},{0x606,0x604},{0x605,0x604},
                 {0x205,0x201},{0x305,0x302},{0x405,0x402},{0x508,0x507}}) {
                 var quest=file.getQuest(base+row[0]);
@@ -719,7 +719,7 @@ public final class Smoke {
             final long workshopBase=0x6200000000000000L;
             for(long[] row:new long[][]{
                 {workshopBase+1,base+4},
-                {workshopBase+7,base+0x804},
+                {workshopBase+7,base+0x810},
                 {workshopBase+0x13,workshopBase+9,workshopBase+0x12,workshopBase+0x11}}) {
                 var quest=file.getQuest(row[0]);
                 check(quest!=null && quest.streamDependencies().count()==row.length-1,"workshop prerequisites "+Long.toHexString(row[0]));

@@ -11,6 +11,8 @@ import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -143,7 +145,7 @@ public final class PersonalTech {
 
     public static int unlock(ServerPlayer player, String id) {
         if (player.isSpectator() || !player.isAlive()) return fail(player, "当前无法升级。");
-        if (!Research.nearLab(player)) return fail(player, "请站在科研模式的矩阵研究站 4 格内。");
+        if (!Research.canSubmit(player)) return fail(player, "请先获得【蓝·电磁矩阵】点亮科技树，或站在矩阵研究站 4 格内。");
         Node node = nodes().stream().filter(n -> n.id().equals(id)).findFirst().orElse(null);
         if (node == null) return fail(player, "未知个人科技，使用 /" + ROOT + " 查看。");
         CompoundTag data = Research.personal(player);
@@ -165,6 +167,7 @@ public final class PersonalTech {
         refreshTeam(player);
         player.getInventory().setChanged();
         player.containerMenu.broadcastChanges();
+        player.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.8f, 1.25f);
         player.sendSystemMessage(Component.literal("已解锁 " + node.track.effect(node.rank)));
         return 1;
     }

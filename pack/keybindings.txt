@@ -1,3 +1,5 @@
+key_key.chat:key.keyboard.enter
+key_key.sencly.tech_tree:key.keyboard.t
 key_key.ftbquests.quests:key.keyboard.j
 key_key.ftbchunks.map:key.keyboard.m
 key_key.ftbchunks.add_waypoint:key.keyboard.n

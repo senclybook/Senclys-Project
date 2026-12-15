@@ -15,12 +15,22 @@ final class TeamProgress extends SavedData {
     static final class Entry {
         final Set<String> known = new TreeSet<>();
         CompoundTag personal = new CompoundTag();
+        boolean treeUnlocked;
     }
     Entry entry(UUID key) { return teams.computeIfAbsent(key, ignored -> new Entry()); }
 
+    static boolean hasPersonal(CompoundTag personal) {
+        for (var track : PersonalTech.Track.values()) {
+            if (PersonalTech.rank(personal, track) > 0) return true;
+        }
+        return false;
+    }
+
     boolean adopt(UUID key, Set<String> old) {
         if (old.isEmpty() || legacyOwner != null) return false;
-        entry(key).known.addAll(old);
+        var e = entry(key);
+        e.known.addAll(old);
+        e.treeUnlocked = true;
         legacyOwner = key;
         setDirty();
         return true;
@@ -54,6 +64,7 @@ final class TeamProgress extends SavedData {
             for (String node : entry.known) ids.add(StringTag.valueOf(node));
             record.put("Known", ids);
             record.put("Personal", entry.personal.copy());
+            record.putBoolean("TreeUnlocked", entry.treeUnlocked);
             records.put(id.toString(), record);
         });
         tag.put("Teams", records);
@@ -85,6 +96,7 @@ final class TeamProgress extends SavedData {
                     if (entry.known.contains(node.id()) && !entry.known.containsAll(node.parents())) return result;
                 entry.personal = record.getCompound("Personal").copy();
                 for (var track : PersonalTech.Track.values()) if (PersonalTech.rank(entry.personal, track) < 0) return result;
+                entry.treeUnlocked = record.getBoolean("TreeUnlocked") || !entry.known.isEmpty() || hasPersonal(entry.personal);
             }
             var imports = tag.getCompound("Imported");
             for (String id : imports.getAllKeys()) {

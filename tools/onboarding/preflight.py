@@ -32,6 +32,7 @@ TEAM_LOCK = {
 BASE = {f"52{100*i+n:014d}" for i, count in enumerate((19, 5, 5, 5, 5, 8, 6))
         for n in range(1, count+1)} | {f"62{n:014d}" for n in range(1, 18)}
 NEW = BASE | {f"52{n:014d}" for n in range(801, 809)}
+CURRENT = NEW | {f"52{n:014d}" for n in range(809, 819)} | {f"52{n:014d}" for n in range(901, 909)}
 GUIDE = "plan/sencly/OpeningGuide.class"
 RESEARCH = "plan/sencly/research/Research.class"
 META = "META-INF/neoforge.mods.toml"
@@ -57,7 +58,7 @@ def check_script(root, count):
         problem = ("旧版 f80c7cf，缺少 Rhino 和批量配方修复" if digest == OLD_JS
                    else "自定义或未知版本，无法核验，请保留原文件并比对差异")
     reason = f"{SCRIPT}：{problem}"
-    if count == 78:
+    if count in (78, 96):
         raise ValueError(reason + "。重制版要求 722de3b 脚本")
     print(f"警告：{reason}。升级副本时请核对并同步 722de3b 脚本。", file=sys.stderr)
 
@@ -93,7 +94,7 @@ def classify(root):
         ids.extend(re.findall(r'^\s*id:\s*"([56]2[0-9A-F]{14})"', text, re.M))
     if len(ids) == 75:
         raise ValueError("75 任务，可能是首航分支：不可覆盖")
-    if len(ids) != len(set(ids)) or set(ids) not in (BASE, NEW):
+    if len(ids) != len(set(ids)) or set(ids) not in (BASE, NEW, CURRENT):
         raise ValueError(f"任务结构不明或重复（识别到 {len(ids)} 个编号）：不可覆盖")
     return len(ids)
 
@@ -121,7 +122,7 @@ def check(root, lock=None):
     if missing:
         raise ValueError("缺少模组：" + ", ".join(sorted(missing)))
     core, _, guide, research = found["sencly"]
-    if not research or guide != (count == 78):
+    if not research or guide != (count in (78, 96)):
         raise ValueError(f"{count} 任务与 {core.name} 不匹配：Research={research}, OpeningGuide={guide}")
     hashes = json.loads(lock.read_text(encoding="utf-8-sig")) if lock else None
     for key, expected in versions.items():
@@ -138,7 +139,7 @@ def check(root, lock=None):
             if digest.hexdigest() != hashes[key]["sha256"]:
                 raise ValueError(f"{jar.name}：{key} SHA-256 不符")
     check_script(root, count)
-    return "70 任务 · 旧科研版" if count == 70 else "78 任务 · 重制版"
+    return "70 任务 · 旧科研版" if count == 70 else "78 任务 · 重制版" if count == 78 else "96 任务 · 主线专题版"
 
 
 def main():

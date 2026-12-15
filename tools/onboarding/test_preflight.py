@@ -47,8 +47,10 @@ class Check(unittest.TestCase):
         self.jar("a", "sencly", classes=[pf.RESEARCH, pf.GUIDE])
         self.jar("sencly-core", "sencly_stellaris")
         self.assertIn("78", pf.check(self.root))
+        self.quests(pf.CURRENT)
+        self.assertIn("96", pf.check(self.root))
         with patch.object(pf, "tomllib", None):
-            self.assertIn("78", pf.check(self.root))
+            self.assertIn("96", pf.check(self.root))
 
     def test_industry_script(self):
         old = (self.fixed.replace("item: item", "item").replace("count: count", "count")

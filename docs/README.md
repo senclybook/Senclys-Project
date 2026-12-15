@@ -22,7 +22,7 @@
 | `modules/arrival/` | 子模块源码 | `sencly-arrival`（modId `sencly_arrival`）：长明号开场演出、残骸信标与客户端相机 Mixin |
 | `modules/outpost/` | 子模块源码 | `sencly-outpost`（modId `sencly_outpost`）：母港安全区、前哨补给航线与三波星潮防守 |
 | `modules/stellaris/` | 子模块源码 | `sencly-stellaris`（modId `sencly_stellaris`）：初始恒星系布局规划、星际航行科技门禁、邻星钛加工链与 GTNH 32× 物品 |
-| `pack/` | 整合包源配置 | FTB Quests（8 章 78 任务）、KubeJS 工业配方脚本、快捷键配置 |
+| `pack/` | 整合包源配置 | FTB Quests（2 分组 8 章 96 任务：主线 4 章 + 专题 4 章）、KubeJS 工业配方脚本、快捷键配置（`T` 科技树 / `Enter` 聊天） |
 | `config/`、`kubejs/` | 整合包运行镜像 | 与 `pack/` 保持字节一致（由 `QuestAudit` 与 `reward_overlay` 强制校验） |
 | `mods/`、`mods.lock.json` | 模组产物与依赖锁 | 4 个自制模块 JAR + 基础模组 + 5 个官方 CDN 锁定扩展的 SHA-256 清单 |
 | `tools/` | 工程与验证工具链 | 构建、打包、冒烟测试、依赖拉取、任务审计、奖励覆写、DSP/开局探针与美术生成（见 [tools/README.md](../tools/README.md)） |

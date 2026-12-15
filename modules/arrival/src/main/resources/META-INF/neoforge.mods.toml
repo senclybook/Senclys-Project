@@ -12,6 +12,9 @@ authors="Sencly"
 [[mixins]]
 config="sencly_arrival.client.mixins.json"
 
+[[mixins]]
+config="sencly_arrival.workshop_title.mixins.json"
+
 [[dependencies.sencly_arrival]]
 modId="minecraft"
 type="required"

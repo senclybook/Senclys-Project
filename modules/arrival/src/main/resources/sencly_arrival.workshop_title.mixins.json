@@ -1,0 +1,8 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "plan.sencly.arrival.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["WorkshopSplashMixin", "WorkshopButtonMixin", "WorkshopExtendedButtonMixin"],
+  "injectors": { "defaultRequire": 0 }
+}

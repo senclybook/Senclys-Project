@@ -22,6 +22,6 @@
 - `tools/art/gtnh/` — 核心模组 GTNH 32×32 物品贴图规范绘制源（`Render.java`、`GtnhSpace.java`、`Matrix.java`、`tools.cjs`）
 - `tools/art/StellarisArt.java` — 星系、无人深空式星际飞船与异星钛链 7 件 GTNH 32×32 物品贴图生成脚本
 - `tools/art/Art.java` — 核心矿脉方块、工业面板、十帧运输带动画与 PCL 图标生成（由 `build.py` 自动调用；已移除旧 16×16 物品死代码）
-- `tools/art/JetpackArt.java`、`LiquidArt.java`、`PowerArt.java`、`MultiblockArt.java`、`ChemArt.java`、`LogisticsArt.java`、`WarehouseArt.java` — 喷气背包、流体、阶梯电力、多方块外壳/投影仪、钛前化工、钛后多方块物流塔、仓库贴图生成脚本
+- `tools/art/JetpackArt.java`、`LiquidArt.java`、`PowerArt.java`、`MultiblockArt.java`、`ChemArt.java`、`LogisticsArt.java`、`DysonArt.java`、`WarehouseArt.java` — 喷气背包、流体、阶梯电力、多方块外壳/投影仪、钛前化工、钛后多方块物流塔、中期紫/绿矩阵与戴森云、仓库贴图生成脚本
 - `tools/art/models.py` — 工业设备方块模型 JSON 生成
 - `tools/art/synthesize_fx.py` — 原创交互/设备音效合成

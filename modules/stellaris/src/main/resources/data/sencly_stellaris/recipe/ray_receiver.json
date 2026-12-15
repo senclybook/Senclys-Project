@@ -1,0 +1,21 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "dyson_swarm",
+  "category": "misc",
+  "pattern": [
+    "TLT",
+    "PEP",
+    "TDT"
+  ],
+  "key": {
+    "T": { "item": "sencly_stellaris:titanium_alloy" },
+    "L": { "item": "sencly:graviton_lens" },
+    "P": { "item": "sencly:processor" },
+    "E": { "item": "sencly:energy_exchanger" },
+    "D": { "item": "sencly:dyson_casing" }
+  },
+  "result": {
+    "id": "sencly:ray_receiver",
+    "count": 1
+  }
+}

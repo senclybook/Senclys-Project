@@ -1103,14 +1103,17 @@ public final class Smoke {
 
     private static void verifyNewFrameworks(ServerLevel l, ServerPlayer p) {
         var recipes = l.getServer().getRecipeManager();
-        // 1. Verify all fixed research_shaped, chemistry, power, logistics & starship recipes actually loaded!
+        // 1. Verify all fixed research_shaped, chemistry, power, logistics, starship & mid-game Dyson Swarm recipes actually loaded!
         for (String id : java.util.List.of(
                 "sencly:solar_panel", "sencly:thermal_generator", "sencly:energy_exchanger", "sencly:energy_cell",
                 "sencly:chem_casing", "sencly:chemical_reactor", "sencly:processor_from_wafer",
                 "sencly_stellaris:starship", "sencly_stellaris:logistics_casing", "sencly_stellaris:planetary_tower",
                 "sencly_stellaris:logistics_drone", "sencly_stellaris:interstellar_tower", "sencly_stellaris:logistics_vessel",
                 "sencly_stellaris:stellaris_rocket_engine", "sencly_stellaris:stellaris_rocket_station",
-                "sencly_stellaris:stellaris_rocket_launch_pad", "sencly_stellaris:stellaris_fuel_bucket_from_chem")) {
+                "sencly_stellaris:stellaris_rocket_launch_pad", "sencly_stellaris:stellaris_fuel_bucket_from_chem",
+                "sencly_stellaris:graviton_lens", "sencly_stellaris:solar_sail",
+                "sencly_stellaris:space_warper_from_gravity", "sencly_stellaris:dyson_casing",
+                "sencly_stellaris:rail_ejector", "sencly_stellaris:ray_receiver")) {
             check(recipes.byKey(ResourceLocation.parse(id)).isPresent(), "live recipe loaded: " + id);
         }
         // 2. Verify KubeJS Stellaris compat script removed conflicting generators & early rocket core!
@@ -1194,7 +1197,61 @@ public final class Smoke {
                 && chem.getItem(ChemicalTower.OUT_BYPRODUCT).is(ChemicalTower.SULFUR_DUST.get()),
             "Chemical Tower GTNH acid-leach produced 3x titanium_dust + 1x sulfur_dust");
 
-        // 7. Live NMS Starship flight: Overworld -> climb past Y=380 -> 3D star_space -> dive into Moon atmosphere -> stellaris:moon!
+        // 6b. Live Mid-Game Purple & Green Matrix synthesis in 3x3x3 Matrix Research Tower!
+        BlockPos matPos = line.north(24).west(18);
+        placeBlueprint(l, matPos, plan.sencly.multiblock.MultiblockBlueprint.MATRIX_TOWER, null, null);
+        var lab = (MatrixManufacturer) l.getBlockEntity(matPos);
+        check(lab != null && lab.checkAndUpdate(l).formed(), "3x3x3 Matrix Tower formed for Purple/Green synthesis");
+        lab.manufacturing = true;
+        lab.receiveEnergy(30_000, false);
+        lab.setItem(0, new ItemStack(plan.sencly.stellaris.StellarisItems.TITANIUM_ALLOY.get(), 1));
+        lab.setItem(1, new ItemStack(Sencly.PROCESSOR.get(), 1));
+        lab.setItem(2, new ItemStack(ChemicalTower.SILICON_WAFER.get(), 2));
+        lab.setItem(3, new ItemStack(ChemicalTower.PLASTIC_SHEET.get(), 2));
+        for (int t = 0; t < 185; t++) lab.tick();
+        var purpleItem = MatrixManufacturer.item("sencly:matrix_purple");
+        var greenItem = MatrixManufacturer.item("sencly:matrix_green");
+        check(lab.getItem(8).is(purpleItem) && lab.getItem(8).getCount() == 4,
+            "Matrix Tower produced 4x Purple Information Matrix live");
+        lab.setItem(8, ItemStack.EMPTY);
+        lab.setItem(0, new ItemStack(purpleItem, 1));
+        lab.setItem(1, new ItemStack(DysonSwarm.GRAVITON_LENS.get(), 1));
+        lab.setItem(2, new ItemStack(Sencly.CONTAINER.get(), 1));
+        lab.setItem(3, new ItemStack(plan.sencly.stellaris.StellarisItems.TITANIUM_ALLOY.get(), 1));
+        for (int t = 0; t < 225; t++) lab.tick();
+        check(lab.getItem(8).is(greenItem) && lab.getItem(8).getCount() == 4,
+            "Matrix Tower produced 4x Green Gravity Matrix live");
+
+        // 6c. Live Mid-Game 3x3x5 Dyson Swarm: EM-Rail Ejector launches Solar Sail -> Ray Receiver harvests + Graviton Lens 1.5x boost!
+        BlockPos ejPos = new BlockPos(line.getX() + 24, 150, line.getZ() - 24);
+        BlockPos rxPos = new BlockPos(line.getX() + 30, 150, line.getZ() - 24);
+        placeBlueprint(l, ejPos, plan.sencly.multiblock.MultiblockBlueprint.RAIL_EJECTOR, null, null);
+        placeBlueprint(l, rxPos, plan.sencly.multiblock.MultiblockBlueprint.RAY_RECEIVER, null, null);
+        var ej = (DysonSwarm.EjectorBE) l.getBlockEntity(ejPos);
+        var rx = (DysonSwarm.ReceiverBE) l.getBlockEntity(rxPos);
+        check(ej != null && rx != null && ej.checkAndUpdate(l).formed() && rx.checkAndUpdate(l).formed()
+                && ej.skyClear && rx.skyClear,
+            "3x3x5 Dyson EM-Rail Ejector & Ray Receiver formed live with open sky");
+        int sailsBefore = DysonSwarm.getActiveSails(l.getServer());
+        ej.receiveEnergy(20_000, false);
+        ej.setItem(0, new ItemStack(DysonSwarm.SOLAR_SAIL.get(), 2));
+        for (int t = 0; t < 45; t++) ej.tickServer(l);
+        int sailsAfter = DysonSwarm.getActiveSails(l.getServer());
+        check(sailsAfter == sailsBefore + 1 && ej.countSails() == 1,
+            "3x3x5 EM-Rail Ejector launched 1 Solar Sail into star orbit (active=" + sailsAfter + ")");
+        // Place Accumulator at front face (north of NORTH-facing controller, outside the 3x3x5 footprint)
+        l.setBlockAndUpdate(rxPos.north(), PowerGrid.ACCUMULATOR.get().defaultBlockState());
+        var acc = (PowerGrid.Bank) l.getBlockEntity(rxPos.north());
+        rx.tickServer(l);
+        int stdOut = rx.lastOutput;
+        check(stdOut == DysonMath.rayReceiverOutput(sailsAfter, true, false) && acc != null && acc.getEnergyStored() > 0,
+            "3x3x5 Ray Receiver generated " + stdOut + " FE/t and fed adjacent Accumulator");
+        rx.setItem(0, new ItemStack(DysonSwarm.GRAVITON_LENS.get(), 1));
+        rx.tickServer(l);
+        check(rx.lastOutput == DysonMath.rayReceiverOutput(sailsAfter, true, true) && rx.lensTicks > 0,
+            "3x3x5 Ray Receiver Graviton Lens boosted output 1.5x to " + rx.lastOutput + " FE/t");
+
+        // 7. Live NMS Starship flight: Overworld -> climb past Y=380 -> 3D star_space -> Onboard Mining Laser + Space Warper Jump -> Moon re-entry!
         var ship = new plan.sencly.stellaris.StarshipEntity(l, line.getX() + 0.5, 386.0, line.getZ() + 0.5, 45f, 7777);
         check(l.addFreshEntity(ship) && ship.getFuel() == 7777, "NMS Starship spawned live in Overworld");
         ItemStack packed = plan.sencly.stellaris.StarshipItem.createWithFuel(ship.getFuel());
@@ -1209,9 +1266,32 @@ public final class Smoke {
             "live seamless climb past Y=380 transferred pilot + starship into 3D star_space");
 
         var spaceShip = (plan.sencly.stellaris.StarshipEntity) inSpacePilot.getVehicle();
-        // Wait out transitionCooldown and fly directly into Moon's atmospheric shell!
+        // 7b. Live Onboard Mining Laser in 3D star_space: place moon_desh_ore asteroid ahead & laser-mine raw_titanium straight to inventory!
+        BlockPos oreAhead = BlockPos.containing(spaceShip.getX(), spaceShip.getY() + 1.15, spaceShip.getZ() + 10.0);
+        var deshOre = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("stellaris:moon_desh_ore"));
+        starSpace.setBlockAndUpdate(oreAhead, deshOre.defaultBlockState());
+        inSpacePilot.setYRot(0.0f);
+        inSpacePilot.setXRot(0.0f);
+        int tiBefore = inSpacePilot.getInventory().countItem(plan.sencly.stellaris.StellarisItems.RAW_TITANIUM.get());
+        boolean mined = spaceShip.fireMiningLaser(inSpacePilot);
+        int tiAfter = inSpacePilot.getInventory().countItem(plan.sencly.stellaris.StellarisItems.RAW_TITANIUM.get());
+        check(mined && starSpace.getBlockState(oreAhead).isAir() && tiAfter > tiBefore,
+            "Starship Onboard Mining Laser mined asteroid ore in star_space & beamed raw_titanium to cockpit");
+
+        // 7c. Live Space Warper Hyperdrive Warp Jump toward Moon, then atmospheric re-entry!
         var bodies = plan.sencly.stellaris.StarshipNet.serverBodies(l.getServer());
         var moonBody = plan.sencly.stellaris.StarspaceMath.findByDimension(bodies, "stellaris:moon").orElseThrow();
+        Vec3 toMoon = new Vec3(moonBody.x() - spaceShip.getX(), moonBody.y() - spaceShip.getY(), moonBody.z() - spaceShip.getZ()).normalize();
+        float yawToMoon = (float) Math.toDegrees(Math.atan2(-toMoon.x, toMoon.z));
+        float pitchToMoon = (float) Math.toDegrees(-Math.asin(net.minecraft.util.Mth.clamp(toMoon.y, -1.0, 1.0)));
+        inSpacePilot.setYRot(yawToMoon);
+        inSpacePilot.setXRot(pitchToMoon);
+        boolean warped = spaceShip.hyperdriveWarp(inSpacePilot);
+        double distAfterWarp = moonBody.distanceTo(spaceShip.getX(), spaceShip.getY(), spaceShip.getZ());
+        check(warped && distAfterWarp <= moonBody.atmoRadius() + 50.0,
+            "Starship Space Warper Hyperdrive jumped straight to Moon outer approach (" + Math.round(distAfterWarp) + "m)");
+
+        // Wait out transitionCooldown and fly directly into Moon's atmospheric shell!
         spaceShip.setPos(moonBody.x(), moonBody.y(), moonBody.z());
         for (int t = 0; t < 72 && inSpacePilot.serverLevel().dimension().equals(spaceKey); t++) {
             spaceShip.setPos(moonBody.x(), moonBody.y(), moonBody.z());

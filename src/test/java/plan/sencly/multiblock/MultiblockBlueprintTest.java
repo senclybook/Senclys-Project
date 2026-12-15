@@ -133,8 +133,30 @@ public final class MultiblockBlueprintTest {
             check(ir.formed() && ir.facing() == f && ir.energyHatches().equals(List.of(ieH))
                 && ir.itemHatches().equals(List.of(iiH)),
                 "ILS 5x5x7 must form with hatches facing=" + f + " bad=" + ir.mismatches());
+
+            // 9. Mid-Game 3x3x5 Dyson Swarm Multiblocks (EM-Rail Ejector & Ray Receiver)
+            for (MultiblockBlueprint dysonBp : List.of(MultiblockBlueprint.RAIL_EJECTOR, MultiblockBlueprint.RAY_RECEIVER)) {
+                Map<Pos, String> dw = new HashMap<>();
+                int dMinX = 99, dMaxX = -99, dMinY = 99, dMaxY = -99, dMinZ = 99, dMaxZ = -99;
+                for (Slot s : dysonBp.slotsForTiers(1)) {
+                    dMinX = Math.min(dMinX, s.lx()); dMaxX = Math.max(dMaxX, s.lx());
+                    dMinY = Math.min(dMinY, s.ly()); dMaxY = Math.max(dMaxY, s.ly());
+                    dMinZ = Math.min(dMinZ, s.lz()); dMaxZ = Math.max(dMaxZ, s.lz());
+                    dw.put(f.toWorld(origin, s.lx(), s.ly(), s.lz()), s.preferredBlockId());
+                }
+                check(dMaxX - dMinX + 1 == 3 && dMaxZ - dMinZ + 1 == 3 && dMaxY - dMinY + 1 == 5,
+                    dysonBp.id() + " must be strictly 3x3x5");
+                Pos deH = f.toWorld(origin, -1, -1, 1);
+                Pos diH = f.toWorld(origin, 1, -1, 1);
+                dw.put(deH, "sencly:energy_hatch");
+                dw.put(diH, "sencly:item_hatch");
+                CheckResult dr = dysonBp.validate(origin, Facing.NORTH, p -> dw.getOrDefault(p, "minecraft:air"));
+                check(dr.formed() && dr.facing() == f && dr.energyHatches().equals(List.of(deH))
+                    && dr.itemHatches().equals(List.of(diH)),
+                    dysonBp.id() + " 3x3x5 must form with hatches facing=" + f + " bad=" + dr.mismatches());
+            }
         }
 
-        System.out.println("PASS: MultiblockBlueprint (Matrix + Chemical + 3x3x5 PLS + 5x5x7 ILS) 4-way rotation, bounds & hatches");
+        System.out.println("PASS: MultiblockBlueprint (Matrix + Chemical + 3x3x5 PLS + 5x5x7 ILS + 3x3x5 Dyson Ejector/Receiver)");
     }
 }

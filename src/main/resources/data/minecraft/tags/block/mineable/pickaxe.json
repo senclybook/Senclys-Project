@@ -37,6 +37,9 @@
     "sencly:chemical_reactor",
     "sencly:logistics_casing",
     "sencly:planetary_tower",
-    "sencly:interstellar_tower"
+    "sencly:interstellar_tower",
+    "sencly:dyson_casing",
+    "sencly:rail_ejector",
+    "sencly:ray_receiver"
   ]
 }

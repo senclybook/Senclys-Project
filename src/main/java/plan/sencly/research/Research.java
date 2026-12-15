@@ -32,8 +32,12 @@ import static plan.sencly.research.ResearchTree.*;
 
 public final class Research extends SavedData {
     private static final String KEY = "sencly_research";
-    private static final List<ResourceLocation> MATRICES = List.of(ResourceLocation.parse("sencly:matrix_blue"),
-        ResourceLocation.parse("sencly:matrix_red"), ResourceLocation.parse("sencly:matrix_yellow"));
+    private static final List<ResourceLocation> MATRICES = List.of(
+        ResourceLocation.parse("sencly:matrix_blue"),
+        ResourceLocation.parse("sencly:matrix_red"),
+        ResourceLocation.parse("sencly:matrix_yellow"),
+        ResourceLocation.parse("sencly:matrix_purple"),
+        ResourceLocation.parse("sencly:matrix_green"));
     private final Set<String> known = new TreeSet<>();
     private boolean valid = true;
     private Research() {}
@@ -227,10 +231,11 @@ public final class Research extends SavedData {
     }
 
     private static final class Wallet {
-        final List<List<ItemStack>> stacks = List.of(new ArrayList<>(),new ArrayList<>(),new ArrayList<>());
+        final List<List<ItemStack>> stacks = List.of(
+            new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
         final Cost available;
         Wallet(ServerPlayer p) {
-            int[] counts = new int[3];
+            int[] counts = new int[5];
             var inv = p.getInventory();
             for (var section : List.of(inv.items, inv.offhand)) for (var stack : section) {
                 if (stack.isEmpty()) continue;
@@ -240,12 +245,12 @@ public final class Research extends SavedData {
                     counts[index] += stack.getCount();
                 }
             }
-            available = new Cost(counts[0], counts[1], counts[2]);
+            available = new Cost(counts[0], counts[1], counts[2], counts[3], counts[4]);
         }
         // No events or async tasks between counting and shrinking these same live slots.
         void pay(Cost c) {
-            int[] left = { c.blue(), c.red(), c.yellow() };
-            for (int i=0; i<3; i++) for (var stack : stacks.get(i)) {
+            int[] left = { c.blue(), c.red(), c.yellow(), c.purple(), c.green() };
+            for (int i=0; i<5; i++) for (var stack : stacks.get(i)) {
                 if (left[i] == 0) break;
                 int n = Math.min(stack.getCount(), left[i]);
                 stack.shrink(n);

@@ -78,7 +78,7 @@ class PackIntegrityTests(unittest.TestCase):
     def test_all_recipes_reference_valid_ids_and_research_nodes(self):
         valid_ids = registered_ids()
         nodes = research_nodes()
-        self.assertGreaterEqual(len(nodes), 9)
+        self.assertGreaterEqual(len(nodes), 12)
         recipe_dirs = [
             ROOT / "src/main/resources/data/sencly/recipe",
             ROOT / "modules/stellaris/src/main/resources/data/sencly_stellaris/recipe",
@@ -97,7 +97,7 @@ class PackIntegrityTests(unittest.TestCase):
                 for ref in refs:
                     if ref.startswith(("sencly:", "sencly_stellaris:")):
                         self.assertIn(ref, valid_ids, f"{path.relative_to(ROOT)} references unregistered id '{ref}'")
-        self.assertGreaterEqual(count, 35)
+        self.assertGreaterEqual(count, 41)
 
     def test_all_loot_tables_and_block_tags_reference_valid_ids(self):
         valid_ids = registered_ids()

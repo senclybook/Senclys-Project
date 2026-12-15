@@ -1,0 +1,20 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "information_matrix",
+  "category": "misc",
+  "pattern": [
+    "GSG",
+    "TCT",
+    "GSG"
+  ],
+  "key": {
+    "G": { "item": "sencly:graphite" },
+    "S": { "item": "sencly:silicon_wafer" },
+    "T": { "item": "sencly_stellaris:titanium_alloy" },
+    "C": { "item": "sencly:micro_crystal" }
+  },
+  "result": {
+    "id": "sencly:solar_sail",
+    "count": 8
+  }
+}

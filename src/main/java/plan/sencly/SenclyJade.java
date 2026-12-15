@@ -13,6 +13,8 @@ public final class SenclyJade implements IWailaPlugin {
         registry.registerBlockDataProvider(LabReadout.INSTANCE, MatrixManufacturer.class);
         registry.registerBlockDataProvider(ChemReadout.INSTANCE, ChemicalTower.ReactorBE.class);
         registry.registerBlockDataProvider(LogisticsReadout.INSTANCE, LogisticsTower.TowerBE.class);
+        registry.registerBlockDataProvider(DysonReadout.INSTANCE, DysonSwarm.EjectorBE.class);
+        registry.registerBlockDataProvider(DysonReadout.INSTANCE, DysonSwarm.ReceiverBE.class);
         registry.registerBlockDataProvider(PowerReadout.INSTANCE, TieredPower.GeneratorBE.class);
         registry.registerBlockDataProvider(PowerReadout.INSTANCE, TieredPower.ExchangerBE.class);
     }
@@ -182,10 +184,59 @@ public final class SenclyJade implements IWailaPlugin {
         }
     }
 
+    private enum DysonReadout implements IBlockComponentProvider, IServerDataProvider<BlockAccessor> {
+        INSTANCE;
+        @Override public ResourceLocation getUid() {
+            return ResourceLocation.fromNamespaceAndPath("sencly", "dyson_swarm");
+        }
+        @Override public void appendServerData(net.minecraft.nbt.CompoundTag data, BlockAccessor target) {
+            var info = new net.minecraft.nbt.CompoundTag();
+            if (target.getBlockEntity() instanceof DysonSwarm.EjectorBE ej) ej.writeJade(info);
+            else if (target.getBlockEntity() instanceof DysonSwarm.ReceiverBE rx) rx.writeJade(info);
+            if (!info.isEmpty()) data.put("SenclyDyson", info);
+        }
+        @Override public void appendTooltip(ITooltip tip, BlockAccessor target, IPluginConfig config) {
+            var info = target.getServerData().getCompound("SenclyDyson");
+            String kind = info.getString("Kind");
+            if (kind.isBlank()) return;
+            boolean formed = info.getBoolean("Formed");
+            String title = kind.equals("ejector") ? "电磁轨道弹射器（3×3×5）" : "射线接收站（3×3×5）";
+            if (!formed) {
+                tip.add(Component.literal(title + " 未成型 · 缺 " + info.getInt("Missing") + " 处（右键投影蓝图）")
+                    .withStyle(ChatFormatting.GOLD));
+                return;
+            }
+            boolean sky = info.getBoolean("Sky");
+            int swarm = info.getInt("Swarm");
+            if (!sky) {
+                tip.add(Component.literal("⚠ 顶部发射/接收口被遮挡，需保持露天！").withStyle(ChatFormatting.RED));
+            }
+            if (kind.equals("ejector")) {
+                tip.add(Component.literal("戴森云在轨太阳帆：" + swarm + " / " + DysonMath.MAX_SWARM_SAILS
+                    + "（" + DysonMath.swarmProgressPercent(swarm) + "%）").withStyle(ChatFormatting.GOLD));
+                tip.add(Component.literal("装弹 " + info.getInt("Sails") + " 帆 · 充能 "
+                    + info.getInt("FE") + "/" + info.getInt("Cap") + " FE · 发射 " + info.getInt("Progress") + "%")
+                    .withStyle(ChatFormatting.AQUA));
+            } else {
+                int out = info.getInt("Out");
+                int lensTicks = info.getInt("LensTicks");
+                tip.add(Component.literal("恒星射线出力：" + out + " FE/t" + (lensTicks > 0 ? "（引力透镜 1.5x）" : ""))
+                    .withStyle(out > 0 ? ChatFormatting.GOLD : ChatFormatting.GRAY));
+                tip.add(Component.literal("在轨太阳帆 " + swarm + "/" + DysonMath.MAX_SWARM_SAILS
+                    + " · 存电 " + info.getInt("FE") + "/" + info.getInt("Cap") + " FE")
+                    .withStyle(ChatFormatting.AQUA));
+                tip.add(Component.literal("引力透镜余量 " + info.getInt("LensReserve")
+                    + "（手持透镜右键装入，潜行空手取出）"));
+            }
+        }
+    }
+
     @Override public void registerClient(IWailaClientRegistration registry) {
         registry.registerBlockComponent(LabReadout.INSTANCE, MatrixContent.Lab.class);
         registry.registerBlockComponent(ChemReadout.INSTANCE, ChemicalTower.ReactorBlock.class);
         registry.registerBlockComponent(LogisticsReadout.INSTANCE, LogisticsTower.TowerBlock.class);
+        registry.registerBlockComponent(DysonReadout.INSTANCE, DysonSwarm.EjectorBlock.class);
+        registry.registerBlockComponent(DysonReadout.INSTANCE, DysonSwarm.ReceiverBlock.class);
         registry.registerBlockComponent(PowerReadout.INSTANCE, TieredPower.WindBlock.class);
         registry.registerBlockComponent(PowerReadout.INSTANCE, TieredPower.SolarBlock.class);
         registry.registerBlockComponent(PowerReadout.INSTANCE, TieredPower.ThermalBlock.class);

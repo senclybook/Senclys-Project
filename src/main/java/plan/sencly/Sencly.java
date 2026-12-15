@@ -41,7 +41,7 @@ public final class Sencly {
     static final DeferredItem<Item> PROCESSOR=part("processor");
     static final DeferredItem<Item> TURBINE=part("turbine");
     static final DeferredItem<Item> CONTAINER=part("particle_container");
-    static final DeferredItem<Item> WARPER=part("space_warper");
+    public static final DeferredItem<Item> WARPER=part("space_warper");
     static final DeferredItem<Item> VACUUM=part("vacuum_tube");
     static final DeferredItem<Item> BOARD=part("circuit_board");
     static final DeferredItem<Item> COATED=part("coated_board");
@@ -60,6 +60,7 @@ public final class Sencly {
         MatrixContent.register(bus);
         ChemicalTower.register(bus);
         LogisticsTower.register(bus);
+        DysonSwarm.register(bus);
         Warehouse.register(bus);
         LiquidTank.register(bus);
         LiquidPipes.register(bus);

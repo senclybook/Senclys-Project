@@ -40,18 +40,18 @@ public final class TeamTechNet {
     }
 
     record Node(String id,String title,List<String> parents,String detail,String icon,boolean personal,int row,int col,
-                int blue,int red,int yellow,boolean done,boolean ready) {
-        boolean affordable(Snapshot s){return s.blue>=blue && s.red>=red && s.yellow>=yellow;}
+                int blue,int red,int yellow,int purple,int green,boolean done,boolean ready) {
+        boolean affordable(Snapshot s){return s.blue>=blue && s.red>=red && s.yellow>=yellow && s.purple>=purple && s.green>=green;}
     }
 
-    record Snapshot(UUID session,boolean open,String team,String name,int blue,int red,int yellow,
+    record Snapshot(UUID session,boolean open,String team,String name,int blue,int red,int yellow,int purple,int green,
                     boolean canSubmit,boolean unlocked,List<Node> nodes,String message) implements CustomPacketPayload {
         static final Type<Snapshot> TYPE=new Type<>(ResourceLocation.parse("sencly:team_tech_view"));
         static final StreamCodec<RegistryFriendlyByteBuf,Snapshot> CODEC=StreamCodec.ofMember(Snapshot::write,Snapshot::read);
         @Override public Type<Snapshot> type(){return TYPE;}
         private void write(RegistryFriendlyByteBuf b){
             b.writeUUID(session); b.writeBoolean(open); b.writeUtf(team,36); b.writeUtf(name);
-            b.writeVarInt(blue); b.writeVarInt(red); b.writeVarInt(yellow);
+            b.writeVarInt(blue); b.writeVarInt(red); b.writeVarInt(yellow); b.writeVarInt(purple); b.writeVarInt(green);
             b.writeBoolean(canSubmit); b.writeBoolean(unlocked);
             b.writeByte(nodes.size());
             for(var n:nodes){
@@ -60,7 +60,7 @@ public final class TeamTechNet {
                 for(String parent:n.parents) b.writeUtf(parent);
                 b.writeUtf(n.detail); b.writeUtf(n.icon); b.writeBoolean(n.personal);
                 b.writeByte(n.row); b.writeByte(n.col);
-                b.writeVarInt(n.blue); b.writeVarInt(n.red); b.writeVarInt(n.yellow);
+                b.writeVarInt(n.blue); b.writeVarInt(n.red); b.writeVarInt(n.yellow); b.writeVarInt(n.purple); b.writeVarInt(n.green);
                 b.writeBoolean(n.done); b.writeBoolean(n.ready);
             }
             b.writeUtf(message);
@@ -68,7 +68,7 @@ public final class TeamTechNet {
         private static Snapshot read(RegistryFriendlyByteBuf b){
             UUID session=b.readUUID(); boolean open=b.readBoolean();
             String team=b.readUtf(36),name=b.readUtf();
-            int blue=b.readVarInt(),red=b.readVarInt(),yellow=b.readVarInt();
+            int blue=b.readVarInt(),red=b.readVarInt(),yellow=b.readVarInt(),purple=b.readVarInt(),green=b.readVarInt();
             boolean canSubmit=b.readBoolean(), unlocked=b.readBoolean();
             List<Node> nodes=new ArrayList<>();
             for(int i=b.readUnsignedByte();i>0;i--) {
@@ -78,14 +78,14 @@ public final class TeamTechNet {
                 for(int j=0;j<pCount;j++) parents.add(b.readUtf());
                 nodes.add(new Node(id,title,List.copyOf(parents),b.readUtf(),b.readUtf(),b.readBoolean(),
                     b.readUnsignedByte(),b.readUnsignedByte(),b.readVarInt(),b.readVarInt(),b.readVarInt(),
-                    b.readBoolean(),b.readBoolean()));
+                    b.readVarInt(),b.readVarInt(),b.readBoolean(),b.readBoolean()));
             }
-            return new Snapshot(session,open,team,name,blue,red,yellow,canSubmit,unlocked,List.copyOf(nodes),b.readUtf());
+            return new Snapshot(session,open,team,name,blue,red,yellow,purple,green,canSubmit,unlocked,List.copyOf(nodes),b.readUtf());
         }
     }
 
     @SubscribeEvent public static void register(RegisterPayloadHandlersEvent event){
-        var registrar=event.registrar("4");
+        var registrar=event.registrar("5");
         registrar.playToClient(Snapshot.TYPE,Snapshot.CODEC,(view,ctx)->latest=view);
         registrar.playToServer(OpenRequest.TYPE,OpenRequest.CODEC,(r,ctx)->{
             if(!(ctx.player() instanceof ServerPlayer p) || !p.isAlive() || p.isSpectator()) return;
@@ -134,8 +134,11 @@ public final class TeamTechNet {
             case "orbital_survey" -> new int[]{1, 0};
             case "interstellar_flight" -> new int[]{1, 1};
             case "titanium_metallurgy" -> new int[]{1, 2};
-            case "planetary_logistics" -> new int[]{2, 0};
-            case "interstellar_logistics" -> new int[]{2, 1};
+            case "planetary_logistics" -> new int[]{1, 3};
+            case "interstellar_logistics" -> new int[]{2, 0};
+            case "information_matrix" -> new int[]{2, 1};
+            case "gravity_matrix" -> new int[]{2, 2};
+            case "dyson_swarm" -> new int[]{2, 3};
             default -> new int[]{index / 4, index % 4};
         };
     }
@@ -151,6 +154,9 @@ public final class TeamTechNet {
             case "titanium_metallurgy" -> "sencly_stellaris:titanium_alloy";
             case "planetary_logistics" -> "sencly:planetary_tower";
             case "interstellar_logistics" -> "sencly:interstellar_tower";
+            case "information_matrix" -> "sencly:matrix_purple";
+            case "gravity_matrix" -> "sencly:matrix_green";
+            case "dyson_swarm" -> "sencly:rail_ejector";
             default -> "sencly:matrix_blue";
         };
     }
@@ -187,11 +193,15 @@ public final class TeamTechNet {
                 case "titanium_metallurgy"->"解锁隔壁星粗钛提炼与钛合金板加工，迈入跨星系重工业。";
                 case "planetary_logistics"->"钛后物流起点：解锁 3×3×5 多方块行星物流塔（PLS）与无人机，支持同星球多频道自动调货。";
                 case "interstellar_logistics"->"跨星大动脉：解锁 5×5×7 多方块星际物流塔（ILS）与运输船，跨维度自动互运钛矿与满电工业蓄电池！";
+                case "information_matrix"->"解锁信息矩阵（紫）产线、引力透镜与太阳帆工艺，为戴森云与星际曲速工程奠基。";
+                case "gravity_matrix"->"解锁引力矩阵（绿）与空间翘曲器量产：星舰解锁 [B] 曲速瞬间跃迁，脉冲引擎巡航提速至 170 m/s！";
+                case "dyson_swarm"->"中期戴森云起步：解锁 3×3×5 多方块电磁轨道弹射器与射线接收站，向恒星发射太阳帆并接收最高 6,400 FE/t 恒星能，为后续戴森球与反物质产线蓄力！";
                 default->n.label();
             };
             int[] pos=layout(n.id(), idx++);
             nodes.add(new Node(n.id(),title,n.parents(),detail,iconForTech(n.id()),false,pos[0],pos[1],
-                n.cost().blue(),n.cost().red(),n.cost().yellow(),team!=null && Research.isUnlocked(p,n.id()),
+                n.cost().blue(),n.cost().red(),n.cost().yellow(),n.cost().purple(),n.cost().green(),
+                team!=null && Research.isUnlocked(p,n.id()),
                 team!=null && n.parents().stream().allMatch(id->Research.isUnlocked(p,id))));
         }
         // One team lookup and legacy migration check per snapshot, not per upgrade.
@@ -204,10 +214,10 @@ public final class TeamTechNet {
             nodes.add(new Node(n.id(),t.title+" "+n.rank(),parents,
                 t.effect(n.rank()),iconForPersonal(t),true,t.ordinal(),n.rank()-1,
                 n.tier().matrix().equals("matrix_blue")?cost:0,n.tier().matrix().equals("matrix_red")?cost:0,
-                n.tier().matrix().equals("matrix_yellow")?cost:0,current>=n.rank(),current+1==n.rank()));
+                n.tier().matrix().equals("matrix_yellow")?cost:0,0,0,current>=n.rank(),current+1==n.rank()));
         }
         PacketDistributor.sendToPlayer(p,new Snapshot(token,open,team==null?"":team.toString(),
-            team==null?"队伍不可用":Research.teamName(p),wallet.blue(),wallet.red(),wallet.yellow(),
+            team==null?"队伍不可用":Research.teamName(p),wallet.blue(),wallet.red(),wallet.yellow(),wallet.purple(),wallet.green(),
             canSubmit,unlocked,List.copyOf(nodes),msg));
     }
 }

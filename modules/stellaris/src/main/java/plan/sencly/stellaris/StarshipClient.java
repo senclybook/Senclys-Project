@@ -34,13 +34,14 @@ import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
+import plan.sencly.DysonMath;
 
 /**
  * Client-side No Man's Sky spaceflight suite (zero mixins, Embeddium-safe):
  * - Pitch-black deep-space DimensionSpecialEffects for sencly_stellaris:star_space
  * - 3D multi-part StarshipEntity renderer with banking roll, swept wings & glowing thrusters
- * - 3D starfield, blazing central Sun, and 5 shaded 3D planetary spheres with glowing atmospheric halos
- * - Pulse Drive 3D warp-tunnel streaks, FOV surge, and atmospheric re-entry plasma glow
+ * - 3D starfield, blazing central Sun with live orbiting 3D Dyson Swarm Solar Sail Ring, and 5 shaded 3D planets
+ * - Pulse Drive 3D warp-tunnel streaks, FOV surge, onboard mining laser & Space Warper hyperdrive jump
  * - First-person sci-fi cockpit HUD with 3D-to-2D projected planet diamond markers & ETA telemetry
  */
 public final class StarshipClient {
@@ -50,6 +51,13 @@ public final class StarshipClient {
         "key.sencly_stellaris.pulse_drive",
         InputConstants.Type.KEYSYM,
         InputConstants.KEY_G,
+        "key.categories.sencly"
+    );
+
+    static final KeyMapping KEY_WARP = new KeyMapping(
+        "key.sencly_stellaris.warp_jump",
+        InputConstants.Type.KEYSYM,
+        InputConstants.KEY_B,
         "key.categories.sencly"
     );
 
@@ -97,6 +105,7 @@ public final class StarshipClient {
         @SubscribeEvent
         public static void registerKeys(RegisterKeyMappingsEvent event) {
             event.register(KEY_PULSE);
+            event.register(KEY_WARP);
         }
 
         @SubscribeEvent
@@ -217,6 +226,7 @@ public final class StarshipClient {
     @EventBusSubscriber(modid = "sencly_stellaris", value = Dist.CLIENT)
     public static final class GameEvents {
         private static float pulseFovBoost = 0.0f;
+        private static int clientLaserTick = 0;
 
         @SubscribeEvent
         public static void onClientTick(ClientTickEvent.Post event) {
@@ -239,6 +249,21 @@ public final class StarshipClient {
             PacketDistributor.sendToServer(new StarshipNet.ControlInput(
                 ship.getId(), fwd, strafe, vert, pulse, mc.player.getYRot(), mc.player.getXRot()
             ));
+
+            if (ship.isInStarSpace()) {
+                if (mc.options.keyAttack.isDown()) {
+                    if (clientLaserTick++ % 4 == 0) {
+                        PacketDistributor.sendToServer(new StarshipNet.StarshipAction(
+                            ship.getId(), StarshipNet.ACTION_MINING_LASER));
+                    }
+                } else {
+                    clientLaserTick = 0;
+                }
+                while (KEY_WARP.consumeClick()) {
+                    PacketDistributor.sendToServer(new StarshipNet.StarshipAction(
+                        ship.getId(), StarshipNet.ACTION_WARP_JUMP));
+                }
+            }
         }
 
         @SubscribeEvent
@@ -351,8 +376,52 @@ public final class StarshipClient {
                 int col = body.atmoRgb();
                 float r = ((col >> 16) & 255) / 255f, g = ((col >> 8) & 255) / 255f, b = (col & 255) / 255f;
                 drawHaloShell(glow, p, rx, ry, rz, haloR, r, g, b, body.star() ? 0.30f : 0.16f);
+                if (body.star() && StarshipNet.clientDysonSails > 0) {
+                    float visR = (float) Math.max(1.8, body.radius() * scale);
+                    drawDysonSwarmRings(glow, p, rx, ry, rz, visR, StarshipNet.clientDysonSails, timeSpin);
+                }
             }
             source.endBatch(RenderType.lightning());
+        }
+
+        /** Renders live orbiting golden-cyan Dyson Swarm solar sail rings around the central star! */
+        private static void drawDysonSwarmRings(VertexConsumer out, PoseStack.Pose pose,
+                                                float cx, float cy, float cz, float sunVisR,
+                                                int activeSails, float timeSpin) {
+            float density = DysonMath.ringVisualDensity(activeSails);
+            int nodesPerRing = Math.max(12, Math.min(48, (int) (12 + density * 36)));
+            float sailSz = Math.max(0.28f, sunVisR * 0.065f);
+            for (int ring = 0; ring < 2; ring++) {
+                float orbitR = sunVisR * (ring == 0 ? 1.52f : 1.88f);
+                float tilt = ring == 0 ? 0.36f : -0.42f;
+                float cosT = (float) Math.cos(tilt), sinT = (float) Math.sin(tilt);
+                float dir = ring == 0 ? 0.24f : -0.17f;
+                float r = ring == 0 ? 1.00f : 0.42f;
+                float g = ring == 0 ? 0.86f : 0.92f;
+                float b = ring == 0 ? 0.32f : 1.00f;
+                float alpha = 0.25f + 0.55f * density;
+                for (int i = 0; i < nodesPerRing; i++) {
+                    float a0 = (float) (2.0 * Math.PI * i / nodesPerRing) + timeSpin * dir;
+                    float a1 = a0 + (float) (Math.PI * 0.85 / nodesPerRing);
+                    float x0 = (float) Math.cos(a0) * orbitR, z0 = (float) Math.sin(a0) * orbitR;
+                    float y0 = z0 * sinT; z0 *= cosT;
+                    float x1 = (float) Math.cos(a1) * orbitR, z1 = (float) Math.sin(a1) * orbitR;
+                    float y1 = z1 * sinT; z1 *= cosT;
+                    // Render both front & back facing ribbon segments so rings gleam from every vantage point
+                    quad(out, pose,
+                        cx + x0, cy + y0 - sailSz, cz + z0,
+                        cx + x0, cy + y0 + sailSz, cz + z0,
+                        cx + x1, cy + y1 + sailSz, cz + z1,
+                        cx + x1, cy + y1 - sailSz, cz + z1,
+                        r, g, b, alpha);
+                    quad(out, pose,
+                        cx + x1, cy + y1 - sailSz, cz + z1,
+                        cx + x1, cy + y1 + sailSz, cz + z1,
+                        cx + x0, cy + y0 + sailSz, cz + z0,
+                        cx + x0, cy + y0 - sailSz, cz + z0,
+                        r, g, b, alpha);
+                }
+            }
         }
 
         private static void drawShadedSphere(VertexConsumer out, PoseStack.Pose pose,
@@ -509,7 +578,9 @@ public final class StarshipClient {
                 : StarspaceMath.findByDimension(StarshipNet.clientBodies, dimId)
                     .map(b -> b.label() + " · 大气层").orElse(dimId);
             String topText = "【远辰星舰座舱】 " + zone + "  |  Y=" + Math.round(ship.getY())
-                + "  |  航速 " + String.format("%.1f m/s", ship.getDisplaySpeed());
+                + "  |  航速 " + String.format("%.1f m/s", ship.getDisplaySpeed())
+                + (inSpace && StarshipNet.clientDysonSails > 0
+                    ? "  |  ☀ 戴森云 " + StarshipNet.clientDysonSails + "/" + DysonMath.MAX_SWARM_SAILS : "");
             int topW = font.width(topText) + 18;
             int topX = (w - topW) / 2;
             gg.fill(topX, 8, topX + topW, 24, 0x990A1624);
@@ -614,12 +685,12 @@ public final class StarshipClient {
                     t.hasTitanium() ? 0xFFE6D4FF : 0xFF88F5FF, false);
                 gg.drawString(font, "距离：" + Math.round(dist) + " m  ·  预计 " + eta + " 秒", rx + 8, ry + 21, 0xFFFFFFFF, false);
                 gg.drawString(font, t.resourceNote(), rx + 8, ry + 35, 0xFFAAD8E8, false);
-                gg.drawString(font, t.landable() ? "飞入大气光晕即可俯冲着陆" : "警告：恒星高温区禁止驶入",
+                gg.drawString(font, t.landable() ? "飞入光晕着陆 · [B] 空间翘曲瞬间跃迁" : "警告：恒星高温区禁止驶入",
                     rx + 8, ry + 49, t.landable() ? 0xFF7BFFB0 : 0xFFFF8855, false);
             } else {
                 gg.drawString(font, "扫描中 · 转动准星锁定 3D 星球", rx + 8, ry + 14, 0xFFB8D4E6, false);
-                gg.drawString(font, "长按 G 或 W+Space 启动脉冲引擎", rx + 8, ry + 32, 0xFF66F0FF, false);
-                gg.drawString(font, "沿途小行星带可直接下船采矿", rx + 8, ry + 46, 0xFFA8C8D8, false);
+                gg.drawString(font, "G 脉冲引擎 · [B] 翘曲跃迁（绿矩阵）", rx + 8, ry + 32, 0xFF66F0FF, false);
+                gg.drawString(font, "按住 [左键] 发射舰载采矿激光采小行星", rx + 8, ry + 46, 0xFFA8C8D8, false);
             }
         }
     }

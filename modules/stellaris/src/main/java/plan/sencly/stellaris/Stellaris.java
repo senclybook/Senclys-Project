@@ -34,6 +34,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.Vec3;
 import plan.sencly.ChemicalTower;
+import plan.sencly.MatrixManufacturer;
 import plan.sencly.Sencly;
 import plan.sencly.research.Research;
 
@@ -43,6 +44,9 @@ public final class Stellaris {
     public static final String TECH_SURVEY = "orbital_survey";
     public static final String TECH_FLIGHT = "interstellar_flight";
     public static final String TECH_TITANIUM = "titanium_metallurgy";
+    public static final String TECH_INFO = "information_matrix";
+    public static final String TECH_GRAVITY = "gravity_matrix";
+    public static final String TECH_DYSON = "dyson_swarm";
 
     public Stellaris(IEventBus bus) {
         StellarisItems.register(bus);
@@ -96,6 +100,17 @@ public final class Stellaris {
                     "stellaris:fuel_bucket", 1, "", 0
                 );
             }
+            // Mid-game Purple Information Matrix & Green Gravity Matrix synthesis in the GTNH Matrix Tower.
+            MatrixManufacturer.registerBatch(
+                "sencly:matrix_purple", 180,
+                Map.of("sencly_stellaris:titanium_alloy", 1, "sencly:processor", 1,
+                    "sencly:silicon_wafer", 2, "sencly:plastic_sheet", 2)
+            );
+            MatrixManufacturer.registerBatch(
+                "sencly:matrix_green", 220,
+                Map.of("sencly:matrix_purple", 1, "sencly:graviton_lens", 1,
+                    "sencly:particle_container", 1, "sencly_stellaris:titanium_alloy", 1)
+            );
         });
     }
 
@@ -123,6 +138,8 @@ public final class Stellaris {
     private void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         if (!player.serverLevel().dimension().equals(StarshipEntity.STAR_SPACE_KEY)) return;
+        // Periodically sync active Dyson Swarm sail count so orbiting 3D Sun Ring grows live!
+        if (player.tickCount % 100 == 0) StarshipNet.syncPlayer(player);
         if (player.isPassenger() || player.isCreative() || player.isSpectator()) return;
         player.fallDistance = 0.0f;
         // Micro-gravity EVA slow-falling & safe hover damping so players can mine asteroids without plummeting

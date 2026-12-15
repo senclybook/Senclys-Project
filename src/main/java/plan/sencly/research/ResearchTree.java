@@ -2,21 +2,32 @@ package plan.sencly.research;
 
 import java.util.*;
 
-/** Stable ids are also save keys. Row 0 covers home-planet matrices; Row 1 gates spaceflight and neighboring-planet titanium. */
+/** Stable ids are also save keys. 12-node 3x4 DAG spanning home-planet matrices, spaceflight/titanium, PLS/ILS logistics, and Dyson Swarm. */
 public final class ResearchTree {
-    public record Cost(int blue, int red, int yellow) {
-        public Cost {
-            if (blue < 0 || red < 0 || yellow < 0) throw new IllegalArgumentException("negative cost");
+    public record Cost(int blue, int red, int yellow, int purple, int green) {
+        public Cost(int blue, int red, int yellow) {
+            this(blue, red, yellow, 0, 0);
         }
-        public boolean covers(Cost c) { return blue >= c.blue && red >= c.red && yellow >= c.yellow; }
+        public Cost {
+            if (blue < 0 || red < 0 || yellow < 0 || purple < 0 || green < 0)
+                throw new IllegalArgumentException("negative cost");
+        }
+        public boolean covers(Cost c) {
+            return blue >= c.blue && red >= c.red && yellow >= c.yellow
+                && purple >= c.purple && green >= c.green;
+        }
         public String label() {
-            return "蓝×" + blue + (red > 0 ? " 红×" + red : "") + (yellow > 0 ? " 黄×" + yellow : "");
+            return "蓝×" + blue
+                + (red > 0 ? " 红×" + red : "")
+                + (yellow > 0 ? " 黄×" + yellow : "")
+                + (purple > 0 ? " 紫×" + purple : "")
+                + (green > 0 ? " 绿×" + green : "");
         }
     }
     public record Node(String id, String label, List<String> parents, Cost cost) {
         public Node {
             parents = List.copyOf(parents);
-            if (!id.matches("[a-z][a-z_]*") || label.isBlank() || cost.equals(new Cost(0,0,0)))
+            if (!id.matches("[a-z][a-z_]*") || label.isBlank() || cost.equals(new Cost(0,0,0,0,0)))
                 throw new IllegalArgumentException("invalid node " + id);
         }
     }
@@ -29,7 +40,10 @@ public final class ResearchTree {
         new Node("interstellar_flight", "星际航行", List.of("precision", "orbital_survey"), new Cost(24,16,12)),
         new Node("titanium_metallurgy", "异星钛冶金", List.of("interstellar_flight"), new Cost(24,20,16)),
         new Node("planetary_logistics", "行星内物流系统", List.of("titanium_metallurgy"), new Cost(32,24,20)),
-        new Node("interstellar_logistics", "星际物流系统", List.of("planetary_logistics"), new Cost(40,32,28))
+        new Node("interstellar_logistics", "星际物流系统", List.of("planetary_logistics"), new Cost(40,32,28)),
+        new Node("information_matrix", "信息矩阵（紫）", List.of("planetary_logistics"), new Cost(40,32,24,0,0)),
+        new Node("gravity_matrix", "引力矩阵（绿）", List.of("information_matrix", "interstellar_logistics"), new Cost(48,40,32,16,0)),
+        new Node("dyson_swarm", "戴森云工程", List.of("gravity_matrix"), new Cost(64,48,40,24,12))
     ));
 
     static Map<String,Node> validate(List<Node> nodes) {

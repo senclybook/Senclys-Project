@@ -1,0 +1,20 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "information_matrix",
+  "category": "misc",
+  "pattern": [
+    "TGT",
+    "MPM",
+    "TGT"
+  ],
+  "key": {
+    "T": { "item": "sencly_stellaris:titanium_alloy" },
+    "G": { "item": "minecraft:glass" },
+    "M": { "item": "sencly:micro_crystal" },
+    "P": { "item": "sencly:matrix_purple" }
+  },
+  "result": {
+    "id": "sencly:graviton_lens",
+    "count": 2
+  }
+}

@@ -193,7 +193,8 @@ public final class TeamTechScreen extends Screen {
     }
 
     private static String cost(Node n){
-        return ((n.blue()>0?"蓝"+n.blue()+" ":"")+(n.red()>0?"红"+n.red()+" ":"")+(n.yellow()>0?"黄"+n.yellow():"")).stripTrailing();
+        return ((n.blue()>0?"蓝"+n.blue()+" ":"")+(n.red()>0?"红"+n.red()+" ":"")+(n.yellow()>0?"黄"+n.yellow()+" ":"")
+            +(n.purple()>0?"紫"+n.purple()+" ":"")+(n.green()>0?"绿"+n.green():"")).stripTrailing();
     }
 
     private void drawConnector(GuiGraphics g, Node parent, Node child, int color){
@@ -234,15 +235,19 @@ public final class TeamTechScreen extends Screen {
         label(g,teamBadge,x+152,y+6,w-176,view.team().isEmpty()?GOLD:view.unlocked()?TEXT:DIM);
         label(g,"×",x+w-13,y+6,12,TEXT);
 
-        // Matrix wallet bar with live GTNH icons & tab completion bar
+        // Matrix wallet bar with live GTNH icons (all 5 DSP matrices) & tab completion bar
         g.fill(x,y+20,x+w,y+40,0xff0d1d2d);
         g.fill(x,y+39,x+w,y+40,0xff1e384e);
-        g.renderItem(iconStack("sencly:matrix_blue"), x+7, y+22);
-        label(g,"蓝 "+view.blue(),x+25,y+26,46,0xff75cfff);
-        g.renderItem(iconStack("sencly:matrix_red"), x+74, y+22);
-        label(g,"红 "+view.red(),x+92,y+26,46,0xffff8886);
-        g.renderItem(iconStack("sencly:matrix_yellow"), x+141, y+22);
-        label(g,"黄 "+view.yellow(),x+159,y+26,46,GOLD);
+        g.renderItem(iconStack("sencly:matrix_blue"), x+6, y+22);
+        label(g,"蓝 "+view.blue(),x+24,y+26,44,0xff75cfff);
+        g.renderItem(iconStack("sencly:matrix_red"), x+70, y+22);
+        label(g,"红 "+view.red(),x+88,y+26,44,0xffff8886);
+        g.renderItem(iconStack("sencly:matrix_yellow"), x+134, y+22);
+        label(g,"黄 "+view.yellow(),x+152,y+26,44,GOLD);
+        g.renderItem(iconStack("sencly:matrix_purple"), x+198, y+22);
+        label(g,"紫 "+view.purple(),x+216,y+26,44,0xffd78cff);
+        g.renderItem(iconStack("sencly:matrix_green"), x+262, y+22);
+        label(g,"绿 "+view.green(),x+280,y+26,44,0xff62f7a0);
 
         var list=visible();
         long count=list.stream().filter(Node::done).count();
@@ -257,8 +262,8 @@ public final class TeamTechScreen extends Screen {
         for(int a=x+10;a<x+w-6;a+=14) for(int b=y+46;b<y+h-54;b+=14) g.fill(a,b,a+1,b+1,0xff20364a);
         if(!personal){
             label(g,"第一阶 · 母星科研与钛前化工（蓝 → 红 → 化工 → 黄）",x+8,y+43,w-16,DIM);
-            label(g,"第二阶 · 星际航行与隔壁星钛冶金（无人深空式星舰 → 粗钛酸浸）",x+8,y+43+rowHeight,w-16,GOLD);
-            label(g,"第三阶 · 钛后多方块物流网络（3×3×5 行星塔 PLS → 5×5×7 星际塔 ILS）",x+8,y+43+rowHeight*2,w-16,ACTIVE);
+            label(g,"第二阶 · 星际航行、异星钛冶金与行星物流（星舰 → 粗钛酸浸 → 3×3×5 PLS）",x+8,y+43+rowHeight,w-16,GOLD);
+            label(g,"第三阶 · 星际物流、空间翘曲与戴森云工程（5×5×7 ILS → 紫/绿矩阵 → 戴森云）",x+8,y+43+rowHeight*2,w-16,ACTIVE);
         }
 
         // Render DAG edges behind node cards

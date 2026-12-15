@@ -1,0 +1,19 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "dyson_swarm",
+  "category": "misc",
+  "pattern": [
+    "TGT",
+    "GCG",
+    "TGT"
+  ],
+  "key": {
+    "T": { "item": "sencly_stellaris:titanium_alloy" },
+    "G": { "item": "minecraft:gold_ingot" },
+    "C": { "item": "sencly:logistics_casing" }
+  },
+  "result": {
+    "id": "sencly:dyson_casing",
+    "count": 4
+  }
+}

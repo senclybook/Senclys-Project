@@ -44,7 +44,8 @@ public final class MatrixContent {
                 ItemHints.append(lines, "matrix_lab");
             }
         });
-        var parts = List.of("matrix_blue", "matrix_red", "matrix_yellow", "energy_substrate", "structure_substrate")
+        var parts = List.of("matrix_blue", "matrix_red", "matrix_yellow", "matrix_purple", "matrix_green",
+                "energy_substrate", "structure_substrate")
             .stream().map(id -> Sencly.ITEMS.registerItem(id, props -> new Item(props) {
                 @Override public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> lines, TooltipFlag flag) {
                     ItemHints.append(lines, id);

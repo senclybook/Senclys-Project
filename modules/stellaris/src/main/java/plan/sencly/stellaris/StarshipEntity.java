@@ -32,15 +32,20 @@ import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import plan.sencly.Sencly;
+import plan.sencly.research.Research;
 
 /**
  * Free-flight No Man's Sky-style 3D Starship entity.
@@ -84,6 +89,8 @@ public final class StarshipEntity extends Entity {
     private int inputFreshTicks;
     private int transitionCooldown;
     private int warnCooldown;
+    private int laserCooldown;
+    private int warpCooldown;
     private float targetYaw, targetPitch;
     // Remember last launch (X, Z) per planet dimension so re-entry returns above the player's own base/outpost!
     private final Map<String, double[]> returnCoords = new LinkedHashMap<>();
@@ -234,6 +241,8 @@ public final class StarshipEntity extends Entity {
         super.tick();
         if (transitionCooldown > 0) transitionCooldown--;
         if (warnCooldown > 0) warnCooldown--;
+        if (laserCooldown > 0) laserCooldown--;
+        if (warpCooldown > 0) warpCooldown--;
         if (level().isClientSide) {
             if (lerpSteps > 0) {
                 double nx = getX() + (lerpX - getX()) / lerpSteps;
@@ -311,8 +320,10 @@ public final class StarshipEntity extends Entity {
                     pulseDir = look.scale(0.82).add(toTarget.scale(0.18)).normalize();
                 }
                 vel = vel.scale(0.86).add(pulseDir.scale(0.78));
-                if (vel.length() > StarspaceMath.PULSE_MAX_SPEED) {
-                    vel = vel.normalize().scale(StarspaceMath.PULSE_MAX_SPEED);
+                double maxPulse = Research.isUnlocked(pilot, Stellaris.TECH_GRAVITY)
+                    ? 8.5 : StarspaceMath.PULSE_MAX_SPEED;
+                if (vel.length() > maxPulse) {
+                    vel = vel.normalize().scale(maxPulse);
                 }
                 if (!pilot.isCreative() && tickCount % 4 == 0) setFuel(getFuel() - 2);
             } else {
@@ -469,6 +480,128 @@ public final class StarshipEntity extends Entity {
         Sencly.tell(pilot, "正在再入「" + target.label() + "」大气层"
             + (saved != null ? "（已自动校准回上次起飞基地上空）" : "") + "！请保持姿态减速着陆。");
         transferWithPilot(pilot, dest, new Vec3(lx, StarspaceMath.REENTRY_ALTITUDE, lz), getYRot(), 18.0f, getFuel(), 90);
+    }
+
+    /**
+     * NMS-style Onboard Mining Laser: breaks solid asteroid/ore blocks up to 44m ahead and beams drops
+     * directly into the pilot's inventory (safe: never breaks block entities / factory machines).
+     */
+    public boolean fireMiningLaser(ServerPlayer pilot) {
+        if (!(level() instanceof ServerLevel sl) || laserCooldown > 0) return false;
+        if (!pilot.isCreative() && getFuel() < 4) {
+            if (warnCooldown == 0) {
+                warnCooldown = 40;
+                Sencly.tell(pilot, "舰载采矿激光能源不足，请补充星舰燃料。");
+            }
+            return false;
+        }
+        laserCooldown = 4;
+        if (!pilot.isCreative()) setFuel(getFuel() - 4);
+
+        Vec3 look = Vec3.directionFromRotation(pilot.getXRot(), pilot.getYRot()).normalize();
+        Vec3 start = position().add(0, 1.15, 0).add(look.scale(2.2));
+        Vec3 end = start.add(look.scale(44.0));
+        BlockHitResult hit = sl.clip(new ClipContext(start, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, this));
+        Vec3 stop = hit.getType() == HitResult.Type.BLOCK ? hit.getLocation() : end;
+
+        double dist = start.distanceTo(stop);
+        int steps = Math.max(4, Math.min(36, (int) (dist / 1.2)));
+        for (int i = 1; i <= steps; i++) {
+            double t = i / (double) steps;
+            sl.sendParticles(ParticleTypes.END_ROD,
+                Mth.lerp(t, start.x, stop.x), Mth.lerp(t, start.y, stop.y), Mth.lerp(t, start.z, stop.z),
+                1, 0.02, 0.02, 0.02, 0.0);
+        }
+        sl.playSound(null, blockPosition(), SoundEvents.BEACON_AMBIENT, SoundSource.PLAYERS, 0.35f, 1.85f);
+
+        if (hit.getType() != HitResult.Type.BLOCK) return false;
+        BlockPos pos = hit.getBlockPos();
+        if (!sl.mayInteract(pilot, pos)) return false;
+        BlockState state = sl.getBlockState(pos);
+        if (state.isAir() || state.hasBlockEntity()) return false;
+        float hardness = state.getDestroySpeed(sl, pos);
+        if (hardness < 0.0f || hardness > 50.0f) return false;
+
+        List<ItemStack> drops = Block.getDrops(state, sl, pos, null, pilot, new ItemStack(Items.NETHERITE_PICKAXE));
+        ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+        sl.destroyBlock(pos, false, pilot);
+        for (ItemStack drop : drops) {
+            if (!drop.isEmpty()) Sencly.give(pilot, drop.copy());
+        }
+        // Preserve off-world titanium co-drop even when laser-mining space asteroid ores!
+        if (Stellaris.EXTERNAL_MOD_ID.equals(blockId.getNamespace())) {
+            int bonusTi = switch (blockId.getPath()) {
+                case "moon_desh_ore" -> 1;
+                case "mars_ostrum_ore", "mars_tharsite_ore" -> 2;
+                default -> 0;
+            };
+            if (bonusTi > 0) {
+                Sencly.give(pilot, new ItemStack(StellarisItems.RAW_TITANIUM.get(), bonusTi));
+            }
+        }
+        sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+            10, 0.3, 0.3, 0.3, 0.06);
+        sl.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_BREAK, SoundSource.BLOCKS, 0.65f, 1.35f);
+        return true;
+    }
+
+    /**
+     * Mid-game Space Warper Hyperdrive Jump (unlocked via Gravity Matrix):
+     * consumes 1 sencly:space_warper and warps straight to the outer approach of the locked 3D planet.
+     */
+    public boolean hyperdriveWarp(ServerPlayer pilot) {
+        if (!(level() instanceof ServerLevel sl) || !isInStarSpace() || warpCooldown > 0) return false;
+        if (!pilot.isCreative() && !Research.isUnlocked(pilot, Stellaris.TECH_GRAVITY)) {
+            Sencly.tell(pilot, "曲速跃迁未解锁：请先在科技树 [T] 点亮「引力矩阵（绿）」！");
+            return false;
+        }
+        Vec3 look = Vec3.directionFromRotation(pilot.getXRot(), pilot.getYRot()).normalize();
+        var bodies = StarshipNet.serverBodies(pilot.server);
+        var targetOpt = StarspaceMath.targetUnderReticle(bodies, getX(), getY(), getZ(), look.x, look.y, look.z, 16.0);
+        if (targetOpt.isEmpty() || !targetOpt.get().landable()) {
+            Sencly.tell(pilot, "请先将准星对准一颗可着陆的 3D 行星，再按 [B] 启动空间翘曲跃迁！");
+            return false;
+        }
+        var target = targetOpt.get();
+        double dist = target.distanceTo(getX(), getY(), getZ());
+        if (dist <= target.atmoRadius() + 55.0) {
+            Sencly.tell(pilot, "已抵达「" + target.label() + "」近轨区域，无需消耗空间翘曲器。");
+            return false;
+        }
+        if (!pilot.isCreative() && !consumeWarper(pilot)) {
+            Sencly.tell(pilot, "背包缺少【空间翘曲器】（sencly:space_warper），无法启动瞬间曲速跃迁！");
+            return false;
+        }
+
+        Vec3 fromTarget = new Vec3(getX() - target.x(), getY() - target.y(), getZ() - target.z());
+        if (fromTarget.lengthSqr() < 1.0) fromTarget = new Vec3(0, 0, 1);
+        fromTarget = fromTarget.normalize();
+        double arriveDist = target.atmoRadius() + 38.0;
+        double destX = target.x() + fromTarget.x * arriveDist;
+        double destY = Mth.clamp(target.y() + fromTarget.y * arriveDist, StarspaceMath.MIN_SPACE_Y + 20.0, StarspaceMath.MAX_SPACE_Y - 20.0);
+        double destZ = target.z() + fromTarget.z * arriveDist;
+
+        sl.sendParticles(ParticleTypes.PORTAL, getX(), getY() + 0.8, getZ(), 30, 1.2, 1.0, 1.2, 0.35);
+        setPos(destX, destY, destZ);
+        setDeltaMovement(fromTarget.scale(-0.6));
+        warpCooldown = 60;
+        sl.sendParticles(ParticleTypes.END_ROD, destX, destY + 0.8, destZ, 32, 1.4, 1.0, 1.4, 0.12);
+        sl.playSound(null, blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.0f, 0.85f);
+        Sencly.tell(pilot, "✦ 空间翘曲完成：已瞬间跃迁至「" + target.label() + "」近轨（" + Math.round(arriveDist) + "m），向前推进即可再入着陆！");
+        return true;
+    }
+
+    private static boolean consumeWarper(ServerPlayer pilot) {
+        var warper = Sencly.WARPER.get();
+        var inv = pilot.getInventory();
+        for (ItemStack s : inv.items) {
+            if (!s.isEmpty() && s.is(warper)) {
+                s.shrink(1);
+                inv.setChanged();
+                return true;
+            }
+        }
+        return false;
     }
 
     private void transferWithPilot(ServerPlayer pilot, ServerLevel dest, Vec3 pos, float yaw, float pitch,

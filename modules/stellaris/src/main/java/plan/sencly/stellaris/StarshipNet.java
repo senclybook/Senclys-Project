@@ -10,16 +10,21 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import plan.sencly.DysonSwarm;
 
 /**
- * Network channel for NMS-style starship flight controls (C2S) and deterministic 3D star-system layout sync (S2C).
+ * Network channel for NMS-style starship flight/laser/warp controls (C2S) and 3D star-system + Dyson Ring sync (S2C).
  */
 @EventBusSubscriber(modid = "sencly_stellaris")
 public final class StarshipNet {
     private StarshipNet() {}
 
+    public static final byte ACTION_MINING_LASER = 1;
+    public static final byte ACTION_WARP_JUMP = 2;
+
     static volatile long clientSeed = 0L;
     static volatile String clientFirstLabel = "绯砂星";
+    static volatile int clientDysonSails = 0;
     static volatile List<StarspaceMath.Body> clientBodies = StarspaceMath.layout(0L, "绯砂星");
 
     public record ControlInput(
@@ -55,7 +60,17 @@ public final class StarshipNet {
         }
     }
 
-    public record SystemSync(long seed, String firstLabel) implements CustomPacketPayload {
+    public record StarshipAction(int entityId, byte action) implements CustomPacketPayload {
+        public static final Type<StarshipAction> TYPE = new Type<>(ResourceLocation.parse("sencly_stellaris:starship_action"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, StarshipAction> CODEC = StreamCodec.of(
+            (b, a) -> { b.writeVarInt(a.entityId); b.writeByte(a.action); },
+            b -> new StarshipAction(b.readVarInt(), b.readByte())
+        );
+
+        @Override public Type<StarshipAction> type() { return TYPE; }
+    }
+
+    public record SystemSync(long seed, String firstLabel, int dysonSails) implements CustomPacketPayload {
         public static final Type<SystemSync> TYPE = new Type<>(ResourceLocation.parse("sencly_stellaris:star_system_sync"));
         public static final StreamCodec<RegistryFriendlyByteBuf, SystemSync> CODEC =
             StreamCodec.ofMember(SystemSync::write, SystemSync::read);
@@ -65,25 +80,34 @@ public final class StarshipNet {
         private void write(RegistryFriendlyByteBuf b) {
             b.writeLong(seed);
             b.writeUtf(firstLabel, 48);
+            b.writeVarInt(dysonSails);
         }
 
         private static SystemSync read(RegistryFriendlyByteBuf b) {
-            return new SystemSync(b.readLong(), b.readUtf(48));
+            return new SystemSync(b.readLong(), b.readUtf(48), b.readVarInt());
         }
     }
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        var reg = event.registrar("1");
+        var reg = event.registrar("2");
         reg.playToServer(ControlInput.TYPE, ControlInput.CODEC, (msg, ctx) -> ctx.enqueueWork(() -> {
             if (!(ctx.player() instanceof ServerPlayer sp)) return;
             if (sp.getVehicle() instanceof StarshipEntity ship && ship.getId() == msg.entityId()) {
                 ship.applyPilotInput(msg.forward(), msg.strafe(), msg.vertical(), msg.pulse(), msg.yaw(), msg.pitch());
             }
         }));
+        reg.playToServer(StarshipAction.TYPE, StarshipAction.CODEC, (msg, ctx) -> ctx.enqueueWork(() -> {
+            if (!(ctx.player() instanceof ServerPlayer sp)) return;
+            if (sp.getVehicle() instanceof StarshipEntity ship && ship.getId() == msg.entityId()) {
+                if (msg.action() == ACTION_MINING_LASER) ship.fireMiningLaser(sp);
+                else if (msg.action() == ACTION_WARP_JUMP) ship.hyperdriveWarp(sp);
+            }
+        }));
         reg.playToClient(SystemSync.TYPE, SystemSync.CODEC, (msg, ctx) -> {
             clientSeed = msg.seed();
             clientFirstLabel = msg.firstLabel();
+            clientDysonSails = Math.max(0, msg.dysonSails());
             clientBodies = StarspaceMath.layout(msg.seed(), msg.firstLabel());
         });
     }
@@ -97,7 +121,8 @@ public final class StarshipNet {
                 firstLabel = plan.bodies().get(1).label();
             }
         } catch (IllegalStateException ignored) {}
-        PacketDistributor.sendToPlayer(player, new SystemSync(seed, firstLabel));
+        int sails = DysonSwarm.getActiveSails(player.server);
+        PacketDistributor.sendToPlayer(player, new SystemSync(seed, firstLabel, sails));
     }
 
     public static List<StarspaceMath.Body> serverBodies(net.minecraft.server.MinecraftServer server) {

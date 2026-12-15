@@ -6,13 +6,13 @@
 
 **仓库目录索引。** 本仓库已按模块源码（`src/`、`modules/{arrival,outpost,stellaris}/`）、整合包配置（`pack/`、`config/`、`kubejs/`）、分类文档（[docs/README.md](docs/README.md)）、工程工具（[tools/README.md](tools/README.md)）与历史归档（`archive/legacy-0.2.0/`）分门别类存储。
 
-**默认物品美术规范（GTNH 32×32）。** 全部内置物品贴图（核心模组 40 件 + 星系模组 7 件 = 47 件）已默认采用统一 **GTNH 32×32** 工业像素画风，不再需要外部资源包，旧版 16×16 物品绘制死代码与历史对照包已移除。后续新增物品均沿用 `tools/art/gtnh/`、`PowerArt.java`、`MultiblockArt.java`、`ChemArt.java`、`LogisticsArt.java` 与 `tools/art/StellarisArt.java` 的调色盘与描边规范，并由 `tools/test_bundle.py` 自动守卫分辨率一致性。
+**默认物品美术规范（GTNH 32×32）。** 全部内置物品贴图（核心模组 44 件 + 星系模组 7 件 = 51 件）已默认采用统一 **GTNH 32×32** 工业像素画风，不再需要外部资源包，旧版 16×16 物品绘制死代码与历史对照包已移除。后续新增物品均沿用 `tools/art/gtnh/`、`PowerArt.java`、`MultiblockArt.java`、`ChemArt.java`、`LogisticsArt.java`、`DysonArt.java` 与 `tools/art/StellarisArt.java` 的调色盘与描边规范，并由 `tools/test_bundle.py` 自动守卫分辨率一致性。
 
-**GTNH 风格多方块大型设备、钛前化工与钛后物流塔（`plan.sencly.multiblock` + `ChemicalTower` + `LogisticsTower`）。** 内置可复用的多方块蓝图校验、仓室绑定（`sencly:machine_casing`、`sencly:chem_casing`、`sencly:logistics_casing`、`sencly:research_glass`、`sencly:energy_hatch`、`sencly:item_hatch`）与**全息结构投影仪（`sencly:structure_projector`）**——右键任意多方块主控开启 20 秒 3D 蓝图虚影，潜行右键可消耗背包材料一键自动搭建。包含：3×3×3 叠层**矩阵研究站**、红→黄段 3×3×3 叠层**化工反应塔**（钛前化工），以及严格锁定在「异星钛冶金」之后的 3×3×5 **行星物流塔（PLS）**与 5×5×7 **星际物流塔（ILS）**（16 频道供应/需求/仓储、同星无人机与跨维度星际运输船自动互运钛矿与满电蓄电池）。
+**GTNH 风格多方块大型设备、钛前化工、钛后物流塔与中期戴森云（`plan.sencly.multiblock` + `ChemicalTower` + `LogisticsTower` + `DysonSwarm`）。** 内置可复用的多方块蓝图校验、仓室绑定（`sencly:machine_casing`、`sencly:chem_casing`、`sencly:logistics_casing`、`sencly:dyson_casing`、`sencly:research_glass`、`sencly:energy_hatch`、`sencly:item_hatch`）与**全息结构投影仪（`sencly:structure_projector`）**——右键任意多方块主控开启 20 秒 3D 蓝图虚影，潜行右键可消耗背包材料一键自动搭建。包含：3×3×3 叠层**矩阵研究站**（蓝→红→黄→紫→绿五级矩阵）、红→黄段 3×3×3 叠层**化工反应塔**（钛前化工）、严格锁定在「异星钛冶金」之后的 3×3×5 **行星物流塔（PLS）**与 5×5×7 **星际物流塔（ILS）**，以及**游戏中期起步的 3×3×5 戴森云工程**（**电磁轨道弹射器**向恒星轨道发射太阳帆、**射线接收站**输出 176～6,400 FE/t 或装入**引力透镜** 1.5× 增幅至 9,600 FE/t，为后续戴森球主体与反物质产线蓄力）。
 
-**自研阶梯发电与跨星能量枢纽（`sencly`）。** 在燃煤发电机（40 FE/t）与架空电网基础上，内置完整戴森球风格自研电力体系：**风力涡轮机**（24～64 FE/t 随海拔与风雨加成）、**太阳能板**（48 FE/t 无煤邻星开荒）、**高阶热能发电机**（180 FE/t 基荷）、**能量枢纽 + 工业蓄电池**（200,000 FE / 400 FE/t 充放电双模式切换，母星充饱运往隔壁星放电）。
+**自研阶梯发电与跨星能量枢纽（`sencly`）。** 在燃煤发电机（40 FE/t）与架空电网基础上，内置完整戴森球风格自研电力体系：**风力涡轮机**（24～64 FE/t 随海拔与风雨加成）、**太阳能板**（48 FE/t 无煤邻星开荒）、**高阶热能发电机**（180 FE/t 基荷）、**能量枢纽 + 工业蓄电池**（200,000 FE / 400 FE/t 充放电双模式切换，母星充饱运往隔壁星放电），以及中期**3×3×5 射线接收站**（恒星射线能最高 9,600 FE/t）。
 
-**模块拆分、无人深空式星际飞行与外部 Stellaris 框架。** 工厂与多方块物流继续由 `sencly-core` 提供，旧注册 ID 保持 `sencly`；矩阵科技树已扩展至 9 节点（母星三基础 + 钛前化工 → 恒星系勘测 → 星际航行 → 异星钛冶金 → 钛后行星内/星际物流系统），并通过 `mods.lock.json` 正式接入外部 **`Stellaris 1.4.25` + `Potentials 0.7.1`** 太空框架，同时在 `sencly-stellaris` 自研**无人深空式可自由驾驶星舰（`sencly_stellaris:starship`）+ `star_space` 3D 实景恒星系空域 + 脉冲引擎（Pulse Drive）+ 3D 行星球体渲染 + 第一人称座舱 HUD + 物理小行星带**（冲破 Y=380 无弹窗直入 3D 太空，飞入目标星球大气光晕自动再入着陆）。见 [模块边界与升级](docs/architecture/sencly-modules.md) 和 [星系模块](modules/stellaris/README.md)。
+**模块拆分、无人深空式星际飞行与外部 Stellaris 框架。** 工厂、多方块物流与戴森云继续由 `sencly-core` 提供，旧注册 ID 保持 `sencly`；矩阵科技树已扩展至 12 节点 3×4 网格（母星蓝/红/化工/黄 → 恒星系勘测/星际航行/异星钛冶金/PLS → ILS/信息矩阵紫/引力矩阵绿/中期戴森云工程），并通过 `mods.lock.json` 正式接入外部 **`Stellaris 1.4.25` + `Potentials 0.7.1`** 太空框架，同时在 `sencly-stellaris` 自研**无人深空式可自由驾驶星舰（`sencly_stellaris:starship`）+ `star_space` 3D 实景恒星系空域 + 脉冲引擎（Pulse Drive）+ 3D 行星与动态戴森云太阳帆环带渲染 + 舰载采矿激光（左键）+ 空间翘曲器瞬间跃迁（B 键）+ 第一人称座舱 HUD + 物理小行星带**。见 [模块边界与升级](docs/architecture/sencly-modules.md) 和 [星系模块](modules/stellaris/README.md)。
 
 **作者 Sencly**　｜　0.3.0　｜　Minecraft Java 1.21.1 · NeoForge 21.1.211 · Java 21
 

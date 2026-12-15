@@ -24,7 +24,7 @@ import plan.sencly.multiblock.MultiblockBlueprint;
 import plan.sencly.multiblock.MultiblockHost;
 
 /** The manufacturing & GTNH-multiblock side of a matrix lab tower. Research never reads this inventory. */
-final class MatrixManufacturer extends BaseContainerBlockEntity implements IEnergyStorage, WorldlyContainer, MultiblockHost {
+public final class MatrixManufacturer extends BaseContainerBlockEntity implements IEnergyStorage, WorldlyContainer, MultiblockHost {
     static final Supplier<BlockEntityType<MatrixManufacturer>> TYPE = Industry.TYPES.register("matrix_lab",
         () -> BlockEntityType.Builder.of(MatrixManufacturer::new, MatrixContent.LAB.get()).build(null));
 
@@ -35,7 +35,7 @@ final class MatrixManufacturer extends BaseContainerBlockEntity implements IEner
         });
     }
 
-    private static final int OUT = 8, SIZE = 9, CAPACITY = 16000;
+    private static final int OUT = 8, SIZE = 9, CAPACITY = 32000;
     static final int RATE = 20, OUTPUT_COUNT = 4;
     private NonNullList<ItemStack> items = NonNullList.withSize(SIZE, ItemStack.EMPTY);
     boolean manufacturing;
@@ -70,12 +70,21 @@ final class MatrixManufacturer extends BaseContainerBlockEntity implements IEner
     }
 
     record Batch(String product, int ticks, Map<String,Integer> inputs) {}
-    static final List<Batch> RECIPES = List.of(
+    static final List<Batch> RECIPES = new java.util.concurrent.CopyOnWriteArrayList<>(List.of(
         new Batch("sencly:matrix_blue", 60, Map.of("minecraft:glass",2,"minecraft:redstone",1,"sencly:coil",1)),
         new Batch("sencly:matrix_red", 100, Map.of("sencly:energy_substrate",1,"sencly:circuit",1,
             "sencly:coil",1,"sencly:vacuum_tube",1)),
         new Batch("sencly:matrix_yellow", 140, Map.of("sencly:structure_substrate",1,"sencly:processor",1,
-            "sencly:micro_crystal",1,"oritech:steel_ingot",1)));
+            "sencly:micro_crystal",1,"oritech:steel_ingot",1))));
+
+    /** Extension hook for satellite modules (e.g. Purple Information & Green Gravity Matrices using off-world titanium). */
+    public static void registerBatch(String product, int ticks, Map<String,Integer> inputs) {
+        if (product == null || product.isBlank() || ticks <= 0 || inputs == null || inputs.isEmpty()) return;
+        for (Batch existing : RECIPES) {
+            if (existing.product.equals(product)) return;
+        }
+        RECIPES.add(0, new Batch(product, ticks, Map.copyOf(inputs)));
+    }
 
     static Item item(String id) { return BuiltInRegistries.ITEM.get(ResourceLocation.parse(id)); }
 

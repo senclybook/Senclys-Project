@@ -1,0 +1,30 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "stellaris"
+    }
+  ],
+  "type": "sencly:research_shaped",
+  "requires": "interstellar_flight",
+  "category": "misc",
+  "pattern": [
+    "SSS",
+    "HCH"
+  ],
+  "key": {
+    "S": {
+      "tag": "c:ingots/steel"
+    },
+    "H": {
+      "tag": "c:ingots/heavy_metal"
+    },
+    "C": {
+      "item": "sencly:machine_casing"
+    }
+  },
+  "result": {
+    "id": "stellaris:rocket_launch_pad",
+    "count": 3
+  }
+}

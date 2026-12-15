@@ -12,7 +12,7 @@
 
 **自研阶梯发电与跨星能量枢纽（`sencly`）。** 在燃煤发电机（40 FE/t）与架空电网基础上，内置完整戴森球风格自研电力体系：**风力涡轮机**（24～64 FE/t 随海拔与风雨加成）、**太阳能板**（48 FE/t 无煤邻星开荒）、**高阶热能发电机**（180 FE/t 基荷）、**能量枢纽 + 工业蓄电池**（200,000 FE / 400 FE/t 充放电双模式切换，母星充饱运往隔壁星放电）。
 
-**模块拆分与科技树。** 工厂继续由 `sencly-core` 提供，旧注册 ID 保持 `sencly`；矩阵科技树已扩展至 6 节点（母星三基础 → 恒星系勘测 → 星际航行 → 异星钛冶金），与 `sencly-stellaris` 的星图、轨道推进器及邻星钛处理链联动。见 [模块边界与升级](docs/architecture/sencly-modules.md) 和 [星系模块](modules/stellaris/README.md)。
+**模块拆分、外部 Stellaris 太空框架与科技树。** 工厂继续由 `sencly-core` 提供，旧注册 ID 保持 `sencly`；矩阵科技树已扩展至 7 节点（母星三基础 + 钛前化工 → 恒星系勘测 → 星际航行 → 异星钛冶金），并通过 `mods.lock.json` 正式接入外部 **`Stellaris 1.4.25` + `Potentials 0.7.1`** 太空框架（保留火箭、宇航服、氧气与月球/火星等星球维度；通过独立脚本 `sencly_stellaris_compat.js` 禁用重复的发电机、线缆与蓄电仓；将火箭引擎/组装站/发射平台与化工燃油桶绑定到「星际航行」科技并由 `sencly-stellaris` 施加离星轨道封锁、月球/火星矿脉粗钛伴生掉落与化工塔 3× 硫酸酸浸提纯）。见 [模块边界与升级](docs/architecture/sencly-modules.md) 和 [星系模块](modules/stellaris/README.md)。
 
 **作者 Sencly**　｜　0.3.0　｜　Minecraft Java 1.21.1 · NeoForge 21.1.211 · Java 21
 

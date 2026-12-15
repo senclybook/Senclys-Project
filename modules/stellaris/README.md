@@ -1,12 +1,22 @@
 # sencly-stellaris 0.1.0
 
-可选扩展，依赖 Sencly 核心（模组 ID 仍为 `sencly`，0.3.x）、Minecraft 1.21.1、NeoForge 21.1.211 和 Java 21。客户端、服务端同装。本版已接入**随机初始恒星系规划 + 队伍科技树门控（恒星系勘测 → 星际航行 → 异星钛冶金）+ 隔壁星钛处理物品与配方链**；真实外星维度生成与发射台传送留待下一阶段接入。
+可选扩展，依赖 Sencly 核心（模组 ID 仍为 `sencly`，0.3.x）、Minecraft 1.21.1、NeoForge 21.1.211 和 Java 21。客户端、服务端同装。本版已正式对接外部 **`Stellaris 1.4.25`（+ `Potentials 0.7.1`，内嵌 `Sky Aesthetics`）** 太空框架，完整实现**随机初始恒星系规划 + 队伍科技树门控（恒星系勘测 → 星际航行 → 异星钛冶金）+ 真实火箭科技绑定 + 离母星维度封锁 + 月球/火星矿脉粗钛伴生掉落 + 化工反应塔 3× 硫酸酸浸提纯**。
+
+## 外部 Stellaris 框架桥接规则（外借框架 + 自研主体玩法）
+
+- **依赖锁定**：`mods.lock.json` 已锁定 `stellaris-1.21-neoforge-1.4.25.jar` 与 `potentials-neoforge-1.21-0.7.1.jar`（官方 Modrinth CDN + SHA-256），由 `tools/fetch_locked_addons.py` 拉取并由 `tools/build.py` 自动装入发布实例。
+- **冲突清理（`sencly_stellaris_compat.js`）**：禁用与自研电力系统重复的 Stellaris 发电机（燃煤/柴油/太阳能/核能）、各级线缆与蓄电仓；将依赖线缆的燃油精炼机、水泵与月球车改接至 `sencly:cable`；提供工业塑料片替代羊毛制作宇航服，并打通 Stellaris ↔ Oritech 钢锭互通。
+- **火箭与燃料科技门控（`sencly:research_shaped`）**：移除原版早期火箭站、发射台与火箭引擎配方，改由解锁 `interstellar_flight` 科技后的专属配方接管（火箭引擎核心消耗 `sencly_stellaris:orbital_thruster`；同时支持用钛前化工塔产出的 4×`sencly:refined_fuel` + 铁桶直接制得 `stellaris:fuel_bucket`）。
+- **离母星轨道封锁与邻星钛矿闭环（`Stellaris.java`）**：
+  - 生存/冒险玩家在队伍解锁 `interstellar_flight` 前尝试跃迁至任意 `stellaris:*` 维度将被 `EntityTravelToDimensionEvent` 拦截（返回主世界永不拦截）。
+  - 登月开采 `stellaris:moon_desh_ore`（基础 ×1）或登陆火星开采 `mars_ostrum_ore` / `mars_tharsite_ore`（基础 ×2，支持时运、排除精准采集）时直接伴生掉落 `sencly_stellaris:raw_titanium`。
+  - 通过 `ChemicalTower.registerReaction(...)` 向 3×3×3 多方块化工反应塔注册 3 条进阶反应：`1×粗钛 + 1×硫酸 → 3×精炼钛粉 + 1×硫粉`、`2×粗戴斯 + 1×硫酸 → 2×精炼钛粉 + 1×戴斯锭`、`4×精炼合成燃油 + 1×铁桶 → 1×燃油桶`。
 
 ## 科技树与星际推进闭环（矩阵研究站）
 
 1. **恒星系勘测**（`orbital_survey`，前置：`structure`，耗 蓝×16 红×12 黄×4）：解锁「恒星系星图仪」（`sencly_stellaris:star_chart`）与玩家指令 `/sencly_stellaris chart`，锁定并查看本存档随机生成的恒星系、隔壁首航星名称、轨道与钛矿保底储量。
-2. **星际航行**（`interstellar_flight`，双前置：`precision` + `orbital_survey`，耗 蓝×24 红×16 黄×12）：解锁离开母星前往隔壁首航星的航行许可（`Stellaris.canDepart(player)`）、玩家指令 `/sencly_stellaris flight` 与「星际推进模块」（`sencly_stellaris:orbital_thruster`）。首航免翘曲器。
-3. **异星钛冶金**（`titanium_metallurgy`，前置：`interstellar_flight`，耗 蓝×24 红×20 黄×16）：解锁隔壁星粗钛提炼与「钛合金板」（`sencly_stellaris:titanium_alloy`）加工链（异星粗钛 → Oritech 粉碎双倍精炼钛粉 → 熔炼/高炉/精炼站出精炼钛锭 → 钛合金板）。
+2. **星际航行**（`interstellar_flight`，双前置：`precision` + `orbital_survey`，耗 蓝×24 红×16 黄×12）：解除离母星轨道封锁（`Stellaris.canDepart(player)`），解锁玩家指令 `/sencly_stellaris flight`、「星际推进模块」（`sencly_stellaris:orbital_thruster`）以及 Stellaris 火箭引擎、火箭组装站、火箭发射平台与化工燃油桶配方。首航免翘曲器。
+3. **异星钛冶金**（`titanium_metallurgy`，前置：`interstellar_flight`，耗 蓝×24 红×20 黄×16）：解锁隔壁星粗钛提炼与「钛合金板」（`sencly_stellaris:titanium_alloy`）加工链（1×直烧 / 2×Oritech 粉碎 / 3×化工反应塔硫酸酸浸出精炼钛粉 → 精炼钛锭 → 钛合金板）。
 
 ## 指令列表
 

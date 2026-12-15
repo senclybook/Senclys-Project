@@ -11,7 +11,7 @@ import fetch_locked_addons as fetch
 class LockedAddonsTest(unittest.TestCase):
     def test_locked_sources(self):
         items = list(fetch.entries())
-        self.assertEqual(len(items), 5)
+        self.assertEqual(len(items), 7)
         for name, url, expected in items:
             self.assertTrue(fetch.valid_url(url))
             self.assertEqual(len(expected), 64)

@@ -68,7 +68,7 @@ public final class ChemicalTower {
                     String primary, int primaryCount, String byproduct, int byproductCount) {}
 
     // Ordered from more specific multi-ingredient recipes to simpler base recipes so reactions never collide.
-    static final List<Reaction> REACTIONS = List.of(
+    static final List<Reaction> REACTIONS = new java.util.concurrent.CopyOnWriteArrayList<>(List.of(
         new Reaction("chem_circuit", 100,
             Map.of("sencly:plastic_sheet", 2, "sencly:copper_wire", 2, "sencly:sulfuric_acid", 1),
             "sencly:circuit", 4, "", 0),
@@ -93,7 +93,19 @@ public final class ChemicalTower {
         new Reaction("coal_coking", 100,
             Map.of("minecraft:coal", 2, "minecraft:sand", 1),
             "sencly:graphite", 2, "sencly:sulfur_dust", 1)
-    );
+    ));
+
+    /** Extension hook for satellite modules (e.g. sencly_stellaris acid leaching & rocket fuel synthesis). */
+    public static void registerReaction(String id, int ticks, Map<String, Integer> inputs,
+            String primary, int primaryCount, String byproduct, int byproductCount) {
+        if (id == null || id.isBlank() || ticks <= 0 || inputs == null || inputs.isEmpty()) return;
+        for (Reaction existing : REACTIONS) {
+            if (existing.id.equals(id)) return;
+        }
+        REACTIONS.add(0, new Reaction(id, ticks, Map.copyOf(inputs),
+            primary == null ? "" : primary, primaryCount,
+            byproduct == null ? "" : byproduct, byproductCount));
+    }
 
     static Item item(String id) {
         return id.isEmpty() ? Items.AIR : BuiltInRegistries.ITEM.get(ResourceLocation.parse(id));

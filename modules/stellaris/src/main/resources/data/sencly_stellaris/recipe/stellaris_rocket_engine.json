@@ -1,0 +1,34 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "stellaris"
+    }
+  ],
+  "type": "sencly:research_shaped",
+  "requires": "interstellar_flight",
+  "category": "misc",
+  "pattern": [
+    "HSH",
+    "TKT",
+    "S S"
+  ],
+  "key": {
+    "H": {
+      "tag": "c:ingots/heavy_metal"
+    },
+    "S": {
+      "tag": "c:ingots/steel"
+    },
+    "T": {
+      "item": "sencly:turbine"
+    },
+    "K": {
+      "item": "sencly_stellaris:orbital_thruster"
+    }
+  },
+  "result": {
+    "id": "stellaris:rocket_engine",
+    "count": 1
+  }
+}

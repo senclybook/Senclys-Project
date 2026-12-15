@@ -126,5 +126,17 @@
     "sha256": "f1d8bb6beb736d566e1ef5f9cf53ffe32d820668c79ca4599c856c61f4aed9ee",
     "url": "https://cdn.modrinth.com/data/8BmcQJ2H/versions/k7D9pAsm/geckolib-neoforge-1.21.1-4.9.6.jar",
     "side": "both"
+  },
+  "potentials": {
+    "file": "potentials-neoforge-1.21-0.7.1.jar",
+    "sha256": "b09ac57b03593b62e044b5e73536c369598f5181180050942f973210bfdf4cc7",
+    "url": "https://cdn.modrinth.com/data/J9pKOkxP/versions/EEjnSxLK/potentials-neoforge-1.21-0.7.1.jar",
+    "side": "both"
+  },
+  "stellaris": {
+    "file": "stellaris-1.21-neoforge-1.4.25.jar",
+    "sha256": "ef858a5718f1e1011944e830601b6049d4d66d87f6aa7ee66ba2d4981692efdd",
+    "url": "https://cdn.modrinth.com/data/ItTQpuBn/versions/5BraaKfR/stellaris-1.21-neoforge-1.4.25.jar",
+    "side": "both"
   }
 }

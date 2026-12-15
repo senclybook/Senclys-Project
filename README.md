@@ -6,7 +6,7 @@
 
 **仓库目录索引。** 本仓库已按模块源码（`src/`、`modules/{arrival,outpost,stellaris}/`）、整合包配置（`pack/`、`config/`、`kubejs/`）、分类文档（[docs/README.md](docs/README.md)）、工程工具（[tools/README.md](tools/README.md)）与历史归档（`archive/legacy-0.2.0/`）分门别类存储。
 
-**默认物品美术规范（GTNH 32×32）。** 全部内置物品贴图（核心模组 38 件 + 星系模组 6 件）已默认采用统一 **GTNH 32×32** 工业像素画风，不再需要外部资源包，旧版 16×16 物品绘制死代码与历史对照包已移除。后续新增物品均沿用 `tools/art/gtnh/`、`PowerArt.java`、`MultiblockArt.java`、`ChemArt.java` 与 `tools/art/StellarisArt.java` 的调色盘与描边规范，并由 `tools/test_bundle.py` 自动守卫分辨率一致性。
+**默认物品美术规范（GTNH 32×32）。** 全部内置物品贴图（核心模组 38 件 + 星系模组 7 件）已默认采用统一 **GTNH 32×32** 工业像素画风，不再需要外部资源包，旧版 16×16 物品绘制死代码与历史对照包已移除。后续新增物品均沿用 `tools/art/gtnh/`、`PowerArt.java`、`MultiblockArt.java`、`ChemArt.java` 与 `tools/art/StellarisArt.java` 的调色盘与描边规范，并由 `tools/test_bundle.py` 自动守卫分辨率一致性。
 
 **GTNH 风格多方块大型设备与钛前化工（`plan.sencly.multiblock` + `ChemicalTower`）。** 内置可复用的多方块蓝图校验、仓室绑定（`sencly:machine_casing`、`sencly:chem_casing`、`sencly:research_glass`、`sencly:energy_hatch`、`sencly:item_hatch`）与**全息结构投影仪（`sencly:structure_projector`）**——右键任意多方块主控开启 20 秒 3D 蓝图虚影，潜行右键可消耗背包材料一键自动搭建。**矩阵研究站**与**化工反应塔**（红→黄矩阵段钛前化工：高纯石墨、硫粉、工业硫酸、精炼燃油、工业塑料片、高纯硅晶圆及高产电路/微晶线）均支持 1～4 层叠层提速至 2.5×。
 

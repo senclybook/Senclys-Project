@@ -22,6 +22,7 @@ public final class StellarisItems {
         props -> new ActionItem(props.stacksTo(1), "star_chart", Stellaris::showPlayerChart));
     public static final DeferredItem<Item> ORBITAL_THRUSTER = ITEMS.registerItem("orbital_thruster",
         props -> new ActionItem(props.stacksTo(16), "orbital_thruster", Stellaris::showFlightReadiness));
+    public static final DeferredItem<Item> STARSHIP = ITEMS.registerItem("starship", StarshipItem::new);
     public static final DeferredItem<Item> RAW_TITANIUM = part("raw_titanium");
     public static final DeferredItem<Item> TITANIUM_DUST = part("titanium_dust");
     public static final DeferredItem<Item> TITANIUM_INGOT = part("titanium_ingot");
@@ -41,6 +42,7 @@ public final class StellarisItems {
         if (key.equals("minecraft:redstone_blocks")) {
             event.accept(STAR_CHART.get());
             event.accept(ORBITAL_THRUSTER.get());
+            event.accept(STARSHIP.get());
         } else if (key.equals("minecraft:ingredients")) {
             event.accept(RAW_TITANIUM.get());
             event.accept(TITANIUM_DUST.get());

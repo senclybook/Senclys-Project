@@ -1,0 +1,34 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "interstellar_flight",
+  "category": "misc",
+  "pattern": [
+    "SGS",
+    "EPE",
+    "TKT"
+  ],
+  "key": {
+    "S": {
+      "tag": "c:ingots/steel"
+    },
+    "G": {
+      "item": "minecraft:tinted_glass"
+    },
+    "E": {
+      "item": "sencly:plastic_sheet"
+    },
+    "P": {
+      "item": "sencly:processor"
+    },
+    "T": {
+      "item": "sencly_stellaris:orbital_thruster"
+    },
+    "K": {
+      "item": "sencly:machine_frame"
+    }
+  },
+  "result": {
+    "id": "sencly_stellaris:starship",
+    "count": 1
+  }
+}

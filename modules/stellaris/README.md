@@ -2,7 +2,10 @@
 
 可选扩展，依赖 Sencly 核心（模组 ID 仍为 `sencly`，0.3.x）、Minecraft 1.21.1、NeoForge 21.1.211 和 Java 21。客户端、服务端同装。本版已正式对接外部 **`Stellaris 1.4.25`（+ `Potentials 0.7.1`，内嵌 `Sky Aesthetics`）** 太空框架，完整实现**随机初始恒星系规划 + 队伍科技树门控（恒星系勘测 → 星际航行 → 异星钛冶金）+ 真实火箭科技绑定 + 离母星维度封锁 + 月球/火星矿脉粗钛伴生掉落 + 化工反应塔 3× 硫酸酸浸提纯**。
 
-## 外部 Stellaris 框架桥接规则（外借框架 + 自研主体玩法）
+- **无人深空式自主驾驶星舰与 3D 恒星系空域（`StarshipEntity` + `StarshipClient` + `sencly_stellaris:star_space`）**：
+  - 解锁「星际航行」后可合成**远辰星际飞船（`sencly_stellaris:starship`）**：支持星球表面 VTOL 悬停/巡航、抬头拉升冲破 `Y=380` 无 2D 选星界面直入 3D 零重力恒星系空域（`star_space`）。
+  - 空域内按存档种子实景渲染 360° 星空、恒星与 5 颗巨型 3D 光照行星球体+大气光晕，配备第一人称座舱 HUD（3D 投影星球菱形标尺、距离/ETA、气密维生保护）、长按 `G`（或 `W+Space`）触发**脉冲引擎（Pulse Drive）**星流隧道高速巡航与沿途可采矿物理小行星带；飞入目标星球大气光晕自动再入对应 `Stellaris` 星球高空滑翔着陆。
+- **外部 Stellaris 框架桥接规则（外借框架 + 自研主体玩法）**：
 
 - **依赖锁定**：`mods.lock.json` 已锁定 `stellaris-1.21-neoforge-1.4.25.jar` 与 `potentials-neoforge-1.21-0.7.1.jar`（官方 Modrinth CDN + SHA-256），由 `tools/fetch_locked_addons.py` 拉取并由 `tools/build.py` 自动装入发布实例。
 - **冲突清理（`sencly_stellaris_compat.js`）**：禁用与自研电力系统重复的 Stellaris 发电机（燃煤/柴油/太阳能/核能）、各级线缆与蓄电仓；将依赖线缆的燃油精炼机、水泵与月球车改接至 `sencly:cable`；提供工业塑料片替代羊毛制作宇航服，并打通 Stellaris ↔ Oritech 钢锭互通。

@@ -345,6 +345,43 @@ public class StellarisArt {
         save(dir, "titanium_alloy");
     }
 
+    /** 7. Starship: sleek GTNH 32x32 delta-wing personal starfighter pointing upper-right with cyan canopy & twin thrusters. */
+    static void starship(Path dir) throws Exception {
+        start();
+        // Outer dark armored contour of swept delta-wing starfighter (nose upper-right 28,4; tail lower-left 5,27)
+        poly(K, 28, 4, 24, 14, 27, 22, 23, 26, 15, 22, 11, 27, 6, 26, 5, 21, 10, 17, 6, 9, 10, 5, 18, 8);
+        // Upper swept wing (left-top) & lower swept wing (right-bottom)
+        poly(A, 10, 6, 18, 9, 13, 15, 7, 10);
+        poly(L, 10, 7, 16, 9, 12, 13, 8, 10);
+        line(W, 10, 7, 15, 9);
+        poly(D, 17, 19, 23, 14, 26, 21, 23, 25, 16, 21);
+        poly(A, 18, 19, 23, 15, 25, 21, 23, 24, 17, 21);
+        // Copper aerospace wingtip trim stripes
+        line(C2, 8, 8, 10, 6);
+        line(C3, 9, 8, 11, 7);
+        line(C2, 23, 24, 25, 22);
+        line(C3, 22, 24, 24, 22);
+        // Central metallic fuselage spine
+        poly(TI2, 27, 5, 23, 13, 13, 23, 9, 19, 19, 9);
+        poly(TI4, 26, 6, 21, 13, 13, 21, 11, 19, 19, 11);
+        poly(TI5, 25, 7, 21, 11, 15, 17, 14, 16, 20, 10);
+        px(26, 6, TI6); px(25, 7, TI6);
+        // Pressurized glowing cyan cockpit canopy
+        poly(K, 22, 8, 24, 10, 19, 15, 17, 13);
+        poly(T2, 22, 9, 23, 10, 19, 14, 18, 13);
+        line(T4, 21, 10, 19, 12);
+        px(21, 10, T5);
+        // Twin rear engine nacelles + blazing cyan pulse cores
+        poly(D, 10, 19, 13, 22, 10, 26, 6, 25, 6, 21);
+        poly(B, 10, 20, 12, 22, 9, 25, 7, 24, 7, 22);
+        rect(T2, 6, 22, 3, 3);
+        rect(T4, 6, 23, 2, 2);
+        px(6, 24, T5);
+        px(8, 25, T4);
+        px(5, 25, T3);
+        save(dir, "starship");
+    }
+
     public static void main(String[] args) throws Exception {
         Path out = Path.of(args.length > 0
                 ? args[0]
@@ -355,6 +392,7 @@ public class StellarisArt {
         titaniumDust(out);
         titaniumIngot(out);
         titaniumAlloy(out);
-        System.out.println("Generated 6 GTNH 32x32 Stellaris item sprites in " + out);
+        starship(out);
+        System.out.println("Generated 7 GTNH 32x32 Stellaris item sprites in " + out);
     }
 }

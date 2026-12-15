@@ -1,0 +1,567 @@
+package plan.sencly.stellaris;
+
+import java.util.List;
+import java.util.Random;
+import java.util.function.Supplier;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.portal.DimensionTransition;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import plan.sencly.Sencly;
+
+/**
+ * Free-flight No Man's Sky-style 3D Starship entity.
+ * Supports planetary VTOL/atmospheric flight, seamless climb past Y=380 into 3D star_space,
+ * high-speed Pulse Drive between rendered 3D planets, physical asteroid belts, and atmospheric re-entry landing.
+ */
+public final class StarshipEntity extends Entity {
+    public static final int MAX_FUEL = 10_000;
+    public static final int DEFAULT_START_FUEL = 3_000;
+    public static final ResourceKey<Level> STAR_SPACE_KEY =
+        ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(StarspaceMath.STAR_SPACE_ID));
+
+    static final DeferredRegister<EntityType<?>> ENTITIES =
+        DeferredRegister.create(Registries.ENTITY_TYPE, "sencly_stellaris");
+
+    public static final Supplier<EntityType<StarshipEntity>> TYPE = ENTITIES.register("starship",
+        () -> EntityType.Builder.<StarshipEntity>of(StarshipEntity::new, MobCategory.MISC)
+            .sized(2.6f, 1.55f)
+            .clientTrackingRange(12)
+            .updateInterval(1)
+            .fireImmune()
+            .build("sencly_stellaris:starship"));
+
+    static void register(IEventBus bus) {
+        ENTITIES.register(bus);
+    }
+
+    private static final EntityDataAccessor<Integer> DATA_FUEL =
+        SynchedEntityData.defineId(StarshipEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> DATA_PULSE =
+        SynchedEntityData.defineId(StarshipEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Integer> DATA_SPEED =
+        SynchedEntityData.defineId(StarshipEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_REENTRY =
+        SynchedEntityData.defineId(StarshipEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_ROLL =
+        SynchedEntityData.defineId(StarshipEntity.class, EntityDataSerializers.INT);
+
+    private byte inputForward, inputStrafe, inputVertical;
+    private boolean inputPulse;
+    private int inputFreshTicks;
+    private int transitionCooldown;
+    private int warnCooldown;
+    private float targetYaw, targetPitch;
+
+    public StarshipEntity(EntityType<? extends StarshipEntity> type, Level level) {
+        super(type, level);
+        this.blocksBuilding = true;
+    }
+
+    public StarshipEntity(Level level, double x, double y, double z, float yaw, int fuel) {
+        this(TYPE.get(), level);
+        setPos(x, y, z);
+        setYRot(yaw);
+        this.yRotO = yaw;
+        this.targetYaw = yaw;
+        setFuel(fuel);
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(DATA_FUEL, DEFAULT_START_FUEL);
+        builder.define(DATA_PULSE, false);
+        builder.define(DATA_SPEED, 0);
+        builder.define(DATA_REENTRY, 0);
+        builder.define(DATA_ROLL, 0);
+    }
+
+    public int getFuel() { return entityData.get(DATA_FUEL); }
+    public void setFuel(int fuel) { entityData.set(DATA_FUEL, Mth.clamp(fuel, 0, MAX_FUEL)); }
+    public boolean isPulseActive() { return entityData.get(DATA_PULSE); }
+    public float getDisplaySpeed() { return entityData.get(DATA_SPEED) / 100.0f; }
+    public int getReentryTicks() { return entityData.get(DATA_REENTRY); }
+    public float getRollDegrees() { return entityData.get(DATA_ROLL) / 10.0f; }
+    public boolean isInStarSpace() { return level().dimension().equals(STAR_SPACE_KEY); }
+
+    void applyPilotInput(byte forward, byte strafe, byte vertical, boolean pulse, float yaw, float pitch) {
+        this.inputForward = (byte) Mth.clamp(forward, -1, 1);
+        this.inputStrafe = (byte) Mth.clamp(strafe, -1, 1);
+        this.inputVertical = (byte) Mth.clamp(vertical, -1, 1);
+        this.inputPulse = pulse;
+        this.targetYaw = yaw;
+        this.targetPitch = Mth.clamp(pitch, -80.0f, 80.0f);
+        this.inputFreshTicks = 10;
+    }
+
+    @Override public boolean isPickable() { return !isRemoved(); }
+    @Override public boolean canBeCollidedWith() { return true; }
+    @Override public boolean isPushable() { return false; }
+
+    @Override
+    public LivingEntity getControllingPassenger() {
+        return getFirstPassenger() instanceof LivingEntity living ? living : null;
+    }
+
+    @Override
+    protected void positionRider(Entity passenger, MoveFunction move) {
+        if (!hasPassenger(passenger)) return;
+        move.accept(passenger, getX(), getY() + 0.35, getZ());
+    }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (level().isClientSide || isRemoved()) return true;
+        if (source.getEntity() instanceof ServerPlayer sp && getPassengers().isEmpty() && sp.isShiftKeyDown()) {
+            packIntoInventory(sp);
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    public InteractionResult interact(Player player, InteractionHand hand) {
+        if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+        ItemStack stack = player.getItemInHand(hand);
+        if (!level().isClientSide && player instanceof ServerPlayer sp) {
+            int addFuel = fuelValue(stack);
+            if (addFuel > 0) {
+                if (getFuel() >= MAX_FUEL) {
+                    Sencly.tell(sp, "星舰燃料舱已满（100%）。");
+                    return InteractionResult.CONSUME;
+                }
+                setFuel(getFuel() + addFuel);
+                String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+                if (!sp.isCreative()) {
+                    stack.shrink(1);
+                    if (id.equals("stellaris:fuel_bucket")) {
+                        Sencly.give(sp, new ItemStack(Items.BUCKET));
+                    }
+                }
+                level().playSound(null, blockPosition(), SoundEvents.BUCKET_EMPTY, SoundSource.PLAYERS, 0.8f, 1.2f);
+                Sencly.tell(sp, "星舰补给完成：当前燃料 " + (getFuel() * 100 / MAX_FUEL) + "%（" + getFuel() + "/" + MAX_FUEL + "）。");
+                return InteractionResult.CONSUME;
+            }
+            if (sp.isShiftKeyDown() && stack.isEmpty() && getPassengers().isEmpty()) {
+                packIntoInventory(sp);
+                return InteractionResult.CONSUME;
+            }
+            if (getPassengers().isEmpty()) {
+                sp.startRiding(this);
+                StarshipNet.syncPlayer(sp);
+                Sencly.tell(sp, "已进入星舰驾驶舱：W/S 推力 · 鼠标转向 · Space 爬升/脉冲 · G 脉冲引擎 · Ctrl 下降。抬头拉升过 Y=380 即可冲出大气层！");
+                return InteractionResult.CONSUME;
+            }
+        }
+        return InteractionResult.sidedSuccess(level().isClientSide);
+    }
+
+    private void packIntoInventory(ServerPlayer sp) {
+        ItemStack shipItem = StarshipItem.createWithFuel(getFuel());
+        Sencly.give(sp, shipItem);
+        level().playSound(null, blockPosition(), SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.PLAYERS, 0.8f, 1.1f);
+        Sencly.tell(sp, "已收纳星际飞船（保留燃料 " + (getFuel() * 100 / MAX_FUEL) + "%）。");
+        discard();
+    }
+
+    private static int fuelValue(ItemStack stack) {
+        if (stack.isEmpty()) return 0;
+        String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+        return switch (id) {
+            case "stellaris:fuel_bucket" -> 10_000;
+            case "sencly:energy_cell" -> 4_000;
+            case "sencly:refined_fuel" -> 2_500;
+            case "sencly:graphite" -> 1_200;
+            case "minecraft:coal_block" -> 1_000;
+            default -> 0;
+        };
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (transitionCooldown > 0) transitionCooldown--;
+        if (warnCooldown > 0) warnCooldown--;
+        if (level().isClientSide) {
+            tickClientParticles();
+            return;
+        }
+        if (getReentryTicks() > 0) {
+            entityData.set(DATA_REENTRY, getReentryTicks() - 1);
+        }
+
+        ServerPlayer pilot = getFirstPassenger() instanceof ServerPlayer sp ? sp : null;
+        if (pilot == null) {
+            inputForward = 0;
+            inputStrafe = 0;
+            inputVertical = 0;
+            inputPulse = false;
+            entityData.set(DATA_PULSE, false);
+            entityData.set(DATA_ROLL, (int) (entityData.get(DATA_ROLL) * 0.8f));
+            Vec3 vel = getDeltaMovement();
+            if (!isInStarSpace()) {
+                vel = new Vec3(vel.x * 0.78, Math.max(-0.35, vel.y - 0.04), vel.z * 0.78);
+            } else {
+                vel = vel.scale(0.88);
+            }
+            setDeltaMovement(vel);
+            move(MoverType.SELF, vel);
+            entityData.set(DATA_SPEED, (int) Math.round(vel.length() * 20.0 * 100.0));
+            return;
+        }
+
+        if (inputFreshTicks > 0) {
+            inputFreshTicks--;
+        } else {
+            inputForward = 0;
+            inputStrafe = 0;
+            inputVertical = 0;
+            inputPulse = false;
+        }
+
+        // Smooth aerospace orientation following pilot mouse look
+        float yawDiff = Mth.wrapDegrees(targetYaw - getYRot());
+        setYRot(getYRot() + yawDiff * 0.32f);
+        setXRot(Mth.lerp(0.32f, getXRot(), targetPitch));
+        float desiredRoll = Mth.clamp(-yawDiff * 1.4f - inputStrafe * 18.0f, -35.0f, 35.0f);
+        float nextRoll = Mth.lerp(0.25f, getRollDegrees(), desiredRoll);
+        entityData.set(DATA_ROLL, Math.round(nextRoll * 10.0f));
+
+        boolean inSpace = isInStarSpace();
+        boolean hasFuel = getFuel() > 0 || pilot.isCreative();
+        boolean pulsing = inSpace && inputPulse && hasFuel;
+        entityData.set(DATA_PULSE, pulsing);
+
+        Vec3 look = Vec3.directionFromRotation(getXRot(), getYRot()).normalize();
+        Vec3 right = new Vec3(-look.z, 0, look.x);
+        if (right.lengthSqr() > 1e-4) right = right.normalize();
+
+        Vec3 vel = getDeltaMovement();
+        if (inSpace) {
+            if (pulsing) {
+                Vec3 pulseDir = look;
+                // Gentle NMS target lock guidance toward planet under reticle
+                var bodies = StarshipNet.serverBodies(pilot.server);
+                var locked = StarspaceMath.targetUnderReticle(bodies, getX(), getY(), getZ(), look.x, look.y, look.z, 10.0);
+                if (locked.isPresent() && locked.get().landable()) {
+                    var target = locked.get();
+                    Vec3 toTarget = new Vec3(target.x() - getX(), target.y() - getY(), target.z() - getZ()).normalize();
+                    pulseDir = look.scale(0.82).add(toTarget.scale(0.18)).normalize();
+                }
+                vel = vel.scale(0.86).add(pulseDir.scale(0.78));
+                if (vel.length() > StarspaceMath.PULSE_MAX_SPEED) {
+                    vel = vel.normalize().scale(StarspaceMath.PULSE_MAX_SPEED);
+                }
+                if (!pilot.isCreative() && tickCount % 4 == 0) setFuel(getFuel() - 2);
+            } else {
+                Vec3 accel = Vec3.ZERO;
+                if (hasFuel || inputForward <= 0) {
+                    accel = accel.add(look.scale(inputForward * 0.16));
+                    accel = accel.add(right.scale(inputStrafe * 0.12));
+                    accel = accel.add(0, inputVertical * 0.12, 0);
+                }
+                vel = vel.scale(0.92).add(accel);
+                if (vel.length() > StarspaceMath.CRUISE_MAX_SPEED) {
+                    vel = vel.normalize().scale(StarspaceMath.CRUISE_MAX_SPEED);
+                }
+                if (!pilot.isCreative() && accel.lengthSqr() > 1e-4 && tickCount % 16 == 0) {
+                    setFuel(getFuel() - 1);
+                }
+            }
+            // Soft altitude envelope in star_space
+            if (getY() < StarspaceMath.MIN_SPACE_Y && vel.y < 0) vel = new Vec3(vel.x, 0.2, vel.z);
+            if (getY() > StarspaceMath.MAX_SPACE_Y && vel.y > 0) vel = new Vec3(vel.x, -0.2, vel.z);
+        } else {
+            // Planetary VTOL & atmospheric flight
+            Vec3 accel = Vec3.ZERO;
+            if (hasFuel) {
+                accel = accel.add(look.scale(inputForward * 0.15));
+                accel = accel.add(right.scale(inputStrafe * 0.11));
+                accel = accel.add(0, inputVertical * 0.14, 0);
+            } else {
+                // Emergency low-thrust glide so player can always land safely even at 0 fuel
+                accel = accel.add(look.scale(inputForward * 0.05));
+            }
+            // Hover stabilization when airborne with no vertical input; gentle descent if grounded/descending
+            double drag = onGround() && inputForward == 0 && inputVertical <= 0 ? 0.72 : 0.88;
+            vel = vel.scale(drag).add(accel);
+            if (!onGround() && inputVertical == 0 && inputForward == 0 && getReentryTicks() == 0) {
+                vel = new Vec3(vel.x, vel.y * 0.80, vel.z); // VTOL hover lock
+            }
+            if (getReentryTicks() > 0 && vel.y > -0.45) {
+                vel = new Vec3(vel.x, Math.max(-0.95, vel.y - 0.04), vel.z);
+            }
+            if (vel.length() > StarspaceMath.PLANET_MAX_SPEED) {
+                vel = vel.normalize().scale(StarspaceMath.PLANET_MAX_SPEED);
+            }
+            if (!pilot.isCreative() && accel.lengthSqr() > 1e-4 && tickCount % 12 == 0) {
+                setFuel(getFuel() - 1);
+            }
+        }
+
+        setDeltaMovement(vel);
+        move(MoverType.SELF, vel);
+        fallDistance = 0.0f;
+        pilot.fallDistance = 0.0f;
+        entityData.set(DATA_SPEED, (int) Math.round(vel.length() * 20.0 * 100.0));
+
+        // Dimension transitions & space interactions
+        if (transitionCooldown == 0 && level() instanceof ServerLevel serverLevel) {
+            if (!inSpace && getY() >= StarspaceMath.EXIT_ALTITUDE) {
+                tryBreakIntoStarSpace(serverLevel, pilot);
+            } else if (inSpace) {
+                tickStarSpaceServer(serverLevel, pilot);
+            }
+        }
+    }
+
+    private void tryBreakIntoStarSpace(ServerLevel currentLevel, ServerPlayer pilot) {
+        if (!pilot.isCreative() && !Stellaris.canDepart(pilot)) {
+            setDeltaMovement(getDeltaMovement().x, -0.4, getDeltaMovement().z);
+            if (warnCooldown == 0) {
+                warnCooldown = 60;
+                Sencly.tell(pilot, "轨道封锁：尚未解锁「星际航行」科技（按 T 提交研究），无法冲出大气层！");
+            }
+            return;
+        }
+        ServerLevel space = pilot.server.getLevel(STAR_SPACE_KEY);
+        if (space == null) {
+            if (warnCooldown == 0) {
+                warnCooldown = 80;
+                Sencly.tell(pilot, "恒星系 3D 空域维度（sencly_stellaris:star_space）未加载，请重新进入存档以初始化维度。");
+            }
+            return;
+        }
+        var bodies = StarshipNet.serverBodies(pilot.server);
+        var spawn = StarspaceMath.exitSpawnPos(bodies, currentLevel.dimension().location().toString());
+        // Returning from an off-world planet to space is emergency-free; leaving Overworld burns small launch boost
+        boolean fromHome = currentLevel.dimension().equals(Level.OVERWORLD);
+        int nextFuel = (fromHome && !pilot.isCreative()) ? Math.max(0, getFuel() - 200) : getFuel();
+        Sencly.tell(pilot, "已突破大气层进入「恒星系 3D 实景空域」！准星对准发光星球长按 G（或 W+Space）启动脉冲引擎！");
+        transferWithPilot(pilot, space, new Vec3(spawn.x(), spawn.y(), spawn.z()), spawn.yaw(), spawn.pitch(), nextFuel, 0);
+    }
+
+    private void tickStarSpaceServer(ServerLevel space, ServerPlayer pilot) {
+        var bodies = StarshipNet.serverBodies(pilot.server);
+
+        // 1. Sun thermal exclusion zone
+        var sun = bodies.get(0);
+        double dSun = sun.distanceTo(getX(), getY(), getZ());
+        if (dSun < sun.atmoRadius()) {
+            Vec3 away = new Vec3(getX() - sun.x(), getY() - sun.y(), getZ() - sun.z()).normalize().scale(2.2);
+            setDeltaMovement(away);
+            if (warnCooldown == 0) {
+                warnCooldown = 40;
+                Sencly.tell(pilot, "警告：接近恒星日冕辐射区，护盾自动偏转航向！");
+            }
+            return;
+        }
+
+        // 2. Lazy deterministic physical asteroid cluster placement near the ship
+        if (tickCount % 20 == 0) {
+            var beltData = AsteroidBeltData.get(space);
+            var clusters = StarspaceMath.asteroidClusters(pilot.server.overworld().getSeed(), bodies);
+            for (var c : clusters) {
+                if (beltData.isPlaced(c.index())) continue;
+                double distSq = distanceToSqr(c.x(), c.y(), c.z());
+                if (distSq <= 155.0 * 155.0) {
+                    placeAsteroidCluster(space, c, pilot.server.overworld().getSeed());
+                    beltData.markPlaced(c.index());
+                }
+            }
+        }
+
+        // 3. Atmospheric re-entry into any landable planet
+        var targetOpt = StarspaceMath.reentryTarget(bodies, getX(), getY(), getZ());
+        if (targetOpt.isEmpty()) return;
+        var target = targetOpt.get();
+        ResourceKey<Level> targetKey = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(target.dimensionId()));
+        ServerLevel dest = pilot.server.getLevel(targetKey);
+        if (dest == null) {
+            if (warnCooldown == 0) {
+                warnCooldown = 60;
+                Sencly.tell(pilot, "目标星球维度 " + target.dimensionId() + " 未就绪（请确认外部 Stellaris 模组已启用）。");
+            }
+            // Gently deflect outside atmosphere
+            Vec3 out = new Vec3(getX() - target.x(), getY() - target.y(), getZ() - target.z()).normalize().scale(1.6);
+            setDeltaMovement(out);
+            return;
+        }
+
+        // Map entry direction onto landing offset near planet center so re-entry stays near base/origin cleanly
+        double lx = Mth.clamp((getX() - target.x()) * 1.4, -180.0, 180.0);
+        double lz = Mth.clamp((getZ() - target.z()) * 1.4, -180.0, 180.0);
+        if (dest.dimension().equals(Level.OVERWORLD)) {
+            BlockPos spawn = dest.getSharedSpawnPos();
+            lx = spawn.getX() + Mth.clamp((getX() - target.x()) * 0.6, -96.0, 96.0);
+            lz = spawn.getZ() + Mth.clamp((getZ() - target.z()) * 0.6, -96.0, 96.0);
+        }
+        Sencly.tell(pilot, "正在再入「" + target.label() + "」大气层！请保持姿态，用 Space/Ctrl 控制着陆速度。");
+        transferWithPilot(pilot, dest, new Vec3(lx, StarspaceMath.REENTRY_ALTITUDE, lz), getYRot(), 18.0f, getFuel(), 90);
+    }
+
+    private void transferWithPilot(ServerPlayer pilot, ServerLevel dest, Vec3 pos, float yaw, float pitch,
+                                   int fuel, int reentryTicks) {
+        pilot.stopRiding();
+        discard();
+        Entity moved = pilot.changeDimension(new DimensionTransition(dest, pos, Vec3.ZERO, yaw, pitch, DimensionTransition.DO_NOTHING));
+        if (moved instanceof ServerPlayer newPilot) {
+            StarshipEntity nextShip = new StarshipEntity(dest, pos.x, pos.y, pos.z, yaw, fuel);
+            nextShip.setXRot(pitch);
+            nextShip.targetYaw = yaw;
+            nextShip.targetPitch = pitch;
+            nextShip.transitionCooldown = 65;
+            nextShip.entityData.set(DATA_REENTRY, reentryTicks);
+            dest.addFreshEntity(nextShip);
+            newPilot.startRiding(nextShip, true);
+            StarshipNet.syncPlayer(newPilot);
+            dest.playSound(null, BlockPos.containing(pos), SoundEvents.ENDER_DRAGON_FLAP, SoundSource.PLAYERS, 0.9f, 0.6f);
+        }
+    }
+
+    private static void placeAsteroidCluster(ServerLevel space, StarspaceMath.AsteroidCluster cluster, long seed) {
+        Random rng = new Random(seed ^ (cluster.index() * 0x9E3779B97F4A7C15L));
+        Block titaniumHost = BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("stellaris:moon_desh_ore"))
+            .orElse(Blocks.RAW_IRON_BLOCK);
+        int rocks = 3 + rng.nextInt(3);
+        for (int i = 0; i < rocks; i++) {
+            int cx = (int) Math.round(cluster.x() + (rng.nextDouble() - 0.5) * 28.0);
+            int cy = (int) Math.round(cluster.y() + (rng.nextDouble() - 0.5) * 14.0);
+            int cz = (int) Math.round(cluster.z() + (rng.nextDouble() - 0.5) * 28.0);
+            int r = Math.max(2, cluster.radius() - (i == 0 ? 0 : 1 + rng.nextInt(2)));
+            for (int dx = -r; dx <= r; dx++) {
+                for (int dy = -r; dy <= r; dy++) {
+                    for (int dz = -r; dz <= r; dz++) {
+                        double dist = Math.sqrt(dx * dx + dy * dy * 1.3 + dz * dz);
+                        double jitter = (rng.nextDouble() - 0.5) * 0.9;
+                        if (dist + jitter > r) continue;
+                        BlockPos bp = new BlockPos(cx + dx, cy + dy, cz + dz);
+                        Block chosen;
+                        double roll = rng.nextDouble();
+                        if (dist < r * 0.55 && cluster.titaniumRich() && roll < 0.28) {
+                            chosen = titaniumHost;
+                        } else if (roll < 0.14) {
+                            chosen = Blocks.BLUE_ICE;
+                        } else if (roll < 0.24) {
+                            chosen = Blocks.DEEPSLATE_IRON_ORE;
+                        } else if (roll < 0.28) {
+                            chosen = Blocks.AMETHYST_BLOCK;
+                        } else {
+                            chosen = (roll < 0.65) ? Blocks.COBBLED_DEEPSLATE : Blocks.BASALT;
+                        }
+                        space.setBlock(bp, chosen.defaultBlockState(), 2);
+                    }
+                }
+            }
+        }
+    }
+
+    private void tickClientParticles() {
+        if (getPassengers().isEmpty()) return;
+        Vec3 look = Vec3.directionFromRotation(getXRot(), getYRot()).normalize();
+        Vec3 back = position().subtract(look.scale(2.0)).add(0, 0.55, 0);
+        if (isPulseActive()) {
+            for (int i = 0; i < 4; i++) {
+                level().addParticle(ParticleTypes.SOUL_FIRE_FLAME,
+                    back.x + (random.nextDouble() - 0.5) * 0.7,
+                    back.y + (random.nextDouble() - 0.5) * 0.4,
+                    back.z + (random.nextDouble() - 0.5) * 0.7,
+                    -look.x * 0.6, -look.y * 0.6, -look.z * 0.6);
+            }
+        } else if (getDisplaySpeed() > 3.0f) {
+            level().addParticle(ParticleTypes.ELECTRIC_SPARK,
+                back.x + (random.nextDouble() - 0.5) * 0.5, back.y, back.z + (random.nextDouble() - 0.5) * 0.5,
+                -look.x * 0.25, -look.y * 0.25, -look.z * 0.25);
+        }
+        if (getReentryTicks() > 0) {
+            Vec3 nose = position().add(look.scale(1.8)).add(0, 0.4, 0);
+            for (int i = 0; i < 4; i++) {
+                level().addParticle(ParticleTypes.FLAME,
+                    nose.x + (random.nextDouble() - 0.5) * 1.4,
+                    nose.y + (random.nextDouble() - 0.5) * 0.6,
+                    nose.z + (random.nextDouble() - 0.5) * 1.4,
+                    0, 0.35, 0);
+            }
+        }
+    }
+
+    @Override
+    protected void readAdditionalSaveData(CompoundTag tag) {
+        if (tag.contains("Fuel")) setFuel(tag.getInt("Fuel"));
+        transitionCooldown = tag.getInt("Cooldown");
+        entityData.set(DATA_REENTRY, tag.getInt("Reentry"));
+    }
+
+    @Override
+    protected void addAdditionalSaveData(CompoundTag tag) {
+        tag.putInt("Fuel", getFuel());
+        tag.putInt("Cooldown", transitionCooldown);
+        tag.putInt("Reentry", getReentryTicks());
+    }
+
+    /** Tracks which deterministic asteroid clusters have already been materialized in star_space. */
+    static final class AsteroidBeltData extends SavedData {
+        private static final String KEY = "sencly_star_space_asteroids";
+        private long placedBits;
+
+        AsteroidBeltData() {}
+
+        static AsteroidBeltData get(ServerLevel level) {
+            return level.getDataStorage().computeIfAbsent(
+                new Factory<>(AsteroidBeltData::new, AsteroidBeltData::load), KEY);
+        }
+
+        boolean isPlaced(int index) {
+            return index >= 0 && index < 63 && ((placedBits & (1L << index)) != 0L);
+        }
+
+        void markPlaced(int index) {
+            if (index < 0 || index >= 63) return;
+            placedBits |= (1L << index);
+            setDirty();
+        }
+
+        @Override
+        public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+            tag.putLong("PlacedBits", placedBits);
+            return tag;
+        }
+
+        private static AsteroidBeltData load(CompoundTag tag, HolderLookup.Provider registries) {
+            AsteroidBeltData d = new AsteroidBeltData();
+            d.placedBits = tag.getLong("PlacedBits");
+            return d;
+        }
+    }
+}

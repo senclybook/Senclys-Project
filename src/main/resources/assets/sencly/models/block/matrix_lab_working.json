@@ -1,0 +1,105 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "sencly:block/matrix_lab",
+    "matrix_lab_scan": "sencly:block/matrix_lab_scan"
+  },
+  "elements": [
+    {
+      "from": [
+        4.5,
+        7.5,
+        -0.03125
+      ],
+      "to": [
+        11.5,
+        12.5,
+        0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#matrix_lab_scan",
+          "uv": [
+            4.5,
+            3.5,
+            11.5,
+            8.5
+          ],
+          "cullface": "north"
+        }
+      }
+    },
+    {
+      "from": [
+        4.5,
+        7.5,
+        16
+      ],
+      "to": [
+        11.5,
+        12.5,
+        16.03125
+      ],
+      "faces": {
+        "south": {
+          "texture": "#matrix_lab_scan",
+          "uv": [
+            4.5,
+            3.5,
+            11.5,
+            8.5
+          ],
+          "cullface": "south"
+        }
+      }
+    },
+    {
+      "from": [
+        -0.03125,
+        7.5,
+        4.5
+      ],
+      "to": [
+        0,
+        12.5,
+        11.5
+      ],
+      "faces": {
+        "west": {
+          "texture": "#matrix_lab_scan",
+          "uv": [
+            4.5,
+            3.5,
+            11.5,
+            8.5
+          ],
+          "cullface": "west"
+        }
+      }
+    },
+    {
+      "from": [
+        16,
+        7.5,
+        4.5
+      ],
+      "to": [
+        16.03125,
+        12.5,
+        11.5
+      ],
+      "faces": {
+        "east": {
+          "texture": "#matrix_lab_scan",
+          "uv": [
+            4.5,
+            3.5,
+            11.5,
+            8.5
+          ],
+          "cullface": "east"
+        }
+      }
+    }
+  ]
+}

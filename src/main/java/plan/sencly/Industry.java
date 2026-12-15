@@ -85,7 +85,7 @@ final class Industry {
     }
 
     private static DeferredBlock<MachineBlock> machine(String id,boolean belt) {
-        var block=BLOCKS.registerBlock(id,p->new MachineBlock(p,belt),
+        var block=BLOCKS.registerBlock(id,p->id.equals("crusher") ? new MachineBlock.Crusher(p) : new MachineBlock(p,belt),
             Properties.of().strength(1.6f,4).sound(SoundType.METAL).noOcclusion().pushReaction(PushReaction.BLOCK));
         Sencly.ITEMS.registerItem(id, p -> ItemHints.block(block.get(), p, id));
         return block;

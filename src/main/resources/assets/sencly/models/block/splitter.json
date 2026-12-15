@@ -6,7 +6,7 @@
     "alloy": "sencly:block/alloy",
     "hatch": "sencly:block/hatch",
     "shell": "sencly:block/shell",
-    "fork": "sencly:block/fork",
+    "fork": "sencly:block/junction_readout",
     "lamp": "sencly:block/lamp",
     "amber": "sencly:block/amber"
   },

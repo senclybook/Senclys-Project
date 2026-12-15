@@ -22,7 +22,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-final class MachineBlock extends Block implements EntityBlock {
+class MachineBlock extends Block implements EntityBlock {
     static final DirectionProperty FACING=BlockStateProperties.HORIZONTAL_FACING;
     static final VoxelShape TRACK=Block.box(0,0,0,16,5,16);
     static final VoxelShape FORK=Block.box(0,0,0,16,10,16);
@@ -35,6 +35,17 @@ final class MachineBlock extends Block implements EntityBlock {
     }
 
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) { b.add(FACING); }
+
+    static final class Crusher extends MachineBlock {
+        Crusher(Properties p) {
+            super(p,false);
+            registerDefaultState(defaultBlockState().setValue(WorkshopVisual.WORKING,false));
+        }
+        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) {
+            super.createBlockStateDefinition(b);
+            b.add(WorkshopVisual.WORKING);
+        }
+    }
     @Override public BlockState getStateForPlacement(BlockPlaceContext ctx) {
         var existing=ctx.getLevel().getBlockState(ctx.getClickedPos());
         if((this==Industry.SPLITTER.get() || this==Industry.SORTER.get()) && existing.is(Industry.BELT.get()))

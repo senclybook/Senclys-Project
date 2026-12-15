@@ -1,6 +1,6 @@
 {
   "type": "sencly:research_shaped",
-  "research": "energy",
+  "requires": "energy",
   "category": "redstone",
   "pattern": [
     "CTC",

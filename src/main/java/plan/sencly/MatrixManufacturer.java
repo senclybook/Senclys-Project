@@ -43,6 +43,7 @@ final class MatrixManufacturer extends BaseContainerBlockEntity implements IEner
 
     void toggle() {
         manufacturing = !manufacturing;
+        if (!manufacturing) WorkshopVisual.set(level,worldPosition,false);
         setChanged();
     }
 
@@ -113,14 +114,17 @@ final class MatrixManufacturer extends BaseContainerBlockEntity implements IEner
     }
 
     void tick() {
-        if (!manufacturing || energy < RATE) return;
-        Batch batch = nextBatch();
-        if (batch == null) return;
+        Batch batch = manufacturing && energy >= RATE ? nextBatch() : null;
+        if (batch == null) {
+            WorkshopVisual.set(level,worldPosition,false);
+            return;
+        }
         if (!running.equals(batch.product)) {
             running = batch.product;
             progress = 0;
         }
         energy -= RATE;
+        WorkshopVisual.set(level,worldPosition,true);
         if (++progress >= batch.ticks) {
             for (var input : batch.inputs.entrySet()) {
                 int need = input.getValue();
@@ -137,7 +141,7 @@ final class MatrixManufacturer extends BaseContainerBlockEntity implements IEner
             if (items.get(OUT).isEmpty()) items.set(OUT, new ItemStack(item(batch.product), OUTPUT_COUNT));
             else items.get(OUT).grow(OUTPUT_COUNT);
             progress = 0;
-            MachineFx.ASSEMBLE.pulse(level,worldPosition,Direction.NORTH,true);
+            MachineFx.MATRIX.pulse(level,worldPosition,Direction.NORTH,true);
         }
         setChanged();
     }

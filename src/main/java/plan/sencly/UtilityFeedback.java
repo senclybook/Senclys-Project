@@ -11,7 +11,7 @@ import net.minecraft.server.level.ServerLevel;
 /** Server-thread only. No references back to worlds and no saved state. */
 final class UtilityFeedback {
     private static final WeakHashMap<ServerLevel, UtilityFeedback> LEVELS = new WeakHashMap<>();
-    private final Gate smoke = new Gate(20), exhaust = new Gate(20), ignition = new Gate(100), piston = new Gate(100);
+    private final Gate smoke = new Gate(20), exhaust = new Gate(20), ignition = new Gate(100), piston = new Gate(100), rotor = new Gate(100);
 
     private static final class Gate {
         final HashSet<Long> sections = new HashSet<>();
@@ -34,7 +34,14 @@ final class UtilityFeedback {
             level.sendParticles(ParticleTypes.SMOKE, pos.getX()+.5, pos.getY()+1.04, pos.getZ()+.5,
                 1, .05, .01, .05, .008);
         }
-        if (start && !FactoryMute.muted(level, pos) && fx.ignition.allow(level, pos)) FactoryMute.sound(level, pos, FxSounds.GENERATOR.get(), .18f, .96f);
+        if (level.players().isEmpty() || FactoryMute.muted(level,pos)) return;
+        // Reserve the section at ignition too; don't play both sounds together.
+        if (start) {
+            fx.rotor.allow(level,pos);
+            if (fx.ignition.allow(level,pos)) FactoryMute.sound(level,pos,FxSounds.GENERATOR.get(),.18f,.96f);
+        } else if (fx.rotor.allow(level,pos)) {
+            FactoryMute.sound(level,pos,FxSounds.GENERATOR_WORK.get(),.18f,1f);
+        }
     }
 
     static void pump(ServerLevel level, BlockPos pos, Direction facing, boolean start) {

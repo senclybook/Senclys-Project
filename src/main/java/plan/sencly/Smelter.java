@@ -60,7 +60,7 @@ final class Smelter extends Machine {
     }
 
     @Override void process(long time) {
-        boolean changed=false;
+        boolean changed=false, worked=false;
         boolean hadOutput=!head.isEmpty();
         if(hadOutput && push(head,time)) { head.shrink(1); changed=true; }
         var output=result(cargo);
@@ -71,6 +71,7 @@ final class Smelter extends Machine {
             }
             if(charge>0) {
                 progress+=STEP;
+                worked=true;
                 setChanged();
                 if(progress>=20) {
                     progress=0;
@@ -86,6 +87,7 @@ final class Smelter extends Machine {
             }
         }
         if(changed) sync();
+        if(crusher) WorkshopVisual.set(level,worldPosition,worked);
     }
 
     String status() {

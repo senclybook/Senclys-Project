@@ -1,0 +1,298 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "sencly:block/coal_generator",
+    "coal_generator_ember": "sencly:block/coal_generator_ember",
+    "coal_generator_flywheel": "sencly:block/coal_generator_flywheel"
+  },
+  "elements": [
+    {
+      "from": [
+        3.0,
+        2.5,
+        -0.03125
+      ],
+      "to": [
+        5.5,
+        5.0,
+        0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#coal_generator_flywheel",
+          "uv": [
+            10.5,
+            11.0,
+            13.0,
+            13.5
+          ],
+          "cullface": "north"
+        }
+      }
+    },
+    {
+      "from": [
+        10.5,
+        2.5,
+        16
+      ],
+      "to": [
+        13.0,
+        5.0,
+        16.03125
+      ],
+      "faces": {
+        "south": {
+          "texture": "#coal_generator_flywheel",
+          "uv": [
+            10.5,
+            11.0,
+            13.0,
+            13.5
+          ],
+          "cullface": "south"
+        }
+      }
+    },
+    {
+      "from": [
+        -0.03125,
+        2.5,
+        10.5
+      ],
+      "to": [
+        0,
+        5.0,
+        13.0
+      ],
+      "faces": {
+        "west": {
+          "texture": "#coal_generator_flywheel",
+          "uv": [
+            10.5,
+            11.0,
+            13.0,
+            13.5
+          ],
+          "cullface": "west"
+        }
+      }
+    },
+    {
+      "from": [
+        16,
+        2.5,
+        3.0
+      ],
+      "to": [
+        16.03125,
+        5.0,
+        5.5
+      ],
+      "faces": {
+        "east": {
+          "texture": "#coal_generator_flywheel",
+          "uv": [
+            10.5,
+            11.0,
+            13.0,
+            13.5
+          ],
+          "cullface": "east"
+        }
+      }
+    },
+    {
+      "from": [
+        5.5,
+        10.0,
+        -0.03125
+      ],
+      "to": [
+        10.5,
+        11.0,
+        0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#coal_generator_ember",
+          "uv": [
+            5.5,
+            5.0,
+            10.5,
+            6.0
+          ],
+          "cullface": "north"
+        }
+      }
+    },
+    {
+      "from": [
+        5.5,
+        10.0,
+        16
+      ],
+      "to": [
+        10.5,
+        11.0,
+        16.03125
+      ],
+      "faces": {
+        "south": {
+          "texture": "#coal_generator_ember",
+          "uv": [
+            5.5,
+            5.0,
+            10.5,
+            6.0
+          ],
+          "cullface": "south"
+        }
+      }
+    },
+    {
+      "from": [
+        -0.03125,
+        10.0,
+        5.5
+      ],
+      "to": [
+        0,
+        11.0,
+        10.5
+      ],
+      "faces": {
+        "west": {
+          "texture": "#coal_generator_ember",
+          "uv": [
+            5.5,
+            5.0,
+            10.5,
+            6.0
+          ],
+          "cullface": "west"
+        }
+      }
+    },
+    {
+      "from": [
+        16,
+        10.0,
+        5.5
+      ],
+      "to": [
+        16.03125,
+        11.0,
+        10.5
+      ],
+      "faces": {
+        "east": {
+          "texture": "#coal_generator_ember",
+          "uv": [
+            5.5,
+            5.0,
+            10.5,
+            6.0
+          ],
+          "cullface": "east"
+        }
+      }
+    },
+    {
+      "from": [
+        5.5,
+        8.5,
+        -0.03125
+      ],
+      "to": [
+        10.5,
+        9.5,
+        0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#coal_generator_ember",
+          "uv": [
+            5.5,
+            6.5,
+            10.5,
+            7.5
+          ],
+          "cullface": "north"
+        }
+      }
+    },
+    {
+      "from": [
+        5.5,
+        8.5,
+        16
+      ],
+      "to": [
+        10.5,
+        9.5,
+        16.03125
+      ],
+      "faces": {
+        "south": {
+          "texture": "#coal_generator_ember",
+          "uv": [
+            5.5,
+            6.5,
+            10.5,
+            7.5
+          ],
+          "cullface": "south"
+        }
+      }
+    },
+    {
+      "from": [
+        -0.03125,
+        8.5,
+        5.5
+      ],
+      "to": [
+        0,
+        9.5,
+        10.5
+      ],
+      "faces": {
+        "west": {
+          "texture": "#coal_generator_ember",
+          "uv": [
+            5.5,
+            6.5,
+            10.5,
+            7.5
+          ],
+          "cullface": "west"
+        }
+      }
+    },
+    {
+      "from": [
+        16,
+        8.5,
+        5.5
+      ],
+      "to": [
+        16.03125,
+        9.5,
+        10.5
+      ],
+      "faces": {
+        "east": {
+          "texture": "#coal_generator_ember",
+          "uv": [
+            5.5,
+            6.5,
+            10.5,
+            7.5
+          ],
+          "cullface": "east"
+        }
+      }
+    }
+  ]
+}

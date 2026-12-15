@@ -87,6 +87,7 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
 
     void toggle() {
         manufacturing = !manufacturing;
+        if (!manufacturing) WorkshopVisual.set(level,worldPosition,false);
         setChanged();
     }
 
@@ -206,9 +207,11 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
         if (level instanceof ServerLevel server && (checkTicks++ % 20 == 0)) {
             checkAndUpdate(server);
         }
-        if (!manufacturing || !formed || energy < RATE) return;
-        Batch batch = nextBatch();
-        if (batch == null) return;
+        Batch batch = manufacturing && formed && energy >= RATE ? nextBatch() : null;
+        if (batch == null) {
+            WorkshopVisual.set(level, worldPosition, false);
+            return;
+        }
         if (!running.equals(batch.product)) {
             running = batch.product;
             progress = 0;
@@ -217,10 +220,14 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
         int mult = MultiblockBlueprint.speedNumerator(tiers); // 2=1.0x, 3=1.5x, 4=2.0x, 5=2.5x
         // A casing can be removed between the periodic checks. Never commit a batch on a broken tower.
         if (progress + (progressCarry + mult) / 2 >= batch.ticks && level instanceof ServerLevel server) {
-            if (!checkAndUpdate(server).formed()) return;
+            if (!checkAndUpdate(server).formed()) {
+                WorkshopVisual.set(level, worldPosition, false);
+                return;
+            }
             mult = MultiblockBlueprint.speedNumerator(tiers);
         }
         energy -= RATE;
+        WorkshopVisual.set(level, worldPosition, true);
         progressCarry += mult;
         progress += progressCarry / 2;
         progressCarry %= 2;
@@ -241,7 +248,7 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
             else items.get(OUT).grow(OUTPUT_COUNT);
             progress = 0;
             progressCarry = 0;
-            MachineFx.ASSEMBLE.pulse(level,worldPosition,Direction.NORTH,true);
+            MachineFx.MATRIX.pulse(level, worldPosition, Direction.NORTH, true);
         }
         setChanged();
     }

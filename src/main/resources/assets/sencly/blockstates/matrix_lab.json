@@ -1,7 +1,17 @@
 {
-  "variants": {
-    "": {
-      "model": "sencly:block/matrix_lab"
+  "multipart": [
+    {
+      "apply": {
+        "model": "sencly:block/matrix_lab"
+      }
+    },
+    {
+      "when": {
+        "working": "true"
+      },
+      "apply": {
+        "model": "sencly:block/matrix_lab_working"
+      }
     }
-  }
+  ]
 }

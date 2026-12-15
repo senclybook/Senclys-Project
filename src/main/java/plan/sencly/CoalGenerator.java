@@ -23,6 +23,7 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour.Properties;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.bus.api.IEventBus;
@@ -62,7 +63,13 @@ final class CoalGenerator {
     }
 
     static final class GeneratorBlock extends Block implements EntityBlock {
-        GeneratorBlock(Properties properties) { super(properties); }
+        GeneratorBlock(Properties properties) {
+            super(properties);
+            registerDefaultState(defaultBlockState().setValue(WorkshopVisual.WORKING,false));
+        }
+        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) {
+            b.add(WorkshopVisual.WORKING);
+        }
 
         @Override public Engine newBlockEntity(BlockPos pos, BlockState state) { return new Engine(pos, state); }
 
@@ -106,6 +113,7 @@ final class CoalGenerator {
     static final class Engine extends BlockEntity implements IEnergyStorage, IItemHandler {
         private ItemStack fuel = ItemStack.EMPTY;
         private int stored, remaining;
+        private long lastGenerated = Long.MIN_VALUE;
         private boolean dispatching;
         // Automatic delivery and pulls from all faces share the same per-tick output.
         private long transferTick = Long.MIN_VALUE;
@@ -131,8 +139,8 @@ final class CoalGenerator {
 
         private void tick(ServerLevel world) {
             if (isRemoved() || dispatching) return;
-            boolean generated = stored <= CAPACITY - RATE && (remaining > 0 || !fuel.isEmpty())
-                && !world.hasNeighborSignal(worldPosition);
+            boolean powered = world.hasNeighborSignal(worldPosition);
+            boolean generated = stored <= CAPACITY - RATE && (remaining > 0 || !fuel.isEmpty()) && !powered;
             if (generated) {
                 if (remaining == 0) {
                     fuel.shrink(1);
@@ -140,10 +148,16 @@ final class CoalGenerator {
                 }
                 remaining--;
                 stored += RATE;
+                lastGenerated = world.getGameTime();
                 if (remaining == BURN_TICKS - 1 || (world.getGameTime() + worldPosition.hashCode()) % 60 == 0) {
                     UtilityFeedback.burn(world, worldPosition, remaining == BURN_TICKS - 1);
                 }
             }
+            // A nearly full buffer may alternate generation and FE delivery; don't flash the lamp every tick.
+            // Redstone bypasses the visual fade and stops it immediately.
+            boolean fade = !powered && remaining > 0 && lastGenerated != Long.MIN_VALUE
+                && world.getGameTime() - lastGenerated < 6;
+            WorkshopVisual.set(world,worldPosition,generated || fade);
             int offered = extractEnergy(RATE, true);
             int sent = 0;
             if (offered > 0) {

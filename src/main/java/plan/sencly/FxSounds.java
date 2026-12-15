@@ -17,6 +17,10 @@ public final class FxSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> GENERATOR = add("generator");
     public static final DeferredHolder<SoundEvent, SoundEvent> ASSEMBLE = add("assemble");
 
+    public static final DeferredHolder<SoundEvent, SoundEvent> CRUSHER_WORK = add("crusher_work");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MATRIX_WORK = add("matrix_work");
+    public static final DeferredHolder<SoundEvent, SoundEvent> GENERATOR_WORK = add("generator_work");
+
     private FxSounds() {}
 
     private static DeferredHolder<SoundEvent, SoundEvent> add(String name) {

@@ -1,20 +1,80 @@
 {
-  "variants": {
-    "facing=north": {
-      "model": "sencly:block/crusher",
-      "y": 0
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "sencly:block/crusher",
+        "y": 0
+      }
     },
-    "facing=east": {
-      "model": "sencly:block/crusher",
-      "y": 90
+    {
+      "when": {
+        "facing": "north",
+        "working": "true"
+      },
+      "apply": {
+        "model": "sencly:block/crusher_working",
+        "y": 0
+      }
     },
-    "facing=south": {
-      "model": "sencly:block/crusher",
-      "y": 180
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "sencly:block/crusher",
+        "y": 90
+      }
     },
-    "facing=west": {
-      "model": "sencly:block/crusher",
-      "y": 270
+    {
+      "when": {
+        "facing": "east",
+        "working": "true"
+      },
+      "apply": {
+        "model": "sencly:block/crusher_working",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "sencly:block/crusher",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "working": "true"
+      },
+      "apply": {
+        "model": "sencly:block/crusher_working",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "sencly:block/crusher",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "working": "true"
+      },
+      "apply": {
+        "model": "sencly:block/crusher_working",
+        "y": 270
+      }
     }
-  }
+  ]
 }

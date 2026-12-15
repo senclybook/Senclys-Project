@@ -3,6 +3,6 @@
   "textures": {
     "top": "sencly:block/accumulator_top",
     "bottom": "sencly:block/power_base",
-    "side": "sencly:block/accumulator"
+    "side": "sencly:block/accumulator_detail"
   }
 }

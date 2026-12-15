@@ -18,6 +18,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
@@ -83,7 +84,13 @@ public final class MatrixContent {
     }
 
     static final class Lab extends Block implements EntityBlock {
-        Lab(Properties properties) { super(properties); }
+        Lab(Properties properties) {
+            super(properties);
+            registerDefaultState(defaultBlockState().setValue(WorkshopVisual.WORKING,false));
+        }
+        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) {
+            b.add(WorkshopVisual.WORKING);
+        }
 
         @Override public MatrixManufacturer newBlockEntity(BlockPos pos, BlockState state) {
             return new MatrixManufacturer(pos, state);

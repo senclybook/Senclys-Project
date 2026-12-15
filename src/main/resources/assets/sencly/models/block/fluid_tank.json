@@ -3,6 +3,6 @@
   "textures": {
     "top": "sencly:block/fluid_port",
     "bottom": "sencly:block/fluid_port",
-    "side": "sencly:block/fluid_tank"
+    "side": "sencly:block/fluid_tank_detail"
   }
 }

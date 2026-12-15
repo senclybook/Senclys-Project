@@ -43,5 +43,23 @@
     "sounds": [
       "sencly:generator"
     ]
+  },
+  "crusher_work": {
+    "subtitle": "subtitles.sencly.crusher_work",
+    "sounds": [
+      "sencly:crusher_work"
+    ]
+  },
+  "matrix_work": {
+    "subtitle": "subtitles.sencly.matrix_work",
+    "sounds": [
+      "sencly:matrix_work"
+    ]
+  },
+  "generator_work": {
+    "subtitle": "subtitles.sencly.generator_work",
+    "sounds": [
+      "sencly:generator_work"
+    ]
   }
 }

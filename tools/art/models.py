@@ -103,8 +103,8 @@ def crusher(m):
     chassis(m, "amber")
     b("carbon", 3, 8, 4, 13, 10, 15)
     for x in (1, 12):
-        b("shell", x, 8, 2, x+3, 14.5, 15, west="vent", east="vent")
-        b("amber", x, 14.5, 2, x+3, 15.5, 15)
+        b("shell", x, 8, 2, x+3, 14.5, 15, west="crusher_guard", east="crusher_guard")
+        b("amber", x, 14.5, 2, x+3, 15.5, 15, up="crusher_rail")
         b("lamp", x+.5, 12, 1.75, x+2.5, 13, 2)
     for z in (5, 10):
         b("alloy", 4, 10, z, 12, 13, z+4)

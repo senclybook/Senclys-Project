@@ -16,7 +16,8 @@ import net.minecraft.world.level.Level;
 /** Server-side pulses only on confirmed work, never on a recipe timer alone. */
 enum MachineFx {
     DRILL(ParticleTypes.SMOKE, SoundEvents.DEEPSLATE_HIT, .82f),
-    CRUSH(ParticleTypes.CRIT, SoundEvents.STONE_BREAK, .78f),
+    CRUSH(ParticleTypes.CRIT, FxSounds.CRUSHER_WORK.get(), 1f),
+    MATRIX(ParticleTypes.ELECTRIC_SPARK, FxSounds.MATRIX_WORK.get(), 1f),
     SMELT(ParticleTypes.SMALL_FLAME, SoundEvents.FURNACE_FIRE_CRACKLE, 1.12f),
     REFINE(ParticleTypes.WHITE_SMOKE, SoundEvents.LAVA_EXTINGUISH, 1.65f),
     ASSEMBLE(ParticleTypes.WAX_OFF, FxSounds.ASSEMBLE.get(), 1.55f),

@@ -1,12 +1,12 @@
 """Read-only check of a Sencly instance. No installs, saves, network or backups.
 
 python -B preflight.py INSTANCE [--lock mods.lock.json]
-0 = recognized 70 or 78 with matching markers; 2 = stop. Passing does not
+0 = recognized 70, 78 or 96 with matching markers; 2 = stop. Passing does not
 identify a disposable copy or prove game compatibility. Never overwrite a live
 instance. With --lock, check four industrial mods and the four pinned team dependencies.
 Industrial JS must match 722de3b (UTF-8 BOM, line endings and surrounding
 whitespace ignored). A missing, f80c7cf or unrecognized script warns on 70
-(pre-upgrade) but stops on 78 (post-upgrade), even without --lock.
+(pre-upgrade) but stops on 78/96 (post-upgrade), even without --lock.
 """
 import argparse
 import hashlib
@@ -118,7 +118,11 @@ def check(root, lock=None):
                 if key in found:
                     raise ValueError(f"{key} 重复：{found[key][0].name}、{jar.name}")
                 found[key] = (jar, mod.get("version"), GUIDE in z.namelist(), RESEARCH in z.namelist())
-    missing = {"sencly", *versions} - found.keys()
+    required = {"sencly", *versions}
+    # The 96-task profile contains first-flight tasks targeting this module's item IDs.
+    if count == 96:
+        required.add("sencly_stellaris")
+    missing = required - found.keys()
     if missing:
         raise ValueError("缺少模组：" + ", ".join(sorted(missing)))
     core, _, guide, research = found["sencly"]

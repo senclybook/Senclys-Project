@@ -45,9 +45,11 @@ class Check(unittest.TestCase):
         self.assertIn("70", pf.check(self.root))
         self.quests(pf.NEW)
         self.jar("a", "sencly", classes=[pf.RESEARCH, pf.GUIDE])
-        self.jar("sencly-core", "sencly_stellaris")
         self.assertIn("78", pf.check(self.root))
         self.quests(pf.CURRENT)
+        with self.assertRaisesRegex(ValueError, "缺少模组.*sencly_stellaris"):
+            pf.check(self.root)
+        self.jar("star-module-renamed", "sencly_stellaris", "0.1.0")
         self.assertIn("96", pf.check(self.root))
         with patch.object(pf, "tomllib", None):
             self.assertIn("96", pf.check(self.root))

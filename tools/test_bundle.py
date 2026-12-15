@@ -20,9 +20,24 @@ with TemporaryDirectory() as home, patch.dict(os.environ, JAVA_HOME=home):
 
 class ReleaseTests(unittest.TestCase):
     @patch.dict(os.environ, SENCLY_CORE_ONLY="1")
-    def test_bundle(self):
+    def test_core_only_bundle_rejected_before_build(self):
+        with patch.object(bundle, "build") as build, patch.object(bundle, "archive") as archive:
+            with self.assertRaisesRegex(ValueError, "full quest bundle requires"):
+                bundle.bundle()
+            build.assert_not_called()
+            archive.assert_not_called()
+
+    @patch.object(bundle, "selected_modules", return_value=(builder.MOD, builder.STELLAR))
+    def test_bundle(self, _selection):
         with TemporaryDirectory(dir=bundle.ROOT) as tmp, patch.object(bundle, "DIST", Path(tmp)):
             jar = bundle.DIST / bundle.MOD
+            satellite = next(spec for spec in builder.MODULES if spec.jar == builder.STELLAR)
+            with ZipFile(bundle.DIST / satellite.jar, "w") as z:
+                z.writestr("META-INF/neoforge.mods.toml",
+                           f'[[mods]]\nmodId="{satellite.mod_id}"\nversion="{satellite.version}"\n'
+                           f'[[dependencies.{satellite.mod_id}]]\nmodId="sencly"\ntype="required"\n'
+                           'versionRange="[0.3.0,0.4.0)"')
+                z.writestr(satellite.entrypoint, b"")
 
             def write_jar(content, smoke=False, mixin=False):
                 with ZipFile(jar, "w") as z:
@@ -71,7 +86,7 @@ class ReleaseTests(unittest.TestCase):
                                      fixture.read_bytes())
             with ZipFile(next(bundle.DIST.glob("*-update-*.zip"))) as update:
                 self.assertEqual([n for n in update.namelist() if n.endswith(".jar")],
-                                 ["mods/" + bundle.MOD])
+                                 ["mods/" + bundle.MOD, "mods/" + builder.STELLAR])
                 self.assertEqual(update.read("mods/" + bundle.MOD), jar.read_bytes())
                 with ZipFile(jar) as built:
                     self.assertEqual(built.read("marker"), b"fresh")

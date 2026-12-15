@@ -1,5 +1,8 @@
 package plan.sencly;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.core.*;
 import net.minecraft.core.particles.ParticleTypes;
@@ -45,6 +48,51 @@ import plan.sencly.multiblock.MultiblockHost;
  */
 public final class DysonSwarm {
     private DysonSwarm() {}
+
+    private static boolean directSky(ServerLevel world, BlockPos pos) {
+        var chunk = world.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+        // Source-height data is updated synchronously by block placement; light
+        // propagation can still report the old sky value for part of a tick.
+        return chunk != null && pos.getY() >= chunk.getSkyLightSources()
+            .getLowestSourceY(pos.getX() & 15, pos.getZ() & 15) && world.canSeeSky(pos);
+    }
+
+    private record Witness(BlockPos pos, Block type) {}
+    private record FootprintChunk(int x, int z, Witness[] slots) {}
+    private record ReceiverFootprint(FootprintChunk[] chunks) {
+        static ReceiverFootprint capture(ServerLevel world, BlockPos origin, MultiblockBlueprint.CheckResult valid) {
+            var grouped = new LinkedHashMap<net.minecraft.world.level.ChunkPos, List<Witness>>();
+            for (var slot : MultiblockBlueprint.RAY_RECEIVER.slotsForTiers(valid.tiers())) {
+                var pos = MultiblockHost.toBlockPos(valid.facing().toWorld(MultiblockHost.toPos(origin),
+                    slot.lx(), slot.ly(), slot.lz()));
+                var chunkPos = new net.minecraft.world.level.ChunkPos(pos);
+                var chunk = world.getChunkSource().getChunkNow(chunkPos.x, chunkPos.z);
+                if (chunk == null) return null;
+                grouped.computeIfAbsent(chunkPos, key -> new ArrayList<>())
+                    .add(new Witness(pos, chunk.getBlockState(pos).getBlock()));
+            }
+            var batches = new FootprintChunk[grouped.size()];
+            int i = 0;
+            for (var entry : grouped.entrySet()) {
+                batches[i++] = new FootprintChunk(entry.getKey().x, entry.getKey().z,
+                    entry.getValue().toArray(Witness[]::new));
+            }
+            return new ReceiverFootprint(batches);
+        }
+
+        boolean unchanged(ServerLevel world) {
+            // Fixed resolved footprint; no rotation search, hatches or position
+            // allocations during an ordinary generation tick.
+            for (var group : chunks) {
+                var chunk = world.getChunkSource().getChunkNow(group.x, group.z);
+                if (chunk == null) return false;
+                for (var slot : group.slots) {
+                    if (chunk.getBlockState(slot.pos).getBlock() != slot.type) return false;
+                }
+            }
+            return true;
+        }
+    }
 
     public static final DeferredBlock<Block> DYSON_CASING = Industry.BLOCKS.registerBlock("dyson_casing", Block::new,
         Properties.of().strength(3.5F, 10.0F).sound(SoundType.METAL).requiresCorrectToolForDrops().pushReaction(PushReaction.BLOCK));
@@ -212,7 +260,7 @@ public final class DysonSwarm {
 
         @Override public MultiblockBlueprint.CheckResult checkAndUpdate(ServerLevel server) {
             var res = MultiblockHost.validateAndBind(server, worldPosition, MultiblockBlueprint.RAIL_EJECTOR, lastFacing);
-            boolean sky = server.canSeeSky(muzzleTop(res.facing()));
+            boolean sky = directSky(server, muzzleTop(res.facing()));
             boolean changed = formed != res.formed() || skyClear != sky || missingCount != res.mismatches().size();
             formed = res.formed();
             skyClear = sky;
@@ -269,6 +317,9 @@ public final class DysonSwarm {
             if (currentSails >= DysonMath.MAX_SWARM_SAILS) return;
             if (countSails() <= 0 || energy < DysonMath.EJECTOR_RATE) return;
 
+            // Commit a sail only after verifying the same tick's muzzle and frame.
+            if (progress + 1 >= DysonMath.EJECTOR_CYCLE_TICKS
+                    && (!checkAndUpdate(server).formed() || !skyClear)) return;
             energy -= DysonMath.EJECTOR_RATE;
             progress++;
             if (progress % 5 == 0) {
@@ -474,6 +525,7 @@ public final class DysonSwarm {
         int lensTicks;
         private MultiblockBlueprint.Facing lastFacing = MultiblockBlueprint.Facing.NORTH;
         private int energy, checkTicks;
+        private ReceiverFootprint footprint;
 
         public ReceiverBE(BlockPos pos, BlockState state) { super(RECEIVER_TYPE.get(), pos, state); }
 
@@ -484,7 +536,8 @@ public final class DysonSwarm {
 
         @Override public MultiblockBlueprint.CheckResult checkAndUpdate(ServerLevel server) {
             var res = MultiblockHost.validateAndBind(server, worldPosition, MultiblockBlueprint.RAY_RECEIVER, lastFacing);
-            boolean sky = server.canSeeSky(collectorTop(res.facing()));
+            boolean sky = directSky(server, collectorTop(res.facing()));
+            footprint = res.formed() ? ReceiverFootprint.capture(server, worldPosition, res) : null;
             boolean changed = formed != res.formed() || skyClear != sky || missingCount != res.mismatches().size();
             formed = res.formed();
             skyClear = sky;
@@ -498,10 +551,24 @@ public final class DysonSwarm {
             return MultiblockHost.toBlockPos(f.toWorld(MultiblockHost.toPos(worldPosition), 0, 4, 1));
         }
 
+        private boolean readyToGenerate(ServerLevel world) {
+            if (!formed) return false;
+            if (!directSky(world, collectorTop(lastFacing))) {
+                skyClear = false;
+                return false;
+            }
+            if (footprint == null || !footprint.unchanged(world)) {
+                checkAndUpdate(world);
+                return formed && footprint != null && skyClear;
+            }
+            skyClear = true;
+            return true;
+        }
+
         void tickServer(ServerLevel server) {
             if (checkTicks++ % 20 == 0) checkAndUpdate(server);
             int sails = getActiveSails(server.getServer());
-            if (formed && skyClear && sails > 0 && energy < DysonMath.RECEIVER_CAPACITY) {
+            if (sails > 0 && energy < DysonMath.RECEIVER_CAPACITY && readyToGenerate(server)) {
                 if (lensTicks <= 0 && items.get(0).is(GRAVITON_LENS.get())) {
                     items.get(0).shrink(1);
                     if (items.get(0).isEmpty()) items.set(0, ItemStack.EMPTY);

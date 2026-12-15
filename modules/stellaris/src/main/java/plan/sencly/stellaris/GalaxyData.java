@@ -66,18 +66,53 @@ public final class GalaxyData extends SavedData {
     private static boolean hasLegacySpace(MinecraftServer server) {
         var path = server.getWorldPath(LevelResource.ROOT)
             .resolve("dimensions").resolve("sencly_stellaris").resolve("star_space");
-        // A new dimension can have an empty folder before its first flight. Saved chunks,
-        // entities or asteroid data, however, mean an existing layout must never move.
+        return hasLegacySpace(path);
+    }
+
+    static boolean hasLegacySpace(java.nio.file.Path path) {
+        // Otherwise-unused dedicated levels can write vanilla raid and NeoForge attachment
+        // bookkeeping on a normal stop. Only those exact regular files are not history.
+        var noFollow = java.nio.file.LinkOption.NOFOLLOW_LINKS;
+        if (Files.notExists(path, noFollow)) return false;
+        if (!Files.isDirectory(path, noFollow)) return true;
         for (String kind : new String[]{"region", "entities", "poi", "data"}) {
             var dir = path.resolve(kind);
-            if (Files.notExists(dir, java.nio.file.LinkOption.NOFOLLOW_LINKS)) continue;
+            if (Files.notExists(dir, noFollow)) continue;
+            if (!Files.isDirectory(dir, noFollow)) return true;
             try (var saved = Files.list(dir)) {
-                if (saved.findAny().isPresent()) return true;
-            } catch (IOException | java.io.UncheckedIOException inaccessible) {
+                for (var it = saved.iterator(); it.hasNext();) {
+                    var entry = it.next();
+                    String name = entry.getFileName().toString();
+                    if (!kind.equals("data") || !(name.equals("raids.dat") || name.equals("neoforge_data_attachments.dat"))
+                            || !isEmptyInfrastructure(entry, name, noFollow)) return true;
+                }
+            } catch (IOException | UncheckedIOException | SecurityException inaccessible) {
                 return true;
             }
         }
         return false;
+    }
+
+    private static boolean isEmptyInfrastructure(java.nio.file.Path file, String name,
+            java.nio.file.LinkOption noFollow) {
+        if (!Files.isRegularFile(file, noFollow)) return false;
+        try (var in = Files.newInputStream(file, noFollow)) {
+            byte[] bytes = in.readNBytes(8193);
+            if (bytes.length > 8192) return false;
+            var top = net.minecraft.nbt.NbtIo.readCompressed(
+                new ByteArrayInputStream(bytes), net.minecraft.nbt.NbtAccounter.create(8192));
+            var tag = net.minecraft.nbt.Tag.TAG_INT;
+            if (top.size() != 2 || !top.contains("DataVersion", tag)
+                    || top.getInt("DataVersion") != 3955
+                    || !top.contains("data", net.minecraft.nbt.Tag.TAG_COMPOUND)) return false;
+            var payload = top.getCompound("data");
+            if (name.equals("neoforge_data_attachments.dat")) return payload.isEmpty();
+            return payload.size() == 3 && payload.get("Raids") instanceof net.minecraft.nbt.ListTag raids
+                && raids.isEmpty() && payload.contains("NextAvailableID", tag) && payload.getInt("NextAvailableID") == 1
+                && payload.contains("Tick", tag) && payload.getInt("Tick") >= 0;
+        } catch (IOException | RuntimeException malformed) {
+            return false;
+        }
     }
 
     private static Optional<GalaxyData> data(MinecraftServer server, boolean init) {

@@ -1,0 +1,20 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "planetary_logistics",
+  "category": "misc",
+  "pattern": [
+    "M M",
+    "TPT",
+    " E "
+  ],
+  "key": {
+    "M": { "item": "sencly:turbine" },
+    "T": { "item": "sencly_stellaris:titanium_alloy" },
+    "P": { "item": "sencly:processor" },
+    "E": { "item": "sencly:energy_cell" }
+  },
+  "result": {
+    "id": "sencly:logistics_drone",
+    "count": 2
+  }
+}

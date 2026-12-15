@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "sencly:block/logistics_tower_top",
+    "bottom": "sencly:block/logistics_casing",
+    "side": "sencly:block/planetary_tower_front"
+  }
+}

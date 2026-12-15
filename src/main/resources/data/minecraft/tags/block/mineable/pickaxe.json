@@ -34,6 +34,9 @@
     "sencly:energy_hatch",
     "sencly:item_hatch",
     "sencly:chem_casing",
-    "sencly:chemical_reactor"
+    "sencly:chemical_reactor",
+    "sencly:logistics_casing",
+    "sencly:planetary_tower",
+    "sencly:interstellar_tower"
   ]
 }

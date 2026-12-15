@@ -59,6 +59,7 @@ public final class Sencly {
         plan.sencly.multiblock.MultiblockBlocks.register(bus);
         MatrixContent.register(bus);
         ChemicalTower.register(bus);
+        LogisticsTower.register(bus);
         Warehouse.register(bus);
         LiquidTank.register(bus);
         LiquidPipes.register(bus);

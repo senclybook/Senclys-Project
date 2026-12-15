@@ -1,0 +1,20 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "interstellar_logistics",
+  "category": "misc",
+  "pattern": [
+    "TKT",
+    "PLP",
+    "TKT"
+  ],
+  "key": {
+    "T": { "item": "sencly_stellaris:titanium_alloy" },
+    "K": { "item": "sencly_stellaris:orbital_thruster" },
+    "P": { "item": "sencly:processor" },
+    "L": { "item": "sencly:planetary_tower" }
+  },
+  "result": {
+    "id": "sencly:interstellar_tower",
+    "count": 1
+  }
+}

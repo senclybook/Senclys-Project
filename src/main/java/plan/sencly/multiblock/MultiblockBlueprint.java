@@ -43,7 +43,9 @@ public final class MultiblockBlueprint {
         CASING("标准工业机械方块", 2),
         GLASS("科研观察玻璃", 3),
         BASE_CASING("工业机械方块 / 能源仓 / 物料仓", 4),
-        CHEM_CASING("耐腐化工机械方块", 5);
+        CHEM_CASING("耐腐化工机械方块", 5),
+        LOGISTICS_CASING("钛合金物流结构块", 6),
+        LOGISTICS_BASE("钛合金物流结构块 / 能源仓 / 物料仓", 7);
 
         public final String label;
         public final int colorCode;
@@ -111,8 +113,23 @@ public final class MultiblockBlueprint {
     public static final MultiblockBlueprint CHEMICAL_TOWER = buildChemicalTower();
 
     /**
-     * Future-ready 5x5x5 Planetary Logistics Tower blueprint (registered early for preview/extensibility).
+     * Post-Titanium GTNH 5x5x5 Planetary Logistics Tower (PLS):
+     *   Layer -1 (5x5 base):    25x logistics_casing (any base slot replaceable by energy_hatch or item_hatch)
+     *   Layer  0 (5x5 ring):    front-center = planetary_tower controller, corners/ribs logistics_casing,
+     *                           side/back windows research_glass, 3x3 hollow core = air
+     *   Layers 1..2 (3x3 shaft):4 corners logistics_casing + 4 faces research_glass + hollow center air
+     *   Layer  3 (5x5 crown):   16 perimeter logistics_casing landing deck + open 3x3 drone launch bay (air)
      */
+    public static final MultiblockBlueprint PLANETARY_TOWER = buildLogisticsTower(
+        "sencly:planetary_tower", "sencly:planetary_tower", 2);
+
+    /**
+     * Post-Titanium GTNH 5x5x7 Interstellar Logistics Tower (ILS):
+     *   Same 5x5 base + lower ring + taller 4-layer spire shaft + 5x5 orbital vessel launch crown.
+     */
+    public static final MultiblockBlueprint INTERSTELLAR_TOWER = buildLogisticsTower(
+        "sencly:interstellar_tower", "sencly:interstellar_tower", 4);
+
     public static MultiblockBlueprint createSimple(String id, String controllerId,
                                                    List<Slot> baseSlots, List<Slot> ringSlots,
                                                    List<Slot> capSlots, int maxTiers) {
@@ -213,6 +230,62 @@ public final class MultiblockBlueprint {
         return new MultiblockBlueprint("sencly:chemical_tower", "sencly:chemical_reactor", base, ring, cap, 4);
     }
 
+    private static MultiblockBlueprint buildLogisticsTower(String id, String controllerId, int shaftLayers) {
+        List<Slot> base = new ArrayList<>();
+        // Layer y = -1: solid 5x5 titanium logistics base (lx in -2..2, lz in 0..4), hatches allowed anywhere!
+        for (int lz = 0; lz <= 4; lz++) {
+            for (int lx = -2; lx <= 2; lx++) {
+                base.add(new Slot(lx, -1, lz, Role.LOGISTICS_BASE, "sencly:logistics_casing"));
+            }
+        }
+        // Layer y = 0: 5x5 perimeter ring with controller at (0,0,0), windows on faces, 3x3 hollow core
+        for (int lz = 0; lz <= 4; lz++) {
+            for (int lx = -2; lx <= 2; lx++) {
+                boolean onEdge = Math.abs(lx) == 2 || lz == 0 || lz == 4;
+                if (lx == 0 && lz == 0) {
+                    base.add(new Slot(lx, 0, lz, Role.CONTROLLER, controllerId));
+                } else if (!onEdge) {
+                    base.add(new Slot(lx, 0, lz, Role.AIR, "minecraft:air"));
+                } else if ((Math.abs(lx) <= 1 && (lz == 0 || lz == 4)) || (Math.abs(lx) == 2 && lz >= 1 && lz <= 3)) {
+                    // Front/back/side windows (skipping controller at 0,0)
+                    boolean glassWindow = (lz == 4 && Math.abs(lx) <= 1) || (Math.abs(lx) == 2 && lz == 2);
+                    base.add(new Slot(lx, 0, lz, glassWindow ? Role.GLASS : Role.LOGISTICS_CASING,
+                        glassWindow ? "sencly:research_glass" : "sencly:logistics_casing"));
+                } else {
+                    base.add(new Slot(lx, 0, lz, Role.LOGISTICS_CASING, "sencly:logistics_casing"));
+                }
+            }
+        }
+        // Tapered 3x3 vertical tower shaft (lx in -1..1, lz in 1..3) for y = 1..shaftLayers
+        for (int y = 1; y <= shaftLayers; y++) {
+            for (int lz = 1; lz <= 3; lz++) {
+                for (int lx = -1; lx <= 1; lx++) {
+                    if (lx == 0 && lz == 2) {
+                        base.add(new Slot(lx, y, lz, Role.AIR, "minecraft:air"));
+                    } else if (Math.abs(lx) == 1 && (lz == 1 || lz == 3)) {
+                        base.add(new Slot(lx, y, lz, Role.LOGISTICS_CASING, "sencly:logistics_casing"));
+                    } else {
+                        base.add(new Slot(lx, y, lz, Role.GLASS, "sencly:research_glass"));
+                    }
+                }
+            }
+        }
+        // Top 5x5 launch deck rim at y = shaftLayers + 1, with open 3x3 central drone/vessel bay!
+        int capY = shaftLayers + 1;
+        List<Slot> cap = new ArrayList<>();
+        for (int lz = 0; lz <= 4; lz++) {
+            for (int lx = -2; lx <= 2; lx++) {
+                boolean onEdge = Math.abs(lx) == 2 || lz == 0 || lz == 4;
+                if (onEdge) {
+                    cap.add(new Slot(lx, capY, lz, Role.LOGISTICS_CASING, "sencly:logistics_casing"));
+                } else {
+                    cap.add(new Slot(lx, capY, lz, Role.AIR, "minecraft:air"));
+                }
+            }
+        }
+        return new MultiblockBlueprint(id, controllerId, base, List.of(), cap, 1);
+    }
+
     public static boolean matchesRole(Role role, String controllerId, String actualBlockId) {
         return switch (role) {
             case AIR -> actualBlockId.equals("minecraft:air") || actualBlockId.equals("minecraft:cave_air")
@@ -220,8 +293,12 @@ public final class MultiblockBlueprint {
             case CONTROLLER -> actualBlockId.equals(controllerId);
             case CASING -> actualBlockId.equals("sencly:machine_casing");
             case CHEM_CASING -> actualBlockId.equals("sencly:chem_casing");
+            case LOGISTICS_CASING -> actualBlockId.equals("sencly:logistics_casing");
             case GLASS -> actualBlockId.equals("sencly:research_glass");
             case BASE_CASING -> actualBlockId.equals("sencly:machine_casing")
+                    || actualBlockId.equals("sencly:energy_hatch")
+                    || actualBlockId.equals("sencly:item_hatch");
+            case LOGISTICS_BASE -> actualBlockId.equals("sencly:logistics_casing")
                     || actualBlockId.equals("sencly:energy_hatch")
                     || actualBlockId.equals("sencly:item_hatch");
         };
@@ -251,7 +328,7 @@ public final class MultiblockBlueprint {
             Pos wp = facing.toWorld(origin, s.lx, s.ly, s.lz);
             String actual = probe.blockAt(wp);
             if (matchesRole(s.role, controllerId, actual)) {
-                if (s.role == Role.BASE_CASING) {
+                if (s.role == Role.BASE_CASING || s.role == Role.LOGISTICS_BASE) {
                     if (actual.equals("sencly:energy_hatch")) energy.add(wp);
                     else if (actual.equals("sencly:item_hatch")) items.add(wp);
                 }

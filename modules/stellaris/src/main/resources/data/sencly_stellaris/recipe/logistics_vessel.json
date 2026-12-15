@@ -1,0 +1,21 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "interstellar_logistics",
+  "category": "misc",
+  "pattern": [
+    "TCT",
+    "PEP",
+    "K K"
+  ],
+  "key": {
+    "T": { "item": "sencly_stellaris:titanium_alloy" },
+    "C": { "item": "sencly:particle_container" },
+    "P": { "item": "sencly:processor" },
+    "E": { "item": "sencly:energy_cell" },
+    "K": { "item": "sencly_stellaris:orbital_thruster" }
+  },
+  "result": {
+    "id": "sencly:logistics_vessel",
+    "count": 1
+  }
+}

@@ -27,7 +27,9 @@ public final class ResearchTree {
         new Node("precision", "精密工程", List.of("structure"), new Cost(16,12,8)),
         new Node("orbital_survey", "恒星系勘测", List.of("structure"), new Cost(16,12,4)),
         new Node("interstellar_flight", "星际航行", List.of("precision", "orbital_survey"), new Cost(24,16,12)),
-        new Node("titanium_metallurgy", "异星钛冶金", List.of("interstellar_flight"), new Cost(24,20,16))
+        new Node("titanium_metallurgy", "异星钛冶金", List.of("interstellar_flight"), new Cost(24,20,16)),
+        new Node("planetary_logistics", "行星内物流系统", List.of("titanium_metallurgy"), new Cost(32,24,20)),
+        new Node("interstellar_logistics", "星际物流系统", List.of("planetary_logistics"), new Cost(40,32,28))
     ));
 
     static Map<String,Node> validate(List<Node> nodes) {

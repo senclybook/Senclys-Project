@@ -1,0 +1,20 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "planetary_logistics",
+  "category": "misc",
+  "pattern": [
+    "TPT",
+    "LWL",
+    "TPT"
+  ],
+  "key": {
+    "T": { "item": "sencly_stellaris:titanium_alloy" },
+    "P": { "item": "sencly:processor" },
+    "L": { "item": "sencly:logistics_casing" },
+    "W": { "item": "sencly:warehouse" }
+  },
+  "result": {
+    "id": "sencly:planetary_tower",
+    "count": 1
+  }
+}

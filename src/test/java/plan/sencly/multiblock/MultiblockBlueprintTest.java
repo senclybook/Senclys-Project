@@ -92,6 +92,24 @@ public final class MultiblockBlueprintTest {
             }
         }
 
-        System.out.println("PASS: MultiblockBlueprint (Matrix + Chemical Towers) 4-way rotation, 1-4 tier stacking, base hatches");
+        // 8. Post-Titanium 5x5x5 PLS & 5x5x7 ILS Multiblock Towers (4-way rotation + base energy/item hatches)
+        for (var bp : List.of(MultiblockBlueprint.PLANETARY_TOWER, MultiblockBlueprint.INTERSTELLAR_TOWER)) {
+            for (Facing f : Facing.values()) {
+                Map<Pos, String> tw = new HashMap<>();
+                for (Slot s : bp.slotsForTiers(1)) {
+                    tw.put(f.toWorld(origin, s.lx(), s.ly(), s.lz()), s.preferredBlockId());
+                }
+                Pos eH = f.toWorld(origin, -2, -1, 2);
+                Pos iH = f.toWorld(origin, 2, -1, 2);
+                tw.put(eH, "sencly:energy_hatch");
+                tw.put(iH, "sencly:item_hatch");
+                CheckResult lr = bp.validate(origin, Facing.NORTH, p -> tw.getOrDefault(p, "minecraft:air"));
+                check(lr.formed() && lr.facing() == f && lr.energyHatches().equals(List.of(eH))
+                    && lr.itemHatches().equals(List.of(iH)),
+                    bp.id() + " must form with hatches facing=" + f + " bad=" + lr.mismatches());
+            }
+        }
+
+        System.out.println("PASS: MultiblockBlueprint (Matrix + Chemical + 5x5 PLS/ILS Towers) 4-way rotation, stacking & hatches");
     }
 }

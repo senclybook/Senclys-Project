@@ -134,6 +134,8 @@ public final class TeamTechNet {
             case "orbital_survey" -> new int[]{1, 0};
             case "interstellar_flight" -> new int[]{1, 1};
             case "titanium_metallurgy" -> new int[]{1, 2};
+            case "planetary_logistics" -> new int[]{2, 0};
+            case "interstellar_logistics" -> new int[]{2, 1};
             default -> new int[]{index / 4, index % 4};
         };
     }
@@ -145,8 +147,10 @@ public final class TeamTechNet {
             case "structure" -> "sencly:matrix_yellow";
             case "precision" -> "sencly:jam_alarm";
             case "orbital_survey" -> "sencly_stellaris:star_chart";
-            case "interstellar_flight" -> "sencly_stellaris:orbital_thruster";
+            case "interstellar_flight" -> "sencly_stellaris:starship";
             case "titanium_metallurgy" -> "sencly_stellaris:titanium_alloy";
+            case "planetary_logistics" -> "sencly:planetary_tower";
+            case "interstellar_logistics" -> "sencly:interstellar_tower";
             default -> "sencly:matrix_blue";
         };
     }
@@ -179,8 +183,10 @@ public final class TeamTechNet {
                 case "structure"->"解锁光晶格、晶构基片与能量枢纽/蓄电池（跨星运电），进入第三章制造结构矩阵（黄）。";
                 case "precision"->"解锁堵料报警器，完善母星自动化产线监控。";
                 case "orbital_survey"->"解锁恒星系星图与 /sencly_stellaris chart，定位隔壁首航星与钛矿。";
-                case "interstellar_flight"->"解锁轨道推进器与离母星许可，可飞往隔壁首航星（免翘曲器）。";
+                case "interstellar_flight"->"解锁远辰星际飞船、轨道推进器与离母星许可，可无缝冲出大气层遨游 3D 恒星系空域。";
                 case "titanium_metallurgy"->"解锁隔壁星粗钛提炼与钛合金板加工，迈入跨星系重工业。";
+                case "planetary_logistics"->"钛后物流起点：解锁 5×5×5 多方块行星物流塔（PLS）与无人机，支持同星球多频道自动调货。";
+                case "interstellar_logistics"->"跨星大动脉：解锁 5×5×7 多方块星际物流塔（ILS）与运输船，跨维度自动互运钛矿与满电工业蓄电池！";
                 default->n.label();
             };
             int[] pos=layout(n.id(), idx++);

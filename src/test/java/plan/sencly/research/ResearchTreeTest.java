@@ -20,14 +20,16 @@ public final class ResearchTreeTest {
         var survey = NODES.get("orbital_survey");
         var flight = NODES.get("interstellar_flight");
         var titanium = NODES.get("titanium_metallurgy");
+        var pls = NODES.get("planetary_logistics");
+        var ils = NODES.get("interstellar_logistics");
         check(energy != null && chemistry != null && structure != null && precision != null
-            && survey != null && flight != null && titanium != null);
+            && survey != null && flight != null && titanium != null && pls != null && ils != null);
         invalid(List.of(energy, energy));
         invalid(List.of(structure));
-        invalid(List.of(new Node("energy", "cycle", List.of("titanium_metallurgy"), energy.cost()),
-            chemistry, structure, precision, survey, flight, titanium));
+        invalid(List.of(new Node("energy", "cycle", List.of("interstellar_logistics"), energy.cost()),
+            chemistry, structure, precision, survey, flight, titanium, pls, ils));
         // Topological order from reversed input must place every parent before its children.
-        var ordered = List.copyOf(validate(List.of(titanium, flight, survey, precision, structure, chemistry, energy)).values());
+        var ordered = List.copyOf(validate(List.of(ils, pls, titanium, flight, survey, precision, structure, chemistry, energy)).values());
         for (int i = 0; i < ordered.size(); i++) {
             for (String parent : ordered.get(i).parents()) {
                 int pIdx = -1;
@@ -41,6 +43,8 @@ public final class ResearchTreeTest {
         check(unlock(known, "future", rich, spent::add) == Result.UNKNOWN);
         check(unlock(known, flight.id(), rich, spent::add) == Result.LOCKED);
         check(unlock(known, titanium.id(), rich, spent::add) == Result.LOCKED);
+        check(unlock(known, pls.id(), rich, spent::add) == Result.LOCKED);
+        check(unlock(known, ils.id(), rich, spent::add) == Result.LOCKED);
         check(known.isEmpty() && spent.isEmpty());
 
         // Unlock home-planet chain + chemistry + orbital_survey; verify dual-parent gate on interstellar_flight.
@@ -61,8 +65,14 @@ public final class ResearchTreeTest {
         check(unlock(known, flight.id(), rich, spent::add) == Result.LOCKED);
         check(!known.contains(flight.id()));
 
-        // Unlock orbital_survey, then interstellar_flight, then titanium_metallurgy.
-        for (var node : List.of(survey, flight, titanium)) {
+        // Unlock orbital_survey -> interstellar_flight -> titanium_metallurgy; PLS must stay LOCKED until titanium!
+        for (var node : List.of(survey, flight)) {
+            check(unlock(known, node.id(), node.cost(), spent::add) == Result.PAID);
+        }
+        check(unlock(known, pls.id(), rich, spent::add) == Result.LOCKED);
+
+        // Unlock titanium_metallurgy -> planetary_logistics -> interstellar_logistics.
+        for (var node : List.of(titanium, pls, ils)) {
             var cost = node.cost();
             int before = spent.size();
             for (int i = 0; i < 3; i++) {
@@ -76,6 +86,6 @@ public final class ResearchTreeTest {
             check(spent.size() == before + 1 && spent.get(before).equals(cost));
         }
         check(known.equals(NODES.keySet()));
-        System.out.println("PASS: 7-node DAG (incl. pre-titanium chemistry), dual-parent interstellar_flight gate, shortages & exact payment");
+        System.out.println("PASS: 9-node DAG (incl. pre-titanium chemistry & post-titanium PLS/ILS), dual-parent flight gate, shortages & exact payment");
     }
 }

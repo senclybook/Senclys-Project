@@ -1,0 +1,48 @@
+package plan.sencly;
+
+import plan.sencly.LogisticsMath.Mode;
+
+public final class LogisticsMathTest {
+    private static void check(boolean ok, String msg) {
+        if (!ok) throw new AssertionError(msg);
+    }
+
+    public static void main(String[] args) {
+        // Channel wrapping
+        check(LogisticsMath.clampChannel(0) == 16 && LogisticsMath.clampChannel(17) == 1
+            && LogisticsMath.clampChannel(5) == 5, "channel wrap");
+        // Mode cycling
+        check(Mode.STORAGE.next() == Mode.SUPPLY && Mode.SUPPLY.next() == Mode.DEMAND
+            && Mode.DEMAND.next() == Mode.STORAGE, "mode cycle");
+
+        // Planetary energy cost scaling + cap
+        check(LogisticsMath.planetaryEnergyCost(0) == 500, "zero distance base cost");
+        check(LogisticsMath.planetaryEnergyCost(100) == 1300, "100m planetary cost");
+        check(LogisticsMath.planetaryEnergyCost(5000) == 8000, "planetary cost cap");
+        check(LogisticsMath.dispatchEnergyCost(false, 9999) == 12000, "interstellar flat trip cost");
+
+        // Batch throughput scaling
+        check(LogisticsMath.batchSize(true, 1, 0) == 8 && LogisticsMath.batchSize(true, 8, 0) == 64
+            && LogisticsMath.batchSize(true, 99, 0) == 128, "drone batch");
+        check(LogisticsMath.batchSize(false, 16, 0) == 0 && LogisticsMath.batchSize(false, 0, 4) == 64
+            && LogisticsMath.batchSize(false, 0, 8) == 128, "vessel batch");
+
+        // Same-dimension PLS -> PLS routing works with drones
+        check(LogisticsMath.canRoute(true, Mode.SUPPLY, 1, false, "minecraft:overworld",
+            true, Mode.DEMAND, 1, false, "minecraft:overworld", 2, 0), "PLS same-dim must route");
+        // Different channel must NOT route
+        check(!LogisticsMath.canRoute(true, Mode.SUPPLY, 1, false, "minecraft:overworld",
+            true, Mode.DEMAND, 2, false, "minecraft:overworld", 2, 0), "mismatched channel rejected");
+        // Cross-dimension PLS -> ILS must NOT route (both must be ILS!)
+        check(!LogisticsMath.canRoute(true, Mode.SUPPLY, 1, false, "stellaris:moon",
+            true, Mode.DEMAND, 1, true, "minecraft:overworld", 4, 2), "PLS cannot ship cross-dim");
+        // Cross-dimension ILS -> ILS without vessel must NOT route
+        check(!LogisticsMath.canRoute(true, Mode.SUPPLY, 1, true, "stellaris:moon",
+            true, Mode.DEMAND, 1, true, "minecraft:overworld", 4, 0), "ILS cross-dim needs vessel");
+        // Cross-dimension ILS -> ILS with vessel routes cleanly!
+        check(LogisticsMath.canRoute(true, Mode.SUPPLY, 1, true, "stellaris:moon",
+            true, Mode.DEMAND, 1, true, "minecraft:overworld", 0, 1), "ILS cross-dim with vessel must route");
+
+        System.out.println("PASS: LogisticsMath PLS/ILS routing, channel isolation, drone/vessel throughput & energy curves");
+    }
+}

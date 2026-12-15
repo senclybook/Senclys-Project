@@ -49,7 +49,7 @@ public final class MultiblockPreviewRenderer {
             // Disappear automatically once player places the right block (or clears an air slot)!
             String actual = BuiltInRegistries.BLOCK.getKey(level.getBlockState(g.pos()).getBlock()).toString();
             if (actual.equals(g.expectedBlockId())) continue;
-            if (g.kind() == 4 && (actual.equals("sencly:energy_hatch") || actual.equals("sencly:item_hatch"))) continue;
+            if ((g.kind() == 4 || g.kind() == 7) && (actual.equals("sencly:energy_hatch") || actual.equals("sencly:item_hatch"))) continue;
 
             float r, gr, b;
             switch (g.kind()) {
@@ -57,6 +57,8 @@ public final class MultiblockPreviewRenderer {
                 case 3 -> { r = 1.00f; gr = 0.32f; b = 0.28f; } // Wrong/blocking block: bright red
                 case 4 -> { r = 1.00f; gr = 0.80f; b = 0.35f; } // Base casing / hatch slot: warm gold
                 case 5 -> { r = 0.35f; gr = 0.95f; b = 0.52f; } // Chemical casing: industrial emerald-green
+                case 6 -> { r = 0.78f; gr = 0.72f; b = 1.00f; } // Titanium logistics casing: GTNH titanium lavender
+                case 7 -> { r = 0.98f; gr = 0.82f; b = 0.48f; } // Logistics base / hatch slot: titanium-gold
                 default -> { r = 0.35f; gr = 0.95f; b = 0.85f; } // Standard casing: cyan
             }
             double x0 = g.pos().getX() - cam.x + 0.03;

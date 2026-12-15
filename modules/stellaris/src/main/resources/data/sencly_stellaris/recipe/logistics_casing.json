@@ -1,0 +1,19 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "planetary_logistics",
+  "category": "misc",
+  "pattern": [
+    "TCT",
+    "CPC",
+    "TCT"
+  ],
+  "key": {
+    "T": { "item": "sencly_stellaris:titanium_alloy" },
+    "C": { "item": "sencly:machine_casing" },
+    "P": { "item": "sencly:plastic_sheet" }
+  },
+  "result": {
+    "id": "sencly:logistics_casing",
+    "count": 4
+  }
+}

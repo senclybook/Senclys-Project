@@ -12,6 +12,7 @@ public final class SenclyJade implements IWailaPlugin {
     @Override public void register(IWailaCommonRegistration registry) {
         registry.registerBlockDataProvider(LabReadout.INSTANCE, MatrixManufacturer.class);
         registry.registerBlockDataProvider(ChemReadout.INSTANCE, ChemicalTower.ReactorBE.class);
+        registry.registerBlockDataProvider(LogisticsReadout.INSTANCE, LogisticsTower.TowerBE.class);
         registry.registerBlockDataProvider(PowerReadout.INSTANCE, TieredPower.GeneratorBE.class);
         registry.registerBlockDataProvider(PowerReadout.INSTANCE, TieredPower.ExchangerBE.class);
     }
@@ -143,9 +144,46 @@ public final class SenclyJade implements IWailaPlugin {
         }
     }
 
+    private enum LogisticsReadout implements IBlockComponentProvider, IServerDataProvider<BlockAccessor> {
+        INSTANCE;
+        @Override public ResourceLocation getUid() {
+            return ResourceLocation.fromNamespaceAndPath("sencly", "logistics_tower");
+        }
+        @Override public void appendServerData(net.minecraft.nbt.CompoundTag data, BlockAccessor target) {
+            if (target.getBlockEntity() instanceof LogisticsTower.TowerBE be) {
+                var info = new net.minecraft.nbt.CompoundTag();
+                be.writeJade(info);
+                data.put("SenclyLogistics", info);
+            }
+        }
+        @Override public void appendTooltip(ITooltip tip, BlockAccessor target, IPluginConfig config) {
+            var info = target.getServerData().getCompound("SenclyLogistics");
+            if (info.isEmpty()) return;
+            boolean ils = info.getBoolean("ILS");
+            boolean formed = info.getBoolean("Formed");
+            String kind = ils ? "星际物流塔 ILS（5×5×7）" : "行星物流塔 PLS（5×5×5）";
+            if (!formed) {
+                tip.add(Component.literal(kind + " 未成型 · 缺 " + info.getInt("Missing") + " 处（右键全息投影）")
+                    .withStyle(ChatFormatting.GOLD));
+                return;
+            }
+            tip.add(Component.literal(kind + " · 频道 #" + info.getInt("Channel") + " 【" + info.getString("Mode") + "】")
+                .withStyle(ChatFormatting.AQUA));
+            String fleet = "无人机 " + info.getInt("Drones") + "/" + LogisticsMath.MAX_DRONES
+                + (ils ? (" · 运输船 " + info.getInt("Vessels") + "/" + LogisticsMath.MAX_VESSELS) : "");
+            tip.add(Component.literal(fleet + " · 存电 " + info.getInt("FE") + "/" + info.getInt("Cap") + " FE")
+                .withStyle(ChatFormatting.GREEN));
+            String filter = info.getString("Filter");
+            tip.add(Component.literal("锁定货品：" + (filter.isEmpty() ? "全部兼容物料" : filter)
+                + " · 累计调运 " + info.getInt("Trips") + " 次"));
+            tip.add(Component.literal("空手潜行右键切模式 · 扳手右键切频道"));
+        }
+    }
+
     @Override public void registerClient(IWailaClientRegistration registry) {
         registry.registerBlockComponent(LabReadout.INSTANCE, MatrixContent.Lab.class);
         registry.registerBlockComponent(ChemReadout.INSTANCE, ChemicalTower.ReactorBlock.class);
+        registry.registerBlockComponent(LogisticsReadout.INSTANCE, LogisticsTower.TowerBlock.class);
         registry.registerBlockComponent(PowerReadout.INSTANCE, TieredPower.WindBlock.class);
         registry.registerBlockComponent(PowerReadout.INSTANCE, TieredPower.SolarBlock.class);
         registry.registerBlockComponent(PowerReadout.INSTANCE, TieredPower.ThermalBlock.class);

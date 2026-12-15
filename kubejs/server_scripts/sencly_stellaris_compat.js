@@ -34,8 +34,8 @@ if (Platform.isLoaded('stellaris')) {
       event.remove({ mod: 'stellaris', output: st(name) })
     })
 
-    // 2. 将依赖 stellaris:cable 的太空实用设备改接为自研 sencly:cable（燃油精炼机、抽水泵、月球车）
-    event.replaceInput({ mod: 'stellaris' }, st('cable'), s('cable'))
+    // 2. 将依赖 stellaris:cable 的太空实用设备改接为自研 sencly:power_cable（燃油精炼机、抽水泵、月球车）
+    event.replaceInput({ mod: 'stellaris' }, st('cable'), s('power_cable'))
 
     // 3. 移除原版无科技门控的火箭核心配方，改由 sencly_stellaris 的 research_shaped 配方（需解锁 interstellar_flight）接管
     event.remove({ id: st('misc/rocket_station_block') })

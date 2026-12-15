@@ -71,6 +71,8 @@ public final class MultiblockNet {
                     case GLASS -> (byte) 2;
                     case BASE_CASING -> (byte) 4;
                     case CHEM_CASING -> (byte) 5;
+                    case LOGISTICS_CASING -> (byte) 6;
+                    case LOGISTICS_BASE -> (byte) 7;
                     default -> (byte) 1;
                 };
                 ghosts.add(new Ghost(MultiblockHost.toBlockPos(m.pos()), kind, m.preferredBlockId()));

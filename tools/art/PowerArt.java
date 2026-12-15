@@ -1,4 +1,4 @@
-// Run from project root: java tools/PowerArt.java
+// Run from project root: java tools/art/PowerArt.java
 import java.awt.image.BufferedImage;
 import java.nio.file.*;
 import javax.imageio.ImageIO;

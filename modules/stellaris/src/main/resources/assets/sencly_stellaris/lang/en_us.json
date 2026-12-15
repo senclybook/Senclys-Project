@@ -1,0 +1,20 @@
+{
+  "item.sencly_stellaris.star_chart": "Stellar System Chart",
+  "item.sencly_stellaris.orbital_thruster": "Orbital Thruster Module",
+  "item.sencly_stellaris.raw_titanium": "Raw Off-World Titanium",
+  "item.sencly_stellaris.titanium_dust": "Refined Titanium Dust",
+  "item.sencly_stellaris.titanium_ingot": "Titanium Ingot",
+  "item.sencly_stellaris.titanium_alloy": "Titanium Alloy Plate",
+  "tip.sencly_stellaris.star_chart": "Right-click to inspect this save star system & first-planet titanium",
+  "tip.sencly_stellaris.star_chart.2": "Requires team tech: Orbital Survey",
+  "tip.sencly_stellaris.orbital_thruster": "Core propulsion for leaving home planet; right-click to check flight readiness",
+  "tip.sencly_stellaris.orbital_thruster.2": "Requires team tech: Interstellar Flight (no warper needed for first planet)",
+  "tip.sencly_stellaris.raw_titanium": "Raw titanium ore harvested on the neighboring first planet",
+  "tip.sencly_stellaris.raw_titanium.2": "Smelt directly or pulverize in Oritech for double titanium dust",
+  "tip.sencly_stellaris.titanium_dust": "Pulverized titanium concentrate; smelt into Titanium Ingots",
+  "tip.sencly_stellaris.titanium_dust.2": "Compatible with Furnace, Blast Furnace, and Refiner Mk.I",
+  "tip.sencly_stellaris.titanium_ingot": "High-strength off-world aerospace metal",
+  "tip.sencly_stellaris.titanium_ingot.2": "Unlocks Titanium Alloy Plate with Titanium Metallurgy tech",
+  "tip.sencly_stellaris.titanium_alloy": "Interstellar heavy-industry structural alloy plate",
+  "tip.sencly_stellaris.titanium_alloy.2": "Requires team tech: Titanium Metallurgy"
+}

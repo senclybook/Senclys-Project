@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import struct
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import call, patch
@@ -128,6 +129,23 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("熔炉放中间，上下左右各放 1 个铜锭", text)
         if (bundle.ROOT / lang).exists():
             self.assertEqual(text, (bundle.ROOT / lang).read_text(encoding="utf8"))
+
+    def test_gtnh_item_textures_32x(self):
+        """All authored item textures across core and satellite modules follow GTNH 32x32 default style."""
+        roots = [bundle.ROOT / "src/main/resources/assets"]
+        roots.extend((bundle.ROOT / "modules").glob("*/src/main/resources/assets"))
+        item_pngs = []
+        for base in roots:
+            if base.exists():
+                item_pngs.extend(sorted(base.glob("*/textures/item/*.png")))
+        self.assertGreaterEqual(len(item_pngs), 36)
+        for png in item_pngs:
+            data = png.read_bytes()
+            self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n", png.as_posix())
+            w, h = struct.unpack(">II", data[16:24])
+            self.assertEqual((w, h), (32, 32), f"{png.as_posix()} must be GTNH 32x32, got {w}x{h}")
+        self.assertFalse((bundle.ROOT / "docs/gtnh-materials").exists(),
+                         "Obsolete GTNH resourcepack directory should not exist once built-in default")
 
 
 if __name__ == "__main__":

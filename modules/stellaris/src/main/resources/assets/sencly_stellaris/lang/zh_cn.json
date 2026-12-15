@@ -1,0 +1,20 @@
+{
+  "item.sencly_stellaris.star_chart": "恒星系星图仪",
+  "item.sencly_stellaris.orbital_thruster": "星际推进模块",
+  "item.sencly_stellaris.raw_titanium": "异星粗钛",
+  "item.sencly_stellaris.titanium_dust": "精炼钛粉",
+  "item.sencly_stellaris.titanium_ingot": "精炼钛锭",
+  "item.sencly_stellaris.titanium_alloy": "钛合金板",
+  "tip.sencly_stellaris.star_chart": "右键读取本存档随机恒星系星图与隔壁首航星钛储量",
+  "tip.sencly_stellaris.star_chart.2": "需队伍解锁科技「恒星系勘测」方可合成与使用",
+  "tip.sencly_stellaris.orbital_thruster": "离开母星前往隔壁首航星的推进核心 · 右键检核航行许可",
+  "tip.sencly_stellaris.orbital_thruster.2": "需队伍解锁科技「星际航行」方可合成（免翘曲器直飞首航星）",
+  "tip.sencly_stellaris.raw_titanium": "产自隔壁首航星的原始钛矿石",
+  "tip.sencly_stellaris.raw_titanium.2": "可直接熔炼，或进 Oritech 粉碎机双倍粉碎为精炼钛粉",
+  "tip.sencly_stellaris.titanium_dust": "粗钛粉碎提纯产物，烧炼可得精炼钛锭",
+  "tip.sencly_stellaris.titanium_dust.2": "配合高炉、精炼站或熔炉提炼，为钛合金板备料",
+  "tip.sencly_stellaris.titanium_ingot": "轻质高强度的异星结构金属",
+  "tip.sencly_stellaris.titanium_ingot.2": "解锁「异星钛冶金」后可加工为钛合金板",
+  "tip.sencly_stellaris.titanium_alloy": "跨星系重工业核心结构板材",
+  "tip.sencly_stellaris.titanium_alloy.2": "需队伍解锁科技「异星钛冶金」· 供星际物流与高阶设备使用"
+}

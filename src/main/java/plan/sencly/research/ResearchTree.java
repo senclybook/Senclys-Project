@@ -2,7 +2,7 @@ package plan.sencly.research;
 
 import java.util.*;
 
-/** Stable ids are also save keys. The first planet provides the entire starting tier. */
+/** Stable ids are also save keys. Row 0 covers home-planet matrices; Row 1 gates spaceflight and neighboring-planet titanium. */
 public final class ResearchTree {
     public record Cost(int blue, int red, int yellow) {
         public Cost {
@@ -23,7 +23,10 @@ public final class ResearchTree {
     public static final Map<String,Node> NODES = validate(List.of(
         new Node("energy", "储能基片 → 能量矩阵（红）", List.of(), new Cost(8,0,0)),
         new Node("structure", "晶构基片 → 结构矩阵（黄）", List.of("energy"), new Cost(12,8,0)),
-        new Node("precision", "精密工程", List.of("structure"), new Cost(16,12,8))
+        new Node("precision", "精密工程", List.of("structure"), new Cost(16,12,8)),
+        new Node("orbital_survey", "恒星系勘测", List.of("structure"), new Cost(16,12,4)),
+        new Node("interstellar_flight", "星际航行", List.of("precision", "orbital_survey"), new Cost(24,16,12)),
+        new Node("titanium_metallurgy", "异星钛冶金", List.of("interstellar_flight"), new Cost(24,20,16))
     ));
 
     static Map<String,Node> validate(List<Node> nodes) {

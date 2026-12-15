@@ -1,0 +1,28 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "orbital_survey",
+  "category": "misc",
+  "pattern": [
+    "GGG",
+    "WKW",
+    " C "
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:glass"
+    },
+    "W": {
+      "item": "sencly:copper_wire"
+    },
+    "K": {
+      "item": "minecraft:compass"
+    },
+    "C": {
+      "item": "sencly:circuit"
+    }
+  },
+  "result": {
+    "id": "sencly_stellaris:star_chart",
+    "count": 1
+  }
+}

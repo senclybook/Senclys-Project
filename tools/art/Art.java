@@ -2,14 +2,13 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import javax.imageio.ImageIO;
 
-// Hand-drawn sprites. One character per pixel, nearest-neighbor scaling for PCL.
+// Core procedural block textures, animated belt track, and PCL logo.
+// All item sprites use authored GTNH 32x32 assets (see tools/art/gtnh/, JetpackArt, PowerArt, StellarisArt).
 public class Art {
     static final String KEY = ".#bdgctlwaoh";
     static final int[] RGB = {0, 0x091326, 0x122342, 0x204469, 0x6394a5, 0x08a8b2,
             0x1de4d5, 0x98fff2, 0xfffbe0, 0x975238, 0xff9847, 0xffda79};
     static void write(String path, int scale, String... rows) throws Exception {
-        // The build copies authored item sprites first. Only generate missing item art.
-        if (path.contains("/assets/sencly/textures/item/") && new File(path).isFile()) return;
         int size = rows.length * scale;
         var image = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
         for (int y=0; y<size; y++) {
@@ -95,209 +94,14 @@ public class Art {
         ImageIO.write(strip,"png",new File(path+"track.png"));
     }
     public static void main(String[] args) throws Exception {
-        String root=args[0], item=root+"/assets/sencly/textures/item/";
-        String block=root+"/assets/sencly/textures/block/";
+        String root = args[0];
+        String block = root + "/assets/sencly/textures/block/";
         new File(block).mkdirs();
         vein(block,"copper_deposit",0x214851,0x18837b,0x30c6a5,0x83fcd4,0xff9957);
         vein(block,"iron_deposit",0x7c4031,0xb9643b,0xee945d,0xffd190,0xffedd0);
         vein(block,"coal_deposit",0x0f111c,0x1b2130,0x2a3047,0x434f6b,0x98a5c1);
         vein(block,"redstone_deposit",0x500c30,0x9c1545,0xe91d43,0xff4545,0xffb580);
         industrial(block);
-        write(item+"power_cell.png",1,
-            "......####......",".....#aaha#.....","....##gggg##....","...#wwwwwwwg#...",
-            "...#g######g#...","...#g#tttt#g#...","...#g#cccc#g#...","...#g######g#...",
-            "...#g#tttt#g#...","...#g#cccc#g#...","...#g######g#...","...#g#tttt#g#...",
-            "...#g#cccc#g#...","...#g######g#...","...#wwwaawwg#...","....########....");
-        write(item+"wrench.png",1,
-            "..........##..#.",".........#ww##w#","........#wc##ww#","........#wc#wwg#",
-            "........#wwwwg#.",".......#dgcgg#..","......#dgd###...",".....#dgd#......",
-            "....#dgd#.......","...#dgd#........","..#dad#.........",".#doa#..........",
-            "#wga#...........","#gcg#...........",".#gd#...........","..##............");
-        for(boolean mk2:new boolean[]{false,true}) {
-            String tier=mk2?"_mk2":"";
-            write(item+"visor"+tier+".png",1,
-                "................","................","................","................",
-                "....########....","..##wwwwwwww##..",".#ggd######dgg#.","#w#llllllllll#w#",
-                mk2?"#a#hhhhhhhhhh#a#":"#a#tttttttttt#a#",mk2?"#g#oaahaaahho#g#":"#g#cctlccctlc#g#",
-                ".##dddd##dddd##.","...####..####...","................","................","................","................");
-            write(item+"extractor"+tier+".png",1,
-                "............##..","...........#lt#.","..........#lcgt#",".........#dg#tc#",
-                mk2?"........#aadg##.":"........#wwdg##.",mk2?".......#haoag#..":".......#wgcwg#..",
-                "......#dgatg#...",".....#wgdgg#....","....#wclgd#.....","...#dgctg#......",
-                "..#agddg#.......",".#aggdg#........",".#gddg#.........","..#cg#..........",
-                "...##...........","................");
-        }
-        write(item+"copper_wire.png",1,
-            "................",".......####.....",".....##hooo##...","....#oha##aho#..",
-            "...#oh#....#oa#.","..#oh#.....#ho#.","..#oa#....#ho#..","..#oa#...#ho#...",
-            "...#oh###ho#....","....#oohho#.....","...#hoaaao#.....","..#ho#...#oh##..",
-            ".#ho#.....#ooh#.",".#a#.......###..","..#.............","................");
-        write(item+"coil.png",1,
-            "..........###...",".........#glg#..",".......###gdg#..","......#hooabd#..",
-            ".....#ohaoo##...","....#ooohaho#...","...#hohaoooa#...","..#oooohahoa#...",
-            "..#ohaoooa##....","..#oohahoa#.....","..##aooaa#......",".#gg#aaa#.......",
-            ".#gdg###........","..#db#..........","...##...........","................");
-        write(item+"machine_frame.png",1,
-            "......####......","....##glgg##....","..##gg####gg##..",".#gl##....##lg#.",
-            ".#gg##....##gg#.",".#gdgg####ggdg#.",".#gd##glgg##dg#.",".#gd..#gg#..dg#.",
-            ".#gd..#gd#..dg#.",".#gd..#gd#..dg#.",".#gg###gd###gg#.",".#ddgg#gg#ggdd#.",
-            "..##ddggggdd##..","....##dddd##....","......####......","................");
-        write(item+"circuit.png",1,
-            "................","...#o#o##o#o#...","..#ccccccctcc#..",".#cctcbbcctbc#o.",
-            ".ocbtb###ctbc#..",".#cct#ggg#tbc#o.",".ocbc#gdg#ccc#..",".#ctt#ggg#bbc#o.",
-            ".ocbc#####ttc#..",".#cttccctcbbc#o.",".ocbbctctttcc#..",".#cccccccccbb#..",
-            "..#bbbbbbbbbb#..","...#o#o##o#o#...","................","................");
-        write(item+"motor.png",1,
-            "................",".........###....",".......##glg#...","......#gggdgg#..",
-            ".....#ohoggdg#..","....#ghohogdb#..","...#ggghoaab#...","..#glgggoad#....",
-            "..#ggggdga#.....","..#g###gd#......","..##gl#db#......","..#glg###.......",
-            ".#glgd#.........",".#gdd#..........","..###...........","................");
-        write(item+"terminal.png",1,
-            "...........##...", "..........#ho#..", "..........#oa#..", "..........#d#...",
-            "...###########..", "..#gggggggggdd#.", "..#g########bd#.", "..#g#bbbbltb#d#.",
-            "..#g#bblwttb#d#.", "..#g#bttlcbb#d#.", "..#d#tcbbbbc#b#.", "..#d########bb#.",
-            "..#dggdddbbhob#.", "..#baoooabboab#.", "...#bbbbbbbbb#..", "....#########...");
-        write(item+"star_core.png",1,
-            ".......#........", "......#l#....h..", ".....#lwt#......", "....#lwwtc#.....",
-            "...#lwwttcc#.a#.", "..#lwwtttccd#o#.", "..#twtttlccdh#..", ".#ttttllwcho#...",
-            "..#ccclwhoad#...", "..#cchhoacdd#...", ".#hhooadcdd#....", "#ooaadccd##.....",
-            ".##..#dd##......", "......###...t...", "...c...#........", "................");
-        write(item+"micro_crystal.png",1,
-            "................",
-            ".......##.......",
-            "......#ll#......",
-            ".....#lwwl#.....",
-            ".....#lwttc#....",
-            "....#lwtcc#.....",
-            "...#lwtc##......",
-            "...#wttc#.......",
-            "..#lwtcc#.......",
-            "..#ttcc#........",
-            "..#ttc#.........",
-            "...#cc#.........",
-            "..#o##c#........",
-            ".#oa#.#c#.......",
-            ".##....#........",
-            "................");
-        write(item+"processor.png",1,
-            "................",
-            "...o.#o.#o.o....",
-            "..###g########..",
-            "..#gdbbbbbbbb#..",
-            "..#dbbbbbbbbd#..",
-            "..#db#tttt#bd#..",
-            "..#d#tlwwlt#d#..",
-            "..#d#tlwwlt#d#..",
-            "..#d#tlwwlt#d#..",
-            "..#d#tttttt#d#..",
-            "..#db#tttt#bd#..",
-            "..#dbbbbbbbbd#..",
-            "..#gdbbbbbbbb#..",
-            "..##########g#..",
-            "....o.#o.#o.o...",
-            "................");
-        write(item+"turbine.png",1,
-            "................",
-            ".......##.......",
-            "......#hlh#.....",
-            ".....#hlwwlh#...",
-            "..##g#lwttwl#g##",
-            ".#gddg#tttt#gddg",
-            ".#dbbd#tlwt#dbbd",
-            "..##gb#lwwl#bg##",
-            "....#g#lwtl#g#..",
-            "...#gd#tllt#dg#.",
-            "..#ddg#tllt#gdd#",
-            "..#dbb##tt##bbd#",
-            "...#ddgggggdd#..",
-            "....#gdddgg#....",
-            ".....######.....",
-            "................");
-        write(item+"particle_container.png",1,
-            "................",
-            "....########....",
-            "...#gddddddg#...",
-            "...#d######d#...",
-            "..#g#llllll#g#..",
-            "..#g#lwwwwl#g#..",
-            "..#g#lwttwl#g#..",
-            "..#g#lwttwl#g#..",
-            "..#g#lwwwwl#g#..",
-            "..#g#llllll#g#..",
-            "...#d######d#...",
-            "...#gddddddg#...",
-            "....########....",
-            "....#o#oo#o#....",
-            "....########....",
-            "................");
-        write(item+"space_warper.png",1,
-            "................",
-            ".....######.....",
-            "...##oohhoo##...",
-            "..#oohh####hhoo#",
-            ".#ohh#tttttt#hho",
-            ".#oh#tlwwwwlt#ho",
-            ".#oh#tlwtttlt#ho",
-            ".#oh#tlwtttlt#ho",
-            ".#oh#tlwtttlt#ho",
-            ".#oh#tlwwwtlt#ho",
-            ".#ohh#tllllt#hho",
-            "..#oohh####hhoo#",
-            "...##oohhoo##...",
-            ".....######.....",
-            "................",
-            "................");
-        write(item+"vacuum_tube.png",1,
-            "................",
-            ".....######.....",
-            "....#llllll#....",
-            "...#lwwwwwwl#...",
-            "..#lww....wwl#..",
-            "..#lw......wl#..",
-            "..#lw......wl#..",
-            "..#lw......wl#..",
-            "..#lw......wl#..",
-            "..#lww....wwl#..",
-            "...#lwwwwwwl#...",
-            "....#cccccc#....",
-            "....#gddddg#....",
-            "....#oaaaao#....",
-            ".....######.....",
-            "................");
-        write(item+"circuit_board.png",1,
-            "................",
-            "..aaaaaaaaaaaa..",
-            "..a##########a..",
-            "..a#aaaaaaaa#a..",
-            "..a#a######a#a..",
-            "..a#a#aaaa#a#a..",
-            "..a#a#a##a#a#a..",
-            "..a#a#aaaa#a#a..",
-            "..a#a######a#a..",
-            "..a#aaaaaaaa#a..",
-            "..a##########a..",
-            "..aaaaaaaaaaaa..",
-            "................",
-            "................",
-            "................",
-            "................");
-        write(item+"coated_board.png",1,
-            "................",
-            "..aaaaaaaaaaaa..",
-            "..ahhhhhhhhhha..",
-            "..aooooooooooa..",
-            "..aooooooooooa..",
-            "..aooooooooooa..",
-            "..aooooooooooa..",
-            "..aooooooooooa..",
-            "..aooooooooooa..",
-            "..aooooooooooa..",
-            "..ahhhhhhhhhha..",
-            "..aaaaaaaaaaaa..",
-            "................",
-            "................",
-            "................",
-            "................");
         write(root+"/sencly.png",8,
             "..############..", ".#bbbbbbbbbbbb#.", "#bbdbbbbbbbhbbb#", "#bbbbbbccbbobbb#",
             "#bbdbcttltcbbdb#", "#bbbccttlltcbbb#", "#bbd#ccttltbbbo#", "#bbg##ccctboohb#",

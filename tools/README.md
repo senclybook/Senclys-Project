@@ -18,7 +18,10 @@
 - `tools/onboarding/` — 实例预检与开局/升级探针（`preflight.py`、`test_preflight.py`、`verify_opening.py`、`verify_quests.py` 等）
 
 ## 4. 美术、模型与音效生成（`tools/art/`）
-- `tools/art/Art.java` — 核心面板、运输带动画与物品贴图生成（由 `build.py` 自动调用）
-- `tools/art/JetpackArt.java`、`LiquidArt.java`、`PowerArt.java`、`WarehouseArt.java` — 各子系统贴图生成脚本
+- **默认画风规范（GTNH 32×32）**：全项目物品贴图统一采用无抗锯齿 32×32 GTNH 工业像素画风（深色外描边、左上高光斜角、≥2px 安全留白），由 `tools/test_bundle.py` 自动检查。
+- `tools/art/gtnh/` — 核心模组 GTNH 32×32 物品贴图规范绘制源（`Render.java`、`GtnhSpace.java`、`Matrix.java`、`tools.cjs`）
+- `tools/art/StellarisArt.java` — 星系与异星钛链 6 件 GTNH 32×32 物品贴图生成脚本
+- `tools/art/Art.java` — 核心矿脉方块、工业面板、十帧运输带动画与 PCL 图标生成（由 `build.py` 自动调用；已移除旧 16×16 物品死代码）
+- `tools/art/JetpackArt.java`、`LiquidArt.java`、`PowerArt.java`、`WarehouseArt.java` — 喷气背包、流体、电网、仓库贴图生成脚本
 - `tools/art/models.py` — 工业设备方块模型 JSON 生成
 - `tools/art/synthesize_fx.py` — 原创交互/设备音效合成

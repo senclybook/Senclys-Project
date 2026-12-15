@@ -1,4 +1,4 @@
-// Run from repository root: java tools/LiquidArt.java
+// Run from repository root: java tools/art/LiquidArt.java
 import java.awt.image.BufferedImage;
 import java.nio.file.*;
 import javax.imageio.ImageIO;

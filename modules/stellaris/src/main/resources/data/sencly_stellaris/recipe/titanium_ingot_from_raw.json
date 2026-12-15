@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "ingredient": {
+    "item": "sencly_stellaris:raw_titanium"
+  },
+  "result": {
+    "id": "sencly_stellaris:titanium_ingot"
+  },
+  "experience": 1.0,
+  "cookingtime": 200
+}

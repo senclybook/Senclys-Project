@@ -1,0 +1,28 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "interstellar_flight",
+  "category": "misc",
+  "pattern": [
+    "TPT",
+    "FKF",
+    "T T"
+  ],
+  "key": {
+    "T": {
+      "item": "sencly:turbine"
+    },
+    "P": {
+      "item": "sencly:processor"
+    },
+    "F": {
+      "item": "sencly:machine_frame"
+    },
+    "K": {
+      "item": "sencly:particle_container"
+    }
+  },
+  "result": {
+    "id": "sencly_stellaris:orbital_thruster",
+    "count": 1
+  }
+}

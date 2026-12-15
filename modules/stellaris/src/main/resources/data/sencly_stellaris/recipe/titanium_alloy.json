@@ -1,0 +1,28 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "titanium_metallurgy",
+  "category": "misc",
+  "pattern": [
+    "TCT",
+    "IFI",
+    "TCT"
+  ],
+  "key": {
+    "T": {
+      "item": "sencly_stellaris:titanium_ingot"
+    },
+    "C": {
+      "item": "sencly:coil"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "F": {
+      "item": "sencly:machine_frame"
+    }
+  },
+  "result": {
+    "id": "sencly_stellaris:titanium_alloy",
+    "count": 2
+  }
+}

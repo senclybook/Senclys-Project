@@ -1,6 +1,7 @@
 package plan.sencly;
 
 import java.util.List;
+import java.util.stream.Collectors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -66,10 +67,11 @@ public final class TeamTechScreen extends Screen {
         PacketDistributor.sendToServer(new Request(view.session(),view.team(),id));
     }
     private List<Node> visible(){
-        return view.nodes().stream().filter(n->(n.row()>0)==personal).toList();
+        return view.nodes().stream().filter(n->n.personal()==personal).toList();
     }
     private void selectNext(){
         var list=visible();
+        if(list.isEmpty()) { selection=null; return; }
         selection=list.stream().filter(n->!n.done() && n.ready()).findFirst()
             .orElse(list.getFirst()).id();
     }
@@ -88,7 +90,12 @@ public final class TeamTechScreen extends Screen {
         return "";
     }
     private int left(Node n){return x+6+step*n.col();}
-    private int top(Node n){return y+35+rowHeight*(personal?n.row()-1:1);}
+    private int top(Node n){
+        if(personal) return y+35+rowHeight*n.row();
+        // Two clean tiers on the tech tree tab: Tier 1 (home matrices) and Tier 2 (spaceflight & titanium).
+        return y+48+(rowHeight+20)*n.row();
+    }
+    private int boxHeight(){return personal?rowHeight-4:rowHeight-2;}
     private boolean in(double mx,double my,int a,int b,int width,int height){
         return mx>=a && mx<a+width && my>=b && my<b+height;
     }
@@ -100,7 +107,7 @@ public final class TeamTechScreen extends Screen {
             selectNext();
             return true;
         }
-        for(var n:visible()) if(in(mx,my,left(n),top(n),step-10,rowHeight-4)){
+        for(var n:visible()) if(in(mx,my,left(n),top(n),step-10,boxHeight())){
             selection=n.id();
             noticeTicks=0;
             return true;
@@ -120,6 +127,23 @@ public final class TeamTechScreen extends Screen {
     }
     private static String cost(Node n){
         return ((n.blue()>0?"蓝"+n.blue()+" ":"")+(n.red()>0?"红"+n.red()+" ":"")+(n.yellow()>0?"黄"+n.yellow():"")).stripTrailing();
+    }
+    private void drawConnector(GuiGraphics g, Node parent, Node child, int color){
+        int bh=boxHeight(), bw=step-10;
+        int pa=left(parent), pb=top(parent), ca=left(child), cb=top(child);
+        if(parent.row()==child.row() && child.col()>parent.col()){
+            int mid=(cb+cb+bh)/2;
+            g.fill(pa+bw,mid,ca,mid+1,color);
+            g.fill(ca-4,mid-2,ca-2,mid+3,color);
+        } else {
+            // Cross-row DAG connector routed through the gap between row 0 and row 1.
+            int pMidX=pa+bw/2, cMidX=ca+bw/2;
+            int pBottom=pb+bh, gapY=(pBottom+cb)/2;
+            g.fill(pMidX,pBottom,pMidX+1,gapY+1,color);
+            g.fill(Math.min(pMidX,cMidX),gapY,Math.max(pMidX,cMidX)+1,gapY+1,color);
+            g.fill(cMidX,gapY,cMidX+1,cb,color);
+            g.fill(cMidX-2,cb-3,cMidX+3,cb-1,color);
+        }
     }
     @Override public void render(GuiGraphics g,int mx,int my,float delta){
         g.fill(0,0,width,height,0xa0000611);
@@ -142,18 +166,20 @@ public final class TeamTechScreen extends Screen {
         label(g,"已解锁 "+count+"/"+list.size(),x+w-77,y+22,73,DIM);
         for(int a=x+8;a<x+w-4;a+=12) for(int b=y+38;b<y+h-50;b+=12) g.fill(a,b,a+1,b+1,0xff253b50);
         if(!personal){
-            label(g,"研究路线   /   矩阵制造与产线监控",x+8,y+35+rowHeight/2-5,w-16,DIM);
-            label(g,"选中节点查看配方用途。提交时只消耗你的矩阵。",x+8,y+35+rowHeight*2+rowHeight/2-6,w-16,DIM);
+            label(g,"第一阶 · 母星矩阵科研",x+8,y+36,w-16,DIM);
+            label(g,"第二阶 · 星际航行与隔壁星钛处理",x+8,y+48+rowHeight+8,w-16,GOLD);
         }
+        // Render DAG edges behind node cards.
         for(var n:list){
-            int a=left(n),b=top(n),r=a+step-10,d=b+rowHeight-4;
-            int state=n.done()?ACTIVE:!n.ready()?DIM:!n.affordable(view)?GOLD:TEXT;
-            if(!n.parent().isEmpty()){
-                int mid=(b+d)/2;
-                int wire=n.done()||n.ready()?ACTIVE:LINE;
-                g.fill(a-10,mid,a,mid+1,wire);
-                g.fill(a-4,mid-2,a-2,mid+3,wire);
+            for(String pid:n.parents()){
+                var parent=list.stream().filter(p->p.id().equals(pid)).findFirst().orElse(null);
+                if(parent!=null) drawConnector(g,parent,n,parent.done()?ACTIVE:LINE);
             }
+        }
+        int bh=boxHeight();
+        for(var n:list){
+            int a=left(n),b=top(n),r=a+step-10,d=b+bh;
+            int state=n.done()?ACTIVE:!n.ready()?DIM:!n.affordable(view)?GOLD:TEXT;
             boolean focus=n.id().equals(selection);
             g.fill(a,b,r,d,focus?ACTIVE:in(mx,my,a,b,r-a,d-b)?TEXT:LINE);
             g.fill(a+1,b+1,r-1,d-1,focus?0xff174154:n.done()?0xff103235:PANEL);
@@ -161,7 +187,6 @@ public final class TeamTechScreen extends Screen {
             label(g,n.title(),a+5,b+3,r-a-8,TEXT);
             String status=n.done()?"已解锁":!n.ready()?"未开放":!n.affordable(view)?"缺矩阵":"可研究";
             label(g,status,a+5,d-11,31,state);
-            // At 320 GUI units, all three costs fit on their own line, not next to the status.
             String price=cost(n);
             if(font.width(price)>r-a-42 && d-b>=36)
                 label(g,price,a+5,b+(d-b-8)/2,r-a-8,DIM);
@@ -171,14 +196,16 @@ public final class TeamTechScreen extends Screen {
         g.fill(x,f,x+w,y+h,PANEL);
         Node n=selected();
         if(n!=null){
-            String parent=list.stream().filter(p->p.id().equals(n.parent())).map(Node::title).findFirst().orElse("无");
+            String parent=n.parents().isEmpty()?"无":n.parents().stream()
+                .map(pid->list.stream().filter(p->p.id().equals(pid)).map(Node::title).findFirst().orElse(pid))
+                .collect(Collectors.joining(" + "));
             String price="消耗："+cost(n);
             int priceWidth=font.width(price);
             label(g,n.title()+"   /   前置："+parent,x+7,f+4,w-22-priceWidth,ACTIVE);
             label(g,price,x+w-7-priceWidth,f+4,priceWidth,ACTIVE);
             label(g,n.detail(),x+7,f+17,w-104,TEXT);
         }
-        label(g,noticeTicks>0?notice:personal?"强化对同队成员生效，按等级依次研究。":"在研究站 4 格内提交，队友同步解锁。",
+        label(g,noticeTicks>0?notice:personal?"强化对同队成员生效，按等级依次研究。":"点出「星际航行」后可获离开母星前往隔壁首航星的航行许可。",
             x+7,f+33,w-104,noticeTicks>0?GOLD:DIM);
         String why=reason(n);
         g.fill(x+w-91,f+24,x+w-6,f+43,why.isEmpty()?ACTIVE:LINE);

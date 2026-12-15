@@ -1,8 +1,19 @@
 # sencly-stellaris 0.1.0
 
-可选扩展，依赖 Sencly 核心（模组 ID 仍为 sencly，0.3.x）、Minecraft 1.21.1、NeoForge 21.1.211 和 Java 21。客户端、服务端同装。本版仅规划初始恒星系，不生成维度、矿脉或任务，不要求 Create 参与高阶制造。
+可选扩展，依赖 Sencly 核心（模组 ID 仍为 `sencly`，0.3.x）、Minecraft 1.21.1、NeoForge 21.1.211 和 Java 21。客户端、服务端同装。本版已接入**随机初始恒星系规划 + 队伍科技树门控（恒星系勘测 → 星际航行 → 异星钛冶金）+ 隔壁星钛处理物品与配方链**；真实外星维度生成与发射台传送留待下一阶段接入。
 
-管理员（权限等级 2）在服务端运行：
+## 科技树与星际推进闭环（矩阵研究站）
+
+1. **恒星系勘测**（`orbital_survey`，前置：`structure`，耗 蓝×16 红×12 黄×4）：解锁「恒星系星图仪」（`sencly_stellaris:star_chart`）与玩家指令 `/sencly_stellaris chart`，锁定并查看本存档随机生成的恒星系、隔壁首航星名称、轨道与钛矿保底储量。
+2. **星际航行**（`interstellar_flight`，双前置：`precision` + `orbital_survey`，耗 蓝×24 红×16 黄×12）：解锁离开母星前往隔壁首航星的航行许可（`Stellaris.canDepart(player)`）、玩家指令 `/sencly_stellaris flight` 与「星际推进模块」（`sencly_stellaris:orbital_thruster`）。首航免翘曲器。
+3. **异星钛冶金**（`titanium_metallurgy`，前置：`interstellar_flight`，耗 蓝×24 红×20 黄×16）：解锁隔壁星粗钛提炼与「钛合金板」（`sencly_stellaris:titanium_alloy`）加工链（异星粗钛 → Oritech 粉碎双倍精炼钛粉 → 熔炼/高炉/精炼站出精炼钛锭 → 钛合金板）。
+
+## 指令列表
+
+- **普通玩家（科技门控）**：
+  - `/sencly_stellaris chart`：需队伍解锁 `orbital_survey`，查看（并在首次查看时固化）本存档随机恒星系星图与科技进度。
+  - `/sencly_stellaris flight`：需队伍解锁 `interstellar_flight`，检核离开母星前往隔壁首航星的许可、推进模块与钛冶金准备状态。
+- **管理员（权限等级 2）**：
 
 1. `/sencly_stellaris preview` 只读，未初始化时提示，不自动改动新旧存档。
 2. `/sencly_stellaris init` 首次创建规划，已有规划则仅显示；按主世界种子和独立随机 UUID 计算布局，随正常世界保存写入主世界 data/sencly_stellaris.dat。初始化后正常保存再退出。不要删除该文件，删除后无法区分文件丢失和从未初始化。复制完整存档会保留布局。

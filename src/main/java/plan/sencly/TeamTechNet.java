@@ -29,8 +29,8 @@ public final class TeamTechNet {
             b->new Request(b.readUUID(),b.readUtf(36),b.readUtf(48)));
         @Override public Type<Request> type(){return TYPE;}
     }
-    record Node(String id,String title,String parent,String detail,int row,int col,int blue,int red,int yellow,
-                boolean done,boolean ready) {
+    record Node(String id,String title,List<String> parents,String detail,boolean personal,int row,int col,
+                int blue,int red,int yellow,boolean done,boolean ready) {
         boolean affordable(Snapshot s){return s.blue>=blue && s.red>=red && s.yellow>=yellow;}
     }
     record Snapshot(UUID session,boolean open,String team,String name,int blue,int red,int yellow,
@@ -43,7 +43,10 @@ public final class TeamTechNet {
             b.writeVarInt(blue); b.writeVarInt(red); b.writeVarInt(yellow); b.writeBoolean(near);
             b.writeByte(nodes.size());
             for(var n:nodes){
-                b.writeUtf(n.id); b.writeUtf(n.title); b.writeUtf(n.parent); b.writeUtf(n.detail);
+                b.writeUtf(n.id); b.writeUtf(n.title);
+                b.writeByte(n.parents.size());
+                for(String parent:n.parents) b.writeUtf(parent);
+                b.writeUtf(n.detail); b.writeBoolean(n.personal);
                 b.writeByte(n.row); b.writeByte(n.col);
                 b.writeVarInt(n.blue); b.writeVarInt(n.red); b.writeVarInt(n.yellow);
                 b.writeBoolean(n.done); b.writeBoolean(n.ready);
@@ -56,15 +59,21 @@ public final class TeamTechNet {
             int blue=b.readVarInt(),red=b.readVarInt(),yellow=b.readVarInt();
             boolean near=b.readBoolean();
             List<Node> nodes=new ArrayList<>();
-            for(int i=b.readUnsignedByte();i>0;i--) nodes.add(new Node(b.readUtf(),b.readUtf(),b.readUtf(),b.readUtf(),
-                b.readUnsignedByte(),b.readUnsignedByte(),b.readVarInt(),b.readVarInt(),b.readVarInt(),
-                b.readBoolean(),b.readBoolean()));
+            for(int i=b.readUnsignedByte();i>0;i--) {
+                String id=b.readUtf(), title=b.readUtf();
+                int pCount=b.readUnsignedByte();
+                List<String> parents=new ArrayList<>(pCount);
+                for(int j=0;j<pCount;j++) parents.add(b.readUtf());
+                nodes.add(new Node(id,title,List.copyOf(parents),b.readUtf(),b.readBoolean(),
+                    b.readUnsignedByte(),b.readUnsignedByte(),b.readVarInt(),b.readVarInt(),b.readVarInt(),
+                    b.readBoolean(),b.readBoolean()));
+            }
             return new Snapshot(session,open,team,name,blue,red,yellow,near,List.copyOf(nodes),b.readUtf());
         }
     }
 
     @SubscribeEvent public static void register(RegisterPayloadHandlersEvent event){
-        var registrar=event.registrar("2");
+        var registrar=event.registrar("3");
         registrar.playToClient(Snapshot.TYPE,Snapshot.CODEC,(view,ctx)->latest=view);
         registrar.playToServer(Request.TYPE,Request.CODEC,(r,ctx)->{
             if(!(ctx.player() instanceof ServerPlayer p) || !r.session.equals(sessions.get(p))) return;
@@ -93,10 +102,22 @@ public final class TeamTechNet {
         lastPurchase.remove(p);
         send(p,token,true,"");
     }
+    private static int[] layout(String id, int index) {
+        return switch(id) {
+            case "energy" -> new int[]{0, 0};
+            case "structure" -> new int[]{0, 1};
+            case "precision" -> new int[]{0, 2};
+            case "orbital_survey" -> new int[]{1, 0};
+            case "interstellar_flight" -> new int[]{1, 1};
+            case "titanium_metallurgy" -> new int[]{1, 2};
+            default -> new int[]{index / 3, index % 3};
+        };
+    }
     private static void send(ServerPlayer p,UUID token,boolean open,String msg){
         UUID team=Research.teamId(p);
         var wallet=Research.available(p);
         var nodes=new ArrayList<Node>();
+        int idx=0;
         for(var n:ResearchTree.NODES.values()){
             String title=switch(n.id()){
                 case "energy"->"能量矩阵";
@@ -104,12 +125,16 @@ public final class TeamTechNet {
                 default->n.label();
             };
             String detail=switch(n.id()){
-                case "energy"->"用储能基片制作能量矩阵。";
-                case "structure"->"解锁晶构基片和光晶格的配方。";
-                case "precision"->"可制作堵料报警器，检测运输带堵塞。";
+                case "energy"->"解锁储能基片，开始制造能量矩阵（红）。";
+                case "structure"->"解锁光晶格与晶构基片，开始制造结构矩阵（黄）。";
+                case "precision"->"解锁堵料报警器，完善母星自动化产线监控。";
+                case "orbital_survey"->"解锁恒星系星图仪与 /sencly_stellaris chart，锁定隔壁首航星与钛矿。";
+                case "interstellar_flight"->"解锁星际推进模块与离母星航行许可，可飞往隔壁首航星（免翘曲器）。";
+                case "titanium_metallurgy"->"解锁隔壁星粗钛提炼与钛合金板加工，迈入跨星系重工业。";
                 default->n.label();
             };
-            nodes.add(new Node(n.id(),title,n.parents().isEmpty()?"":n.parents().getFirst(),detail,0,nodes.size(),
+            int[] pos=layout(n.id(), idx++);
+            nodes.add(new Node(n.id(),title,n.parents(),detail,false,pos[0],pos[1],
                 n.cost().blue(),n.cost().red(),n.cost().yellow(),team!=null && Research.isUnlocked(p,n.id()),
                 team!=null && n.parents().stream().allMatch(id->Research.isUnlocked(p,id))));
         }
@@ -119,8 +144,9 @@ public final class TeamTechNet {
             var t=n.track();
             int current=personal==null?-1:PersonalTech.rank(personal,t);
             int cost=n.tier().cost();
-            nodes.add(new Node(n.id(),t.title+" "+n.rank(),n.rank()==1?"":t.id+"_"+(n.rank()-1),
-                t.effect(n.rank()),t.ordinal()+1,n.rank()-1,
+            List<String> parents=n.rank()==1?List.of():List.of(t.id+"_"+(n.rank()-1));
+            nodes.add(new Node(n.id(),t.title+" "+n.rank(),parents,
+                t.effect(n.rank()),true,t.ordinal(),n.rank()-1,
                 n.tier().matrix().equals("matrix_blue")?cost:0,n.tier().matrix().equals("matrix_red")?cost:0,
                 n.tier().matrix().equals("matrix_yellow")?cost:0,current>=n.rank(),current+1==n.rank()));
         }

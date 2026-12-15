@@ -1,0 +1,24 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "oritech"
+    }
+  ],
+  "type": "oritech:foundry",
+  "ingredients": [
+    {
+      "item": "sencly_stellaris:titanium_ingot"
+    },
+    {
+      "item": "oritech:steel_ingot"
+    }
+  ],
+  "results": [
+    {
+      "id": "sencly_stellaris:titanium_alloy",
+      "count": 2
+    }
+  ],
+  "time": 100
+}

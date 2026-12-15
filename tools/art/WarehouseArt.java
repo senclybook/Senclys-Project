@@ -1,4 +1,4 @@
-// Run from the repo root: java tools/WarehouseArt.java
+// Run from the repo root: java tools/art/WarehouseArt.java
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.*;

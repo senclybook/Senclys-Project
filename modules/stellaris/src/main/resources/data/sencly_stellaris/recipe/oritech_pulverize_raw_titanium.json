@@ -1,0 +1,21 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "oritech"
+    }
+  ],
+  "type": "oritech:pulverizer",
+  "ingredients": [
+    {
+      "item": "sencly_stellaris:raw_titanium"
+    }
+  ],
+  "results": [
+    {
+      "id": "sencly_stellaris:titanium_dust",
+      "count": 2
+    }
+  ],
+  "time": 120
+}

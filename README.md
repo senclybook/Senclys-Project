@@ -4,9 +4,11 @@
 
 **Oritech 电力接班试验版。** Create 只承担启动件；中后期电子配方和星港地面备货已迁到电力路线。新版依赖、完整试跑顺序与旧档注意事项见 [电力接班说明](docs/guides/oritech-electric-handoff.md)。下方旧图使用原版设备外观，遇到旧配方以游戏任务书和 JEI 为准。
 
-**仓库目录索引。** 本仓库已按模块源码（src/、modules/{arrival,outpost,stellaris}/）、整合包配置（pack/、config/、kubejs/）、分类文档（[docs/README.md](docs/README.md)）、工程工具（[tools/README.md](tools/README.md)）与历史归档（rchive/legacy-0.2.0/）分门别类存储。
+**仓库目录索引。** 本仓库已按模块源码（`src/`、`modules/{arrival,outpost,stellaris}/`）、整合包配置（`pack/`、`config/`、`kubejs/`）、分类文档（[docs/README.md](docs/README.md)）、工程工具（[tools/README.md](tools/README.md)）与历史归档（`archive/legacy-0.2.0/`）分门别类存储。
 
-**模块拆分。** 工厂继续由 `sencly-core` 提供，旧注册 ID 保持 `sencly`。可选的 `sencly-stellaris` 只保存和预览星系布局，尚不生成真实维度。见 [模块边界与升级](docs/architecture/sencly-modules.md) 和 [星系模块](modules/stellaris/README.md)。
+**默认物品美术规范（GTNH 32×32）。** 全部内置物品贴图（核心模组 30 件 + 星系模组 6 件）已默认采用统一 **GTNH 32×32** 工业像素画风，不再需要外部资源包，旧版 16×16 物品绘制死代码与历史对照包已移除。后续新增物品均沿用 `tools/art/gtnh/` 与 `tools/art/StellarisArt.java` 的调色盘与描边规范，并由 `tools/test_bundle.py` 自动守卫分辨率一致性。
+
+**模块拆分与科技树。** 工厂继续由 `sencly-core` 提供，旧注册 ID 保持 `sencly`；矩阵科技树已扩展至 6 节点（母星三基础 → 恒星系勘测 → 星际航行 → 异星钛冶金），与 `sencly-stellaris` 的星图、轨道推进器及邻星钛处理链联动。见 [模块边界与升级](docs/architecture/sencly-modules.md) 和 [星系模块](modules/stellaris/README.md)。
 
 **作者 Sencly**　｜　0.3.0　｜　Minecraft Java 1.21.1 · NeoForge 21.1.211 · Java 21
 
@@ -309,7 +311,7 @@ PCL 实例与其他整合包隔离。工程保存自制模组源码、任务配�
 | `src/main/java/plan/sencly/Raid.java` | 三波防守、状态条、奖励与清理 |
 | `src/main/resources/data/sencly/recipe/` | 10 个配方，含 6 张基础工业配方 |
 | `tools/QuestAudit.java` | 使用 FTB Library 离线核对章节、任务编号、依赖、坐标与中文文本 |
-| `tools/art/Art.java` | 设备面板、十帧带面动画、物品与矿点贴图 |
+| `tools/art/Art.java` | 核心设备面板、十帧带面动画、矿点贴图与 PCL 图标（物品贴图已统一为内置 GTNH 32×32，绘制源见 `tools/art/gtnh/`、`StellarisArt.java`） |
 | `tools/art/models.py` | 运行 `python tools/art/models.py` 可更新八种工业设备的模型 JSON |
 | `src/test/java/plan/sencly/Smoke.java` | 仅用于自动化测试，正式模组不包含此类 |
 

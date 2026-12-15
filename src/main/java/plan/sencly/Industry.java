@@ -149,36 +149,63 @@ final class Industry {
     }
 
     // Player-initiated only. Never create or force-load chunks to answer a scan.
+    static final int SURVEY_RADIUS = 96;
+
     static Map<Deposit,BlockPos> scan(ServerLevel level,BlockPos origin) {
-        return scan(level,origin,64,Production.get(level));
+        return scan(level,origin,SURVEY_RADIUS,Production.get(level));
     }
 
     static Map<Deposit,BlockPos> scan(net.minecraft.world.level.Level level,BlockPos origin,int radius,Production rules) {
         Map<Deposit,BlockPos> found=new LinkedHashMap<>();
         int ox=origin.getX(), oz=origin.getZ();
+        long now=level.getGameTime();
+        long limitSq=(long)radius*radius;
         for(int cx=(ox-radius)>>4;cx<=(ox+radius)>>4;cx++) for(int cz=(oz-radius)>>4;cz<=(oz+radius)>>4;cz++) {
             var chunk=level.getChunkSource().getChunkNow(cx,cz);
             if(chunk==null) continue;
-            var cursor=new BlockPos.MutableBlockPos();
-            for(int x=cx*16;x<cx*16+16;x++) for(int z=cz*16;z<cz*16+16;z++) {
-                if((x-ox)*(x-ox)+(z-oz)*(z-oz)>radius*radius) continue;
-                int y=chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x&15,z&15);
-                cursor.set(x,y,z);
-                if(chunk.getBlockState(cursor).getBlock() instanceof Deposit d) {
-                    if(level.getBlockEntity(cursor) instanceof OreCell c && c.left(rules,level.getGameTime())==0) continue;
-                    var old=found.get(d);
-                    if(old==null || cursor.distSqr(origin)<old.distSqr(origin)) found.put(d,cursor.immutable());
-                }
+            for(var pos:chunk.getBlockEntitiesPos()) {
+                long dx=pos.getX()-ox, dz=pos.getZ()-oz;
+                if(dx*dx+dz*dz>limitSq || !level.getWorldBorder().isWithinBounds(pos)) continue;
+                if(!(chunk.getBlockState(pos).getBlock() instanceof Deposit d)) continue;
+                var be=chunk.getBlockEntity(pos,net.minecraft.world.level.chunk.LevelChunk.EntityCreationType.CHECK);
+                if(be instanceof OreCell c && (c.isRemoved() || c.left(rules,now)<=0)) continue;
+                var old=found.get(d);
+                if(old==null || pos.distSqr(origin)<old.distSqr(origin)) found.put(d,pos.immutable());
             }
         }
         return found;
     }
 
+    static String compass(int dx,int dz) {
+        if(dx==0 && dz==0) return "脚下";
+        double angle=Math.toDegrees(Math.atan2(dz,dx));
+        if(angle<0) angle+=360;
+        String[] dirs={"东","东南","南","西南","西","西北","北","东北"};
+        return dirs[(int)Math.floor((angle+22.5)/45.0)&7];
+    }
+
     static void survey(ServerPlayer p) {
         if(p.getCooldowns().isOnCooldown(Sencly.TERMINAL.get())) return;
         p.getCooldowns().addCooldown(Sencly.TERMINAL.get(),20);
-        var found=scan(p.serverLevel(),p.blockPosition());
-        if(found.isEmpty()) Sencly.tell(p,"64 格内未发现露天矿。试着前往主世界的新平原或沙漠。");
-        found.forEach((ore,pos)->Sencly.tell(p,ore.getName().getString()+"  "+pos.toShortString()));
+        var level=p.serverLevel();
+        var origin=p.blockPosition();
+        var rules=Production.get(level);
+        var found=scan(level,origin);
+        if(found.isEmpty()) {
+            Sencly.tell(p,SURVEY_RADIUS+" 格内未发现露天矿。试着前往主世界的新平原或沙漠。");
+            return;
+        }
+        long now=level.getGameTime();
+        found.entrySet().stream()
+            .sorted(java.util.Comparator.comparingDouble(e->e.getValue().distSqr(origin)))
+            .forEach(entry->{
+                var ore=entry.getKey();
+                var pos=entry.getValue();
+                int dx=pos.getX()-origin.getX(), dz=pos.getZ()-origin.getZ();
+                int dist=(int)Math.round(Math.hypot(dx,dz));
+                String reserve="";
+                if(level.getBlockEntity(pos) instanceof OreCell c) reserve=" · "+c.display(rules,now);
+                Sencly.tell(p,ore.getName().getString()+" · "+compass(dx,dz)+" "+dist+"m ("+pos.toShortString()+")"+reserve);
+            });
     }
 }

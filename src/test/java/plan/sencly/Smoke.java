@@ -1121,6 +1121,35 @@ public final class Smoke {
                 "sencly_stellaris:rail_ejector", "sencly_stellaris:ray_receiver")) {
             check(recipes.byKey(ResourceLocation.parse(id)).isPresent(), "live recipe loaded: " + id);
         }
+        // 1b. Verify all sencly_early_parts.js surface backups, Foundry & Electric Assembler batch recipes loaded!
+        for (String name : java.util.List.of("surface_electrum", "wood_pulp_paper", "mud_sand_clay"))
+            recipeType(l, name, "minecraft:crafting");
+        for (String name : java.util.List.of("foundry_coal_steel", "foundry_charcoal_steel", "foundry_graphite_steel",
+                "foundry_andesite_alloy", "foundry_steel_coils", "foundry_steel_frame"))
+            recipeType(l, name, "oritech:foundry");
+        for (String name : java.util.List.of("batch_machine_casing", "batch_research_glass", "batch_power_cable",
+                "steel_vacuum_tube", "plastic_circuit", "wafer_micro_crystal", "electric_turbine", "electric_particle_container"))
+            recipeType(l, name, "oritech:assembler");
+        // Verify covered deposit scan + compass + 4-coal Smelter/Refiner hand buffering!
+        BlockPos covOre = line.north(14).west(6);
+        l.setBlockAndUpdate(covOre, Industry.COPPER.get().defaultBlockState());
+        l.setBlockAndUpdate(covOre.above(), Blocks.SNOW_BLOCK.defaultBlockState());
+        var covScan = Industry.scan(l, covOre.south(10), 24, Production.STANDARD);
+        check(covScan.containsKey(Industry.COPPER.get()) && Industry.compass(10, -10).equals("东北"),
+            "Industry.scan detects snow-covered outcrop and compass resolves bearing");
+        l.setBlockAndUpdate(covOre.above(), Blocks.AIR.defaultBlockState());
+        l.setBlockAndUpdate(covOre, Blocks.AIR.defaultBlockState());
+        BlockPos bufPos = line.north(14).west(4);
+        var bufSmelter = (Smelter) place(l, bufPos, Industry.SMELTER.get());
+        check(bufSmelter.loadStack(new ItemStack(Items.COAL, 6)) == 4 && bufSmelter.charge == 32
+                && bufSmelter.loadStack(new ItemStack(Items.COAL, 1)) == 0,
+            "Smelter hand-loads up to 4 coal (32 heat) safely");
+        var bufRefiner = (Refiner) place(l, bufPos.east(), Industry.REFINER.get());
+        check(bufRefiner.loadStack(new ItemStack(Items.CHARCOAL, 5)) == 4 && bufRefiner.charge == 32,
+            "Refiner hand-loads up to 4 charcoal (32 heat) safely");
+        l.setBlockAndUpdate(bufPos, Blocks.AIR.defaultBlockState());
+        l.setBlockAndUpdate(bufPos.east(), Blocks.AIR.defaultBlockState());
+
         // 2. Verify KubeJS Stellaris compat script removed conflicting generators & early rocket core!
         for (String banned : java.util.List.of(
                 "stellaris:misc/coal_generator", "stellaris:misc/solar_panel",

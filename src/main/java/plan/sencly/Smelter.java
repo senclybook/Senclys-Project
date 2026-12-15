@@ -29,9 +29,17 @@ final class Smelter extends Machine {
 
     static boolean ingredient(ItemStack stack,boolean crush) { return isFuel(stack)||result(stack,crush)!=Items.AIR; }
 
-    // Hand loading may fill a stack. Conveyor transfer remains exactly one item.
+    // Hand loading may fill a stack (up to 4 coal = 32 heat). Conveyor transfer remains strictly one coal.
+    static final int MAX_HAND_CHARGE=PER_COAL*4;
     int loadStack(ItemStack stack) {
-        if(isFuel(stack)) return accept(stack)?1:0;
+        if(isFuel(stack)) {
+            int room=(MAX_HAND_CHARGE-charge)/PER_COAL;
+            int take=Math.min(stack.getCount(),room);
+            if(take<=0) return 0;
+            charge+=take*PER_COAL;
+            sync();
+            return take;
+        }
         if(result(stack)==Items.AIR || (!cargo.isEmpty() &&
                 !ItemStack.isSameItemSameComponents(cargo,stack))) return 0;
         int n=Math.min(stack.getCount(),Math.min(CAPACITY,stack.getMaxStackSize())-cargo.getCount());

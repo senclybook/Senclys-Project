@@ -27,11 +27,15 @@ final class Assembler extends Machine {
     record Plan(String id,String title) {}
     static final Plan[] PLANS={
         new Plan("copper_wire","铜线"), new Plan("coil","铜线圈"), new Plan("machine_frame","标准机架"),
-        new Plan("motor","电动机"), new Plan("belt_roll","运输带 · 整卷"),
-        new Plan("splitter_batch","分合器 · 批量"), new Plan("miner_batch","一代矿机 · 批量"),
-        new Plan("miner_mk2","二代矿机"), new Plan("smelter","自动冶炼炉"), new Plan("crusher","辊式破碎机"),
-        new Plan("assembler","装配台 Mk.I"), new Plan("belt_batch","运输带 · 铜板"),
-        new Plan("belt","运输带 · 铜锭"), new Plan("miner","一代矿机"), new Plan("splitter","分合器"),
+        new Plan("motor","电动机"), new Plan("machine_casing","标准工业机械方块"), new Plan("research_glass","科研观察玻璃"),
+        new Plan("energy_hatch","多方块能源仓"), new Plan("item_hatch","多方块物料仓"),
+        new Plan("power_cable","动力电缆"), new Plan("power_pole","电线杆"),
+        new Plan("belt_roll","运输带 · 整卷"), new Plan("splitter_batch","分合器 · 批量"),
+        new Plan("miner_batch","一代矿机 · 批量"), new Plan("miner_mk2","二代矿机"),
+        new Plan("smelter","自动冶炼炉"), new Plan("refiner","精炼站 Mk.I"),
+        new Plan("crusher","辊式破碎机"), new Plan("assembler","装配台 Mk.I"),
+        new Plan("belt_batch","运输带 · 铜板"), new Plan("belt","运输带 · 铜锭"),
+        new Plan("miner","一代矿机"), new Plan("splitter","分合器"),
         new Plan("turbine","电磁涡轮"), new Plan("particle_container","粒子容器")
     };
     final NonNullList<ItemStack> input=NonNullList.withSize(SLOTS,ItemStack.EMPTY);

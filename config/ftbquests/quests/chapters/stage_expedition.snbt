@@ -149,7 +149,7 @@
     {
       id: "5200000000000504"
       optional: true
-      x: -2.0d
+      x: -3.0d
       y: 1.0d
       dependencies: ["5200000000000503"]
       icon: { id: "sencly:visor_mk2" }
@@ -161,7 +161,7 @@
     {
       id: "5200000000000505"
       optional: true
-      x: 0.0d
+      x: -1.0d
       y: 1.0d
       dependencies: ["5200000000000503"]
       icon: { id: "sencly:extractor_mk2" }
@@ -173,7 +173,7 @@
     {
       id: "5200000000000908"
       optional: true
-      x: 2.0d
+      x: 1.0d
       y: 1.0d
       dependencies: ["5200000000000506"]
       icon: { id: "sencly:jetpack" }

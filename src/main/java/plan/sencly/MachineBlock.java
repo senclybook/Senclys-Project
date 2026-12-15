@@ -114,9 +114,11 @@ class MachineBlock extends Block implements EntityBlock {
         }
         if((state.is(Industry.MINER.get())||state.is(Industry.MINER2.get())) && Machine.isFuel(stack) && Production.get(level).fuel()) {
             if(!level.isClientSide && level.getBlockEntity(pos) instanceof Machine machine) {
-                if(machine.charge==0) {
-                    machine.charge=Machine.PER_COAL;
-                    if(!player.isCreative()) stack.shrink(1);
+                int room=(Smelter.MAX_HAND_CHARGE-machine.charge)/Machine.PER_COAL;
+                int take=Math.min(stack.getCount(),room);
+                if(take>0) {
+                    machine.charge+=take*Machine.PER_COAL;
+                    if(!player.isCreative()) stack.shrink(take);
                     machine.sync();
                 }
                 machine.describe(player);

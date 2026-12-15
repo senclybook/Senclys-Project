@@ -117,15 +117,20 @@ class PackIntegrityTests(unittest.TestCase):
 
     def test_kubejs_stellaris_compat_references_valid_ids(self):
         valid_ids = registered_ids()
-        script = (ROOT / "pack/kubejs/server_scripts/sencly_stellaris_compat.js").read_text(encoding="utf-8")
-        # Strip .id(s('...')) recipe IDs so we only check real item/block IDs!
-        cleaned = re.sub(r"\.id\(\s*s\('[^']+'\)\s*\)", "", script)
-        for m in re.finditer(r"\bs\('([a-z0-9_]+)'\)", cleaned):
-            full = "sencly:" + m.group(1)
-            self.assertIn(full, valid_ids, f"sencly_stellaris_compat.js references unregistered item '{full}'")
-        for m in re.finditer(r"\bss\('([a-z0-9_]+)'\)", cleaned):
-            full = "sencly_stellaris:" + m.group(1)
-            self.assertIn(full, valid_ids, f"sencly_stellaris_compat.js references unregistered item '{full}'")
+        for rel in (
+            "pack/kubejs/server_scripts/sencly_stellaris_compat.js",
+            "pack/kubejs/server_scripts/sencly_early_parts.js",
+        ):
+            script = (ROOT / rel).read_text(encoding="utf-8")
+            # Strip .id(s('...')) and helper call recipe-id first args so we only check real item/block IDs!
+            cleaned = re.sub(r"\.id\(\s*s\('[^']+'\)\s*\)", "", script)
+            cleaned = re.sub(r"\b(?:foundry|assemble|powered|make)\(\s*'[^']+'", "fn(''", cleaned)
+            for m in re.finditer(r"\bs\('([a-z0-9_]+)'\)", cleaned):
+                full = "sencly:" + m.group(1)
+                self.assertIn(full, valid_ids, f"{rel} references unregistered item '{full}'")
+            for m in re.finditer(r"\bss\('([a-z0-9_]+)'\)", cleaned):
+                full = "sencly_stellaris:" + m.group(1)
+                self.assertIn(full, valid_ids, f"{rel} references unregistered item '{full}'")
 
     def test_pack_and_root_mirrors_are_byte_identical(self):
         for rel_dir in ("kubejs/server_scripts", "config/ftbquests/quests"):

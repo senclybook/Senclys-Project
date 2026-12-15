@@ -184,7 +184,7 @@ public final class ChemicalTower {
 
         @Override public MultiblockBlueprint blueprint() { return MultiblockBlueprint.CHEMICAL_TOWER; }
         @Override public MultiblockBlueprint.Facing preferredFacing() { return lastFacing; }
-        @Override public IItemHandler multiblockItems() { return formed ? port : null; }
+        @Override public IItemHandler multiblockItems() { return !isRemoved() && formed ? port : null; }
         @Override public int receiveMultiblockEnergy(int maxReceive, boolean simulate) { return receiveEnergy(maxReceive, simulate); }
 
         @Override public MultiblockBlueprint.CheckResult checkAndUpdate(ServerLevel server) {
@@ -310,7 +310,7 @@ public final class ChemicalTower {
         @Override protected Component getDefaultName() { return Component.translatable("container.sencly.chemical_reactor"); }
 
         @Override public boolean canPlaceItem(int slot, ItemStack stack) {
-            if (slot < 0 || slot >= OUT_PRIMARY || stack.isEmpty()) return false;
+            if (isRemoved() || slot < 0 || slot >= OUT_PRIMARY || stack.isEmpty()) return false;
             String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
             for (Reaction rx : REACTIONS) if (rx.inputs.containsKey(id)) return true;
             return false;
@@ -323,20 +323,20 @@ public final class ChemicalTower {
             return true;
         }
         @Override public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction side) {
-            return formed && (slot == OUT_PRIMARY || slot == OUT_BYPRODUCT);
+            return !isRemoved() && formed && (slot == OUT_PRIMARY || slot == OUT_BYPRODUCT);
         }
 
         private final IItemHandler port = new IItemHandler() {
             private final InvWrapper inv = new InvWrapper(ReactorBE.this);
             @Override public int getSlots() { return SIZE; }
-            @Override public ItemStack getStackInSlot(int slot) { return getItem(slot); }
+            @Override public ItemStack getStackInSlot(int slot) { return isRemoved() ? ItemStack.EMPTY : getItem(slot); }
             @Override public int getSlotLimit(int slot) { return getMaxStackSize(); }
             @Override public boolean isItemValid(int slot, ItemStack stack) { return canPlaceItem(slot, stack); }
             @Override public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
                 return canPlaceItemThroughFace(slot, stack, null) ? inv.insertItem(slot, stack, simulate) : stack;
             }
             @Override public ItemStack extractItem(int slot, int amount, boolean simulate) {
-                return (slot == OUT_PRIMARY || slot == OUT_BYPRODUCT) && formed && amount > 0
+                return !isRemoved() && (slot == OUT_PRIMARY || slot == OUT_BYPRODUCT) && formed && amount > 0
                     ? inv.extractItem(slot, amount, simulate) : ItemStack.EMPTY;
             }
         };
@@ -348,9 +348,9 @@ public final class ChemicalTower {
             return accepted;
         }
         @Override public int extractEnergy(int amount, boolean simulate) { return 0; }
-        @Override public boolean canReceive() { return energy < CAPACITY; }
+        @Override public boolean canReceive() { return !isRemoved() && energy < CAPACITY; }
         @Override public boolean canExtract() { return false; }
-        @Override public int getEnergyStored() { return energy; }
+        @Override public int getEnergyStored() { return isRemoved() ? 0 : energy; }
         @Override public int getMaxEnergyStored() { return CAPACITY; }
 
         @Override protected AbstractContainerMenu createMenu(int id, Inventory inv) {

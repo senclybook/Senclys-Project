@@ -79,6 +79,7 @@ public final class Sencly {
         events.addListener(this::useBlock);
         events.addListener(this::useAir);
         events.addListener(this::tick);
+        if (net.neoforged.fml.ModList.get().isLoaded("ftbquests")) EquipmentQuests.register();
     }
 
     private static class TipItem extends Item {

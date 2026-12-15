@@ -50,7 +50,7 @@ public interface MultiblockHost {
             return BuiltInRegistries.BLOCK.getKey(level.getBlockState(wp).getBlock()).toString();
         });
         if (!(level.getBlockEntity(origin) instanceof MultiblockHost host)) return result;
-        CheckResult previous = Active.MEMBERS.put(host, result);
+        CheckResult previous = Active.MEMBERS.get(host);
         if (previous != null && previous.formed()) {
             for (Pos hp : previous.energyHatches()) {
                 if (!result.formed() || !result.energyHatches().contains(hp)) {
@@ -70,19 +70,30 @@ public interface MultiblockHost {
             }
         }
         if (result.formed()) {
+            // Shared walls are valid, but a hatch can forward to just one controller.
+            // Publish the ports actually bound, not every candidate in the footprint.
+            var energy = new java.util.ArrayList<Pos>();
+            var items = new java.util.ArrayList<Pos>();
             for (Pos hp : result.energyHatches()) {
                 BlockPos wp = toBlockPos(hp);
                 if (level.getBlockEntity(wp) instanceof MultiblockBlocks.EnergyHatchBE hatch) {
                     hatch.bind(origin);
+                    if (origin.equals(hatch.controllerPos)) energy.add(hp);
                 }
             }
             for (Pos hp : result.itemHatches()) {
                 BlockPos wp = toBlockPos(hp);
                 if (level.getBlockEntity(wp) instanceof MultiblockBlocks.ItemHatchBE hatch) {
                     hatch.bind(origin);
+                    if (origin.equals(hatch.controllerPos)) items.add(hp);
                 }
             }
+            if (energy.size() != result.energyHatches().size() || items.size() != result.itemHatches().size()) {
+                result = new CheckResult(true, result.facing(), result.tiers(), java.util.List.copyOf(energy),
+                    java.util.List.copyOf(items), result.mismatches());
+            }
         }
+        Active.MEMBERS.put(host, result);
         return result;
     }
 }

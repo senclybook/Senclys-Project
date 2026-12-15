@@ -77,6 +77,7 @@ public final class AuditFixCoreProbe {
                 verifyFactoryConservation(l);
                 verifyPowerBudgets(l);
                 verifyWireSelection(l);
+                AuditR23MuteProbe.run(l);
                 startInterstellar(l);
                 return;
             }
@@ -138,6 +139,7 @@ public final class AuditFixCoreProbe {
         require(tower.checkAndUpdate(l).formed()&&cached.getSlots()==LogisticsTower.CARGO_SLOTS,"restored structure failed to rebind");
 
         verifyLogisticsDispatch(l, towerPos, tower, missing, before);
+        verifyTowerRemoval(l, towerPos.above(10));
 
         var labPos=origin.east(5);
         build(l,labPos,MultiblockBlueprint.MATRIX_TOWER);
@@ -258,6 +260,37 @@ public final class AuditFixCoreProbe {
             && lab.saveWithoutMetadata(l.registryAccess()).getInt("Progress")==0,
             "clearing one batch of output space did not resume exactly one restored job");
         System.out.println("AUDIT_MATRIX_MODE_PASS research toggle and full output preserve FE/stock/progress through reload");
+    }
+
+    static void verifyTowerRemoval(ServerLevel l, BlockPos p) {
+        for (var bp : java.util.List.of(MultiblockBlueprint.PLANETARY_TOWER, MultiblockBlueprint.INTERSTELLAR_TOWER)) {
+            build(l,p,bp);
+            var old=(LogisticsTower.TowerBE)l.getBlockEntity(p);
+            var state=l.getBlockState(p);
+            require(old.checkAndUpdate(l).formed(),"fixture tower did not form");
+            var side=Direction.NORTH;
+            var items=l.getCapability(Capabilities.ItemHandler.BLOCK,p,side);
+            var power=l.getCapability(Capabilities.EnergyStorage.BLOCK,p,side);
+            var stack=new ItemStack(Items.COPPER_INGOT,3);
+            require(items!=null && power!=null && items.insertItem(0,stack,true).isEmpty()
+                && power.receiveEnergy(25,true)==25,"live tower did not accept cargo or energy");
+            l.setBlockAndUpdate(p,Blocks.AIR.defaultBlockState());
+            l.setBlockAndUpdate(p,state);
+            var fresh=(LogisticsTower.TowerBE)l.getBlockEntity(p);
+            require(old.isRemoved() && fresh!=old && fresh.checkAndUpdate(l).formed(),"controller not replaced");
+            var rest=items.insertItem(0,stack,false);
+            int accepted=power.receiveEnergy(25,false);
+            require(rest.getCount()==3 && accepted==0 && old.isEmpty() && fresh.isEmpty()
+                && !old.canPlaceItemThroughFace(0,stack,side) && !old.canTakeItemThroughFace(0,stack,side)
+                && !items.isItemValid(0,stack) && !power.canReceive(),
+                "stale controller consumed cargo="+(3-rest.getCount())+" FE="+accepted);
+            var current=l.getCapability(Capabilities.ItemHandler.BLOCK,p,side);
+            require(current!=null && current.insertItem(0,stack,false).isEmpty()
+                && fresh.getItem(0).getCount()==3 && fresh.receiveEnergy(25,false)==25,"replacement port did not recover");
+            fresh.clearContent();
+            l.setBlockAndUpdate(p,Blocks.AIR.defaultBlockState());
+        }
+        System.out.println("AUDIT_TOWER_PASS replaced PLS and ILS reject stale cargo and energy handlers");
     }
 
     static void configureTower(ServerLevel l, LogisticsTower.TowerBE tower, UUID team, boolean visible,

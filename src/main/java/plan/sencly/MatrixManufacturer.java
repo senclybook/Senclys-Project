@@ -53,7 +53,7 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
 
     @Override public MultiblockBlueprint blueprint() { return MultiblockBlueprint.MATRIX_TOWER; }
     @Override public MultiblockBlueprint.Facing preferredFacing() { return lastFacing; }
-    @Override public IItemHandler multiblockItems() { return formed ? port : null; }
+    @Override public IItemHandler multiblockItems() { return !isRemoved() && formed ? port : null; }
     @Override public int receiveMultiblockEnergy(int maxReceive, boolean simulate) { return receiveEnergy(maxReceive, simulate); }
 
     @Override public MultiblockBlueprint.CheckResult checkAndUpdate(ServerLevel server) {
@@ -258,7 +258,7 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
     @Override protected void setItems(NonNullList<ItemStack> contents) { items = contents; }
     @Override protected Component getDefaultName() { return Component.translatable("container.sencly.matrix_lab"); }
     @Override public boolean canPlaceItem(int slot, ItemStack stack) {
-        if (!manufacturing || slot < 0 || slot >= OUT || stack.isEmpty()) return false;
+        if (isRemoved() || !manufacturing || slot < 0 || slot >= OUT || stack.isEmpty()) return false;
         String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
         for (Batch batch : RECIPES) if (batch.inputs.containsKey(id)) return true;
         return false;
@@ -272,20 +272,21 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
         return true;
     }
     @Override public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction side) {
-        return manufacturing && slot == OUT;
+        return !isRemoved() && manufacturing && slot == OUT;
     }
 
     private final IItemHandler port = new IItemHandler() {
         private final InvWrapper inventory = new InvWrapper(MatrixManufacturer.this);
         @Override public int getSlots() { return SIZE; }
-        @Override public ItemStack getStackInSlot(int slot) { return getItem(slot); }
+        @Override public ItemStack getStackInSlot(int slot) { return isRemoved() ? ItemStack.EMPTY : getItem(slot); }
         @Override public int getSlotLimit(int slot) { return getMaxStackSize(); }
         @Override public boolean isItemValid(int slot, ItemStack stack) { return canPlaceItem(slot, stack); }
         @Override public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
             return canPlaceItemThroughFace(slot, stack, null) ? inventory.insertItem(slot, stack, simulate) : stack;
         }
         @Override public ItemStack extractItem(int slot, int amount, boolean simulate) {
-            return manufacturing && slot == OUT && amount > 0 ? inventory.extractItem(slot, amount, simulate) : ItemStack.EMPTY;
+            return !isRemoved() && manufacturing && slot == OUT && amount > 0
+                ? inventory.extractItem(slot, amount, simulate) : ItemStack.EMPTY;
         }
     };
 
@@ -296,15 +297,15 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
         return accepted;
     }
     @Override public int extractEnergy(int amount, boolean simulate) { return 0; }
-    @Override public boolean canReceive() { return manufacturing && energy < CAPACITY; }
+    @Override public boolean canReceive() { return !isRemoved() && manufacturing && energy < CAPACITY; }
     @Override public boolean canExtract() { return false; }
-    @Override public int getEnergyStored() { return energy; }
+    @Override public int getEnergyStored() { return isRemoved() ? 0 : energy; }
     @Override public int getMaxEnergyStored() { return CAPACITY; }
 
     @Override protected AbstractContainerMenu createMenu(int id, Inventory inventory) {
         return new AbstractContainerMenu(MenuType.GENERIC_9x1, id) {
             @Override public boolean stillValid(Player player) {
-                return manufacturing && MatrixManufacturer.this.stillValid(player);
+                return manufacturing && formed && MatrixManufacturer.this.stillValid(player);
             }
             @Override public ItemStack quickMoveStack(Player player, int index) {
                 if (!stillValid(player) || index < 0 || index >= slots.size()) return ItemStack.EMPTY;

@@ -31,23 +31,30 @@ import plan.sencly.multiblock.MultiblockBlocks;
  * Registers:
  *  1. Matrix Research Station production (all 5 matrices in tier order Blue->Red->Yellow->Purple->Green)
  *  2. Chemical Reaction Tower (all 11 core + Stellaris dual-output reactions)
- *  3. Roller Crusher (2x raw ore -> crushed ore)
+ *  3. Roller Crusher and Auto Smelter (shared in-game metal recipes)
  *  4. GTNH-style Multiblock Structure Preview (interactive 3D + Layer-by-Layer + Total BOM for all 6 multiblocks)
- *  5. Crafting/Smelting catalysts for Assembler Mk.I, Refiner Mk.I, and Auto Smelter
+ *  5. Vanilla crafting and smelting links for Assembler Mk.I and Refiner Mk.I
  *  6. JEI Ingredient Information pages for off-world Raw Titanium, Dyson Swarm, Energy Exchanger & Structure Projector
  */
 @JeiPlugin
 public final class MatrixJei implements IModPlugin {
     static final RecipeType<Batch> MATRIX_TYPE = RecipeType.create("sencly", "matrix_production", Batch.class);
     static final RecipeType<Reaction> CHEM_TYPE = RecipeType.create("sencly", "chemical_reaction", Reaction.class);
-    static final RecipeType<CrushRecipe> CRUSH_TYPE = RecipeType.create("sencly", "crushing", CrushRecipe.class);
+    static final RecipeType<MetalRecipe> CRUSH_TYPE = RecipeType.create("sencly", "crushing", MetalRecipe.class);
+    static final RecipeType<MetalRecipe> METAL_SMELTING_TYPE = RecipeType.create("sencly", "metal_smelting", MetalRecipe.class);
     static volatile mezz.jei.api.runtime.IJeiRuntime runtime;
 
     @Override public void onRuntimeAvailable(mezz.jei.api.runtime.IJeiRuntime jeiRuntime) {
         runtime = jeiRuntime;
     }
 
-    record CrushRecipe(Item input, Item output, int count) {}
+    record MetalRecipe(Item input, Item output, int count) {}
+
+    static List<MetalRecipe> metalRecipes(boolean crusher) {
+        return Smelter.recipeInputs(crusher).stream()
+            .map(input -> new MetalRecipe(input, Smelter.result(new ItemStack(input), crusher), crusher ? 2 : 1))
+            .toList();
+    }
 
     @Override public ResourceLocation getPluginUid() {
         return ResourceLocation.fromNamespaceAndPath("sencly", "matrix_plugin");
@@ -58,7 +65,8 @@ public final class MatrixJei implements IModPlugin {
         registration.addRecipeCategories(
             new MatrixCategory(gui),
             new ChemicalCategory(gui),
-            new CrusherCategory(gui),
+            new MetalCategory(gui, true),
+            new MetalCategory(gui, false),
             new MultiblockJei.Category(gui)
         );
     }
@@ -87,12 +95,7 @@ public final class MatrixJei implements IModPlugin {
         }));
         registration.addRecipes(CHEM_TYPE, orderedChem);
 
-        // 3. Roller Crusher (1 raw ore -> 2 crushed raw ore)
-        registration.addRecipes(CRUSH_TYPE, List.of(
-            new CrushRecipe(Items.RAW_COPPER, Sencly.createItem("crushed_raw_copper"), 2),
-            new CrushRecipe(Items.RAW_IRON, Sencly.createItem("crushed_raw_iron"), 2),
-            new CrushRecipe(Items.RAW_GOLD, Sencly.createItem("crushed_raw_gold"), 2)
-        ));
+        registerMetalRecipes(registration);
 
         // 4. GTNH Multiblock Structure Blueprints (all 6 multiblocks)
         registration.addRecipes(MultiblockJei.TYPE, MultiblockJei.entries());
@@ -102,7 +105,7 @@ public final class MatrixJei implements IModPlugin {
             registration.addIngredientInfo(new ItemStack(ti), VanillaTypes.ITEM_STACK,
                 Component.literal("【异星粗钛获取途径】\n"
                     + "1. 月球（绯砂星）：开采月球戴斯矿石伴生 1× 异星粗钛（时运有效，勿用精准采集）。\n"
-                    + "2. 火星：开采奥斯特姆/塔尔西斯矿石伴生 2× 异星粗钛。\n"
+                    + "2. 火星：火星铊石矿石伴生 2× 异星粗钛。火星紫金矿石完整掉落，不伴生粗钛。\n"
                     + "3. 3D 恒星系空域：驾驶星际飞船用左键采矿激光直接开采富钛小行星。\n"
                     + "【提纯工艺】直烧 1× 钛锭 · 磨粉 2× 钛粉 · 化工反应塔酸浸 3× 钛粉 + 回收硫粉！")));
         registration.addIngredientInfo(new ItemStack(MultiblockBlocks.PROJECTOR.get()), VanillaTypes.ITEM_STACK,
@@ -128,7 +131,7 @@ public final class MatrixJei implements IModPlugin {
     @Override public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
         registration.addRecipeCatalysts(MATRIX_TYPE, MatrixContent.LAB.get());
         registration.addRecipeCatalysts(CHEM_TYPE, ChemicalTower.REACTOR.get(), ChemicalTower.CHEM_CASING.get());
-        registration.addRecipeCatalysts(CRUSH_TYPE, Industry.CRUSHER.get());
+        registerMetalCatalysts(registration);
 
         // Multiblock Structure Preview catalysts: Projector + all 6 controllers!
         registration.addRecipeCatalysts(MultiblockJei.TYPE,
@@ -142,7 +145,17 @@ public final class MatrixJei implements IModPlugin {
 
         // Native crafting & smelting machine catalysts
         registration.addRecipeCatalysts(RecipeTypes.CRAFTING, Industry.ASSEMBLER.get());
-        registration.addRecipeCatalysts(RecipeTypes.SMELTING, Industry.REFINER.get(), Industry.SMELTER.get());
+    }
+
+    static void registerMetalRecipes(IRecipeRegistration registration) {
+        registration.addRecipes(CRUSH_TYPE, metalRecipes(true));
+        registration.addRecipes(METAL_SMELTING_TYPE, metalRecipes(false));
+    }
+
+    static void registerMetalCatalysts(IRecipeCatalystRegistration registration) {
+        registration.addRecipeCatalysts(CRUSH_TYPE, Industry.CRUSHER.get());
+        registration.addRecipeCatalysts(METAL_SMELTING_TYPE, Industry.SMELTER.get());
+        registration.addRecipeCatalysts(RecipeTypes.SMELTING, Industry.REFINER.get());
     }
 
     private record MatrixCategory(IDrawable icon) implements IRecipeCategory<Batch> {
@@ -224,22 +237,24 @@ public final class MatrixJei implements IModPlugin {
         }
     }
 
-    private record CrusherCategory(IDrawable icon) implements IRecipeCategory<CrushRecipe> {
-        CrusherCategory(IGuiHelper gui) { this(gui.createDrawableItemLike(Industry.CRUSHER.get())); }
-        @Override public RecipeType<CrushRecipe> getRecipeType() { return CRUSH_TYPE; }
-        @Override public Component getTitle() { return Industry.CRUSHER.get().getName(); }
+    private record MetalCategory(IDrawable icon, boolean crusher) implements IRecipeCategory<MetalRecipe> {
+        MetalCategory(IGuiHelper gui, boolean crusher) {
+            this(gui.createDrawableItemLike(crusher ? Industry.CRUSHER.get() : Industry.SMELTER.get()), crusher);
+        }
+        @Override public RecipeType<MetalRecipe> getRecipeType() { return crusher ? CRUSH_TYPE : METAL_SMELTING_TYPE; }
+        @Override public Component getTitle() { return (crusher ? Industry.CRUSHER.get() : Industry.SMELTER.get()).getName(); }
         @Override public IDrawable getIcon() { return icon; }
         @Override public int getWidth() { return 126; }
         @Override public int getHeight() { return 46; }
 
-        @Override public void setRecipe(IRecipeLayoutBuilder builder, CrushRecipe r, IFocusGroup focus) {
+        @Override public void setRecipe(IRecipeLayoutBuilder builder, MetalRecipe r, IFocusGroup focus) {
             builder.addInputSlot(14, 6).setStandardSlotBackground().addItemStack(new ItemStack(r.input(), 1));
             builder.addOutputSlot(90, 6).setOutputSlotBackground().addItemStack(new ItemStack(r.output(), r.count()));
         }
 
-        @Override public void createRecipeExtras(IRecipeExtrasBuilder extras, CrushRecipe r, IFocusGroup focus) {
+        @Override public void createRecipeExtras(IRecipeExtrasBuilder extras, MetalRecipe r, IFocusGroup focus) {
             extras.addRecipeArrow().setPosition(50, 7);
-            extras.addText(Component.literal("1 s · 1 煤/木炭可破 8 份粗矿"), getWidth(), 12).setPosition(0, 30)
+            extras.addText(Component.literal(crusher ? "1 s · 1 煤/木炭可破 8 份粗矿" : "1 s · 1 煤/木炭可炼 8 份矿料"), getWidth(), 12).setPosition(0, 30)
                 .setColor(0xFF353535).setTextAlignment(HorizontalAlignment.CENTER);
         }
     }

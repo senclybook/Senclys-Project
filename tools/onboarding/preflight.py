@@ -4,6 +4,7 @@ python -B preflight.py INSTANCE [--lock mods.lock.json]
 0 = recognized 70, 78 or 96 with matching markers; 2 = stop. Passing does not
 identify a disposable copy or prove game compatibility. Never overwrite a live
 instance. With --lock, check four industrial mods and the four pinned team dependencies.
+The 96-task client also checks Athena, GeckoLib, Potentials and external Stellaris with --lock.
 Industrial JS must match 722de3b (UTF-8 BOM, line endings and surrounding
 whitespace ignored). A missing, f80c7cf or unrecognized script warns on 70
 (pre-upgrade) but stops on 78/96 (post-upgrade), even without --lock.
@@ -23,6 +24,9 @@ except ImportError:  # Python 3.10, no downloads required.
 
 VERSIONS = {"create": "6.0.6", "kubejs": "2101.7.1-build.181",
             "rhino": "2101.2.7-build.81", "oritech": "1.2.14"}
+# Required by the 96-task client. Older profiles predate the external space integration.
+CURRENT_CLIENT = {"athena": "4.0.6", "geckolib": "4.9.6",
+                  "potentials": "0.7.1", "stellaris": "1.4.25"}
 TEAM_LOCK = {
     "ftbteams": "f1a3efab1b1fa19f08fb9f9d614ca3665649e43a9eb8072b3cc5223e945c1ca1",
     "ftbquests": "fa3b2c45610c562f44b1f24449e9c06e24f09a43bcc2ac8ac8606481c281c534",
@@ -99,11 +103,35 @@ def classify(root):
     return len(ids)
 
 
+def warn_tech_key(root):
+    # Manual installs can inherit vanilla chat=T, unlike the staged pack.
+    bindings = {"key_key.chat": "key.keyboard.t", "key_key.sencly.tech_tree": "key.keyboard.t"}
+    try:
+        with (root / "options.txt").open(encoding="utf-8-sig") as options:
+            for line in options:
+                key, sep, value = line.strip().partition(":")
+                if sep and key in bindings:
+                    # Last entry wins. Preserve NeoForge's optional :MODIFIER.
+                    bindings[key] = value.strip().lower().removesuffix(":none")
+    except FileNotFoundError:
+        pass
+    except (OSError, UnicodeError):
+        print("提示：无法读取 options.txt，请在按键绑定中核对聊天与科技树。", file=sys.stderr)
+        return
+    chat, tech = bindings.values()
+    if chat == tech and tech and tech.partition(":")[0] != "key.keyboard.unknown":
+        print("提示：聊天与科技树按键相同，可能只打开聊天。客户端可在「选项 → 控制 → 按键绑定」"
+              "将打开聊天设为 Enter、科技树设为 T，或选两个不同的空闲键。"
+              "也可右键研究模式的矩阵研究站打开科技树。", file=sys.stderr)
+
+
 def check(root, lock=None):
     count = classify(root)
     versions = VERSIONS.copy()
     if lock:
         versions.update({'ftbteams': '2101.1.4', 'ftbquests': '2101.1.16', 'ftblibrary': '2101.1.21', 'architectury': '13.0.8'})
+        if count == 96:
+            versions.update(CURRENT_CLIENT)
     found = {}
     for jar in sorted((root / "mods").iterdir()):
         if not jar.is_file() or jar.suffix.lower() != ".jar":
@@ -143,13 +171,15 @@ def check(root, lock=None):
             if digest.hexdigest() != hashes[key]["sha256"]:
                 raise ValueError(f"{jar.name}：{key} SHA-256 不符")
     check_script(root, count)
+    if count == 96:
+        warn_tech_key(root)
     return "70 任务 · 旧科研版" if count == 70 else "78 任务 · 重制版" if count == 78 else "96 任务 · 主线专题版"
 
 
 def main():
     parser = argparse.ArgumentParser(description="只读预检，不修改实例。无法区分正式实例和副本。")
     parser.add_argument("instance", type=Path, help="包含 mods 和 config 的目录")
-    parser.add_argument("--lock", type=Path, help="用指定的 mods.lock.json 额外校验八项依赖 SHA-256")
+    parser.add_argument("--lock", type=Path, help="用指定的 mods.lock.json 校验客户端依赖 SHA-256（96 任务版 12 项，70/78 任务版 8 项）")
     args = parser.parse_args()
     try:
         label = check(args.instance, args.lock)

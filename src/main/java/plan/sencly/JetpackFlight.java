@@ -39,6 +39,14 @@ final class JetpackFlight {
         }
     }
     private static final Map<ServerPlayer,Hold> held = new WeakHashMap<>();
+    // An expired or invalidated press must not be armed again by its periodic keepalive.
+    private static final Map<ServerPlayer,Integer> ended = new WeakHashMap<>();
+
+    private static void end(ServerPlayer player, Hold hold) {
+        held.remove(player);
+        ended.put(player,hold.press);
+    }
+
     // Only touched on the client main thread, including on an integrated server.
     static int press, pulses;
 
@@ -51,14 +59,25 @@ final class JetpackFlight {
         var reg = event.registrar("2");
         reg.playToServer(Input.TYPE, Input.CODEC, (input,ctx) -> {
             if (!(ctx.player() instanceof ServerPlayer p)) return;
-            if (!input.held || !allowed(p)) {
-                held.remove(p);
+            Hold old = held.get(p);
+            if (!input.held) {
+                if (old != null) end(p,old);
                 return;
             }
-            Hold old = held.get(p);
-            if (old != null && old.press == input.press && old.valid(p)) {
+            if (!allowed(p)) {
+                held.remove(p);
+                ended.put(p,input.press);
+                return;
+            }
+            if (Integer.valueOf(input.press).equals(ended.get(p))) return;
+            if (old != null && old.press == input.press) {
+                if (!old.valid(p)) {
+                    end(p,old);
+                    return;
+                }
                 held.put(p,new Hold(old.press,old.start,p.tickCount,old.dimension,old.pack,true,old.launched));
             } else {
+                ended.remove(p);
                 held.put(p,new Hold(input.press,p.tickCount,p.tickCount,p.level().dimension().location(),
                     Jetpack.equipped(p),false,false));
             }
@@ -80,14 +99,14 @@ final class JetpackFlight {
         Hold h = held.get(p);
         if (h == null) return;
         if (!h.valid(p)) {
-            held.remove(p);
+            end(p,h);
             return;
         }
         // First input only arms the pack. A tap never sends the confirmation.
         if (!h.confirmed || p.tickCount-h.start < HOLD_TICKS-1) return;
         if (p.onGround() && h.launched) return;
         if (!new FieldKit.Battery(h.pack).spend(Jetpack.COST)) {
-            held.remove(p);
+            end(p,h);
             return;
         }
         if (!h.launched)

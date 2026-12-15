@@ -114,7 +114,29 @@ def libraries(p):
     return list(out)
 
 
+_PACK_STAGE_SCAN = (
+    ("config/ftbquests/quests", ".snbt"),
+    ("kubejs/startup_scripts", ".js"),
+    ("kubejs/server_scripts", ".js"),
+    ("kubejs/client_scripts", ".js"),
+)
+
+
+def check_pack_stage(folder):
+    """Do not let an obsolete quest or script survive a reused build directory."""
+    stale = []
+    for base, extension in _PACK_STAGE_SCAN:
+        target = folder / base
+        for staged in target.rglob("*"):
+            rel = staged.relative_to(folder)
+            if staged.is_file() and staged.suffix.lower() == extension and not (PACK / rel).is_file():
+                stale.append(rel.as_posix())
+    if stale:
+        raise ValueError(f"Back up extra quest/script files outside {folder} before rebuilding: {sorted(stale)}")
+
+
 def install_pack_files(folder, options):
+    check_pack_stage(folder)
     shutil.copytree(PACK / "config", folder / "config", dirs_exist_ok=True)
     shutil.copytree(PACK / "kubejs", folder / "kubejs", dirs_exist_ok=True)
     keys = (PACK / "keybindings.txt").read_text(encoding="utf8").strip()
@@ -191,9 +213,10 @@ def compile_mod(p, dest, test=False, extra_jars=()):
     classpath.extend(extra_jars)
     sources = list((root / "src/main/java").rglob("*.java"))
     classpath += [dest.parent / LOCK[k]["file"] for k in ("jade", "ftbteams", "ftblibrary", "architectury", "jei")]
+    if spec.rel_root == ".":
+        classpath.append(dest.parent / LOCK["ftbquests"]["file"])
     if test:
         sources += list((ROOT / "src/test/java").rglob("*.java"))
-        classpath += [dest.parent / LOCK[k]["file"] for k in ("ftbquests",)]
     CACHE.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=CACHE, ignore_cleanup_errors=True) as tmp:
         output = Path(tmp)
@@ -214,6 +237,7 @@ def compile_mod(p, dest, test=False, extra_jars=()):
 
 
 def build():
+    check_pack_stage(STAGE)
     p, jar = profile()
     for folder in ("mods", "PCL"):
         (STAGE / folder).mkdir(exist_ok=True, parents=True)

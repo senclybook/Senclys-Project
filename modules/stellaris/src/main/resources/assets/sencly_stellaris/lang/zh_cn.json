@@ -20,7 +20,7 @@
   "tip.sencly_stellaris.titanium_dust": "异星粗钛粉碎或化工塔硫酸酸浸提纯产物，烧炼可得精炼钛锭",
   "tip.sencly_stellaris.titanium_dust.2": "配合高炉、精炼站或熔炉提炼，为钛合金板与钛后物流塔备料",
   "tip.sencly_stellaris.titanium_ingot": "轻质高强度的异星结构金属",
-  "tip.sencly_stellaris.titanium_ingot.2": "解锁「异星钛冶金」后可与钢锭或戴斯锭合成为钛合金板",
+  "tip.sencly_stellaris.titanium_ingot.2": "Oritech 铸造器：1 个精炼钛锭配 1 个钢锭或戴斯锭，产 2 块钛合金板",
   "tip.sencly_stellaris.titanium_alloy": "跨星系重工业核心结构板材",
-  "tip.sencly_stellaris.titanium_alloy.2": "需队伍解锁科技「异星钛冶金」· 供钛后多方块物流塔与高阶设备使用"
+  "tip.sencly_stellaris.titanium_alloy.2": "工作台配方需本队解锁「异星钛冶金」，Oritech 铸造器配方不受此限"
 }

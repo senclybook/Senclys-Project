@@ -145,7 +145,7 @@ public final class PersonalTech {
 
     public static int unlock(ServerPlayer player, String id) {
         if (player.isSpectator() || !player.isAlive()) return fail(player, "当前无法升级。");
-        if (!Research.canSubmit(player)) return fail(player, "请先获得【蓝·电磁矩阵】点亮科技树，或站在矩阵研究站 4 格内。");
+        if (!Research.prepareSubmission(player)) return fail(player, "请先获得【蓝·电磁矩阵】点亮科技树，或站在矩阵研究站 4 格内。");
         Node node = nodes().stream().filter(n -> n.id().equals(id)).findFirst().orElse(null);
         if (node == null) return fail(player, "未知个人科技，使用 /" + ROOT + " 查看。");
         CompoundTag data = Research.personal(player);

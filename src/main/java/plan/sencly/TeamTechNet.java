@@ -190,7 +190,7 @@ public final class TeamTechNet {
                 case "precision"->"解锁堵料报警器，完善母星自动化产线监控。";
                 case "orbital_survey"->"解锁恒星系星图与 /sencly_stellaris chart，定位隔壁首航星与钛矿。";
                 case "interstellar_flight"->"解锁远辰星际飞船、轨道推进器与离母星许可，可无缝冲出大气层遨游 3D 恒星系空域。";
-                case "titanium_metallurgy"->"解锁隔壁星粗钛提炼与钛合金板加工，迈入跨星系重工业。";
+                case "titanium_metallurgy"->"解锁钛合金板的工作台配方，绑定本队的装配台也可使用。粗钛提炼和 Oritech 铸造器配方不需要这项科技。";
                 case "planetary_logistics"->"钛后物流起点：解锁 3×3×5 多方块行星物流塔（PLS）与无人机，支持同星球多频道自动调货。";
                 case "interstellar_logistics"->"跨星大动脉：解锁 5×5×7 多方块星际物流塔（ILS）与运输船，跨维度自动互运钛矿与满电工业蓄电池！";
                 case "information_matrix"->"解锁信息矩阵（紫）产线、引力透镜与太阳帆工艺，为戴森云与星际曲速工程奠基。";

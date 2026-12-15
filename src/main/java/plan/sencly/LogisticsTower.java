@@ -328,7 +328,7 @@ public final class LogisticsTower {
             return isInterstellar() ? MultiblockBlueprint.INTERSTELLAR_TOWER : MultiblockBlueprint.PLANETARY_TOWER;
         }
         @Override public MultiblockBlueprint.Facing preferredFacing() { return lastFacing; }
-        @Override public IItemHandler multiblockItems() { return formed ? port : null; }
+        @Override public IItemHandler multiblockItems() { return formed && !isRemoved() ? port : null; }
         @Override public int receiveMultiblockEnergy(int maxReceive, boolean simulate) { return receiveEnergy(maxReceive, simulate); }
 
         @Override public MultiblockBlueprint.CheckResult checkAndUpdate(ServerLevel server) {
@@ -538,25 +538,30 @@ public final class LogisticsTower {
             return slot == SLOT_FILTER;
         }
 
+        // A neighbor may retain the old handler after this controller is unloaded or replaced.
+        private boolean cargoAccessible(int slot) {
+            return !isRemoved() && formed && slot >= 0 && slot < CARGO_SLOTS;
+        }
+
         @Override public int[] getSlotsForFace(Direction side) { return new int[]{0, 1, 2, 3, 4, 5}; }
         @Override public boolean canPlaceItemThroughFace(int slot, ItemStack stack, Direction side) {
-            return formed && slot >= 0 && slot < CARGO_SLOTS;
+            return cargoAccessible(slot);
         }
         @Override public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction side) {
-            return formed && slot >= 0 && slot < CARGO_SLOTS;
+            return cargoAccessible(slot);
         }
 
         private final IItemHandler port = new IItemHandler() {
             private final InvWrapper inv = new InvWrapper(TowerBE.this);
             @Override public int getSlots() { return CARGO_SLOTS; }
-            @Override public ItemStack getStackInSlot(int slot) { return slot < CARGO_SLOTS ? getItem(slot) : ItemStack.EMPTY; }
+            @Override public ItemStack getStackInSlot(int slot) { return cargoAccessible(slot) ? getItem(slot) : ItemStack.EMPTY; }
             @Override public int getSlotLimit(int slot) { return getMaxStackSize(); }
-            @Override public boolean isItemValid(int slot, ItemStack stack) { return formed && slot >= 0 && slot < CARGO_SLOTS; }
+            @Override public boolean isItemValid(int slot, ItemStack stack) { return cargoAccessible(slot); }
             @Override public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
-                return (formed && slot >= 0 && slot < CARGO_SLOTS) ? inv.insertItem(slot, stack, simulate) : stack;
+                return cargoAccessible(slot) ? inv.insertItem(slot, stack, simulate) : stack;
             }
             @Override public ItemStack extractItem(int slot, int amount, boolean simulate) {
-                return (formed && slot >= 0 && slot < CARGO_SLOTS && amount > 0) ? inv.extractItem(slot, amount, simulate) : ItemStack.EMPTY;
+                return (cargoAccessible(slot) && amount > 0) ? inv.extractItem(slot, amount, simulate) : ItemStack.EMPTY;
             }
         };
 
@@ -567,7 +572,7 @@ public final class LogisticsTower {
             return accepted;
         }
         @Override public int extractEnergy(int amount, boolean simulate) { return 0; }
-        @Override public boolean canReceive() { return energy < maxEnergy(); }
+        @Override public boolean canReceive() { return !isRemoved() && energy < maxEnergy(); }
         @Override public boolean canExtract() { return false; }
         @Override public int getEnergyStored() { return energy; }
         @Override public int getMaxEnergyStored() { return maxEnergy(); }

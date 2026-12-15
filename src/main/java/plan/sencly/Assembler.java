@@ -182,8 +182,42 @@ final class Assembler extends Machine {
         if(moved>0) sync();
         return moved;
     }
+    // A fast belt must not fill every slot before the slower ingredients arrive.
+    // Only opening a new stack can reduce available space. Full stacks count as
+    // future batches; ordinary repeated ingredients share one refillable stack.
+    private boolean roomForMix(ItemStack incoming) {
+        int free=0;
+        for(var slot:input) {
+            if(slot.isEmpty()) free++;
+            else if(ItemStack.isSameItemSameComponents(slot,incoming)
+                && slot.getCount()<Math.min(CAPACITY,slot.getMaxStackSize())) return true;
+        }
+        if(free==0) return false;
+        var ingredients=live().getIngredients();
+        if(free>=ingredients.size()) return true;
+        var distinct=new ArrayList<net.minecraft.world.item.crafting.Ingredient>();
+        for(var need:ingredients) {
+            if(need.isEmpty()) continue;
+            if(distinct.contains(need) && java.util.Arrays.stream(need.getItems())
+                    .allMatch(s->s.getMaxStackSize()>=ingredients.size())) continue;
+            distinct.add(need);
+        }
+        // Each remaining empty slot is a wildcard for one missing ingredient.
+        // Non-stackable inputs may each satisfy only one matching cell.
+        int[] capacity=new int[SLOTS];
+        boolean[][] matches=new boolean[distinct.size()][SLOTS];
+        boolean placed=false;
+        for(int i=0;i<SLOTS;i++) {
+            var slot=input.get(i);
+            if(slot.isEmpty() && !placed) { slot=incoming; placed=true; }
+            capacity[i]=slot.isEmpty()?1:Math.min(SLOTS,slot.getMaxStackSize());
+            for(int c=0;c<distinct.size();c++)
+                matches[c][i]=slot.isEmpty() || distinct.get(c).test(slot);
+        }
+        return AssemblerMatching.reserve(capacity,matches)!=null;
+    }
     @Override boolean accept(ItemStack stack) {
-        if(!wants(stack)) return false;
+        if(!wants(stack) || !roomForMix(stack)) return false;
         return load(stack.copyWithCount(1))>0;
     }
     int buffered() {

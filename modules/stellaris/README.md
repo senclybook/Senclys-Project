@@ -12,7 +12,7 @@
 - **火箭与燃料科技门控（`sencly:research_shaped`）**：移除原版早期火箭站、发射台与火箭引擎配方，改由解锁 `interstellar_flight` 科技后的专属配方接管（火箭引擎核心消耗 `sencly_stellaris:orbital_thruster`；同时支持用钛前化工塔产出的 4×`sencly:refined_fuel` + 铁桶直接制得 `stellaris:fuel_bucket`）。
 - **离母星轨道封锁与邻星钛矿闭环（`Stellaris.java`）**：
   - 生存/冒险玩家在队伍解锁 `interstellar_flight` 前尝试跃迁至任意 `stellaris:*` 维度将被 `EntityTravelToDimensionEvent` 拦截（返回主世界永不拦截）。
-  - 登月开采 `stellaris:moon_desh_ore`（基础 ×1）或登陆火星开采 `mars_ostrum_ore` / `mars_tharsite_ore`（基础 ×2，支持时运、排除精准采集）时直接伴生掉落 `sencly_stellaris:raw_titanium`。
+  - 月球戴斯矿（`moon_desh_ore`）产出原料时伴生 1 份粗钛，火星 `mars_tharsite_ore` 产出原料时伴生 2 份。手采支持时运，精准采集不伴生。矿块完整掉落或没有产物时，手采与舰载采矿都不额外产钛；当前版本的 `mars_ostrum_ore` 掉落完整矿块。
   - 通过 `ChemicalTower.registerReaction(...)` 向 3×3×3 多方块化工反应塔注册 3 条进阶反应：`1×粗钛 + 1×硫酸 → 3×精炼钛粉 + 1×硫粉`、`2×粗戴斯 + 1×硫酸 → 2×精炼钛粉 + 1×戴斯锭`、`4×精炼合成燃油 + 1×铁桶 → 1×燃油桶`。
 
 ## 科技树与星际推进闭环（矩阵研究站）

@@ -19,12 +19,17 @@ final class Smelter extends Machine {
     Smelter(BlockPos pos,BlockState state) { super(pos,state); crusher=state.is(Industry.CRUSHER.get()); }
 
     private Item result(ItemStack raw) { return result(raw,crusher); }
-    private static Item result(ItemStack raw,boolean crush) {
+    static Item result(ItemStack raw,boolean crush) {
         if(raw.isEmpty()) return Items.AIR;
         if(raw.is(Items.RAW_IRON) || (!crush && raw.is(Ore.IRON))) return crush?Ore.IRON:Items.IRON_INGOT;
         if(raw.is(Items.RAW_COPPER) || (!crush && raw.is(Ore.COPPER))) return crush?Ore.COPPER:Items.COPPER_INGOT;
         if(raw.is(Items.RAW_GOLD) || (!crush && raw.is(Ore.GOLD))) return crush?Ore.GOLD:Items.GOLD_INGOT;
         return Items.AIR;
+    }
+
+    static java.util.List<Item> recipeInputs(boolean crush) {
+        return crush ? java.util.List.of(Items.RAW_COPPER, Items.RAW_IRON, Items.RAW_GOLD)
+            : java.util.List.of(Items.RAW_COPPER, Items.RAW_IRON, Items.RAW_GOLD, Ore.COPPER, Ore.IRON, Ore.GOLD);
     }
 
     static boolean ingredient(ItemStack stack,boolean crush) { return isFuel(stack)||result(stack,crush)!=Items.AIR; }

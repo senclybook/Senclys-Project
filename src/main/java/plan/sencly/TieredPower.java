@@ -200,9 +200,9 @@ public final class TieredPower {
 
         protected void tickServer(ServerLevel world) {
             if (isRemoved() || dispatching) return;
-            int made = world.hasNeighborSignal(worldPosition) ? 0 : produce(world);
+            int made = world.hasNeighborSignal(worldPosition) ? 0 : Math.min(capacity() - stored, produce(world));
             lastOutput = made;
-            if (made > 0) stored = Math.min(capacity(), stored + made);
+            if (made > 0) stored += made;
             int offered = extractEnergy(pushRate(), true);
             int sent = 0;
             if (offered > 0) {

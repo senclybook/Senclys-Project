@@ -8,6 +8,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -55,6 +56,7 @@ import plan.sencly.research.Research;
  * high-speed Pulse Drive between rendered 3D planets, physical asteroid belts, and atmospheric re-entry landing.
  */
 public final class StarshipEntity extends Entity {
+    private static final double SEAT_Y = 0.35;
     public static final int MAX_FUEL = 10_000;
     public static final int DEFAULT_START_FUEL = 3_000;
     private static final int FE_PER_FUEL_UNIT = 50; // Full 200,000 FE cell gives the existing 4,000 fuel.
@@ -97,6 +99,7 @@ public final class StarshipEntity extends Entity {
     private int warnCooldown;
     private int laserCooldown;
     private int warpCooldown;
+    private int anvilCost;
     private float targetYaw, targetPitch;
     // Remember last launch (X, Z) per planet dimension so re-entry returns above the player's own base/outpost!
     private final Map<String, double[]> returnCoords = new LinkedHashMap<>();
@@ -238,7 +241,7 @@ public final class StarshipEntity extends Entity {
     @Override
     protected void positionRider(Entity passenger, MoveFunction move) {
         if (!hasPassenger(passenger)) return;
-        move.accept(passenger, getX(), getY() + 0.35, getZ());
+        move.accept(passenger, getX(), getY() + SEAT_Y, getZ());
     }
 
     @Override
@@ -307,6 +310,11 @@ public final class StarshipEntity extends Entity {
         return InteractionResult.sidedSuccess(level().isClientSide);
     }
 
+    void restoreAnvilData(ItemStack stack) {
+        setCustomName(stack.get(DataComponents.CUSTOM_NAME));
+        anvilCost = stack.getOrDefault(DataComponents.REPAIR_COST, 0);
+    }
+
     void packIntoInventory(ServerPlayer sp) {
         if (isRemoved() || isVehicle()) return;
         // A stowed starship is indivisible. Reserve a real slot rather than dropping
@@ -318,6 +326,8 @@ public final class StarshipEntity extends Entity {
             return;
         }
         ItemStack shipItem = StarshipItem.createPacked(getFuel(), encodedReturnCoords());
+        if (hasCustomName()) shipItem.set(DataComponents.CUSTOM_NAME, getCustomName());
+        if (anvilCost > 0) shipItem.set(DataComponents.REPAIR_COST, anvilCost);
         inventory.setItem(freeSlot, shipItem);
         inventory.setChanged();
         level().playSound(null, blockPosition(), SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.PLAYERS, 0.8f, 1.1f);
@@ -505,6 +515,11 @@ public final class StarshipEntity extends Entity {
             return;
         }
         var bodies = StarshipNet.serverBodies(pilot.server);
+        if (bodies.isEmpty()) {
+            setDeltaMovement(getDeltaMovement().x, -0.4, getDeltaMovement().z);
+            warnInvalidChart(pilot);
+            return;
+        }
         String fromDim = currentLevel.dimension().location().toString();
         boolean charted = StarspaceMath.findByDimension(bodies, fromDim).isPresent();
         // Preserve the emergency route out of old and uncharted dimensions. The flight
@@ -534,9 +549,33 @@ public final class StarshipEntity extends Entity {
         }
     }
 
+    private void warnInvalidChart(ServerPlayer player) {
+        if (warnCooldown != 0) return;
+        warnCooldown = 160;
+        Sencly.tell(player, "星系航图不可读，已停用新航线。离开母星的驾驶员可使用 /sencly_stellaris return 紧急返航。");
+    }
+
+    // An explicit now-or-never return bypasses the missing chart, not the atomic transfer checks.
+    boolean recoverHome(ServerPlayer pilot) {
+        if (pilot.getVehicle() != this || getFirstPassenger() != pilot || !(level() instanceof ServerLevel from)
+                || !(isInStarSpace() || Stellaris.canEvacuateToSpace(from.dimension().location(), STAR_SPACE_KEY.location()))
+                || GalaxyData.usableFlightSeed(pilot.server).isPresent()) return false;
+        ServerLevel home = pilot.server.overworld();
+        BlockPos spawn = home.getSharedSpawnPos();
+        double[] saved = returnCoords.get(Level.OVERWORLD.location().toString());
+        if (saved != null && transferWithPilot(pilot, home, new Vec3(saved[0], StarspaceMath.REENTRY_ALTITUDE, saved[1]),
+                getYRot(), 18.0f, getFuel(), 90)) return true;
+        return transferWithPilot(pilot, home, new Vec3(spawn.getX() + 0.5, StarspaceMath.REENTRY_ALTITUDE, spawn.getZ() + 0.5),
+            getYRot(), 18.0f, getFuel(), 90);
+    }
+
     private void tickStarSpaceServer(ServerLevel space, ServerPlayer pilot) {
         var bodies = StarshipNet.serverBodies(pilot.server);
 
+        if (bodies.isEmpty()) {
+            warnInvalidChart(pilot);
+            return;
+        }
         // 1. Sun thermal exclusion zone
         var sun = bodies.get(0);
         double dSun = sun.distanceTo(getX(), getY(), getZ());
@@ -553,13 +592,14 @@ public final class StarshipEntity extends Entity {
         // 2. Lazy deterministic physical asteroid cluster placement near the ship
         if (tickCount % 20 == 0) {
             var beltData = AsteroidBeltData.get(space);
-            long flightSeed = GalaxyData.flightSeed(pilot.server);
-            var clusters = StarspaceMath.asteroidClusters(flightSeed, bodies);
+            var flightSeed = GalaxyData.usableFlightSeed(pilot.server);
+            if (flightSeed.isEmpty()) return;
+            var clusters = StarspaceMath.asteroidClusters(flightSeed.getAsLong(), bodies);
             for (var c : clusters) {
                 if (beltData.isPlaced(c.index())) continue;
                 double distSq = distanceToSqr(c.x(), c.y(), c.z());
                 if (distSq <= 155.0 * 155.0) {
-                    placeAsteroidCluster(space, c, flightSeed);
+                    placeAsteroidCluster(space, c, flightSeed.getAsLong());
                     beltData.markPlaced(c.index());
                 }
             }
@@ -647,16 +687,9 @@ public final class StarshipEntity extends Entity {
         if (!sl.getBlockState(pos).equals(state)) return false;
 
         var drops = new java.util.ArrayList<>(Block.getDrops(state, sl, pos, null, pilot, new ItemStack(Items.NETHERITE_PICKAXE)));
-        ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(state.getBlock());
         // Fit the whole batch, including the companion titanium ore, before consuming the asteroid block.
-        if (Stellaris.EXTERNAL_MOD_ID.equals(blockId.getNamespace())) {
-            int bonusTi = switch (blockId.getPath()) {
-                case "moon_desh_ore" -> 1;
-                case "mars_ostrum_ore", "mars_tharsite_ore" -> 2;
-                default -> 0;
-            };
-            if (bonusTi > 0) drops.add(new ItemStack(StellarisItems.RAW_TITANIUM.get(), bonusTi));
-        }
+        int bonusTi = Stellaris.companionTitanium(state.getBlock(), drops, stack -> stack);
+        if (bonusTi > 0) drops.add(new ItemStack(StellarisItems.RAW_TITANIUM.get(), bonusTi));
         var inventory = pilot.getInventory();
         var previous = inventory.items.stream().map(ItemStack::copy).toList();
         var cargo = stageLaserCargo(inventory, previous, drops);
@@ -717,6 +750,10 @@ public final class StarshipEntity extends Entity {
         }
         Vec3 look = Vec3.directionFromRotation(pilot.getXRot(), pilot.getYRot()).normalize();
         var bodies = StarshipNet.serverBodies(pilot.server);
+        if (bodies.isEmpty()) {
+            warnInvalidChart(pilot);
+            return false;
+        }
         var targetOpt = StarspaceMath.targetUnderReticle(bodies, getX(), getY(), getZ(), look.x, look.y, look.z, 16.0);
         if (targetOpt.isEmpty() || !targetOpt.get().landable()) {
             Sencly.tell(pilot, "请先将准星对准一颗可着陆的 3D 行星，再按 [B] 启动空间翘曲跃迁！");
@@ -736,7 +773,7 @@ public final class StarshipEntity extends Entity {
             Sencly.tell(pilot, "已抵达「" + target.label() + "」近轨区域，无需消耗空间翘曲器。");
             return false;
         }
-        if (!pilot.isCreative() && pilot.getInventory().countItem(Sencly.WARPER.get()) <= 0) {
+        if (!pilot.isCreative() && findWarper(pilot).isEmpty()) {
             Sencly.tell(pilot, "背包缺少【空间翘曲器】（sencly:space_warper），无法启动瞬间曲速跃迁！");
             return false;
         }
@@ -749,7 +786,7 @@ public final class StarshipEntity extends Entity {
         double destY = Mth.clamp(target.y() + fromTarget.y * arriveDist, StarspaceMath.MIN_SPACE_Y + 20.0, StarspaceMath.MAX_SPACE_Y - 20.0);
         double destZ = target.z() + fromTarget.z * arriveDist;
 
-        if (!canWarpArrive(sl, new Vec3(destX, destY, destZ))) {
+        if (!canWarpArrive(sl, new Vec3(destX, destY, destZ), pilot)) {
             Sencly.tell(pilot, "近轨落点被阻挡，请换一条进场航线；未消耗空间翘曲器。");
             return false;
         }
@@ -768,8 +805,11 @@ public final class StarshipEntity extends Entity {
         return true;
     }
 
-    private boolean canWarpArrive(ServerLevel space, Vec3 dest) {
-        return hasArrivalClearance(space, dest, 0);
+    private boolean canWarpArrive(ServerLevel space, Vec3 dest, ServerPlayer pilot) {
+        if (!hasArrivalClearance(space, dest, 0)) return false;
+        // Only the pilot's footprint needs headroom; leave overhead space beside the seat usable.
+        var seated = pilot.getDimensions(pilot.getPose()).makeBoundingBox(dest.add(0, SEAT_Y, 0));
+        return !space.getBlockCollisions(pilot, seated).iterator().hasNext();
     }
 
     private boolean hasArrivalClearance(ServerLevel space, Vec3 dest, double headroom) {
@@ -788,17 +828,22 @@ public final class StarshipEntity extends Entity {
             && space.getEntitiesOfClass(StarshipEntity.class, hull).stream().noneMatch(ship -> ship != this);
     }
 
-    private static boolean consumeWarper(ServerPlayer pilot) {
+    private static ItemStack findWarper(ServerPlayer pilot) {
         var warper = Sencly.WARPER.get();
-        var inv = pilot.getInventory();
-        for (ItemStack s : inv.items) {
-            if (!s.isEmpty() && s.is(warper)) {
-                s.shrink(1);
-                inv.setChanged();
-                return true;
-            }
+        // Keep the existing inventory order; use the offhand only as a fallback.
+        for (ItemStack stack : pilot.getInventory().items) {
+            if (!stack.isEmpty() && stack.is(warper)) return stack;
         }
-        return false;
+        ItemStack offhand = pilot.getOffhandItem();
+        return offhand.is(warper) ? offhand : ItemStack.EMPTY;
+    }
+
+    private static boolean consumeWarper(ServerPlayer pilot) {
+        ItemStack stack = findWarper(pilot);
+        if (stack.isEmpty()) return false;
+        stack.shrink(1);
+        pilot.getInventory().setChanged();
+        return true;
     }
 
     static final List<Vec3> TRANSIT_ARRIVAL_OFFSETS = List.of(Vec3.ZERO,
@@ -825,6 +870,8 @@ public final class StarshipEntity extends Entity {
         }
         nextShip.setPos(arrival.x, arrival.y, arrival.z);
         nextShip.returnCoords.putAll(returnCoords);
+        nextShip.setCustomName(getCustomName());
+        nextShip.anvilCost = anvilCost;
         nextShip.setXRot(pitch);
         nextShip.targetYaw = yaw;
         nextShip.targetPitch = pitch;
@@ -933,6 +980,7 @@ public final class StarshipEntity extends Entity {
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         if (tag.contains("Fuel")) setFuel(tag.getInt("Fuel"));
+        anvilCost = Math.max(0, tag.getInt("AnvilCost"));
         transitionCooldown = tag.getInt("Cooldown");
         entityData.set(DATA_REENTRY, tag.getInt("Reentry"));
         restoreReturnCoords(tag.getCompound("ReturnCoords"));
@@ -951,6 +999,7 @@ public final class StarshipEntity extends Entity {
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
         tag.putInt("Fuel", getFuel());
+        if (anvilCost > 0) tag.putInt("AnvilCost", anvilCost);
         tag.putInt("Cooldown", transitionCooldown);
         tag.putInt("Reentry", getReentryTicks());
         if (!returnCoords.isEmpty()) tag.put("ReturnCoords", encodedReturnCoords());

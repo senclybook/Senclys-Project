@@ -25,7 +25,7 @@ public final class StarshipNet {
     static volatile long clientSeed = 0L;
     static volatile String clientFirstLabel = "绯砂星";
     static volatile int clientDysonSails = 0;
-    static volatile List<StarspaceMath.Body> clientBodies = StarspaceMath.layout(0L, "绯砂星");
+    static volatile List<StarspaceMath.Body> clientBodies = List.of();
 
     public record ControlInput(
         int entityId,
@@ -108,12 +108,17 @@ public final class StarshipNet {
             clientSeed = msg.seed();
             clientFirstLabel = msg.firstLabel();
             clientDysonSails = Math.max(0, msg.dysonSails());
-            clientBodies = StarspaceMath.layout(msg.seed(), msg.firstLabel());
+            clientBodies = bodiesFromSync(msg);
         });
     }
 
     public static void syncPlayer(ServerPlayer player) {
-        long seed = GalaxyData.flightSeed(player.server);
+        var seed = GalaxyData.usableFlightSeed(player.server);
+        if (seed.isEmpty()) {
+            // Empty label is never emitted for a real body. Keep the existing wire format.
+            PacketDistributor.sendToPlayer(player, new SystemSync(0L, "", 0));
+            return;
+        }
         String firstLabel = "绯砂星";
         try {
             var plan = GalaxyData.lookup(player.server, false).orElse(null);
@@ -122,11 +127,16 @@ public final class StarshipNet {
             }
         } catch (IllegalStateException ignored) {}
         int sails = DysonSwarm.getActiveSails(player.server);
-        PacketDistributor.sendToPlayer(player, new SystemSync(seed, firstLabel, sails));
+        PacketDistributor.sendToPlayer(player, new SystemSync(seed.getAsLong(), firstLabel, sails));
+    }
+
+    static List<StarspaceMath.Body> bodiesFromSync(SystemSync sync) {
+        return sync.firstLabel().isEmpty() ? List.of() : StarspaceMath.layout(sync.seed(), sync.firstLabel());
     }
 
     public static List<StarspaceMath.Body> serverBodies(net.minecraft.server.MinecraftServer server) {
-        long seed = GalaxyData.flightSeed(server);
+        var seed = GalaxyData.usableFlightSeed(server);
+        if (seed.isEmpty()) return List.of();
         String firstLabel = "绯砂星";
         try {
             var plan = GalaxyData.lookup(server, false).orElse(null);
@@ -134,6 +144,6 @@ public final class StarshipNet {
                 firstLabel = plan.bodies().get(1).label();
             }
         } catch (IllegalStateException ignored) {}
-        return StarspaceMath.layout(seed, firstLabel);
+        return StarspaceMath.layout(seed.getAsLong(), firstLabel);
     }
 }

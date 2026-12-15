@@ -131,7 +131,7 @@ public final class MultiblockBlocks {
     }
 
     public static final class EnergyHatchBE extends BlockEntity implements IEnergyStorage {
-        static final int CAP = 32_000, RATE = 400;
+        static final int CAP = 64_000, RATE = 1_000;
         private int stored;
         BlockPos controllerPos;
 
@@ -248,11 +248,17 @@ public final class MultiblockBlocks {
             CheckResult res = host.checkAndUpdate(server);
             MultiblockNet.sendPreview(player, pos, res, host.blueprint());
             if (res.formed()) {
-                double speed = MultiblockBlueprint.speedNumerator(res.tiers()) / 2.0;
-                player.sendSystemMessage(Component.literal(String.format(
-                    "§b✓ 多方块结构已成型！§f当前 §e%d 层§f（速度 §b%.1fx§f）· 能源仓 %d / 物料仓 %d%s",
-                    res.tiers(), speed, res.energyHatches().size(), res.itemHatches().size(),
-                    res.tiers() < host.blueprint().maxTiers() ? " · 已投影下一层加高蓝图" : "")));
+                if (host.blueprint().maxTiers() <= 1) {
+                    player.sendSystemMessage(Component.literal(String.format(
+                        "§b✓ 多方块结构已成型！§f规格 5×5 · 能源仓 %d / 物料仓 %d",
+                        res.energyHatches().size(), res.itemHatches().size())));
+                } else {
+                    double speed = MultiblockBlueprint.speedNumerator(res.tiers()) / 2.0;
+                    player.sendSystemMessage(Component.literal(String.format(
+                        "§b✓ 多方块结构已成型！§f当前 §e%d 层§f（速度 §b%.1fx§f）· 能源仓 %d / 物料仓 %d%s",
+                        res.tiers(), speed, res.energyHatches().size(), res.itemHatches().size(),
+                        res.tiers() < host.blueprint().maxTiers() ? " · 已投影下一层加高蓝图" : "")));
+                }
             } else {
                 Mismatch first = res.mismatches().getFirst();
                 String summary = summarizeMissing(res.mismatches());

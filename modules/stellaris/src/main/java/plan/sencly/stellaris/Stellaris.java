@@ -22,10 +22,17 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.entity.EntityMountEvent;
 import net.neoforged.neoforge.event.entity.EntityTravelToDimensionEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.level.BlockDropsEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.portal.DimensionTransition;
+import net.minecraft.world.phys.Vec3;
 import plan.sencly.ChemicalTower;
 import plan.sencly.Sencly;
 import plan.sencly.research.Research;
@@ -47,6 +54,8 @@ public final class Stellaris {
         NeoForge.EVENT_BUS.addListener(this::onIncomingDamage);
         NeoForge.EVENT_BUS.addListener(this::onPlayerLogin);
         NeoForge.EVENT_BUS.addListener(this::onPlayerChangedDim);
+        NeoForge.EVENT_BUS.addListener(this::onMount);
+        NeoForge.EVENT_BUS.addListener(this::onPlayerTick);
     }
 
     public static boolean hasExternalStellaris() {
@@ -96,6 +105,53 @@ public final class Stellaris {
 
     private void onPlayerChangedDim(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (event.getEntity() instanceof ServerPlayer sp) StarshipNet.syncPlayer(sp);
+    }
+
+    /** Prevent accidental Shift-dismount during high-speed space flight, Pulse Drive, or atmospheric re-entry. */
+    private void onMount(EntityMountEvent event) {
+        if (!event.isDismounting()) return;
+        if (!(event.getEntityMounting() instanceof ServerPlayer player)) return;
+        if (!(event.getEntityBeingMounted() instanceof StarshipEntity ship)) return;
+        if (player.isCreative() || player.isSpectator()) return;
+        if ((ship.isInStarSpace() || ship.getReentryTicks() > 0) && ship.isFastOrReentering()) {
+            event.setCanceled(true);
+            Sencly.tell(player, "飞行安全锁：请先按 S 减速停稳（或待再入完成）后再按 Shift 出舱！");
+        }
+    }
+
+    /** Zero-gravity EVA safety & void rescue when walking/mining asteroids on foot inside 3D star_space. */
+    private void onPlayerTick(PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        if (!player.serverLevel().dimension().equals(StarshipEntity.STAR_SPACE_KEY)) return;
+        if (player.isPassenger() || player.isCreative() || player.isSpectator()) return;
+        player.fallDistance = 0.0f;
+        // Micro-gravity EVA slow-falling & safe hover damping so players can mine asteroids without plummeting
+        if (player.tickCount % 15 == 0) {
+            player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 35, 0, true, false, false));
+        }
+        Vec3 motion = player.getDeltaMovement();
+        if (motion.y < -0.14) {
+            player.setDeltaMovement(motion.x, -0.14, motion.z);
+            player.hurtMarked = true;
+        }
+        // Emergency void rescue: return adrift EVA player to nearest starship or Homeworld spawn
+        if (player.getY() < StarspaceMath.MIN_SPACE_Y - 15.0) {
+            var nearbyShips = player.serverLevel().getEntitiesOfClass(StarshipEntity.class,
+                player.getBoundingBox().inflate(256.0));
+            if (!nearbyShips.isEmpty()) {
+                StarshipEntity ship = nearbyShips.getFirst();
+                player.teleportTo(ship.getX(), ship.getY() + 1.5, ship.getZ());
+                player.startRiding(ship, true);
+                Sencly.tell(player, "紧急空间牵引：已将漂移出舱的宇航员安全回收至星舰驾驶舱！");
+            } else {
+                ServerLevel home = player.server.overworld();
+                BlockPos sp = home.getSharedSpawnPos();
+                player.changeDimension(new DimensionTransition(home,
+                    new Vec3(sp.getX() + 0.5, sp.getY() + 1.0, sp.getZ() + 0.5),
+                    Vec3.ZERO, player.getYRot(), 0.0f, DimensionTransition.DO_NOTHING));
+                Sencly.tell(player, "紧急返航信标已触发：已将失联宇航员安全送回母星出生点！");
+            }
+        }
     }
 
     /** Pressurized starship cockpit shields pilots from fall damage and vacuum oxygen damage. */

@@ -1,6 +1,6 @@
 {
   "type": "sencly:research_shaped",
-  "research": "chemistry",
+  "requires": "chemistry",
   "category": "redstone",
   "pattern": [
     "GCG",

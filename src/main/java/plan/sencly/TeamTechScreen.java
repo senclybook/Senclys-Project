@@ -74,10 +74,10 @@ public final class TeamTechScreen extends Screen {
 
     @Override protected void init(){
         w=Math.min(548,width-8);
-        h=Math.min(308,height-8);
+        h=Math.min(340,height-8);
         x=(width-w)/2;
         y=(height-h)/2;
-        rowHeight=(h-92)/3;
+        rowHeight=(h-94)/3;
     }
 
     private int cols(){ return personal ? 3 : 4; }
@@ -141,9 +141,9 @@ public final class TeamTechScreen extends Screen {
     private int left(Node n){return x+6+colStep()*n.col();}
     private int top(Node n){
         if(personal) return y+44+rowHeight*n.row();
-        return y+56+(rowHeight+22)*n.row();
+        return y+54+rowHeight*n.row();
     }
-    private int boxHeight(){return personal?rowHeight-5:rowHeight-2;}
+    private int boxHeight(){return personal?Math.max(36,rowHeight-6):Math.max(36,rowHeight-20);}
     private boolean in(double mx,double my,int a,int b,int width,int height){
         return mx>=a && mx<a+width && my>=b && my<b+height;
     }
@@ -204,12 +204,12 @@ public final class TeamTechScreen extends Screen {
             g.fill(pa+bw,mid,ca,mid+1,color);
             g.fill(ca-4,mid-2,ca-2,mid+3,color);
         } else if(parent.row()==child.row() && child.col()>parent.col()+1){
-            // Skip-column arc over the top gap so energy -> structure passes cleanly above chemistry!
-            int pMidX=pa+bw/2, cMidX=ca+bw/2, arcY=pb-6;
-            g.fill(pMidX,arcY,pMidX+1,pb,color);
+            // Skip-column arc below the cards so energy -> structure passes cleanly without touching row titles!
+            int pMidX=pa+bw/2, cMidX=ca+bw/2, pBot=pb+bh, arcY=pBot+4;
+            g.fill(pMidX,pBot,pMidX+1,arcY+1,color);
             g.fill(Math.min(pMidX,cMidX),arcY,Math.max(pMidX,cMidX)+1,arcY+1,color);
-            g.fill(cMidX,arcY,cMidX+1,cb,color);
-            g.fill(cMidX-2,cb-3,cMidX+3,cb-1,color);
+            g.fill(cMidX,pBot,cMidX+1,arcY+1,color);
+            g.fill(cMidX-2,pBot+1,cMidX+3,pBot+3,color);
         } else {
             int pMidX=pa+bw/2, cMidX=ca+bw/2;
             int pBottom=pb+bh, gapY=(pBottom+cb)/2;
@@ -256,8 +256,9 @@ public final class TeamTechScreen extends Screen {
         // Subtle tech-grid dots
         for(int a=x+10;a<x+w-6;a+=14) for(int b=y+46;b<y+h-54;b+=14) g.fill(a,b,a+1,b+1,0xff20364a);
         if(!personal){
-            label(g,"第一阶 · 母星科研与钛前化工（蓝 → 红 → 化工 → 黄）",x+8,y+44,w-16,DIM);
-            label(g,"第二阶 · 星际航行与隔壁星钛冶金（钛后解锁物流塔）",x+8,y+56+rowHeight+9,w-16,GOLD);
+            label(g,"第一阶 · 母星科研与钛前化工（蓝 → 红 → 化工 → 黄）",x+8,y+43,w-16,DIM);
+            label(g,"第二阶 · 星际航行与隔壁星钛冶金（无人深空式星舰 → 粗钛酸浸）",x+8,y+43+rowHeight,w-16,GOLD);
+            label(g,"第三阶 · 钛后多方块物流网络（5×5×5 行星塔 PLS → 5×5×7 星际塔 ILS）",x+8,y+43+rowHeight*2,w-16,ACTIVE);
         }
 
         // Render DAG edges behind node cards

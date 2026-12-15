@@ -234,6 +234,11 @@ public final class LogisticsTower {
             return res;
         }
 
+        @Override public void onLoad() {
+            super.onLoad();
+            if (level instanceof ServerLevel sl) pool(sl.getServer()).add(this);
+        }
+
         @Override public void setRemoved() {
             super.setRemoved();
             if (level instanceof ServerLevel sl) pool(sl.getServer()).remove(this);
@@ -292,12 +297,27 @@ public final class LogisticsTower {
             }
         }
 
-        private static int transferCargo(TowerBE src, TowerBE dst, ItemStack filter, int maxCount) {
+        private static boolean matchesFilter(ItemStack candidate, ItemStack filter) {
+            if (filter.isEmpty()) return true;
+            if (!ItemStack.isSameItem(candidate, filter)) return false;
+            // Smart Energy Cell discrimination: a full cell sample only ships >=90% charged cells,
+            // while an empty cell sample only ships <=10% discharged cells (zero cross-planet mixups!).
+            if (filter.is(TieredPower.ENERGY_CELL.get())) {
+                int fFe = TieredPower.getCellEnergy(filter);
+                int cFe = TieredPower.getCellEnergy(candidate);
+                if (fFe >= TieredPower.CELL_CAP * 9 / 10) return cFe >= TieredPower.CELL_CAP * 9 / 10;
+                if (fFe <= TieredPower.CELL_CAP / 10) return cFe <= TieredPower.CELL_CAP / 10;
+            }
+            return true;
+        }
+
+        private static int transferCargo(TowerBE src, TowerBE dst, ItemStack demandFilter, int maxCount) {
+            ItemStack supplyFilter = src.items.get(SLOT_FILTER);
             int moved = 0;
             for (int si = 0; si < CARGO_SLOTS && moved < maxCount; si++) {
                 ItemStack from = src.items.get(si);
                 if (from.isEmpty()) continue;
-                if (!filter.isEmpty() && !ItemStack.isSameItem(from, filter)) continue;
+                if (!matchesFilter(from, supplyFilter) || !matchesFilter(from, demandFilter)) continue;
                 int want = Math.min(from.getCount(), maxCount - moved);
                 int accepted = insertCargo(dst, from, want);
                 if (accepted > 0) {
@@ -346,7 +366,20 @@ public final class LogisticsTower {
         }
 
         void writeJade(CompoundTag data) {
-            if (level instanceof ServerLevel sl) checkAndUpdate(sl);
+            int matchedPeers = 0;
+            if (level instanceof ServerLevel sl) {
+                checkAndUpdate(sl);
+                String myDim = sl.dimension().location().toString();
+                for (TowerBE peer : pool(sl.getServer())) {
+                    if (peer == this || peer.isRemoved() || !peer.formed || peer.channel != channel) continue;
+                    if (!(peer.level instanceof ServerLevel pLevel)) continue;
+                    boolean sameDim = myDim.equals(pLevel.dimension().location().toString());
+                    boolean scopeOk = sameDim || (isInterstellar() && peer.isInterstellar());
+                    boolean modePair = (mode == Mode.SUPPLY && peer.mode == Mode.DEMAND)
+                        || (mode == Mode.DEMAND && peer.mode == Mode.SUPPLY);
+                    if (scopeOk && modePair) matchedPeers++;
+                }
+            }
             data.putBoolean("Formed", formed);
             data.putInt("Missing", missingCount);
             data.putBoolean("ILS", isInterstellar());
@@ -357,6 +390,7 @@ public final class LogisticsTower {
             data.putInt("Drones", droneCount());
             data.putInt("Vessels", vesselCount());
             data.putInt("Trips", tripsTotal);
+            data.putInt("Peers", matchedPeers);
             ItemStack f = items.get(SLOT_FILTER);
             if (!f.isEmpty()) data.putString("Filter", f.getHoverName().getString());
         }

@@ -1,6 +1,8 @@
 package plan.sencly.stellaris;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
@@ -83,6 +85,12 @@ public final class StarshipEntity extends Entity {
     private int transitionCooldown;
     private int warnCooldown;
     private float targetYaw, targetPitch;
+    // Remember last launch (X, Z) per planet dimension so re-entry returns above the player's own base/outpost!
+    private final Map<String, double[]> returnCoords = new LinkedHashMap<>();
+    // Client-side smooth interpolation state (60-144 FPS butter-smooth flight!)
+    private int lerpSteps;
+    private double lerpX, lerpY, lerpZ;
+    private double lerpYRot, lerpXRot;
 
     public StarshipEntity(EntityType<? extends StarshipEntity> type, Level level) {
         super(type, level);
@@ -114,6 +122,19 @@ public final class StarshipEntity extends Entity {
     public int getReentryTicks() { return entityData.get(DATA_REENTRY); }
     public float getRollDegrees() { return entityData.get(DATA_ROLL) / 10.0f; }
     public boolean isInStarSpace() { return level().dimension().equals(STAR_SPACE_KEY); }
+    public boolean isFastOrReentering() {
+        return isPulseActive() || getReentryTicks() > 0 || getDisplaySpeed() > 6.5f;
+    }
+
+    @Override
+    public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps) {
+        this.lerpX = x;
+        this.lerpY = y;
+        this.lerpZ = z;
+        this.lerpYRot = yRot;
+        this.lerpXRot = xRot;
+        this.lerpSteps = Math.max(1, Math.min(steps, 3));
+    }
 
     void applyPilotInput(byte forward, byte strafe, byte vertical, boolean pulse, float yaw, float pitch) {
         this.inputForward = (byte) Mth.clamp(forward, -1, 1);
@@ -214,6 +235,16 @@ public final class StarshipEntity extends Entity {
         if (transitionCooldown > 0) transitionCooldown--;
         if (warnCooldown > 0) warnCooldown--;
         if (level().isClientSide) {
+            if (lerpSteps > 0) {
+                double nx = getX() + (lerpX - getX()) / lerpSteps;
+                double ny = getY() + (lerpY - getY()) / lerpSteps;
+                double nz = getZ() + (lerpZ - getZ()) / lerpSteps;
+                double dYaw = Mth.wrapDegrees(lerpYRot - getYRot());
+                setYRot((float) (getYRot() + dYaw / lerpSteps));
+                setXRot((float) (getXRot() + (lerpXRot - getXRot()) / lerpSteps));
+                lerpSteps--;
+                setPos(nx, ny, nz);
+            }
             tickClientParticles();
             return;
         }
@@ -364,7 +395,9 @@ public final class StarshipEntity extends Entity {
             return;
         }
         var bodies = StarshipNet.serverBodies(pilot.server);
-        var spawn = StarspaceMath.exitSpawnPos(bodies, currentLevel.dimension().location().toString());
+        String fromDim = currentLevel.dimension().location().toString();
+        returnCoords.put(fromDim, new double[]{getX(), getZ()});
+        var spawn = StarspaceMath.exitSpawnPos(bodies, fromDim);
         // Returning from an off-world planet to space is emergency-free; leaving Overworld burns small launch boost
         boolean fromHome = currentLevel.dimension().equals(Level.OVERWORLD);
         int nextFuel = (fromHome && !pilot.isCreative()) ? Math.max(0, getFuel() - 200) : getFuel();
@@ -419,25 +452,34 @@ public final class StarshipEntity extends Entity {
             return;
         }
 
-        // Map entry direction onto landing offset near planet center so re-entry stays near base/origin cleanly
-        double lx = Mth.clamp((getX() - target.x()) * 1.4, -180.0, 180.0);
-        double lz = Mth.clamp((getZ() - target.z()) * 1.4, -180.0, 180.0);
-        if (dest.dimension().equals(Level.OVERWORLD)) {
+        // Re-enter directly above this ship's last launch site on that planet if recorded; otherwise near origin/spawn
+        double[] saved = returnCoords.get(target.dimensionId());
+        double lx, lz;
+        if (saved != null) {
+            lx = saved[0] + Mth.clamp((getX() - target.x()) * 0.25, -48.0, 48.0);
+            lz = saved[1] + Mth.clamp((getZ() - target.z()) * 0.25, -48.0, 48.0);
+        } else if (dest.dimension().equals(Level.OVERWORLD)) {
             BlockPos spawn = dest.getSharedSpawnPos();
             lx = spawn.getX() + Mth.clamp((getX() - target.x()) * 0.6, -96.0, 96.0);
             lz = spawn.getZ() + Mth.clamp((getZ() - target.z()) * 0.6, -96.0, 96.0);
+        } else {
+            lx = Mth.clamp((getX() - target.x()) * 1.4, -180.0, 180.0);
+            lz = Mth.clamp((getZ() - target.z()) * 1.4, -180.0, 180.0);
         }
-        Sencly.tell(pilot, "正在再入「" + target.label() + "」大气层！请保持姿态，用 Space/Ctrl 控制着陆速度。");
+        Sencly.tell(pilot, "正在再入「" + target.label() + "」大气层"
+            + (saved != null ? "（已自动校准回上次起飞基地上空）" : "") + "！请保持姿态减速着陆。");
         transferWithPilot(pilot, dest, new Vec3(lx, StarspaceMath.REENTRY_ALTITUDE, lz), getYRot(), 18.0f, getFuel(), 90);
     }
 
     private void transferWithPilot(ServerPlayer pilot, ServerLevel dest, Vec3 pos, float yaw, float pitch,
                                    int fuel, int reentryTicks) {
+        Map<String, double[]> carriedCoords = new LinkedHashMap<>(returnCoords);
         pilot.stopRiding();
         discard();
         Entity moved = pilot.changeDimension(new DimensionTransition(dest, pos, Vec3.ZERO, yaw, pitch, DimensionTransition.DO_NOTHING));
         if (moved instanceof ServerPlayer newPilot) {
             StarshipEntity nextShip = new StarshipEntity(dest, pos.x, pos.y, pos.z, yaw, fuel);
+            nextShip.returnCoords.putAll(carriedCoords);
             nextShip.setXRot(pitch);
             nextShip.targetYaw = yaw;
             nextShip.targetPitch = pitch;
@@ -521,6 +563,14 @@ public final class StarshipEntity extends Entity {
         if (tag.contains("Fuel")) setFuel(tag.getInt("Fuel"));
         transitionCooldown = tag.getInt("Cooldown");
         entityData.set(DATA_REENTRY, tag.getInt("Reentry"));
+        returnCoords.clear();
+        if (tag.contains("ReturnCoords")) {
+            CompoundTag rc = tag.getCompound("ReturnCoords");
+            for (String key : rc.getAllKeys()) {
+                CompoundTag p = rc.getCompound(key);
+                returnCoords.put(key, new double[]{p.getDouble("X"), p.getDouble("Z")});
+            }
+        }
     }
 
     @Override
@@ -528,6 +578,16 @@ public final class StarshipEntity extends Entity {
         tag.putInt("Fuel", getFuel());
         tag.putInt("Cooldown", transitionCooldown);
         tag.putInt("Reentry", getReentryTicks());
+        if (!returnCoords.isEmpty()) {
+            CompoundTag rc = new CompoundTag();
+            returnCoords.forEach((k, v) -> {
+                CompoundTag p = new CompoundTag();
+                p.putDouble("X", v[0]);
+                p.putDouble("Z", v[1]);
+                rc.put(k, p);
+            });
+            tag.put("ReturnCoords", rc);
+        }
     }
 
     /** Tracks which deterministic asteroid clusters have already been materialized in star_space. */

@@ -174,8 +174,10 @@ public final class SenclyJade implements IWailaPlugin {
             tip.add(Component.literal(fleet + " · 存电 " + info.getInt("FE") + "/" + info.getInt("Cap") + " FE")
                 .withStyle(ChatFormatting.GREEN));
             String filter = info.getString("Filter");
+            int peers = info.getInt("Peers");
             tip.add(Component.literal("锁定货品：" + (filter.isEmpty() ? "全部兼容物料" : filter)
-                + " · 累计调运 " + info.getInt("Trips") + " 次"));
+                + " · 在线对端 " + peers + " 座 · 调运 " + info.getInt("Trips") + " 次")
+                .withStyle(peers > 0 ? ChatFormatting.AQUA : ChatFormatting.GRAY));
             tip.add(Component.literal("空手潜行右键切模式 · 扳手右键切频道"));
         }
     }

@@ -388,11 +388,12 @@ public final class StarshipClient {
                     float gg = polar ? Mth.lerp(0.45f, cg, 0.96f) : (band ? bg : cg);
                     float bb2 = polar ? Mth.lerp(0.45f, cb, 1.00f) : (band ? bb : cb);
 
+                    // Outward counter-clockwise winding (p00 -> p01 -> p11 -> p10) so front faces are never culled
                     quad(out, pose,
                         cx + x00 * radius, cy + y0 * radius, cz + z00 * radius,
-                        cx + x10 * radius, cy + y0 * radius, cz + z10 * radius,
-                        cx + x11 * radius, cy + y1 * radius, cz + z11 * radius,
                         cx + x01 * radius, cy + y1 * radius, cz + z01 * radius,
+                        cx + x11 * radius, cy + y1 * radius, cz + z11 * radius,
+                        cx + x10 * radius, cy + y0 * radius, cz + z10 * radius,
                         rr * shade, gg * shade, bb2 * shade, 1.0f);
                 }
             }
@@ -416,9 +417,9 @@ public final class StarshipClient {
                     float x01 = (float) Math.cos(lon0) * r1, z01 = (float) Math.sin(lon0) * r1;
                     quad(out, pose,
                         cx + x00 * radius, cy + y0 * radius, cz + z00 * radius,
-                        cx + x10 * radius, cy + y0 * radius, cz + z10 * radius,
-                        cx + x11 * radius, cy + y1 * radius, cz + z11 * radius,
                         cx + x01 * radius, cy + y1 * radius, cz + z01 * radius,
+                        cx + x11 * radius, cy + y1 * radius, cz + z11 * radius,
+                        cx + x10 * radius, cy + y0 * radius, cz + z10 * radius,
                         r, g, b, alpha);
                 }
             }
@@ -469,12 +470,21 @@ public final class StarshipClient {
         public static void onRenderHud(RenderGuiEvent.Post event) {
             var mc = Minecraft.getInstance();
             if (mc.player == null || mc.level == null || mc.options.hideGui) return;
-            if (!(mc.player.getVehicle() instanceof StarshipEntity ship)) return;
-
             GuiGraphics gg = event.getGuiGraphics();
             Font font = mc.font;
             int w = gg.guiWidth();
             int h = gg.guiHeight();
+            if (!(mc.player.getVehicle() instanceof StarshipEntity ship)) {
+                if (mc.level.dimension().equals(StarshipEntity.STAR_SPACE_KEY)) {
+                    String eva = "【微重力太空行走 EVA】 按 Space 微推上升 · 靠近星舰右键返舱";
+                    int ew = font.width(eva) + 16;
+                    int ex = (w - ew) / 2;
+                    gg.fill(ex, 8, ex + ew, 24, 0x990A1624);
+                    gg.fill(ex, 23, ex + ew, 24, 0xCC7FFFD4);
+                    gg.drawString(font, eva, ex + 8, 12, 0xFFE6FAFF, false);
+                }
+                return;
+            }
             boolean inSpace = ship.isInStarSpace();
 
             // 1. Atmospheric plasma or Pulse Drive screen-edge glow

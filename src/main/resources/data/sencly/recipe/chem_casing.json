@@ -1,6 +1,6 @@
 {
   "type": "sencly:research_shaped",
-  "research": "chemistry",
+  "requires": "chemistry",
   "category": "building",
   "pattern": [
     "CIC",

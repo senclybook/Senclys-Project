@@ -1,6 +1,6 @@
 {
   "type": "sencly:research_shaped",
-  "research": "structure",
+  "requires": "structure",
   "category": "redstone",
   "pattern": [
     "WIW",

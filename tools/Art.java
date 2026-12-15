@@ -8,6 +8,8 @@ public class Art {
     static final int[] RGB = {0, 0x091326, 0x122342, 0x204469, 0x6394a5, 0x08a8b2,
             0x1de4d5, 0x98fff2, 0xfffbe0, 0x975238, 0xff9847, 0xffda79};
     static void write(String path, int scale, String... rows) throws Exception {
+        // The build copies authored item sprites first. Only generate missing item art.
+        if (path.contains("/assets/sencly/textures/item/") && new File(path).isFile()) return;
         int size = rows.length * scale;
         var image = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
         for (int y=0; y<size; y++) {

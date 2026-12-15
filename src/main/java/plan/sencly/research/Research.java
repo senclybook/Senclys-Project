@@ -1,0 +1,246 @@
+package plan.sencly.research;
+
+import com.mojang.brigadier.Command;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import java.nio.file.Files;
+import java.util.*;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.*;
+import net.minecraft.nbt.*;
+import net.minecraft.network.chat.*;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.*;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeSerializer;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.storage.LevelResource;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import static plan.sencly.research.ResearchTree.*;
+
+public final class Research extends SavedData {
+    private static final String KEY = "sencly_research";
+    private static final List<ResourceLocation> MATRICES = List.of(ResourceLocation.parse("sencly:matrix_blue"),
+        ResourceLocation.parse("sencly:matrix_red"), ResourceLocation.parse("sencly:matrix_yellow"));
+    private final Set<String> known = new TreeSet<>();
+    private boolean valid = true;
+    private Research() {}
+
+    public static void initialize(IEventBus bus) {
+        DeferredRegister<RecipeSerializer<?>> types = DeferredRegister.create(Registries.RECIPE_SERIALIZER, "sencly");
+        types.register("research_shaped", () -> ResearchShaped.SERIALIZER);
+        types.register(bus);
+        NeoForge.EVENT_BUS.addListener(Research::commands);
+        TeamScope.init();
+    }
+
+    private static void commands(RegisterCommandsEvent e) {
+        Command<CommandSourceStack> list = ctx ->
+            show(ctx.getSource().getPlayerOrException());
+        e.getDispatcher().register(Commands.literal("sencly").then(Commands.literal("research")
+            .executes(list).then(Commands.literal("list").executes(list)).then(Commands.literal("status").executes(list))
+            .then(Commands.literal("import_legacy").requires(src -> src.hasPermission(2))
+                .executes(ctx -> adopt(ctx.getSource().getPlayerOrException())))
+            .then(Commands.literal("unlock").then(Commands.argument("id", StringArgumentType.word())
+                .suggests((ctx,builder) -> net.minecraft.commands.SharedSuggestionProvider.suggest(NODES.keySet(), builder))
+                .executes(ctx -> research(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx,"id")) ? 1 : 0)))));
+    }
+
+    @Override public CompoundTag save(CompoundTag tag, HolderLookup.Provider lookup) {
+        if (!valid) throw new IllegalStateException("Invalid research file");
+        var ids = new ListTag();
+        for (var id : known) ids.add(StringTag.valueOf(id));
+        tag.putInt("Version", 1);
+        tag.put("Known", ids);
+        return tag;
+    }
+    private static Research read(CompoundTag tag, HolderLookup.Provider lookup) {
+        var data = new Research();
+        data.valid = tag.getInt("Version") == 1 && tag.get("Known") instanceof ListTag;
+        if (data.valid) for (var id : (ListTag)tag.get("Known")) {
+            if (!(id instanceof StringTag)) { data.valid = false; break; }
+            data.known.add(id.getAsString());
+        }
+        for (var node : NODES.values())
+            if (data.known.contains(node.id()) && !data.known.containsAll(node.parents())) data.valid = false;
+        return data;
+    }
+    private static Research data(MinecraftServer server) {
+        if (!server.isSameThread()) return null;
+        var storage = server.overworld().getDataStorage();
+        var data = storage.get(new Factory<>(Research::new, Research::read), KEY);
+        if (data == null) {
+            var file = server.getWorldPath(LevelResource.ROOT).resolve("data").resolve(KEY + ".dat");
+            if (!Files.notExists(file, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return null;
+            data = new Research();
+            storage.set(KEY, data);
+        }
+        return data.valid ? data : null;
+    }
+    private static TeamProgress ledger(ServerPlayer p) {
+        var server = p.serverLevel().getServer();
+        if (!server.isSameThread()) return null;
+        String key = "sencly_team_tech";
+        var storage = server.overworld().getDataStorage();
+        var data = storage.get(new Factory<>(TeamProgress::new, TeamProgress::read), key);
+        if (data == null) {
+            var file = server.getWorldPath(LevelResource.ROOT).resolve("data").resolve(key + ".dat");
+            if (!Files.notExists(file, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return null;
+            data = new TeamProgress();
+            storage.set(key, data);
+        }
+        return data.valid ? data : null;
+    }
+
+    private static int adopt(ServerPlayer p) {
+        UUID key = teamId(p);
+        var state = ledger(p);
+        var old = data(p.serverLevel().getServer());
+        if (key == null || state == null || old == null || !state.adopt(key, old.known)) {
+            tell(p, "没有可导入的旧科研，或已由其他队伍导入。");
+            return 0;
+        }
+        tell(p, "旧版全服科研已归入队伍：" + teamName(p));
+        return 1;
+    }
+
+    public static UUID teamId(ServerPlayer p) {
+        var scope = TeamScope.resolve(p);
+        return scope == null ? null : scope.id();
+    }
+
+    public static String teamName(ServerPlayer p) {
+        var scope = TeamScope.resolve(p);
+        return scope == null ? "等待队伍同步" : scope.name();
+    }
+
+    public static CompoundTag personal(ServerPlayer p) {
+        UUID key = teamId(p);
+        var state = ledger(p);
+        return key == null || state == null || !state.migrate(p.getUUID(), key, p.getPersistentData())
+                ? null : state.entry(key).personal;
+    }
+
+    public static void personalChanged(ServerPlayer p) { ledger(p).setDirty(); }
+    public static boolean isUnlocked(ServerPlayer p, String id) {
+        UUID key = teamId(p);
+        var state = ledger(p);
+        return key != null && state != null && NODES.containsKey(id) && state.entry(key).known.contains(id);
+    }
+
+    // 1.21.1 CraftingContainer.asCraftInput crops empty borders but retains the actual
+    // ItemStack objects. Never infer an owner from equal stacks or nearby players.
+    static boolean matchesOwner(Level level, CraftingInput input, String id) {
+        if (!(level instanceof ServerLevel world) || !world.getServer().isSameThread()) return false;
+        for (ServerPlayer player : world.players()) {
+            var menu = player.containerMenu;
+            if (!(menu instanceof net.minecraft.world.inventory.CraftingMenu) && menu != player.inventoryMenu) continue;
+            if (!(menu.getSlot(1).container instanceof net.minecraft.world.inventory.CraftingContainer grid)) continue;
+            CraftingInput actual = grid.asCraftInput();
+            if (actual.width() != input.width() || actual.height() != input.height() || actual.isEmpty()) continue;
+            boolean match = true;
+            for (int i=0; i<input.size(); i++)
+                if (actual.getItem(i) != input.getItem(i)) { match = false; break; }
+            if (match) return isUnlocked(player, id);
+        }
+        return false;
+    }
+
+    public static Cost available(ServerPlayer p) { return new Wallet(p).available; }
+
+    public static boolean nearLab(ServerPlayer p) {
+        var world = p.serverLevel();
+        for (var pos : BlockPos.betweenClosed(p.blockPosition().offset(-4,-4,-4),p.blockPosition().offset(4,4,4)))
+            if (pos.closerToCenterThan(p.position(), 4) && world.getChunkSource().hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
+                && plan.sencly.MatrixContent.isResearchMode(world, pos)) return true;
+        return false;
+    }
+
+    private static final class Wallet {
+        final List<List<ItemStack>> stacks = List.of(new ArrayList<>(),new ArrayList<>(),new ArrayList<>());
+        final Cost available;
+        Wallet(ServerPlayer p) {
+            int[] counts = new int[3];
+            var inv = p.getInventory();
+            for (var section : List.of(inv.items, inv.offhand)) for (var stack : section) {
+                if (stack.isEmpty()) continue;
+                int index = MATRICES.indexOf(BuiltInRegistries.ITEM.getKey(stack.getItem()));
+                if (index >= 0) {
+                    stacks.get(index).add(stack);
+                    counts[index] += stack.getCount();
+                }
+            }
+            available = new Cost(counts[0], counts[1], counts[2]);
+        }
+        // No events or async tasks between counting and shrinking these same live slots.
+        void pay(Cost c) {
+            int[] left = { c.blue(), c.red(), c.yellow() };
+            for (int i=0; i<3; i++) for (var stack : stacks.get(i)) {
+                if (left[i] == 0) break;
+                int n = Math.min(stack.getCount(), left[i]);
+                stack.shrink(n);
+                left[i] -= n;
+            }
+        }
+    }
+
+    private static void tell(ServerPlayer p, String text) { p.sendSystemMessage(Component.literal(text)); }
+    public static void interact(ServerPlayer p, ItemStack held) { plan.sencly.TeamTechNet.open(p); }
+    private static int show(ServerPlayer p) {
+        var data = ledger(p);
+        UUID key = teamId(p);
+        if (data == null || key == null) { tell(p, "队伍科研数据不可用，未扣除矩阵。"); return 0; }
+        tell(p, "队伍科技树 | 背包与副手：" + new Wallet(p).available.label());
+        tell(p, "在矩阵研究站 4 格内点击研究，按回车确认扣除。");
+        for (var node : NODES.values()) {
+            boolean done = data.entry(key).known.contains(node.id());
+            boolean ready = !done && data.entry(key).known.containsAll(node.parents());
+            var text = Component.literal((done ? "✓ " : ready ? "[研究] " : "[未开放] ") + node.id() + " · "
+                + node.label() + " | " + node.cost().label()
+                + (node.parents().isEmpty() ? "" : " | 前置 " + String.join("、",node.parents())));
+            if (ready) text.withStyle(s -> s.withColor(net.minecraft.ChatFormatting.AQUA).withClickEvent(
+                new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, "/sencly research unlock " + node.id())));
+            p.sendSystemMessage(text);
+        }
+        return 1;
+    }
+
+    public static boolean research(ServerPlayer p, String id) {
+        var server = p.serverLevel().getServer();
+        if (!server.isSameThread()) return false;
+        var data = ledger(p);
+        UUID key = teamId(p);
+        if (data == null || key == null) { tell(p, "队伍科研数据不可用，未扣除矩阵。"); return false; }
+        if (!p.isAlive() || p.isSpectator() || !nearLab(p)) {
+            tell(p, "请站在科研模式的矩阵研究站 4 格内，以非旁观模式提交。");
+            return false;
+        }
+        var wallet = new Wallet(p);
+        var node = NODES.get(id);
+        switch (unlock(data.entry(key).known, id, wallet.available, wallet::pay)) {
+            case UNKNOWN -> tell(p, "没有此科技。输入 /sencly research 查看。");
+            case DONE -> tell(p, "已研究，未重复扣费。");
+            case LOCKED -> tell(p, "需要先研究：" + String.join("、", node.parents()));
+            case SHORT -> tell(p, "需要 " + node.cost().label() + "，当前 " + wallet.available.label());
+            case PAID -> {
+                data.setDirty();
+                p.getInventory().setChanged();
+                p.containerMenu.broadcastChanges();
+                for (var other : server.getPlayerList().getPlayers())
+                    if (key.equals(teamId(other)) && other.containerMenu instanceof net.minecraft.world.inventory.CraftingMenu menu)
+                        menu.slotsChanged(menu.getSlot(1).container);
+                tell(p, "队伍解锁：" + node.label() + "，扣除 " + node.cost().label());
+                return true;
+            }
+        }
+        return false;
+    }
+}

@@ -91,7 +91,7 @@ def install_pack_files(folder, options):
     shutil.copytree(PACK/"config",folder/"config",dirs_exist_ok=True)
     shutil.copytree(PACK/"kubejs",folder/"kubejs",dirs_exist_ok=True)
     keys = (PACK/"keybindings.txt").read_text(encoding="utf8").strip()
-    (folder/"options.txt").write_text(options.rstrip()+"\n"+keys+"\n",encoding="utf8")
+    (folder/"options.txt").write_text(options.rstrip()+"\ntutorialStep:none"+"\n"+keys+"\n",encoding="utf8")
 
 def selected_modules():
     if os.getenv("SENCLY_CORE_ONLY") == "1" or not (ROOT/"stellaris").exists():
@@ -145,10 +145,10 @@ def compile_mod(p, dest, test=False):
     if stellar:
         classpath.append(dest.parent/MOD)
     sources = list((root/"src/main/java").rglob("*.java"))
-    classpath.append(dest.parent/LOCK["jade"]["file"])
+    classpath += [dest.parent/LOCK[k]["file"] for k in ("jade","ftbteams","ftblibrary","architectury","jei")]
     if test:
         sources += list((ROOT/"src/test/java").rglob("*.java"))
-        classpath += [dest.parent/LOCK[k]["file"] for k in ("ftbquests","ftblibrary","ftbteams","architectury","jei")]
+        classpath += [dest.parent/LOCK[k]["file"] for k in ("ftbquests",)]
     with tempfile.TemporaryDirectory(dir=CACHE, ignore_cleanup_errors=True) as tmp:
         output = Path(tmp)
         shutil.copytree(root/"src/main/resources",output,dirs_exist_ok=True)

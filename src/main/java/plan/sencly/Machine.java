@@ -4,7 +4,6 @@ import java.util.ArrayDeque;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -113,8 +112,7 @@ class Machine extends BlockEntity {
         if(!cell.take(rules,time)) return false;
         if(rules.fuel()) charge--;
         if(cargo.isEmpty()) cargo=new ItemStack(material); else cargo.grow(1);
-        if((time&1)==0) ((ServerLevel)level).sendParticles(ParticleTypes.SMOKE,worldPosition.getX()+0.5,
-            worldPosition.getY()+1.05,worldPosition.getZ()+0.5,1,0.1,0.02,0.1,0.015);
+        MachineFx.DRILL.pulse(level,worldPosition,direction(),true);
         return true;
     }
 
@@ -181,8 +179,10 @@ class Machine extends BlockEntity {
         if(!level.hasChunkAt(from) || !((ServerLevel)level).shouldTickBlocksAt(ChunkPos.asLong(from))) return;
         var be=level.getBlockEntity(from);
         boolean furnace=be instanceof AbstractFurnaceBlockEntity;
-        if(!furnace && !(be instanceof net.minecraft.world.level.block.entity.ChestBlockEntity)
-            && !(be instanceof net.minecraft.world.level.block.entity.BarrelBlockEntity)) return;
+        if(!furnace && !(be instanceof MatrixManufacturer)
+            && !(be instanceof net.minecraft.world.level.block.entity.ChestBlockEntity)
+            && !(be instanceof net.minecraft.world.level.block.entity.BarrelBlockEntity)
+            && !(be != null && level.getBlockState(from).is(Warehouse.BLOCK.get()))) return;
         var source=level.getCapability(Capabilities.ItemHandler.BLOCK,from,furnace?Direction.DOWN:direction());
         if(source==null) return;
         for(int i=0;i<source.getSlots();i++) {

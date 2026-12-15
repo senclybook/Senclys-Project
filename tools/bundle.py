@@ -30,12 +30,18 @@ def bundle():
 
     files = [ROOT / n for n in ("README.md", "mods.lock.json", ".gitignore",
                                   "tools/QuestAudit.java", "tools/build.py", "tools/Art.java", "tools/models.py", "tools/smoke.py", "tools/bundle.py", "tools/test_bundle.py", "tools/fetch_locked_addons.py",
+                                  "tools/dsp/DspProbe.java", "tools/dsp/verify.py",
+                                  "tools/reward_overlay.py", "tools/test_reward_overlay.py",
+                                  "tools/onboarding/GuideProbe.java", "tools/onboarding/QuestUpgradeProbe.java", "tools/onboarding/verify_quests.py", "tools/onboarding/guide-check.md",
+                                  "tools/onboarding/EarlyLineProbe.java", "tools/onboarding/verify_opening.py",
+                                  "tools/onboarding/preflight.py", "tools/onboarding/test_preflight.py",
+                                  "docs/onboarding-rework.md", "docs/quest-rewards.csv",
                                   "docs/scan.png", "docs/dock.png", "docs/technology.png", "docs/factory.png", "docs/arrival-a.png", "docs/arrival-b.png",
                                   "docs/freighter.png", "docs/wreck.png", "docs/belt.png", "docs/line.png", "docs/foundry.png",
-                                  "docs/quests.png", "docs/settings.png", "docs/oritech-electric-handoff.md", "docs/sencly-modules.md", "stellaris/README.md", f"docs/{RELEASE}-test.txt")]
+                                  "docs/quests.png", "docs/settings.png", "docs/oritech-electric-handoff.md", "docs/dsp-stage-checklist.md", "docs/sencly-modules.md", "stellaris/README.md", f"docs/{RELEASE}-test.txt")]
     for folder in (ROOT / "src", ROOT / "stellaris/src", PACK):
         for path in sorted(folder.rglob("*")):
-            if path.is_file() and path.suffix in {".java", ".mcmeta", ".toml", ".json", ".snbt", ".txt", ".js"}:
+            if path.is_file() and path.suffix in {".java", ".mcmeta", ".toml", ".json", ".snbt", ".txt", ".js", ".png"}:
                 files.append(path)
     archive("source", [(path, path.relative_to(ROOT).as_posix()) for path in files])
 

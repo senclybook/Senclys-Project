@@ -1,0 +1,116 @@
+package plan.sencly;
+
+import java.util.function.Supplier;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.NonNullList;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.Containers;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour.Properties;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.PushReaction;
+import net.minecraft.world.phys.BlockHitResult;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.items.wrapper.InvWrapper;
+import net.neoforged.neoforge.registries.DeferredBlock;
+import net.neoforged.neoforge.registries.DeferredItem;
+
+/** One physical inventory shared by the player menu, hoppers and industrial logistics. */
+final class Warehouse {
+    private static final String ID = "warehouse";
+    private static final int SIZE = 6 * 9;
+    static final DeferredBlock<WarehouseBlock> BLOCK = Industry.BLOCKS.registerBlock(ID,
+        WarehouseBlock::new, Properties.of().strength(2.5F, 6).sound(SoundType.METAL).pushReaction(PushReaction.BLOCK));
+    static final DeferredItem<BlockItem> ITEM = Sencly.ITEMS.registerItem(ID, p -> ItemHints.block(BLOCK.get(), p, ID));
+    static final Supplier<BlockEntityType<Stock>> TYPE = Industry.TYPES.register(ID,
+        () -> BlockEntityType.Builder.of(Stock::new, BLOCK.get()).build(null));
+
+    static void register(IEventBus bus) {
+        bus.addListener(Warehouse::capabilities);
+        bus.addListener(Warehouse::tab);
+    }
+
+    private static void capabilities(RegisterCapabilitiesEvent event) {
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, TYPE.get(), (stock, side) -> stock.handler);
+    }
+
+    private static void tab(BuildCreativeModeTabContentsEvent event) {
+        if (event.getTabKey().location().toString().equals("minecraft:redstone_blocks")) event.accept(ITEM.get());
+    }
+
+    static final class WarehouseBlock extends Block implements EntityBlock {
+        WarehouseBlock(Properties properties) { super(properties); }
+
+        @Override public Stock newBlockEntity(BlockPos pos, BlockState state) {
+            return new Stock(pos, state);
+        }
+
+        @Override protected MenuProvider getMenuProvider(BlockState state, Level level, BlockPos pos) {
+            return level.getBlockEntity(pos) instanceof Stock stock ? stock : null;
+        }
+
+        @Override protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
+                                                           Player player, BlockHitResult hit) {
+            if (!level.isClientSide && level.getBlockEntity(pos) instanceof Stock stock) player.openMenu(stock);
+            return InteractionResult.sidedSuccess(level.isClientSide);
+        }
+
+        @Override protected boolean hasAnalogOutputSignal(BlockState state) { return true; }
+
+        @Override protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+            return AbstractContainerMenu.getRedstoneSignalFromBlockEntity(level.getBlockEntity(pos));
+        }
+
+        @Override protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState next, boolean moving) {
+            // Vanilla ignores same-block state updates and notifies nearby comparators on replacement.
+            if (!level.isClientSide) Containers.dropContentsOnDestroy(state, next, level, pos);
+            super.onRemove(state, level, pos, next, moving);
+        }
+    }
+
+    static final class Stock extends BaseContainerBlockEntity {
+        private NonNullList<ItemStack> items = NonNullList.withSize(SIZE, ItemStack.EMPTY);
+        private final InvWrapper handler = new InvWrapper(this);
+
+        Stock(BlockPos pos, BlockState state) { super(TYPE.get(), pos, state); }
+
+        @Override public int getContainerSize() { return SIZE; }
+        @Override protected NonNullList<ItemStack> getItems() { return items; }
+        @Override protected void setItems(NonNullList<ItemStack> items) { this.items = items; }
+        @Override protected Component getDefaultName() { return Component.translatable("container.sencly.warehouse"); }
+
+        @Override protected AbstractContainerMenu createMenu(int id, Inventory inventory) {
+            return ChestMenu.sixRows(id, inventory, this);
+        }
+
+        @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+            super.loadAdditional(tag, registries);
+            items = NonNullList.withSize(SIZE, ItemStack.EMPTY);
+            ContainerHelper.loadAllItems(tag, items, registries);
+        }
+
+        @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+            super.saveAdditional(tag, registries);
+            ContainerHelper.saveAllItems(tag, items, registries);
+        }
+    }
+}

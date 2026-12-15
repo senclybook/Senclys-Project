@@ -44,6 +44,12 @@ class ReleaseTests(unittest.TestCase):
 
             with patch.object(bundle, "build", side_effect=lambda: write_jar("fresh")):
                 bundle.bundle()
+            textures = sorted((bundle.ROOT / "src/main/resources/assets/sencly/textures").rglob("*.png"))
+            with ZipFile(next(bundle.DIST.glob("*-source.zip"))) as source:
+                for texture in textures:
+                    self.assertEqual(source.read(texture.relative_to(bundle.ROOT).as_posix()),
+                                     texture.read_bytes())
+                self.assertIn("docs/dsp-stage-checklist.md", source.namelist())
             with ZipFile(next(bundle.DIST.glob("*-update-*.zip"))) as update:
                 self.assertEqual([n for n in update.namelist() if n.endswith(".jar")],
                                  ["mods/" + bundle.MOD])

@@ -4,7 +4,6 @@ import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -27,7 +26,6 @@ import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.registries.DeferredItem;
-import org.joml.Vector3f;
 
 final class FieldKit {
     static final DeferredItem<Cell> CELL=Sencly.ITEMS.registerItem("power_cell",Cell::new);
@@ -52,7 +50,6 @@ final class FieldKit {
         Sencly.give(p,new ItemStack(WRENCH.get()));
         Sencly.give(p,new ItemStack(LASER.get()));
         Sencly.give(p,new ItemStack(Items.REDSTONE,2));
-        Sencly.tell(p,"外勤装备已签收。戴上目镜长按 F 勘探，手持开采器按住右键采矿。潜行右键用红石充电。");
     }
     static final class Wrench extends Item {
         Wrench(Properties p) { super(p.stacksTo(1)); }
@@ -75,7 +72,7 @@ final class FieldKit {
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
         @Override public void appendHoverText(ItemStack s,TooltipContext ctx,List<Component> out,TooltipFlag f) {
-            out.add(Component.literal("右键机器或带子转动出口 · 潜行时反向旋转").withStyle(ChatFormatting.AQUA));
+            ItemHints.append(out, "wrench");
         }
     }
     static final class Visor extends Item implements Equipable {
@@ -86,8 +83,7 @@ final class FieldKit {
             return swapWithEquipmentSlot(this,l,p,hand);
         }
         @Override public void appendHoverText(ItemStack s,TooltipContext ctx,List<Component> out,TooltipFlag f) {
-            out.add(Component.literal("右键佩戴 · 长按交换副手键（默认 F）扫描 "+radius+" 格").withStyle(ChatFormatting.AQUA));
-            out.add(Component.literal(radius>64?"增强定位 · 显示矿点余量与坐标":"优先标记红石和铁矿 · 轻点仍可交换副手"));
+            ItemHints.append(out, radius > 64 ? "visor_mk2" : "visor", radius);
         }
     }
 
@@ -99,14 +95,13 @@ final class FieldKit {
         @Override public int getBarColor(ItemStack s) { return 0x24f6dd; }
         @Override public void appendHoverText(ItemStack s,TooltipContext ctx,List<Component> out,TooltipFlag f) {
             out.add(Component.literal(new Battery(s).getEnergyStored()+" / "+CAPACITY+" FE").withStyle(ChatFormatting.AQUA));
-            out.add(Component.literal("放入充电台补电 · 可重复充放"));
-            out.add(Component.literal("副手持电池，主手持开采器潜行右键转移电量"));
+            ItemHints.append(out, "power_cell");
         }
     }
 
     // The same stack data drives the FE capability, hotbar and extraction checks.
     record Battery(ItemStack stack) implements IEnergyStorage {
-        @Override public int getMaxEnergyStored() { return stack.getItem() instanceof Extractor tool?tool.capacity:Cell.CAPACITY; }
+        @Override public int getMaxEnergyStored() { return stack.getItem() instanceof Extractor tool ? tool.capacity : stack.getItem() instanceof Jetpack ? Jetpack.CAPACITY : Cell.CAPACITY; }
         @Override public int getEnergyStored() {
             var data=stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY);
             if(stack.getItem() instanceof Cell) return Math.clamp(data.copyTag().getInt("stored"),0,Cell.CAPACITY);
@@ -144,20 +139,16 @@ final class FieldKit {
     }
     static final class Extractor extends Item {
         final int range,period,capacity,cost;
-        final DustParticleOptions beam;
         Extractor(Properties props,int range,int period,int capacity,int cost) {
             super(props.stacksTo(1));
             this.range=range; this.period=period; this.capacity=capacity; this.cost=cost;
-            beam=new DustParticleOptions(range>16?new Vector3f(1,.52f,.11f):new Vector3f(.08f,1,.96f),.28f);
         }
         @Override public boolean isBarVisible(ItemStack s) { return true; }
         @Override public int getBarWidth(ItemStack s) { return Math.round(13f*new Battery(s).getEnergyStored()/capacity); }
         @Override public int getBarColor(ItemStack s) { return new Battery(s).getEnergyStored()<cost?0xff6834:0x20e2db; }
         @Override public void appendHoverText(ItemStack s,TooltipContext ctx,List<Component> out,TooltipFlag f) {
             out.add(Component.literal(new Battery(s).getEnergyStored()+" / "+capacity+" FE · 每次 "+cost+" FE").withStyle(ChatFormatting.AQUA));
-            out.add(Component.literal("按住右键开采 · "+range+" 格 · 每秒 "+20/period+" 次"));
-            out.add(Component.literal("潜行右键优先用副手电池 · 无电池时 1 红石补 2,000 FE"));
-            out.add(Component.literal("露天矿直接入包 · 普通矿石原地掉落"));
+            ItemHints.append(out, range > 16 ? "extractor_mk2" : "extractor", range, 20 / period);
         }
         @Override public int getUseDuration(ItemStack stack,LivingEntity user) { return 72000; }
         @Override public InteractionResult useOn(UseOnContext c) {
@@ -207,30 +198,18 @@ final class FieldKit {
                 !state.is(range>16?BlockTags.INCORRECT_FOR_DIAMOND_TOOL:BlockTags.INCORRECT_FOR_IRON_TOOL);
         }
         @Override public void onUseTick(Level level,LivingEntity user,ItemStack stack,int left) {
-            if(!(user instanceof Player p) || !p.mayBuild() || p.isSpectator() || p.getMainHandItem()!=stack) return;
+            if(level.isClientSide || !(user instanceof Player p) || !p.mayBuild() || p.isSpectator() || p.getMainHandItem()!=stack) return;
             int elapsed=getUseDuration(stack,p)-left;
             var hit=p.pick(range,0,false);
             if(!(hit instanceof BlockHitResult block) || hit.getType()!=HitResult.Type.BLOCK) {
-                if(!level.isClientSide && elapsed%20==0) note(p,"将准星对准 "+range+" 格内的矿点");
+                if(elapsed%20==0) note(p,"将准星对准 "+range+" 格内的矿点");
                 return;
             }
             BlockPos at=block.getBlockPos();
             if(!level.hasChunkAt(at)) return;
             var state=level.getBlockState(at);
             if(!(state.getBlock() instanceof Industry.Deposit) && !isCorrectToolForDrops(stack,state)) {
-                if(!level.isClientSide && elapsed%20==0) note(p,"视线受阻 · 只能开采矿物");
-                return;
-            }
-            if(level.isClientSide) {
-                var lateral=p.getLookAngle().cross(new Vec3(0,1,0)).normalize()
-                    .scale(p.getMainArm()==net.minecraft.world.entity.HumanoidArm.RIGHT?.23:-.23);
-                var start=p.getEyePosition().add(p.getLookAngle().scale(.65)).add(lateral).add(0,-.19,0);
-                var delta=hit.getLocation().subtract(start);
-                int steps=(int)(delta.length()*3)+1;
-                for(int i=0;i<=steps;i++) {
-                    var point=start.add(delta.scale((i+level.random.nextDouble())/(steps+1)));
-                    level.addParticle(beam,point.x,point.y,point.z,0,0,0);
-                }
+                if(elapsed%20==0) note(p,"视线受阻 · 只能开采矿物");
                 return;
             }
             if(elapsed%period!=0 || !(p instanceof ServerPlayer server)) return;
@@ -248,6 +227,14 @@ final class FieldKit {
                 p.stopUsingItem(); return;
             }
             battery.spend(cost);
+            // Single ore blocks may be gone by the time the client renders the first tick.
+            // Keep the confirmed hit on the original face, not the next block behind it.
+            if (!(state.getBlock() instanceof Industry.Deposit) && !block.isInside()) {
+                var face=block.getLocation().relative(block.getDirection(),.045);
+                server.serverLevel().sendParticles(server,
+                    new net.minecraft.core.particles.BlockParticleOption(net.minecraft.core.particles.ParticleTypes.BLOCK,state),
+                    false,face.x,face.y,face.z,5,.018,.018,.018,.065);
+            }
             level.playSound(null,at,SoundEvents.AMETHYST_BLOCK_HIT,SoundSource.BLOCKS,.5f,1.55f);
             note(p,"采集完成 · "+battery.getEnergyStored()+" / "+capacity+" FE");
             if(battery.getEnergyStored()<cost) p.stopUsingItem();

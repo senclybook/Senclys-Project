@@ -1,0 +1,27 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "structure",
+  "category": "redstone",
+  "pattern": [
+    "GMG",
+    "WRW"
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:glass"
+    },
+    "M": {
+      "item": "sencly:micro_crystal"
+    },
+    "W": {
+      "item": "sencly:copper_wire"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    }
+  },
+  "result": {
+    "id": "sencly:crystal_lattice",
+    "count": 2
+  }
+}

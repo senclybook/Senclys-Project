@@ -1,9 +1,7 @@
 package plan.sencly;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -83,8 +81,7 @@ final class Smelter extends Machine {
                     else head.grow(yield);
                     if(!hadOutput && push(head,time)) head.shrink(1);
                     changed=true;
-                    ((ServerLevel)level).sendParticles(crusher?ParticleTypes.CRIT:ParticleTypes.FLAME,worldPosition.getX()+0.5,
-                        worldPosition.getY()+1.03,worldPosition.getZ()+0.5,2,0.11,0.04,0.11,0.01);
+                    (crusher?MachineFx.CRUSH:MachineFx.SMELT).pulse(level,worldPosition,direction(),true);
                 }
             }
         }

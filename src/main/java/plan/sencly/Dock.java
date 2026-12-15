@@ -13,7 +13,7 @@ final class Dock extends Machine implements IEnergyStorage {
     Dock(BlockPos pos,BlockState state) { super(pos,state); }
 
     static boolean supports(ItemStack s) {
-        return s.getItem() instanceof FieldKit.Extractor || s.is(FieldKit.CELL.get());
+        return s.getItem() instanceof FieldKit.Extractor || s.getItem() instanceof Jetpack || s.is(FieldKit.CELL.get());
     }
     @Override boolean accept(ItemStack stack) {
         if(isFuel(stack)) {
@@ -37,7 +37,10 @@ final class Dock extends Machine implements IEnergyStorage {
                 if(!takeFuel()) return;
                 charge=FUEL;
             }
-            charge-=item.receiveEnergy(Math.min(charge,RATE),false);
+            int received=item.receiveEnergy(Math.min(charge,RATE),false);
+            charge-=received;
+            if(received>0) MachineFx.CHARGE.pulse(level,worldPosition,direction(),
+                item.getEnergyStored()==item.getMaxEnergyStored());
             changed=true;
         }
         if(item.getEnergyStored()==item.getMaxEnergyStored() && push(cargo,time)) {

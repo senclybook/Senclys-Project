@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "sencly:block/fluid_motor",
+    "north": "sencly:block/fluid_out",
+    "south": "sencly:block/fluid_in",
+    "up": "sencly:block/fluid_arrow",
+    "down": "sencly:block/fluid_motor",
+    "west": "sencly:block/fluid_motor",
+    "east": "sencly:block/fluid_motor"
+  }
+}

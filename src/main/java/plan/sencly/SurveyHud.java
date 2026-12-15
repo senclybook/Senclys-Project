@@ -3,6 +3,8 @@ package plan.sencly;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
@@ -13,131 +15,222 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
-import org.joml.Vector3f;
+import org.joml.Matrix4f;
+import org.joml.Vector4f;
 
 @EventBusSubscriber(modid="sencly",value=Dist.CLIENT)
 public final class SurveyHud {
     record Contact(BlockPos pos,String name,int color,String reserve) {}
-    static final int HOLD=7;
+    static final int HOLD=7, WAVE=32, LIFE=240;
     static Contact pinned;
-    private static net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension;
-    private static boolean same(Contact a, Contact b) {
-        return a!=null && b!=null && a.pos.equals(b.pos) && a.color==b.color;
-    }
     static int held,radius;
-    static final List<Contact> contacts=new ArrayList<>();
+    static final List<Contact> contacts=new ArrayList<>(4);
+    private static final List<Contact> waiting=new ArrayList<>(4);
+    private static final Matrix4f projection=new Matrix4f();
+    private static net.minecraft.client.multiplayer.ClientLevel world;
+    private static BlockPos origin;
+    private static int sequence,age,delay;
+    private static boolean replied,fired,pinged;
 
-    private static void clear() { held=radius=0; contacts.clear(); }
-    @SubscribeEvent public static void exit(ClientPlayerNetworkEvent.LoggingOut event) { clear(); pinned=null; dimension=null; }
+    private static void ping(float volume, float pitch) {
+        var mc=Minecraft.getInstance();
+        var p=mc.player;
+        if(p!=null && mc.screen==null && mc.isWindowActive())
+            world.playLocalSound(p.getX(),p.getY(),p.getZ(),FxSounds.SCAN.get(),
+                    net.minecraft.sounds.SoundSource.PLAYERS,volume,pitch,false);
+    }
+
+    private static void clear() {
+        held=radius=age=delay=0; fired=false;
+        contacts.clear(); waiting.clear();
+        pinned=null; origin=null; VisorScan.latest=null;
+    }
+    @SubscribeEvent public static void exit(ClientPlayerNetworkEvent.LoggingOut event) { clear(); world=null; }
 
     @SubscribeEvent public static void scroll(InputEvent.MouseScrollingEvent e) {
-        if(held<HOLD || Minecraft.getInstance().screen!=null || e.getScrollDeltaY()==0) return;
-        int current=0;
-        for(int i=0;i<contacts.size();i++) if(same(contacts.get(i),pinned)) current=i+1;
+        if(held<HOLD || !fired || contacts.isEmpty() || !visible(Minecraft.getInstance()) || e.getScrollDeltaY()==0) return;
+        int current=contacts.indexOf(pinned)+1;
         int choice=Math.floorMod(current+(e.getScrollDeltaY()<0?1:-1),contacts.size()+1);
         pinned=choice==0?null:contacts.get(choice-1);
         e.setCanceled(true);
     }
 
-    // Consume vanilla swap clicks only with a visor equipped. A tap sends the vanilla
-    // swap action on release. Reading the binding also respects custom controls.
     @SubscribeEvent public static void input(ClientTickEvent.Pre event) {
         var mc=Minecraft.getInstance();
         var p=mc.player;
-        if(mc.level==null || mc.level.dimension()!=dimension) {
-            pinned=null;
-            dimension=mc.level==null?null:mc.level.dimension();
-        }
-        if(p==null || mc.level==null || !p.isAlive() || p.isSpectator() || Opening.elapsed()>=0 || OpeningCue.pending ||
+        if(mc.level!=world) { clear(); world=mc.level; }
+        if(p==null || world==null || !p.isAlive() || p.isSpectator() || Opening.elapsed()>=0 || OpeningCue.pending ||
             !(p.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof FieldKit.Visor visor)) {
-            clear(); pinned=null; return;
+            clear(); return;
         }
-        if(mc.screen!=null) { clear(); return; }
-        if(pinned!=null && (pinned.pos.closerToCenterThan(p.position(),3) ||
-            mc.level.hasChunkAt(pinned.pos) && (!(mc.level.getBlockEntity(pinned.pos) instanceof OreCell cell)
-                || cell.left(Production.client,mc.level.getGameTime())==0))) pinned=null;
+        if(radius!=0 && radius!=visor.radius) clear();
+        if(delay>0) --delay;
+        if(origin!=null) advance();
+        // Losing focus releases the key too. Do not turn that into an offhand swap.
+        if(mc.screen!=null || !mc.isWindowActive()) { held=0; return; }
         var key=mc.options.keySwapOffhand;
         boolean click=key.consumeClick();
+        while(key.consumeClick()) click=true;
         if(held==0 && !click) return;
         if(!key.isDown()) {
             if(held<HOLD) p.connection.send(new ServerboundPlayerActionPacket(
                     ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND,BlockPos.ZERO,Direction.DOWN));
-            clear(); return;
+            held=0; return;
         }
-        if(++held>=HOLD && ((held-HOLD)%15==0 || radius!=visor.radius)) refresh(mc,visor.radius);
+        // One pulse per press. A quick repeat waits out the server cooldown.
+        if(held==0) fired=false;
+        if(held<HOLD) ++held;
+        if(held==HOLD && !fired && delay==0) {
+            fired=true;
+            radius=visor.radius; origin=p.blockPosition(); age=0; delay=22;
+            contacts.clear(); waiting.clear(); pinned=null; replied=false;
+            pinged=false;
+            VisorScan.request(++sequence);
+            ping(.22F,.92F);
+        }
     }
-    static void refresh(Minecraft mc,int distance) {
-        radius=distance;
-        contacts.clear();
-        var found=Industry.scan(mc.level,mc.player.blockPosition(),radius,Production.client);
-        var ores=List.of(Industry.REDSTONE.get(),Industry.IRON.get(),Industry.COPPER.get(),Industry.COAL.get());
-        int[] colors={0xffff7184,0xffffb25b,0xff56f5de,0xffc1d3e9};
-        for(int i=0;i<ores.size();i++) {
-            var ore=ores.get(i);
-            var pos=found.get(ore);
-            if(pos==null) continue;
-            String reserve=mc.level.getBlockEntity(pos) instanceof OreCell cell ?
-                cell.display(Production.client,mc.level.getGameTime()):"";
-            contacts.add(new Contact(pos,ore.getName().getString().replace("露天",""),colors[i],reserve));
+
+    private static double distance(BlockPos pos) {
+        return Math.hypot(pos.getX()-origin.getX(),pos.getZ()-origin.getZ());
+    }
+    private static boolean gone(Contact c) {
+        if(!world.hasChunkAt(c.pos)) return false;
+        // Don't rely on a client block entity for discovery: chunk data may arrive late.
+        var state=world.getBlockState(c.pos);
+        return !(state.getBlock() instanceof Industry.Deposit) ||
+                world.getBlockEntity(c.pos) instanceof OreCell cell && cell.left(Production.client,world.getGameTime())==0;
+    }
+    private static void advance() {
+        ++age;
+        var result=VisorScan.latest;
+        if(!replied && result!=null && result.sequence()==sequence &&
+                result.dimension().equals(world.dimension().location()) && result.radius()==radius) {
+            replied=true; origin=result.origin();
+            for(var hit:result.hits()) {
+                if(waiting.size()>=4) break;
+                if(hit.remaining()<=0 || distance(hit.pos())>radius) continue;
+                String amount=hit.remaining()==Integer.MAX_VALUE?"无限":Production.number(hit.remaining());
+                Contact c=switch(hit.kind()) {
+                    case "iron" -> new Contact(hit.pos(),"铁矿",0xffffb25b,amount);
+                    case "copper" -> new Contact(hit.pos(),"铜矿",0xff56f5de,amount);
+                    case "coal" -> new Contact(hit.pos(),"煤矿",0xffc1d3e9,amount);
+                    case "redstone" -> new Contact(hit.pos(),"红石矿",0xffff7184,amount);
+                    default -> null;
+                };
+                if(c!=null) waiting.add(c);
+            }
         }
+        contacts.removeIf(SurveyHud::gone);
+        if(pinned!=null && (!contacts.contains(pinned) ||
+            pinned.pos.closerToCenterThan(Minecraft.getInstance().player.position(),3))) pinned=null;
+        for(var iter=waiting.iterator();iter.hasNext();) {
+            var c=iter.next();
+            if(distance(c.pos)<=radius*Math.min(age,WAVE)/(double)WAVE) {
+                contacts.add(c); iter.remove();
+                if(!pinged) {
+                    pinged=true;
+                    ping(.16F,1.32F);
+                }
+            }
+        }
+        if(age>=LIFE+WAVE) {
+            contacts.removeIf(c->c!=pinned);
+            if(pinned==null) origin=null;
+        }
+    }
+    private static boolean visible(Minecraft mc) {
+        return origin!=null && world==mc.level && !mc.options.hideGui && mc.screen==null &&
+                mc.player!=null && mc.player.isAlive() && !mc.player.isSpectator() &&
+                mc.player.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof FieldKit.Visor &&
+                Opening.elapsed()<0 && !OpeningCue.pending;
+    }
+
+    // Use the actual world projection (dynamic FOV, view bob and third person included).
+    @SubscribeEvent public static void wave(RenderLevelStageEvent event) {
+        if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
+        var mc=Minecraft.getInstance();
+        if(!visible(mc)) return;
+        projection.set(event.getProjectionMatrix()).mul(event.getModelViewMatrix());
+        if(age>=WAVE) return;
+        var offset=origin.getCenter().subtract(event.getCamera().getPosition());
+        float t=(age+event.getPartialTick().getGameTimeDeltaPartialTick(false))/WAVE;
+        var source=mc.renderBuffers().bufferSource();
+        var lines=RenderType.lines();
+        var buffer=source.getBuffer(lines);
+        var pose=event.getPoseStack().last();
+        for(int band=0;band<2;band++) {
+            float r=radius*t-band*1.35f;
+            if(r<.1f) continue;
+            int alpha=(int)((band==0?230:110)*Math.min(1,(1-t)*7));
+            float y=(float)offset.y+band*.25f;
+            float x=(float)offset.x+r,z=(float)offset.z;
+            for(int i=1;i<=128;i++) {
+                double a=i*Math.PI/64;
+                float nx=(float)(offset.x+r*Math.cos(a)),nz=(float)(offset.z+r*Math.sin(a));
+                float len=(float)Math.hypot(nx-x,nz-z);
+                float dx=(nx-x)/len,dz=(nz-z)/len;
+                buffer.addVertex(pose,x,y,z).setColor(62,244,228,alpha).setNormal(pose,dx,0,dz);
+                buffer.addVertex(pose,nx,y,nz).setColor(62,244,228,alpha).setNormal(pose,dx,0,dz);
+                x=nx; z=nz;
+            }
+        }
+        source.endBatch(lines);
     }
 
     @SubscribeEvent public static void render(RenderGuiEvent.Post event) {
         var mc=Minecraft.getInstance();
-        if((held<HOLD && pinned==null) || mc.options.hideGui || mc.screen!=null || mc.player==null || mc.level==null ||
-            Opening.elapsed()>=0 || OpeningCue.pending) return;
+        if(!visible(mc)) return;
         var g=event.getGuiGraphics();
-        var camera=mc.gameRenderer.getMainCamera();
-        int w=g.guiWidth(),h=g.guiHeight(), row=radius>64?23:13;
-        if(held<HOLD) {
-            var delta=pinned.pos.getCenter().subtract(camera.getPosition());
-            double target=Math.toDegrees(Math.atan2(-delta.x,delta.z));
-            float turn=net.minecraft.util.Mth.wrapDegrees((float)target-camera.getYRot());
-            String indicator=Math.abs(turn)<8?"↑":Math.abs(turn)>165?"↓":turn>0?"→":"←";
-            String label=indicator+"  "+pinned.name+"   "+Math.round(delta.length())+" m";
-            int half=mc.font.width(label)/2+7;
-            // Keep navigation in the survey column, clear of the vanilla action bar.
-            int right=w-6,top=Math.max(68,h/4);
-            g.fill(right-half*2,top,right,top+15,0xd009192b);
-            g.fill(right-half*2,top,right-half*2+2,top+15,pinned.color);
-            g.drawCenteredString(mc.font,label,right-half,top+3,pinned.color);
-            return;
-        }
-        int x=w-(radius>64?157:124),y=Math.max(28,h/4);
-        int bottom=y+40+Math.max(1,contacts.size())*row;
-        g.fill(x,y,w-6,bottom,0xd009192b);
-        g.fill(x,y,x+2,bottom,0xff42e3d7);
-        g.drawString(mc.font,"矿脉勘测  /  "+radius+" m",x+8,y+6,0xffaafcf4);
-        g.drawString(mc.font,pinned==null?"滚轮选矿 · 松开导航":"滚轮切换 · 空档取消",x+8,bottom-13,0xff95bdce);
-        y+=21;
-        if(contacts.isEmpty()) g.drawString(mc.font,"未发现露天矿",x+8,y,0xffafc4d9);
-        double scale=h*.5/Math.tan(Math.toRadians(mc.options.fov().get()*.5));
-        for(var c:contacts) {
-            var d=c.pos.getCenter().subtract(camera.getPosition());
-            var v=new Vector3f((float)d.x,(float)d.y,(float)d.z);
-            int index=Math.floorMod((int)Math.round(Math.atan2(d.x,-d.z)*4/Math.PI),8);
-            String dir=new String[]{"北","东北","东","东南","南","西南","西","西北"}[index];
-            String label=c.name+"  "+dir+"  "+Math.round(d.length())+" m";
-            if(same(c,pinned)) {
-                g.fill(x+3,y-2,w-7,y+row-2,0xff284961);
-                g.fill(x+2,y-2,x+5,y+row-2,c.color);
+        int w=g.guiWidth(),h=g.guiHeight();
+        if(age<WAVE+54) {
+            String status=age<WAVE?"扫描中  "+(age*radius/WAVE)+" / "+radius+" m":
+                    !replied?(age<65?"等待回波…":"未收到回波，请重试"):
+                    contacts.isEmpty()?"附近已加载区域未发现露天矿":"发现 "+contacts.size()+" 处矿脉";
+            int y=h-64;
+            g.drawCenteredString(mc.font,status,w/2,y,0xffaafcf4);
+            if(age<WAVE) {
+                g.fill(w/2-45,y+11,w/2+45,y+13,0x9909192b);
+                g.fill(w/2-45,y+11,w/2-45+90*age/WAVE,y+13,0xff42e3d7);
             }
-            g.drawString(mc.font,label,x+8,y,c.color);
-            if(radius>64) {
-                String info=c.pos.toShortString()+"  "+c.reserve.split(" / ")[0];
-                g.drawString(mc.font,mc.font.plainSubstrByWidth(info,w-x-18),x+8,y+11,0xffa4bfd1);
-            }
-            y+=row;
-            double z=v.dot(camera.getLookVector());
-            if(z<=0) continue;
-            int sx=(int)Math.round(w*.5-scale*v.dot(camera.getLeftVector())/z);
-            int sy=(int)Math.round(h*.5-scale*v.dot(camera.getUpVector())/z);
-            if(sx<15 || sx>=x-10 || sy<20 || sy>h-35) continue;
-            g.fill(sx-3,sy-3,sx+4,sy+4,0xcc10283c);
-            g.fill(sx-2,sy-2,sx+3,sy+3,c.color);
-            g.fill(sx-1,sy-1,sx+2,sy+2,0xff142331);
-            g.drawCenteredString(mc.font,c.name,sx,sy-14,c.color);
         }
+        var labels=new ArrayList<int[]>(4);
+        if(pinned!=null) mark(mc,g,pinned,labels);
+        for(var c:contacts) if(c!=pinned) mark(mc,g,c,labels);
+    }
+    private static void mark(Minecraft mc,GuiGraphics g,Contact c,List<int[]> labels) {
+        int w=g.guiWidth(),h=g.guiHeight();
+        var delta=c.pos.getCenter().subtract(mc.gameRenderer.getMainCamera().getPosition());
+        var v=projection.transform(new Vector4f((float)delta.x,(float)delta.y,(float)delta.z,1));
+        float dx=v.x*w*.5f,dy=-v.y*h*.5f;
+        float mx=w*.5f-10,my=h*.5f-45;
+        boolean edge=v.w<=0 || Math.abs(dx)>mx*v.w || Math.abs(dy)>my*v.w;
+        String arrow="";
+        if(edge) {
+            if(Math.abs(dx)+Math.abs(dy)<.0001f) dy=1;
+            float factor=Math.max(Math.abs(dx)/mx,Math.abs(dy)/my);
+            dx/=factor; dy/=factor;
+            arrow=Math.abs(dx/mx)>Math.abs(dy/my)?(dx<0?"← ":"→ "):(dy<0?"↑ ":"↓ ");
+        } else { dx/=v.w; dy/=v.w; }
+        int x=Math.round(w*.5f+dx),y=Math.round(h*.5f+dy);
+        int meters=(int)Math.round(c.pos.getCenter().distanceTo(mc.player.position()));
+        String label=arrow+(c==pinned?"◆ ":"")+c.name+" "+meters+" m";
+        if(radius>64 && (held>=HOLD || c==pinned)) label+="  "+c.pos.toShortString()+"  余 "+c.reserve;
+        int width=mc.font.width(label)+6;
+        int left=Math.clamp(x-width/2,3,Math.max(3,w-width-3)),top=y-19;
+        for(int i=0;i<8;i++) {
+            int test=top+(i%2==0?-i:i+1)*7;
+            if(test<4 || test>h-46) continue;
+            boolean overlap=false;
+            for(var r:labels) if(left<r[1] && left+width>r[0] && Math.abs(test-r[2])<14) overlap=true;
+            if(!overlap) { top=test; break; }
+        }
+        labels.add(new int[]{left,left+width,top});
+        g.fill(left,top,left+width,top+12,c==pinned?0xe1284961:0xb009192b);
+        g.drawString(mc.font,label,left+3,top+2,c.color);
+        g.fill(x-3,y-3,x+4,y+4,0xd010283c);
+        g.fill(x-2,y-2,x+3,y+3,c.color);
+        g.fill(x-1,y-1,x+2,y+2,0xff142331);
     }
 }

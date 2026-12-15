@@ -1,0 +1,34 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "precision",
+  "category": "redstone",
+  "pattern": [
+    "GLG",
+    "WPW",
+    "IFI"
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:glass"
+    },
+    "L": {
+      "item": "sencly:crystal_lattice"
+    },
+    "W": {
+      "item": "sencly:copper_wire"
+    },
+    "P": {
+      "item": "sencly:processor"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "F": {
+      "item": "sencly:machine_frame"
+    }
+  },
+  "result": {
+    "id": "sencly:jam_alarm",
+    "count": 1
+  }
+}

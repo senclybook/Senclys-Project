@@ -8,10 +8,11 @@
   quests: [
     {
       id: "5200000000000201"
-      x: -3.0d
-      y: 0.0d
+      optional: true
+      x: -4.0d
+      y: -2.0d
+      dependencies: ["5200000000000204"]
       icon: { id: "minecraft:coal" }
-      dependencies: ["5200000000000012", "5200000000000015", "5200000000000017", "5200000000000018"]
       tasks: [{
         id: "5300000000000201"
         type: "item"
@@ -19,16 +20,15 @@
         count: 32L
         consume_items: false
       }]
-      rewards: [{
-        id: "5400000000000201"
-        type: "item"
-        item: { count: 16, id: "minecraft:torch" }
-      }]
+      rewards: [
+        { id: "5400000000000201", type: "item", item: { count: 1, id: "minecraft:cobblestone" }, count: 16 }
+      ]
     }
     {
       id: "5200000000000202"
-      x: -1.0d
-      y: 0.0d
+      optional: true
+      x: -2.0d
+      y: -2.0d
       icon: { id: "minecraft:copper_ingot" }
       dependencies: ["5200000000000201"]
       tasks: [{
@@ -38,16 +38,15 @@
         count: 32L
         consume_items: false
       }]
-      rewards: [{
-        id: "5400000000000202"
-        type: "item"
-        item: { count: 16, id: "minecraft:raw_copper" }
-      }]
+      rewards: [
+        { id: "5400000000000202", type: "item", item: { count: 1, id: "minecraft:coal" }, count: 4 }
+      ]
     }
     {
       id: "5200000000000203"
-      x: 1.0d
-      y: 0.0d
+      optional: true
+      x: 0.0d
+      y: -2.0d
       icon: { id: "minecraft:iron_ingot" }
       dependencies: ["5200000000000202"]
       tasks: [{
@@ -57,39 +56,16 @@
         count: 32L
         consume_items: false
       }]
-      rewards: [{
-        id: "5400000000000203"
-        type: "item"
-        item: { count: 16, id: "minecraft:raw_iron" }
-      }]
-    }
-    {
-      id: "5200000000000204"
-      x: 3.0d
-      y: 0.0d
-      icon: { id: "oritech:basic_generator_block" }
-      shape: "hexagon"
-      size: 1.5d
-      dependencies: ["5200000000000203"]
-      tasks: [{
-        id: "5300000000000204"
-        type: "item"
-        item: { count: 1, id: "oritech:basic_generator_block" }
-        count: 1L
-        consume_items: false
-      }]
-      rewards: [{
-        id: "5400000000000204"
-        type: "xp"
-        xp: 150
-      }]
+      rewards: [
+        { id: "5400000000000203", type: "item", item: { count: 1, id: "minecraft:iron_nugget" }, count: 12 }
+      ]
     }
     {
       id: "5200000000000205"
-      x: -3.0d
-      y: 2.0d
+      optional: true
+      x: -4.0d
+      y: 0.0d
       icon: { id: "minecraft:charcoal" }
-      shape: "diamond"
       dependencies: ["5200000000000201"]
       tasks: [{
         id: "5300000000000205"
@@ -98,11 +74,105 @@
         count: 16L
         consume_items: false
       }]
-      rewards: [{
-        id: "5400000000000205"
-        type: "xp"
-        xp: 60
-      }]
+      rewards: [
+        { id: "5400000000000205", type: "item", item: { count: 1, id: "minecraft:oak_log" }, count: 6 }
+      ]
+    }
+    {
+      id: "5200000000000501"
+      optional: true
+      x: -4.0d
+      y: 2.0d
+      dependencies: ["5200000000000103"]
+      icon: { id: "sencly:visor" }
+      tasks: [{ id: "5300000000000501", type: "checkmark" }]
+      rewards: [
+        { id: "5400000000000501", type: "item", item: { count: 1, id: "minecraft:baked_potato" }, count: 2 }
+      ]
+    }
+    {
+      id: "5200000000000502"
+      optional: true
+      x: -2.0d
+      y: 2.0d
+      dependencies: ["5200000000000501"]
+      icon: { id: "sencly:wrench" }
+      tasks: [{ id: "5300000000000502", type: "checkmark" }]
+      rewards: [
+        { id: "5400000000000502", type: "item", item: { count: 1, id: "minecraft:stick" }, count: 8 }
+      ]
+    }
+    {
+      id: "5200000000000503"
+      optional: true
+      x: 0.0d
+      y: 2.0d
+      dependencies: ["5200000000000502"]
+      icon: { id: "sencly:extractor" }
+      tasks: [{ id: "5300000000000503", type: "checkmark" }]
+      rewards: [
+        { id: "5400000000000503", type: "item", item: { count: 1, id: "minecraft:glass" }, count: 2 }
+      ]
+    }
+    {
+      id: "5200000000000506"
+      optional: true
+      x: 2.0d
+      y: 2.0d
+      dependencies: ["5200000000000503"]
+      icon: { id: "sencly:charging_dock" }
+      tasks: [{ id: "5300000000000506", type: "item", item: { count: 1, id: "sencly:charging_dock" }, consume_items: false }]
+      rewards: [
+        { id: "5400000000000506", type: "item", item: { count: 1, id: "minecraft:glass" }, count: 2 }
+      ]
+    }
+    {
+      id: "5200000000000507"
+      optional: true
+      x: 4.0d
+      y: 2.0d
+      dependencies: ["5200000000000506"]
+      icon: { id: "sencly:power_cell" }
+      tasks: [{ id: "5300000000000507", type: "item", item: { count: 1, id: "sencly:power_cell" }, consume_items: false }]
+      rewards: [
+        { id: "5400000000000507", type: "item", item: { count: 1, id: "minecraft:iron_nugget" }, count: 6 }
+      ]
+    }
+    {
+      id: "5200000000000508"
+      optional: true
+      x: 6.0d
+      y: 2.0d
+      dependencies: ["5200000000000507"]
+      icon: { id: "sencly:belt" }
+      tasks: [{ id: "5300000000000508", type: "checkmark" }]
+      rewards: [
+        { id: "5400000000000508", type: "item", item: { count: 1, id: "minecraft:oak_log" }, count: 4 }
+      ]
+    }
+    {
+      id: "5200000000000504"
+      optional: true
+      x: -2.0d
+      y: 4.0d
+      dependencies: ["5200000000000503"]
+      icon: { id: "sencly:visor_mk2" }
+      tasks: [{ id: "5300000000000504", type: "item", item: { count: 1, id: "sencly:visor_mk2" }, consume_items: false }]
+      rewards: [
+        { id: "5400000000000504", type: "item", item: { count: 1, id: "minecraft:golden_carrot" }, count: 3 }
+      ]
+    }
+    {
+      id: "5200000000000505"
+      optional: true
+      x: 2.0d
+      y: 4.0d
+      dependencies: ["5200000000000503"]
+      icon: { id: "sencly:extractor_mk2" }
+      tasks: [{ id: "5300000000000505", type: "item", item: { count: 1, id: "sencly:extractor_mk2" }, consume_items: false }]
+      rewards: [
+        { id: "5400000000000505", type: "item", item: { count: 1, id: "minecraft:glass" }, count: 3 }
+      ]
     }
   ]
 }

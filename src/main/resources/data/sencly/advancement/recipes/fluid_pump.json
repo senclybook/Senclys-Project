@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "materials": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "sencly:fluid_pipe"
+          }
+        ]
+      }
+    },
+    "known": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipe": "sencly:fluid_pump"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "materials",
+      "known"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "sencly:fluid_pump"
+    ]
+  }
+}

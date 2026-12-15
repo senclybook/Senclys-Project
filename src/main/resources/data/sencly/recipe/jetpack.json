@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": ["ICI", "MFM", "IBI"],
+  "key": {
+    "I": {"item": "minecraft:iron_ingot"},
+    "C": {"item": "sencly:coil"},
+    "M": {"item": "sencly:motor"},
+    "F": {"item": "sencly:machine_frame"},
+    "B": {"item": "sencly:power_cell"}
+  },
+  "result": {"id": "sencly:jetpack", "count": 1}
+}

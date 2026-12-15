@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=true": {
+      "model": "sencly:block/jam_alarm_on"
+    },
+    "lit=false": {
+      "model": "sencly:block/jam_alarm"
+    }
+  }
+}

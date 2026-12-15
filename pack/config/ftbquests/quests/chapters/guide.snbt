@@ -7,146 +7,140 @@
   default_quest_shape: "circle"
   quests: [
     {
-      id: "5200000000000105"
-      x: -5.0d
+      id: "5200000000000001"
+      x: -3.0d
       y: 0.0d
-      icon: { id: "minecraft:crafting_table" }
+      shape: "hexagon"
+      size: 1.25d
+      icon: { id: "minecraft:barrel" }
+      tasks: [{
+        id: "5300000000000001"
+        type: "advancement"
+        advancement: "sencly:salvage"
+      }]
+    }
+    {
+      id: "5200000000000105"
+      x: -1.0d
+      y: 0.0d
+      shape: "hexagon"
+      size: 1.25d
       dependencies: ["5200000000000001"]
+      icon: { id: "minecraft:crafting_table" }
       tasks: [{
         id: "5300000000000105"
         type: "item"
         item: { count: 1, id: "minecraft:crafting_table" }
         consume_items: false
       }]
+      rewards: [
+        { id: "5400000000000105", type: "item", item: { count: 1, id: "minecraft:oak_planks" }, count: 4 }
+      ]
     }
     {
       id: "5200000000000101"
-      dependencies: ["5200000000000105"]
-      x: -3.0d
+      x: 1.0d
       y: 0.0d
-      icon: { id: "minecraft:torch" }
       shape: "hexagon"
       size: 1.25d
+      dependencies: ["5200000000000105"]
+      icon: { id: "minecraft:torch" }
       tasks: [{
         id: "5300000000000101"
         type: "item"
         item: { count: 1, id: "minecraft:torch" }
         consume_items: false
       }]
-    }
-    {
-      id: "5200000000000102"
-      x: -1.0d
-      y: 0.0d
-      icon: { id: "minecraft:chest" }
-      dependencies: ["5200000000000101"]
-      tasks: [{
-        id: "5300000000000102"
-        type: "item"
-        item: { count: 1, id: "minecraft:chest" }
-        consume_items: false
-      }]
-      rewards: [{ id: "5400000000000101", type: "xp", xp: 10 }]
+      rewards: [
+        { id: "5400000000000104", type: "item", item: { count: 1, id: "minecraft:furnace" }, count: 1 }
+      ]
     }
     {
       id: "5200000000000103"
-      x: 1.0d
+      x: 3.0d
       y: 0.0d
+      shape: "hexagon"
+      size: 1.25d
+      dependencies: ["5200000000000101"]
       icon: { id: "minecraft:barrel" }
-      dependencies: ["5200000000000102"]
       tasks: [{
         id: "5300000000000103"
         type: "item"
         item: { count: 1, id: "minecraft:barrel" }
         consume_items: false
       }]
-      rewards: [{ id: "5400000000000102", type: "xp", xp: 10 }]
+      rewards: [
+        { id: "5400000000000102", type: "item", item: { count: 1, id: "sencly:miner" }, count: 1 }
+        { id: "5401000000000102", type: "item", item: { count: 1, id: "sencly:belt" }, count: 8 }
+      ]
+    }
+    {
+      id: "5200000000000007"
+      optional: true
+      x: -1.0d
+      y: 2.0d
+      dependencies: ["5200000000000105"]
+      icon: { id: "minecraft:book" }
+      tasks: [{
+        id: "5300000000000007"
+        type: "checkmark"
+      }]
+    }
+    {
+      id: "5200000000000008"
+      optional: true
+      x: 1.0d
+      y: 2.0d
+      icon: { id: "minecraft:chest" }
+      dependencies: ["5200000000000007"]
+      tasks: [{
+        id: "5300000000000008"
+        type: "checkmark"
+      }]
+    }
+    {
+      id: "5200000000000102"
+      optional: true
+      x: 1.0d
+      y: -2.0d
+      dependencies: ["5200000000000101"]
+      icon: { id: "minecraft:chest" }
+      tasks: [{
+        id: "5300000000000102"
+        type: "item"
+        item: { count: 1, id: "minecraft:chest" }
+        consume_items: false
+      }]
+      rewards: [
+        { id: "5400000000000101", type: "item", item: { count: 1, id: "minecraft:oak_log" }, count: 3 }
+      ]
     }
     {
       id: "5200000000000104"
+      optional: true
       x: 3.0d
-      y: 0.0d
+      y: -2.0d
       icon: { id: "sencly:terminal" }
       dependencies: ["5200000000000103"]
-      shape: "hexagon"
-      size: 1.25d
       tasks: [{
         id: "5300000000000104"
         type: "checkmark"
       }]
-      rewards: [{ id: "5400000000000103", type: "xp", xp: 20 }]
+      rewards: [
+        { id: "5400000000000103", type: "item", item: { count: 1, id: "minecraft:baked_potato" }, count: 4 }
+      ]
     }
     {
-      id: "5200000000000501"
-      dependencies: ["5200000000000001"]
-      x: -3.0d
-      y: 2.0d
-      icon: { id: "sencly:visor" }
-      tasks: [{ id: "5300000000000501", type: "checkmark" }]
-      rewards: [{ id: "5400000000000501", type: "xp", xp: 20 }]
-    }
-    {
-      id: "5200000000000502"
-      dependencies: ["5200000000000501"]
-      x: -1.0d
-      y: 2.0d
-      icon: { id: "sencly:wrench" }
-      tasks: [{ id: "5300000000000502", type: "item", item: { count: 1, id: "sencly:wrench" }, consume_items: false }]
-      rewards: [{ id: "5400000000000502", type: "xp", xp: 20 }]
-    }
-    {
-      id: "5200000000000503"
-      dependencies: ["5200000000000502"]
-      x: 1.0d
-      y: 2.0d
-      icon: { id: "sencly:extractor" }
-      tasks: [{ id: "5300000000000503", type: "checkmark" }]
-      rewards: [{ id: "5400000000000503", type: "xp", xp: 20 }]
-    }
-    {
-      id: "5200000000000504"
-      dependencies: ["5200000000000503"]
-      x: 3.0d
-      y: 2.0d
-      icon: { id: "sencly:visor_mk2" }
-      tasks: [{ id: "5300000000000504", type: "item", item: { count: 1, id: "sencly:visor_mk2" }, consume_items: false }]
-      rewards: [{ id: "5400000000000504", type: "xp", xp: 20 }]
-    }
-    {
-      id: "5200000000000505"
-      dependencies: ["5200000000000503"]
+      id: "5200000000000009"
+      optional: true
       x: 1.0d
       y: 4.0d
-      icon: { id: "sencly:extractor_mk2" }
-      tasks: [{ id: "5300000000000505", type: "item", item: { count: 1, id: "sencly:extractor_mk2" }, consume_items: false }]
-      rewards: [{ id: "5400000000000505", type: "xp", xp: 20 }]
-    }
-    {
-      id: "5200000000000506"
-      dependencies: ["5200000000000503"]
-      x: -1.0d
-      y: 4.0d
-      icon: { id: "sencly:charging_dock" }
-      tasks: [{ id: "5300000000000506", type: "item", item: { count: 1, id: "sencly:charging_dock" }, consume_items: false }]
-      rewards: [{ id: "5400000000000506", type: "xp", xp: 20 }]
-    }
-    {
-      id: "5200000000000507"
-      dependencies: ["5200000000000506"]
-      x: -3.0d
-      y: 4.0d
-      icon: { id: "sencly:power_cell" }
-      tasks: [{ id: "5300000000000507", type: "item", item: { count: 1, id: "sencly:power_cell" }, consume_items: false }]
-      rewards: [{ id: "5400000000000507", type: "xp", xp: 20 }]
-    }
-    {
-      id: "5200000000000508"
-      dependencies: ["5200000000000507"]
-      x: -3.0d
-      y: 6.0d
-      icon: { id: "sencly:belt" }
-      tasks: [{ id: "5300000000000508", type: "checkmark" }]
-      rewards: [{ id: "5400000000000508", type: "xp", xp: 20 }]
+      dependencies: ["5200000000000101"]
+      icon: { id: "minecraft:torch" }
+      tasks: [{
+        id: "5300000000000009"
+        type: "checkmark"
+      }]
     }
   ]
 }

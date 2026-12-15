@@ -659,20 +659,28 @@ public final class Smoke {
                 new BlockHitResult(at.getCenter(),Direction.NORTH,at,false));
             NeoForge.EVENT_BUS.post(event);
             check(event.isCanceled() && r.enrolled.contains(p.getUUID()) && !r.awaiting.contains(p.getUUID()),"right click claims wreck");
-            check(p.getInventory().countItem(Industry.MINER.get().asItem())==1 &&
-                p.getInventory().countItem(Industry.BELT.get().asItem())==16 && p.getInventory().countItem(Items.BREAD)==8,
-                "starter machines and supplies recovered");
+            check(p.getInventory().countItem(Items.STONE_AXE)==1 &&
+                p.getInventory().countItem(Items.OAK_LOG)==3 && p.getInventory().countItem(Items.COAL)==4 &&
+                p.getInventory().countItem(Items.BREAD)==6 && p.getInventory().countItem(Items.REDSTONE)==2 &&
+                p.getInventory().countItem(Sencly.TERMINAL.get())==1 && p.getInventory().contains(Sencly.guide()),
+                "starter tools, guide and supplies recovered");
+            check(p.getInventory().countItem(Industry.MINER.get().asItem())==0 &&
+                p.getInventory().countItem(Industry.BELT.get().asItem())==0 &&
+                p.getInventory().items.stream().noneMatch(s -> net.minecraft.core.registries.BuiltInRegistries.ITEM
+                    .getKey(s.getItem()).getNamespace().equals("create")), "no starter production line");
             check(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).is(FieldKit.VISOR.get())
                 && p.getInventory().countItem(FieldKit.LASER.get())==1 && p.getInventory().countItem(FieldKit.WRENCH.get())==1,
                 "visor fitted, wrench and charged extractor issued");
-            check(!Sencly.recover(p,r) && p.getInventory().countItem(Industry.MINER.get().asItem())==1,"claim once per player");
+            check(!Sencly.recover(p,r) && p.getInventory().countItem(Items.STONE_AXE)==1 &&
+                p.getInventory().countItem(Items.OAK_LOG)==3,"claim once per player");
             // Recreate an unclaimed survivor in this isolated test. Loss of the barrel must not lock the kit.
             r.enrolled.remove(p.getUUID());
             r.awaiting.add(p.getUUID());
             p.getInventory().clearContent();
             l.setBlockAndUpdate(at,Blocks.AIR.defaultBlockState());
             Wreck.signal(l,r);
-            check(r.enrolled.contains(p.getUUID()) && p.getInventory().countItem(Industry.MINER.get().asItem())==1,
+            check(r.enrolled.contains(p.getUUID()) && p.getInventory().countItem(Items.STONE_AXE)==1 &&
+                p.getInventory().countItem(Items.OAK_LOG)==3,
                 "salvage fallback within four blocks if barrel destroyed");
             p.teleportTo(l,spawn.getX()+.5,spawn.getY(),spawn.getZ()+.5,0,0);
             p.getAbilities().flying=false;

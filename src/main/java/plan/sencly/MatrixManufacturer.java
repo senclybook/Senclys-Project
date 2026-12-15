@@ -8,6 +8,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.*;
 import net.minecraft.world.entity.player.*;
 import net.minecraft.world.inventory.*;
@@ -19,9 +20,11 @@ import net.neoforged.neoforge.capabilities.*;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.wrapper.InvWrapper;
+import plan.sencly.multiblock.MultiblockBlueprint;
+import plan.sencly.multiblock.MultiblockHost;
 
-/** The manufacturing side of a matrix lab. Research never reads this inventory. */
-final class MatrixManufacturer extends BaseContainerBlockEntity implements IEnergyStorage, WorldlyContainer {
+/** The manufacturing & GTNH-multiblock side of a matrix lab tower. Research never reads this inventory. */
+final class MatrixManufacturer extends BaseContainerBlockEntity implements IEnergyStorage, WorldlyContainer, MultiblockHost {
     static final Supplier<BlockEntityType<MatrixManufacturer>> TYPE = Industry.TYPES.register("matrix_lab",
         () -> BlockEntityType.Builder.of(MatrixManufacturer::new, MatrixContent.LAB.get()).build(null));
 
@@ -36,10 +39,30 @@ final class MatrixManufacturer extends BaseContainerBlockEntity implements IEner
     static final int RATE = 20, OUTPUT_COUNT = 4;
     private NonNullList<ItemStack> items = NonNullList.withSize(SIZE, ItemStack.EMPTY);
     boolean manufacturing;
-    private int energy, progress;
+    boolean formed;
+    int tiers = 1;
+    int missingCount;
+    private MultiblockBlueprint.Facing lastFacing = MultiblockBlueprint.Facing.NORTH;
+    private int energy, progress, progressCarry, checkTicks;
     private String running = "";
 
     MatrixManufacturer(BlockPos pos, BlockState state) { super(TYPE.get(), pos, state); }
+
+    @Override public MultiblockBlueprint blueprint() { return MultiblockBlueprint.MATRIX_TOWER; }
+    @Override public MultiblockBlueprint.Facing preferredFacing() { return lastFacing; }
+    @Override public IItemHandler multiblockItems() { return formed ? port : null; }
+    @Override public int receiveMultiblockEnergy(int maxReceive, boolean simulate) { return receiveEnergy(maxReceive, simulate); }
+
+    @Override public MultiblockBlueprint.CheckResult checkAndUpdate(ServerLevel server) {
+        var res = MultiblockHost.validateAndBind(server, worldPosition, MultiblockBlueprint.MATRIX_TOWER, lastFacing);
+        boolean changed = formed != res.formed() || tiers != res.tiers() || missingCount != res.mismatches().size();
+        formed = res.formed();
+        tiers = res.formed() ? res.tiers() : 0;
+        missingCount = res.mismatches().size();
+        lastFacing = res.facing();
+        if (changed) setChanged();
+        return res;
+    }
 
     void toggle() {
         manufacturing = !manufacturing;
@@ -91,11 +114,19 @@ final class MatrixManufacturer extends BaseContainerBlockEntity implements IEner
 
     // Jade queries only the targeted block. No inventory data or tick broadcasts.
     void writeStatus(CompoundTag data) {
+        if (level instanceof ServerLevel server) checkAndUpdate(server);
+        data.putBoolean("Formed", formed);
+        data.putInt("Tiers", tiers);
+        data.putInt("Missing", missingCount);
         if (!manufacturing) {
             data.putString("Mode", "research");
             return;
         }
         data.putInt("FE", energy);
+        if (!formed) {
+            data.putString("Mode", "unformed");
+            return;
+        }
         ItemStack output = items.get(OUT);
         if (!output.isEmpty() && output.getCount() + OUTPUT_COUNT > output.getMaxStackSize()) {
             data.putString("Mode", "full");
@@ -113,15 +144,23 @@ final class MatrixManufacturer extends BaseContainerBlockEntity implements IEner
     }
 
     void tick() {
-        if (!manufacturing || energy < RATE) return;
+        if (level instanceof ServerLevel server && (checkTicks++ % 20 == 0)) {
+            checkAndUpdate(server);
+        }
+        if (!manufacturing || !formed || energy < RATE) return;
         Batch batch = nextBatch();
         if (batch == null) return;
         if (!running.equals(batch.product)) {
             running = batch.product;
             progress = 0;
+            progressCarry = 0;
         }
+        int mult = MultiblockBlueprint.speedNumerator(tiers); // 2=1.0x, 3=1.5x, 4=2.0x, 5=2.5x
         energy -= RATE;
-        if (++progress >= batch.ticks) {
+        progressCarry += mult;
+        progress += progressCarry / 2;
+        progressCarry %= 2;
+        if (progress >= batch.ticks) {
             for (var input : batch.inputs.entrySet()) {
                 int need = input.getValue();
                 Item wanted = item(input.getKey());
@@ -137,6 +176,7 @@ final class MatrixManufacturer extends BaseContainerBlockEntity implements IEner
             if (items.get(OUT).isEmpty()) items.set(OUT, new ItemStack(item(batch.product), OUTPUT_COUNT));
             else items.get(OUT).grow(OUTPUT_COUNT);
             progress = 0;
+            progressCarry = 0;
             MachineFx.ASSEMBLE.pulse(level,worldPosition,Direction.NORTH,true);
         }
         setChanged();

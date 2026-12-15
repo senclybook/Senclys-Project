@@ -6,6 +6,7 @@ import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -22,6 +23,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import plan.sencly.multiblock.MultiblockBlocks;
 import plan.sencly.research.Research;
 
 public final class MatrixContent {
@@ -83,8 +85,20 @@ public final class MatrixContent {
                 lab.toggle();
                 server.displayClientMessage(Component.translatable("message.sencly.matrix_lab."
                     + (lab.manufacturing ? "manufacture" : "research")), true);
-            } else if (lab.manufacturing) server.openMenu(lab);
-            else Research.interact(server, server.getMainHandItem());
+            } else if (lab.manufacturing) {
+                var res = lab.checkAndUpdate((ServerLevel) level);
+                if (!res.formed()) {
+                    MultiblockBlocks.ProjectorItem.inspect((ServerLevel) level, server, pos, lab);
+                } else {
+                    server.openMenu(lab);
+                }
+            } else {
+                if (level instanceof ServerLevel sl) {
+                    var res = lab.checkAndUpdate(sl);
+                    if (!res.formed()) MultiblockBlocks.ProjectorItem.inspect(sl, server, pos, lab);
+                }
+                Research.interact(server, server.getMainHandItem());
+            }
         }
 
         @Override protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level,

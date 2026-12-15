@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    " W ",
+    "PCM",
+    " W "
+  ],
+  "key": {
+    "W": {
+      "item": "sencly:power_cable"
+    },
+    "P": {
+      "item": "sencly:coil"
+    },
+    "C": {
+      "item": "sencly:machine_casing"
+    },
+    "M": {
+      "item": "minecraft:redstone"
+    }
+  },
+  "result": {
+    "id": "sencly:energy_hatch",
+    "count": 1
+  }
+}

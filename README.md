@@ -6,7 +6,9 @@
 
 **仓库目录索引。** 本仓库已按模块源码（`src/`、`modules/{arrival,outpost,stellaris}/`）、整合包配置（`pack/`、`config/`、`kubejs/`）、分类文档（[docs/README.md](docs/README.md)）、工程工具（[tools/README.md](tools/README.md)）与历史归档（`archive/legacy-0.2.0/`）分门别类存储。
 
-**默认物品美术规范（GTNH 32×32）。** 全部内置物品贴图（核心模组 31 件 + 星系模组 6 件）已默认采用统一 **GTNH 32×32** 工业像素画风，不再需要外部资源包，旧版 16×16 物品绘制死代码与历史对照包已移除。后续新增物品均沿用 `tools/art/gtnh/`、`PowerArt.java` 与 `tools/art/StellarisArt.java` 的调色盘与描边规范，并由 `tools/test_bundle.py` 自动守卫分辨率一致性。
+**默认物品美术规范（GTNH 32×32）。** 全部内置物品贴图（核心模组 32 件 + 星系模组 6 件）已默认采用统一 **GTNH 32×32** 工业像素画风，不再需要外部资源包，旧版 16×16 物品绘制死代码与历史对照包已移除。后续新增物品均沿用 `tools/art/gtnh/`、`PowerArt.java`、`MultiblockArt.java` 与 `tools/art/StellarisArt.java` 的调色盘与描边规范，并由 `tools/test_bundle.py` 自动守卫分辨率一致性。
+
+**GTNH 风格多方块大型设备框架（`plan.sencly.multiblock`）。** 内置可复用的多方块蓝图校验、仓室绑定（`sencly:machine_casing`、`sencly:research_glass`、`sencly:energy_hatch`、`sencly:item_hatch`）与**全息结构投影仪（`sencly:structure_projector`）**——右键任意多方块主控开启 20 秒 3D 蓝图虚影，潜行右键可消耗背包材料一键自动搭建。**矩阵研究站**已升级为 3×3×3 可叠层多方块研究塔（叠加 1～4 层提速至 2.5×），后续化工反应塔与钛后物流塔也将直接复用此多方块引擎。
 
 **自研阶梯发电与跨星能量枢纽（`sencly`）。** 在燃煤发电机（40 FE/t）与架空电网基础上，内置完整戴森球风格自研电力体系：**风力涡轮机**（24～64 FE/t 随海拔与风雨加成）、**太阳能板**（48 FE/t 无煤邻星开荒）、**高阶热能发电机**（180 FE/t 基荷）、**能量枢纽 + 工业蓄电池**（200,000 FE / 400 FE/t 充放电双模式切换，母星充饱运往隔壁星放电）。
 

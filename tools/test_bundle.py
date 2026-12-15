@@ -138,7 +138,7 @@ class ReleaseTests(unittest.TestCase):
         for base in roots:
             if base.exists():
                 item_pngs.extend(sorted(base.glob("*/textures/item/*.png")))
-        self.assertGreaterEqual(len(item_pngs), 37)
+        self.assertGreaterEqual(len(item_pngs), 38)
         for png in item_pngs:
             data = png.read_bytes()
             self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n", png.as_posix())

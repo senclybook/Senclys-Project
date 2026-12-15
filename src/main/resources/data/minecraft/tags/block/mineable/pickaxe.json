@@ -28,6 +28,10 @@
     "sencly:wind_turbine",
     "sencly:solar_panel",
     "sencly:thermal_generator",
-    "sencly:energy_exchanger"
+    "sencly:energy_exchanger",
+    "sencly:machine_casing",
+    "sencly:research_glass",
+    "sencly:energy_hatch",
+    "sencly:item_hatch"
   ]
 }

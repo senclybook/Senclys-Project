@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "GGG",
+    "GWG",
+    "GGG"
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:glass"
+    },
+    "W": {
+      "item": "sencly:copper_wire"
+    }
+  },
+  "result": {
+    "id": "sencly:research_glass",
+    "count": 4
+  }
+}

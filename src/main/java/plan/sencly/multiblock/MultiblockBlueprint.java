@@ -1,0 +1,239 @@
+package plan.sencly.multiblock;
+
+import java.util.*;
+
+/**
+ * Pure-Java declarative GTNH-style multiblock structure definition & validator.
+ * Zero Minecraft runtime dependencies so blueprints and stacking rules can be unit-tested offline.
+ *
+ * Coordinate convention in local space (controller at local (0, 0, 0), facing = forward/front):
+ *   localX: right (+1) / left (-1) when looking from front toward back of machine
+ *   localY: up (+1) / down (-1)
+ *   localZ: depth into structure (+1 = behind controller)
+ */
+public final class MultiblockBlueprint {
+
+    public enum Facing {
+        NORTH(0, -1, 1, 0),   // Front faces NORTH (-Z): depth goes SOUTH (+Z), right goes EAST (+X)
+        SOUTH(0, 1, -1, 0),   // Front faces SOUTH (+Z): depth goes NORTH (-Z), right goes WEST (-X)
+        WEST(-1, 0, 0, -1),   // Front faces WEST (-X):  depth goes EAST (+X),  right goes NORTH (-Z)
+        EAST(1, 0, 0, 1);     // Front faces EAST (+X):  depth goes WEST (-X),  right goes SOUTH (+Z)
+
+        final int frontX, frontZ, rightX, rightZ;
+        Facing(int frontX, int frontZ, int rightX, int rightZ) {
+            this.frontX = frontX;
+            this.frontZ = frontZ;
+            this.rightX = rightX;
+            this.rightZ = rightZ;
+        }
+
+        public Pos toWorld(Pos origin, int localX, int localY, int localZ) {
+            // depth (+localZ) goes opposite to front vector
+            int dx = rightX * localX - frontX * localZ;
+            int dz = rightZ * localX - frontZ * localZ;
+            return new Pos(origin.x + dx, origin.y + localY, origin.z + dz);
+        }
+    }
+
+    public record Pos(int x, int y, int z) {}
+
+    public enum Role {
+        AIR("空气", 0),
+        CONTROLLER("主控方块", 1),
+        CASING("标准工业机械方块", 2),
+        GLASS("科研观察玻璃", 3),
+        BASE_CASING("工业机械方块 / 能源仓 / 物料仓", 4);
+
+        public final String label;
+        public final int colorCode;
+        Role(String label, int colorCode) { this.label = label; this.colorCode = colorCode; }
+    }
+
+    public record Slot(int lx, int ly, int lz, Role role, String preferredBlockId) {}
+
+    public record Mismatch(Pos pos, Role expected, String preferredBlockId, boolean occupied) {}
+
+    public record CheckResult(
+        boolean formed,
+        Facing facing,
+        int tiers,
+        List<Pos> energyHatches,
+        List<Pos> itemHatches,
+        List<Mismatch> mismatches
+    ) {}
+
+    @FunctionalInterface
+    public interface BlockProbe {
+        /** Returns the block registry id string (e.g. "minecraft:air", "sencly:machine_casing") at world Pos. */
+        String blockAt(Pos pos);
+    }
+
+    private final String id;
+    private final String controllerId;
+    private final List<Slot> baseSlots;       // fixed lower layers including controller layer
+    private final List<Slot> ringSlots;       // optional stackable middle ring (placed at ly = ringBaseY + (tier-1))
+    private final List<Slot> capSlots;        // top cap layer (shifted up by (tiers - 1))
+    private final int maxTiers;
+
+    private MultiblockBlueprint(String id, String controllerId, List<Slot> baseSlots,
+                                List<Slot> ringSlots, List<Slot> capSlots, int maxTiers) {
+        this.id = id;
+        this.controllerId = controllerId;
+        this.baseSlots = List.copyOf(baseSlots);
+        this.ringSlots = List.copyOf(ringSlots);
+        this.capSlots = List.copyOf(capSlots);
+        this.maxTiers = Math.max(1, maxTiers);
+    }
+
+    public String id() { return id; }
+    public String controllerId() { return controllerId; }
+    public int maxTiers() { return maxTiers; }
+
+    /**
+     * Canonical GTNH + DSP 3x3x3(+stackable) Matrix Research Tower:
+     *   Layer -1 (base, 3x3):   9x machine_casing (any base casing may be replaced by energy_hatch or item_hatch)
+     *   Layer  0 (core, 3x3):   front-center = matrix_lab controller, 4 corners = machine_casing,
+     *                           3 side/back walls = research_glass, center = air (hollow chamber)
+     *   Extra tiers (2..4):     stackable ring of 4 corner machine_casing + 4 wall research_glass + hollow center
+     *   Top cap (3x3):          8 perimeter machine_casing + 1 center research_glass skylight
+     */
+    public static final MultiblockBlueprint MATRIX_TOWER = buildMatrixTower();
+
+    /**
+     * Future-ready 5x5x5 Planetary Logistics Tower blueprint (registered early for preview/extensibility).
+     */
+    public static MultiblockBlueprint createSimple(String id, String controllerId,
+                                                   List<Slot> baseSlots, List<Slot> ringSlots,
+                                                   List<Slot> capSlots, int maxTiers) {
+        return new MultiblockBlueprint(id, controllerId, baseSlots, ringSlots, capSlots, maxTiers);
+    }
+
+    private static MultiblockBlueprint buildMatrixTower() {
+        List<Slot> base = new ArrayList<>();
+        // Layer y = -1: solid 3x3 base (lx in -1..1, lz in 0..2), hatches allowed anywhere on base!
+        for (int lz = 0; lz <= 2; lz++) {
+            for (int lx = -1; lx <= 1; lx++) {
+                base.add(new Slot(lx, -1, lz, Role.BASE_CASING, "sencly:machine_casing"));
+            }
+        }
+        // Layer y = 0: controller at (0,0,0), corners casing, side/back walls research_glass, center air
+        for (int lz = 0; lz <= 2; lz++) {
+            for (int lx = -1; lx <= 1; lx++) {
+                if (lx == 0 && lz == 0) {
+                    base.add(new Slot(lx, 0, lz, Role.CONTROLLER, "sencly:matrix_lab"));
+                } else if (lx == 0 && lz == 1) {
+                    base.add(new Slot(lx, 0, lz, Role.AIR, "minecraft:air"));
+                } else if (Math.abs(lx) == 1 && (lz == 0 || lz == 2)) {
+                    base.add(new Slot(lx, 0, lz, Role.CASING, "sencly:machine_casing"));
+                } else {
+                    base.add(new Slot(lx, 0, lz, Role.GLASS, "sencly:research_glass"));
+                }
+            }
+        }
+        // Stackable upper ring (relative to tier offset y = 1, 2, 3): 4 corners casing, 4 walls glass, center air
+        List<Slot> ring = new ArrayList<>();
+        for (int lz = 0; lz <= 2; lz++) {
+            for (int lx = -1; lx <= 1; lx++) {
+                if (lx == 0 && lz == 1) {
+                    ring.add(new Slot(lx, 1, lz, Role.AIR, "minecraft:air"));
+                } else if (Math.abs(lx) == 1 && (lz == 0 || lz == 2)) {
+                    ring.add(new Slot(lx, 1, lz, Role.CASING, "sencly:machine_casing"));
+                } else {
+                    ring.add(new Slot(lx, 1, lz, Role.GLASS, "sencly:research_glass"));
+                }
+            }
+        }
+        // Top cap (relative to tier=1 at y = 1; shifted up by tiers-1): 8 casing perimeter + center glass skylight
+        List<Slot> cap = new ArrayList<>();
+        for (int lz = 0; lz <= 2; lz++) {
+            for (int lx = -1; lx <= 1; lx++) {
+                if (lx == 0 && lz == 1) {
+                    cap.add(new Slot(lx, 1, lz, Role.GLASS, "sencly:research_glass"));
+                } else {
+                    cap.add(new Slot(lx, 1, lz, Role.CASING, "sencly:machine_casing"));
+                }
+            }
+        }
+        return new MultiblockBlueprint("sencly:matrix_tower", "sencly:matrix_lab", base, ring, cap, 4);
+    }
+
+    public static boolean matchesRole(Role role, String controllerId, String actualBlockId) {
+        return switch (role) {
+            case AIR -> actualBlockId.equals("minecraft:air") || actualBlockId.equals("minecraft:cave_air")
+                    || actualBlockId.equals("minecraft:void_air");
+            case CONTROLLER -> actualBlockId.equals(controllerId);
+            case CASING -> actualBlockId.equals("sencly:machine_casing");
+            case GLASS -> actualBlockId.equals("sencly:research_glass");
+            case BASE_CASING -> actualBlockId.equals("sencly:machine_casing")
+                    || actualBlockId.equals("sencly:energy_hatch")
+                    || actualBlockId.equals("sencly:item_hatch");
+        };
+    }
+
+    /** Returns the full list of slots for a specific stack tier count (1..maxTiers). */
+    public List<Slot> slotsForTiers(int tiers) {
+        int clamped = Math.clamp(tiers, 1, maxTiers);
+        List<Slot> out = new ArrayList<>(baseSlots);
+        for (int extra = 0; extra < clamped - 1; extra++) {
+            for (Slot s : ringSlots) {
+                out.add(new Slot(s.lx, s.ly + extra, s.lz, s.role, s.preferredBlockId));
+            }
+        }
+        for (Slot s : capSlots) {
+            out.add(new Slot(s.lx, s.ly + (clamped - 1), s.lz, s.role, s.preferredBlockId));
+        }
+        return out;
+    }
+
+    /** Evaluates one specific facing & tier count. */
+    public CheckResult checkOrientation(Pos origin, Facing facing, int tiers, BlockProbe probe) {
+        List<Pos> energy = new ArrayList<>();
+        List<Pos> items = new ArrayList<>();
+        List<Mismatch> bad = new ArrayList<>();
+        for (Slot s : slotsForTiers(tiers)) {
+            Pos wp = facing.toWorld(origin, s.lx, s.ly, s.lz);
+            String actual = probe.blockAt(wp);
+            if (matchesRole(s.role, controllerId, actual)) {
+                if (s.role == Role.BASE_CASING) {
+                    if (actual.equals("sencly:energy_hatch")) energy.add(wp);
+                    else if (actual.equals("sencly:item_hatch")) items.add(wp);
+                }
+            } else {
+                boolean occupied = !matchesRole(Role.AIR, controllerId, actual);
+                bad.add(new Mismatch(wp, s.role, s.preferredBlockId, occupied));
+            }
+        }
+        return new CheckResult(bad.isEmpty(), facing, tiers, List.copyOf(energy), List.copyOf(items), List.copyOf(bad));
+    }
+
+    /**
+     * Checks all 4 horizontal facings (and highest valid stack tier first!).
+     * If formed, returns the highest formed tier.
+     * If unformed, returns the facing with the FEWEST mismatches at tier=1 (best preview orientation!).
+     */
+    public CheckResult validate(Pos origin, Facing preferredFacing, BlockProbe probe) {
+        List<Facing> order = new ArrayList<>(4);
+        if (preferredFacing != null) order.add(preferredFacing);
+        for (Facing f : Facing.values()) if (!order.contains(f)) order.add(f);
+
+        // First look for any formed structure, preferring tallest valid stack!
+        for (Facing f : order) {
+            for (int tier = maxTiers; tier >= 1; tier--) {
+                CheckResult res = checkOrientation(origin, f, tier, probe);
+                if (res.formed) return res;
+            }
+        }
+        // Otherwise pick the tier-1 orientation with the fewest mismatches for clean hologram guidance.
+        CheckResult best = null;
+        for (Facing f : order) {
+            CheckResult res = checkOrientation(origin, f, 1, probe);
+            if (best == null || res.mismatches.size() < best.mismatches.size()) best = res;
+        }
+        return best;
+    }
+
+    /** Speed multiplier for stacked towers: Tier 1 = 1.0x, Tier 2 = 1.5x, Tier 3 = 2.0x, Tier 4 = 2.5x. */
+    public static int speedNumerator(int tiers) {
+        return 2 + Math.max(0, tiers - 1); // divide by 2 -> 2/2=1.0x, 3/2=1.5x, 4/2=2.0x, 5/2=2.5x
+    }
+}

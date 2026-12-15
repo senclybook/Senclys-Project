@@ -1,0 +1,329 @@
+package plan.sencly.multiblock;
+
+import java.util.*;
+import java.util.function.Supplier;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.*;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.entity.*;
+import net.minecraft.world.level.block.state.BlockBehaviour.Properties;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.PushReaction;
+import net.minecraft.world.phys.BlockHitResult;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.registries.*;
+import plan.sencly.multiblock.MultiblockBlueprint.*;
+
+/**
+ * GTNH-style Multiblock structural components:
+ *   - sencly:machine_casing       (Standard Industrial Machine Casing)
+ *   - sencly:research_glass       (Translucent Research Glass)
+ *   - sencly:energy_hatch         (Multiblock Energy Input Hatch, feeds controller)
+ *   - sencly:item_hatch           (Multiblock Item Input/Output Hatch, proxies controller inventory)
+ *   - sencly:structure_projector  (GTNH Hologram Structure Projector + Shift-Right-Click Auto-Build)
+ */
+public final class MultiblockBlocks {
+    private MultiblockBlocks() {}
+
+    static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks("sencly");
+    static final DeferredRegister.Items ITEMS = DeferredRegister.createItems("sencly");
+    static final DeferredRegister<BlockEntityType<?>> TYPES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, "sencly");
+
+    public static final DeferredBlock<Block> MACHINE_CASING = BLOCKS.registerBlock("machine_casing", Block::new,
+        Properties.of().strength(3.0F, 8.0F).sound(SoundType.METAL).requiresCorrectToolForDrops().pushReaction(PushReaction.BLOCK));
+
+    public static final DeferredBlock<ResearchGlassBlock> RESEARCH_GLASS = BLOCKS.registerBlock("research_glass", ResearchGlassBlock::new,
+        Properties.of().strength(1.5F, 4.0F).sound(SoundType.GLASS).noOcclusion().lightLevel(s -> 5)
+            .isViewBlocking((s, l, p) -> false).isSuffocating((s, l, p) -> false).isValidSpawn((s, l, p, e) -> false));
+
+    public static final DeferredBlock<EnergyHatchBlock> ENERGY_HATCH = BLOCKS.registerBlock("energy_hatch", EnergyHatchBlock::new,
+        Properties.of().strength(3.0F, 8.0F).sound(SoundType.METAL).requiresCorrectToolForDrops().pushReaction(PushReaction.BLOCK));
+
+    public static final DeferredBlock<ItemHatchBlock> ITEM_HATCH = BLOCKS.registerBlock("item_hatch", ItemHatchBlock::new,
+        Properties.of().strength(3.0F, 8.0F).sound(SoundType.METAL).requiresCorrectToolForDrops().pushReaction(PushReaction.BLOCK));
+
+    public static final DeferredItem<BlockItem> CASING_ITEM = ITEMS.registerItem("machine_casing", p -> tipBlock(MACHINE_CASING.get(), p, "machine_casing"));
+    public static final DeferredItem<BlockItem> GLASS_ITEM = ITEMS.registerItem("research_glass", p -> tipBlock(RESEARCH_GLASS.get(), p, "research_glass"));
+    public static final DeferredItem<BlockItem> ENERGY_HATCH_ITEM = ITEMS.registerItem("energy_hatch", p -> tipBlock(ENERGY_HATCH.get(), p, "energy_hatch"));
+    public static final DeferredItem<BlockItem> ITEM_HATCH_ITEM = ITEMS.registerItem("item_hatch", p -> tipBlock(ITEM_HATCH.get(), p, "item_hatch"));
+    public static final DeferredItem<ProjectorItem> PROJECTOR = ITEMS.registerItem("structure_projector",
+        p -> new ProjectorItem(p.stacksTo(1)));
+
+    public static final Supplier<BlockEntityType<EnergyHatchBE>> ENERGY_HATCH_TYPE = TYPES.register("energy_hatch",
+        () -> BlockEntityType.Builder.of(EnergyHatchBE::new, ENERGY_HATCH.get()).build(null));
+    public static final Supplier<BlockEntityType<ItemHatchBE>> ITEM_HATCH_TYPE = TYPES.register("item_hatch",
+        () -> BlockEntityType.Builder.of(ItemHatchBE::new, ITEM_HATCH.get()).build(null));
+
+    private static BlockItem tipBlock(Block b, Item.Properties p, String id) {
+        return new BlockItem(b, p) {
+            @Override public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> out, TooltipFlag flag) {
+                super.appendHoverText(stack, ctx, out, flag);
+                out.add(Component.translatable("tip.sencly." + id).withStyle(ChatFormatting.AQUA));
+                out.add(Component.translatable("tip.sencly." + id + ".2").withStyle(ChatFormatting.GRAY));
+            }
+        };
+    }
+
+    public static void register(IEventBus bus) {
+        BLOCKS.register(bus);
+        ITEMS.register(bus);
+        TYPES.register(bus);
+        bus.addListener(MultiblockBlocks::capabilities);
+        bus.addListener(MultiblockBlocks::tab);
+    }
+
+    private static void capabilities(RegisterCapabilitiesEvent e) {
+        e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, ENERGY_HATCH_TYPE.get(), (be, side) -> be);
+        e.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ITEM_HATCH_TYPE.get(), (be, side) -> be.proxy());
+    }
+
+    private static void tab(BuildCreativeModeTabContentsEvent e) {
+        if (e.getTabKey().location().toString().equals("minecraft:redstone_blocks")) {
+            e.accept(CASING_ITEM.get());
+            e.accept(GLASS_ITEM.get());
+            e.accept(ENERGY_HATCH_ITEM.get());
+            e.accept(ITEM_HATCH_ITEM.get());
+            e.accept(PROJECTOR.get());
+        }
+    }
+
+    // ==================== Research Glass ====================
+    public static final class ResearchGlassBlock extends TransparentBlock {
+        public ResearchGlassBlock(Properties p) { super(p); }
+        @Override protected float getShadeBrightness(BlockState s, BlockGetter l, BlockPos p) { return 1.0F; }
+    }
+
+    // ==================== Energy Hatch ====================
+    public static final class EnergyHatchBlock extends Block implements EntityBlock {
+        public EnergyHatchBlock(Properties p) { super(p); }
+        @Override public EnergyHatchBE newBlockEntity(BlockPos pos, BlockState state) { return new EnergyHatchBE(pos, state); }
+        @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level l, BlockState s, BlockEntityType<T> t) {
+            return l.isClientSide || t != ENERGY_HATCH_TYPE.get() ? null : (w, p, st, be) -> ((EnergyHatchBE) be).tickServer((ServerLevel) w);
+        }
+        @Override protected InteractionResult useWithoutItem(BlockState s, Level l, BlockPos pos, Player p, BlockHitResult hit) {
+            if (!l.isClientSide && l.getBlockEntity(pos) instanceof EnergyHatchBE be) {
+                p.displayClientMessage(Component.translatable("message.sencly.energy_hatch.status",
+                    be.stored, EnergyHatchBE.CAP, be.controllerPos == null ? "未绑定主控" : be.controllerPos.toShortString()), true);
+            }
+            return InteractionResult.sidedSuccess(l.isClientSide);
+        }
+    }
+
+    public static final class EnergyHatchBE extends BlockEntity implements IEnergyStorage {
+        static final int CAP = 32_000, RATE = 400;
+        private int stored;
+        BlockPos controllerPos;
+
+        public EnergyHatchBE(BlockPos pos, BlockState state) { super(ENERGY_HATCH_TYPE.get(), pos, state); }
+
+        public void bind(BlockPos controller) {
+            if (!Objects.equals(controllerPos, controller)) {
+                controllerPos = controller.immutable();
+                setChanged();
+            }
+        }
+
+        void tickServer(ServerLevel level) {
+            if (isRemoved() || stored <= 0 || controllerPos == null || !level.hasChunkAt(controllerPos)) return;
+            if (level.getBlockEntity(controllerPos) instanceof MultiblockHost host) {
+                int offer = Math.min(RATE, stored);
+                int moved = host.receiveMultiblockEnergy(offer, false);
+                if (moved > 0) {
+                    stored -= moved;
+                    setChanged();
+                }
+            }
+        }
+
+        @Override public int receiveEnergy(int maxReceive, boolean simulate) {
+            if (maxReceive <= 0) return 0;
+            int accepted = Math.min(maxReceive, Math.min(CAP - stored, RATE));
+            if (accepted > 0 && !simulate) { stored += accepted; setChanged(); }
+            return accepted;
+        }
+        @Override public int extractEnergy(int maxExtract, boolean simulate) { return 0; }
+        @Override public int getEnergyStored() { return stored; }
+        @Override public int getMaxEnergyStored() { return CAP; }
+        @Override public boolean canExtract() { return false; }
+        @Override public boolean canReceive() { return true; }
+
+        @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider reg) {
+            super.saveAdditional(tag, reg);
+            tag.putInt("Energy", stored);
+            if (controllerPos != null) tag.putLong("Controller", controllerPos.asLong());
+        }
+        @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider reg) {
+            super.loadAdditional(tag, reg);
+            stored = Math.clamp(tag.getInt("Energy"), 0, CAP);
+            controllerPos = tag.contains("Controller") ? BlockPos.of(tag.getLong("Controller")) : null;
+        }
+    }
+
+    // ==================== Item Hatch ====================
+    public static final class ItemHatchBlock extends Block implements EntityBlock {
+        public ItemHatchBlock(Properties p) { super(p); }
+        @Override public ItemHatchBE newBlockEntity(BlockPos pos, BlockState state) { return new ItemHatchBE(pos, state); }
+        @Override protected InteractionResult useWithoutItem(BlockState s, Level l, BlockPos pos, Player p, BlockHitResult hit) {
+            if (!l.isClientSide && l.getBlockEntity(pos) instanceof ItemHatchBE be) {
+                p.displayClientMessage(Component.translatable("message.sencly.item_hatch.status",
+                    be.controllerPos == null ? "未绑定主控" : be.controllerPos.toShortString()), true);
+            }
+            return InteractionResult.sidedSuccess(l.isClientSide);
+        }
+    }
+
+    public static final class ItemHatchBE extends BlockEntity {
+        BlockPos controllerPos;
+
+        public ItemHatchBE(BlockPos pos, BlockState state) { super(ITEM_HATCH_TYPE.get(), pos, state); }
+
+        public void bind(BlockPos controller) {
+            if (!Objects.equals(controllerPos, controller)) {
+                controllerPos = controller.immutable();
+                setChanged();
+            }
+        }
+
+        IItemHandler proxy() {
+            if (level == null || controllerPos == null || !level.hasChunkAt(controllerPos)) return null;
+            return level.getBlockEntity(controllerPos) instanceof MultiblockHost host ? host.multiblockItems() : null;
+        }
+
+        @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider reg) {
+            super.saveAdditional(tag, reg);
+            if (controllerPos != null) tag.putLong("Controller", controllerPos.asLong());
+        }
+        @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider reg) {
+            super.loadAdditional(tag, reg);
+            controllerPos = tag.contains("Controller") ? BlockPos.of(tag.getLong("Controller")) : null;
+        }
+    }
+
+    // ==================== GTNH Structure Hologram Projector ====================
+    public static final class ProjectorItem extends Item {
+        public ProjectorItem(Properties p) { super(p); }
+
+        @Override public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> out, TooltipFlag flag) {
+            out.add(Component.translatable("tip.sencly.structure_projector").withStyle(ChatFormatting.AQUA));
+            out.add(Component.translatable("tip.sencly.structure_projector.2").withStyle(ChatFormatting.GRAY));
+        }
+
+        @Override public InteractionResult onItemUseFirst(ItemStack stack, UseOnContext ctx) {
+            Level level = ctx.getLevel();
+            BlockPos pos = ctx.getClickedPos();
+            if (!(level.getBlockEntity(pos) instanceof MultiblockHost host)) return InteractionResult.PASS;
+            if (!(ctx.getPlayer() instanceof ServerPlayer player) || !(level instanceof ServerLevel server)) {
+                return InteractionResult.sidedSuccess(level.isClientSide);
+            }
+            if (player.isShiftKeyDown()) {
+                autoBuild(server, player, pos, host);
+            } else {
+                inspect(server, player, pos, host);
+            }
+            return InteractionResult.SUCCESS;
+        }
+
+        public static void inspect(ServerLevel server, ServerPlayer player, BlockPos pos, MultiblockHost host) {
+            CheckResult res = host.checkAndUpdate(server);
+            MultiblockNet.sendPreview(player, pos, res, host.blueprint());
+            if (res.formed()) {
+                double speed = MultiblockBlueprint.speedNumerator(res.tiers()) / 2.0;
+                player.sendSystemMessage(Component.literal(String.format(
+                    "§b✓ 多方块结构已成型！§f当前 §e%d 层§f（速度 §b%.1fx§f）· 能源仓 %d / 物料仓 %d%s",
+                    res.tiers(), speed, res.energyHatches().size(), res.itemHatches().size(),
+                    res.tiers() < host.blueprint().maxTiers() ? " · 已投影下一层加高蓝图" : "")));
+            } else {
+                Mismatch first = res.mismatches().getFirst();
+                String summary = summarizeMissing(res.mismatches());
+                player.sendSystemMessage(Component.literal(String.format(
+                    "§e⚠ 多方块未成型（共 %d 处）· 已开启 20 秒全息投影", res.mismatches().size())));
+                player.sendSystemMessage(Component.literal(String.format(
+                    "§7首处：%s @ (%d, %d, %d)%s · 待补：%s",
+                    first.expected().label, first.pos().x(), first.pos().y(), first.pos().z(),
+                    first.occupied() ? "（需先清理杂物）" : "", summary)));
+            }
+        }
+
+        private static void autoBuild(ServerLevel server, ServerPlayer player, BlockPos pos, MultiblockHost host) {
+            if (!player.mayBuild() || player.isSpectator()) return;
+            CheckResult before = host.checkAndUpdate(server);
+            if (before.formed()) {
+                inspect(server, player, pos, host);
+                return;
+            }
+            // Build bottom-up cleanly using blocks from inventory (or creative mode).
+            List<Mismatch> ordered = new ArrayList<>(before.mismatches());
+            ordered.sort(Comparator.comparingInt(m -> m.pos().y()));
+            int placed = 0;
+            for (Mismatch m : ordered) {
+                if (m.expected() == Role.AIR || m.expected() == Role.CONTROLLER || m.occupied()) continue;
+                BlockPos target = MultiblockHost.toBlockPos(m.pos());
+                if (!server.isInWorldBounds(target) || !server.getWorldBorder().isWithinBounds(target)
+                        || !server.mayInteract(player, target)) continue;
+                if (!server.getBlockState(target).canBeReplaced()) continue;
+                Block block = BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse(m.preferredBlockId())).orElse(null);
+                if (block == null || block == Blocks.AIR) continue;
+                Item item = block.asItem();
+                if (!player.isCreative() && !consumeOne(player, item)) continue;
+                server.setBlockAndUpdate(target, block.defaultBlockState());
+                placed++;
+            }
+            if (placed > 0) {
+                server.playSound(null, pos, SoundEvents.ANVIL_PLACE, SoundSource.BLOCKS, 0.5f, 1.35f);
+                player.getInventory().setChanged();
+                player.containerMenu.broadcastChanges();
+            }
+            CheckResult after = host.checkAndUpdate(server);
+            MultiblockNet.sendPreview(player, pos, after, host.blueprint());
+            if (after.formed()) {
+                player.sendSystemMessage(Component.literal("§b★ 全息自动搭建完成：放置 " + placed + " 块，多方块结构已成型！"));
+            } else {
+                player.sendSystemMessage(Component.literal("§e已自动放置 " + placed + " 块，仍缺："
+                    + summarizeMissing(after.mismatches()) + "（已更新全息蓝图投影）"));
+            }
+        }
+
+        private static boolean consumeOne(ServerPlayer player, Item item) {
+            var inv = player.getInventory();
+            for (ItemStack s : inv.items) {
+                if (!s.isEmpty() && s.is(item)) {
+                    s.shrink(1);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static String summarizeMissing(List<Mismatch> mismatches) {
+            Map<String, Integer> counts = new LinkedHashMap<>();
+            for (Mismatch m : mismatches) {
+                String label = m.expected() == Role.AIR ? "清空中心空气" : m.expected().label;
+                counts.merge(label, 1, Integer::sum);
+            }
+            List<String> parts = new ArrayList<>();
+            counts.forEach((k, v) -> parts.add(k + "×" + v));
+            return String.join("、", parts);
+        }
+    }
+}

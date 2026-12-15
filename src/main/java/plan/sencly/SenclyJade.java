@@ -31,10 +31,20 @@ public final class SenclyJade implements IWailaPlugin {
             var status = target.getServerData().getCompound("SenclyLab");
             String mode = status.getString("Mode");
             if (mode.isBlank()) return;
+            boolean formed = status.getBoolean("Formed");
+            int tiers = status.getInt("Tiers");
+            if (formed) {
+                double speed = plan.sencly.multiblock.MultiblockBlueprint.speedNumerator(tiers) / 2.0;
+                tip.add(Component.literal(String.format("多方块已成型 · %d 层（速度 %.1fx）", tiers, speed))
+                    .withStyle(ChatFormatting.GREEN));
+            } else {
+                tip.add(Component.literal("多方块未成型 · 缺 " + status.getInt("Missing") + " 处（右键投影蓝图）")
+                    .withStyle(ChatFormatting.GOLD));
+            }
             boolean research = mode.equals("research");
             tip.add(Component.translatable("jade.sencly.lab." + mode)
                 .withStyle(research || mode.equals("working") ? ChatFormatting.AQUA : ChatFormatting.GOLD));
-            if (!research) {
+            if (!research && formed) {
                 var line = Component.literal(status.getInt("FE") + " FE");
                 if (status.contains("Product")) {
                     line.append(" · ").append(MatrixManufacturer.item(status.getString("Product")).getDescription())

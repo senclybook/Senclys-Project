@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    " B ",
+    "HCH",
+    " B "
+  ],
+  "key": {
+    "B": {
+      "item": "sencly:belt"
+    },
+    "H": {
+      "item": "minecraft:hopper"
+    },
+    "C": {
+      "item": "sencly:machine_casing"
+    }
+  },
+  "result": {
+    "id": "sencly:item_hatch",
+    "count": 1
+  }
+}

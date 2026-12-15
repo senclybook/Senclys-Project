@@ -56,6 +56,7 @@ public final class Sencly {
         FactoryMute.register(bus);
         plan.sencly.research.Research.initialize(bus);
         Industry.register(bus);
+        plan.sencly.multiblock.MultiblockBlocks.register(bus);
         MatrixContent.register(bus);
         Warehouse.register(bus);
         LiquidTank.register(bus);

@@ -35,6 +35,7 @@ final class Assembler extends Machine {
         new Plan("turbine","电磁涡轮"), new Plan("particle_container","粒子容器")
     };
     final NonNullList<ItemStack> input=NonNullList.withSize(SLOTS,ItemStack.EMPTY);
+    private java.util.UUID researchTeam;
     String recipeId="";
     String state="请先选择配方";
     ItemStack missing=ItemStack.EMPTY;
@@ -74,7 +75,7 @@ final class Assembler extends Machine {
             grid.add(items[0].copyWithCount(1));
         }
         var probe=CraftingInput.of(width(recipe),count/width(recipe),grid);
-        if(probe.isEmpty() || !recipe.matches(probe,level)) return false;
+        if(probe.isEmpty() || !plan.sencly.research.Research.matchesAutomation(level,recipe,probe,researchTeam)) return false;
         return recipe.getRemainingItems(probe).stream().allMatch(ItemStack::isEmpty);
     }
     private boolean usable(CraftingRecipe recipe,ItemStack sample) {
@@ -103,6 +104,32 @@ final class Assembler extends Machine {
         missing=ItemStack.EMPTY;
         sync();
     }
+    boolean rebindResearchTeam(java.util.UUID team) {
+        if (team == null || team.equals(researchTeam)) return false;
+        researchTeam = team;
+        setChanged();
+        return true;
+    }
+
+    boolean claimFor(net.minecraft.server.level.ServerPlayer player) {
+        var key=plan.sencly.research.Research.teamId(player);
+        if(key==null || player.isSpectator() || !player.mayBuild() || !level.mayInteract(player,worldPosition)) return false;
+        if(researchTeam==null) {
+            researchTeam=key;
+            setChanged();
+        }
+        return researchTeam.equals(key);
+    }
+
+    void configure(net.minecraft.server.level.ServerPlayer player, ItemStack sample) {
+        if(!claimFor(player)) {
+            Sencly.tell(player,"只有装配台所属队伍能切换配方。");
+            return;
+        }
+        configure(sample);
+        if(recipeId.isEmpty() && !sample.isEmpty()) Sencly.tell(player,"科研配方须由装配台所属队伍先解锁。");
+    }
+
     void configure(ItemStack sample) {
         if(sample.isEmpty()) {
             int at=-1;
@@ -210,14 +237,18 @@ final class Assembler extends Machine {
             note("红石暂停",ItemStack.EMPTY);
             return;
         }
-        progress+=STEP;
-        if(progress<40) return;
-        progress=0;
         CraftingRecipe live=live();
         if(live==null || live.getIngredients().isEmpty()) {
             note("配方不可用 · 请检查脚本",ItemStack.EMPTY);
             return;
         }
+        if(!plan.sencly.research.Research.canAutomate(level,live,researchTeam)) {
+            note(researchTeam==null?"未绑定队伍 · 持调度器潜行右键":"所属队伍尚未解锁此配方",ItemStack.EMPTY);
+            return;
+        }
+        progress+=STEP;
+        if(progress<40) return;
+        progress=0;
         BarrelBlockEntity barrel=level.getBlockEntity(worldPosition.above()) instanceof BarrelBlockEntity b?b:null;
         int barrelSize=barrel==null?0:barrel.getContainerSize();
         int total=SLOTS+barrelSize;
@@ -232,26 +263,44 @@ final class Assembler extends Machine {
         // Reserve every slot first. A shortage, a reload or a blocked output cannot consume half a batch.
         var grid=new ArrayList<ItemStack>(count);
         for(int i=0;i<count;i++) grid.add(ItemStack.EMPTY);
-        int[] take=new int[total];
+        var stocks=new ItemStack[total];
+        int[] counts=new int[total];
+        for(int i=0;i<total;i++) {
+            stocks[i]=i<SLOTS?input.get(i):barrel.getItem(i-SLOTS);
+            counts[i]=stocks[i].getCount();
+        }
+        var ingredientCells=new ArrayList<Integer>();
+        var choicesByCell=new ArrayList<boolean[]>();
         for(int c=0;c<ings.size();c++) {
             var need=ings.get(c);
             if(need.isEmpty()) continue;
-            int slot=0;
-            while(slot<total) {
-                var stack=slot<SLOTS?input.get(slot):barrel.getItem(slot-SLOTS);
-                if(!stack.isEmpty() && stack.getCount()>take[slot] && need.test(stack)) break;
-                slot++;
+            boolean[] eligible=new boolean[total];
+            boolean found=false;
+            for(int i=0;i<total;i++) {
+                eligible[i]=counts[i]>0 && need.test(stocks[i]);
+                found|=eligible[i];
             }
-            if(slot==total) {
+            if(!found) {
                 var choices=need.getItems();
                 note("缺少原料 · ",choices.length>0?choices[0].copyWithCount(1):ItemStack.EMPTY);
                 return;
             }
+            ingredientCells.add(c);
+            choicesByCell.add(eligible);
+        }
+        int[] selected=AssemblerMatching.reserve(counts, choicesByCell.toArray(boolean[][]::new));
+        if(selected==null) {
+            note("原料数量不足（同一份不能用于多个配方格）",ItemStack.EMPTY);
+            return;
+        }
+        int[] take=new int[total];
+        for(int c=0;c<selected.length;c++) {
+            int slot=selected[c];
             take[slot]++;
-            grid.set(c,(slot<SLOTS?input.get(slot):barrel.getItem(slot-SLOTS)).copyWithCount(1));
+            grid.set(ingredientCells.get(c),stocks[slot].copyWithCount(1));
         }
         var recipeInput=CraftingInput.of(width,count/width,grid);
-        if(recipeInput.isEmpty() || !live.matches(recipeInput,level)
+        if(recipeInput.isEmpty() || !plan.sencly.research.Research.matchesAutomation(level,live,recipeInput,researchTeam)
             || live.getRemainingItems(recipeInput).stream().anyMatch(s->!s.isEmpty())) {
             note("配方不适用",ItemStack.EMPTY);
             return;
@@ -274,6 +323,7 @@ final class Assembler extends Machine {
     }
     @Override protected void saveAdditional(CompoundTag tag,HolderLookup.Provider lookup) {
         super.saveAdditional(tag,lookup);
+        if(researchTeam!=null) tag.putUUID("ResearchTeam",researchTeam);
         if(!recipeId.isEmpty()) tag.putString("recipe",recipeId);
         tag.putString("readout",state);
         if(!missing.isEmpty()) tag.put("missing",missing.save(lookup));
@@ -283,6 +333,7 @@ final class Assembler extends Machine {
     }
     @Override protected void loadAdditional(CompoundTag tag,HolderLookup.Provider lookup) {
         super.loadAdditional(tag,lookup);
+        researchTeam=tag.hasUUID("ResearchTeam")?tag.getUUID("ResearchTeam"):null;
         recipeId=tag.getString("recipe");
         if(recipeId.isEmpty() && tag.contains("plan")) recipeId="sencly:"+tag.getString("plan");
         state=tag.getString("readout");

@@ -472,6 +472,25 @@ public final class TieredPower {
         boolean dischargeMode;
         int buffer;
         private boolean dispatching;
+        private long externalTick = Long.MIN_VALUE;
+        private int externalIn, externalOut;
+
+        private int externalBudget(boolean input) {
+            return level instanceof ServerLevel && !isRemoved()
+                ? PowerMath.exchangerBudget(externalTick, level.getGameTime(), input ? externalIn : externalOut) : 0;
+        }
+
+        private void transferExternal(int change) {
+            long now = level.getGameTime();
+            if (externalTick != now) {
+                externalTick = now;
+                externalIn = externalOut = 0;
+            }
+            if (change > 0) externalIn += change;
+            else externalOut -= change;
+            buffer += change;
+            setChanged();
+        }
 
         ExchangerBE(BlockPos pos, BlockState state) { super(EXCHANGER_TYPE.get(), pos, state); }
 
@@ -515,15 +534,12 @@ public final class TieredPower {
                         dirty = true;
                     }
                 }
-                int offer = Math.min(EXCHANGER_RATE, buffer);
+                int offer = Math.min(externalBudget(false), buffer);
                 if (offer > 0) {
                     dispatching = true;
                     try {
                         int sent = Mth.clamp(PowerGrid.distribute(world, worldPosition, offer), 0, offer);
-                        if (sent > 0) {
-                            buffer -= sent;
-                            dirty = true;
-                        }
+                        if (sent > 0) transferExternal(-sent);
                     } finally {
                         dispatching = false;
                     }
@@ -534,14 +550,14 @@ public final class TieredPower {
 
         @Override public int receiveEnergy(int maxReceive, boolean simulate) {
             if (dischargeMode || dispatching || maxReceive <= 0) return 0;
-            int accepted = Math.min(maxReceive, Math.min(EXCHANGER_CAP - buffer, EXCHANGER_RATE));
-            if (accepted > 0 && !simulate) { buffer += accepted; setChanged(); }
+            int accepted = Math.min(maxReceive, Math.min(EXCHANGER_CAP - buffer, externalBudget(true)));
+            if (accepted > 0 && !simulate) transferExternal(accepted);
             return accepted;
         }
         @Override public int extractEnergy(int maxExtract, boolean simulate) {
             if (!dischargeMode || dispatching || maxExtract <= 0) return 0;
-            int taken = Math.min(maxExtract, Math.min(buffer, EXCHANGER_RATE));
-            if (taken > 0 && !simulate) { buffer -= taken; setChanged(); }
+            int taken = Math.min(maxExtract, Math.min(buffer, externalBudget(false)));
+            if (taken > 0 && !simulate) transferExternal(-taken);
             return taken;
         }
         @Override public int getEnergyStored() { return buffer; }
@@ -583,6 +599,9 @@ public final class TieredPower {
             super.loadAdditional(tag, reg);
             dischargeMode = tag.getBoolean("Discharge");
             buffer = Math.clamp(tag.getInt("Energy"), 0, EXCHANGER_CAP);
+            externalTick = tag.contains("ExternalTick") ? tag.getLong("ExternalTick") : Long.MIN_VALUE;
+            externalIn = Math.clamp(tag.getInt("ExternalIn"), 0, EXCHANGER_RATE);
+            externalOut = Math.clamp(tag.getInt("ExternalOut"), 0, EXCHANGER_RATE);
             cell = ItemStack.parseOptional(reg, tag.getCompound("Cell"));
             if (!cell.is(ENERGY_CELL.get())) cell = ItemStack.EMPTY;
         }
@@ -591,6 +610,11 @@ public final class TieredPower {
             super.saveAdditional(tag, reg);
             tag.putBoolean("Discharge", dischargeMode);
             tag.putInt("Energy", buffer);
+            if (externalTick != Long.MIN_VALUE) {
+                tag.putLong("ExternalTick", externalTick);
+                tag.putInt("ExternalIn", externalIn);
+                tag.putInt("ExternalOut", externalOut);
+            }
             if (!cell.isEmpty()) tag.put("Cell", cell.save(reg));
         }
     }

@@ -113,7 +113,7 @@ public final class StarshipNet {
     }
 
     public static void syncPlayer(ServerPlayer player) {
-        long seed = player.server.overworld().getSeed();
+        long seed = GalaxyData.flightSeed(player.server);
         String firstLabel = "绯砂星";
         try {
             var plan = GalaxyData.lookup(player.server, false).orElse(null);
@@ -126,7 +126,7 @@ public final class StarshipNet {
     }
 
     public static List<StarspaceMath.Body> serverBodies(net.minecraft.server.MinecraftServer server) {
-        long seed = server.overworld().getSeed();
+        long seed = GalaxyData.flightSeed(server);
         String firstLabel = "绯砂星";
         try {
             var plan = GalaxyData.lookup(server, false).orElse(null);

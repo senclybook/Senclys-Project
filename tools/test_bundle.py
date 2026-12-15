@@ -57,6 +57,18 @@ class ReleaseTests(unittest.TestCase):
                     self.assertEqual(source.read(texture.relative_to(bundle.ROOT).as_posix()),
                                      texture.read_bytes())
                 self.assertIn("docs/qa/dsp-stage-checklist.md", source.namelist())
+                for mirror in ("config/ftbquests/quests", "kubejs/server_scripts"):
+                    for path in sorted((bundle.PACK / mirror).rglob("*")):
+                        if not path.is_file():
+                            continue
+                        member = path.relative_to(bundle.PACK).as_posix()
+                        self.assertEqual(source.read(member), source.read("pack/" + member))
+                fixtures = bundle.ROOT / "tools/audit-regression/factory-recipes"
+                paths = sorted(fixtures.rglob("*.json")) + [fixtures / "pack.mcmeta"]
+                self.assertGreaterEqual(len(paths), 3)
+                for fixture in paths:
+                    self.assertEqual(source.read(fixture.relative_to(bundle.ROOT).as_posix()),
+                                     fixture.read_bytes())
             with ZipFile(next(bundle.DIST.glob("*-update-*.zip"))) as update:
                 self.assertEqual([n for n in update.namelist() if n.endswith(".jar")],
                                  ["mods/" + bundle.MOD])

@@ -52,6 +52,14 @@ final class MachineBlock extends Block implements EntityBlock {
     @Override protected VoxelShape getShape(BlockState s,BlockGetter l,BlockPos pos,CollisionContext c) {
         return belt?TRACK:(s.is(Industry.SPLITTER.get()) || s.is(Industry.SORTER.get()))?FORK:super.getShape(s,l,pos,c);
     }
+    @Override public void setPlacedBy(Level level,BlockPos pos,BlockState state,
+                                      net.minecraft.world.entity.LivingEntity placer,ItemStack stack) {
+        super.setPlacedBy(level,pos,state,placer,stack);
+        if(placer instanceof net.minecraft.server.level.ServerPlayer p && level.getBlockEntity(pos) instanceof Assembler a) {
+            a.claimFor(p);
+        }
+    }
+
     @Override public BlockEntity newBlockEntity(BlockPos pos,BlockState state) { return Machine.create(pos,state); }
     @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level l,BlockState state,BlockEntityType<T> type) {
         if(l.isClientSide || type!=Industry.MACHINE.get()) return null;

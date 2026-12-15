@@ -26,9 +26,14 @@ public final class StarshipItem extends Item {
     }
 
     public static ItemStack createWithFuel(int fuel) {
+        return createPacked(fuel, new CompoundTag());
+    }
+
+    static ItemStack createPacked(int fuel, CompoundTag returnCoords) {
         ItemStack stack = new ItemStack(StellarisItems.STARSHIP.get());
         CompoundTag tag = new CompoundTag();
         tag.putInt("Fuel", Math.clamp(fuel, 0, StarshipEntity.MAX_FUEL));
+        if (!returnCoords.isEmpty()) tag.put("ReturnCoords", returnCoords.copy());
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
         return stack;
     }
@@ -51,14 +56,28 @@ public final class StarshipItem extends Item {
         float yaw = ctx.getPlayer() != null ? ctx.getPlayer().getYRot() : 0.0f;
         StarshipEntity ship = new StarshipEntity(
             serverLevel, placePos.getX() + 0.5, placePos.getY() + 0.05, placePos.getZ() + 0.5, yaw, fuel);
-        serverLevel.addFreshEntity(ship);
+        CustomData packed = ctx.getItemInHand().get(DataComponents.CUSTOM_DATA);
+        if (packed != null) ship.restoreReturnCoords(packed.copyTag().getCompound("ReturnCoords"));
+        if (!canDeploy(serverLevel, ship)) {
+            if (ctx.getPlayer() instanceof ServerPlayer sp) {
+                Sencly.tell(sp, "舰体周围空间不足，换到开阔处再部署。");
+            }
+            return InteractionResult.FAIL;
+        }
+        if (!serverLevel.addFreshEntity(ship)) return InteractionResult.FAIL;
         serverLevel.playSound(null, placePos, SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.65f, 1.35f);
         if (ctx.getPlayer() instanceof ServerPlayer sp) {
             if (!sp.isCreative()) ctx.getItemInHand().shrink(1);
             Sencly.tell(sp, "星际飞船已部署（燃料 " + (fuel * 100 / StarshipEntity.MAX_FUEL)
-                + "%）：右键登舱，手持精炼合成燃油/燃油桶/工业蓄电池右键加油，空手潜行右键收纳。");
+                + "%）：右键登舱；持燃油或有电的工业蓄电池右键补给。潜行可确认超量加油；空手潜行右键收纳。");
         }
         return InteractionResult.CONSUME;
+    }
+
+    static boolean canDeploy(ServerLevel level, StarshipEntity ship) {
+        var hull = ship.getBoundingBox();
+        return !level.getBlockCollisions(ship, hull).iterator().hasNext()
+            && level.getEntitiesOfClass(StarshipEntity.class, hull).isEmpty();
     }
 
     @Override

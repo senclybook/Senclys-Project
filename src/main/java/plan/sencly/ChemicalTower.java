@@ -266,6 +266,12 @@ public final class ChemicalTower {
                 progressCarry = 0;
             }
             int mult = MultiblockBlueprint.speedNumerator(tiers);
+            // A casing may have been removed since the periodic scan. Do not
+            // commit either product or spend the final energy on a broken tower.
+            if (progress + (progressCarry + mult) / 2 >= rx.ticks) {
+                if (!checkAndUpdate(server).formed()) return;
+                mult = MultiblockBlueprint.speedNumerator(tiers);
+            }
             energy -= RATE;
             progressCarry += mult;
             progress += progressCarry / 2;
@@ -381,8 +387,12 @@ public final class ChemicalTower {
             energy = Math.clamp(tag.getInt("Energy"), 0, CAPACITY);
             running = tag.getString("Running");
             progress = 0;
-            for (Reaction rx : REACTIONS) if (rx.id.equals(running))
+            progressCarry = 0;
+            for (Reaction rx : REACTIONS) if (rx.id.equals(running)) {
                 progress = Math.clamp(tag.getInt("Progress"), 0, rx.ticks - 1);
+                progressCarry = Math.clamp(tag.getInt("ProgressCarry"), 0, 1);
+                break;
+            }
         }
 
         @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider reg) {
@@ -391,6 +401,7 @@ public final class ChemicalTower {
             tag.putInt("Energy", energy);
             tag.putString("Running", running);
             tag.putInt("Progress", progress);
+            tag.putInt("ProgressCarry", progressCarry);
         }
     }
 }

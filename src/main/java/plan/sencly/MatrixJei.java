@@ -45,7 +45,7 @@ public final class MatrixJei implements IModPlugin {
         @Override public Component getTitle() { return MatrixContent.LAB.get().getName(); }
         @Override public IDrawable getIcon() { return icon; }
         @Override public int getWidth() { return 140; }
-        @Override public int getHeight() { return 42; }
+        @Override public int getHeight() { return 54; }
 
         @Override public void setRecipe(IRecipeLayoutBuilder builder, Batch batch, IFocusGroup focus) {
             int x = 3 + (4 - batch.inputs().size()) * 9;
@@ -64,6 +64,11 @@ public final class MatrixJei implements IModPlugin {
             var cost = Component.literal(rate + " FE/t  ·  " + batch.ticks() / 20 + " s  ·  " + rate * batch.ticks() + " FE");
             extras.addText(cost, getWidth(), 12).setPosition(0, 29)
                 .setColor(0xFF353535).setTextAlignment(HorizontalAlignment.CENTER);
+            if (MatrixManufacturer.requiredTech(batch.product()) != null) {
+                var technology = new ItemStack(MatrixManufacturer.item(batch.product())).getHoverName();
+                extras.addText(Component.translatable("jei.sencly.matrix.requires", technology), getWidth(), 12)
+                    .setPosition(0, 41).setColor(0xFF8E5318).setTextAlignment(HorizontalAlignment.CENTER);
+            }
         }
     }
 }

@@ -2,6 +2,9 @@ package plan.sencly;
 
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import net.minecraft.server.level.ServerPlayer;
+import plan.sencly.research.Research;
 import java.util.function.Supplier;
 import net.minecraft.core.*;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -64,6 +67,24 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
         return res;
     }
 
+    private UUID researchTeam;
+
+    void bindResearchTeam(ServerPlayer player) {
+        if (researchTeam != null || player.isSpectator()) return;
+        UUID key = Research.teamId(player);
+        if (key != null) {
+            researchTeam = key;
+            setChanged();
+        }
+    }
+
+    boolean rebindResearchTeam(UUID key) {
+        if (key == null || key.equals(researchTeam)) return false;
+        researchTeam = key;
+        setChanged();
+        return true;
+    }
+
     void toggle() {
         manufacturing = !manufacturing;
         setChanged();
@@ -88,7 +109,21 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
 
     static Item item(String id) { return BuiltInRegistries.ITEM.get(ResourceLocation.parse(id)); }
 
+    static String requiredTech(String product) {
+        return switch (product) {
+            case "sencly:matrix_purple" -> "information_matrix";
+            case "sencly:matrix_green" -> "gravity_matrix";
+            default -> null;
+        };
+    }
+
+    private boolean technologyAllows(Batch batch) {
+        String tech = requiredTech(batch.product);
+        return tech == null || (level instanceof ServerLevel server && Research.isTeamUnlocked(server, researchTeam, tech));
+    }
+
     private boolean ready(Batch batch) {
+        if (!technologyAllows(batch)) return false;
         Item product = item(batch.product);
         if (product == Items.AIR) return false;
         ItemStack out = items.get(OUT);
@@ -112,6 +147,12 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
     // A belt can complete a second recipe while the first is already consuming power.
     // Keep the first job if it is still runnable; never reset it merely due to priority.
     private Batch nextBatch() {
+        // After an explicit team handover, don't silently replace a blocked in-flight batch.
+        if (progress > 0) {
+            for (Batch batch : RECIPES) {
+                if (batch.product.equals(running) && hasInputs(batch) && !technologyAllows(batch)) return null;
+            }
+        }
         Batch fallback = null;
         for (Batch batch : RECIPES) {
             if (!ready(batch)) continue;
@@ -143,8 +184,17 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
         }
         Batch batch = nextBatch();
         if (batch == null) {
-            data.putString("Mode", !output.isEmpty() && RECIPES.stream().anyMatch(this::hasInputs)
-                ? "change" : "feed");
+            if (!output.isEmpty() && RECIPES.stream().anyMatch(b -> technologyAllows(b) && hasInputs(b))) {
+                data.putString("Mode", "change");
+                return;
+            }
+            for (Batch candidate : RECIPES) {
+                if (technologyAllows(candidate) || !hasInputs(candidate)) continue;
+                data.putString("Mode", researchTeam == null ? "team_unbound" : "tech_locked");
+                data.putString("LockedProduct", candidate.product);
+                return;
+            }
+            data.putString("Mode", "feed");
             return;
         }
         data.putString("Mode", energy < RATE ? "power" : "working");
@@ -165,6 +215,11 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
             progressCarry = 0;
         }
         int mult = MultiblockBlueprint.speedNumerator(tiers); // 2=1.0x, 3=1.5x, 4=2.0x, 5=2.5x
+        // A casing can be removed between the periodic checks. Never commit a batch on a broken tower.
+        if (progress + (progressCarry + mult) / 2 >= batch.ticks && level instanceof ServerLevel server) {
+            if (!checkAndUpdate(server).formed()) return;
+            mult = MultiblockBlueprint.speedNumerator(tiers);
+        }
         energy -= RATE;
         progressCarry += mult;
         progress += progressCarry / 2;
@@ -274,18 +329,25 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
         items = NonNullList.withSize(SIZE, ItemStack.EMPTY);
         ContainerHelper.loadAllItems(tag, items, registries);
         manufacturing = tag.getBoolean("Manufacturing");
+        researchTeam = tag.hasUUID("ResearchTeam") ? tag.getUUID("ResearchTeam") : null;
         energy = Math.clamp(tag.getInt("Energy"), 0, CAPACITY);
         running = tag.getString("Running");
         progress = 0;
-        for (Batch batch : RECIPES) if (batch.product.equals(running))
+        progressCarry = 0;
+        for (Batch batch : RECIPES) if (batch.product.equals(running)) {
             progress = Math.clamp(tag.getInt("Progress"), 0, batch.ticks-1);
+            progressCarry = Math.clamp(tag.getInt("ProgressCarry"), 0, 1);
+            break;
+        }
     }
     @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         ContainerHelper.saveAllItems(tag, items, registries);
         tag.putBoolean("Manufacturing", manufacturing);
+        if (researchTeam != null) tag.putUUID("ResearchTeam", researchTeam);
         tag.putInt("Energy", energy);
         tag.putString("Running", running);
         tag.putInt("Progress", progress);
+        tag.putInt("ProgressCarry", progressCarry);
     }
 }

@@ -20,7 +20,9 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.WorldlyContainer;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
+import plan.sencly.research.Research;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
@@ -45,6 +47,8 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.wrapper.InvWrapper;
 import net.neoforged.neoforge.registries.DeferredBlock;
@@ -99,6 +103,44 @@ public final class LogisticsTower {
     static void register(IEventBus bus) {
         bus.addListener(LogisticsTower::capabilities);
         bus.addListener(LogisticsTower::tab);
+        NeoForge.EVENT_BUS.addListener(LogisticsTower::dispatchOnTick);
+        NeoForge.EVENT_BUS.addListener(LogisticsTower::registerCommands);
+    }
+
+    private static void registerCommands(net.neoforged.neoforge.event.RegisterCommandsEvent event) {
+        var dispatcher=event.getDispatcher();
+        dispatcher.register(net.minecraft.commands.Commands.literal("sencly")
+            .then(net.minecraft.commands.Commands.literal("logistics")
+                .then(net.minecraft.commands.Commands.literal("rebind_tower")
+                    .requires(src -> src.hasPermission(2))
+                    .executes(ctx -> {
+                        var operator=ctx.getSource().getPlayerOrException();
+                        return rebindTargetTower(operator,operator);
+                    })
+                    .then(net.minecraft.commands.Commands.argument("player",net.minecraft.commands.arguments.EntityArgument.player())
+                        .executes(ctx -> rebindTargetTower(ctx.getSource().getPlayerOrException(),
+                            net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx,"player")))))));
+    }
+
+    private static int rebindTargetTower(ServerPlayer operator, ServerPlayer representative) {
+        if (!operator.hasPermissions(2)) return 0;
+        var target=operator.pick(5.0,0.0f,false);
+        if (!(target instanceof BlockHitResult hit) || hit.getType()!=net.minecraft.world.phys.HitResult.Type.BLOCK
+                || !(operator.serverLevel().getBlockEntity(hit.getBlockPos()) instanceof TowerBE tower)) {
+            Sencly.tell(operator,"请在 5 格内瞄准要重新绑定的物流塔主控。");
+            return 0;
+        }
+        var key=Research.teamId(representative);
+        if (key==null) {
+            Sencly.tell(operator,"目标玩家的队伍尚未同步，未修改物流塔。");
+            return 0;
+        }
+        if (!tower.rebindTeam(key)) {
+            Sencly.tell(operator,"物流塔已属于目标队伍，未做变更。");
+            return 0;
+        }
+        Sencly.tell(operator,"物流塔已归入 "+Research.teamName(representative)+"，保留库存和电量，公共频道已关闭。");
+        return 1;
     }
 
     private static void capabilities(RegisterCapabilitiesEvent e) {
@@ -120,6 +162,25 @@ public final class LogisticsTower {
         return REGISTRY.computeIfAbsent(server, s -> Collections.newSetFromMap(new WeakHashMap<>()));
     }
 
+    private static void dispatchOnTick(ServerTickEvent.Post event) {
+        dispatchWaitingTowers(event.getServer());
+    }
+
+    static void dispatchWaitingTowers(MinecraftServer server) {
+        if (server.overworld().getGameTime() % 20 != 0) return;
+        List<TowerBE> waiting = new ArrayList<>(pool(server));
+        waiting.removeIf(t -> t.isRemoved() || t.mode != Mode.DEMAND || t.team == null
+            || !(t.getLevel() instanceof ServerLevel l) || !l.shouldTickBlocksAt(net.minecraft.world.level.ChunkPos.asLong(t.getBlockPos())));
+        // One server-wide pass makes recipient priority independent of dimension/block tick order.
+        waiting.sort(Comparator.comparingLong((TowerBE t) -> t.lastArrivalTick)
+            .thenComparing(t -> t.getLevel().dimension().location().toString())
+            .thenComparingLong(t -> t.getBlockPos().asLong()));
+        for (TowerBE target : waiting) {
+            ServerLevel level = (ServerLevel) target.getLevel();
+            if (target.checkAndUpdate(level).formed()) target.runDemandDispatch(level);
+        }
+    }
+
     static final class TowerBlock extends Block implements EntityBlock {
         final boolean interstellar;
         TowerBlock(Properties p, boolean interstellar) {
@@ -133,14 +194,42 @@ public final class LogisticsTower {
             return l.isClientSide || t != TYPE.get() ? null : (w, p, st, be) -> ((TowerBE) be).tickServer((ServerLevel) w);
         }
 
+        @Override public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
+            super.setPlacedBy(level, pos, state, placer, stack);
+            if (placer instanceof ServerPlayer player && level.getBlockEntity(pos) instanceof TowerBE tower) {
+                tower.claim(player);
+            }
+        }
+
         @Override protected void onRemove(BlockState s, Level l, BlockPos pos, BlockState next, boolean moving) {
             if (!l.isClientSide && !next.is(this)) Containers.dropContentsOnDestroy(s, next, l, pos);
             super.onRemove(s, l, pos, next, moving);
         }
 
-        private void interact(Player player, Level level, BlockPos pos, ItemStack held) {
+        private void interact(Player player, Level level, BlockPos pos, ItemStack held, BlockHitResult hit) {
             if (!(player instanceof ServerPlayer sp) || sp.isSpectator()) return;
             if (!(level.getBlockEntity(pos) instanceof TowerBE be)) return;
+            if (be.team == null) {
+                if (sp.isShiftKeyDown() && held.isEmpty() && sp.mayBuild() && level.mayInteract(sp, pos)) {
+                    be.claim(sp);
+                    Sencly.tell(sp, "已将旧物流塔归入你的队伍，默认仅队内运输。");
+                } else {
+                    Sencly.tell(sp, "此物流塔尚未绑定队伍。空手潜行右键认领后才会运输。");
+                }
+                return;
+            }
+            if (!be.team.equals(Research.teamId(sp))) {
+                Sencly.tell(sp, "只有所属队伍可打开或设置这座物流塔。");
+                return;
+            }
+            // Public toggle is a separate surface gesture from mode cycling.
+            if (sp.isShiftKeyDown() && held.isEmpty() && hit.getDirection().getAxis().isHorizontal()
+                    && hit.getLocation().y - pos.getY() < 0.25) {
+                be.publicChannel = !be.publicChannel;
+                be.setChanged();
+                Sencly.tell(sp, be.publicChannel ? "已开放公共频道；仅与同频道且也已开放的塔跨队运输。" : "已关闭公共频道；仅队内运输。");
+                return;
+            }
             var res = be.checkAndUpdate((ServerLevel) level);
             if (!res.formed()) {
                 MultiblockBlocks.ProjectorItem.inspect((ServerLevel) level, sp, pos, be);
@@ -167,12 +256,12 @@ public final class LogisticsTower {
                 Player p, InteractionHand hand, BlockHitResult hit) {
             if (hand != InteractionHand.MAIN_HAND) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
             if (stack.is(MultiblockBlocks.PROJECTOR.get())) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
-            interact(p, l, pos, stack);
+            interact(p, l, pos, stack, hit);
             return ItemInteractionResult.sidedSuccess(l.isClientSide);
         }
 
         @Override protected InteractionResult useWithoutItem(BlockState s, Level l, BlockPos pos, Player p, BlockHitResult hit) {
-            interact(p, l, pos, ItemStack.EMPTY);
+            interact(p, l, pos, ItemStack.EMPTY, hit);
             return InteractionResult.sidedSuccess(l.isClientSide);
         }
     }
@@ -183,10 +272,28 @@ public final class LogisticsTower {
         int missingCount;
         Mode mode = Mode.STORAGE;
         int channel = 1;
+        private UUID team;
+        private boolean publicChannel;
+
+        private void claim(ServerPlayer player) {
+            if (team == null) rebindTeam(Research.teamId(player));
+        }
+
+        boolean rebindTeam(UUID key) {
+            if (key == null || key.equals(team)) return false;
+            team = key;
+            // A new owner must explicitly consent before this tower serves the public network again.
+            publicChannel = false;
+            setChanged();
+            return true;
+        }
         int energy;
         int tripsTotal;
         private MultiblockBlueprint.Facing lastFacing = MultiblockBlueprint.Facing.NORTH;
         private int tickCounter;
+        // A source's fleet carries at most one trip per second, shared by all demand towers.
+        private long lastDispatchTick = Long.MIN_VALUE;
+        private long lastArrivalTick = Long.MIN_VALUE;
 
         TowerBE(BlockPos pos, BlockState state) { super(TYPE.get(), pos, state); }
 
@@ -248,8 +355,6 @@ public final class LogisticsTower {
             pool(server.getServer()).add(this);
             if (tickCounter++ % 20 != 0) return;
             checkAndUpdate(server);
-            if (!formed || mode != Mode.DEMAND) return;
-            runDemandDispatch(server);
         }
 
         private void runDemandDispatch(ServerLevel destLevel) {
@@ -263,9 +368,18 @@ public final class LogisticsTower {
             }
             if (!hasRoom) return;
 
+            long now = destLevel.getServer().overworld().getGameTime();
             List<TowerBE> peers = new ArrayList<>(pool(destLevel.getServer()));
+            peers.removeIf(peer -> peer.level == null);
+            // Least recently used first; stable ordering for peers that have never dispatched.
+            peers.sort(Comparator.comparingLong((TowerBE peer) -> peer.lastDispatchTick)
+                .thenComparing(peer -> peer.level.dimension().location().toString())
+                .thenComparingLong(peer -> peer.worldPosition.asLong()));
             for (TowerBE src : peers) {
-                if (src == this || src.isRemoved() || !(src.level instanceof ServerLevel srcLevel)) continue;
+                if (src == this || src.isRemoved() || !(src.level instanceof ServerLevel srcLevel)
+                        || !LogisticsMath.canDispatchAt(src.lastDispatchTick, now)) continue;
+                if (!srcLevel.shouldTickBlocksAt(net.minecraft.world.level.ChunkPos.asLong(src.worldPosition))) continue;
+                if (!LogisticsMath.sharesNetwork(src.team, src.publicChannel, team, publicChannel)) continue;
                 String srcDim = srcLevel.dimension().location().toString();
                 boolean sameDim = myDim.equals(srcDim);
                 int drones = Math.max(droneCount(), src.droneCount());
@@ -282,10 +396,15 @@ public final class LogisticsTower {
                 if (payer == null) continue;
 
                 int maxMove = LogisticsMath.batchSize(sameDim, drones, vessels);
+                // The controller can still tick when its structure crosses a chunk edge.
+                // A cached formation must not authorize shipment after a casing breaks or unloads.
+                if (!src.checkAndUpdate(srcLevel).formed()) continue;
                 int moved = transferCargo(src, this, filter, maxMove);
                 if (moved > 0) {
                     payer.energy -= feCost;
                     payer.setChanged();
+                    src.lastDispatchTick = now;
+                    lastArrivalTick = now;
                     tripsTotal++;
                     src.tripsTotal++;
                     setChanged();
@@ -372,12 +491,19 @@ public final class LogisticsTower {
                 String myDim = sl.dimension().location().toString();
                 for (TowerBE peer : pool(sl.getServer())) {
                     if (peer == this || peer.isRemoved() || !peer.formed || peer.channel != channel) continue;
-                    if (!(peer.level instanceof ServerLevel pLevel)) continue;
-                    boolean sameDim = myDim.equals(pLevel.dimension().location().toString());
-                    boolean scopeOk = sameDim || (isInterstellar() && peer.isInterstellar());
-                    boolean modePair = (mode == Mode.SUPPLY && peer.mode == Mode.DEMAND)
-                        || (mode == Mode.DEMAND && peer.mode == Mode.SUPPLY);
-                    if (scopeOk && modePair) matchedPeers++;
+                    if (!(peer.level instanceof ServerLevel pLevel)
+                            || !LogisticsMath.sharesNetwork(peer.team, peer.publicChannel, team, publicChannel)) continue;
+                    if (!pLevel.shouldTickBlocksAt(net.minecraft.world.level.ChunkPos.asLong(peer.worldPosition))) continue;
+                    TowerBE supply = mode == Mode.SUPPLY ? this : peer;
+                    TowerBE demand = mode == Mode.DEMAND ? this : peer;
+                    if (supply == demand) continue;
+                    String otherDim = pLevel.dimension().location().toString();
+                    if (LogisticsMath.canRoute(
+                            supply.formed, supply.mode, supply.channel, supply.isInterstellar(), supply == this ? myDim : otherDim,
+                            demand.formed, demand.mode, demand.channel, demand.isInterstellar(), demand == this ? myDim : otherDim,
+                            Math.max(droneCount(), peer.droneCount()), Math.max(vesselCount(), peer.vesselCount()))) {
+                        matchedPeers++;
+                    }
                 }
             }
             data.putBoolean("Formed", formed);
@@ -385,6 +511,8 @@ public final class LogisticsTower {
             data.putBoolean("ILS", isInterstellar());
             data.putString("Mode", mode.label);
             data.putInt("Channel", channel);
+            data.putBoolean("Claimed", team != null);
+            data.putBoolean("Public", publicChannel);
             data.putInt("FE", energy);
             data.putInt("Cap", maxEnergy());
             data.putInt("Drones", droneCount());
@@ -446,7 +574,10 @@ public final class LogisticsTower {
 
         @Override protected AbstractContainerMenu createMenu(int id, Inventory inv) {
             return new AbstractContainerMenu(MenuType.GENERIC_9x1, id) {
-                @Override public boolean stillValid(Player p) { return formed && TowerBE.this.stillValid(p); }
+                @Override public boolean stillValid(Player p) {
+                    return formed && p instanceof ServerPlayer sp && team != null
+                        && team.equals(Research.teamId(sp)) && TowerBE.this.stillValid(p);
+                }
                 @Override public ItemStack quickMoveStack(Player p, int index) {
                     if (!stillValid(p) || index < 0 || index >= slots.size()) return ItemStack.EMPTY;
                     Slot src = slots.get(index);
@@ -490,18 +621,33 @@ public final class LogisticsTower {
             items = NonNullList.withSize(SIZE, ItemStack.EMPTY);
             ContainerHelper.loadAllItems(tag, items, reg);
             mode = Mode.byOrdinal(tag.getInt("Mode"));
+            team = tag.hasUUID("Team") ? tag.getUUID("Team") : null;
+            publicChannel = team != null && tag.getBoolean("PublicChannel");
             channel = LogisticsMath.clampChannel(tag.contains("Channel") ? tag.getInt("Channel") : 1);
             energy = Math.clamp(tag.getInt("Energy"), 0, maxEnergy());
             tripsTotal = Math.max(0, tag.getInt("Trips"));
+            // World gameTime survives save/restart and is shared by all logistics dimensions.
+            lastDispatchTick = readTripTick(tag, "LastDispatchTick");
+            lastArrivalTick = readTripTick(tag, "LastArrivalTick");
+        }
+
+        private static long readTripTick(CompoundTag tag, String name) {
+            if (!tag.contains(name, net.minecraft.nbt.Tag.TAG_LONG)) return Long.MIN_VALUE;
+            long tick = tag.getLong(name);
+            return tick >= 0 ? tick : Long.MIN_VALUE;
         }
 
         @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider reg) {
             super.saveAdditional(tag, reg);
             ContainerHelper.saveAllItems(tag, items, reg);
             tag.putInt("Mode", mode.ordinal());
+            if (team != null) tag.putUUID("Team", team);
+            tag.putBoolean("PublicChannel", publicChannel);
             tag.putInt("Channel", channel);
             tag.putInt("Energy", energy);
             tag.putInt("Trips", tripsTotal);
+            if (lastDispatchTick != Long.MIN_VALUE) tag.putLong("LastDispatchTick", lastDispatchTick);
+            if (lastArrivalTick != Long.MIN_VALUE) tag.putLong("LastArrivalTick", lastArrivalTick);
         }
     }
 }

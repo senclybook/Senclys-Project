@@ -60,6 +60,12 @@ public final class GuideProbe {
                 }
                 check(lines <= 14, "page overflow " + (i + 1) + ": " + lines);
             }
+            String tower = pages.get(12).raw().getString();
+            check(tower.contains("21 个标准工业机械方块") && tower.contains("4 块科研观察玻璃")
+                    && tower.contains("全息结构投影仪") && tower.contains("潜行右键主控"), "missing matrix tower setup");
+            check(pages.get(13).raw().getString().contains("切到制造"), "missing manufacturing step");
+            check(pages.get(14).raw().getString().contains("第二章") && pages.get(14).raw().getString().contains("解锁新内容"),
+                    "wrong circuit chapter or research tab");
             var l = event.getServer().overworld();
             String wood = "oak_planks", cu = "copper_ingot", fe = "iron_ingot", red = "redstone",
                     wire = "sencly:copper_wire", coil = "sencly:coil", motor = "sencly:motor",
@@ -81,10 +87,13 @@ public final class GuideProbe {
             craft(l, "oritech:assembler_block", 1, "aba/cdc/efe", cu, electrum, motor,
                     "oritech:steel_ingot", frame, "blast_furnace");
             craft(l, "sencly:matrix_lab", 1, "aaa/bcb/.d.", "glass", cu, red, frame);
+            craft(l, "sencly:machine_casing", 6, "aba/bcb/aba", fe, cu, frame);
+            craft(l, "sencly:research_glass", 4, "aaa/aba/aaa", "glass", wire);
+            craft(l, "sencly:structure_projector", 1, ".ab/.ca/d..", "glass", red, wire, fe);
             for (String color : java.util.List.of("blue","red","yellow"))
                 check(l.getRecipeManager().byKey(ResourceLocation.parse("sencly:matrix_"+color)).isEmpty(),
                     "old non-station matrix recipe " + color);
-            System.out.println("GUIDE_PROBE_PASS fresh pages=" + pages.size() + " recipes=16 directMatrixRecipes=0");
+            System.out.println("GUIDE_PROBE_PASS fresh pages=" + pages.size() + " recipes=19 directMatrixRecipes=0");
         } catch (Throwable t) {
             t.printStackTrace();
             System.out.println("GUIDE_PROBE_FAIL " + t);

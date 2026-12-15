@@ -22,6 +22,10 @@ public final class StarspaceMath {
 
     public static final double CRUISE_MAX_SPEED = 1.85;       // ~37 m/s normal flight in space
     public static final double PULSE_MAX_SPEED = 5.60;        // ~112 m/s Pulse Drive in space
+    public static double pulseThrust(boolean gravityUpgrade) {
+        return gravityUpgrade ? 1.24 : 0.80;
+    }
+
     public static final double PLANET_MAX_SPEED = 1.25;       // ~25 m/s atmospheric flight
 
     public record Body(

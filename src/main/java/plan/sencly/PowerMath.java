@@ -10,6 +10,27 @@ public final class PowerMath {
     public static final int CELL_CAP = 200_000, CELL_TRANSFER = 400;
     public static final int EXCHANGER_CAP = 200_000, EXCHANGER_RATE = 400;
 
+    // Reassign unused shares before touching capability state; one real call per sink.
+    static int[] allocateEnergy(int offered, int[] caps) {
+        int remaining = Math.max(0, offered);
+        int[] amounts = new int[caps.length];
+        for (int i = 0; i < caps.length; i++) {
+            int cap = Math.max(0, caps[i]);
+            amounts[i] = Math.min(cap, Math.ceilDiv(remaining, caps.length - i));
+            remaining -= amounts[i];
+        }
+        for (int i = 0; i < caps.length && remaining > 0; i++) {
+            int extra = Math.min(remaining, Math.max(0, caps[i] - amounts[i]));
+            amounts[i] += extra;
+            remaining -= extra;
+        }
+        return amounts;
+    }
+
+    static int exchangerBudget(long tick, long now, int used) {
+        return tick == now ? Math.max(0, EXCHANGER_RATE - used) : EXCHANGER_RATE;
+    }
+
     /** Fuel-free wind curve: 24 FE/t at Y<=64 scaling linearly to 64 FE/t at Y>=160, +10% rain, +25% thunder. */
     public static int windOutput(int y, boolean openSky, boolean raining, boolean thundering) {
         if (!openSky) return 0;

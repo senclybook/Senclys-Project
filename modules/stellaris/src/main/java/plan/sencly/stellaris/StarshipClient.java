@@ -228,9 +228,29 @@ public final class StarshipClient {
         private static float pulseFovBoost = 0.0f;
         private static int clientLaserTick = 0;
 
+        // A normal key release does not clear KeyMapping's click counter. Never replay
+        // old clicks after boarding, closing a screen, or crossing into star space.
+        // A client entity belongs to one level. Use identity, not its reusable numeric ID.
+        private static Object lastWarpSeat;
+
+        static boolean pollWarp(Object seat) {
+            boolean clicked = false;
+            while (KEY_WARP.consumeClick()) clicked = true;
+            boolean sameSeat = seat != null && seat == lastWarpSeat;
+            lastWarpSeat = seat;
+            return sameSeat && clicked;
+        }
+
+        static int targetCardY(int width, int height) {
+            // Leave eight pixels between the two lower cards, or move the target under the header.
+            return width - 208 < 10 + 168 + 8 ? 32 : height - 76;
+        }
+
         @SubscribeEvent
         public static void onClientTick(ClientTickEvent.Post event) {
             var mc = Minecraft.getInstance();
+            boolean warp = pollWarp(mc.player != null && mc.level != null && mc.screen == null
+                && mc.player.getVehicle() instanceof StarshipEntity current && current.isInStarSpace() ? current : null);
             if (mc.player == null || mc.level == null) return;
             if (!(mc.player.getVehicle() instanceof StarshipEntity ship)) {
                 pulseFovBoost = Mth.lerp(0.18f, pulseFovBoost, 0.0f);
@@ -259,7 +279,7 @@ public final class StarshipClient {
                 } else {
                     clientLaserTick = 0;
                 }
-                while (KEY_WARP.consumeClick()) {
+                if (warp) {
                     PacketDistributor.sendToServer(new StarshipNet.StarshipAction(
                         ship.getId(), StarshipNet.ACTION_WARP_JUMP));
                 }
@@ -673,13 +693,13 @@ public final class StarshipClient {
             }
 
             // Right-side locked target telemetry card
-            int rx = w - 208, ry = h - 76;
+            int rx = w - 208, ry = targetCardY(w, h);
             gg.fill(rx, ry, rx + 198, ry + 64, 0x9909131F);
             gg.fill(rx, ry, rx + 198, ry + 1, 0xCC4EE2EC);
             if (locked.isPresent()) {
                 var t = locked.get();
                 double dist = t.distanceTo(ship.getX(), ship.getY(), ship.getZ());
-                double spd = Math.max(20.0, ship.isPulseActive() ? 112.0 : Math.max(37.0, ship.getDisplaySpeed()));
+                double spd = Math.max(20.0, ship.isPulseActive() ? ship.getDisplaySpeed() : Math.max(37.0, ship.getDisplaySpeed()));
                 int eta = (int) Math.max(1, Math.round(Math.max(0.0, dist - t.atmoRadius()) / spd));
                 gg.drawString(font, "锁定目标：" + t.label(), rx + 8, ry + 7,
                     t.hasTitanium() ? 0xFFE6D4FF : 0xFF88F5FF, false);

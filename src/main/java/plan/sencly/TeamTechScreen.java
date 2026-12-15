@@ -221,6 +221,10 @@ public final class TeamTechScreen extends Screen {
         }
     }
 
+    private static final String[] WALLET_ITEMS={"sencly:matrix_blue","sencly:matrix_red","sencly:matrix_yellow","sencly:matrix_purple","sencly:matrix_green"};
+    private static final String[] WALLET_LABELS={"蓝","红","黄","紫","绿"};
+    private static final int[] WALLET_COLORS={0xff75cfff,0xffff8886,GOLD,0xffd78cff,0xff62f7a0};
+
     @Override public void render(GuiGraphics g,int mx,int my,float delta){
         g.fill(0,0,width,height,0xa4000712);
         g.fill(x-1,y-1,x+w+1,y+h+1,LINE);
@@ -238,25 +242,23 @@ public final class TeamTechScreen extends Screen {
         // Matrix wallet bar with live GTNH icons (all 5 DSP matrices) & tab completion bar
         g.fill(x,y+20,x+w,y+40,0xff0d1d2d);
         g.fill(x,y+39,x+w,y+40,0xff1e384e);
-        g.renderItem(iconStack("sencly:matrix_blue"), x+6, y+22);
-        label(g,"蓝 "+view.blue(),x+24,y+26,44,0xff75cfff);
-        g.renderItem(iconStack("sencly:matrix_red"), x+70, y+22);
-        label(g,"红 "+view.red(),x+88,y+26,44,0xffff8886);
-        g.renderItem(iconStack("sencly:matrix_yellow"), x+134, y+22);
-        label(g,"黄 "+view.yellow(),x+152,y+26,44,GOLD);
-        g.renderItem(iconStack("sencly:matrix_purple"), x+198, y+22);
-        label(g,"紫 "+view.purple(),x+216,y+26,44,0xffd78cff);
-        g.renderItem(iconStack("sencly:matrix_green"), x+262, y+22);
-        label(g,"绿 "+view.green(),x+280,y+26,44,0xff62f7a0);
-
+        int[] balances={view.blue(),view.red(),view.yellow(),view.purple(),view.green()};
+        boolean wide=w>=420;
+        int cell=(w-(wide?104:12))/5;
+        for(int i=0;i<5;i++){
+            int left=x+6+i*cell;
+            g.renderItem(iconStack(WALLET_ITEMS[i]),left,y+22);
+            label(g,WALLET_LABELS[i]+" "+balances[i],left+18,y+26,cell-20,WALLET_COLORS[i]);
+        }
         var list=visible();
-        long count=list.stream().filter(Node::done).count();
-        String prog="已解锁 "+count+"/"+list.size();
-        int barW=84, barX=x+w-barW-8, barY=y+33;
-        label(g,prog,barX,y+23,barW,DIM);
-        g.fill(barX,barY,barX+barW,barY+3,0xff1c3244);
-        int filled=list.isEmpty()?0:(int)(barW*count/list.size());
-        if(filled>0) g.fill(barX,barY,barX+filled,barY+3,ACTIVE);
+        if(wide){
+            long count=list.stream().filter(Node::done).count();
+            int barW=84,barX=x+w-barW-8,barY=y+33;
+            label(g,"已解锁 "+count+"/"+list.size(),barX,y+23,barW,DIM);
+            g.fill(barX,barY,barX+barW,barY+3,0xff1c3244);
+            int filled=list.isEmpty()?0:(int)(barW*count/list.size());
+            if(filled>0) g.fill(barX,barY,barX+filled,barY+3,ACTIVE);
+        }
 
         // Subtle tech-grid dots
         for(int a=x+10;a<x+w-6;a+=14) for(int b=y+46;b<y+h-54;b+=14) g.fill(a,b,a+1,b+1,0xff20364a);

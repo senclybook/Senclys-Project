@@ -138,15 +138,24 @@ public final class MultiblockBlocks {
         public EnergyHatchBE(BlockPos pos, BlockState state) { super(ENERGY_HATCH_TYPE.get(), pos, state); }
 
         public void bind(BlockPos controller) {
-            if (!Objects.equals(controllerPos, controller)) {
-                controllerPos = controller.immutable();
-                setChanged();
-            }
+            if (Objects.equals(controllerPos, controller)) return;
+            if (controllerPos != null && level != null && level.hasChunkAt(controllerPos)
+                    && level.getBlockEntity(controllerPos) instanceof MultiblockHost old
+                    && MultiblockHost.ownsHatch(old, worldPosition, true)) return;
+            controllerPos = controller.immutable();
+            setChanged();
+        }
+
+        void unbind(BlockPos controller) {
+            if (!Objects.equals(controllerPos, controller)) return;
+            controllerPos = null;
+            setChanged();
         }
 
         void tickServer(ServerLevel level) {
             if (isRemoved() || stored <= 0 || controllerPos == null || !level.hasChunkAt(controllerPos)) return;
-            if (level.getBlockEntity(controllerPos) instanceof MultiblockHost host) {
+            if (level.getBlockEntity(controllerPos) instanceof MultiblockHost host
+                    && MultiblockHost.ownsHatch(host, worldPosition, true)) {
                 int offer = Math.min(RATE, stored);
                 int moved = host.receiveMultiblockEnergy(offer, false);
                 if (moved > 0) {
@@ -199,16 +208,37 @@ public final class MultiblockBlocks {
         public ItemHatchBE(BlockPos pos, BlockState state) { super(ITEM_HATCH_TYPE.get(), pos, state); }
 
         public void bind(BlockPos controller) {
-            if (!Objects.equals(controllerPos, controller)) {
-                controllerPos = controller.immutable();
-                setChanged();
-            }
+            if (Objects.equals(controllerPos, controller)) return;
+            if (controllerPos != null && level != null && level.hasChunkAt(controllerPos)
+                    && level.getBlockEntity(controllerPos) instanceof MultiblockHost old
+                    && MultiblockHost.ownsHatch(old, worldPosition, false)) return;
+            controllerPos = controller.immutable();
+            setChanged();
         }
 
-        IItemHandler proxy() {
-            if (level == null || controllerPos == null || !level.hasChunkAt(controllerPos)) return null;
-            return level.getBlockEntity(controllerPos) instanceof MultiblockHost host ? host.multiblockItems() : null;
+        void unbind(BlockPos controller) {
+            if (!Objects.equals(controllerPos, controller)) return;
+            controllerPos = null;
+            setChanged();
         }
+
+        private IItemHandler delegate() {
+            if (isRemoved() || level == null || controllerPos == null || !level.hasChunkAt(controllerPos)) return null;
+            return level.getBlockEntity(controllerPos) instanceof MultiblockHost host
+                && MultiblockHost.ownsHatch(host, worldPosition, false) ? host.multiblockItems() : null;
+        }
+
+        // Keep one forwarding facade; cached capabilities never retain an obsolete host.
+        private final IItemHandler forwarding = new IItemHandler() {
+            @Override public int getSlots() { var h = delegate(); return h == null ? 0 : h.getSlots(); }
+            @Override public int getSlotLimit(int slot) { var h = delegate(); return h == null || slot < 0 || slot >= h.getSlots() ? 0 : h.getSlotLimit(slot); }
+            @Override public ItemStack getStackInSlot(int slot) { var h = delegate(); return h == null || slot < 0 || slot >= h.getSlots() ? ItemStack.EMPTY : h.getStackInSlot(slot); }
+            @Override public boolean isItemValid(int slot, ItemStack stack) { var h = delegate(); return h != null && slot >= 0 && slot < h.getSlots() && h.isItemValid(slot, stack); }
+            @Override public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) { var h = delegate(); return h == null || slot < 0 || slot >= h.getSlots() ? stack : h.insertItem(slot, stack, simulate); }
+            @Override public ItemStack extractItem(int slot, int amount, boolean simulate) { var h = delegate(); return h == null || slot < 0 || slot >= h.getSlots() ? ItemStack.EMPTY : h.extractItem(slot, amount, simulate); }
+        };
+
+        IItemHandler proxy() { return forwarding; }
 
         @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider reg) {
             super.saveAdditional(tag, reg);

@@ -21,6 +21,10 @@ final class ResearchShaped extends ShapedRecipe {
         // Client recipe viewers may preview recipes. Only the server provides output slots.
         return super.matches(input, level) && (level.isClientSide || Research.matchesOwner(level, input, requires));
     }
+    String requiredResearch() { return requires; }
+
+    boolean matchesAuthorizedInput(CraftingInput input, Level level) { return super.matches(input, level); }
+
     @Override public RecipeSerializer<?> getSerializer() { return SERIALIZER; }
 
     static final RecipeSerializer<ResearchShaped> SERIALIZER = new RecipeSerializer<>() {

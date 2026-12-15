@@ -60,6 +60,10 @@ public final class LogisticsMath {
         return sameDimension ? planetaryEnergyCost(distanceBlocks) : INTERSTELLAR_TRIP_FE;
     }
 
+    static boolean canDispatchAt(long lastDispatch, long now) {
+        return lastDispatch == Long.MIN_VALUE || now < lastDispatch || now - lastDispatch >= 20;
+    }
+
     /** Computes maximum item count moved in one dispatch based on available fleet units. */
     public static int batchSize(boolean sameDimension, int drones, int vessels) {
         if (sameDimension) {
@@ -68,6 +72,12 @@ public final class LogisticsMath {
         }
         int v = Math.clamp(vessels, 0, MAX_VESSELS);
         return v * VESSEL_BATCH;
+    }
+
+    static boolean sharesNetwork(java.util.UUID source, boolean sourcePublic,
+                                 java.util.UUID destination, boolean destinationPublic) {
+        return source != null && destination != null
+            && (source.equals(destination) || sourcePublic && destinationPublic);
     }
 
     /** Checks whether a supply tower can serve a demand tower under DSP channel + scope rules. */

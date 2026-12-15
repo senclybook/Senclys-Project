@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.UUID;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -45,6 +46,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import plan.sencly.Sencly;
+import plan.sencly.TieredPower;
 import plan.sencly.research.Research;
 
 /**
@@ -55,6 +57,7 @@ import plan.sencly.research.Research;
 public final class StarshipEntity extends Entity {
     public static final int MAX_FUEL = 10_000;
     public static final int DEFAULT_START_FUEL = 3_000;
+    private static final int FE_PER_FUEL_UNIT = 50; // Full 200,000 FE cell gives the existing 4,000 fuel.
     public static final ResourceKey<Level> STAR_SPACE_KEY =
         ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(StarspaceMath.STAR_SPACE_ID));
 
@@ -87,7 +90,10 @@ public final class StarshipEntity extends Entity {
     private byte inputForward, inputStrafe, inputVertical;
     private boolean inputPulse;
     private int inputFreshTicks;
+    private UUID inputPilot;
     private int transitionCooldown;
+    private boolean transitioning;
+    boolean isTransitioning() { return transitioning; }
     private int warnCooldown;
     private int laserCooldown;
     private int warpCooldown;
@@ -144,6 +150,8 @@ public final class StarshipEntity extends Entity {
     }
 
     void applyPilotInput(byte forward, byte strafe, byte vertical, boolean pulse, float yaw, float pitch) {
+        if (!(getFirstPassenger() instanceof ServerPlayer pilot)) return;
+        this.inputPilot = pilot.getUUID();
         this.inputForward = (byte) Mth.clamp(forward, -1, 1);
         this.inputStrafe = (byte) Mth.clamp(strafe, -1, 1);
         this.inputVertical = (byte) Mth.clamp(vertical, -1, 1);
@@ -151,6 +159,24 @@ public final class StarshipEntity extends Entity {
         this.targetYaw = yaw;
         this.targetPitch = Mth.clamp(pitch, -80.0f, 80.0f);
         this.inputFreshTicks = 10;
+    }
+
+    private void clearPilotInput() {
+        inputPilot = null;
+        inputFreshTicks = 0;
+        inputForward = 0;
+        inputStrafe = 0;
+        inputVertical = 0;
+        inputPulse = false;
+        targetYaw = getYRot();
+        targetPitch = getXRot();
+    }
+
+    @Override
+    protected void removePassenger(Entity passenger) {
+        boolean wasPilot = passenger == getFirstPassenger();
+        super.removePassenger(passenger);
+        if (wasPilot) clearPilotInput();
     }
 
     @Override public boolean isPickable() { return !isRemoved(); }
@@ -183,22 +209,40 @@ public final class StarshipEntity extends Entity {
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
         ItemStack stack = player.getItemInHand(hand);
         if (!level().isClientSide && player instanceof ServerPlayer sp) {
-            int addFuel = fuelValue(stack);
-            if (addFuel > 0) {
-                if (getFuel() >= MAX_FUEL) {
+            String fuelId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+            boolean cell = fuelId.equals("sencly:energy_cell");
+            int charge = cell ? TieredPower.getCellEnergy(stack) : 0;
+            int supplied = cell ? charge / FE_PER_FUEL_UNIT : fuelValue(fuelId);
+            if (cell || supplied > 0) {
+                int room = MAX_FUEL - getFuel();
+                if (room == 0) {
                     Sencly.tell(sp, "星舰燃料舱已满（100%）。");
                     return InteractionResult.CONSUME;
                 }
-                setFuel(getFuel() + addFuel);
-                String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
-                if (!sp.isCreative()) {
-                    stack.shrink(1);
-                    if (id.equals("stellaris:fuel_bucket")) {
-                        Sencly.give(sp, new ItemStack(Items.BUCKET));
-                    }
+                if (cell && supplied == 0) {
+                    Sencly.tell(sp, "工业蓄电池至少需有 " + FE_PER_FUEL_UNIT + " FE 才能为星舰补给。");
+                    return InteractionResult.CONSUME;
                 }
+                if (!cell && supplied > room && !sp.isCreative() && !sp.isShiftKeyDown()) {
+                    Sencly.tell(sp, "燃料舱只剩 " + room + " 容量，这一份燃料可补给 " + supplied
+                        + "。请换小份燃料，或潜行右键确认加满（多余燃料会损失）。");
+                    return InteractionResult.CONSUME;
+                }
+                int accepted = Math.min(room, supplied);
+                if (!sp.isCreative()) {
+                    if (cell) {
+                        TieredPower.setCellEnergy(stack, charge - accepted * FE_PER_FUEL_UNIT);
+                    } else {
+                        stack.shrink(1);
+                        if (fuelId.equals("stellaris:fuel_bucket")) Sencly.give(sp, new ItemStack(Items.BUCKET));
+                    }
+                    sp.getInventory().setChanged();
+                }
+                setFuel(getFuel() + accepted);
                 level().playSound(null, blockPosition(), SoundEvents.BUCKET_EMPTY, SoundSource.PLAYERS, 0.8f, 1.2f);
-                Sencly.tell(sp, "星舰补给完成：当前燃料 " + (getFuel() * 100 / MAX_FUEL) + "%（" + getFuel() + "/" + MAX_FUEL + "）。");
+                String extra = !cell && !sp.isCreative() && supplied > accepted
+                    ? "，未装入的 " + (supplied - accepted) + " 已耗散" : "";
+                Sencly.tell(sp, "星舰补给 +" + accepted + extra + "。当前 " + getFuel() + "/" + MAX_FUEL + "。");
                 return InteractionResult.CONSUME;
             }
             if (sp.isShiftKeyDown() && stack.isEmpty() && getPassengers().isEmpty()) {
@@ -206,29 +250,37 @@ public final class StarshipEntity extends Entity {
                 return InteractionResult.CONSUME;
             }
             if (getPassengers().isEmpty()) {
-                sp.startRiding(this);
-                StarshipNet.syncPlayer(sp);
-                Sencly.tell(sp, "已进入星舰驾驶舱：W/S 推力 · 鼠标转向 · Space 爬升/脉冲 · G 脉冲引擎 · Ctrl 下降。抬头拉升过 Y=380 即可冲出大气层！");
+                if (sp.startRiding(this) && sp.getVehicle() == this) {
+                    StarshipNet.syncPlayer(sp);
+                    Sencly.tell(sp, "已进入星舰驾驶舱：W/S 推力 · 鼠标转向 · Space 爬升/脉冲 · G 脉冲引擎 · Ctrl 下降。抬头拉升过 Y=380 即可冲出大气层！");
+                }
                 return InteractionResult.CONSUME;
             }
         }
         return InteractionResult.sidedSuccess(level().isClientSide);
     }
 
-    private void packIntoInventory(ServerPlayer sp) {
-        ItemStack shipItem = StarshipItem.createWithFuel(getFuel());
-        Sencly.give(sp, shipItem);
+    void packIntoInventory(ServerPlayer sp) {
+        if (isRemoved() || isVehicle()) return;
+        // A stowed starship is indivisible. Reserve a real slot rather than dropping
+        // it out of an overflowing inventory (especially dangerous during EVA).
+        var inventory = sp.getInventory();
+        int freeSlot = inventory.getFreeSlot();
+        if (freeSlot < 0) {
+            Sencly.tell(sp, "背包没有空位，星舰留在原地。");
+            return;
+        }
+        ItemStack shipItem = StarshipItem.createPacked(getFuel(), encodedReturnCoords());
+        inventory.setItem(freeSlot, shipItem);
+        inventory.setChanged();
         level().playSound(null, blockPosition(), SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.PLAYERS, 0.8f, 1.1f);
         Sencly.tell(sp, "已收纳星际飞船（保留燃料 " + (getFuel() * 100 / MAX_FUEL) + "%）。");
         discard();
     }
 
-    private static int fuelValue(ItemStack stack) {
-        if (stack.isEmpty()) return 0;
-        String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+    private static int fuelValue(String id) {
         return switch (id) {
             case "stellaris:fuel_bucket" -> 10_000;
-            case "sencly:energy_cell" -> 4_000;
             case "sencly:refined_fuel" -> 2_500;
             case "sencly:graphite" -> 1_200;
             case "minecraft:coal_block" -> 1_000;
@@ -263,10 +315,7 @@ public final class StarshipEntity extends Entity {
 
         ServerPlayer pilot = getFirstPassenger() instanceof ServerPlayer sp ? sp : null;
         if (pilot == null) {
-            inputForward = 0;
-            inputStrafe = 0;
-            inputVertical = 0;
-            inputPulse = false;
+            clearPilotInput();
             entityData.set(DATA_PULSE, false);
             entityData.set(DATA_ROLL, (int) (entityData.get(DATA_ROLL) * 0.8f));
             Vec3 vel = getDeltaMovement();
@@ -281,13 +330,12 @@ public final class StarshipEntity extends Entity {
             return;
         }
 
-        if (inputFreshTicks > 0) {
+        if (inputFreshTicks > 0 && pilot.getUUID().equals(inputPilot)) {
             inputFreshTicks--;
         } else {
-            inputForward = 0;
-            inputStrafe = 0;
-            inputVertical = 0;
-            inputPulse = false;
+            // A vacant tick is not guaranteed between pilots; never transfer one
+            // player's live thrust or steering target to the next seat occupant.
+            clearPilotInput();
         }
 
         // Smooth aerospace orientation following pilot mouse look
@@ -319,7 +367,7 @@ public final class StarshipEntity extends Entity {
                     Vec3 toTarget = new Vec3(target.x() - getX(), target.y() - getY(), target.z() - getZ()).normalize();
                     pulseDir = look.scale(0.82).add(toTarget.scale(0.18)).normalize();
                 }
-                vel = vel.scale(0.86).add(pulseDir.scale(0.78));
+                vel = vel.scale(0.86).add(pulseDir.scale(StarspaceMath.pulseThrust(Research.isUnlocked(pilot, Stellaris.TECH_GRAVITY))));
                 double maxPulse = Research.isUnlocked(pilot, Stellaris.TECH_GRAVITY)
                     ? 8.5 : StarspaceMath.PULSE_MAX_SPEED;
                 if (vel.length() > maxPulse) {
@@ -352,8 +400,10 @@ public final class StarshipEntity extends Entity {
                 accel = accel.add(right.scale(inputStrafe * 0.11));
                 accel = accel.add(0, inputVertical * 0.14, 0);
             } else {
-                // Emergency low-thrust glide so player can always land safely even at 0 fuel
+                // Keep the low-thrust glide, and allow controlled loss of altitude without fuel.
+                // The player's advertised descent key must remain usable after re-entry effects end.
                 accel = accel.add(look.scale(inputForward * 0.05));
+                if (inputVertical < 0) accel = accel.add(0, -0.06, 0);
             }
             // Hover stabilization when airborne with no vertical input; gentle descent if grounded/descending
             double drag = onGround() && inputForward == 0 && inputVertical <= 0 ? 0.72 : 0.88;
@@ -389,7 +439,9 @@ public final class StarshipEntity extends Entity {
     }
 
     private void tryBreakIntoStarSpace(ServerLevel currentLevel, ServerPlayer pilot) {
-        if (!pilot.isCreative() && !Stellaris.canDepart(pilot)) {
+        ResourceLocation origin = currentLevel.dimension().location();
+        boolean emergency = !pilot.isCreative() && !Stellaris.canDepart(pilot);
+        if (emergency && !Stellaris.canEvacuateToSpace(origin, STAR_SPACE_KEY.location())) {
             setDeltaMovement(getDeltaMovement().x, -0.4, getDeltaMovement().z);
             if (warnCooldown == 0) {
                 warnCooldown = 60;
@@ -407,13 +459,32 @@ public final class StarshipEntity extends Entity {
         }
         var bodies = StarshipNet.serverBodies(pilot.server);
         String fromDim = currentLevel.dimension().location().toString();
-        returnCoords.put(fromDim, new double[]{getX(), getZ()});
+        boolean charted = StarspaceMath.findByDimension(bodies, fromDim).isPresent();
+        // Preserve the emergency route out of old and uncharted dimensions. The flight
+        // chart cannot land there, so do not present their departure as a return beacon.
+        double[] priorBeacon = charted ? returnCoords.put(fromDim, new double[]{getX(), getZ()}) : null;
         var spawn = StarspaceMath.exitSpawnPos(bodies, fromDim);
         // Returning from an off-world planet to space is emergency-free; leaving Overworld burns small launch boost
         boolean fromHome = currentLevel.dimension().equals(Level.OVERWORLD);
         int nextFuel = (fromHome && !pilot.isCreative()) ? Math.max(0, getFuel() - 200) : getFuel();
-        Sencly.tell(pilot, "已突破大气层进入「恒星系 3D 实景空域」！准星对准发光星球长按 G（或 W+Space）启动脉冲引擎！");
-        transferWithPilot(pilot, space, new Vec3(spawn.x(), spawn.y(), spawn.z()), spawn.yaw(), spawn.pitch(), nextFuel, 0);
+        boolean launched = false;
+        try {
+            launched = transferWithPilot(pilot, space, new Vec3(spawn.x(), spawn.y(), spawn.z()), spawn.yaw(), spawn.pitch(), nextFuel, 0);
+        } finally {
+            if (charted && !launched) {
+                if (priorBeacon == null) returnCoords.remove(fromDim);
+                else returnCoords.put(fromDim, priorBeacon);
+            }
+        }
+        if (launched) {
+            if (emergency) {
+                Sencly.tell(pilot, "已紧急撤离。当前队伍未解锁星际航行，可返回母星，暂不能前往其他星球。");
+            } else if (charted) {
+                Sencly.tell(pilot, "已突破大气层进入「恒星系 3D 实景空域」！准星对准发光星球长按 G（或 W+Space）启动脉冲引擎！");
+            } else {
+                Sencly.tell(pilot, "已从未收录维度紧急撤离至母星近轨。星图没有返回该维度的航线。");
+            }
+        }
     }
 
     private void tickStarSpaceServer(ServerLevel space, ServerPlayer pilot) {
@@ -435,12 +506,13 @@ public final class StarshipEntity extends Entity {
         // 2. Lazy deterministic physical asteroid cluster placement near the ship
         if (tickCount % 20 == 0) {
             var beltData = AsteroidBeltData.get(space);
-            var clusters = StarspaceMath.asteroidClusters(pilot.server.overworld().getSeed(), bodies);
+            long flightSeed = GalaxyData.flightSeed(pilot.server);
+            var clusters = StarspaceMath.asteroidClusters(flightSeed, bodies);
             for (var c : clusters) {
                 if (beltData.isPlaced(c.index())) continue;
                 double distSq = distanceToSqr(c.x(), c.y(), c.z());
                 if (distSq <= 155.0 * 155.0) {
-                    placeAsteroidCluster(space, c, pilot.server.overworld().getSeed());
+                    placeAsteroidCluster(space, c, flightSeed);
                     beltData.markPlaced(c.index());
                 }
             }
@@ -477,9 +549,10 @@ public final class StarshipEntity extends Entity {
             lx = Mth.clamp((getX() - target.x()) * 1.4, -180.0, 180.0);
             lz = Mth.clamp((getZ() - target.z()) * 1.4, -180.0, 180.0);
         }
-        Sencly.tell(pilot, "正在再入「" + target.label() + "」大气层"
-            + (saved != null ? "（已自动校准回上次起飞基地上空）" : "") + "！请保持姿态减速着陆。");
-        transferWithPilot(pilot, dest, new Vec3(lx, StarspaceMath.REENTRY_ALTITUDE, lz), getYRot(), 18.0f, getFuel(), 90);
+        if (transferWithPilot(pilot, dest, new Vec3(lx, StarspaceMath.REENTRY_ALTITUDE, lz), getYRot(), 18.0f, getFuel(), 90)) {
+            Sencly.tell(pilot, "正在再入「" + target.label() + "」大气层"
+                + (saved != null ? "（已自动校准回上次起飞基地上空）" : "") + "！请保持姿态减速着陆。");
+        }
     }
 
     /**
@@ -521,28 +594,68 @@ public final class StarshipEntity extends Entity {
         if (state.isAir() || state.hasBlockEntity()) return false;
         float hardness = state.getDestroySpeed(sl, pos);
         if (hardness < 0.0f || hardness > 50.0f) return false;
+        // Respect the same cancellation path as ordinary mining (claims, game mode and other server rules).
+        if (net.neoforged.neoforge.common.CommonHooks.fireBlockBreak(sl, pilot.gameMode.getGameModeForPlayer(), pilot, pos, state)
+                .isCanceled()) return false;
+        if (!sl.getBlockState(pos).equals(state)) return false;
 
-        List<ItemStack> drops = Block.getDrops(state, sl, pos, null, pilot, new ItemStack(Items.NETHERITE_PICKAXE));
+        var drops = new java.util.ArrayList<>(Block.getDrops(state, sl, pos, null, pilot, new ItemStack(Items.NETHERITE_PICKAXE)));
         ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(state.getBlock());
-        sl.destroyBlock(pos, false, pilot);
-        for (ItemStack drop : drops) {
-            if (!drop.isEmpty()) Sencly.give(pilot, drop.copy());
-        }
-        // Preserve off-world titanium co-drop even when laser-mining space asteroid ores!
+        // Fit the whole batch, including the companion titanium ore, before consuming the asteroid block.
         if (Stellaris.EXTERNAL_MOD_ID.equals(blockId.getNamespace())) {
             int bonusTi = switch (blockId.getPath()) {
                 case "moon_desh_ore" -> 1;
                 case "mars_ostrum_ore", "mars_tharsite_ore" -> 2;
                 default -> 0;
             };
-            if (bonusTi > 0) {
-                Sencly.give(pilot, new ItemStack(StellarisItems.RAW_TITANIUM.get(), bonusTi));
-            }
+            if (bonusTi > 0) drops.add(new ItemStack(StellarisItems.RAW_TITANIUM.get(), bonusTi));
         }
+        var inventory = pilot.getInventory();
+        var previous = inventory.items.stream().map(ItemStack::copy).toList();
+        var cargo = stageLaserCargo(inventory, previous, drops);
+        if (cargo == null) {
+            if (warnCooldown == 0) {
+                warnCooldown = 40;
+                Sencly.tell(pilot, "背包装不下全部矿物，矿块没有被开采。");
+            }
+            return false;
+        }
+        if (!sl.destroyBlock(pos, false, pilot)) return false;
+        for (int slot = 0; slot < cargo.size(); slot++) {
+            ItemStack stack = cargo.get(slot);
+            if (!ItemStack.matches(previous.get(slot), stack)) inventory.setItem(slot, stack);
+        }
+        inventory.setChanged();
         sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
             10, 0.3, 0.3, 0.3, 0.06);
         sl.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_BREAK, SoundSource.BLOCKS, 0.65f, 1.35f);
         return true;
+    }
+
+    private static List<ItemStack> stageLaserCargo(net.minecraft.world.entity.player.Inventory inventory,
+                                                   List<ItemStack> before, List<ItemStack> drops) {
+        var simulated = new java.util.ArrayList<ItemStack>(before.size());
+        for (var slot : before) simulated.add(slot.copy());
+        for (ItemStack drop : drops) {
+            int remaining = drop.getCount();
+            if (drop.isEmpty()) continue;
+            int limit = inventory.getMaxStackSize(drop);
+            for (int i = 0; i < simulated.size() && remaining > 0; i++) {
+                ItemStack existing = simulated.get(i);
+                if (existing.isEmpty() || !ItemStack.isSameItemSameComponents(existing, drop)) continue;
+                int accepted = Math.min(remaining, Math.max(0, limit - existing.getCount()));
+                existing.grow(accepted);
+                remaining -= accepted;
+            }
+            for (int i = 0; i < simulated.size() && remaining > 0; i++) {
+                if (!simulated.get(i).isEmpty()) continue;
+                int accepted = Math.min(remaining, limit);
+                simulated.set(i, drop.copyWithCount(accepted));
+                remaining -= accepted;
+            }
+            if (remaining > 0) return null;
+        }
+        return simulated;
     }
 
     /**
@@ -562,13 +675,21 @@ public final class StarshipEntity extends Entity {
             Sencly.tell(pilot, "请先将准星对准一颗可着陆的 3D 行星，再按 [B] 启动空间翘曲跃迁！");
             return false;
         }
-        var target = targetOpt.get();
+        return warpToTarget(pilot, sl, targetOpt.get());
+    }
+
+    boolean warpToTarget(ServerPlayer pilot, ServerLevel sl, StarspaceMath.Body target) {
+        var targetKey = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(target.dimensionId()));
+        if (pilot.server.getLevel(targetKey) == null) {
+            Sencly.tell(pilot, "目标星球维度未加载，未消耗空间翘曲器。");
+            return false;
+        }
         double dist = target.distanceTo(getX(), getY(), getZ());
         if (dist <= target.atmoRadius() + 55.0) {
             Sencly.tell(pilot, "已抵达「" + target.label() + "」近轨区域，无需消耗空间翘曲器。");
             return false;
         }
-        if (!pilot.isCreative() && !consumeWarper(pilot)) {
+        if (!pilot.isCreative() && pilot.getInventory().countItem(Sencly.WARPER.get()) <= 0) {
             Sencly.tell(pilot, "背包缺少【空间翘曲器】（sencly:space_warper），无法启动瞬间曲速跃迁！");
             return false;
         }
@@ -581,6 +702,15 @@ public final class StarshipEntity extends Entity {
         double destY = Mth.clamp(target.y() + fromTarget.y * arriveDist, StarspaceMath.MIN_SPACE_Y + 20.0, StarspaceMath.MAX_SPACE_Y - 20.0);
         double destZ = target.z() + fromTarget.z * arriveDist;
 
+        if (!canWarpArrive(sl, new Vec3(destX, destY, destZ))) {
+            Sencly.tell(pilot, "近轨落点被阻挡，请换一条进场航线；未消耗空间翘曲器。");
+            return false;
+        }
+        if (!pilot.isCreative() && !consumeWarper(pilot)) {
+            Sencly.tell(pilot, "背包缺少【空间翘曲器】（sencly:space_warper），无法启动瞬间曲速跃迁！");
+            return false;
+        }
+
         sl.sendParticles(ParticleTypes.PORTAL, getX(), getY() + 0.8, getZ(), 30, 1.2, 1.0, 1.2, 0.35);
         setPos(destX, destY, destZ);
         setDeltaMovement(fromTarget.scale(-0.6));
@@ -589,6 +719,26 @@ public final class StarshipEntity extends Entity {
         sl.playSound(null, blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.0f, 0.85f);
         Sencly.tell(pilot, "✦ 空间翘曲完成：已瞬间跃迁至「" + target.label() + "」近轨（" + Math.round(arriveDist) + "m），向前推进即可再入着陆！");
         return true;
+    }
+
+    private boolean canWarpArrive(ServerLevel space, Vec3 dest) {
+        return hasArrivalClearance(space, dest, 0);
+    }
+
+    private boolean hasArrivalClearance(ServerLevel space, Vec3 dest, double headroom) {
+        var hull = getBoundingBox().move(dest.subtract(position())).expandTowards(0, headroom, 0);
+        var border = space.getWorldBorder();
+        if (hull.minX < border.getMinX() || hull.maxX > border.getMaxX()
+                || hull.minZ < border.getMinZ() || hull.maxZ > border.getMaxZ()) return false;
+        // Collision queries treat absent chunks as empty. Load the (at most four)
+        // footprint chunks so saved stations and asteroid rock cannot be skipped.
+        for (int x = Mth.floor(hull.minX) >> 4; x <= (Mth.floor(hull.maxX) >> 4); x++) {
+            for (int z = Mth.floor(hull.minZ) >> 4; z <= (Mth.floor(hull.maxZ) >> 4); z++) {
+                space.getChunk(x, z);
+            }
+        }
+        return !space.getBlockCollisions(this, hull).iterator().hasNext()
+            && space.getEntitiesOfClass(StarshipEntity.class, hull).stream().noneMatch(ship -> ship != this);
     }
 
     private static boolean consumeWarper(ServerPlayer pilot) {
@@ -604,25 +754,67 @@ public final class StarshipEntity extends Entity {
         return false;
     }
 
-    private void transferWithPilot(ServerPlayer pilot, ServerLevel dest, Vec3 pos, float yaw, float pitch,
-                                   int fuel, int reentryTicks) {
-        Map<String, double[]> carriedCoords = new LinkedHashMap<>(returnCoords);
-        pilot.stopRiding();
-        discard();
-        Entity moved = pilot.changeDimension(new DimensionTransition(dest, pos, Vec3.ZERO, yaw, pitch, DimensionTransition.DO_NOTHING));
-        if (moved instanceof ServerPlayer newPilot) {
-            StarshipEntity nextShip = new StarshipEntity(dest, pos.x, pos.y, pos.z, yaw, fuel);
-            nextShip.returnCoords.putAll(carriedCoords);
-            nextShip.setXRot(pitch);
-            nextShip.targetYaw = yaw;
-            nextShip.targetPitch = pitch;
-            nextShip.transitionCooldown = 65;
-            nextShip.entityData.set(DATA_REENTRY, reentryTicks);
-            dest.addFreshEntity(nextShip);
-            newPilot.startRiding(nextShip, true);
-            StarshipNet.syncPlayer(newPilot);
-            dest.playSound(null, BlockPos.containing(pos), SoundEvents.ENDER_DRAGON_FLAP, SoundSource.PLAYERS, 0.9f, 0.6f);
+    static final List<Vec3> TRANSIT_ARRIVAL_OFFSETS = List.of(Vec3.ZERO,
+        new Vec3(0, 4, 0), new Vec3(4, 0, 0), new Vec3(-4, 0, 0),
+        new Vec3(0, 0, 4), new Vec3(0, 0, -4), new Vec3(0, -4, 0));
+
+    private Vec3 safeTransitArrival(ServerLevel dest, Vec3 intended) {
+        for (Vec3 offset : TRANSIT_ARRIVAL_OFFSETS) {
+            Vec3 candidate = intended.add(offset);
+            // The seated pilot's head extends above the hull's collision shape.
+            if (hasArrivalClearance(dest, candidate, 0.85)) return candidate;
         }
+        return null;
+    }
+
+    private boolean transferWithPilot(ServerPlayer pilot, ServerLevel dest, Vec3 pos, float yaw, float pitch,
+                                   int fuel, int reentryTicks) {
+        transitionCooldown = 65;
+        StarshipEntity nextShip = new StarshipEntity(dest, pos.x, pos.y, pos.z, yaw, fuel);
+        Vec3 arrival = nextShip.safeTransitArrival(dest, pos);
+        if (arrival == null) {
+            Sencly.tell(pilot, "目标空域没有足够空间容纳星舰与乘员，转移已取消。");
+            return false;
+        }
+        nextShip.setPos(arrival.x, arrival.y, arrival.z);
+        nextShip.returnCoords.putAll(returnCoords);
+        nextShip.setXRot(pitch);
+        nextShip.targetYaw = yaw;
+        nextShip.targetPitch = pitch;
+        nextShip.transitionCooldown = 65;
+        nextShip.entityData.set(DATA_REENTRY, reentryTicks);
+        if (!dest.addFreshEntity(nextShip)) {
+            Sencly.tell(pilot, "星舰转移未完成，原舰仍在。");
+            return false;
+        }
+        boolean committed = false;
+        transitioning = true;
+        var source = pilot.serverLevel();
+        try {
+            pilot.stopRiding();
+            if (pilot.getVehicle() != null) {
+                Sencly.tell(pilot, "暂时无法离开原座舱，星舰转移未开始。");
+                return false;
+            }
+            Entity moved = pilot.changeDimension(new DimensionTransition(dest, arrival, Vec3.ZERO, yaw, pitch, DimensionTransition.DO_NOTHING));
+            if (moved instanceof ServerPlayer newPilot && newPilot.serverLevel() == dest
+                    && newPilot.startRiding(nextShip, true) && newPilot.getVehicle() == nextShip) {
+                committed = true;
+                discard();
+                StarshipNet.syncPlayer(newPilot);
+                dest.playSound(null, BlockPos.containing(arrival), SoundEvents.ENDER_DRAGON_FLAP, SoundSource.PLAYERS, 0.9f, 0.6f);
+            } else {
+                if (pilot.serverLevel() != source) {
+                    pilot.teleportTo(source, getX(), getY(), getZ(), getYRot(), getXRot());
+                }
+                if (pilot.serverLevel() == source && pilot.getVehicle() != this) pilot.startRiding(this, true);
+                Sencly.tell(pilot, "星舰转移未完成，原舰仍在。");
+            }
+        } finally {
+            transitioning = false;
+            if (!committed) nextShip.discard();
+        }
+        return committed;
     }
 
     private static void placeAsteroidCluster(ServerLevel space, StarspaceMath.AsteroidCluster cluster, long seed) {
@@ -655,7 +847,7 @@ public final class StarshipEntity extends Entity {
                         } else {
                             chosen = (roll < 0.65) ? Blocks.COBBLED_DEEPSLATE : Blocks.BASALT;
                         }
-                        space.setBlock(bp, chosen.defaultBlockState(), 2);
+                        if (space.isEmptyBlock(bp)) space.setBlock(bp, chosen.defaultBlockState(), 2);
                     }
                 }
             }
@@ -696,14 +888,17 @@ public final class StarshipEntity extends Entity {
         if (tag.contains("Fuel")) setFuel(tag.getInt("Fuel"));
         transitionCooldown = tag.getInt("Cooldown");
         entityData.set(DATA_REENTRY, tag.getInt("Reentry"));
+        restoreReturnCoords(tag.getCompound("ReturnCoords"));
+    }
+
+    void restoreReturnCoords(CompoundTag rc) {
         returnCoords.clear();
-        if (tag.contains("ReturnCoords")) {
-            CompoundTag rc = tag.getCompound("ReturnCoords");
             for (String key : rc.getAllKeys()) {
                 CompoundTag p = rc.getCompound(key);
-                returnCoords.put(key, new double[]{p.getDouble("X"), p.getDouble("Z")});
+                double x = p.getDouble("X"), z = p.getDouble("Z");
+                if (ResourceLocation.tryParse(key) != null && p.contains("X") && p.contains("Z")
+                        && Double.isFinite(x) && Double.isFinite(z)) returnCoords.put(key, new double[]{x, z});
             }
-        }
     }
 
     @Override
@@ -711,7 +906,10 @@ public final class StarshipEntity extends Entity {
         tag.putInt("Fuel", getFuel());
         tag.putInt("Cooldown", transitionCooldown);
         tag.putInt("Reentry", getReentryTicks());
-        if (!returnCoords.isEmpty()) {
+        if (!returnCoords.isEmpty()) tag.put("ReturnCoords", encodedReturnCoords());
+    }
+
+    CompoundTag encodedReturnCoords() {
             CompoundTag rc = new CompoundTag();
             returnCoords.forEach((k, v) -> {
                 CompoundTag p = new CompoundTag();
@@ -719,8 +917,7 @@ public final class StarshipEntity extends Entity {
                 p.putDouble("Z", v[1]);
                 rc.put(k, p);
             });
-            tag.put("ReturnCoords", rc);
-        }
+            return rc;
     }
 
     /** Tracks which deterministic asteroid clusters have already been materialized in star_space. */

@@ -23,7 +23,8 @@ final class Refiner extends Machine {
     }
 
     private ItemStack product(ItemStack stack) {
-        return recipe(stack).map(h->h.value().getResultItem(level.registryAccess()).copy()).orElse(ItemStack.EMPTY);
+        return recipe(stack).map(h->h.value().assemble(new SingleRecipeInput(stack.copyWithCount(1)),
+            level.registryAccess()).copy()).orElse(ItemStack.EMPTY);
     }
 
     private int time(ItemStack stack) {
@@ -63,10 +64,14 @@ final class Refiner extends Machine {
         return true;
     }
 
-    private boolean room(ItemStack output) {
-        return head.isEmpty() || (ItemStack.isSameItemSameComponents(head,output)
-            && head.getCount()+output.getCount()<=CAPACITY);
+    static boolean canStoreOutput(ItemStack head, ItemStack output) {
+        if (output.isEmpty()) return false;
+        int capacity=Math.min(CAPACITY,output.getMaxStackSize());
+        return output.getCount()<=capacity && (head.isEmpty()
+            || ItemStack.isSameItemSameComponents(head,output) && head.getCount()<=capacity-output.getCount());
     }
+
+    private boolean room(ItemStack output) { return canStoreOutput(head,output); }
 
     @Override void process(long time) {
         boolean changed=false;

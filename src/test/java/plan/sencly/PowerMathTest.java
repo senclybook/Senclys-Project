@@ -7,6 +7,12 @@ public final class PowerMathTest {
     }
 
     public static void main(String[] args) {
+        check(java.util.Arrays.equals(PowerMath.allocateEnergy(100, new int[]{100,1}), new int[]{99,1}), "returned unused FE share");
+        check(java.util.Arrays.equals(PowerMath.allocateEnergy(100, new int[]{1,100}), new int[]{1,99}), "sink order cannot lose FE");
+        check(java.util.Arrays.equals(PowerMath.allocateEnergy(5, new int[]{9,9,9}), new int[]{2,2,1}), "even FE shares");
+        check(PowerMath.exchangerBudget(4,4,275)==125 && PowerMath.exchangerBudget(4,5,400)==400,
+            "external energy budget shares tick and restores following tick");
+
         // Wind curve: blocked sky = 0, Y<=64 = 24 FE/t, Y>=160 = 64 FE/t, rain +10%, thunder +25%.
         check(PowerMath.windOutput(120, false, false, false) == 0, "wind needs open sky");
         check(PowerMath.windOutput(40, true, false, false) == 24, "wind clamped low altitude");

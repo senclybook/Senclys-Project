@@ -8,6 +8,15 @@ public final class LogisticsMathTest {
     }
 
     public static void main(String[] args) {
+        var red = new java.util.UUID(0, 1);
+        var blue = new java.util.UUID(0, 2);
+        check(LogisticsMath.sharesNetwork(red, false, red, false), "private same-team works");
+        check(!LogisticsMath.sharesNetwork(red, false, blue, false), "private teams isolated");
+        check(!LogisticsMath.sharesNetwork(red, true, blue, false), "public supply cannot reach private demand");
+        check(!LogisticsMath.sharesNetwork(red, false, blue, true), "private supply cannot reach public demand");
+        check(LogisticsMath.sharesNetwork(red, true, blue, true), "public both permits cross-team");
+        check(!LogisticsMath.sharesNetwork(null, true, blue, true), "unclaimed legacy towers cannot ship");
+
         // Channel wrapping
         check(LogisticsMath.clampChannel(0) == 16 && LogisticsMath.clampChannel(17) == 1
             && LogisticsMath.clampChannel(5) == 5, "channel wrap");
@@ -20,6 +29,13 @@ public final class LogisticsMathTest {
         check(LogisticsMath.planetaryEnergyCost(100) == 1300, "100m planetary cost");
         check(LogisticsMath.planetaryEnergyCost(5000) == 8000, "planetary cost cap");
         check(LogisticsMath.dispatchEnergyCost(false, 9999) == 12000, "interstellar flat trip cost");
+
+        // A source's fleet budget is shared across destination ticks, including the boundary.
+        check(LogisticsMath.canDispatchAt(Long.MIN_VALUE, 100), "new fleet can dispatch");
+        check(!LogisticsMath.canDispatchAt(100, 100), "no second trip in same tick");
+        check(!LogisticsMath.canDispatchAt(100, 119), "no second trip before 20 ticks");
+        check(LogisticsMath.canDispatchAt(100, 120), "fleet becomes available at 20 ticks");
+        check(LogisticsMath.canDispatchAt(100, 20), "clock rewind cannot jam fleet");
 
         // Batch throughput scaling
         check(LogisticsMath.batchSize(true, 1, 0) == 8 && LogisticsMath.batchSize(true, 8, 0) == 64

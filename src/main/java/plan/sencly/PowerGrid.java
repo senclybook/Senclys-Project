@@ -189,12 +189,15 @@ final class PowerGrid {
             if (ports.isEmpty()) return 0;
             List<IEnergyStorage> sinks = new ArrayList<>(ports.values());
             Collections.rotate(sinks, Math.floorMod(level.getGameTime(), sinks.size()));
-            int left = amount;
-            for (int i = 0; i < sinks.size() && left > 0; ++i) {
-                int share = Math.ceilDiv(left, sinks.size() - i);
-                left -= Math.clamp(sinks.get(i).receiveEnergy(share, simulate), 0, share);
+            int[] caps = new int[sinks.size()];
+            for (int i = 0; i < caps.length; i++) caps[i] = Math.clamp(sinks.get(i).receiveEnergy(amount, true), 0, amount);
+            int[] allocations = PowerMath.allocateEnergy(amount, caps);
+            int moved = 0;
+            for (int i = 0; i < allocations.length; i++) {
+                int share = allocations[i];
+                if (share > 0) moved += Math.clamp(sinks.get(i).receiveEnergy(share, simulate), 0, share);
             }
-            return amount - left;
+            return moved;
         } finally {
             ROUTING.remove();
         }

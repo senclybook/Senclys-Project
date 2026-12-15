@@ -106,6 +106,22 @@ public final class Research extends SavedData {
             .executes(list).then(Commands.literal("list").executes(list)).then(Commands.literal("status").executes(list))
             .then(Commands.literal("import_legacy").requires(src -> src.hasPermission(2))
                 .executes(ctx -> adopt(ctx.getSource().getPlayerOrException())))
+            .then(Commands.literal("rebind_assembler").requires(src -> src.hasPermission(2))
+                .executes(ctx -> {
+                    var operator = ctx.getSource().getPlayerOrException();
+                    return plan.sencly.Sencly.rebindTargetAssembler(operator, operator);
+                })
+                .then(Commands.argument("player", net.minecraft.commands.arguments.EntityArgument.player())
+                    .executes(ctx -> plan.sencly.Sencly.rebindTargetAssembler(ctx.getSource().getPlayerOrException(),
+                        net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx, "player")))))
+            .then(Commands.literal("rebind_lab").requires(src -> src.hasPermission(2))
+                .executes(ctx -> {
+                    var operator = ctx.getSource().getPlayerOrException();
+                    return plan.sencly.MatrixContent.rebindTargetLab(operator, operator);
+                })
+                .then(Commands.argument("player", net.minecraft.commands.arguments.EntityArgument.player())
+                    .executes(ctx -> plan.sencly.MatrixContent.rebindTargetLab(ctx.getSource().getPlayerOrException(),
+                        net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx, "player")))))
             .then(Commands.literal("unlock_tree").requires(src -> src.hasPermission(2))
                 .executes(ctx -> unlockTree(ctx.getSource().getPlayerOrException(), true) ? 1 : 0))
             .then(Commands.literal("unlock").then(Commands.argument("id", StringArgumentType.word())
@@ -145,7 +161,18 @@ public final class Research extends SavedData {
         return data.valid ? data : null;
     }
     private static TeamProgress ledger(ServerPlayer p) {
-        var server = p.serverLevel().getServer();
+        return ledger(p.serverLevel().getServer());
+    }
+
+    /** Read a machine owner's persisted team without requiring a player to be online. */
+    public static boolean isTeamUnlocked(ServerLevel level, UUID key, String id) {
+        if (key == null || !NODES.containsKey(id)) return false;
+        var state = ledger(level.getServer());
+        var entry = state == null ? null : state.teams.get(key);
+        return entry != null && entry.known.contains(id);
+    }
+
+    private static TeamProgress ledger(MinecraftServer server) {
         if (!server.isSameThread()) return null;
         String key = "sencly_team_tech";
         var storage = server.overworld().getDataStorage();
@@ -167,8 +194,17 @@ public final class Research extends SavedData {
             tell(p, "没有可导入的旧科研，或已由其他队伍导入。");
             return 0;
         }
+        refreshTeamCrafting(p.serverLevel().getServer(), key);
         tell(p, "旧版全服科研已归入队伍：" + teamName(p));
         return 1;
+    }
+
+    private static void refreshTeamCrafting(MinecraftServer server, UUID key) {
+        for (var member : server.getPlayerList().getPlayers()) {
+            if (key.equals(teamId(member)) && member.containerMenu instanceof net.minecraft.world.inventory.CraftingMenu menu) {
+                menu.slotsChanged(menu.getSlot(1).container);
+            }
+        }
     }
 
     public static UUID teamId(ServerPlayer p) {
@@ -200,6 +236,19 @@ public final class Research extends SavedData {
         UUID key = teamId(p);
         var state = ledger(p);
         return key != null && state != null && NODES.containsKey(id) && state.entry(key).known.contains(id);
+    }
+
+    /** Authorization for the Sencly assembler. Vanilla player/crafter matching stays unchanged. */
+    public static boolean canAutomate(Level level, net.minecraft.world.item.crafting.CraftingRecipe recipe, UUID team) {
+        return !(recipe instanceof ResearchShaped gated)
+            || (level instanceof ServerLevel world && world.getServer().isSameThread()
+                && isTeamUnlocked(world, team, gated.requiredResearch()));
+    }
+
+    public static boolean matchesAutomation(Level level, net.minecraft.world.item.crafting.CraftingRecipe recipe,
+                                            CraftingInput input, UUID team) {
+        return canAutomate(level, recipe, team) && (recipe instanceof ResearchShaped gated
+            ? gated.matchesAuthorizedInput(input, level) : recipe.matches(input, level));
     }
 
     // 1.21.1 CraftingContainer.asCraftInput crops empty borders but retains the actual
@@ -307,9 +356,7 @@ public final class Research extends SavedData {
                 p.getInventory().setChanged();
                 p.containerMenu.broadcastChanges();
                 p.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.8f, 1.15f);
-                for (var other : server.getPlayerList().getPlayers())
-                    if (key.equals(teamId(other)) && other.containerMenu instanceof net.minecraft.world.inventory.CraftingMenu menu)
-                        menu.slotsChanged(menu.getSlot(1).container);
+                refreshTeamCrafting(server, key);
                 tell(p, "队伍解锁：" + node.label() + "，扣除 " + node.cost().label());
                 return true;
             }

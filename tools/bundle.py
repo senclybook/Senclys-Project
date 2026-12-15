@@ -33,13 +33,17 @@ def bundle():
         for path in sorted(folder.rglob("*")):
             if "__pycache__" in path.parts or not path.is_file():
                 continue
-            if path.suffix in {".py", ".java", ".md", ".txt", ".csv", ".png", ".patch", ".cjs"}:
+            recipe_fixture = path.suffix in {".json", ".mcmeta"} and path.is_relative_to(
+                ROOT / "tools/audit-regression/factory-recipes")
+            if recipe_fixture or path.suffix in {".py", ".java", ".md", ".txt", ".csv", ".png", ".patch", ".cjs"}:
                 files.append(path)
     source_folders = [
         (ROOT / spec.rel_root / "src") if spec.rel_root != "." else (ROOT / "src")
         for spec in MODULES
     ]
-    for folder in (*source_folders, PACK):
+    # Preserve repository-root mirrors used by the shipped integrity tests.
+    mirrors = (ROOT / "config/ftbquests/quests", ROOT / "kubejs/server_scripts")
+    for folder in (*source_folders, PACK, *mirrors):
         if not folder.exists():
             continue
         for path in sorted(folder.rglob("*")):

@@ -501,7 +501,7 @@ public final class DysonSwarm {
         void tickServer(ServerLevel server) {
             if (checkTicks++ % 20 == 0) checkAndUpdate(server);
             int sails = getActiveSails(server.getServer());
-            if (formed && skyClear && sails > 0) {
+            if (formed && skyClear && sails > 0 && energy < DysonMath.RECEIVER_CAPACITY) {
                 if (lensTicks <= 0 && items.get(0).is(GRAVITON_LENS.get())) {
                     items.get(0).shrink(1);
                     if (items.get(0).isEmpty()) items.set(0, ItemStack.EMPTY);
@@ -510,9 +510,9 @@ public final class DysonSwarm {
                 boolean boosted = lensTicks > 0;
                 if (boosted) lensTicks--;
                 int out = DysonMath.rayReceiverOutput(sails, true, boosted);
-                lastOutput = out;
-                if (out > 0) {
-                    energy = Math.min(DysonMath.RECEIVER_CAPACITY, energy + out);
+                lastOutput = Math.min(out, DysonMath.RECEIVER_CAPACITY - energy);
+                if (lastOutput > 0) {
+                    energy += lastOutput;
                     if (checkTicks % 6 == 0) {
                         BlockPos top = collectorTop(lastFacing);
                         server.sendParticles(boosted ? ParticleTypes.REVERSE_PORTAL : ParticleTypes.END_ROD,

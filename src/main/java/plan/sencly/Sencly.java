@@ -97,6 +97,29 @@ public final class Sencly {
         if (!player.addItem(stack)) player.drop(stack, false);
     }
 
+    public static int rebindTargetAssembler(ServerPlayer operator, ServerPlayer representative) {
+        if (!operator.hasPermissions(2)) return 0;
+        var target = operator.pick(5.0, 0.0f, false);
+        if (!(target instanceof net.minecraft.world.phys.BlockHitResult hit)
+                || hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK
+                || !(operator.serverLevel().getBlockEntity(hit.getBlockPos()) instanceof Assembler assembler)) {
+            tell(operator, "请在 5 格内瞄准要重新绑定的装配台。");
+            return 0;
+        }
+        var team = plan.sencly.research.Research.teamId(representative);
+        if (team == null) {
+            tell(operator, "目标玩家的队伍尚未同步，未修改装配台。");
+            return 0;
+        }
+        if (!assembler.rebindResearchTeam(team)) {
+            tell(operator, "装配台已绑定该队伍，未做变更。");
+            return 0;
+        }
+        tell(operator, "装配台已绑定至 " + plan.sencly.research.Research.teamName(representative)
+            + "。保留库存、配方与进度；科研配方按新队伍科技核验。");
+        return 1;
+    }
+
     public static void tell(ServerPlayer p, String msg) {
         p.sendSystemMessage(Component.literal("◆ 天书工程  ").withStyle(ChatFormatting.GOLD)
             .append(Component.literal(msg).withStyle(ChatFormatting.AQUA)));
@@ -179,7 +202,7 @@ public final class Sencly {
             if(p.isShiftKeyDown() && p.level().getBlockEntity(event.getPos()) instanceof Machine device) {
                 if(device.belt) device.extract=!device.extract;
                 else if(device instanceof Sorter sorter) sorter.configure(p.getOffhandItem());
-                else if(device instanceof Assembler a) a.configure(p.getOffhandItem());
+                else if(device instanceof Assembler a) a.configure(p,p.getOffhandItem());
                 device.sync();
                 device.describe(p);
                 return;

@@ -197,6 +197,27 @@ final class LiquidPipes {
         return result;
     }
 
+    /** Try the default drain first, then other independently drainable fluid variants. */
+    static void tryDrainOffers(IFluidHandler input, java.util.function.Predicate<FluidStack> attempt) {
+        if (input == null) return;
+        List<FluidStack> tried = new ArrayList<>();
+        FluidStack first = input.drain(RATE, SIMULATE).copy();
+        if (!first.isEmpty()) {
+            if (first.getAmount() > RATE) first.setAmount(RATE);
+            if (attempt.test(first)) return;
+            tried.add(first);
+        }
+        for (int tank = 0; tank < input.getTanks(); tank++) {
+            FluidStack kind = input.getFluidInTank(tank);
+            if (kind.isEmpty() || tried.stream().anyMatch(f -> FluidStack.isSameFluidSameComponents(f, kind))) continue;
+            tried.add(kind.copy());
+            FluidStack amount = input.drain(kind.copyWithAmount(RATE), SIMULATE).copy();
+            if (amount.isEmpty() || !FluidStack.isSameFluidSameComponents(kind, amount)) continue;
+            if (amount.getAmount() > RATE) amount.setAmount(RATE);
+            if (attempt.test(amount)) return;
+        }
+    }
+
     static final class Motor extends BlockEntity {
         private FluidStack buffer = FluidStack.EMPTY;
         private int cursor;
@@ -228,12 +249,19 @@ final class LiquidPipes {
             if (!world.hasChunksAt(pos.offset(-2, 0, -2), pos.offset(2, 0, 2)) || !world.hasNeighborSignal(pos)) return;
             BlockPos source = pos.relative(facing.getOpposite());
             IFluidHandler input = port(world, source, facing);
-            boolean buffered = !buffer.isEmpty();
-            if (!buffered && input == null) return;
-            FluidStack offer = buffered ? buffer.copy() : input.drain(RATE, SIMULATE).copy();
-            if (offer.isEmpty()) return;
-            if (offer.getAmount() > RATE) offer.setAmount(RATE);
+            if (buffer.isEmpty() && input == null) return;
             List<Outlet> targets = outlets(world, pos, facing, source);
+            if (targets.isEmpty()) return;
+            if (!buffer.isEmpty()) {
+                attemptOffer(world, pos, facing, input, targets, buffer.copyWithAmount(Math.min(RATE, buffer.getAmount())), true);
+            } else {
+                tryDrainOffers(input, offer -> attemptOffer(world, pos, facing, input, targets, offer, false));
+            }
+        }
+
+        /** True means no other variant may execute this pulse, even if a handler changed mid-transfer. */
+        private boolean attemptOffer(Level world, BlockPos pos, Direction facing, IFluidHandler input,
+                                     List<Outlet> targets, FluidStack offer, boolean buffered) {
             for (int i = 0; i < targets.size(); i++) {
                 int index = (cursor % targets.size() + i) % targets.size();
                 Outlet target = targets.get(index);
@@ -244,10 +272,10 @@ final class LiquidPipes {
                 if (!buffered) {
                     // Claim only the type and volume for which we already have a willing sink.
                     FluidStack actual = input.drain(offer.copyWithAmount(room), EXECUTE);
-                    if (actual.isEmpty()) return;
+                    if (actual.isEmpty()) return true;
                     buffer = actual.copy();
                     setChanged();
-                    if (!FluidStack.isSameFluidSameComponents(offer, buffer)) return;
+                    if (!FluidStack.isSameFluidSameComponents(offer, buffer)) return true;
                 }
                 cursor = (index + 1) % targets.size();
                 // Reacquire after extraction in case a capability changed during the callback.
@@ -268,8 +296,9 @@ final class LiquidPipes {
                     }
                 }
                 setChanged();
-                return;
+                return true;
             }
+            return false;
         }
     }
 }

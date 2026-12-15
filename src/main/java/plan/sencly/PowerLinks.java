@@ -226,6 +226,13 @@ final class PowerLinks extends SavedData {
         if (!terminal(l,p)) { say(sp,"invalid"); return; }
         String target=id(l,p);
         Start start=starts.get(sp);
+        // A selected terminal cannot be reused across dimensions or after
+        // replacement. Let this valid click become the new starting point.
+        if (start!=null && (!start.dimension.equals(l.dimension().location())
+            || (l.hasChunkAt(start.pos) && (!start.id.equals(id(l,start.pos)) || !terminal(l,start.pos))))) {
+            starts.remove(sp);
+            start=null;
+        }
         if (start==null) {
             if (!graph.free(p,target)) { say(sp,"full"); return; }
             starts.put(sp,new Start(l.dimension().location(),p,target));
@@ -233,7 +240,7 @@ final class PowerLinks extends SavedData {
             return;
         }
         var q=start.pos;
-        if (!start.dimension.equals(l.dimension().location()) || !terminal(l,q) || !start.id.equals(id(l,q))) {
+        if (!l.hasChunkAt(q)) {
             say(sp,"gone"); return;
         }
         if (!allowed(sp,q)) { say(sp,"protected"); return; }

@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": ["PO"],
+  "key": {
+    "P": {"tag": "minecraft:planks"},
+    "O": {"item": "minecraft:oak_planks"}
+  },
+  "result": {"id": "minecraft:echo_shard", "count": 1}
+}

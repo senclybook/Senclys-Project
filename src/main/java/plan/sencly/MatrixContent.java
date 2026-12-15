@@ -36,6 +36,29 @@ public final class MatrixContent {
         () -> new Lab(BlockBehaviour.Properties.of().strength(2.5F, 6F).sound(SoundType.METAL)
             .requiresCorrectToolForDrops().lightLevel(state -> 7)));
 
+    /** Operator-only recovery for a lab left behind by a dissolved or migrated team. */
+    public static int rebindTargetLab(ServerPlayer operator, ServerPlayer representative) {
+        if (!operator.hasPermissions(2)) return 0;
+        var target = operator.pick(5.0, 0.0f, false);
+        if (!(target instanceof BlockHitResult hit) || hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK
+                || !(operator.serverLevel().getBlockEntity(hit.getBlockPos()) instanceof MatrixManufacturer lab)) {
+            operator.sendSystemMessage(Component.literal("请在 5 格内瞄准要重新绑定的矩阵研究站主控。"));
+            return 0;
+        }
+        var key = Research.teamId(representative);
+        if (key == null) {
+            operator.sendSystemMessage(Component.literal("目标玩家的队伍尚未同步，未修改研究站。"));
+            return 0;
+        }
+        if (!lab.rebindResearchTeam(key)) {
+            operator.sendSystemMessage(Component.literal("该研究站已绑定目标队伍，未做变更。"));
+            return 0;
+        }
+        operator.sendSystemMessage(Component.literal("矩阵研究站已绑定至 " + Research.teamName(representative)
+            + "。保留库存、电量和制造进度，后续按新队伍科技判断。"));
+        return 1;
+    }
+
     static void register(IEventBus bus) {
         MatrixManufacturer.register(bus);
         Sencly.ITEMS.registerItem("matrix_lab", props -> new BlockItem(LAB.get(), props) {
@@ -77,11 +100,20 @@ public final class MatrixContent {
             super.onRemove(state, level, pos, next, moving);
         }
 
+        @Override public void setPlacedBy(Level level, BlockPos pos, BlockState state,
+                net.minecraft.world.entity.LivingEntity placer, ItemStack stack) {
+            super.setPlacedBy(level, pos, state, placer, stack);
+            if (placer instanceof ServerPlayer p && level.getBlockEntity(pos) instanceof MatrixManufacturer lab)
+                lab.bindResearchTeam(p);
+        }
+
         private void open(Player player, Level level, BlockPos pos) {
             if (!(player instanceof ServerPlayer server) || server.isSpectator()) return;
             // Pre-upgrade labs had no block entity. Never replace an existing inventory.
             if (level.getBlockEntity(pos) == null) level.setBlockEntity(newBlockEntity(pos, level.getBlockState(pos)));
             if (!(level.getBlockEntity(pos) instanceof MatrixManufacturer lab)) return;
+            if (lab.manufacturing || (player.isShiftKeyDown() && player.getMainHandItem().isEmpty()))
+                lab.bindResearchTeam(server);
             if (player.isShiftKeyDown() && player.getMainHandItem().isEmpty()) {
                 lab.toggle();
                 server.displayClientMessage(Component.translatable("message.sencly.matrix_lab."

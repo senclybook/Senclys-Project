@@ -8,7 +8,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageTypes;
@@ -127,7 +129,7 @@ public final class Stellaris {
         if (!event.isDismounting()) return;
         if (!(event.getEntityMounting() instanceof ServerPlayer player)) return;
         if (!(event.getEntityBeingMounted() instanceof StarshipEntity ship)) return;
-        if (player.isCreative() || player.isSpectator()) return;
+        if (player.isCreative() || player.isSpectator() || ship.isTransitioning()) return;
         if ((ship.isInStarSpace() || ship.getReentryTicks() > 0) && ship.isFastOrReentering()) {
             event.setCanceled(true);
             Sencly.tell(player, "飞行安全锁：请先按 S 减速停稳（或待再入完成）后再按 Shift 出舱！");
@@ -153,22 +155,31 @@ public final class Stellaris {
         }
         // Emergency void rescue: return adrift EVA player to nearest starship or Homeworld spawn
         if (player.getY() < StarspaceMath.MIN_SPACE_Y - 15.0) {
-            var nearbyShips = player.serverLevel().getEntitiesOfClass(StarshipEntity.class,
-                player.getBoundingBox().inflate(256.0));
-            if (!nearbyShips.isEmpty()) {
-                StarshipEntity ship = nearbyShips.getFirst();
+            StarshipEntity ship = findRescueShip(player);
+            if (ship != null) {
                 player.teleportTo(ship.getX(), ship.getY() + 1.5, ship.getZ());
-                player.startRiding(ship, true);
-                Sencly.tell(player, "紧急空间牵引：已将漂移出舱的宇航员安全回收至星舰驾驶舱！");
-            } else {
-                ServerLevel home = player.server.overworld();
-                BlockPos sp = home.getSharedSpawnPos();
-                player.changeDimension(new DimensionTransition(home,
-                    new Vec3(sp.getX() + 0.5, sp.getY() + 1.0, sp.getZ() + 0.5),
-                    Vec3.ZERO, player.getYRot(), 0.0f, DimensionTransition.DO_NOTHING));
-                Sencly.tell(player, "紧急返航信标已触发：已将失联宇航员安全送回母星出生点！");
+                if (player.startRiding(ship) && player.getVehicle() == ship) {
+                    Sencly.tell(player, "紧急空间牵引：已将漂移出舱的宇航员安全回收至星舰驾驶舱！");
+                    return;
+                }
+            }
+            ServerLevel home = player.server.overworld();
+            BlockPos sp = home.getSharedSpawnPos();
+            var moved = player.changeDimension(new DimensionTransition(home,
+                new Vec3(sp.getX() + 0.5, sp.getY() + 1.0, sp.getZ() + 0.5),
+                Vec3.ZERO, player.getYRot(), 0.0f, DimensionTransition.DO_NOTHING));
+            if (moved instanceof ServerPlayer returned && returned.serverLevel() == home) {
+                Sencly.tell(returned, "紧急返航信标已触发：已将失联宇航员安全送回母星出生点！");
             }
         }
+    }
+
+    static StarshipEntity findRescueShip(ServerPlayer player) {
+        return player.serverLevel().getEntitiesOfClass(StarshipEntity.class,
+            player.getBoundingBox().inflate(256.0)).stream()
+            .filter(ship -> ship.isAlive() && !ship.isVehicle() && player.distanceToSqr(ship) <= 256 * 256)
+            .min(java.util.Comparator.comparingDouble(player::distanceToSqr))
+            .orElse(null);
     }
 
     /** Pressurized starship cockpit shields pilots from fall damage and vacuum oxygen damage. */
@@ -182,14 +193,22 @@ public final class Stellaris {
         }
     }
 
-    /** Block leaving Overworld to any external Stellaris planet/orbit or 3D star_space until interstellar_flight is unlocked. */
+    static boolean canEvacuateToSpace(ResourceLocation origin, ResourceLocation target) {
+        if (!StarspaceMath.STAR_SPACE_ID.equals(target.toString()) || !EXTERNAL_MOD_ID.equals(origin.getNamespace())) return false;
+        return switch (origin.getPath()) {
+            case "moon", "mars", "venus", "mercury" -> true;
+            default -> false;
+        };
+    }
+
+    /** Block new external destinations before interstellar_flight, but allow evacuation from an already reached planet. */
     private void onDimensionTravel(EntityTravelToDimensionEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         if (player.isCreative() || player.isSpectator()) return;
         ResourceLocation target = event.getDimension().location();
         boolean offworld = EXTERNAL_MOD_ID.equals(target.getNamespace())
             || StarspaceMath.STAR_SPACE_ID.equals(target.toString());
-        if (!offworld) return;
+        if (!offworld || canEvacuateToSpace(player.serverLevel().dimension().location(), target)) return;
         if (!canDepart(player)) {
             event.setCanceled(true);
             Sencly.tell(player, "轨道封锁：队伍尚未解锁「星际航行」科技（按 T 提交研究），禁止离开母星前往 " + target + "！");
@@ -210,6 +229,8 @@ public final class Stellaris {
 
         ServerLevel level = event.getLevel();
         ItemStack tool = event.getTool();
+        // Titanium is a by-product of a valid harvest, never of a no-drop break.
+        if (event.getDrops().isEmpty() || tool.isEmpty() || !tool.isCorrectToolForDrops(event.getState())) return;
         var enchantments = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
         if (!tool.isEmpty()) {
             var silkTouch = enchantments.getOrThrow(Enchantments.SILK_TOUCH);
@@ -259,24 +280,34 @@ public final class Stellaris {
         }
         if (plan == null) return;
         StarshipNet.syncPlayer(player);
-        StarterGalaxy.Planet first = plan.bodies().get(1);
-        int titanium = first.sites().stream()
-            .filter(s -> s.material() == StarterGalaxy.Resource.TITANIUM)
-            .mapToInt(StarterGalaxy.Site::units).sum();
-        Sencly.tell(player, "【恒星系星图】本存档随机恒星系已锁定，共 " + plan.bodies().size() + " 颗行星：");
-        for (var body : plan.bodies()) {
-            String tag = body.id().equals("home") ? "（当前母星 · 主世界）"
-                : body.id().equals("first") ? "（隔壁首航星 · 对应月球勘采 · 钛保底 " + titanium + " · 3D 空域脉冲引擎直飞）"
-                : "（外围行星 · 可由星舰脉冲航行抵达）";
-            Sencly.tell(player, "  · " + body.label() + " [" + body.id() + "] 轨道 " + body.orbit()
-                + " · 方位 " + body.angle() + "° " + tag);
+        var flightBodies = StarshipNet.serverBodies(player.server);
+        Sencly.tell(player, "【恒星系星图】驾驶舱实际航图（坐标单位：格）：");
+        for (var body : flightBodies) {
+            if (!body.landable()) continue;
+            boolean available = destinationLoaded(player.server, body.dimensionId());
+            Sencly.tell(player, "  · " + body.label() + " [" + Math.round(body.x()) + ", "
+                + Math.round(body.y()) + ", " + Math.round(body.z()) + "] "
+                + (available ? "· " + body.resourceNote() : "· 维度未加载，不可着陆"));
         }
-        Sencly.tell(player, "深空实景飞行：✓ 已启用 3D 恒星系空域（驾驶星际飞船冲破 Y=380 直入太空，脉冲引擎飞向 3D 星球再入着陆）");
+        Sencly.tell(player, destinationLoaded(player.server, StarspaceMath.STAR_SPACE_ID)
+            ? "深空实景飞行：✓ 已加载 3D 恒星系空域（驾驶星际飞船冲破 Y=380，飞向已加载的星球再入着陆）"
+            : "深空实景飞行：3D 空域未加载，暂不可进入。");
         Sencly.tell(player, "外部星球框架：" + (hasExternalStellaris()
-            ? "✓ Stellaris 已接入（月球/火星/金星/水星真实地形、氧气与粗钛伴生矿脉）"
-            : "○ 未检测到外部 Stellaris，当前仅开放 3D 空域巡航"));
+            ? "✓ Stellaris 已安装，可着陆维度以上方星图为准"
+            : "○ 未检测到外部 Stellaris；外部星球不可着陆"));
         Sencly.tell(player, "科技状态：恒星系勘测 ✓ | 星际航行 " + (canDepart(player) ? "✓" : "✗")
             + " | 异星钛冶金 " + (canProcessTitanium(player) ? "✓" : "✗"));
+    }
+
+    static boolean destinationLoaded(MinecraftServer server, String dimension) {
+        return server.getLevel(ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(dimension))) != null;
+    }
+
+    static String firstFlightStatus(MinecraftServer server, String label, String dimension) {
+        if (!destinationLoaded(server, StarspaceMath.STAR_SPACE_ID)) return label + "：3D 空域未加载，无法按本航线起飞。";
+        return destinationLoaded(server, dimension)
+            ? label + "（月球 · 正确开采戴斯矿可获得伴生粗钛）"
+            : label + "（月球维度未加载，不可着陆）";
     }
 
     static void showFlightReadiness(ServerPlayer player) {
@@ -297,14 +328,20 @@ public final class Stellaris {
             || player.getVehicle() instanceof StarshipEntity;
         boolean hasThruster = player.getInventory().countItem(StellarisItems.ORBITAL_THRUSTER.get()) > 0;
         boolean titaniumTech = canProcessTitanium(player);
-        Sencly.tell(player, "【无人深空式起飞检核】首航邻星：" + first.label() + "（月球 · 富集异星粗钛）");
+        String moon = "stellaris:moon";
+        boolean moonReady = destinationLoaded(player.server, moon);
+        boolean spaceReady = destinationLoaded(player.server, StarspaceMath.STAR_SPACE_ID);
+        Sencly.tell(player, "【无人深空式起飞检核】首航邻星：" + firstFlightStatus(player.server, first.label(), moon));
         Sencly.tell(player, "  1. 队伍科技「星际航行」：✓ 已解除轨道封锁");
         Sencly.tell(player, "  2. 个人星际飞船（推荐）：" + (hasShip ? "✓ 已就绪" : "○ 请合成 sencly_stellaris:starship")
-            + "（右键部署登舱，拉升过 Y=380 无弹窗冲入 3D 太空，按 G 启动脉冲引擎飞向月球再入着陆！）");
-        Sencly.tell(player, "  3. 传统火箭备选：" + (hasThruster ? "✓ 已备星际推进模块" : "○ 亦可合成星际推进模块组装 Stellaris 火箭"));
+            + (spaceReady ? "（右键部署登舱，拉升过 Y=380 进入 3D 太空"
+                + (moonReady ? "，按 G 启动脉冲引擎飞向月球再入着陆）" : "；月球未加载，请勿尝试再入。）") : ""));
+        Sencly.tell(player, "  3. 传统火箭备选：" + (!hasExternalStellaris() ? "外部 Stellaris 未安装"
+            : !moonReady ? "月球维度未加载，暂不可前往"
+            : hasThruster ? "✓ 已备星际推进模块" : "○ 亦可合成星际推进模块组装 Stellaris 火箭"));
         Sencly.tell(player, "  4. 燃料与维生：精炼合成燃油/燃油桶/工业蓄电池均可给飞船加油；出舱采矿前请穿好满氧航天服。");
         Sencly.tell(player, "  5. 异星钛冶金：" + (titaniumTech ? "✓ 已解锁钛合金板" : "○ 推荐同步解锁「异星钛冶金」")
-            + " · 月球戴斯矿直接伴生粗钛，进化工塔酸浸可 3 倍出钛粉！");
+            + (moonReady ? " · 月球戴斯矿直接伴生粗钛，粗钛进化工塔酸浸可 3 倍出钛粉。" : ""));
     }
 
     private int showAdmin(CommandSourceStack source, boolean init) {
@@ -319,8 +356,7 @@ public final class Stellaris {
             source.sendFailure(Component.literal("此存档尚无星系规划。使用 /sencly_stellaris init 初始化。"));
             return 0;
         }
-        source.sendSuccess(() -> Component.literal("初始恒星系规划（3D 实景空域已就绪，外部 Stellaris："
-            + (hasExternalStellaris() ? "已接入" : "未安装") + "）"), false);
+        source.sendSuccess(() -> Component.literal("初始恒星系规划草图（下列材料仅为规划值，未生成或校验实际矿藏；实际航图见 /sencly_stellaris chart）"), false);
         for (var body : plan.bodies()) {
             var resources = body.sites().stream().map(s -> s.material() + "×" + s.units())
                 .collect(Collectors.joining("、"));

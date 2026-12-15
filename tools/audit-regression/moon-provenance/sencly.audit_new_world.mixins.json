@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "plan.sencly.stellaris.auditmixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["AuditFreshWorldMixin"],
+  "injectors": {"defaultRequire": 1}
+}

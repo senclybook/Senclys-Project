@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    " I ",
+    "ICI",
+    "MFM"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "C": {
+      "item": "sencly:coil"
+    },
+    "M": {
+      "item": "sencly:motor"
+    },
+    "F": {
+      "item": "sencly:machine_frame"
+    }
+  },
+  "result": {
+    "id": "sencly:wind_turbine",
+    "count": 1
+  }
+}

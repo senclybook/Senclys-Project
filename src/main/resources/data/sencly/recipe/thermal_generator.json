@@ -1,0 +1,34 @@
+{
+  "type": "sencly:research_shaped",
+  "research": "energy",
+  "category": "redstone",
+  "pattern": [
+    "CTC",
+    "GBG",
+    "EFE"
+  ],
+  "key": {
+    "C": {
+      "item": "sencly:circuit"
+    },
+    "T": {
+      "item": "sencly:turbine"
+    },
+    "G": {
+      "item": "sencly:coal_generator"
+    },
+    "B": {
+      "item": "minecraft:blast_furnace"
+    },
+    "E": {
+      "item": "sencly:energy_substrate"
+    },
+    "F": {
+      "item": "sencly:machine_frame"
+    }
+  },
+  "result": {
+    "id": "sencly:thermal_generator",
+    "count": 1
+  }
+}

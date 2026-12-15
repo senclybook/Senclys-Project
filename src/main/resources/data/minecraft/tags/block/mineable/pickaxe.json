@@ -24,6 +24,10 @@
     "sencly:accumulator",
     "sencly:coal_generator",
     "sencly:power_cable",
-    "sencly:power_pole"
+    "sencly:power_pole",
+    "sencly:wind_turbine",
+    "sencly:solar_panel",
+    "sencly:thermal_generator",
+    "sencly:energy_exchanger"
   ]
 }

@@ -11,6 +11,8 @@ import snownee.jade.api.config.IPluginConfig;
 public final class SenclyJade implements IWailaPlugin {
     @Override public void register(IWailaCommonRegistration registry) {
         registry.registerBlockDataProvider(LabReadout.INSTANCE, MatrixManufacturer.class);
+        registry.registerBlockDataProvider(PowerReadout.INSTANCE, TieredPower.GeneratorBE.class);
+        registry.registerBlockDataProvider(PowerReadout.INSTANCE, TieredPower.ExchangerBE.class);
     }
 
     private enum LabReadout implements IBlockComponentProvider, IServerDataProvider<BlockAccessor> {
@@ -43,8 +45,60 @@ public final class SenclyJade implements IWailaPlugin {
         }
     }
 
+    private enum PowerReadout implements IBlockComponentProvider, IServerDataProvider<BlockAccessor> {
+        INSTANCE;
+        @Override public ResourceLocation getUid() {
+            return ResourceLocation.fromNamespaceAndPath("sencly", "tiered_power");
+        }
+        @Override public void appendServerData(net.minecraft.nbt.CompoundTag data, BlockAccessor target) {
+            var info = new net.minecraft.nbt.CompoundTag();
+            if (target.getBlockEntity() instanceof TieredPower.GeneratorBE gen) gen.writeJade(info);
+            else if (target.getBlockEntity() instanceof TieredPower.ExchangerBE ex) ex.writeJade(info);
+            if (!info.isEmpty()) data.put("SenclyPower", info);
+        }
+        @Override public void appendTooltip(ITooltip tip, BlockAccessor target, IPluginConfig config) {
+            var info = target.getServerData().getCompound("SenclyPower");
+            String kind = info.getString("Kind");
+            if (kind.isBlank()) return;
+            int fe = info.getInt("FE"), cap = info.getInt("Cap");
+            switch (kind) {
+                case "wind" -> {
+                    int out = info.getInt("Out");
+                    tip.add(Component.literal("风电出力 " + out + " FE/t · 海拔 Y=" + info.getInt("Y"))
+                        .withStyle(out > 0 ? ChatFormatting.AQUA : ChatFormatting.GOLD));
+                    tip.add(Component.literal("存电 " + fe + " / " + cap + " FE · 露天高处更高效"));
+                }
+                case "solar" -> {
+                    int out = info.getInt("Out");
+                    tip.add(Component.literal("光伏出力 " + out + " FE/t")
+                        .withStyle(out > 0 ? ChatFormatting.AQUA : ChatFormatting.GOLD));
+                    tip.add(Component.literal("存电 " + fe + " / " + cap + " FE · 白天露天自动发电"));
+                }
+                case "thermal" -> {
+                    int out = info.getInt("Out");
+                    tip.add(Component.literal("热电出力 " + out + " FE/t · 燃料 " + info.getInt("Fuel") + " · 余燃 " + info.getInt("Burn") + "t")
+                        .withStyle(out > 0 ? ChatFormatting.AQUA : ChatFormatting.GOLD));
+                    tip.add(Component.literal("存电 " + fe + " / " + cap + " FE · 支持煤/煤块/烈焰棒"));
+                }
+                case "exchanger" -> {
+                    boolean dis = info.getBoolean("Discharge");
+                    int cellFe = info.getInt("CellFE");
+                    tip.add(Component.literal(dis ? "放电模式 · 向电网输出 400 FE/t" : "充电模式 · 为蓄电池充能 400 FE/t")
+                        .withStyle(dis ? ChatFormatting.GOLD : ChatFormatting.AQUA));
+                    tip.add(Component.literal("蓄电池：" + (cellFe < 0 ? "空槽" : cellFe + " / " + TieredPower.CELL_CAP + " FE")
+                        + " · 缓存 " + fe + " FE"));
+                    tip.add(Component.literal("空手潜行右键切换充/放电模式"));
+                }
+            }
+        }
+    }
+
     @Override public void registerClient(IWailaClientRegistration registry) {
         registry.registerBlockComponent(LabReadout.INSTANCE, MatrixContent.Lab.class);
+        registry.registerBlockComponent(PowerReadout.INSTANCE, TieredPower.WindBlock.class);
+        registry.registerBlockComponent(PowerReadout.INSTANCE, TieredPower.SolarBlock.class);
+        registry.registerBlockComponent(PowerReadout.INSTANCE, TieredPower.ThermalBlock.class);
+        registry.registerBlockComponent(PowerReadout.INSTANCE, TieredPower.ExchangerBlock.class);
         registry.registerBlockComponent(new Readout("deposit"),Industry.Deposit.class);
         registry.registerBlockComponent(new Readout("machine"),MachineBlock.class);
     }

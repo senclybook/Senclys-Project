@@ -1,0 +1,34 @@
+{
+  "type": "sencly:research_shaped",
+  "research": "structure",
+  "category": "redstone",
+  "pattern": [
+    "CPC",
+    "AQA",
+    "LFL"
+  ],
+  "key": {
+    "C": {
+      "item": "sencly:coil"
+    },
+    "P": {
+      "item": "sencly:processor"
+    },
+    "A": {
+      "item": "sencly:accumulator"
+    },
+    "Q": {
+      "item": "sencly:particle_container"
+    },
+    "L": {
+      "item": "sencly:structure_substrate"
+    },
+    "F": {
+      "item": "sencly:machine_frame"
+    }
+  },
+  "result": {
+    "id": "sencly:energy_exchanger",
+    "count": 1
+  }
+}

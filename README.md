@@ -6,7 +6,9 @@
 
 **仓库目录索引。** 本仓库已按模块源码（`src/`、`modules/{arrival,outpost,stellaris}/`）、整合包配置（`pack/`、`config/`、`kubejs/`）、分类文档（[docs/README.md](docs/README.md)）、工程工具（[tools/README.md](tools/README.md)）与历史归档（`archive/legacy-0.2.0/`）分门别类存储。
 
-**默认物品美术规范（GTNH 32×32）。** 全部内置物品贴图（核心模组 30 件 + 星系模组 6 件）已默认采用统一 **GTNH 32×32** 工业像素画风，不再需要外部资源包，旧版 16×16 物品绘制死代码与历史对照包已移除。后续新增物品均沿用 `tools/art/gtnh/` 与 `tools/art/StellarisArt.java` 的调色盘与描边规范，并由 `tools/test_bundle.py` 自动守卫分辨率一致性。
+**默认物品美术规范（GTNH 32×32）。** 全部内置物品贴图（核心模组 31 件 + 星系模组 6 件）已默认采用统一 **GTNH 32×32** 工业像素画风，不再需要外部资源包，旧版 16×16 物品绘制死代码与历史对照包已移除。后续新增物品均沿用 `tools/art/gtnh/`、`PowerArt.java` 与 `tools/art/StellarisArt.java` 的调色盘与描边规范，并由 `tools/test_bundle.py` 自动守卫分辨率一致性。
+
+**自研阶梯发电与跨星能量枢纽（`sencly`）。** 在燃煤发电机（40 FE/t）与架空电网基础上，内置完整戴森球风格自研电力体系：**风力涡轮机**（24～64 FE/t 随海拔与风雨加成）、**太阳能板**（48 FE/t 无煤邻星开荒）、**高阶热能发电机**（180 FE/t 基荷）、**能量枢纽 + 工业蓄电池**（200,000 FE / 400 FE/t 充放电双模式切换，母星充饱运往隔壁星放电）。
 
 **模块拆分与科技树。** 工厂继续由 `sencly-core` 提供，旧注册 ID 保持 `sencly`；矩阵科技树已扩展至 6 节点（母星三基础 → 恒星系勘测 → 星际航行 → 异星钛冶金），与 `sencly-stellaris` 的星图、轨道推进器及邻星钛处理链联动。见 [模块边界与升级](docs/architecture/sencly-modules.md) 和 [星系模块](modules/stellaris/README.md)。
 

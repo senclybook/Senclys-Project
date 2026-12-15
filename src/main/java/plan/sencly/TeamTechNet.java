@@ -172,8 +172,8 @@ public final class TeamTechNet {
                 default->n.label();
             };
             String detail=switch(n.id()){
-                case "energy"->"解锁储能基片，进入第二章制造能量矩阵（红）。";
-                case "structure"->"解锁光晶格与晶构基片，进入第三章制造结构矩阵（黄）。";
+                case "energy"->"解锁储能基片、太阳能板与高阶热能发电机，进入第二章制造能量矩阵（红）。";
+                case "structure"->"解锁光晶格、晶构基片与能量枢纽/蓄电池（跨星运电），进入第三章制造结构矩阵（黄）。";
                 case "precision"->"解锁堵料报警器，完善母星自动化产线监控。";
                 case "orbital_survey"->"解锁恒星系星图与 /sencly_stellaris chart，定位隔壁首航星与钛矿。";
                 case "interstellar_flight"->"解锁轨道推进器与离母星许可，可飞往隔壁首航星（免翘曲器）。";

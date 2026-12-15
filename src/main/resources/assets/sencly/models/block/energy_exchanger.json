@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "sencly:block/energy_exchanger_top",
+    "bottom": "sencly:block/power_base",
+    "side": "sencly:block/energy_exchanger"
+  }
+}

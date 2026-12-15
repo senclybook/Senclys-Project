@@ -61,6 +61,7 @@ public final class Sencly {
         LiquidTank.register(bus);
         LiquidPipes.register(bus);
         CoalGenerator.register(bus);
+        TieredPower.register(bus);
         PowerGrid.register(bus);
         PowerLinks.register(bus);
         FieldKit.register(bus);

@@ -201,6 +201,8 @@ public class QuestAudit {
   item(818,"sencly_stellaris:titanium_alloy",1);
   item(902,"sencly:coal_generator",1);
   item(903,"sencly:power_pole",2);
+  item(904,"sencly:wind_turbine",1);
+  item(905,"sencly:energy_exchanger",1);
   item(906,"sencly:warehouse",1);
   item(907,"sencly:fluid_tank",1);
   item(908,"sencly:jetpack",1);

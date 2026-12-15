@@ -1,0 +1,31 @@
+{
+  "type": "sencly:research_shaped",
+  "research": "energy",
+  "category": "redstone",
+  "pattern": [
+    "GGG",
+    "CEC",
+    "WFW"
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:glass"
+    },
+    "C": {
+      "item": "sencly:circuit"
+    },
+    "E": {
+      "item": "sencly:energy_substrate"
+    },
+    "W": {
+      "item": "sencly:copper_wire"
+    },
+    "F": {
+      "item": "sencly:machine_frame"
+    }
+  },
+  "result": {
+    "id": "sencly:solar_panel",
+    "count": 1
+  }
+}

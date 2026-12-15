@@ -331,7 +331,7 @@ public final class Smoke {
             var players=e.getServer().getPlayerList().getPlayers();
             if(players.isEmpty()) return;
             ServerPlayer sp=players.getFirst();
-            if(!fastRan && sp.tickCount>=20) {
+            if(!fastRan && sp.tickCount>=20 && l.getGameTime()%20==0) {
                 fastRan=true;
                 try {
                     if(line==null) line=sp.blockPosition().above(12);
@@ -1136,7 +1136,9 @@ public final class Smoke {
         check(starSpace != null, "live 3D star_space dimension loaded");
         check(moon != null, "live external stellaris:moon dimension loaded");
 
-        // 4. Live 3x3x5 Planetary Logistics Tower (PLS) formation, hatches & drone dispatch!
+        // 4. Live 3x3x5 Planetary Logistics Tower (PLS) formation, team ownership, hatches & drone dispatch!
+        var teamId = plan.sencly.research.Research.teamId(p);
+        check(teamId != null, "FTB team id resolved for test player");
         BlockPos plsA = line.north(24);
         BlockPos plsB = line.north(24).east(12);
         var facing = plan.sencly.multiblock.MultiblockBlueprint.Facing.NORTH;
@@ -1148,6 +1150,8 @@ public final class Smoke {
         var demPls = (LogisticsTower.TowerBE) l.getBlockEntity(plsB);
         check(supPls != null && demPls != null && supPls.checkAndUpdate(l).formed() && demPls.checkAndUpdate(l).formed(),
             "3x3x5 PLS multiblock towers formed live");
+        supPls.rebindTeam(teamId);
+        demPls.rebindTeam(teamId);
         var eCap = l.getCapability(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.BLOCK,
             plan.sencly.multiblock.MultiblockHost.toBlockPos(ePos), Direction.WEST);
         var iCap = l.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK,
@@ -1158,35 +1162,44 @@ public final class Smoke {
         supPls.setItem(0, new ItemStack(Items.IRON_INGOT, 16));
         supPls.setItem(LogisticsTower.SLOT_DRONES, new ItemStack(LogisticsTower.DRONE.get(), 2));
         demPls.mode = LogisticsMath.Mode.DEMAND; demPls.channel = 1; demPls.energy = 20_000;
-        for (int t = 0; t < 22; t++) { supPls.tickServer(l); demPls.tickServer(l); }
+        supPls.tickServer(l); demPls.tickServer(l);
+        LogisticsTower.dispatchWaitingTowers(l.getServer());
         check(demPls.getItem(0).is(Items.IRON_INGOT) && demPls.getItem(0).getCount() == 16 && supPls.getItem(0).isEmpty(),
-            "3x3x5 PLS drone dispatch moved 16 items on channel #1");
+            "3x3x5 PLS team-bound drone dispatch moved 16 items on channel #1");
 
         // 5. Live 5x5x7 Cross-Dimension ILS (stellaris:moon -> minecraft:overworld) with full/empty Energy Cell filter!
         BlockPos ilsMoonPos = new BlockPos(0, 120, 0);
         BlockPos ilsHomePos = line.north(40);
-        placeBlueprint(moon, ilsMoonPos, plan.sencly.multiblock.MultiblockBlueprint.INTERSTELLAR_TOWER, null, null);
-        placeBlueprint(l, ilsHomePos, plan.sencly.multiblock.MultiblockBlueprint.INTERSTELLAR_TOWER, null, null);
-        var moonIls = (LogisticsTower.TowerBE) moon.getBlockEntity(ilsMoonPos);
-        var homeIls = (LogisticsTower.TowerBE) l.getBlockEntity(ilsHomePos);
-        check(moonIls != null && homeIls != null && moonIls.checkAndUpdate(moon).formed() && homeIls.checkAndUpdate(l).formed(),
-            "5x5x7 ILS towers formed across Moon & Overworld");
-        ItemStack fullCell = new ItemStack(TieredPower.ENERGY_CELL.get());
-        TieredPower.setCellEnergy(fullCell, TieredPower.CELL_CAP);
-        ItemStack emptyCell = new ItemStack(TieredPower.ENERGY_CELL.get());
-        moonIls.mode = LogisticsMath.Mode.SUPPLY; moonIls.channel = 2; moonIls.energy = 40_000;
-        moonIls.setItem(0, emptyCell.copy());
-        moonIls.setItem(1, fullCell.copy());
-        moonIls.setItem(LogisticsTower.SLOT_VESSELS, new ItemStack(LogisticsTower.VESSEL.get(), 1));
-        homeIls.mode = LogisticsMath.Mode.DEMAND; homeIls.channel = 2; homeIls.energy = 40_000;
-        homeIls.setItem(LogisticsTower.SLOT_FILTER, fullCell.copy());
-        for (int t = 0; t < 22; t++) { moonIls.tickServer(moon); homeIls.tickServer(l); }
-        check(homeIls.getItem(0).is(TieredPower.ENERGY_CELL.get())
-                && TieredPower.getCellEnergy(homeIls.getItem(0)) == TieredPower.CELL_CAP
-                && moonIls.getItem(0).is(TieredPower.ENERGY_CELL.get())
-                && TieredPower.getCellEnergy(moonIls.getItem(0)) == 0
-                && moonIls.getItem(1).isEmpty(),
-            "5x5x7 ILS cross-dim Moon->Overworld shipped ONLY full 200k FE cell, leaving empty cell on Moon");
+        moon.setChunkForced(0, 0, true);
+        try {
+            placeBlueprint(moon, ilsMoonPos, plan.sencly.multiblock.MultiblockBlueprint.INTERSTELLAR_TOWER, null, null);
+            placeBlueprint(l, ilsHomePos, plan.sencly.multiblock.MultiblockBlueprint.INTERSTELLAR_TOWER, null, null);
+            var moonIls = (LogisticsTower.TowerBE) moon.getBlockEntity(ilsMoonPos);
+            var homeIls = (LogisticsTower.TowerBE) l.getBlockEntity(ilsHomePos);
+            check(moonIls != null && homeIls != null && moonIls.checkAndUpdate(moon).formed() && homeIls.checkAndUpdate(l).formed(),
+                "5x5x7 ILS towers formed across Moon & Overworld");
+            moonIls.rebindTeam(teamId);
+            homeIls.rebindTeam(teamId);
+            ItemStack fullCell = new ItemStack(TieredPower.ENERGY_CELL.get());
+            TieredPower.setCellEnergy(fullCell, TieredPower.CELL_CAP);
+            ItemStack emptyCell = new ItemStack(TieredPower.ENERGY_CELL.get());
+            moonIls.mode = LogisticsMath.Mode.SUPPLY; moonIls.channel = 2; moonIls.energy = 40_000;
+            moonIls.setItem(0, emptyCell.copy());
+            moonIls.setItem(1, fullCell.copy());
+            moonIls.setItem(LogisticsTower.SLOT_VESSELS, new ItemStack(LogisticsTower.VESSEL.get(), 1));
+            homeIls.mode = LogisticsMath.Mode.DEMAND; homeIls.channel = 2; homeIls.energy = 40_000;
+            homeIls.setItem(LogisticsTower.SLOT_FILTER, fullCell.copy());
+            moonIls.tickServer(moon); homeIls.tickServer(l);
+            LogisticsTower.dispatchWaitingTowers(l.getServer());
+            check(homeIls.getItem(0).is(TieredPower.ENERGY_CELL.get())
+                    && TieredPower.getCellEnergy(homeIls.getItem(0)) == TieredPower.CELL_CAP
+                    && moonIls.getItem(0).is(TieredPower.ENERGY_CELL.get())
+                    && TieredPower.getCellEnergy(moonIls.getItem(0)) == 0
+                    && moonIls.getItem(1).isEmpty(),
+                "5x5x7 ILS cross-dim Moon->Overworld shipped ONLY full 200k FE cell, leaving empty cell on Moon");
+        } finally {
+            moon.setChunkForced(0, 0, false);
+        }
 
         // 6. Live 3x3x3 Chemical Reaction Tower GTNH 3x Titanium Acid Leaching!
         BlockPos chemPos = line.north(24).west(10);
@@ -1202,20 +1215,36 @@ public final class Smoke {
                 && chem.getItem(ChemicalTower.OUT_BYPRODUCT).is(ChemicalTower.SULFUR_DUST.get()),
             "Chemical Tower GTNH acid-leach produced 3x titanium_dust + 1x sulfur_dust");
 
-        // 6b. Live Mid-Game Purple & Green Matrix synthesis in 3x3x3 Matrix Research Tower!
+        // 6b. Live Mid-Game Team-Gated Purple & Green Matrix synthesis + WorkshopVisual WORKING state + 3x3 WrenchGrid!
+        var purpleItem = MatrixManufacturer.item("sencly:matrix_purple");
+        var greenItem = MatrixManufacturer.item("sencly:matrix_green");
+        // Unlock team tech nodes up through gravity_matrix so audit-round15 team tech gate is live-verified!
+        plan.sencly.research.Research.unlockTree(p, false);
+        for (String nodeId : java.util.List.of("energy", "structure", "precision", "orbital_survey",
+                "interstellar_flight", "titanium_metallurgy", "planetary_logistics", "interstellar_logistics",
+                "information_matrix", "gravity_matrix")) {
+            var cost = plan.sencly.research.ResearchTree.NODES.get(nodeId).cost();
+            if (cost.blue() > 0) p.getInventory().add(new ItemStack(MatrixManufacturer.item("sencly:matrix_blue"), cost.blue()));
+            if (cost.red() > 0) p.getInventory().add(new ItemStack(MatrixManufacturer.item("sencly:matrix_red"), cost.red()));
+            if (cost.yellow() > 0) p.getInventory().add(new ItemStack(MatrixManufacturer.item("sencly:matrix_yellow"), cost.yellow()));
+            if (cost.purple() > 0) p.getInventory().add(new ItemStack(purpleItem, cost.purple()));
+            if (cost.green() > 0) p.getInventory().add(new ItemStack(greenItem, cost.green()));
+            check(plan.sencly.research.Research.research(p, nodeId), "team tech unlocked live: " + nodeId);
+        }
         BlockPos matPos = line.north(24).west(18);
         placeBlueprint(l, matPos, plan.sencly.multiblock.MultiblockBlueprint.MATRIX_TOWER, null, null);
         var lab = (MatrixManufacturer) l.getBlockEntity(matPos);
         check(lab != null && lab.checkAndUpdate(l).formed(), "3x3x3 Matrix Tower formed for Purple/Green synthesis");
+        lab.bindResearchTeam(p);
         lab.manufacturing = true;
         lab.receiveEnergy(30_000, false);
         lab.setItem(0, new ItemStack(plan.sencly.stellaris.StellarisItems.TITANIUM_ALLOY.get(), 1));
         lab.setItem(1, new ItemStack(Sencly.PROCESSOR.get(), 1));
         lab.setItem(2, new ItemStack(ChemicalTower.SILICON_WAFER.get(), 2));
         lab.setItem(3, new ItemStack(ChemicalTower.PLASTIC_SHEET.get(), 2));
+        lab.tick();
+        check(l.getBlockState(matPos).getValue(WorkshopVisual.WORKING), "Matrix Tower WORKING visual active during batch");
         for (int t = 0; t < 185; t++) lab.tick();
-        var purpleItem = MatrixManufacturer.item("sencly:matrix_purple");
-        var greenItem = MatrixManufacturer.item("sencly:matrix_green");
         check(lab.getItem(8).is(purpleItem) && lab.getItem(8).getCount() == 4,
             "Matrix Tower produced 4x Purple Information Matrix live");
         lab.setItem(8, ItemStack.EMPTY);
@@ -1226,6 +1255,15 @@ public final class Smoke {
         for (int t = 0; t < 225; t++) lab.tick();
         check(lab.getItem(8).is(greenItem) && lab.getItem(8).getCount() == 4,
             "Matrix Tower produced 4x Green Gravity Matrix live");
+
+        // Live 3x3 Visual-Only Field Wrench Direction Grid verification!
+        BlockPos wPos = line.north(16);
+        var wBelt = place(l, wPos, Industry.BELT.get());
+        p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(FieldKit.WRENCH.get()));
+        double wH = WrenchGrid.height(l.getBlockState(wPos));
+        var wHit = new BlockHitResult(WrenchGrid.point(Direction.UP, wPos, 0.5, 0.125, 0, wH), Direction.UP, wPos, false);
+        FieldKit.WRENCH.get().useOn(new net.minecraft.world.item.context.UseOnContext(p, InteractionHand.MAIN_HAND, wHit));
+        check(wBelt.direction() == Direction.SOUTH, "3x3 WrenchGrid direct click pointed belt SOUTH");
 
         // 6c. Live Mid-Game 3x3x5 Dyson Swarm: EM-Rail Ejector launches Solar Sail -> Ray Receiver harvests + Graviton Lens 1.5x boost!
         BlockPos ejPos = new BlockPos(line.getX() + 24, 150, line.getZ() - 24);

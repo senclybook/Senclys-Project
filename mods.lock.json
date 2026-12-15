@@ -101,11 +101,13 @@
   },
   "kubejs": {
     "file": "kubejs-neoforge-2101.7.1-build.181.jar",
-    "sha256": "7e1e11686383c5f1d9b869ff48a485873506e4f2d7833de73d236ba0b572baed"
+    "sha256": "7e1e11686383c5f1d9b869ff48a485873506e4f2d7833de73d236ba0b572baed",
+    "url": "https://cdn.modrinth.com/data/umyGl7zF/versions/3w2ufpfQ/kubejs-neoforge-2101.7.1-build.181.jar"
   },
   "rhino": {
     "file": "rhino-2101.2.7-build.81.jar",
-    "sha256": "fcc3f8de61771596f1b120f734819cb97f5935a5d42c76f4057a0be06a3609db"
+    "sha256": "fcc3f8de61771596f1b120f734819cb97f5935a5d42c76f4057a0be06a3609db",
+    "url": "https://mediafilez.forgecdn.net/files/7104/526/rhino-2101.2.7-build.81.jar"
   },
   "oritech": {
     "file": "oritech-neoforge-1.21.1-1.2.14.jar",

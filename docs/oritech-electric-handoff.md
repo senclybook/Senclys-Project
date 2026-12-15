@@ -30,6 +30,6 @@
 
 ## 隔离安装与复验
 
-- 在本包根目录运行 `python tools/fetch_locked_addons.py .build/oritech-addons`。只从锁定的 Modrinth URL 下载 Oritech、Athena 和 GeckoLib，先核对 SHA-256，不覆盖不同内容的旧文件。现有 Architectury 沿用。
+- 在本包根目录运行 `python tools/fetch_locked_addons.py .build/oritech-addons`。从锁定来源下载 Oritech、Athena、GeckoLib、KubeJS 和 Rhino，先核对 SHA-256，不覆盖不同内容的旧文件。现有 Architectury 沿用。
 - 依赖已暂存后，源码副本可使用原 `tools/build.py` 与 `tools/smoke.py`。它们仍要求已有的正确 Minecraft、NeoForge 及原锁定模组环境。
 - 使用候选 ZIP 时，只在已有 0.3.0 **测试实例副本**移出旧 Sencly JAR、按候选说明同步核心、任务配置与脚本；把刚暂存的三个已验证依赖安装进该副本的 mods。不启动、不修改原实例。新档验证主线和研究解锁，旧档副本单独核对任务与领奖记录。

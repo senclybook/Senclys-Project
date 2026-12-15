@@ -17,7 +17,6 @@ import net.minecraft.world.item.*;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.*;
 import net.neoforged.bus.api.IEventBus;
@@ -60,13 +59,11 @@ final class FieldKit {
             if(player==null || !player.mayBuild() || !level.mayInteract(player,pos)) return InteractionResult.PASS;
             var state=level.getBlockState(pos);
             if(!(state.getBlock() instanceof MachineBlock)) return InteractionResult.PASS;
-            if(!level.isClientSide) {
-                var rot=player.isShiftKeyDown()?Rotation.COUNTERCLOCKWISE_90:Rotation.CLOCKWISE_90;
-                level.setBlockAndUpdate(pos,state.rotate(level,pos,rot));
-                if(level.getBlockEntity(pos) instanceof Machine m) {
-                    if(m instanceof Splitter || m instanceof Sorter) m.describe(player);
-                    else player.displayClientMessage(Component.literal("§b出口朝"+m.side()),true);
-                }
+            var face=ctx.getClickedFace();
+            var choice=WrenchGrid.target(face,WrenchGrid.cell(face,pos,ctx.getClickLocation(),WrenchGrid.height(state)));
+            if(choice==null) return InteractionResult.FAIL;
+            if(!level.isClientSide && choice!=state.getValue(MachineBlock.FACING)) {
+                level.setBlockAndUpdate(pos,state.setValue(MachineBlock.FACING,choice));
                 level.playSound(null,pos,SoundEvents.COPPER_BULB_TURN_ON,SoundSource.BLOCKS,.55f,1.4f);
             }
             return InteractionResult.sidedSuccess(level.isClientSide);

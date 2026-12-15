@@ -802,13 +802,18 @@ public final class Smoke {
             var device=testNode.west(2);
             var m=place(l,device,Industry.BELT.get());
             p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(FieldKit.WRENCH.get()));
-            var hit=new BlockHitResult(Vec3.atCenterOf(device),Direction.UP,device,false);
+            var height=WrenchGrid.height(l.getBlockState(device));
+            var hit=new BlockHitResult(WrenchGrid.point(Direction.UP,device,.5,.125,0,height),Direction.UP,device,false);
             var ctx=new net.minecraft.world.item.context.UseOnContext(p,InteractionHand.MAIN_HAND,hit);
             FieldKit.WRENCH.get().useOn(ctx);
-            check(m.direction()==Direction.SOUTH,"wrench turns output clockwise");
+            check(m.direction()==Direction.SOUTH,"wrench preview direction matches applied south output");
             p.setShiftKeyDown(true);
-            FieldKit.WRENCH.get().useOn(ctx);
-            check(m.direction()==Direction.EAST && !m.extract,"sneak reverses output without toggling extraction");
+            var east=new BlockHitResult(WrenchGrid.point(Direction.UP,device,.875,.5,0,height),Direction.UP,device,false);
+            FieldKit.WRENCH.get().useOn(new net.minecraft.world.item.context.UseOnContext(p,InteractionHand.MAIN_HAND,east));
+            check(m.direction()==Direction.EAST && !m.extract,"sneak selection matches preview without toggling extraction");
+            var vertical=new BlockHitResult(WrenchGrid.point(Direction.UP,device,.5,.5,0,height),Direction.UP,device,false);
+            FieldKit.WRENCH.get().useOn(new net.minecraft.world.item.context.UseOnContext(p,InteractionHand.MAIN_HAND,vertical));
+            check(m.direction()==Direction.EAST,"vertical wrench grid cell cannot change output");
             p.setShiftKeyDown(false);
             l.setBlockAndUpdate(device,Blocks.AIR.defaultBlockState());
             for(int x=-3;x<=9;x++) {

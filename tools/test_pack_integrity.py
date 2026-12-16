@@ -224,6 +224,93 @@ class PackIntegrityTests(unittest.TestCase):
                     w, h = struct.unpack(">II", png.read_bytes()[16:24])
                     self.assertEqual((32, 32), (w, h), f"Item texture must be 32x32 GTNH: {png.relative_to(ROOT)}")
 
+    def test_all_registered_items_and_blocks_have_models_and_lang(self):
+        valid_ids = registered_ids()
+        sencly_blocks = set()
+        for java in (ROOT / "src/main/java").rglob("*.java"):
+            text = java.read_text(encoding="utf-8")
+            consts = dict(re.findall(r'static\s+final\s+String\s+([A-Z0-9_]+)\s*=\s*"([a-z0-9_]+)"', text))
+            for pat in (r'registerBlock\(\s*"([a-z0-9_]+)"', r'BLOCKS\.register\(\s*"([a-z0-9_]+)"', r'\bmachine\(\s*"([a-z0-9_]+)"'):
+                for m in re.finditer(pat, text):
+                    sencly_blocks.add("sencly:" + m.group(1))
+            for pat in (r'registerBlock\(\s*([A-Z0-9_]+)\b', r'BLOCKS\.register\(\s*([A-Z0-9_]+)\b'):
+                for m in re.finditer(pat, text):
+                    if m.group(1) in consts:
+                        sencly_blocks.add("sencly:" + consts[m.group(1)])
+            for m in re.finditer(r'\bore\(\s*"([a-z0-9_]+)"', text):
+                sencly_blocks.add("sencly:" + m.group(1) + "_deposit")
+
+        lang = {
+            "sencly": json.loads((ROOT / "src/main/resources/assets/sencly/lang/zh_cn.json").read_text(encoding="utf-8")),
+            "sencly_stellaris": json.loads((ROOT / "modules/stellaris/src/main/resources/assets/sencly_stellaris/lang/zh_cn.json").read_text(encoding="utf-8")),
+        }
+        res = {
+            "sencly": ROOT / "src/main/resources/assets/sencly",
+            "sencly_stellaris": ROOT / "modules/stellaris/src/main/resources/assets/sencly_stellaris",
+        }
+        for full in sorted(valid_ids):
+            mod, name = full.split(":")
+            self.assertTrue((res[mod] / "models/item" / f"{name}.json").is_file(),
+                            f"Missing item model JSON for {full}")
+            if full in sencly_blocks:
+                self.assertTrue((res[mod] / "blockstates" / f"{name}.json").is_file(),
+                                f"Missing blockstate JSON for {full}")
+            self.assertTrue(f"item.{mod}.{name}" in lang[mod] or f"block.{mod}.{name}" in lang[mod],
+                            f"Missing translation key for {full}")
+
+    def test_quest_chapters_have_zero_edge_crossings_and_safe_spacing(self):
+        import math
+        def ccw(a, b, c):
+            return (c[1] - a[1]) * (b[0] - a[0]) > (b[1] - a[1]) * (c[0] - a[0])
+
+        def crosses(p1, p2, p3, p4):
+            if p1 in (p3, p4) or p2 in (p3, p4):
+                return False
+            return ccw(p1, p3, p4) != ccw(p2, p3, p4) and ccw(p1, p2, p3) != ccw(p1, p2, p4)
+
+        chapters = sorted((ROOT / "pack/config/ftbquests/quests/chapters").glob("*.snbt"))
+        self.assertEqual(8, len(chapters))
+        for ch in chapters:
+            text = ch.read_text(encoding="utf-8")
+            coords = {}
+            edges = []
+            for block in re.split(r"\n    \{", text)[1:]:
+                qid = re.search(r'\bid:\s*"([0-9A-Fa-f]+)"', block)
+                xm = re.search(r'\bx:\s*(-?[0-9.]+)d', block)
+                ym = re.search(r'\by:\s*(-?[0-9.]+)d', block)
+                if not (qid and xm and ym):
+                    continue
+                coords[qid.group(1)] = (float(xm.group(1)), float(ym.group(1)))
+                dep_m = re.search(r'dependencies:\s*\[([^\]]*)\]', block)
+                if dep_m:
+                    for dep in re.findall(r'"([0-9A-Fa-f]+)"', dep_m.group(1)):
+                        edges.append((dep, qid.group(1)))
+            ids = list(coords)
+            for i in range(len(ids)):
+                for j in range(i + 1, len(ids)):
+                    d = math.hypot(coords[ids[i]][0] - coords[ids[j]][0], coords[ids[i]][1] - coords[ids[j]][1])
+                    self.assertGreaterEqual(d, 1.4, f"Quests overlap in {ch.name}: {ids[i]} vs {ids[j]} (dist={d:.2f})")
+            local_edges = [(a, b) for a, b in edges if a in coords and b in coords]
+            for i in range(len(local_edges)):
+                a1, b1 = local_edges[i]
+                for j in range(i + 1, len(local_edges)):
+                    a2, b2 = local_edges[j]
+                    self.assertFalse(crosses(coords[a1], coords[b1], coords[a2], coords[b2]),
+                                     f"Crossing dependency edges in {ch.name}: {a1}->{b1} crosses {a2}->{b2}")
+
+    def test_core_zero_mixins_and_client_logout_hygiene(self):
+        core_mixins = list((ROOT / "src/main/resources").rglob("*.mixins.json"))
+        self.assertEqual([], core_mixins, f"sencly-core must remain 100% Mixin-free: {core_mixins}")
+        for rel in (
+            "src/main/java/plan/sencly/PowerWireHud.java",
+            "src/main/java/plan/sencly/multiblock/MultiblockPreviewRenderer.java",
+            "modules/stellaris/src/main/java/plan/sencly/stellaris/StarshipClient.java",
+            "modules/arrival/src/main/java/plan/sencly/arrival/Opening.java",
+        ):
+            src = (ROOT / rel).read_text(encoding="utf-8")
+            self.assertIn("ClientPlayerNetworkEvent.LoggingOut", src,
+                          f"{rel} holds client session state and must clear it on LoggingOut")
+
 
 if __name__ == "__main__":
     unittest.main()

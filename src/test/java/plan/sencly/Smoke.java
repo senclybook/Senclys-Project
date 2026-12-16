@@ -99,10 +99,15 @@ public final class Smoke {
         net.minecraft.client.Screenshot.grab(mc.gameDirectory,String.format("intro-%03d.png",n),mc.getMainRenderTarget(),c->{});
     }
 
+    private static int doneDelay;
     @SubscribeEvent public static void client(ClientTickEvent.Post e) {
         if(!Boolean.getBoolean("sencly.test")) return;
         Minecraft mc=Minecraft.getInstance();
-        if(done) { mc.stop(); return; }
+        if(done) {
+            // Brief settle pause so async chunk workers finish after dimension re-entry before mc.stop()
+            if(++doneDelay>=12) mc.stop();
+            return;
+        }
         String name=mc.screen==null?"game":mc.screen.getClass().getName();
         if(!name.equals(screen)) { System.out.println("[SMOKE] "+name); screen=name; }
         if(mc.screen instanceof net.minecraft.client.gui.screens.BackupConfirmScreen bcs) {

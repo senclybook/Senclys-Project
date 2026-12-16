@@ -73,8 +73,10 @@ final class MultiblockJei {
                 "跨星球运矿与满电蓄电池", "解锁「星际物流系统」后建造"),
             new Entry(MultiblockBlueprint.RAIL_EJECTOR, "电磁轨道弹射器",
                 "顶部露天 · 发射太阳帆入轨", "中期「戴森云工程」核心发射塔"),
+            new Entry(MultiblockBlueprint.VERTICAL_SILO, "垂直发射井",
+                "顶部露天 · 发射运载火箭建戴森球", "组装 3D 戴森球立体骨架与壳板"),
             new Entry(MultiblockBlueprint.RAY_RECEIVER, "射线接收站",
-                "顶部露天 · 接收 176~9600 FE/t", "装入引力透镜增幅 1.5 倍")
+                "顶部露天 · 接收 176~38400 FE/t", "装入引力透镜增幅 1.5 倍")
         );
     }
 

@@ -134,8 +134,11 @@ public final class MultiblockBlueprintTest {
                 && ir.itemHatches().equals(List.of(iiH)),
                 "ILS 5x5x7 must form with hatches facing=" + f + " bad=" + ir.mismatches());
 
-            // 9. Mid-Game 3x3x5 Dyson Swarm Multiblocks (EM-Rail Ejector & Ray Receiver)
-            for (MultiblockBlueprint dysonBp : List.of(MultiblockBlueprint.RAIL_EJECTOR, MultiblockBlueprint.RAY_RECEIVER)) {
+            // 9. Mid-Game 3x3x5 Dyson Swarm & Sphere Multiblocks (EM-Rail Ejector, Ray Receiver & Vertical Launching Silo)
+            for (MultiblockBlueprint dysonBp : List.of(
+                    MultiblockBlueprint.RAIL_EJECTOR,
+                    MultiblockBlueprint.RAY_RECEIVER,
+                    MultiblockBlueprint.VERTICAL_SILO)) {
                 Map<Pos, String> dw = new HashMap<>();
                 int dMinX = 99, dMaxX = -99, dMinY = 99, dMaxY = -99, dMinZ = 99, dMaxZ = -99;
                 for (Slot s : dysonBp.slotsForTiers(1)) {

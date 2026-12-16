@@ -144,12 +144,14 @@ public final class MatrixJei implements IModPlugin {
                     + "· 驾驶：W/S 推力 · 鼠标转向 · G 脉冲引擎 · 左键舰载激光采小行星 · 绿矩阵解锁后按 [B] 消耗空间翘曲器瞬间跃迁。\n"
                     + "· 补给：手持精炼燃油、燃油桶、煤块或工业蓄电池右键飞船加油；空手潜行右键可收纳回背包。")));
         registration.addIngredientInfo(
-            List.of(new ItemStack(DysonSwarm.RAIL_EJECTOR.get()), new ItemStack(DysonSwarm.RAY_RECEIVER.get()),
-                new ItemStack(DysonSwarm.SOLAR_SAIL.get()), new ItemStack(DysonSwarm.GRAVITON_LENS.get())),
+            List.of(new ItemStack(DysonSwarm.RAIL_EJECTOR.get()), new ItemStack(DysonSwarm.VERTICAL_SILO.get()),
+                new ItemStack(DysonSwarm.RAY_RECEIVER.get()), new ItemStack(DysonSwarm.SOLAR_SAIL.get()),
+                new ItemStack(DysonSwarm.CARRIER_ROCKET.get()), new ItemStack(DysonSwarm.GRAVITON_LENS.get())),
             VanillaTypes.ITEM_STACK,
-            Component.literal("【中期戴森云工程】\n"
-                + "· 3×3×5 电磁轨道弹射器（顶部露天）：消耗 12,000 FE 与太阳帆射入恒星轨道，在 3D 星海可见旋转戴森云光环。\n"
-                + "· 3×3×5 射线接收站（顶部露天）：接收在轨太阳帆能量，单台 176~6,400 FE/t；装入引力透镜增幅 1.5 倍（最高 9,600 FE/t）。"));
+            Component.literal("【戴森云与戴森球巨构工程】\n"
+                + "· 3×3×5 电磁轨道弹射器（顶部露天）：耗 12,000 FE 发射太阳帆（上限 400），构建旋转戴森云双环。\n"
+                + "· 3×3×5 垂直发射井（顶部露天）：耗 48,000 FE 发射小型运载火箭（上限 120 节点），在 3D 星海恒星周围逐片搭建巨型戴森球立体经纬骨架与太阳能壳板！\n"
+                + "· 3×3×5 射线接收站（顶部露天）：底座能源仓直出电网，单台最高 25,600 FE/t（装引力透镜 38,400 FE/t）；驾驶星舰飞往恒星近轨观测站即可近距离仰望自建戴森球。"));
     }
 
     @Override public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
@@ -157,7 +159,7 @@ public final class MatrixJei implements IModPlugin {
         registration.addRecipeCatalysts(CHEM_TYPE, ChemicalTower.REACTOR.get(), ChemicalTower.CHEM_CASING.get());
         registerMetalCatalysts(registration);
 
-        // Multiblock Structure Preview catalysts: Projector + all 6 controllers!
+        // Multiblock Structure Preview catalysts: Projector + all 7 controllers!
         registration.addRecipeCatalysts(MultiblockJei.TYPE,
             MultiblockBlocks.PROJECTOR.get(),
             MatrixContent.LAB.get(),
@@ -165,6 +167,7 @@ public final class MatrixJei implements IModPlugin {
             LogisticsTower.PLANETARY.get(),
             LogisticsTower.INTERSTELLAR.get(),
             DysonSwarm.RAIL_EJECTOR.get(),
+            DysonSwarm.VERTICAL_SILO.get(),
             DysonSwarm.RAY_RECEIVER.get());
 
         // Native crafting & smelting machine catalysts

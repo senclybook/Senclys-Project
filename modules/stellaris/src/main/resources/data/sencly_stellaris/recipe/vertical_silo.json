@@ -1,0 +1,21 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "dyson_swarm",
+  "category": "misc",
+  "pattern": [
+    "TRT",
+    "PCP",
+    "TDT"
+  ],
+  "key": {
+    "T": { "item": "sencly_stellaris:titanium_alloy" },
+    "R": { "item": "sencly:carrier_rocket" },
+    "P": { "item": "sencly:processor" },
+    "C": { "item": "sencly:particle_container" },
+    "D": { "item": "sencly:dyson_casing" }
+  },
+  "result": {
+    "id": "sencly:vertical_silo",
+    "count": 1
+  }
+}

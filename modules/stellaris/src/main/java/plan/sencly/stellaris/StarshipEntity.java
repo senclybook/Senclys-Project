@@ -193,8 +193,8 @@ public final class StarshipEntity extends Entity {
 
     @Override
     public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
-        // Safe flat-ground dismount search across all planetary dimensions (Overworld, Moon, Mars, Venus, Mercury).
-        if (level() instanceof ServerLevel planet && !isInStarSpace()
+        // Safe flat-ground dismount search across all planetary dimensions AND physical star_space decks/asteroids.
+        if (level() instanceof ServerLevel planet
                 && getReentryTicks() == 0 && getDeltaMovement().horizontalDistanceSqr() <= 0.04 && Math.abs(getDeltaMovement().y) <= .05) {
             var hullFloor = getBoundingBox().move(0, -0.0625, 0);
             var low = BlockPos.containing(hullFloor.minX, hullFloor.minY, hullFloor.minZ);
@@ -594,8 +594,11 @@ public final class StarshipEntity extends Entity {
             return;
         }
 
-        // 2. Lazy deterministic physical asteroid cluster placement near the ship
+        // 2. Lazy deterministic physical asteroid cluster & Solar Orbital Observation Deck placement
         if (tickCount % 20 == 0) {
+            if (distanceToSqr(StarspaceMath.DECK_X, StarspaceMath.DECK_Y, StarspaceMath.DECK_Z) <= 320.0 * 320.0) {
+                ensureObservationDeck(space);
+            }
             var beltData = AsteroidBeltData.get(space);
             var flightSeed = GalaxyData.usableFlightSeed(pilot.server);
             if (flightSeed.isEmpty()) return;
@@ -917,6 +920,125 @@ public final class StarshipEntity extends Entity {
             if (!committed) nextShip.discard();
         }
         return committed;
+    }
+
+    private static final int OBSERVATION_DECK_BIT = 62;
+
+    /**
+     * Lazily materializes the physical Solar Orbital Observation Deck (恒星轨道观测站) once per save
+     * at (DECK_X, DECK_Y, DECK_Z) overlooking the central Sun & live 3D Dyson Sphere megastructure.
+     */
+    public static void ensureObservationDeck(ServerLevel space) {
+        if (!space.dimension().equals(STAR_SPACE_KEY)) return;
+        var beltData = AsteroidBeltData.get(space);
+        if (beltData.isPlaced(OBSERVATION_DECK_BIT)) return;
+
+        int bx = (int) Math.round(StarspaceMath.DECK_X);
+        int by = (int) Math.round(StarspaceMath.DECK_Y);
+        int bz = (int) Math.round(StarspaceMath.DECK_Z);
+
+        BlockState deckTile = Blocks.DEEPSLATE_TILES.defaultBlockState();
+        BlockState deckArmor = Blocks.POLISHED_DEEPSLATE.defaultBlockState();
+        BlockState deckBrick = Blocks.DEEPSLATE_BRICKS.defaultBlockState();
+        BlockState deckSlab = Blocks.POLISHED_DEEPSLATE_SLAB.defaultBlockState();
+        BlockState rail = Blocks.IRON_BARS.defaultBlockState();
+        BlockState glass = Blocks.LIGHT_BLUE_STAINED_GLASS_PANE.defaultBlockState();
+        BlockState warmLight = Blocks.SHROOMLIGHT.defaultBlockState();
+        BlockState cyanLight = Blocks.SEA_LANTERN.defaultBlockState();
+        BlockState dysonCasing = BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("sencly:dyson_casing"))
+            .orElse(Blocks.POLISHED_BLACKSTONE_BRICKS).defaultBlockState();
+        BlockState machineCasing = BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("sencly:machine_casing"))
+            .orElse(Blocks.IRON_BLOCK).defaultBlockState();
+
+        // 1. Starship Landing Pad (13x11 at dz = -14..-4, top at y = by - 1)
+        for (int dx = -6; dx <= 6; dx++) {
+            for (int dz = -14; dz <= -4; dz++) {
+                boolean rim = Math.abs(dx) == 6 || dz == -14 || dz == -4;
+                boolean corner = Math.abs(dx) == 5 && (dz == -13 || dz == -5);
+                boolean padH = (Math.abs(dx) == 2 && dz >= -11 && dz <= -7) || (dz == -9 && Math.abs(dx) <= 2);
+                BlockState s = corner ? cyanLight : (rim ? dysonCasing : (padH ? machineCasing : deckArmor));
+                setDeckBlock(space, bx + dx, by - 1, bz + dz, s);
+                if (Math.abs(dx) <= 4 && dz >= -12 && dz <= -6) {
+                    setDeckBlock(space, bx + dx, by - 2, bz + dz, deckBrick);
+                }
+                if (Math.abs(dx) <= 2 && dz >= -10 && dz <= -8) {
+                    setDeckBlock(space, bx + dx, by - 3, bz + dz, dysonCasing);
+                }
+            }
+        }
+
+        // 2. Central Solar Observation Catwalk extending south (+Z) toward the Sun & Dyson Sphere
+        for (int dz = -3; dz <= 12; dz++) {
+            for (int dx = -2; dx <= 2; dx++) {
+                boolean edge = Math.abs(dx) == 2;
+                boolean strip = edge && Math.floorMod(dz, 3) == 0;
+                BlockState floor = strip ? warmLight : (edge ? dysonCasing : deckTile);
+                setDeckBlock(space, bx + dx, by - 1, bz + dz, floor);
+            }
+            if (Math.floorMod(dz, 3) == 0) {
+                for (int dx = -2; dx <= 2; dx++) {
+                    setDeckBlock(space, bx + dx, by - 2, bz + dz, deckArmor);
+                }
+            }
+            // Low safety curbs along walkway edges (keep front & right link open)
+            if (dz >= -2 && dz <= 11) {
+                setDeckBlock(space, bx + 2, by, bz + dz, (dz % 4 == 0) ? deckSlab : rail);
+                if (dz < 1 || dz > 9) {
+                    setDeckBlock(space, bx - 2, by, bz + dz, (dz % 4 == 0) ? deckSlab : rail);
+                }
+            }
+        }
+        // Front observation prow parapet facing the Sun
+        for (int dx = -2; dx <= 2; dx++) {
+            setDeckBlock(space, bx + dx, by - 1, bz + 13, (Math.abs(dx) == 1) ? cyanLight : dysonCasing);
+            setDeckBlock(space, bx + dx, by, bz + 13, (Math.abs(dx) == 2) ? deckSlab : glass);
+        }
+
+        // 3. Stepped Right-Hand Command Wing & Industrial Overhead Gantry Arches (lower-right foreground framing!)
+        for (int dz = 0; dz <= 19; dz++) {
+            for (int dx = -8; dx <= -3; dx++) {
+                boolean outer = dx == -8 || dz == 0 || dz == 19;
+                boolean lamp = (dx == -3 || dx == -7) && Math.floorMod(dz, 4) == 2;
+                BlockState floor = lamp ? warmLight : (outer ? dysonCasing : deckArmor);
+                setDeckBlock(space, bx + dx, by - 1, bz + dz, floor);
+                if (dx <= -4 && dz >= 2 && dz <= 17) {
+                    setDeckBlock(space, bx + dx, by - 2, bz + dz, deckBrick);
+                }
+            }
+            // Stepped raised engineering ledge on far right (-8..-6)
+            if (dz >= 3 && dz <= 18) {
+                for (int dx = -8; dx <= -6; dx++) {
+                    BlockState top = (dx == -6 && dz % 4 == 2) ? warmLight : (dx == -8 ? dysonCasing : deckTile);
+                    setDeckBlock(space, bx + dx, by, bz + dz, top);
+                }
+            }
+        }
+        // Two sleek dark-steel overhead gantry arches across the right-hand pier (dz = 8 and dz = 15)
+        for (int archZ : new int[]{8, 15}) {
+            for (int dy = 0; dy <= 3; dy++) {
+                setDeckBlock(space, bx - 3, by + dy, bz + archZ, (dy == 0) ? deckArmor : dysonCasing);
+                setDeckBlock(space, bx - 8, by + dy, bz + archZ, (dy == 0) ? deckArmor : dysonCasing);
+            }
+            for (int dx = -8; dx <= -3; dx++) {
+                setDeckBlock(space, bx + dx, by + 3, bz + archZ, (dx == -5 || dx == -6) ? machineCasing : dysonCasing);
+                setDeckBlock(space, bx + dx, by + 4, bz + archZ, deckSlab);
+            }
+        }
+        // Longitudinal crane rail connecting the two gantry arches
+        for (int dz = 9; dz <= 14; dz++) {
+            setDeckBlock(space, bx - 8, by + 3, bz + dz, deckArmor);
+            setDeckBlock(space, bx - 3, by + 3, bz + dz, deckSlab);
+        }
+
+        beltData.markPlaced(OBSERVATION_DECK_BIT);
+    }
+
+    private static void setDeckBlock(ServerLevel space, int x, int y, int z, BlockState state) {
+        BlockPos bp = new BlockPos(x, y, z);
+        if (!space.isInWorldBounds(bp) || !space.getWorldBorder().isWithinBounds(bp)) return;
+        if (space.isEmptyBlock(bp)) {
+            space.setBlock(bp, state, 2);
+        }
     }
 
     private static void placeAsteroidCluster(ServerLevel space, StarspaceMath.AsteroidCluster cluster, long seed) {

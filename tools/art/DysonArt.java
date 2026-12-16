@@ -245,6 +245,54 @@ public class DysonArt {
         px(13, 12, W); px(14, 13, W); px(19, 19, P3);
         saveItem("graviton_lens");
 
-        System.out.println("Generated GTNH 32x32 DysonArt: 4 block faces + 4 mid-game item sprites!");
+        // 9. Vertical Launching Silo controller front face (32x32 GTNH rocket gantry bay)
+        start(false);
+        drawDysonBasePlate();
+        rect(K, 4, 4, 24, 24);
+        rim(5, 5, 22, 22, G2, D, K);
+        // Dark blast chamber recess
+        rect(K, 8, 6, 16, 16);
+        rect(D, 9, 7, 14, 14);
+        // Vertical gantry clamp rails on left/right
+        rect(B, 9, 7, 2, 14); rect(L, 9, 7, 1, 14);
+        rect(B, 21, 7, 2, 14); rect(L, 22, 7, 1, 14);
+        // Centered vertical rocket silhouette inside launch bay
+        poly(G3, 16, 8, 18, 11, 18, 18, 14, 18, 14, 11);
+        rect(G4, 15, 10, 1, 7);
+        rect(T3, 15, 13, 2, 2);
+        // Exhaust flare below nozzle
+        rect(R2, 14, 19, 4, 2);
+        rect(Y3, 15, 19, 2, 1);
+        // Hazard yellow-black bottom blast sill
+        rect(K, 7, 23, 18, 3);
+        for (int hx = 8; hx < 24; hx += 4) rect(G3, hx, 24, 2, 1);
+        saveBlock("vertical_silo_front");
+
+        // 10. Small Carrier Rocket (32x32 GTNH diagonal Dyson Sphere structural carrier rocket, margin >= 2)
+        start(true);
+        // Dark outer outline along diagonal nose (26,5) -> tail (7,24)
+        poly(K, 27, 4, 28, 9, 18, 21, 19, 26, 15, 26, 12, 22, 10, 20, 6, 17, 6, 13, 11, 14, 22, 4);
+        // Swept dark titanium tail fins
+        poly(A, 12, 15, 7, 14, 7, 17, 11, 19);
+        poly(A, 17, 20, 18, 25, 15, 25, 13, 21);
+        line(L, 7, 14, 12, 15);
+        line(L, 15, 25, 17, 20);
+        // Main titanium fuselage body
+        poly(L, 24, 7, 25, 10, 14, 21, 11, 18);
+        poly(B, 25, 10, 15, 20, 13, 21, 24, 9);
+        // Golden Dyson structure payload fairing nosecone
+        poly(G2, 26, 5, 27, 9, 23, 13, 19, 9, 23, 5);
+        poly(G3, 26, 6, 23, 6, 20, 9, 22, 11);
+        px(25, 6, G4); px(24, 7, W);
+        // Glowing cyan plasma fuel band
+        poly(T2, 17, 12, 20, 15, 18, 17, 15, 14);
+        px(17, 13, T4); px(18, 14, T3);
+        // Blazing rocket exhaust plume at bottom-left
+        poly(R2, 11, 20, 12, 22, 7, 27, 5, 25);
+        poly(Y3, 11, 20, 11, 21, 7, 25, 6, 24);
+        px(9, 22, W); px(10, 21, G4);
+        saveItem("carrier_rocket");
+
+        System.out.println("Generated GTNH 32x32 DysonArt: 5 block faces + 8 item sprites!");
     }
 }

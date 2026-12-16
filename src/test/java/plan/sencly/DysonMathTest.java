@@ -37,9 +37,18 @@ public final class DysonMathTest {
             && DysonMath.swarmProgressPercent(400) == 100 && DysonMath.swarmProgressPercent(999) == 100,
             "swarm percentage bounds");
 
-        // 5. Ejector shot budget consistency.
+        // 5. Ejector & Vertical Silo shot budget + Dyson Sphere Shell megastructure power scaling.
         check(DysonMath.EJECTOR_ENERGY_PER_SHOT == 12_000, "12,000 FE per solar sail shot");
+        check(DysonMath.SILO_ENERGY_PER_SHOT == 48_000, "48,000 FE per carrier rocket launch");
+        check(DysonMath.rayReceiverOutput(0, 1, true, false) == 160, "1 shell node alone outputs 160 FE/t");
+        check(DysonMath.rayReceiverOutput(DysonMath.MAX_SWARM_SAILS, DysonMath.MAX_SHELL_NODES, true, false) == DysonMath.RECEIVER_SPHERE_MAX_OUTPUT,
+            "full swarm + full sphere shell = 25,600 FE/t");
+        check(DysonMath.rayReceiverOutput(DysonMath.MAX_SWARM_SAILS, DysonMath.MAX_SHELL_NODES, true, true) == DysonMath.RECEIVER_SPHERE_MAX_BOOSTED,
+            "full swarm + full sphere shell boosted = 38,400 FE/t");
+        check(DysonMath.shellFrameProgress(0) == 0.0f && DysonMath.shellFrameProgress(30) == 1.0f
+            && DysonMath.shellPanelProgress(30) == 0.0f && DysonMath.shellPanelProgress(120) == 1.0f
+            && DysonMath.shellProgressPercent(60) == 50, "shell frame & panel progress curves");
 
-        System.out.println("PASS: DysonMath (mid-game Dyson Swarm power curve, Graviton Lens 1.5x & 3D ring density)");
+        System.out.println("PASS: DysonMath (Dyson Swarm + Dyson Sphere Shell megastructure curves, Graviton Lens 1.5x & progress)");
     }
 }

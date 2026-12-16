@@ -48,6 +48,13 @@ public final class StarspaceMathTest {
                     check(b.distanceTo(c.x(), c.y(), c.z()) >= b.atmoRadius() + 89.9, "Asteroid too close to " + b.id());
                 }
             }
+
+            // Orbital Observation Deck must stay clear of every planet atmosphere & the Sun's radiation shell
+            for (var b : bodies) {
+                double deckDist = b.distanceTo(StarspaceMath.DECK_X, StarspaceMath.DECK_Y, StarspaceMath.DECK_Z);
+                check(deckDist >= b.atmoRadius() + 55.0,
+                    "Observation Deck too close to " + b.id() + " on seed " + seed + " (dist=" + deckDist + ")");
+            }
         }
 
         // Reticle target lock test

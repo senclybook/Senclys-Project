@@ -20,6 +20,15 @@ public final class StarspaceMath {
     public static final double MIN_SPACE_Y = -200.0;
     public static final double MAX_SPACE_Y = 460.0;
 
+    /**
+     * Deterministic coordinates for the Solar Orbital Observation Deck (恒星轨道观测站) in star_space.
+     * Positioned at R=613m from the central Sun (safely outside Sun atmoRadius=165 and cleanly between
+     * Mercury orbit=470±78 and Venus orbit=780±102 for every save seed), facing +Z toward the Dyson Sphere.
+     */
+    public static final double DECK_X = 0.0;
+    public static final double DECK_Y = 114.0;
+    public static final double DECK_Z = -613.0;
+
     public static final double CRUISE_MAX_SPEED = 1.85;       // ~37 m/s normal flight in space
     public static final double PULSE_MAX_SPEED = 5.60;        // ~112 m/s Pulse Drive in space
     public static double pulseThrust(boolean gravityUpgrade) {

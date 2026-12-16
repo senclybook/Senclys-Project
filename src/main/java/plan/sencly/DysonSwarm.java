@@ -105,20 +105,29 @@ public final class DysonSwarm {
         Properties.of().strength(3.5F, 10.0F).sound(SoundType.METAL).requiresCorrectToolForDrops()
             .lightLevel(s -> 11).pushReaction(PushReaction.BLOCK));
 
+    public static final DeferredBlock<SiloBlock> VERTICAL_SILO = Industry.BLOCKS.registerBlock("vertical_silo", SiloBlock::new,
+        Properties.of().strength(4.0F, 12.0F).sound(SoundType.METAL).requiresCorrectToolForDrops()
+            .lightLevel(s -> 10).pushReaction(PushReaction.BLOCK));
+
     public static final DeferredItem<BlockItem> DYSON_CASING_ITEM = Sencly.ITEMS.registerItem("dyson_casing",
         p -> ItemHints.block(DYSON_CASING.get(), p, "dyson_casing"));
     public static final DeferredItem<BlockItem> RAIL_EJECTOR_ITEM = Sencly.ITEMS.registerItem("rail_ejector",
         p -> ItemHints.block(RAIL_EJECTOR.get(), p, "rail_ejector"));
     public static final DeferredItem<BlockItem> RAY_RECEIVER_ITEM = Sencly.ITEMS.registerItem("ray_receiver",
         p -> ItemHints.block(RAY_RECEIVER.get(), p, "ray_receiver"));
+    public static final DeferredItem<BlockItem> VERTICAL_SILO_ITEM = Sencly.ITEMS.registerItem("vertical_silo",
+        p -> ItemHints.block(VERTICAL_SILO.get(), p, "vertical_silo"));
 
     public static final DeferredItem<Item> SOLAR_SAIL = Sencly.part("solar_sail");
     public static final DeferredItem<Item> GRAVITON_LENS = Sencly.part("graviton_lens");
+    public static final DeferredItem<Item> CARRIER_ROCKET = Sencly.part("carrier_rocket");
 
     public static final Supplier<BlockEntityType<EjectorBE>> EJECTOR_TYPE = Industry.TYPES.register("rail_ejector",
         () -> BlockEntityType.Builder.of(EjectorBE::new, RAIL_EJECTOR.get()).build(null));
     public static final Supplier<BlockEntityType<ReceiverBE>> RECEIVER_TYPE = Industry.TYPES.register("ray_receiver",
         () -> BlockEntityType.Builder.of(ReceiverBE::new, RAY_RECEIVER.get()).build(null));
+    public static final Supplier<BlockEntityType<SiloBE>> SILO_TYPE = Industry.TYPES.register("vertical_silo",
+        () -> BlockEntityType.Builder.of(SiloBE::new, VERTICAL_SILO.get()).build(null));
 
     static void register(IEventBus bus) {
         bus.addListener(DysonSwarm::capabilities);
@@ -130,6 +139,8 @@ public final class DysonSwarm {
         e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, EJECTOR_TYPE.get(), (be, side) -> be);
         e.registerBlockEntity(Capabilities.ItemHandler.BLOCK, RECEIVER_TYPE.get(), (be, side) -> be.port);
         e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, RECEIVER_TYPE.get(), (be, side) -> be);
+        e.registerBlockEntity(Capabilities.ItemHandler.BLOCK, SILO_TYPE.get(), (be, side) -> be.port);
+        e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, SILO_TYPE.get(), (be, side) -> be);
     }
 
     private static void tab(BuildCreativeModeTabContentsEvent e) {
@@ -137,16 +148,20 @@ public final class DysonSwarm {
             e.accept(DYSON_CASING_ITEM.get());
             e.accept(RAIL_EJECTOR_ITEM.get());
             e.accept(RAY_RECEIVER_ITEM.get());
+            e.accept(VERTICAL_SILO_ITEM.get());
             e.accept(SOLAR_SAIL.get());
             e.accept(GRAVITON_LENS.get());
+            e.accept(CARRIER_ROCKET.get());
         }
     }
 
-    // ==================== Persistent Star-System Dyson Swarm State ====================
+    // ==================== Persistent Star-System Dyson Swarm & Sphere State ====================
     public static final class SwarmData extends SavedData {
         private static final String KEY = "sencly_dyson_swarm";
         int activeSails;
         int totalLaunched;
+        int activeNodes;
+        int totalRockets;
 
         static SwarmData get(MinecraftServer server) {
             if (server == null || !server.isSameThread()) return new SwarmData();
@@ -158,12 +173,16 @@ public final class DysonSwarm {
             SwarmData d = new SwarmData();
             d.activeSails = Math.clamp(tag.getInt("ActiveSails"), 0, DysonMath.MAX_SWARM_SAILS);
             d.totalLaunched = Math.max(0, tag.getInt("TotalLaunched"));
+            d.activeNodes = Math.clamp(tag.getInt("ActiveNodes"), 0, DysonMath.MAX_SHELL_NODES);
+            d.totalRockets = Math.max(0, tag.getInt("TotalRockets"));
             return d;
         }
 
         @Override public CompoundTag save(CompoundTag tag, HolderLookup.Provider reg) {
             tag.putInt("ActiveSails", activeSails);
             tag.putInt("TotalLaunched", totalLaunched);
+            tag.putInt("ActiveNodes", activeNodes);
+            tag.putInt("TotalRockets", totalRockets);
             return tag;
         }
     }
@@ -171,6 +190,11 @@ public final class DysonSwarm {
     /** Public cross-module API read by sencly_stellaris to sync the 3D Sun Dyson Ring to star_space clients. */
     public static int getActiveSails(MinecraftServer server) {
         return server == null ? 0 : SwarmData.get(server).activeSails;
+    }
+
+    /** Public cross-module API read by sencly_stellaris to sync the 3D Dyson Sphere frame & shell plates. */
+    public static int getActiveNodes(MinecraftServer server) {
+        return server == null ? 0 : SwarmData.get(server).activeNodes;
     }
 
     /** Launches one or more Solar Sails into orbit around the central star (clamped to mid-game swarm cap). */
@@ -181,6 +205,16 @@ public final class DysonSwarm {
         data.activeSails = Math.min(DysonMath.MAX_SWARM_SAILS, data.activeSails + count);
         data.setDirty();
         return data.activeSails;
+    }
+
+    /** Launches one or more Carrier Rockets to assemble Dyson Sphere structural ribs & solar shell plates. */
+    public static int launchRocket(MinecraftServer server, int count) {
+        if (server == null || count <= 0) return 0;
+        SwarmData data = SwarmData.get(server);
+        data.totalRockets += count;
+        data.activeNodes = Math.min(DysonMath.MAX_SHELL_NODES, data.activeNodes + count);
+        data.setDirty();
+        return data.activeNodes;
     }
 
     // ==================== 3x3x5 Multiblock EM-Rail Ejector ====================
@@ -504,9 +538,11 @@ public final class DysonSwarm {
                 MultiblockBlocks.ProjectorItem.inspect(sl, sp, pos, be);
             } else {
                 int sails = getActiveSails(sl.getServer());
+                int nodes = getActiveNodes(sl.getServer());
                 sp.displayClientMessage(Component.literal(String.format(
-                    "§6☀ 射线接收站：§b%d FE/t §7| 在轨帆 %d/%d | 存电 %d/%d FE%s",
-                    be.lastOutput, sails, DysonMath.MAX_SWARM_SAILS, be.energy, DysonMath.RECEIVER_CAPACITY,
+                    "§6☀ 射线接收站：§b%d FE/t §7| 太阳帆 %d/%d · 球体结构 %d/%d | 存电 %d/%d FE%s",
+                    be.lastOutput, sails, DysonMath.MAX_SWARM_SAILS, nodes, DysonMath.MAX_SHELL_NODES,
+                    be.energy, DysonMath.RECEIVER_CAPACITY,
                     be.lensTicks > 0 ? " | §d引力透镜聚能中" : "")), true);
             }
         }
@@ -569,7 +605,8 @@ public final class DysonSwarm {
         void tickServer(ServerLevel server) {
             if (checkTicks++ % 20 == 0) checkAndUpdate(server);
             int sails = getActiveSails(server.getServer());
-            if (sails > 0 && energy < DysonMath.RECEIVER_CAPACITY && readyToGenerate(server)) {
+            int nodes = getActiveNodes(server.getServer());
+            if ((sails > 0 || nodes > 0) && energy < DysonMath.RECEIVER_CAPACITY && readyToGenerate(server)) {
                 if (lensTicks <= 0 && items.get(0).is(GRAVITON_LENS.get())) {
                     items.get(0).shrink(1);
                     if (items.get(0).isEmpty()) items.set(0, ItemStack.EMPTY);
@@ -577,7 +614,7 @@ public final class DysonSwarm {
                 }
                 boolean boosted = lensTicks > 0;
                 if (boosted) lensTicks--;
-                int out = DysonMath.rayReceiverOutput(sails, true, boosted);
+                int out = DysonMath.rayReceiverOutput(sails, nodes, true, boosted);
                 lastOutput = Math.min(out, DysonMath.RECEIVER_CAPACITY - energy);
                 if (lastOutput > 0) {
                     energy += lastOutput;
@@ -593,7 +630,7 @@ public final class DysonSwarm {
                 lastOutput = 0;
             }
             if (energy > 0) {
-                int budget = Math.min(energy, DysonMath.RECEIVER_MAX_BOOSTED);
+                int budget = Math.min(energy, DysonMath.RECEIVER_SPHERE_MAX_BOOSTED);
                 int moved = PowerGrid.distribute(server, worldPosition, budget);
                 if (moved > 0) {
                     energy -= moved;
@@ -618,6 +655,7 @@ public final class DysonSwarm {
             if (level instanceof ServerLevel sl) {
                 checkAndUpdate(sl);
                 tag.putInt("Swarm", getActiveSails(sl.getServer()));
+                tag.putInt("Nodes", getActiveNodes(sl.getServer()));
             }
             tag.putString("Kind", "receiver");
             tag.putBoolean("Formed", formed);
@@ -654,7 +692,7 @@ public final class DysonSwarm {
         @Override public int receiveEnergy(int amount, boolean simulate) { return 0; }
         @Override public int extractEnergy(int amount, boolean simulate) {
             if (amount <= 0 || !canExtract()) return 0;
-            int taken = Math.min(amount, Math.min(energy, DysonMath.RECEIVER_MAX_BOOSTED));
+            int taken = Math.min(amount, Math.min(energy, DysonMath.RECEIVER_SPHERE_MAX_BOOSTED));
             if (!simulate && taken > 0) { energy -= taken; setChanged(); }
             return taken;
         }
@@ -678,6 +716,274 @@ public final class DysonSwarm {
             ContainerHelper.saveAllItems(tag, items, reg);
             tag.putInt("Energy", energy);
             tag.putInt("LensTicks", lensTicks);
+        }
+    }
+
+    // ==================== 3x3x5 Multiblock Vertical Launching Silo (Dyson Sphere Shell) ====================
+    public static final class SiloBlock extends Block implements EntityBlock {
+        SiloBlock(Properties p) { super(p); }
+
+        @Override public SiloBE newBlockEntity(BlockPos pos, BlockState state) { return new SiloBE(pos, state); }
+
+        @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level l, BlockState s, BlockEntityType<T> t) {
+            return l.isClientSide || t != SILO_TYPE.get() ? null
+                : (w, p, st, be) -> ((SiloBE) be).tickServer((ServerLevel) w);
+        }
+
+        @Override protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState next, boolean moving) {
+            if (!level.isClientSide) Containers.dropContentsOnDestroy(state, next, level, pos);
+            super.onRemove(state, level, pos, next, moving);
+        }
+
+        @Override protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level,
+                BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+            if (hand != InteractionHand.MAIN_HAND || stack.isEmpty())
+                return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            if (stack.is(MultiblockBlocks.PROJECTOR.get()))
+                return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            if (!(player instanceof ServerPlayer sp) || !(level instanceof ServerLevel sl)
+                    || !(level.getBlockEntity(pos) instanceof SiloBE be))
+                return ItemInteractionResult.sidedSuccess(level.isClientSide);
+            if (stack.is(CARRIER_ROCKET.get())) {
+                ItemStack rem = be.insertRockets(stack.copy());
+                int moved = stack.getCount() - rem.getCount();
+                if (moved > 0) {
+                    if (!sp.isCreative()) stack.shrink(moved);
+                    sp.displayClientMessage(Component.literal("§6已装填小型运载火箭 ×" + moved
+                        + " · 发射井余量 " + be.countRockets()), true);
+                    return ItemInteractionResult.SUCCESS;
+                }
+            }
+            openOrInspect(sl, sp, pos, be);
+            return ItemInteractionResult.SUCCESS;
+        }
+
+        @Override protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
+                Player player, BlockHitResult hit) {
+            if (player instanceof ServerPlayer sp && level instanceof ServerLevel sl
+                    && level.getBlockEntity(pos) instanceof SiloBE be) {
+                openOrInspect(sl, sp, pos, be);
+            }
+            return InteractionResult.sidedSuccess(level.isClientSide);
+        }
+
+        private static void openOrInspect(ServerLevel sl, ServerPlayer sp, BlockPos pos, SiloBE be) {
+            var res = be.checkAndUpdate(sl);
+            if (!res.formed()) {
+                MultiblockBlocks.ProjectorItem.inspect(sl, sp, pos, be);
+            } else {
+                sp.openMenu(be);
+            }
+        }
+    }
+
+    public static final class SiloBE extends BaseContainerBlockEntity
+            implements IEnergyStorage, WorldlyContainer, MultiblockHost {
+        private static final int SIZE = 9;
+        private NonNullList<ItemStack> items = NonNullList.withSize(SIZE, ItemStack.EMPTY);
+        boolean formed;
+        boolean skyClear;
+        int missingCount;
+        private MultiblockBlueprint.Facing lastFacing = MultiblockBlueprint.Facing.NORTH;
+        private int energy, progress, checkTicks;
+
+        public SiloBE(BlockPos pos, BlockState state) { super(SILO_TYPE.get(), pos, state); }
+
+        @Override public MultiblockBlueprint blueprint() { return MultiblockBlueprint.VERTICAL_SILO; }
+        @Override public MultiblockBlueprint.Facing preferredFacing() { return lastFacing; }
+        @Override public IItemHandler multiblockItems() { return !isRemoved() && formed ? port : null; }
+        @Override public int receiveMultiblockEnergy(int maxReceive, boolean simulate) { return receiveEnergy(maxReceive, simulate); }
+
+        @Override public MultiblockBlueprint.CheckResult checkAndUpdate(ServerLevel server) {
+            var res = MultiblockHost.validateAndBind(server, worldPosition, MultiblockBlueprint.VERTICAL_SILO, lastFacing);
+            boolean sky = directSky(server, muzzleTop(res.facing()));
+            boolean changed = formed != res.formed() || skyClear != sky || missingCount != res.mismatches().size();
+            formed = res.formed();
+            skyClear = sky;
+            missingCount = res.mismatches().size();
+            lastFacing = res.facing();
+            if (changed) setChanged();
+            return res;
+        }
+
+        private BlockPos muzzleTop(MultiblockBlueprint.Facing f) {
+            return MultiblockHost.toBlockPos(f.toWorld(MultiblockHost.toPos(worldPosition), 0, 4, 1));
+        }
+
+        public int countRockets() {
+            int total = 0;
+            for (ItemStack s : items) if (s.is(CARRIER_ROCKET.get())) total += s.getCount();
+            return total;
+        }
+
+        ItemStack insertRockets(ItemStack stack) {
+            if (!stack.is(CARRIER_ROCKET.get())) return stack;
+            ItemStack rem = stack.copy();
+            for (int i = 0; i < SIZE && !rem.isEmpty(); i++) {
+                ItemStack cur = items.get(i);
+                if (cur.isEmpty()) {
+                    int take = Math.min(rem.getCount(), rem.getMaxStackSize());
+                    items.set(i, rem.split(take));
+                } else if (ItemStack.isSameItemSameComponents(cur, rem) && cur.getCount() < cur.getMaxStackSize()) {
+                    int take = Math.min(rem.getCount(), cur.getMaxStackSize() - cur.getCount());
+                    cur.grow(take);
+                    rem.shrink(take);
+                }
+            }
+            if (rem.getCount() != stack.getCount()) setChanged();
+            return rem;
+        }
+
+        private boolean consumeOneRocket() {
+            for (int i = 0; i < SIZE; i++) {
+                ItemStack s = items.get(i);
+                if (s.is(CARRIER_ROCKET.get())) {
+                    s.shrink(1);
+                    if (s.isEmpty()) items.set(i, ItemStack.EMPTY);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        void tickServer(ServerLevel server) {
+            if (checkTicks++ % 20 == 0) checkAndUpdate(server);
+            if (!formed || !skyClear) return;
+            if (getActiveNodes(server.getServer()) >= DysonMath.MAX_SHELL_NODES) return;
+            if (countRockets() <= 0 || energy < DysonMath.SILO_RATE) return;
+
+            if (progress + 1 >= DysonMath.SILO_CYCLE_TICKS
+                    && (!checkAndUpdate(server).formed() || !skyClear)) return;
+            energy -= DysonMath.SILO_RATE;
+            progress++;
+            if (progress % 4 == 0) {
+                BlockPos m = muzzleTop(lastFacing);
+                server.sendParticles(ParticleTypes.FLAME, m.getX() + 0.5, m.getY() - 0.8, m.getZ() + 0.5,
+                    4, 0.25, 0.35, 0.25, 0.04);
+                server.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, m.getX() + 0.5, m.getY() - 0.5, m.getZ() + 0.5,
+                    2, 0.2, 0.2, 0.2, 0.02);
+            }
+            if (progress >= DysonMath.SILO_CYCLE_TICKS) {
+                if (consumeOneRocket()) {
+                    int after = launchRocket(server.getServer(), 1);
+                    int sails = getActiveSails(server.getServer());
+                    BlockPos m = muzzleTop(lastFacing);
+                    for (int dy = 0; dy < 26; dy++) {
+                        server.sendParticles(ParticleTypes.FLAME, m.getX() + 0.5, m.getY() + dy * 1.0, m.getZ() + 0.5,
+                            3, 0.14, 0.2, 0.14, 0.03);
+                        if (dy % 2 == 0) {
+                            server.sendParticles(ParticleTypes.END_ROD, m.getX() + 0.5, m.getY() + dy * 1.1, m.getZ() + 0.5,
+                                2, 0.12, 0.12, 0.12, 0.04);
+                        }
+                    }
+                    server.sendParticles(ParticleTypes.CAMPFIRE_SIGNAL_SMOKE, m.getX() + 0.5, m.getY() + 0.6, m.getZ() + 0.5,
+                        14, 0.45, 0.4, 0.45, 0.05);
+                    if (!FactoryMute.muted(server, worldPosition)) {
+                        server.playSound(null, m, SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.BLOCKS, 1.0f, 0.72f);
+                        server.playSound(null, m, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 0.55f, 1.25f);
+                    }
+                    if (after == 1 || after == 15 || after == 30 || after == 60 || after == 90 || after == DysonMath.MAX_SHELL_NODES) {
+                        String stage = after <= DysonMath.SHELL_FRAME_NODES ? "主体经纬骨架搭建中" : "太阳能壳板铺设中";
+                        var msg = Component.literal("§6✦ 戴森球巨构更新（" + stage + "）：§f节点 §e" + after + " / "
+                            + DysonMath.MAX_SHELL_NODES + "§f（" + DysonMath.shellProgressPercent(after)
+                            + "% · 射线接收站单台出力 §b" + DysonMath.rayReceiverOutput(sails, after, true, false) + " FE/t§f）");
+                        for (ServerPlayer sp : server.getServer().getPlayerList().getPlayers()) {
+                            sp.sendSystemMessage(msg);
+                        }
+                    }
+                }
+                progress = 0;
+            }
+            setChanged();
+        }
+
+        void writeJade(CompoundTag tag) {
+            if (level instanceof ServerLevel sl) {
+                checkAndUpdate(sl);
+                tag.putInt("Nodes", getActiveNodes(sl.getServer()));
+            }
+            tag.putString("Kind", "silo");
+            tag.putBoolean("Formed", formed);
+            tag.putBoolean("Sky", skyClear);
+            tag.putInt("Missing", missingCount);
+            tag.putInt("FE", energy);
+            tag.putInt("Cap", DysonMath.SILO_CAPACITY);
+            tag.putInt("Rockets", countRockets());
+            tag.putInt("Progress", progress * 100 / DysonMath.SILO_CYCLE_TICKS);
+        }
+
+        @Override public int getContainerSize() { return SIZE; }
+        @Override protected NonNullList<ItemStack> getItems() { return items; }
+        @Override protected void setItems(NonNullList<ItemStack> contents) { items = contents; }
+        @Override protected Component getDefaultName() { return Component.literal("垂直发射井 · 装填运载火箭"); }
+        @Override public boolean canPlaceItem(int slot, ItemStack stack) { return !isRemoved() && stack.is(CARRIER_ROCKET.get()); }
+        @Override public int[] getSlotsForFace(Direction side) { return new int[]{0,1,2,3,4,5,6,7,8}; }
+        @Override public boolean canPlaceItemThroughFace(int slot, ItemStack stack, Direction side) { return canPlaceItem(slot, stack); }
+        @Override public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction side) { return false; }
+
+        private final IItemHandler port = new IItemHandler() {
+            private final InvWrapper inv = new InvWrapper(SiloBE.this);
+            @Override public int getSlots() { return SIZE; }
+            @Override public ItemStack getStackInSlot(int slot) { return isRemoved() ? ItemStack.EMPTY : getItem(slot); }
+            @Override public int getSlotLimit(int slot) { return getMaxStackSize(); }
+            @Override public boolean isItemValid(int slot, ItemStack stack) { return canPlaceItem(slot, stack); }
+            @Override public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+                return canPlaceItem(slot, stack) ? inv.insertItem(slot, stack, simulate) : stack;
+            }
+            @Override public ItemStack extractItem(int slot, int amount, boolean simulate) { return ItemStack.EMPTY; }
+        };
+
+        @Override public int receiveEnergy(int amount, boolean simulate) {
+            if (amount <= 0 || !canReceive()) return 0;
+            int accepted = Math.min(amount, DysonMath.SILO_CAPACITY - energy);
+            if (!simulate && accepted > 0) { energy += accepted; setChanged(); }
+            return accepted;
+        }
+        @Override public int extractEnergy(int amount, boolean simulate) { return 0; }
+        @Override public int getEnergyStored() { return isRemoved() ? 0 : energy; }
+        @Override public int getMaxEnergyStored() { return DysonMath.SILO_CAPACITY; }
+        @Override public boolean canReceive() { return !isRemoved() && energy < DysonMath.SILO_CAPACITY; }
+        @Override public boolean canExtract() { return false; }
+
+        @Override protected AbstractContainerMenu createMenu(int id, Inventory inv) {
+            return new AbstractContainerMenu(MenuType.GENERIC_9x1, id) {
+                @Override public boolean stillValid(Player player) { return SiloBE.this.stillValid(player); }
+                @Override public ItemStack quickMoveStack(Player player, int index) {
+                    if (!stillValid(player) || index < 0 || index >= slots.size()) return ItemStack.EMPTY;
+                    Slot src = slots.get(index);
+                    if (!src.hasItem()) return ItemStack.EMPTY;
+                    ItemStack st = src.getItem(), before = st.copy();
+                    if (index < SIZE ? !moveItemStackTo(st, SIZE, slots.size(), true)
+                            : !canPlaceItem(0, st) || !moveItemStackTo(st, 0, SIZE, false)) return ItemStack.EMPTY;
+                    if (st.isEmpty()) src.setByPlayer(ItemStack.EMPTY); else src.setChanged();
+                    src.onTake(player, st);
+                    return before;
+                }
+                {
+                    for (int i = 0; i < SIZE; i++) {
+                        addSlot(new Slot(SiloBE.this, i, 8 + 18 * i, 18) {
+                            @Override public boolean mayPlace(ItemStack s) { return canPlaceItem(getContainerSlot(), s); }
+                        });
+                    }
+                    for (int i = 0; i < 27; i++) addSlot(new Slot(inv, i + 9, 8 + 18 * (i % 9), 49 + 18 * (i / 9)));
+                    for (int i = 0; i < 9; i++) addSlot(new Slot(inv, i, 8 + 18 * i, 107));
+                }
+            };
+        }
+
+        @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider reg) {
+            super.loadAdditional(tag, reg);
+            items = NonNullList.withSize(SIZE, ItemStack.EMPTY);
+            ContainerHelper.loadAllItems(tag, items, reg);
+            energy = Math.clamp(tag.getInt("Energy"), 0, DysonMath.SILO_CAPACITY);
+            progress = Math.clamp(tag.getInt("Progress"), 0, DysonMath.SILO_CYCLE_TICKS - 1);
+        }
+
+        @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider reg) {
+            super.saveAdditional(tag, reg);
+            ContainerHelper.saveAllItems(tag, items, reg);
+            tag.putInt("Energy", energy);
+            tag.putInt("Progress", progress);
         }
     }
 }

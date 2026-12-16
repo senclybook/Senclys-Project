@@ -142,8 +142,12 @@ public final class Stellaris {
     private void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         if (!player.serverLevel().dimension().equals(StarshipEntity.STAR_SPACE_KEY)) return;
-        // Periodically sync active Dyson Swarm sail count so orbiting 3D Sun Ring grows live!
-        if (player.tickCount % 100 == 0) StarshipNet.syncPlayer(player);
+        // Periodically sync active Dyson Swarm sails & Dyson Sphere nodes so 3D megastructure grows live!
+        if (player.tickCount % 40 == 0) StarshipNet.syncPlayer(player);
+        // Materialize the physical Solar Orbital Observation Deck once a player approaches it in star_space
+        if (player.tickCount % 20 == 0 && player.distanceToSqr(StarspaceMath.DECK_X, StarspaceMath.DECK_Y, StarspaceMath.DECK_Z) <= 320.0 * 320.0) {
+            StarshipEntity.ensureObservationDeck(player.serverLevel());
+        }
         if (player.isPassenger() || player.isCreative() || player.isSpectator()) return;
         player.fallDistance = 0.0f;
         // Micro-gravity EVA slow-falling & safe hover damping so players can mine asteroids without plummeting
@@ -312,6 +316,9 @@ public final class Stellaris {
                 + Math.round(body.y()) + ", " + Math.round(body.z()) + "] "
                 + (available ? "· " + body.resourceNote() : "· 维度未加载，不可着陆"));
         }
+        Sencly.tell(player, "  · ✦ 恒星轨道观测站 [" + Math.round(StarspaceMath.DECK_X) + ", "
+            + Math.round(StarspaceMath.DECK_Y) + ", " + Math.round(StarspaceMath.DECK_Z)
+            + "] · 太空停机坪与观景栈桥（直面远辰恒星与 3D 戴森球巨构）");
         Sencly.tell(player, destinationLoaded(player.server, StarspaceMath.STAR_SPACE_ID)
             ? "深空实景飞行：✓ 已加载 3D 恒星系空域（驾驶星际飞船冲破 Y=380，飞向已加载的星球再入着陆）"
             : "深空实景飞行：3D 空域未加载，暂不可进入。");

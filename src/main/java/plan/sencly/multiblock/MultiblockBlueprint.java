@@ -96,7 +96,7 @@ public final class MultiblockBlueprint {
 
     public String dimensionsLabel() {
         return switch (id) {
-            case "sencly:planetary_tower", "sencly:rail_ejector", "sencly:ray_receiver" -> "3×3×5";
+            case "sencly:planetary_tower", "sencly:rail_ejector", "sencly:ray_receiver", "sencly:vertical_silo" -> "3×3×5";
             case "sencly:interstellar_tower" -> "5×5×7";
             default -> "3×3×3";
         };
@@ -155,6 +155,15 @@ public final class MultiblockBlueprint {
      *   Layer  3: 4 corner dyson_casing + 4 edge research_glass collector dish + open center sky aperture
      */
     public static final MultiblockBlueprint RAY_RECEIVER = buildDysonTower("sencly:ray_receiver", true);
+
+    /**
+     * Dyson Sphere 3x3x5 Vertical Launching Silo (launches Carrier Rockets to assemble 3D Dyson Sphere frame & shell plates):
+     *   Layer -1: 3x3 dyson_casing base (accepts energy_hatch / item_hatch)
+     *   Layer  0: vertical_silo controller + 4 corner dyson_casing + 3 research_glass gantry walls + hollow launch tube
+     *   Layers 1..2: 3x3 glass-walled vertical rocket gantry
+     *   Layer  3: 8 perimeter dyson_casing launch collar + open center rocket bay (air)
+     */
+    public static final MultiblockBlueprint VERTICAL_SILO = buildDysonTower("sencly:vertical_silo", false);
 
     public static MultiblockBlueprint createSimple(String id, String controllerId,
                                                    List<Slot> baseSlots, List<Slot> ringSlots,

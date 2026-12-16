@@ -270,6 +270,13 @@ public final class Smoke {
                     } else if(fastLaserTicks>=149 && !wireGrab && mc.screen==null) {
                         wireGrab=true;
                         net.minecraft.client.Screenshot.grab(mc.gameDirectory,"wire_hud.png",mc.getMainRenderTarget(),c->{});
+                    } else if(fastLaserTicks>=153 && !dysonFovReset) {
+                        dysonFovReset=true;
+                        mc.options.fov().set(70);
+                    } else if(fastLaserTicks>=178 && !dysonLiveGrab && mc.screen==null
+                            && mc.level.dimension().equals(plan.sencly.stellaris.StarshipEntity.STAR_SPACE_KEY)) {
+                        dysonLiveGrab=true;
+                        net.minecraft.client.Screenshot.grab(mc.gameDirectory,"dyson_sphere_live.png",mc.getMainRenderTarget(),c->{});
                     }
                 }
             }
@@ -408,7 +415,8 @@ public final class Smoke {
 
     static volatile boolean clientInGame;
     static boolean titleShot, fastRan, laserShot1, laserShot2, jeiShot1, jeiShot1Grab, jeiShot1Layer, jeiShot1LayerGrab,
-        jeiShot2, jeiShot2Grab, jeiShot3, jeiShot3Grab, techTreeOpen, techTreeGrab, holoGrab, prodOpen, prodGrab, wireGrab;
+        jeiShot2, jeiShot2Grab, jeiShot3, jeiShot3Grab, techTreeOpen, techTreeGrab, holoGrab, prodOpen, prodGrab, wireGrab,
+        dysonFovReset, dysonLiveGrab;
     static int fastLaserTicks;
     @SubscribeEvent public static void server(ServerTickEvent.Post e) {
         if(done||requestsBook||!launched||!Boolean.getBoolean("sencly.test")) return;
@@ -417,7 +425,7 @@ public final class Smoke {
             var players=e.getServer().getPlayerList().getPlayers();
             if(players.isEmpty()) return;
             ServerPlayer sp=players.getFirst();
-            if(Boolean.getBoolean("sencly.capture") && fastLaserTicks<156) {
+            if(Boolean.getBoolean("sencly.capture") && fastLaserTicks<190) {
                 if(!clientInGame) return;
                 fastLaserTicks++;
                 if(fastLaserTicks==15) {
@@ -470,6 +478,28 @@ public final class Smoke {
                     PowerLinks.SPOOL.get().onItemUseFirst(sp.getMainHandItem(),
                         new net.minecraft.world.item.context.UseOnContext(sp,InteractionHand.MAIN_HAND,hitA));
                 }
+                if(fastLaserTicks==154) {
+                    // Showcase live 3D Dyson Sphere megastructure viewed from the physical Solar Orbital Observation Deck in star_space!
+                    ServerLevel starSpace = e.getServer().getLevel(plan.sencly.stellaris.StarshipEntity.STAR_SPACE_KEY);
+                    if(starSpace != null) {
+                        DysonSwarm.launchSail(e.getServer(), 180);
+                        DysonSwarm.launchRocket(e.getServer(), 85);
+                        plan.sencly.stellaris.StarshipEntity.ensureObservationDeck(starSpace);
+                        sp.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                        sp.teleportTo(starSpace,
+                            plan.sencly.stellaris.StarspaceMath.DECK_X + 1.4,
+                            plan.sencly.stellaris.StarspaceMath.DECK_Y + 0.1,
+                            plan.sencly.stellaris.StarspaceMath.DECK_Z + 1.0,
+                            -2.5f, -8.5f);
+                        plan.sencly.stellaris.StarshipNet.syncPlayer(sp);
+                    }
+                }
+                if(fastLaserTicks==164 && sp.serverLevel().dimension().equals(plan.sencly.stellaris.StarshipEntity.STAR_SPACE_KEY)) {
+                    plan.sencly.stellaris.StarshipNet.syncPlayer(sp);
+                }
+                if(fastLaserTicks==184) {
+                    sp.teleportTo(l, 0.5, 120.0, 0.5, 0f, 0f);
+                }
                 return;
             }
             if(!fastRan && sp.tickCount>=20 && MatrixJei.runtime!=null && l.getGameTime()%20==0) {
@@ -486,7 +516,7 @@ public final class Smoke {
                     long crushCount=rm.createRecipeLookup(MatrixJei.CRUSH_TYPE).get().count();
                     long matCount=rm.createRecipeLookup(MatrixJei.MATRIX_TYPE).get().count();
                     long smeltCount=rm.createRecipeLookup(MatrixJei.METAL_SMELTING_TYPE).get().count();
-                    check(mbCount==6 && chemCount==11 && crushCount==3 && matCount==5 && smeltCount==6,
+                    check(mbCount==7 && chemCount==11 && crushCount==3 && matCount==5 && smeltCount==6,
                         "JEI live recipes loaded: multiblocks="+mbCount+" chem="+chemCount+" crusher="+crushCount+" matrices="+matCount+" auto-smelting="+smeltCount);
                     verifyNewFrameworks(l, sp);
                     Files.writeString(Path.of("PASS"), results.toString());
@@ -1268,7 +1298,8 @@ public final class Smoke {
                 "sencly_stellaris:stellaris_rocket_launch_pad", "sencly_stellaris:stellaris_fuel_bucket_from_chem",
                 "sencly_stellaris:graviton_lens", "sencly_stellaris:solar_sail",
                 "sencly_stellaris:space_warper_from_gravity", "sencly_stellaris:dyson_casing",
-                "sencly_stellaris:rail_ejector", "sencly_stellaris:ray_receiver")) {
+                "sencly_stellaris:rail_ejector", "sencly_stellaris:ray_receiver",
+                "sencly_stellaris:vertical_silo", "sencly_stellaris:carrier_rocket")) {
             check(recipes.byKey(ResourceLocation.parse(id)).isPresent(), "live recipe loaded: " + id);
         }
         // 1b. Verify all sencly_early_parts.js surface backups, Foundry & Electric Assembler batch recipes loaded!
@@ -1444,18 +1475,23 @@ public final class Smoke {
         FieldKit.WRENCH.get().useOn(new net.minecraft.world.item.context.UseOnContext(p, InteractionHand.MAIN_HAND, wHit));
         check(wBelt.direction() == Direction.SOUTH, "3x3 WrenchGrid direct click pointed belt SOUTH");
 
-        // 6c. Live Mid-Game 3x3x5 Dyson Swarm: EM-Rail Ejector launches Solar Sail -> Ray Receiver harvests + Graviton Lens 1.5x boost!
+        // 6c. Live 3x3x5 Dyson Swarm + Dyson Sphere Shell: EM-Rail Ejector + Vertical Silo + Ray Receiver + Graviton Lens boost!
         BlockPos ejPos = new BlockPos(line.getX() + 24, 150, line.getZ() - 24);
         BlockPos rxPos = new BlockPos(line.getX() + 30, 150, line.getZ() - 24);
+        BlockPos siloPos = new BlockPos(line.getX() + 36, 150, line.getZ() - 24);
         placeBlueprint(l, ejPos, plan.sencly.multiblock.MultiblockBlueprint.RAIL_EJECTOR, null, null);
         var rxHatch = facing.toWorld(plan.sencly.multiblock.MultiblockHost.toPos(rxPos), 1, -1, 1);
         placeBlueprint(l, rxPos, plan.sencly.multiblock.MultiblockBlueprint.RAY_RECEIVER, rxHatch, null);
+        placeBlueprint(l, siloPos, plan.sencly.multiblock.MultiblockBlueprint.VERTICAL_SILO, null, null);
         var ej = (DysonSwarm.EjectorBE) l.getBlockEntity(ejPos);
         var rx = (DysonSwarm.ReceiverBE) l.getBlockEntity(rxPos);
-        check(ej != null && rx != null && ej.checkAndUpdate(l).formed() && rx.checkAndUpdate(l).formed()
-                && ej.skyClear && rx.skyClear,
-            "3x3x5 Dyson EM-Rail Ejector & Ray Receiver formed live with open sky");
+        var silo = (DysonSwarm.SiloBE) l.getBlockEntity(siloPos);
+        check(ej != null && rx != null && silo != null
+                && ej.checkAndUpdate(l).formed() && rx.checkAndUpdate(l).formed() && silo.checkAndUpdate(l).formed()
+                && ej.skyClear && rx.skyClear && silo.skyClear,
+            "3x3x5 Dyson EM-Rail Ejector, Ray Receiver & Vertical Launching Silo formed live with open sky");
         int sailsBefore = DysonSwarm.getActiveSails(l.getServer());
+        int nodesBefore = DysonSwarm.getActiveNodes(l.getServer());
         ej.receiveEnergy(20_000, false);
         ej.setItem(0, new ItemStack(DysonSwarm.SOLAR_SAIL.get(), 2));
         for (int t = 0; t < 45; t++) ej.tickServer(l);
@@ -1473,13 +1509,31 @@ public final class Smoke {
             "3x3x5 Ray Receiver energy_hatch auto-switches to output dynamo mode");
         rx.tickServer(l);
         int stdOut = rx.lastOutput;
-        check(stdOut == DysonMath.rayReceiverOutput(sailsAfter, true, false)
+        check(stdOut == DysonMath.rayReceiverOutput(sailsAfter, nodesBefore, true, false)
                 && acc != null && acc.getEnergyStored() > 0 && accHatch != null && accHatch.getEnergyStored() > 0,
             "3x3x5 Ray Receiver generated " + stdOut + " FE/t and fed both controller & base energy_hatch Accumulators");
         rx.setItem(0, new ItemStack(DysonSwarm.GRAVITON_LENS.get(), 1));
         rx.tickServer(l);
-        check(rx.lastOutput == DysonMath.rayReceiverOutput(sailsAfter, true, true) && rx.lensTicks > 0,
+        check(rx.lastOutput == DysonMath.rayReceiverOutput(sailsAfter, nodesBefore, true, true) && rx.lensTicks > 0,
             "3x3x5 Ray Receiver Graviton Lens boosted output 1.5x to " + rx.lastOutput + " FE/t");
+        // Launch 1 Small Carrier Rocket from 3x3x5 Vertical Launching Silo -> builds Dyson Sphere Shell Node & boosts Receiver!
+        silo.receiveEnergy(64_000, false);
+        silo.setItem(0, new ItemStack(DysonSwarm.CARRIER_ROCKET.get(), 2));
+        for (int t = 0; t < 65; t++) silo.tickServer(l);
+        int nodesAfter = DysonSwarm.getActiveNodes(l.getServer());
+        check(nodesAfter == nodesBefore + 1 && silo.countRockets() == 1,
+            "3x3x5 Vertical Launching Silo launched 1 Carrier Rocket into Dyson Sphere shell (nodes=" + nodesAfter + ")");
+        rx.tickServer(l);
+        check(rx.lastOutput == DysonMath.rayReceiverOutput(sailsAfter, nodesAfter, true, true),
+            "3x3x5 Ray Receiver scaled up with new Dyson Sphere node to " + rx.lastOutput + " FE/t");
+        // Verify physical Solar Orbital Observation Deck materializes cleanly in 3D star_space!
+        plan.sencly.stellaris.StarshipEntity.ensureObservationDeck(starSpace);
+        BlockPos deckFloor = new BlockPos(
+            (int) Math.round(plan.sencly.stellaris.StarspaceMath.DECK_X),
+            (int) Math.round(plan.sencly.stellaris.StarspaceMath.DECK_Y) - 1,
+            (int) Math.round(plan.sencly.stellaris.StarspaceMath.DECK_Z));
+        check(!starSpace.getBlockState(deckFloor).isAir(),
+            "Solar Orbital Observation Deck physically materialized in 3D star_space at " + deckFloor);
 
         // 7. Live NMS Starship flight: Overworld -> climb past Y=380 -> 3D star_space -> Onboard Mining Laser + Space Warper Jump -> Moon re-entry!
         var ship = new plan.sencly.stellaris.StarshipEntity(l, line.getX() + 0.5, 386.0, line.getZ() + 0.5, 45f, 7777);

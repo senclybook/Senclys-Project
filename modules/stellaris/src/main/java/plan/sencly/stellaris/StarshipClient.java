@@ -333,15 +333,26 @@ public final class StarshipClient {
             Vec3 camPos = cam.getPosition();
             var source = mc.renderBuffers().bufferSource();
             PoseStack pose = event.getPoseStack();
+            // Stage.AFTER_SKY runs before LevelRenderer pushes frustumMatrix onto RenderSystem.getModelViewStack(),
+            // so we MUST apply event.getModelViewMatrix() here to rotate the 3D star system into camera view space!
+            pose.pushPose();
+            pose.mulPose(event.getModelViewMatrix());
+            try {
+                renderStarSystemInternal(pose, camPos, source);
+            } finally {
+                pose.popPose();
+            }
+        }
 
-            // 1. Deep 360-degree starfield anchored around camera (never clipped)
+        private static void renderStarSystemInternal(PoseStack pose, Vec3 camPos, MultiBufferSource.BufferSource source) {
+            // 1. Deep 360-degree starfield anchored far behind the Sun & Dyson Sphere (never clips through megastructure)
             var quads = source.getBuffer(RenderType.debugQuads());
             PoseStack.Pose p = pose.last();
             for (int i = 0; i < STAR_DIRS.length; i++) {
                 float dx = STAR_DIRS[i][0], dy = STAR_DIRS[i][1], dz = STAR_DIRS[i][2];
-                float d = 195.0f;
+                float d = 205.0f;
                 float cx = dx * d, cy = dy * d, cz = dz * d;
-                float sz = (i % 9 == 0) ? 1.15f : 0.62f;
+                float sz = (i % 9 == 0) ? 1.05f : 0.56f;
                 // Orthonormal billboard basis
                 float ux = -dz, uy = 0.0f, uz = dx;
                 float ul = (float) Math.hypot(ux, uz);
@@ -365,6 +376,8 @@ public final class StarshipClient {
             }
             StarspaceMath.Body sun = bodies.get(0);
             float timeSpin = (System.currentTimeMillis() % 360000L) / 1000.0f;
+            int dysonNodes = StarshipNet.clientDysonNodes;
+            int dysonSails = StarshipNet.clientDysonSails;
 
             // Sort back-to-front by distance so far planets never overdraw closer ones
             List<StarspaceMath.Body> ordered = bodies.stream()
@@ -380,45 +393,547 @@ public final class StarshipClient {
                 double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
                 if (dist < 1.0) continue;
 
-                // Perspective-preserving far projection: keeps angular size exact across 4,000+ blocks!
-                double scale = dist > 165.0 ? (165.0 / dist) : 1.0;
+                // Perspective-preserving far projection (115m shell keeps the full 3.1x Dyson Sphere safely inside [55m, 175m])
+                double scale = dist > 115.0 ? (115.0 / dist) : 1.0;
                 float rx = (float) (dx * scale);
                 float ry = (float) (dy * scale);
                 float rz = (float) (dz * scale);
                 float visR = (float) Math.max(1.8, body.radius() * scale);
+
+                // Unit vector from body toward camera for true back-to-front Dyson Sphere painter splitting
+                float camDirX = (float) (-dx / dist);
+                float camDirY = (float) (-dy / dist);
+                float camDirZ = (float) (-dz / dist);
+
+                if (body.star() && dysonNodes > 0) {
+                    drawDysonSphereStructure(quads, p, rx, ry, rz, visR, dysonNodes, timeSpin,
+                        false, camDirX, camDirY, camDirZ);
+                }
 
                 // Direction from planet to Sun for authentic day/night terminator lighting
                 double sx = sun.x() - body.x(), sy = sun.y() - body.y(), sz = sun.z() - body.z();
                 double sl = Math.max(1.0, Math.sqrt(sx * sx + sy * sy + sz * sz));
                 float ldx = (float) (sx / sl), ldy = (float) (sy / sl), ldz = (float) (sz / sl);
 
-                drawShadedSphere(quads, p, rx, ry, rz, visR, body.coreRgb(), body.bandRgb(),
+                float sphereR = body.star() ? (visR * 0.80f) : visR;
+                if (body.star()) {
+                    // Fog-free multi-layer luminous solar corona disc positioned cleanly behind the Sun center!
+                    drawSolarCoronaDisc(quads, p, rx, ry, rz, sphereR, camDirX, camDirY, camDirZ);
+                }
+
+                drawShadedSphere(quads, p, rx, ry, rz, sphereR, body.coreRgb(), body.bandRgb(),
                     body.star(), ldx, ldy, ldz, timeSpin * 0.08f);
+
+                if (body.star() && dysonNodes > 0) {
+                    drawDysonSphereStructure(quads, p, rx, ry, rz, visR, dysonNodes, timeSpin,
+                        true, camDirX, camDirY, camDirZ);
+                }
             }
             source.endBatch(RenderType.debugQuads());
 
-            // 3. Additive glowing Atmospheric Halos & Solar Corona
-            var glow = source.getBuffer(RenderType.lightning());
+            // 3. Fog-free Luminous Pass (RenderType.debugQuads uses POSITION_COLOR_SHADER -> zero render-distance fog fade!)
+            var lum = source.getBuffer(RenderType.debugQuads());
             for (StarspaceMath.Body body : ordered) {
                 double dx = body.x() - camPos.x;
                 double dy = body.y() - camPos.y;
                 double dz = body.z() - camPos.z;
                 double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
                 if (dist < 1.0) continue;
-                double scale = dist > 165.0 ? (165.0 / dist) : 1.0;
+                double scale = dist > 115.0 ? (115.0 / dist) : 1.0;
                 float rx = (float) (dx * scale);
                 float ry = (float) (dy * scale);
                 float rz = (float) (dz * scale);
-                float haloR = (float) Math.max(2.4, body.atmoRadius() * scale * (body.star() ? 1.15 : 0.72));
-                int col = body.atmoRgb();
-                float r = ((col >> 16) & 255) / 255f, g = ((col >> 8) & 255) / 255f, b = (col & 255) / 255f;
-                drawHaloShell(glow, p, rx, ry, rz, haloR, r, g, b, body.star() ? 0.30f : 0.16f);
-                if (body.star() && StarshipNet.clientDysonSails > 0) {
-                    float visR = (float) Math.max(1.8, body.radius() * scale);
-                    drawDysonSwarmRings(glow, p, rx, ry, rz, visR, StarshipNet.clientDysonSails, timeSpin);
+                float visR = (float) Math.max(1.8, body.radius() * scale);
+                float camDirX = (float) (-dx / dist);
+                float camDirY = (float) (-dy / dist);
+                float camDirZ = (float) (-dz / dist);
+
+                if (body.star()) {
+                    if (dysonNodes > 0) {
+                        drawDysonSphereLights(lum, p, rx, ry, rz, visR, dysonNodes, timeSpin,
+                            false, camDirX, camDirY, camDirZ);
+                    }
+                    if (dysonSails > 0) {
+                        drawDysonSwarmRings(lum, p, rx, ry, rz, visR * 0.88f, dysonSails, timeSpin);
+                    }
+                    if (dysonNodes > 0) {
+                        drawDysonSphereLights(lum, p, rx, ry, rz, visR, dysonNodes, timeSpin,
+                            true, camDirX, camDirY, camDirZ);
+                    }
+                } else {
+                    float haloR = (float) Math.max(2.4, body.atmoRadius() * scale * 0.68);
+                    int col = body.atmoRgb();
+                    float r = ((col >> 16) & 255) / 255f, g = ((col >> 8) & 255) / 255f, b = (col & 255) / 255f;
+                    drawPlanetAuraDisc(lum, p, rx, ry, rz, haloR, r, g, b, 0.14f, camDirX, camDirY, camDirZ);
                 }
             }
-            source.endBatch(RenderType.lightning());
+            source.endBatch(RenderType.debugQuads());
+        }
+
+        /** Fog-free smooth concentric radial glow disc behind the Sun so corona shines brightly at any render distance! */
+        private static void drawSolarCoronaDisc(VertexConsumer out, PoseStack.Pose pose,
+                                                float cx, float cy, float cz, float sunR,
+                                                float camDirX, float camDirY, float camDirZ) {
+            // Position slightly behind Sun center so it wraps around the Sun limb without occluding front faces
+            float bx = cx - camDirX * (sunR * 0.18f);
+            float by = cy - camDirY * (sunR * 0.18f);
+            float bz = cz - camDirZ * (sunR * 0.18f);
+            float ux = -camDirZ, uz = camDirX;
+            float ul = (float) Math.hypot(ux, uz);
+            if (ul < 0.01f) { ux = 1.0f; uz = 0.0f; } else { ux /= ul; uz /= ul; }
+            float vx = -camDirY * uz, vy = camDirX * uz - camDirZ * ux, vz = camDirY * ux;
+
+            float[] radii = {sunR * 1.12f, sunR * 1.32f, sunR * 1.62f, sunR * 2.05f};
+            float[][] cols = {
+                {1.00f, 0.88f, 0.42f, 0.48f},
+                {1.00f, 0.64f, 0.16f, 0.26f},
+                {0.96f, 0.40f, 0.06f, 0.13f},
+                {0.80f, 0.26f, 0.03f, 0.05f}
+            };
+            int segs = 32;
+            for (int ring = radii.length - 1; ring >= 0; ring--) {
+                float rOuter = radii[ring];
+                float rInner = ring == 0 ? sunR * 0.85f : radii[ring - 1] * 0.94f;
+                float r = cols[ring][0], g = cols[ring][1], b = cols[ring][2], a = cols[ring][3];
+                for (int i = 0; i < segs; i++) {
+                    float a0 = (float) (2.0 * Math.PI * i / segs);
+                    float a1 = (float) (2.0 * Math.PI * (i + 1) / segs);
+                    float c0 = (float) Math.cos(a0), s0 = (float) Math.sin(a0);
+                    float c1 = (float) Math.cos(a1), s1 = (float) Math.sin(a1);
+                    float dx0 = ux * c0 + vx * s0, dy0 = vy * s0, dz0 = uz * c0 + vz * s0;
+                    float dx1 = ux * c1 + vx * s1, dy1 = vy * s1, dz1 = uz * c1 + vz * s1;
+                    quad(out, pose,
+                        bx + dx0 * rInner, by + dy0 * rInner, bz + dz0 * rInner,
+                        bx + dx0 * rOuter, by + dy0 * rOuter, bz + dz0 * rOuter,
+                        bx + dx1 * rOuter, by + dy1 * rOuter, bz + dz1 * rOuter,
+                        bx + dx1 * rInner, by + dy1 * rInner, bz + dz1 * rInner,
+                        r, g, b, a);
+                }
+            }
+        }
+
+        private static void drawPlanetAuraDisc(VertexConsumer out, PoseStack.Pose pose,
+                                               float cx, float cy, float cz, float haloR,
+                                               float r, float g, float b, float alpha,
+                                               float camDirX, float camDirY, float camDirZ) {
+            float bx = cx - camDirX * (haloR * 0.15f);
+            float by = cy - camDirY * (haloR * 0.15f);
+            float bz = cz - camDirZ * (haloR * 0.15f);
+            float ux = -camDirZ, uz = camDirX;
+            float ul = (float) Math.hypot(ux, uz);
+            if (ul < 0.01f) { ux = 1.0f; uz = 0.0f; } else { ux /= ul; uz /= ul; }
+            float vx = -camDirY * uz, vy = camDirX * uz - camDirZ * ux, vz = camDirY * ux;
+            int segs = 20;
+            float rIn = haloR * 0.65f;
+            for (int i = 0; i < segs; i++) {
+                float a0 = (float) (2.0 * Math.PI * i / segs);
+                float a1 = (float) (2.0 * Math.PI * (i + 1) / segs);
+                float c0 = (float) Math.cos(a0), s0 = (float) Math.sin(a0);
+                float c1 = (float) Math.cos(a1), s1 = (float) Math.sin(a1);
+                float dx0 = ux * c0 + vx * s0, dy0 = vy * s0, dz0 = uz * c0 + vz * s0;
+                float dx1 = ux * c1 + vx * s1, dy1 = vy * s1, dz1 = uz * c1 + vz * s1;
+                quad(out, pose,
+                    bx + dx0 * rIn, by + dy0 * rIn, bz + dz0 * rIn,
+                    bx + dx0 * haloR, by + dy0 * haloR, bz + dz0 * haloR,
+                    bx + dx1 * haloR, by + dy1 * haloR, bz + dz1 * haloR,
+                    bx + dx1 * rIn, by + dy1 * rIn, bz + dz1 * rIn,
+                    r, g, b, alpha);
+            }
+        }
+
+        private static final float DYSON_TILT_Z = -0.24f;
+        private static final float DYSON_TILT_X = 0.16f;
+        private static final float DYSON_COS_TZ = (float) Math.cos(DYSON_TILT_Z);
+        private static final float DYSON_SIN_TZ = (float) Math.sin(DYSON_TILT_Z);
+        private static final float DYSON_COS_TX = (float) Math.cos(DYSON_TILT_X);
+        private static final float DYSON_SIN_TX = (float) Math.sin(DYSON_TILT_X);
+
+        /** Maps spherical Dyson coordinates (r, lat, lon) into tilted, slowly rotating 3D space around the Sun. */
+        private static void dysonPoint(float r, float lat, float lon, float rot, float[] out) {
+            float cl = (float) Math.cos(lat);
+            float lx = r * cl * (float) Math.cos(lon);
+            float ly = r * (float) Math.sin(lat);
+            float lz = r * cl * (float) Math.sin(lon);
+            float cr = (float) Math.cos(rot), sr = (float) Math.sin(rot);
+            float x1 = lx * cr - lz * sr;
+            float z1 = lx * sr + lz * cr;
+            float x2 = x1 * DYSON_COS_TZ - ly * DYSON_SIN_TZ;
+            float y2 = x1 * DYSON_SIN_TZ + ly * DYSON_COS_TZ;
+            out[0] = x2;
+            out[1] = y2 * DYSON_COS_TX - z1 * DYSON_SIN_TX;
+            out[2] = y2 * DYSON_SIN_TX + z1 * DYSON_COS_TX;
+        }
+
+        /** Deterministic assembly priority (0..1) so curved solar panels grow in dramatic contiguous clusters. */
+        private static float panelBuildOrder(int arch, int row, int col) {
+            // Left hero arch (arch=0) lower-mid & upper bays fill early, then right arch (arch=1), then rear arch (arch=2)
+            float archBase = arch == 0 ? 0.0f : (arch == 1 ? 0.24f : 0.62f);
+            float bandBias = Math.abs(row - 4.5f) * 0.045f;
+            int hash = ((arch * 37 + row * 17 + col * 11) ^ (row * 7)) & 7;
+            return Mth.clamp(archBase + bandBias + hash * 0.022f + col * 0.03f, 0.0f, 0.99f);
+        }
+
+        /**
+         * Renders the monumental 3D Dyson Sphere Megastructure (opaque dark-titanium double-rail meridian arches,
+         * radial trusses, cantilevered assembly gantries, outer skeleton guide arcs, and curved multi-bay
+         * deep-blue photovoltaic solar shell panels) in true back-to-front painter order around the Sun.
+         */
+        private static void drawDysonSphereStructure(VertexConsumer out, PoseStack.Pose pose,
+                                                     float cx, float cy, float cz, float sunVisR,
+                                                     int activeNodes, float timeSpin, boolean frontHalf,
+                                                     float camDirX, float camDirY, float camDirZ) {
+            float frameProg = DysonMath.shellFrameProgress(activeNodes);
+            float panelProg = DysonMath.shellPanelProgress(activeNodes);
+            if (frameProg <= 0.001f) return;
+
+            float rot = timeSpin * 0.011f;
+            float rIn = sunVisR * 2.22f;
+            float rMid = sunVisR * 2.48f;
+            float rOut = sunVisR * 2.74f;
+            float rGuide = sunVisR * 3.16f;
+            float girderW = Math.max(0.14f, sunVisR * 0.036f);
+            float braceW = Math.max(0.09f, sunVisR * 0.021f);
+
+            // 3 Meridian Arches: Hero Left-Front (-18 deg), Hero Right (166 deg), Rear Completion Arch (86 deg, >60 nodes)
+            float[] archCenters = {
+                (float) Math.toRadians(-18.0),
+                (float) Math.toRadians(166.0),
+                (float) Math.toRadians(86.0)
+            };
+            float lonHalfStep = (float) Math.toRadians(17.5);
+            int latBands = 10; // -72 deg .. +72 deg
+            float maxLat = (float) Math.toRadians(73.0);
+
+            float[] pA = new float[3], pB = new float[3], pC = new float[3], pD = new float[3];
+            float[] qA = new float[3], qB = new float[3];
+
+            int archCount = activeNodes >= 60 ? 3 : 2;
+            for (int arch = 0; arch < archCount; arch++) {
+                float archScale = arch < 2 ? frameProg : Mth.clamp((activeNodes - 59) / 40.0f, 0.0f, 1.0f);
+                if (archScale <= 0.02f) continue;
+                int visibleHalf = Math.max(1, (int) Math.ceil((latBands / 2.0f) * archScale));
+                int rowStart = Math.max(0, (latBands / 2) - visibleHalf);
+                int rowEnd = Math.min(latBands, (latBands / 2) + visibleHalf);
+
+                float[] railLons = {
+                    archCenters[arch] - lonHalfStep,
+                    archCenters[arch],
+                    archCenters[arch] + lonHalfStep
+                };
+
+                // 1. Double-rail meridian girders (inner + outer radius) & radial cross-trusses
+                for (int rIdx = 0; rIdx < 3; rIdx++) {
+                    float lon = railLons[rIdx];
+                    float rw = (rIdx == 1) ? girderW * 0.85f : girderW;
+                    for (int row = rowStart; row < rowEnd; row++) {
+                        float lat0 = -maxLat + (2.0f * maxLat * row) / latBands;
+                        float lat1 = -maxLat + (2.0f * maxLat * (row + 1)) / latBands;
+                        dysonPoint(rIn, lat0, lon, rot, pA);
+                        dysonPoint(rIn, lat1, lon, rot, pB);
+                        dysonPoint(rOut, lat0, lon, rot, pC);
+                        dysonPoint(rOut, lat1, lon, rot, pD);
+
+                        drawBeamIfHalf(out, pose, cx, cy, cz, pA, pB, rw, 0.20f, 0.25f, 0.30f, frontHalf, camDirX, camDirY, camDirZ);
+                        drawBeamIfHalf(out, pose, cx, cy, cz, pC, pD, rw, 0.17f, 0.22f, 0.27f, frontHalf, camDirX, camDirY, camDirZ);
+                        // Radial truss connecting inner & outer girder rails
+                        drawBeamIfHalf(out, pose, cx, cy, cz, pA, pC, braceW, 0.26f, 0.29f, 0.33f, frontHalf, camDirX, camDirY, camDirZ);
+                        if (row == rowEnd - 1) {
+                            drawBeamIfHalf(out, pose, cx, cy, cz, pB, pD, braceW, 0.26f, 0.29f, 0.33f, frontHalf, camDirX, camDirY, camDirZ);
+                        }
+                    }
+                }
+
+                // 2. Latitude cross-ring girders connecting the 3 meridian rails + cantilevered assembly gantry arms
+                for (int row = rowStart; row <= rowEnd; row++) {
+                    float lat = -maxLat + (2.0f * maxLat * row) / latBands;
+                    for (int c = 0; c < 2; c++) {
+                        dysonPoint(rIn, lat, railLons[c], rot, pA);
+                        dysonPoint(rIn, lat, railLons[c + 1], rot, pB);
+                        dysonPoint(rOut, lat, railLons[c], rot, pC);
+                        dysonPoint(rOut, lat, railLons[c + 1], rot, pD);
+                        drawBeamIfHalf(out, pose, cx, cy, cz, pA, pB, braceW, 0.23f, 0.27f, 0.31f, frontHalf, camDirX, camDirY, camDirZ);
+                        drawBeamIfHalf(out, pose, cx, cy, cz, pC, pD, braceW, 0.18f, 0.23f, 0.28f, frontHalf, camDirX, camDirY, camDirZ);
+                    }
+                    // Signature protruding gantry booms along outer arch edges (matches title screen industrial spars!)
+                    if (arch < 2 && (row == 2 || row == 4 || row == 6 || row == 8)) {
+                        float dir = (arch == 0) ? 1.0f : -1.0f;
+                        float edgeLon = (arch == 0) ? railLons[2] : railLons[0];
+                        float tipLon = edgeLon + dir * (float) Math.toRadians(row == 4 || row == 6 ? 19.0 : 12.0);
+                        dysonPoint(rMid, lat, edgeLon, rot, pA);
+                        dysonPoint(rMid, lat, tipLon, rot, pB);
+                        drawBeamIfHalf(out, pose, cx, cy, cz, pA, pB, braceW * 1.15f, 0.25f, 0.28f, 0.31f, frontHalf, camDirX, camDirY, camDirZ);
+                        // Small cross-spar halfway out on the gantry boom
+                        float midLon = (edgeLon + tipLon) * 0.5f;
+                        dysonPoint(rIn * 1.04f, lat, midLon, rot, qA);
+                        dysonPoint(rOut * 0.96f, lat, midLon, rot, qB);
+                        drawBeamIfHalf(out, pose, cx, cy, cz, qA, qB, braceW * 0.8f, 0.24f, 0.27f, 0.30f, frontHalf, camDirX, camDirY, camDirZ);
+                    }
+                }
+
+                // 3. Curved Deep-Blue Photovoltaic Solar Shell Panel Arrays (nodes 31..120)
+                if (panelProg > 0.01f) {
+                    for (int row = rowStart; row < rowEnd; row++) {
+                        float lat0 = -maxLat + (2.0f * maxLat * row) / latBands;
+                        float lat1 = -maxLat + (2.0f * maxLat * (row + 1)) / latBands;
+                        for (int col = 0; col < 2; col++) {
+                            if (panelBuildOrder(arch, row, col) > panelProg) continue;
+                            float lon0 = railLons[col];
+                            float lon1 = railLons[col + 1];
+                            drawSolarPanelBay(out, pose, cx, cy, cz, rMid, lat0, lat1, lon0, lon1, rot,
+                                frontHalf, camDirX, camDirY, camDirZ);
+                        }
+                    }
+                }
+            }
+
+            // 4. Equatorial Structural Spine Ring & Delicate Outer Guide Arcs (rGuide = 3.12 * sunVisR)
+            int eqSegs = 36;
+            int activeEq = Math.max(4, (int) Math.ceil(eqSegs * frameProg));
+            for (int i = 0; i < activeEq; i++) {
+                float a0 = (float) (2.0 * Math.PI * i / eqSegs);
+                float a1 = (float) (2.0 * Math.PI * (i + 1) / eqSegs);
+                dysonPoint(rOut, 0.0f, a0, rot, pA);
+                dysonPoint(rOut, 0.0f, a1, rot, pB);
+                drawBeamIfHalf(out, pose, cx, cy, cz, pA, pB, braceW * 0.85f, 0.19f, 0.24f, 0.29f,
+                    frontHalf, camDirX, camDirY, camDirZ);
+            }
+            // Faint distant outer guide ribs framing the left & upper-right silhouette (just like the title plate!)
+            if (frameProg >= 0.45f) {
+                float guideRot = rot * 0.65f + 0.35f;
+                for (int gArc = 0; gArc < 2; gArc++) {
+                    float gLon = gArc == 0 ? (float) Math.toRadians(-46.0) : (float) Math.toRadians(138.0);
+                    int gSteps = 12;
+                    for (int s = 0; s < gSteps; s++) {
+                        float la0 = (float) Math.toRadians(-52.0 + 104.0 * s / gSteps);
+                        float la1 = (float) Math.toRadians(-52.0 + 104.0 * (s + 1) / gSteps);
+                        dysonPoint(rGuide, la0, gLon, guideRot, pA);
+                        dysonPoint(rGuide, la1, gLon, guideRot, pB);
+                        drawBeamIfHalf(out, pose, cx, cy, cz, pA, pB, braceW * 0.55f, 0.14f, 0.18f, 0.23f,
+                            frontHalf, camDirX, camDirY, camDirZ);
+                    }
+                }
+            }
+        }
+
+        /** Draws a 2x2 subdivided curved deep-blue photovoltaic solar panel bay inside a structural truss cell. */
+        private static void drawSolarPanelBay(VertexConsumer out, PoseStack.Pose pose,
+                                              float cx, float cy, float cz, float rMid,
+                                              float lat0, float lat1, float lon0, float lon1, float rot,
+                                              boolean frontHalf, float camDirX, float camDirY, float camDirZ) {
+            float[] c00 = new float[3], c10 = new float[3], c11 = new float[3], c01 = new float[3];
+            float padLat = (lat1 - lat0) * 0.09f;
+            float padLon = (lon1 - lon0) * 0.09f;
+            float dLat = ((lat1 - lat0) - padLat * 2.0f) * 0.5f;
+            float dLon = ((lon1 - lon0) - padLon * 2.0f) * 0.5f;
+            float gapLat = dLat * 0.09f;
+            float gapLon = dLon * 0.09f;
+
+            for (int sr = 0; sr < 2; sr++) {
+                float a0 = lat0 + padLat + sr * dLat + gapLat;
+                float a1 = lat0 + padLat + (sr + 1) * dLat - gapLat;
+                for (int sc = 0; sc < 2; sc++) {
+                    float o0 = lon0 + padLon + sc * dLon + gapLon;
+                    float o1 = lon0 + padLon + (sc + 1) * dLon - gapLon;
+                    dysonPoint(rMid, a0, o0, rot, c00);
+                    dysonPoint(rMid, a0, o1, rot, c10);
+                    dysonPoint(rMid, a1, o1, rot, c11);
+                    dysonPoint(rMid, a1, o0, rot, c01);
+
+                    float mx = (c00[0] + c10[0] + c11[0] + c01[0]) * 0.25f;
+                    float my = (c00[1] + c10[1] + c11[1] + c01[1]) * 0.25f;
+                    float mz = (c00[2] + c10[2] + c11[2] + c01[2]) * 0.25f;
+                    boolean isFront = (mx * camDirX + my * camDirY + mz * camDirZ) >= 0.0f;
+                    if (isFront != frontHalf) continue;
+
+                    float ml = Math.max(0.001f, (float) Math.sqrt(mx * mx + my * my + mz * mz));
+                    float nx = mx / ml, ny = my / ml, nz = mz / ml;
+                    float viewDot = Math.abs(nx * camDirX + ny * camDirY + nz * camDirZ);
+                    float glint = 0.72f + 0.36f * viewDot;
+                    // Subtle warm-blue metallic sheen across adjacent sub-tiles (classic photovoltaic array look)
+                    float tileVar = ((sr + sc) % 2 == 0) ? 1.05f : 0.93f;
+                    float pr = Mth.clamp(0.16f * glint * tileVar, 0.0f, 1.0f);
+                    float pg = Mth.clamp(0.32f * glint * tileVar, 0.0f, 1.0f);
+                    float pb = Mth.clamp(0.56f * glint * tileVar, 0.0f, 1.0f);
+
+                    // Outer cobalt-blue photovoltaic cell face
+                    quad(out, pose,
+                        cx + c00[0], cy + c00[1], cz + c00[2],
+                        cx + c01[0], cy + c01[1], cz + c01[2],
+                        cx + c11[0], cy + c11[1], cz + c11[2],
+                        cx + c10[0], cy + c10[1], cz + c10[2],
+                        pr, pg, pb, 1.0f);
+                    // Inner Sun-facing collector face catches warm golden solar reflection!
+                    float ir = Mth.clamp(0.28f * tileVar + 0.24f * glint, 0.0f, 1.0f);
+                    float ig = Mth.clamp(0.34f * tileVar + 0.14f * glint, 0.0f, 1.0f);
+                    float ib = Mth.clamp(0.46f * tileVar, 0.0f, 1.0f);
+                    quad(out, pose,
+                        cx + c10[0], cy + c10[1], cz + c10[2],
+                        cx + c11[0], cy + c11[1], cz + c11[2],
+                        cx + c01[0], cy + c01[1], cz + c01[2],
+                        cx + c00[0], cy + c00[1], cz + c00[2],
+                        ir, ig, ib, 1.0f);
+                }
+            }
+        }
+
+        /** Draws a 4-sided 3D dark-titanium box girder with warm solar rim-lighting on its Sun-facing underside. */
+        private static void drawBeamIfHalf(VertexConsumer out, PoseStack.Pose pose,
+                                           float cx, float cy, float cz,
+                                           float[] a, float[] b, float halfW,
+                                           float br, float bg, float bb,
+                                           boolean frontHalf, float camDirX, float camDirY, float camDirZ) {
+            float mx = (a[0] + b[0]) * 0.5f;
+            float my = (a[1] + b[1]) * 0.5f;
+            float mz = (a[2] + b[2]) * 0.5f;
+            boolean isFront = (mx * camDirX + my * camDirY + mz * camDirZ) >= 0.0f;
+            if (isFront != frontHalf) return;
+
+            float dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+            float dl = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (dl < 0.001f) return;
+            dx /= dl; dy /= dl; dz /= dl;
+
+            float ml = Math.max(0.001f, (float) Math.sqrt(mx * mx + my * my + mz * mz));
+            float rx = mx / ml, ry = my / ml, rz = mz / ml;
+
+            // side = normalize(dir x radial)
+            float sx = dy * rz - dz * ry;
+            float sy = dz * rx - dx * rz;
+            float sz = dx * ry - dy * rx;
+            float sl = (float) Math.sqrt(sx * sx + sy * sy + sz * sz);
+            if (sl < 0.01f) {
+                sx = -dz; sy = 0.0f; sz = dx;
+                sl = (float) Math.sqrt(sx * sx + sz * sz);
+                if (sl < 0.01f) { sx = 1.0f; sy = 0.0f; sz = 0.0f; sl = 1.0f; }
+            }
+            sx /= sl; sy /= sl; sz /= sl;
+            // up = radial orthogonal to dir
+            float ux = sy * dz - sz * dy;
+            float uy = sz * dx - sx * dz;
+            float uz = sx * dy - sy * dx;
+
+            float sxh = sx * halfW, syh = sy * halfW, szh = sz * halfW;
+            float uxh = ux * halfW, uyh = uy * halfW, uzh = uz * halfW;
+
+            // 8 corners of the box girder: A0..A3 at start, B0..B3 at end
+            float ax0 = cx + a[0] - sxh - uxh, ay0 = cy + a[1] - syh - uyh, az0 = cz + a[2] - szh - uzh;
+            float ax1 = cx + a[0] + sxh - uxh, ay1 = cy + a[1] + syh - uyh, az1 = cz + a[2] + szh - uzh;
+            float ax2 = cx + a[0] + sxh + uxh, ay2 = cy + a[1] + syh + uyh, az2 = cz + a[2] + szh + uzh;
+            float ax3 = cx + a[0] - sxh + uxh, ay3 = cy + a[1] - syh + uyh, az3 = cz + a[2] - szh + uzh;
+
+            float bx0 = cx + b[0] - sxh - uxh, by0 = cy + b[1] - syh - uyh, bz0 = cz + b[2] - szh - uzh;
+            float bx1 = cx + b[0] + sxh - uxh, by1 = cy + b[1] + syh - uyh, bz1 = cz + b[2] + szh - uzh;
+            float bx2 = cx + b[0] + sxh + uxh, by2 = cy + b[1] + syh + uyh, bz2 = cz + b[2] + szh + uzh;
+            float bx3 = cx + b[0] - sxh + uxh, by3 = cy + b[1] - syh + uyh, bz3 = cz + b[2] - szh + uzh;
+
+            // Inner Sun-facing girder face (-u): warm golden-orange solar reflection!
+            float sunR = Mth.lerp(0.62f, br, 0.96f);
+            float sunG = Mth.lerp(0.55f, bg, 0.64f);
+            float sunB = Mth.lerp(0.42f, bb, 0.24f);
+            quad(out, pose, ax0, ay0, az0, bx0, by0, bz0, bx1, by1, bz1, ax1, ay1, az1, sunR, sunG, sunB, 1.0f);
+            // Outer deep-space shadow face (+u)
+            quad(out, pose, ax3, ay3, az3, ax2, ay2, az2, bx2, by2, bz2, bx3, by3, bz3, br * 0.62f, bg * 0.64f, bb * 0.68f, 1.0f);
+            // Side faces (+s and -s) with warm-slate contrast
+            quad(out, pose, ax1, ay1, az1, bx1, by1, bz1, bx2, by2, bz2, ax2, ay2, az2, br * 1.15f, bg * 0.98f, bb * 0.82f, 1.0f);
+            quad(out, pose, ax0, ay0, az0, ax3, ay3, az3, bx3, by3, bz3, bx0, by0, bz0, br * 0.85f, bg * 0.88f, bb * 0.94f, 1.0f);
+        }
+
+        /** Additive warm-amber construction node lights & live orbiting miniature 3D construction craft around the Dyson Sphere! */
+        private static void drawDysonSphereLights(VertexConsumer glow, PoseStack.Pose pose,
+                                                  float cx, float cy, float cz, float sunVisR,
+                                                  int activeNodes, float timeSpin, boolean frontHalf,
+                                                  float camDirX, float camDirY, float camDirZ) {
+            float frameProg = DysonMath.shellFrameProgress(activeNodes);
+            if (frameProg <= 0.001f) return;
+
+            float rot = timeSpin * 0.011f;
+            float rMid = sunVisR * 2.50f;
+            float rIn = sunVisR * 2.26f;
+            float maxLat = (float) Math.toRadians(73.0);
+            int latBands = 10;
+            int visibleHalf = Math.max(1, (int) Math.ceil((latBands / 2.0f) * frameProg));
+            int rowStart = Math.max(0, (latBands / 2) - visibleHalf);
+            int rowEnd = Math.min(latBands, (latBands / 2) + visibleHalf);
+            float lonHalfStep = (float) Math.toRadians(17.5);
+            float[] archCenters = {
+                (float) Math.toRadians(-18.0),
+                (float) Math.toRadians(166.0),
+                (float) Math.toRadians(86.0)
+            };
+            int archCount = activeNodes >= 60 ? 3 : 2;
+            float[] pt = new float[3];
+            float lampSz = Math.max(0.24f, sunVisR * 0.056f);
+
+            // Orthonormal billboard axes perpendicular to camera vector
+            float ux = -camDirZ, uz = camDirX;
+            float ul = (float) Math.hypot(ux, uz);
+            if (ul < 0.01f) { ux = 1.0f; uz = 0.0f; } else { ux /= ul; uz /= ul; }
+            float vx = -camDirY * uz, vy = camDirX * uz - camDirZ * ux, vz = camDirY * ux;
+
+            // 1. Warm golden-amber construction beacons at truss junctions & gantry tips
+            for (int arch = 0; arch < archCount; arch++) {
+                float[] lons = {archCenters[arch] - lonHalfStep, archCenters[arch] + lonHalfStep};
+                for (int row = rowStart; row <= rowEnd; row += 2) {
+                    float lat = -maxLat + (2.0f * maxLat * row) / latBands;
+                    for (float lon : lons) {
+                        dysonPoint(rIn, lat, lon, rot, pt);
+                        boolean isFront = (pt[0] * camDirX + pt[1] * camDirY + pt[2] * camDirZ) >= 0.0f;
+                        if (isFront != frontHalf) continue;
+                        float pulse = 0.72f + 0.28f * (float) Math.sin(timeSpin * 2.6f + arch * 1.7f + row * 0.9f);
+                        drawBillboardGlow(glow, pose, cx + pt[0], cy + pt[1], cz + pt[2],
+                            ux, 0.0f, uz, vx, vy, vz, lampSz * 1.6f, 1.00f, 0.64f, 0.18f, 0.36f * pulse);
+                        drawBillboardGlow(glow, pose, cx + pt[0], cy + pt[1], cz + pt[2],
+                            ux, 0.0f, uz, vx, vy, vz, lampSz * 0.62f, 1.00f, 0.92f, 0.65f, 0.85f * pulse);
+                    }
+                    // Gantry tip construction welding flare
+                    if (arch < 2 && (row == 2 || row == 4 || row == 6 || row == 8)) {
+                        float dir = (arch == 0) ? 1.0f : -1.0f;
+                        float edgeLon = (arch == 0) ? (archCenters[arch] + lonHalfStep) : (archCenters[arch] - lonHalfStep);
+                        float tipLon = edgeLon + dir * (float) Math.toRadians(row == 4 || row == 6 ? 19.0 : 12.0);
+                        dysonPoint(rMid, lat, tipLon, rot, pt);
+                        boolean isFront = (pt[0] * camDirX + pt[1] * camDirY + pt[2] * camDirZ) >= 0.0f;
+                        if (isFront == frontHalf) {
+                            drawBillboardGlow(glow, pose, cx + pt[0], cy + pt[1], cz + pt[2],
+                                ux, 0.0f, uz, vx, vy, vz, lampSz * 1.45f, 1.00f, 0.72f, 0.25f, 0.55f);
+                        }
+                    }
+                }
+            }
+
+            // 2. Orbiting miniature 3D Dyson construction shuttles with glowing cyan/amber thruster trails
+            int ships = Math.min(8, 2 + activeNodes / 15);
+            for (int i = 0; i < ships; i++) {
+                float orbitR = sunVisR * (2.05f + (i % 3) * 0.38f);
+                float lat = (float) Math.toRadians(-38.0 + (i * 19.0) % 76.0);
+                float dir = (i % 2 == 0) ? 1.0f : -1.0f;
+                float lon = (float) (2.0 * Math.PI * i / ships) + timeSpin * dir * (0.14f + (i % 3) * 0.04f);
+                boolean freight = (i % 3 == 0);
+                float cr = freight ? 1.00f : 0.45f;
+                float cg = freight ? 0.78f : 0.94f;
+                float cb = freight ? 0.36f : 1.00f;
+                for (int trail = 0; trail < 4; trail++) {
+                    dysonPoint(orbitR, lat, lon - dir * trail * 0.032f, rot, pt);
+                    boolean isFront = (pt[0] * camDirX + pt[1] * camDirY + pt[2] * camDirZ) >= 0.0f;
+                    if (isFront != frontHalf) continue;
+                    float sz = lampSz * (trail == 0 ? 1.10f : (0.78f - trail * 0.16f));
+                    float alpha = trail == 0 ? 0.92f : (0.50f - trail * 0.12f);
+                    drawBillboardGlow(glow, pose, cx + pt[0], cy + pt[1], cz + pt[2],
+                        ux, 0.0f, uz, vx, vy, vz, sz, cr, cg, cb, alpha);
+                }
+            }
+        }
+
+        private static void drawBillboardGlow(VertexConsumer out, PoseStack.Pose pose,
+                                              float x, float y, float z,
+                                              float ux, float uy, float uz,
+                                              float vx, float vy, float vz,
+                                              float sz, float r, float g, float b, float a) {
+            quad(out, pose,
+                x - ux * sz - vx * sz, y - uy * sz - vy * sz, z - uz * sz - vz * sz,
+                x + ux * sz - vx * sz, y + uy * sz - vy * sz, z + uz * sz - vz * sz,
+                x + ux * sz + vx * sz, y + uy * sz + vy * sz, z + uz * sz + vz * sz,
+                x - ux * sz + vx * sz, y - uy * sz + vy * sz, z - uz * sz + vz * sz,
+                r, g, b, a);
         }
 
         /** Renders live orbiting golden-cyan Dyson Swarm solar sail rings around the central star! */
@@ -427,10 +942,10 @@ public final class StarshipClient {
                                                 int activeSails, float timeSpin) {
             float density = DysonMath.ringVisualDensity(activeSails);
             int nodesPerRing = Math.max(12, Math.min(48, (int) (12 + density * 36)));
-            float sailSz = Math.max(0.28f, sunVisR * 0.065f);
+            float sailSz = Math.max(0.24f, sunVisR * 0.058f);
             for (int ring = 0; ring < 2; ring++) {
-                float orbitR = sunVisR * (ring == 0 ? 1.52f : 1.88f);
-                float tilt = ring == 0 ? 0.36f : -0.42f;
+                float orbitR = sunVisR * (ring == 0 ? 1.48f : 1.82f);
+                float tilt = ring == 0 ? 0.34f : -0.40f;
                 float cosT = (float) Math.cos(tilt), sinT = (float) Math.sin(tilt);
                 float dir = ring == 0 ? 0.24f : -0.17f;
                 float r = ring == 0 ? 1.00f : 0.42f;
@@ -465,7 +980,8 @@ public final class StarshipClient {
                                              float cx, float cy, float cz, float radius,
                                              int coreRgb, int bandRgb, boolean emissive,
                                              float ldx, float ldy, float ldz, float spin) {
-            int stacks = 10, slices = 16;
+            int stacks = emissive ? 28 : 12;
+            int slices = emissive ? 48 : 18;
             float cr = ((coreRgb >> 16) & 255) / 255f, cg = ((coreRgb >> 8) & 255) / 255f, cb = (coreRgb & 255) / 255f;
             float br = ((bandRgb >> 16) & 255) / 255f, bg = ((bandRgb >> 8) & 255) / 255f, bb = (bandRgb & 255) / 255f;
 
@@ -474,7 +990,7 @@ public final class StarshipClient {
                 float lat1 = (float) (-Math.PI / 2.0 + Math.PI * (i + 1) / stacks);
                 float y0 = (float) Math.sin(lat0), r0 = (float) Math.cos(lat0);
                 float y1 = (float) Math.sin(lat1), r1 = (float) Math.cos(lat1);
-                boolean band = (i == 3 || i == 5 || i == 6);
+                boolean band = (i == 3 || i == 5 || i == 6 || i == 7);
                 boolean polar = (i == 0 || i == stacks - 1);
 
                 for (int j = 0; j < slices; j++) {
@@ -489,10 +1005,26 @@ public final class StarshipClient {
                     float ny = (y0 + y1) * 0.5f;
                     float nz = (z00 + z10 + z11 + z01) * 0.25f;
 
-                    float shade = emissive ? 1.0f : Mth.clamp(0.24f + 0.78f * Math.max(0.0f, nx * ldx + ny * ldy + nz * ldz), 0.20f, 1.0f);
-                    float rr = polar ? Mth.lerp(0.45f, cr, 0.94f) : (band ? br : cr);
-                    float gg = polar ? Mth.lerp(0.45f, cg, 0.96f) : (band ? bg : cg);
-                    float bb2 = polar ? Mth.lerp(0.45f, cb, 1.00f) : (band ? bb : cb);
+                    float rr, gg, bb2;
+                    if (emissive) {
+                        // Fine-grained boiling incandescent solar photosphere (white-gold core + fiery amber granulation)
+                        float mLat = (lat0 + lat1) * 0.5f;
+                        float mLon = (lon0 + lon1) * 0.5f;
+                        float cell = 0.54f
+                            + 0.20f * (float) Math.sin(mLon * 9.0f + mLat * 7.0f + spin * 2.2f)
+                            + 0.14f * (float) Math.cos(mLon * 17.0f - mLat * 11.0f - spin * 1.6f)
+                            + 0.10f * (float) Math.sin(mLat * 19.0f + mLon * 6.0f + spin * 2.9f)
+                            + 0.06f * (float) Math.cos(mLon * 29.0f + mLat * 23.0f);
+                        float hot = Mth.clamp(cell, 0.0f, 1.0f);
+                        rr = 1.00f;
+                        gg = Mth.lerp(hot, 0.52f, 0.98f);
+                        bb2 = Mth.lerp(hot * hot, 0.08f, 0.78f);
+                    } else {
+                        float shade = Mth.clamp(0.24f + 0.78f * Math.max(0.0f, nx * ldx + ny * ldy + nz * ldz), 0.20f, 1.0f);
+                        rr = (polar ? Mth.lerp(0.45f, cr, 0.94f) : (band ? br : cr)) * shade;
+                        gg = (polar ? Mth.lerp(0.45f, cg, 0.96f) : (band ? bg : cg)) * shade;
+                        bb2 = (polar ? Mth.lerp(0.45f, cb, 1.00f) : (band ? bb : cb)) * shade;
+                    }
 
                     // Outward counter-clockwise winding (p00 -> p01 -> p11 -> p10) so front faces are never culled
                     quad(out, pose,
@@ -500,33 +1032,7 @@ public final class StarshipClient {
                         cx + x01 * radius, cy + y1 * radius, cz + z01 * radius,
                         cx + x11 * radius, cy + y1 * radius, cz + z11 * radius,
                         cx + x10 * radius, cy + y0 * radius, cz + z10 * radius,
-                        rr * shade, gg * shade, bb2 * shade, 1.0f);
-                }
-            }
-        }
-
-        private static void drawHaloShell(VertexConsumer out, PoseStack.Pose pose,
-                                          float cx, float cy, float cz, float radius,
-                                          float r, float g, float b, float alpha) {
-            int stacks = 6, slices = 12;
-            for (int i = 0; i < stacks; i++) {
-                float lat0 = (float) (-Math.PI / 2.0 + Math.PI * i / stacks);
-                float lat1 = (float) (-Math.PI / 2.0 + Math.PI * (i + 1) / stacks);
-                float y0 = (float) Math.sin(lat0), r0 = (float) Math.cos(lat0);
-                float y1 = (float) Math.sin(lat1), r1 = (float) Math.cos(lat1);
-                for (int j = 0; j < slices; j++) {
-                    float lon0 = (float) (2.0 * Math.PI * j / slices);
-                    float lon1 = (float) (2.0 * Math.PI * (j + 1) / slices);
-                    float x00 = (float) Math.cos(lon0) * r0, z00 = (float) Math.sin(lon0) * r0;
-                    float x10 = (float) Math.cos(lon1) * r0, z10 = (float) Math.sin(lon1) * r0;
-                    float x11 = (float) Math.cos(lon1) * r1, z11 = (float) Math.sin(lon1) * r1;
-                    float x01 = (float) Math.cos(lon0) * r1, z01 = (float) Math.sin(lon0) * r1;
-                    quad(out, pose,
-                        cx + x00 * radius, cy + y0 * radius, cz + z00 * radius,
-                        cx + x01 * radius, cy + y1 * radius, cz + z01 * radius,
-                        cx + x11 * radius, cy + y1 * radius, cz + z11 * radius,
-                        cx + x10 * radius, cy + y0 * radius, cz + z10 * radius,
-                        r, g, b, alpha);
+                        rr, gg, bb2, 1.0f);
                 }
             }
         }
@@ -582,12 +1088,17 @@ public final class StarshipClient {
             int h = gg.guiHeight();
             if (!(mc.player.getVehicle() instanceof StarshipEntity ship)) {
                 if (mc.level.dimension().equals(StarshipEntity.STAR_SPACE_KEY)) {
-                    String eva = "【微重力太空行走 EVA】 按 Space 微推上升 · 靠近星舰右键返舱";
-                    int ew = font.width(eva) + 16;
+                    String dysonStat = (StarshipNet.clientDysonNodes > 0 || StarshipNet.clientDysonSails > 0)
+                        ? " · ☀云 " + StarshipNet.clientDysonSails + "/" + DysonMath.MAX_SWARM_SAILS
+                            + " · ◎球 " + StarshipNet.clientDysonNodes + "/" + DysonMath.MAX_SHELL_NODES
+                            + " (" + DysonMath.shellProgressPercent(StarshipNet.clientDysonNodes) + "%)"
+                        : "";
+                    String eva = "EVA" + dysonStat;
+                    int ew = font.width(eva) + 12;
                     int ex = (w - ew) / 2;
                     gg.fill(ex, 8, ex + ew, 24, 0x990A1624);
                     gg.fill(ex, 23, ex + ew, 24, 0xCC7FFFD4);
-                    gg.drawString(font, eva, ex + 8, 12, 0xFFE6FAFF, false);
+                    gg.drawString(font, eva, ex + 6, 12, 0xFFE6FAFF, false);
                 }
                 return;
             }
@@ -617,7 +1128,9 @@ public final class StarshipClient {
             String topText = "【远辰星舰座舱】 " + zone + "  |  Y=" + Math.round(ship.getY())
                 + "  |  航速 " + String.format("%.1f m/s", ship.getDisplaySpeed())
                 + (inSpace && StarshipNet.clientDysonSails > 0
-                    ? "  |  ☀ 戴森云 " + StarshipNet.clientDysonSails + "/" + DysonMath.MAX_SWARM_SAILS : "");
+                    ? "  |  ☀ 云 " + StarshipNet.clientDysonSails + "/" + DysonMath.MAX_SWARM_SAILS : "")
+                + (inSpace && StarshipNet.clientDysonNodes > 0
+                    ? "  |  ◎ 球 " + StarshipNet.clientDysonNodes + "/" + DysonMath.MAX_SHELL_NODES : "");
             int topW = font.width(topText) + 18;
             int topX = (w - topW) / 2;
             gg.fill(topX, 8, topX + topW, 24, 0x990A1624);
@@ -738,6 +1251,25 @@ public final class StarshipClient {
                 int py = Mth.clamp((int) ((0.5 - eyNdc * 0.5) * h) - 4, 30, Math.max(30, h - 88));
                 gg.fill(px - 3, py - 2, px + lwTag + 3, py + 10, 0x88081420);
                 gg.drawString(font, label, px, py, mCol, false);
+            }
+
+            // Project waypoint diamond for the physical Solar Orbital Observation Deck (恒星轨道观测站)
+            Vec3 deckRel = new Vec3(StarspaceMath.DECK_X - eye.x, StarspaceMath.DECK_Y - eye.y, StarspaceMath.DECK_Z - eye.z);
+            double dzDeck = deckRel.dot(look);
+            if (dzDeck > 18.0) {
+                double dxDeck = deckRel.dot(right);
+                double dyDeck = deckRel.dot(up);
+                double ndcX = dxDeck / (dzDeck * tanHalfY * aspect);
+                double ndcY = dyDeck / (dzDeck * tanHalfY);
+                if (Math.abs(ndcX) <= 0.94 && Math.abs(ndcY) <= 0.90) {
+                    int sx = (int) ((ndcX * 0.5 + 0.5) * w);
+                    int sy = (int) ((0.5 - ndcY * 0.5) * h);
+                    int dCol = 0xFFFFD478;
+                    gg.fill(sx - 4, sy, sx + 5, sy + 1, dCol);
+                    gg.fill(sx, sy - 4, sx + 1, sy + 5, dCol);
+                    String dTag = "✦ 恒星轨道观测站 " + Math.round(deckRel.length()) + "m";
+                    gg.drawString(font, dTag, sx - font.width(dTag) / 2, sy + 7, dCol, true);
+                }
             }
 
             // Right-side locked target telemetry card (auto-fit width + live Space Warper count!)

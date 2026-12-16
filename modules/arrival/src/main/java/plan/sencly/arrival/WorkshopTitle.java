@@ -163,24 +163,26 @@ public final class WorkshopTitle {
         @Override protected void renderPanorama(GuiGraphics g,float delta) {
             if(!laidOut) layout();
             if(!usable) { super.renderPanorama(g,delta);return; }
-            int u=0,v=0,sw=960,sh=540;
-            if((long)width*540<(long)height*960) { sw=Math.max(1,540*width/height); u=(960-sw)*3/4; }
-            else { sh=Math.max(1,960*height/width); v=(540-sh)/2; }
-            int marginX=Math.max(1,sw*35/2000),marginY=Math.max(1,sh*35/2000);
-            sw-=2*marginX; sh-=2*marginY;
+            final int pw=WorkshopOrbit.PLATE_WIDTH, ph=WorkshopOrbit.PLATE_HEIGHT;
+            double sw=pw, sh=ph, u=0.0, v=0.0;
+            if((long)width*ph<(long)height*pw) { sw=Math.max(1.0,(double)ph*width/height); u=(pw-sw)*0.75; }
+            else { sh=Math.max(1.0,(double)pw*height/width); v=(ph-sh)*0.5; }
+            double marginX=Math.max(2.0,sw*0.0175), marginY=Math.max(2.0,sh*0.0175);
+            sw-=2.0*marginX; sh-=2.0*marginY;
             u+=marginX; v+=marginY;
             if(!REDUCED) {
                 double phase=(net.minecraft.Util.getMillis()%31_000L)*Math.PI*2.0/31_000.0;
-                u+=(int)Math.round(Math.min(12,marginX)*Math.sin(phase));
-                v+=(int)Math.round(Math.min(5,marginY)*Math.sin(phase+0.65));
+                u+=Math.min(24.0,marginX)*Math.sin(phase);
+                v+=Math.min(10.0,marginY)*Math.sin(phase+0.65);
             }
-            g.blit(ART,0,0,width,height,(float)u,(float)v,sw,sh,960,540);
+            int isw=Math.max(1,(int)Math.round(sw)), ish=Math.max(1,(int)Math.round(sh));
+            g.blit(ART,0,0,width,height,(float)u,(float)v,isw,ish,pw,ph);
             WorkshopOrbit.render(g,width,height,u,v,sw,sh,x+span);
             int fadeEnd=Math.min(width,x+span+Math.max(64,width/8));
-            for(int i=0;i<fadeEnd;i+=3) {
+            for(int i=0;i<fadeEnd;i++) {
                 double t=i/(double)fadeEnd;
                 int a=(int)(243*(1-t)*(1-t));
-                g.fill(i,0,Math.min(fadeEnd,i+3),height,(a<<24)|0x061117);
+                g.fill(i,0,i+1,height,(a<<24)|0x061117);
             }
             g.fillGradient(0,Math.max(0,height-31),width,height,0x00050C10,0xDC050C10);
         }
@@ -199,7 +201,7 @@ public final class WorkshopTitle {
             g.drawString(mc.font,title,0,0,PAPER,true);
             g.pose().popPose();
             if(height>=170) {
-                String sub=zh?"戴森云 · 轨道控制台":"DYSON CLOUD / CONTROL";
+                String sub=zh?"戴森球 · 轨道控制台":"DYSON SPHERE / CONTROL";
                 float subScale=Math.min(1.0f,span/(float)Math.max(1,mc.font.width(sub)));
                 g.pose().pushPose();
                 g.pose().translate(x,header+23,0);

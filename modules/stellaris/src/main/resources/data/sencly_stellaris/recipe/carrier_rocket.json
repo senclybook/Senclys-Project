@@ -1,0 +1,21 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "dyson_swarm",
+  "category": "misc",
+  "pattern": [
+    " T ",
+    "SPS",
+    "FCF"
+  ],
+  "key": {
+    "T": { "item": "sencly_stellaris:titanium_alloy" },
+    "S": { "item": "sencly:solar_sail" },
+    "P": { "item": "sencly:processor" },
+    "F": { "item": "sencly:refined_fuel" },
+    "C": { "item": "sencly:particle_container" }
+  },
+  "result": {
+    "id": "sencly:carrier_rocket",
+    "count": 2
+  }
+}

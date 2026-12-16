@@ -25,12 +25,14 @@ public final class StarshipNet {
     static volatile long clientSeed = 0L;
     static volatile String clientFirstLabel = "绯砂星";
     static volatile int clientDysonSails = 0;
+    static volatile int clientDysonNodes = 0;
     static volatile List<StarspaceMath.Body> clientBodies = List.of();
 
     static void resetClient() {
         clientSeed = 0L;
         clientFirstLabel = "绯砂星";
         clientDysonSails = 0;
+        clientDysonNodes = 0;
         clientBodies = List.of();
     }
 
@@ -77,10 +79,14 @@ public final class StarshipNet {
         @Override public Type<StarshipAction> type() { return TYPE; }
     }
 
-    public record SystemSync(long seed, String firstLabel, int dysonSails) implements CustomPacketPayload {
+    public record SystemSync(long seed, String firstLabel, int dysonSails, int dysonNodes) implements CustomPacketPayload {
         public static final Type<SystemSync> TYPE = new Type<>(ResourceLocation.parse("sencly_stellaris:star_system_sync"));
         public static final StreamCodec<RegistryFriendlyByteBuf, SystemSync> CODEC =
             StreamCodec.ofMember(SystemSync::write, SystemSync::read);
+
+        public SystemSync(long seed, String firstLabel, int dysonSails) {
+            this(seed, firstLabel, dysonSails, 0);
+        }
 
         @Override public Type<SystemSync> type() { return TYPE; }
 
@@ -88,16 +94,17 @@ public final class StarshipNet {
             b.writeLong(seed);
             b.writeUtf(firstLabel, 48);
             b.writeVarInt(dysonSails);
+            b.writeVarInt(dysonNodes);
         }
 
         private static SystemSync read(RegistryFriendlyByteBuf b) {
-            return new SystemSync(b.readLong(), b.readUtf(48), b.readVarInt());
+            return new SystemSync(b.readLong(), b.readUtf(48), b.readVarInt(), b.readVarInt());
         }
     }
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        var reg = event.registrar("2");
+        var reg = event.registrar("3");
         reg.playToServer(ControlInput.TYPE, ControlInput.CODEC, (msg, ctx) -> ctx.enqueueWork(() -> {
             if (!(ctx.player() instanceof ServerPlayer sp)) return;
             if (sp.getVehicle() instanceof StarshipEntity ship && ship.getId() == msg.entityId()) {
@@ -115,6 +122,7 @@ public final class StarshipNet {
             clientSeed = msg.seed();
             clientFirstLabel = msg.firstLabel();
             clientDysonSails = Math.max(0, msg.dysonSails());
+            clientDysonNodes = Math.max(0, msg.dysonNodes());
             clientBodies = bodiesFromSync(msg);
         });
     }
@@ -122,8 +130,8 @@ public final class StarshipNet {
     public static void syncPlayer(ServerPlayer player) {
         var seed = GalaxyData.usableFlightSeed(player.server);
         if (seed.isEmpty()) {
-            // Empty label is never emitted for a real body. Keep the existing wire format.
-            PacketDistributor.sendToPlayer(player, new SystemSync(0L, "", 0));
+            // Empty label is never emitted for a real body.
+            PacketDistributor.sendToPlayer(player, new SystemSync(0L, "", 0, 0));
             return;
         }
         String firstLabel = "绯砂星";
@@ -134,7 +142,8 @@ public final class StarshipNet {
             }
         } catch (IllegalStateException ignored) {}
         int sails = DysonSwarm.getActiveSails(player.server);
-        PacketDistributor.sendToPlayer(player, new SystemSync(seed.getAsLong(), firstLabel, sails));
+        int nodes = DysonSwarm.getActiveNodes(player.server);
+        PacketDistributor.sendToPlayer(player, new SystemSync(seed.getAsLong(), firstLabel, sails, nodes));
     }
 
     static List<StarspaceMath.Body> bodiesFromSync(SystemSync sync) {

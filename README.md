@@ -22,7 +22,7 @@
 
 **作者 Sencly**　｜　0.3.0　｜　Minecraft Java 1.21.1 · NeoForge 21.1.211 · Java 21
 
-本分支提供 96 任务主线专题版的源码和全套自制模组 JAR，不是开箱即用的整包客户端。请从测试实例副本开始，按 [依赖锁](mods.lock.json) 补齐 KubeJS、Rhino、Oritech、Athena、GeckoLib、Potentials、Stellaris 等依赖，不要同时保留两个 Sencly Core JAR。不要覆盖 75 任务首航版或正式存档。[2036e5c 测试说明](docs/guides/factory-stage-2036e5c.md)仅记录旧版 78 任务，不适用于当前版本。
+本仓库提供 96 任务装配整理版的源码和全套自制模组 JAR，不是开箱即用的整包客户端。请从测试实例副本开始，按 [依赖锁](mods.lock.json) 补齐 KubeJS、Rhino、Oritech、Athena、GeckoLib、Potentials、Stellaris 等依赖，不要同时保留两个 Sencly Core JAR。不要覆盖 75 任务首航版或正式存档。[2036e5c 测试说明](docs/guides/factory-stage-2036e5c.md)仅记录旧版 78 任务，不适用于当前版本。
 
 **96 任务版安装检查（PCL 客户端）。** 在 GitHub 仓库副本根目录运行以下命令（Python 3.11+），先下载并校验七个补充依赖。仅下载源码压缩包的用户还需自行准备第三方 JAR 和配套的四个自制模组：
 
@@ -37,7 +37,7 @@ python -B tools/fetch_locked_addons.py .build/oritech-addons --verify-only
 python -B tools/onboarding/preflight.py "D:\天书工程测试副本" --lock mods.lock.json
 ```
 
-路径应指向直接包含 `mods/` 和 `config/` 的实例目录。应识别为「96 任务 · 主线专题版」；此命令核对 12 项关键依赖及版本标记，不保证存档兼容。
+路径应指向直接包含 `mods/` 和 `config/` 的实例目录。应识别为「96 任务 · 装配整理版」；此命令核对 12 项关键依赖及版本标记，装配整理版另核对三份配方脚本的哈希，不保证存档兼容。
 
 在 PCL 选择 **天书工程 · Sencly‘s Project 0.3.0** 并启动。第一次体验建议创建普通世界，按 **I** 选采运难度，按 **J** 打开中文任务书。只想专心建厂时，选悠闲模式和原版和平难度即可。前哨防守需要玩家主动开战。
 

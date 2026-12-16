@@ -18,7 +18,7 @@
 
 | 1080p 高清戴森球轨道主界面 | 恒星轨道观测站实机直眺 3D 戴森球巨构 |
 | --- | --- |
-| ![1080p 高清主界面](docs/images/title_dyson.png) | ![实机 3D 戴森球与轨道观测站](docs/images/dyson_sphere_live.png) |
+| ![1920×1080 实际游戏客户端主菜单](docs/images/title_dyson.png) | ![实机 3D 戴森球与轨道观测站](docs/images/dyson_sphere_live.png) |
 
 **作者 Sencly**　｜　0.3.0　｜　Minecraft Java 1.21.1 · NeoForge 21.1.211 · Java 21
 
@@ -340,7 +340,7 @@ PCL 实例与其他整合包隔离。工程保存自制模组源码、任务配�
 | `src/main/java/plan/sencly/TeamTechScreen.java` | `[T]` 团队科技树（12 节点 3×4 DAG、悬停缺料提示、脉冲高亮与个人强化） |
 | `src/main/java/plan/sencly/MultiblockJei.java`、`multiblock/MultiblockPreviewRenderer.java` | 7 种 GTNH 风格 3D/分层多方块 JEI 蓝图、20 秒 3D 虚影、实时右侧缺块 HUD 与 1→4 层自动加高 |
 | `src/main/java/plan/sencly/PowerWireHud.java`、`WrenchGridHud.java` | 接线盘实时跨度/铜线消耗 HUD 与 3D 起点菱标、工程扳手九宫格直观转向 |
-| `modules/arrival/src/main/java/plan/sencly/arrival/` | 1080p 高清双线性戴森球主界面（`WorkshopTitle`/`WorkshopOrbit`）、开场跃舱演出（`Opening`/`Cab`）、残骸信标（`Wreck`）与客户端 Mixin |
+| `modules/arrival/src/main/java/plan/sencly/arrival/` | 按帧缓冲像素绘制的戴森球动态主界面（`WorkshopTitle`/`WorkshopOrbit`）、开场跃舱演出（`Opening`/`Cab`）、残骸信标（`Wreck`）与客户端 Mixin |
 | `modules/outpost/src/main/java/plan/sencly/outpost/` | 母港安全区、前哨补给（`OutpostService`）与三波星潮防守（`Raid`） |
 | `modules/stellaris/src/main/java/plan/sencly/stellaris/` | 恒星系星图、无人深空式星舰、`star_space` 3D 戴森球巨构渲染、恒星轨道观测站 `[0, 114, -613]`、座舱 HUD 与伴生异星钛 |
 | `src/main/java/plan/sencly/Sencly.java`、`Route.java` | 开局物资、中文手册、交互注册与纯数据航线/残骸持久化存档 |

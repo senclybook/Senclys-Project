@@ -9,6 +9,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.LogoRenderer;
+import net.minecraft.client.gui.components.SpriteIconButton;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -24,7 +25,6 @@ import net.neoforged.neoforge.client.event.ScreenEvent;
 public final class WorkshopTitle {
     private static final ResourceLocation ART=ResourceLocation.fromNamespaceAndPath("sencly_arrival","textures/gui/title_orbit.png");
     private static final boolean VANILLA=Boolean.getBoolean("sencly.keepVanillaTitle");
-    private static final boolean REDUCED=Boolean.getBoolean("sencly.reduceTitleMotion");
     private static final int CYAN=0xFF82CABA, WARM=0xFFE9AF76, PAPER=0xFFECEDE1, INK=0xFF0B151A;
     private WorkshopTitle() {}
 
@@ -87,16 +87,23 @@ public final class WorkshopTitle {
         g.fill(x+14,y+4,x+17,y+7,WARM);
     }
 
+    private static final class NativeFallbackLogo extends LogoRenderer {
+        private boolean visible;
+        private NativeFallbackLogo() { super(false); }
+        @Override public void renderLogo(GuiGraphics g,int w,float alpha,int y) {
+            if(visible) super.renderLogo(g,w,alpha,y);
+        }
+    }
+
     private static final class WorkshopScreen extends TitleScreen {
         private final Map<AbstractWidget,Kind> skins=new IdentityHashMap<>();
-        private int x,span,header,split,utilityY;
-        private boolean laidOut, usable;
-        private WorkshopScreen() {
-            super(false,new LogoRenderer(false) {
-                @Override public void renderLogo(GuiGraphics g,int w,float alpha,int y) {
-                    if(g.guiWidth()<200||g.guiHeight()<150) super.renderLogo(g,w,alpha,y);
-                }
-            });
+        private final NativeFallbackLogo fallbackLogo;
+        private int x,span,header,split;
+        private boolean laidOut, usable, subtitle;
+        private WorkshopScreen() { this(new NativeFallbackLogo()); }
+        private WorkshopScreen(NativeFallbackLogo fallbackLogo) {
+            super(false,fallbackLogo);
+            this.fallbackLogo=fallbackLogo;
         }
         @Override protected void init() {
             skins.clear(); laidOut=false; split=0;
@@ -105,16 +112,6 @@ public final class WorkshopTitle {
         private void layout() {
             if(laidOut) return;
             laidOut=true;
-            usable=width>=200&&height>=150;
-            if(!usable) return; // Retain the native layout and logo for very small windows.
-            x=Math.min(34,Math.max(16,width/16));
-            span=Math.min(164,Math.max(92,width*42/100-x));
-            boolean tight=height<230;
-            header=tight?15:Math.max(23,height/10);
-            int y=header+43;
-            int line=tight?16:20;
-            int primaryH=tight?19:23;
-            int footer=Math.max(133,height-21);
             var actions=new ArrayList<AbstractWidget>();
             var utilities=new ArrayList<AbstractWidget>();
             var pair=new ArrayList<AbstractWidget>();
@@ -125,37 +122,29 @@ public final class WorkshopTitle {
                 if(kind!=null&&w instanceof Button) {
                     if(kind==Kind.OPTIONS||kind==Kind.QUIT) pair.add(w);
                     else actions.add(w);
-                } else if(w.getWidth()>=14&&w.getWidth()<=26&&w.getHeight()<=24
+                } else if(w instanceof SpriteIconButton || (w.getWidth()>=14&&w.getWidth()<=26&&w.getHeight()<=24
                         && w.getY()>=defaultTop && w.getY()<=defaultTop+115
-                        && Math.abs(w.getX()+w.getWidth()/2-width/2)<=175) utilities.add(w);
+                        && Math.abs(w.getX()+w.getWidth()/2-width/2)<=175)) utilities.add(w);
             }
             actions.sort(Comparator.comparing(WorkshopTitle::kind));
             pair.sort(Comparator.comparing(WorkshopTitle::kind));
-            if(y+primaryH+line*(Math.max(0,actions.size()-1)+(pair.isEmpty()?0:1))+25>footer) {
-                y=header+33;
-                line=Math.max(13,(footer-y-22-primaryH)/Math.max(1,actions.size()-1+(pair.isEmpty()?0:1)));
+            int modsIndex=-1;
+            for(int i=0;i<actions.size();i++) if(kind(actions.get(i))==Kind.MODS) modsIndex=i;
+            var plan=WorkshopLayout.fit(width,height,actions.size(),modsIndex,pair.size(),
+                utilities.stream().map(w -> new WorkshopLayout.Size(w.getWidth(),w.getHeight())).toList());
+            usable=plan!=null;
+            fallbackLogo.visible=!usable;
+            if(!usable) return;
+            x=plan.x(); span=plan.span(); header=plan.header(); split=plan.split(); subtitle=plan.subtitle();
+            for(int i=0;i<actions.size();i++) apply(actions.get(i),plan.actions().get(i));
+            for(int i=0;i<pair.size();i++) apply(pair.get(i),plan.pair().get(i));
+            for(int i=0;i<utilities.size();i++) {
+                var box=plan.tools().get(i);
+                utilities.get(i).setX(box.x()); utilities.get(i).setY(box.y());
             }
-            int plainH=Math.max(12,line-2);
-            for(var w:actions) {
-                Kind kind=kind(w);
-                if(kind==Kind.MODS) { split=y; y+=5; }
-                int h=kind==Kind.WORLD?primaryH:plainH;
-                place(w,x,y,span,h,kind);
-                y+=kind==Kind.WORLD?h+5:line;
-            }
-            if(!pair.isEmpty()) {
-                if(split==0) { split=y; y+=5; }
-                int cell=(span-(pair.size()-1)*5)/pair.size();
-                for(int i=0;i<pair.size();i++) place(pair.get(i),x+i*(cell+5),y,cell,plainH,kind(pair.get(i)));
-                y+=line;
-            }
-            utilityY=y+3;
-            int next=x;
-            for(var widget:utilities) {
-                if(next+widget.getWidth()>x+span||utilityY+widget.getHeight()>height-13) break;
-                widget.setX(next);widget.setY(utilityY);
-                next+=widget.getWidth()+5;
-            }
+        }
+        private void apply(AbstractWidget widget,WorkshopLayout.Box box) {
+            place(widget,box.x(),box.y(),box.width(),box.height(),kind(widget));
         }
         private void place(AbstractWidget w,int x,int y,int width,int height,Kind kind) {
             w.setX(x);w.setY(y);w.setWidth(width);w.setHeight(height);skins.put(w,kind);
@@ -163,21 +152,7 @@ public final class WorkshopTitle {
         @Override protected void renderPanorama(GuiGraphics g,float delta) {
             if(!laidOut) layout();
             if(!usable) { super.renderPanorama(g,delta);return; }
-            final int pw=WorkshopOrbit.PLATE_WIDTH, ph=WorkshopOrbit.PLATE_HEIGHT;
-            double sw=pw, sh=ph, u=0.0, v=0.0;
-            if((long)width*ph<(long)height*pw) { sw=Math.max(1.0,(double)ph*width/height); u=(pw-sw)*0.75; }
-            else { sh=Math.max(1.0,(double)pw*height/width); v=(ph-sh)*0.5; }
-            double marginX=Math.max(2.0,sw*0.0175), marginY=Math.max(2.0,sh*0.0175);
-            sw-=2.0*marginX; sh-=2.0*marginY;
-            u+=marginX; v+=marginY;
-            if(!REDUCED) {
-                double phase=(net.minecraft.Util.getMillis()%31_000L)*Math.PI*2.0/31_000.0;
-                u+=Math.min(24.0,marginX)*Math.sin(phase);
-                v+=Math.min(10.0,marginY)*Math.sin(phase+0.65);
-            }
-            int isw=Math.max(1,(int)Math.round(sw)), ish=Math.max(1,(int)Math.round(sh));
-            g.blit(ART,0,0,width,height,(float)u,(float)v,isw,ish,pw,ph);
-            WorkshopOrbit.render(g,width,height,u,v,sw,sh,x+span);
+            WorkshopOrbit.render(g,ART,width,height,x+span);
             int fadeEnd=Math.min(width,x+span+Math.max(64,width/8));
             for(int i=0;i<fadeEnd;i++) {
                 double t=i/(double)fadeEnd;
@@ -200,7 +175,7 @@ public final class WorkshopTitle {
             g.pose().scale(scale,scale,1);
             g.drawString(mc.font,title,0,0,PAPER,true);
             g.pose().popPose();
-            if(height>=170) {
+            if(subtitle) {
                 String sub=zh?"戴森球 · 轨道控制台":"DYSON SPHERE / CONTROL";
                 float subScale=Math.min(1.0f,span/(float)Math.max(1,mc.font.width(sub)));
                 g.pose().pushPose();

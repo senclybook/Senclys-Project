@@ -1,7 +1,9 @@
 package plan.sencly.arrival;
 
 import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.ResourceLocation;
 
 /** Small pixel-space motion layer for the Dyson construction title plate. */
 final class WorkshopOrbit {
@@ -10,7 +12,7 @@ final class WorkshopOrbit {
     private static final double TAU=2.0*Math.PI;
     private static final boolean REDUCE_MOTION=Boolean.getBoolean("sencly.reduceTitleMotion");
 
-    // Same fixed focus, separate inclinations and travel speeds. Source 1920x1080 plate dimensions, not GUI units.
+    // Same fixed focus, separate inclinations and travel speeds. 1920x1080 design coordinates, not GUI or texture dimensions.
     private static final Track INNER=new Track(216,60,-0.39,16300L);
     private static final Track SAILS=new Track(300,92,0.26,21900L);
     private static final Track FREIGHT=new Track(366,126,-0.27,27300L);
@@ -18,13 +20,42 @@ final class WorkshopOrbit {
 
     private WorkshopOrbit() {}
 
-    static void render(GuiGraphics g,int width,int height,double cropX,double cropY,double cropWidth,double cropHeight) {
-        render(g,width,height,cropX,cropY,cropWidth,cropHeight,0);
+    // Keep the full UV range. Clip the oversized quad at the framebuffer edges rather
+    // than rounding a source rectangle independently from the moving construction layer.
+    record Plate(int left,int top,int width,int height) {
+        static Plate cover(int w,int h) {
+            if ((long)w*PLATE_HEIGHT < (long)h*PLATE_WIDTH) {
+                int full=(int)Math.round((double)h*PLATE_WIDTH/PLATE_HEIGHT);
+                return new Plate(-(int)Math.round((full-w)*0.75),0,full,h);
+            }
+            int full=(int)Math.round((double)w*PLATE_HEIGHT/PLATE_WIDTH);
+            return new Plate(0,-((full-h)/2),w,full);
+        }
     }
 
-    static void render(GuiGraphics g,int width,int height,double cropX,double cropY,double cropWidth,double cropHeight,int railRight) {
-        if(width<=0 || height<=0 || cropWidth<=0 || cropHeight<=0) return;
-        var view=new View(g,cropX,cropY,(double)width/cropWidth,(double)height/cropHeight);
+    static void render(GuiGraphics g,ResourceLocation art,int width,int height,int railRight) {
+        var window=Minecraft.getInstance().getWindow();
+        int w=window.getWidth(),h=window.getHeight();
+        if(w<=0 || h<=0) return;
+        Plate plate=Plate.cover(w,h);
+        // GameRenderer projects to framebuffer size / GUI scale (not the rounded
+        // Screen dimensions). Cancel that scale only for the plate and moving craft.
+        float unit=(float)(1.0/window.getGuiScale());
+        g.pose().pushPose();
+        try {
+            g.pose().scale(unit,unit,1);
+            g.pose().translate(plate.left,plate.top,0);
+            g.blit(art,0,0,plate.width,plate.height,0f,0f,PLATE_WIDTH,PLATE_HEIGHT,PLATE_WIDTH,PLATE_HEIGHT);
+            var view=new View(g,(double)plate.width/PLATE_WIDTH,(double)plate.height/PLATE_HEIGHT);
+            animate(view,width,height,railRight);
+        } finally {
+            g.pose().popPose();
+        }
+    }
+
+    private static void animate(View view,int width,int height,int railRight) {
+        // In 1.21.1 GuiGraphics scissor coordinates remain in GUI units, ignoring pose.
+        GuiGraphics g=view.g;
         int clearLeft=Math.max(width/2+4,railRight+8);
         if(clearLeft>=width-2) return;
         g.enableScissor(clearLeft,0,width,height);
@@ -139,15 +170,15 @@ final class WorkshopOrbit {
         }
     }
 
-    private record View(GuiGraphics g,double cropX,double cropY,double sx,double sy) {
+    private record View(GuiGraphics g,double sx,double sy) {
         void dot(double x,double y,double size,int color) {
             rect(x-size/2,y-size/2,size,size,color);
         }
         void rect(double x,double y,double w,double h,int color) {
             // Keep moving silhouettes behind the rising foreground platform at far right.
             if (x>1536 && y+h>866-(x-1374)*0.52) return;
-            int l=(int)Math.round((x-cropX)*sx),t=(int)Math.round((y-cropY)*sy);
-            int r=(int)Math.round((x+w-cropX)*sx),b=(int)Math.round((y+h-cropY)*sy);
+            int l=(int)Math.round((x)*sx),t=(int)Math.round((y)*sy);
+            int r=(int)Math.round((x+w)*sx),b=(int)Math.round((y+h)*sy);
             g.fill(l,t,Math.max(l+1,r),Math.max(t+1,b),color);
         }
     }

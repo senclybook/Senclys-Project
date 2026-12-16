@@ -438,8 +438,9 @@ public final class Smoke {
                     long chemCount=rm.createRecipeLookup(MatrixJei.CHEM_TYPE).get().count();
                     long crushCount=rm.createRecipeLookup(MatrixJei.CRUSH_TYPE).get().count();
                     long matCount=rm.createRecipeLookup(MatrixJei.MATRIX_TYPE).get().count();
-                    check(mbCount==6 && chemCount==11 && crushCount==3 && matCount==5,
-                        "JEI live recipes loaded: multiblocks="+mbCount+" chem="+chemCount+" crusher="+crushCount+" matrices="+matCount);
+                    long smeltCount=rm.createRecipeLookup(MatrixJei.METAL_SMELTING_TYPE).get().count();
+                    check(mbCount==6 && chemCount==11 && crushCount==3 && matCount==5 && smeltCount==6,
+                        "JEI live recipes loaded: multiblocks="+mbCount+" chem="+chemCount+" crusher="+crushCount+" matrices="+matCount+" auto-smelting="+smeltCount);
                     verifyNewFrameworks(l, sp);
                     Files.writeString(Path.of("PASS"), results.toString());
                     System.out.println("[SMOKE] FAST FRAMEWORK SMOKE PASS!");

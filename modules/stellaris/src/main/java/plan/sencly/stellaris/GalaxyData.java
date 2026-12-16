@@ -3,6 +3,8 @@ package plan.sencly.stellaris;
 import java.io.*;
 import java.nio.file.Files;
 import java.util.Optional;
+import java.util.OptionalLong;
+import net.minecraft.nbt.Tag;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
@@ -24,7 +26,10 @@ public final class GalaxyData extends SavedData {
         byte[] bytes = tag.getByteArray("Identity");
         try (var in = new DataInputStream(new ByteArrayInputStream(bytes))) {
             var id = StarterGalaxy.Identity.load(in, seed);
-            if (in.available() == 0) return new GalaxyData(id, tag.contains("FlightSeed") ? tag.getLong("FlightSeed") : seed);
+            // Only a genuinely absent field is a supported pre-flight-seed save.
+            if (in.available() == 0 && (!tag.contains("FlightSeed") || tag.contains("FlightSeed", Tag.TAG_LONG))) {
+                return new GalaxyData(id, tag.contains("FlightSeed") ? tag.getLong("FlightSeed") : seed);
+            }
         } catch (IOException malformed) {
             // Keep an invalid sentinel: the storage loader can map thrown errors to null.
         }
@@ -53,13 +58,13 @@ public final class GalaxyData extends SavedData {
         return data(server, init).map(d -> StarterGalaxy.generate(d.identity));
     }
 
-    static long flightSeed(MinecraftServer server) {
-        long seed = server.overworld().getSeed();
+    static OptionalLong usableFlightSeed(MinecraftServer server) {
         try {
-            return data(server, true).map(d -> d.flightSeed).orElse(seed);
+            var record = data(server, true);
+            return record.isPresent() ? OptionalLong.of(record.get().flightSeed) : OptionalLong.empty();
         } catch (IllegalStateException unusable) {
-            // Never relocate an existing pilot or overwrite an unreadable save.
-            return seed;
+            // Unknown identity must never be converted into a plausible but different map.
+            return OptionalLong.empty();
         }
     }
 

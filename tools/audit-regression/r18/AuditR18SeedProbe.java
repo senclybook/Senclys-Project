@@ -42,18 +42,18 @@ public final class AuditR18SeedProbe {
                 case "delayed-light","delayed-full","cold-full" -> {
                     need(noStoredIdentity&&!preserveEvidence,"before-use world had meaningful legacy or persisted flight identity");
                     if(MODE.startsWith("delayed"))need(infraOnly,"provision did not produce the exact ordinary save files");
-                    actual=GalaxyData.flightSeed(s);
-                    need(actual!=base&&GalaxyData.flightSeed(s)==actual,"fresh flight seed not salted/stable");
+                    actual=GalaxyData.usableFlightSeed(s).orElseThrow();
+                    need(actual!=base&&GalaxyData.usableFlightSeed(s).orElseThrow()==actual,"fresh flight seed not salted/stable");
                     Files.writeString(p,Long.toString(actual),StandardOpenOption.CREATE_NEW);
                 }
                 case "legacy" -> {
                     need(noStoredIdentity&&preserveEvidence,"unknown legacy witness lost");
-                    actual=GalaxyData.flightSeed(s);
+                    actual=GalaxyData.usableFlightSeed(s).orElseThrow();
                     need(actual==base,"conservative legacy flight seed changed");
                 }
                 case "retained" -> {
                     need(!noStoredIdentity,"saved flight identity disappeared");
-                    actual=GalaxyData.flightSeed(s);
+                    actual=GalaxyData.usableFlightSeed(s).orElseThrow();
                     need(actual!=base&&actual==Long.parseLong(Files.readString(p)),"saved flight identity was reseeded");
                 }
                 default -> throw new AssertionError("unknown mode "+MODE);

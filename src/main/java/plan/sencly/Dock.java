@@ -51,7 +51,7 @@ final class Dock extends Machine implements IEnergyStorage {
     }
     String status() {
         if(level!=null && level.hasNeighborSignal(worldPosition)) return "红石暂停";
-        if(!supports(cargo)) return "等待开采器或电池";
+        if(!supports(cargo)) return "等待电池、开采器或轻型喷气背包";
         var item=new FieldKit.Battery(cargo);
         if(item.getEnergyStored()==item.getMaxEnergyStored()) return "充电完成 · 空手取回或接带出货";
         return charge==0?"等待供电 · 投煤或连接 FE":"正在充电 · 2,000 FE/秒";

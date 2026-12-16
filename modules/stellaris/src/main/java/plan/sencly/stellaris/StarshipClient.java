@@ -348,8 +348,12 @@ public final class StarshipClient {
                     r, g, b, 0.92f);
             }
 
-            // 2. Render Sun + 5 massive 3D shaded Planetary Spheres using perspective-preserving far-plane projection!
+            // A server with an unreadable orbit chart still has the static starfield, but no invented planets.
             List<StarspaceMath.Body> bodies = StarshipNet.clientBodies;
+            if (bodies.isEmpty()) {
+                source.endBatch(RenderType.debugQuads());
+                return;
+            }
             StarspaceMath.Body sun = bodies.get(0);
             float timeSpin = (System.currentTimeMillis() % 360000L) / 1000.0f;
 
@@ -667,6 +671,11 @@ public final class StarshipClient {
             double fovRad = Math.toRadians(mc.options.fov().get() + pulseFovBoost);
             double tanHalfY = Math.tan(fovRad * 0.5);
             double aspect = (double) w / Math.max(1, h);
+            if (StarshipNet.clientBodies.isEmpty()) {
+                String warning = "航图不可用 · 如需紧急返航，请输入 /sencly_stellaris return";
+                gg.drawString(font, warning, 10, h-22, 0xFFFF8855, true);
+                return;
+            }
 
             var locked = StarspaceMath.targetUnderReticle(
                 StarshipNet.clientBodies, eye.x, eye.y, eye.z, look.x, look.y, look.z, 11.0);

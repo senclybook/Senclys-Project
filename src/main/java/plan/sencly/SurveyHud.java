@@ -22,7 +22,7 @@ import org.joml.Vector4f;
 
 @EventBusSubscriber(modid="sencly",value=Dist.CLIENT)
 public final class SurveyHud {
-    record Contact(BlockPos pos,String name,int color,String reserve) {}
+    record Contact(BlockPos pos,String name,int color,String reserve,net.minecraft.world.level.block.Block expected) {}
     static final int HOLD=7, WAVE=32, LIFE=240;
     static Contact pinned;
     static int held,radius;
@@ -30,6 +30,7 @@ public final class SurveyHud {
     private static final List<Contact> waiting=new ArrayList<>(4);
     private static final Matrix4f projection=new Matrix4f();
     private static net.minecraft.client.multiplayer.ClientLevel world;
+    private static net.minecraft.client.player.LocalPlayer owner;
     private static BlockPos origin;
     private static int sequence,age,delay;
     private static boolean replied,fired,pinged;
@@ -47,7 +48,7 @@ public final class SurveyHud {
         contacts.clear(); waiting.clear();
         pinned=null; origin=null; VisorScan.latest=null;
     }
-    @SubscribeEvent public static void exit(ClientPlayerNetworkEvent.LoggingOut event) { clear(); world=null; }
+    @SubscribeEvent public static void exit(ClientPlayerNetworkEvent.LoggingOut event) { clear(); world=null; owner=null; }
 
     @SubscribeEvent public static void scroll(InputEvent.MouseScrollingEvent e) {
         if(held<HOLD || !fired || contacts.isEmpty() || !visible(Minecraft.getInstance()) || e.getScrollDeltaY()==0) return;
@@ -60,7 +61,7 @@ public final class SurveyHud {
     @SubscribeEvent public static void input(ClientTickEvent.Pre event) {
         var mc=Minecraft.getInstance();
         var p=mc.player;
-        if(mc.level!=world) { clear(); world=mc.level; }
+        if(mc.level!=world || p!=owner) { clear(); world=mc.level; owner=p; }
         if(p==null || world==null || !p.isAlive() || p.isSpectator() || SenclyHooks.isCutsceneActive() ||
             !(p.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof FieldKit.Visor visor)) {
             clear(); return;
@@ -99,7 +100,7 @@ public final class SurveyHud {
         if(!world.hasChunkAt(c.pos)) return false;
         // Don't rely on a client block entity for discovery: chunk data may arrive late.
         var state=world.getBlockState(c.pos);
-        return !(state.getBlock() instanceof Industry.Deposit) ||
+        return state.getBlock()!=c.expected ||
                 world.getBlockEntity(c.pos) instanceof OreCell cell && cell.left(Production.client,world.getGameTime())==0;
     }
     private static void advance() {
@@ -113,10 +114,10 @@ public final class SurveyHud {
                 if(hit.remaining()<=0 || distance(hit.pos())>radius) continue;
                 String amount=hit.remaining()==Integer.MAX_VALUE?"无限":Production.number(hit.remaining());
                 Contact c=switch(hit.kind()) {
-                    case "iron" -> new Contact(hit.pos(),"铁矿",0xffffb25b,amount);
-                    case "copper" -> new Contact(hit.pos(),"铜矿",0xff56f5de,amount);
-                    case "coal" -> new Contact(hit.pos(),"煤矿",0xffc1d3e9,amount);
-                    case "redstone" -> new Contact(hit.pos(),"红石矿",0xffff7184,amount);
+                    case "iron" -> new Contact(hit.pos(),"铁矿",0xffffb25b,amount,Industry.IRON.get());
+                    case "copper" -> new Contact(hit.pos(),"铜矿",0xff56f5de,amount,Industry.COPPER.get());
+                    case "coal" -> new Contact(hit.pos(),"煤矿",0xffc1d3e9,amount,Industry.COAL.get());
+                    case "redstone" -> new Contact(hit.pos(),"红石矿",0xffff7184,amount,Industry.REDSTONE.get());
                     default -> null;
                 };
                 if(c!=null) waiting.add(c);
@@ -128,7 +129,9 @@ public final class SurveyHud {
         for(var iter=waiting.iterator();iter.hasNext();) {
             var c=iter.next();
             if(distance(c.pos)<=radius*Math.min(age,WAVE)/(double)WAVE) {
-                contacts.add(c); iter.remove();
+                iter.remove();
+                if(gone(c)) continue;
+                contacts.add(c);
                 if(!pinged) {
                     pinged=true;
                     ping(.16F,1.32F);
@@ -141,7 +144,7 @@ public final class SurveyHud {
         }
     }
     private static boolean visible(Minecraft mc) {
-        return origin!=null && world==mc.level && !mc.options.hideGui && mc.screen==null &&
+        return origin!=null && world==mc.level && owner==mc.player && !mc.options.hideGui && mc.screen==null &&
                 mc.player!=null && mc.player.isAlive() && !mc.player.isSpectator() &&
                 mc.player.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof FieldKit.Visor &&
                 !SenclyHooks.isCutsceneActive();

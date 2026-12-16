@@ -107,6 +107,45 @@ class ReleaseTests(unittest.TestCase):
                 builder.check_stage(folder, (builder.MOD, builder.ARRIVAL, builder.OUTPOST, builder.STELLAR))
             self.assertTrue(stale.exists())
 
+    def test_reused_pack_stage_rejects_stale_active_files_without_deleting(self):
+        with TemporaryDirectory() as tmp:
+            stage = Path(tmp)
+            # Known pack input can be replaced; unrelated runtime/user files survive.
+            good = stage / "config/ftbquests/quests/chapters/guide.snbt"
+            good.parent.mkdir(parents=True)
+            good.write_text("an older copy at the current path")
+            kept = {
+                "config/ftbquests/quests/chapters/old.snbt.bak": b"archive",
+                "kubejs/server_scripts/renamed.js.disabled": b"disabled",
+                "kubejs/README.txt": b"generated help",
+                "saves/manual-copy/level.dat": b"world",
+            }
+            for rel, value in kept.items():
+                item = stage / rel
+                item.parent.mkdir(parents=True, exist_ok=True)
+                item.write_bytes(value)
+
+            paths = ["config/ftbquests/quests/chapters/old.snbt",
+                     "kubejs/server_scripts/removed.js", "kubejs/startup_scripts/old.js",
+                     "kubejs/client_scripts/old.js"]
+            for rel in paths:
+                item = stage / rel
+                item.parent.mkdir(parents=True, exist_ok=True)
+                item.write_bytes(b"stale")
+            with self.assertRaisesRegex(ValueError, "extra quest/script files") as raised:
+                builder.install_pack_files(stage, "version:3955")
+            for rel in paths:
+                self.assertIn(rel, str(raised.exception))
+                self.assertEqual((stage / rel).read_bytes(), b"stale")
+                with self.subTest(rel=rel):
+                    (stage / rel).rename(stage / (Path(rel).stem + "-" + Path(rel).parent.name + ".backup"))
+            self.assertEqual(good.read_text(), "an older copy at the current path")
+            self.assertFalse((stage / "options.txt").exists())
+            builder.install_pack_files(stage, "version:3955")
+            self.assertEqual(good.read_bytes(), (builder.PACK / good.relative_to(stage)).read_bytes())
+            for rel, value in kept.items():
+                self.assertEqual((stage / rel).read_bytes(), value)
+
     def test_satellite_modules(self):
         with TemporaryDirectory() as tmp:
             for spec in builder.MODULES:

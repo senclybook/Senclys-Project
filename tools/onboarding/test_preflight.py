@@ -54,6 +54,31 @@ class Check(unittest.TestCase):
         with patch.object(pf, "tomllib", None):
             self.assertIn("96", pf.check(self.root))
 
+    def test_tech_key_advisory_read_only(self):
+        self.quests(pf.CURRENT)
+        self.jar("a", "sencly", classes=[pf.RESEARCH, pf.GUIDE])
+        self.jar("star", "sencly_stellaris", "0.1.0")
+        options = self.root / "options.txt"
+        staged = (Path(__file__).resolve().parents[2] / "pack/keybindings.txt").read_text(encoding="utf-8")
+        chat, tech = "key_key.chat:key.keyboard.", "key_key.sencly.tech_tree:key.keyboard."
+        for raw, conflict in (
+            (None, True), (chat+"t", True), (chat+"t\n"+tech+"t", True),
+            (chat+"h\n"+tech+"h", True), (chat+"h\n"+tech+"k", False),
+            (chat+"h:SHIFT\n"+tech+"h:SHIFT", True), (chat+"h:SHIFT\n"+tech+"h", False),
+            (chat+"unknown\n"+tech+"unknown", False), (tech+"unknown", False),
+            (chat+"t\n"+staged, False), (staged+"\n"+chat+"t", True),
+        ):
+            with self.subTest(raw=raw), patch("sys.stderr", new_callable=io.StringIO) as stderr:
+                if raw is not None:
+                    original = raw.replace("\n", "\r\n").encode("utf-8-sig")
+                    options.write_bytes(original)
+                self.assertIn("96", pf.check(self.root))
+                self.assertEqual("聊天与科技树按键相同" in stderr.getvalue(), conflict)
+                if raw is None:
+                    self.assertFalse(options.exists())
+                else:
+                    self.assertEqual(options.read_bytes(), original)
+
     def test_industry_script(self):
         old = (self.fixed.replace("item: item", "item").replace("count: count", "count")
                .replace("time: time", "time").replace("}, s('belt'))", "})")
@@ -104,6 +129,47 @@ class Check(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "first_flight"):
             pf.check(self.root)
         self.assertEqual(before, snapshot())
+
+    def test_96_client_lock_rejects_missing_duplicate_wrong_or_modified_addons(self):
+        self.quests(pf.CURRENT)
+        self.jar("a", "sencly", classes=[pf.RESEARCH, pf.GUIDE])
+        self.jar("star-module-renamed", "sencly_stellaris", "0.1.0")
+        team = {"ftbteams": "2101.1.4", "ftbquests": "2101.1.16",
+                "ftblibrary": "2101.1.21", "architectury": "13.0.8"}
+        extra = {"athena": "4.0.6", "geckolib": "4.9.6",
+                 "potentials": "0.7.1", "stellaris": "1.4.25"}
+        for key, version in {**team, **extra}.items():
+            self.jar(key, key, version)
+        lock = self.root / "mods.lock.json"
+        hashes = {k: {"sha256": hashlib.sha256((self.mods / (k + ".jar")).read_bytes()).hexdigest()}
+                  for k in (*pf.VERSIONS, *team, *extra)}
+        lock.write_text(json.dumps(hashes), encoding="utf-8")
+        with patch.object(pf, "TEAM_LOCK", {k: hashes[k]["sha256"] for k in team}):
+            self.assertIn("96", pf.check(self.root, lock))
+            for key, version in extra.items():
+                with self.subTest(mod=key):
+                    path = self.mods / (key + ".jar")
+                    original = path.read_bytes()
+                    path.unlink()
+                    with self.assertRaisesRegex(ValueError, "缺少模组.*" + key):
+                        pf.check(self.root, lock)
+                    self.jar(key, key, "old")
+                    with self.assertRaisesRegex(ValueError, key + " 应为"):
+                        pf.check(self.root, lock)
+                    self.jar(key, key, version, ["changed"])
+                    with self.assertRaisesRegex(ValueError, key + " SHA-256"):
+                        pf.check(self.root, lock)
+                    path.write_bytes(original)
+                    self.jar("duplicate", key, version)
+                    with self.assertRaisesRegex(ValueError, key + " 重复"):
+                        pf.check(self.root, lock)
+                    (self.mods / "duplicate.jar").unlink()
+            with patch.object(pf, "tomllib", None):
+                self.assertIn("96", pf.check(self.root, lock))
+            self.quests(pf.NEW)
+            for key in extra:
+                (self.mods / (key + ".jar")).unlink()
+            self.assertIn("78", pf.check(self.root, lock))
 
     def test_version_and_hash(self):
         lock = self.root / "mods.lock.json"

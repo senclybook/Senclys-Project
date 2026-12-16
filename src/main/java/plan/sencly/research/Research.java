@@ -99,6 +99,13 @@ public final class Research extends SavedData {
         return isTreeUnlocked(p) || nearLab(p);
     }
 
+    /** Commands can arrive before the next one-second inventory poll. Match the GUI open path. */
+    public static boolean prepareSubmission(ServerPlayer p) {
+        if (!p.serverLevel().getServer().isSameThread() || !p.isAlive() || p.isSpectator()) return false;
+        if (!isTreeUnlocked(p) && hasBlueMatrix(p)) unlockTree(p, true);
+        return canSubmit(p);
+    }
+
     private static void commands(RegisterCommandsEvent e) {
         Command<CommandSourceStack> list = ctx ->
             show(ctx.getSource().getPlayerOrException());
@@ -339,7 +346,7 @@ public final class Research extends SavedData {
         var data = ledger(p);
         UUID key = teamId(p);
         if (data == null || key == null) { tell(p, "队伍科研数据不可用，未扣除矩阵。"); return false; }
-        if (!p.isAlive() || p.isSpectator() || !canSubmit(p)) {
+        if (!prepareSubmission(p)) {
             tell(p, "请先获得【蓝·电磁矩阵】点亮科技树，或站在科研模式矩阵研究站 4 格内提交。");
             return false;
         }

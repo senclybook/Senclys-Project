@@ -89,7 +89,24 @@ final class Warehouse {
 
     static final class Stock extends BaseContainerBlockEntity {
         private NonNullList<ItemStack> items = NonNullList.withSize(SIZE, ItemStack.EMPTY);
-        private final InvWrapper handler = new InvWrapper(this);
+        // Neighbours may still hold this capability after the warehouse has been removed.
+        private final InvWrapper handler = new InvWrapper(this) {
+            @Override public ItemStack getStackInSlot(int slot) {
+                return isRemoved() ? ItemStack.EMPTY : super.getStackInSlot(slot);
+            }
+            @Override public boolean isItemValid(int slot, ItemStack stack) {
+                return !isRemoved() && super.isItemValid(slot, stack);
+            }
+            @Override public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+                return isRemoved() ? stack : super.insertItem(slot, stack, simulate);
+            }
+            @Override public ItemStack extractItem(int slot, int amount, boolean simulate) {
+                return isRemoved() ? ItemStack.EMPTY : super.extractItem(slot, amount, simulate);
+            }
+            @Override public void setStackInSlot(int slot, ItemStack stack) {
+                if (!isRemoved()) super.setStackInSlot(slot, stack);
+            }
+        };
 
         Stock(BlockPos pos, BlockState state) { super(TYPE.get(), pos, state); }
 

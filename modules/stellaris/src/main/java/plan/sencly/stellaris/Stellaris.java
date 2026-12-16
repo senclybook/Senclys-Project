@@ -1,6 +1,7 @@
 package plan.sencly.stellaris;
 
 import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -33,6 +34,7 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.Vec3;
 import plan.sencly.ChemicalTower;
@@ -215,22 +217,34 @@ public final class Stellaris {
         }
     }
 
-    /** Co-drop raw titanium when mining neighboring-planet ores (Moon Desh, Mars Ostrum/Tharsite) without Silk Touch. */
-    private void onBlockDrops(BlockDropsEvent event) {
-        if (!hasExternalStellaris()) return;
-        ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(event.getState().getBlock());
-        if (!EXTERNAL_MOD_ID.equals(blockId.getNamespace())) return;
+    /** Only processed ore yields a by-product; intact ore and empty loot do not. */
+    static <T> int companionTitanium(Block host, Iterable<T> drops, Function<T, ItemStack> stackOf) {
+        ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(host);
+        if (!EXTERNAL_MOD_ID.equals(blockId.getNamespace())) return 0;
         int baseCount = switch (blockId.getPath()) {
             case "moon_desh_ore" -> 1;
             case "mars_ostrum_ore", "mars_tharsite_ore" -> 2;
             default -> 0;
         };
+        if (baseCount == 0) return 0;
+        boolean converted = false;
+        for (T drop : drops) {
+            ItemStack stack = stackOf.apply(drop);
+            if (stack.isEmpty()) continue;
+            if (stack.is(host.asItem())) return 0;
+            converted = true;
+        }
+        return converted ? baseCount : 0;
+    }
+
+    private void onBlockDrops(BlockDropsEvent event) {
+        if (!hasExternalStellaris()) return;
+        int baseCount = companionTitanium(event.getState().getBlock(), event.getDrops(), ItemEntity::getItem);
         if (baseCount <= 0) return;
 
         ServerLevel level = event.getLevel();
         ItemStack tool = event.getTool();
-        // Titanium is a by-product of a valid harvest, never of a no-drop break.
-        if (event.getDrops().isEmpty() || tool.isEmpty() || !tool.isCorrectToolForDrops(event.getState())) return;
+        if (tool.isEmpty() || !tool.isCorrectToolForDrops(event.getState())) return;
         var enchantments = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
         if (!tool.isEmpty()) {
             var silkTouch = enchantments.getOrThrow(Enchantments.SILK_TOUCH);
@@ -263,7 +277,16 @@ public final class Stellaris {
             .then(Commands.literal("chart")
                 .executes(ctx -> { showPlayerChart(ctx.getSource().getPlayerOrException()); return 1; }))
             .then(Commands.literal("flight")
-                .executes(ctx -> { showFlightReadiness(ctx.getSource().getPlayerOrException()); return 1; })));
+                .executes(ctx -> { showFlightReadiness(ctx.getSource().getPlayerOrException()); return 1; }))
+            .then(Commands.literal("return").executes(ctx -> {
+                var player = ctx.getSource().getPlayerOrException();
+                if (player.getVehicle() instanceof StarshipEntity ship && ship.recoverHome(player)) {
+                    Sencly.tell(player, "紧急返航已接通母星。航图文件未更改，请从备份恢复。");
+                    return 1;
+                }
+                ctx.getSource().sendFailure(Component.literal("仅航图无法读取且正在离开母星的星舰内可紧急返航。若落点被占，原舰和燃料仍保留。"));
+                return 0;
+            })));
     }
 
     static void showPlayerChart(ServerPlayer player) {
@@ -340,7 +363,7 @@ public final class Stellaris {
             : !moonReady ? "月球维度未加载，暂不可前往"
             : hasThruster ? "✓ 已备星际推进模块" : "○ 亦可合成星际推进模块组装 Stellaris 火箭"));
         Sencly.tell(player, "  4. 燃料与维生：精炼合成燃油/燃油桶/工业蓄电池均可给飞船加油；出舱采矿前请穿好满氧航天服。");
-        Sencly.tell(player, "  5. 异星钛冶金：" + (titaniumTech ? "✓ 已解锁钛合金板" : "○ 推荐同步解锁「异星钛冶金」")
+        Sencly.tell(player, "  5. 异星钛冶金：" + (titaniumTech ? "✓ 已解锁钛合金板工作台配方" : "○ 推荐同步解锁「异星钛冶金」")
             + (moonReady ? " · 月球戴斯矿直接伴生粗钛，粗钛进化工塔酸浸可 3 倍出钛粉。" : ""));
     }
 

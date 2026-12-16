@@ -1,6 +1,8 @@
 # 天书工程 · Sencly‘s Project
 
-**戴森球阶段 1 科技树与双分组任务框架。** 主手空着，潜行右键切换矩阵研究站的制造与研究模式；做出首批**蓝·电磁矩阵**后自动点亮全队科技树，随后按 **`T`** 可随时随地打开「解锁新内容 / 个人强化」双分页（聊天键调整为 `Enter`，命令仍为 `/`），由当前 FTB 队伍共享进度。[任务清单与验收](docs/qa/dsp-stage-checklist.md)。
+手动安装或升级时，请保留自己的 `options.txt`。若按 `T` 只打开聊天，在「选项 → 控制 → 按键绑定」将「打开聊天」设为 `Enter`、「科技树」设为 `T`，也可自选两个不同的空闲键。不想改键时，直接右键研究模式的矩阵研究站即可打开科技树。
+
+**戴森球阶段 1 科技树与双分组任务框架。** 主手空着，潜行右键切换矩阵研究站的制造与研究模式；做出首批**蓝·电磁矩阵**后自动点亮全队科技树，随后按 **`T`** 可随时随地打开「解锁新内容 / 个人强化」双分页（打包的 PCL 实例用 `Enter` 打开聊天，命令仍为 `/`），由当前 FTB 队伍共享进度。[任务清单与验收](docs/qa/dsp-stage-checklist.md)。
 
 **Oritech 电力接班试验版。** Create 只承担启动件；中后期电子配方和星港地面备货已迁到电力路线。新版依赖、完整试跑顺序与旧档注意事项见 [电力接班说明](docs/guides/oritech-electric-handoff.md)。下方旧图使用原版设备外观，遇到旧配方以游戏任务书和 JEI 为准。
 
@@ -16,7 +18,22 @@
 
 **作者 Sencly**　｜　0.3.0　｜　Minecraft Java 1.21.1 · NeoForge 21.1.211 · Java 21
 
-本分支提供 96 任务主线专题版的源码和全套自制模组 JAR，不是开箱即用的整包客户端。请从测试实例副本开始，按 [依赖锁](mods.lock.json) 补齐 KubeJS、Rhino、Oritech、Athena、GeckoLib、Potentials、Stellaris 等依赖，不要同时保留两个 Sencly Core JAR。不要覆盖 75 任务首航版或正式存档。详见 [本轮测试说明](docs/guides/factory-stage-2036e5c.md)。
+本分支提供 96 任务主线专题版的源码和全套自制模组 JAR，不是开箱即用的整包客户端。请从测试实例副本开始，按 [依赖锁](mods.lock.json) 补齐 KubeJS、Rhino、Oritech、Athena、GeckoLib、Potentials、Stellaris 等依赖，不要同时保留两个 Sencly Core JAR。不要覆盖 75 任务首航版或正式存档。[2036e5c 测试说明](docs/guides/factory-stage-2036e5c.md)仅记录旧版 78 任务，不适用于当前版本。
+
+**96 任务版安装检查（PCL 客户端）。** 在 GitHub 仓库副本根目录运行以下命令（Python 3.11+），先下载并校验七个补充依赖。仅下载源码压缩包的用户还需自行准备第三方 JAR 和配套的四个自制模组：
+
+```powershell
+python -B tools/fetch_locked_addons.py .build/oritech-addons
+python -B tools/fetch_locked_addons.py .build/oritech-addons --verify-only
+```
+
+关闭游戏，在已备份的独立测试实例中合并仓库的 `mods/`、`config/` 和 `kubejs/`，再将暂存目录中这七个 JAR 放入实例的 `mods/`，同一模组只留一份。自研 `sencly_stellaris` 不能代替外部 `stellaris`。不要覆盖个人 `options.txt`。启动前从源码根目录运行：
+
+```powershell
+python -B tools/onboarding/preflight.py "D:\天书工程测试副本" --lock mods.lock.json
+```
+
+路径应指向直接包含 `mods/` 和 `config/` 的实例目录。应识别为「96 任务 · 主线专题版」；此命令核对 12 项关键依赖及版本标记，不保证存档兼容。
 
 在 PCL 选择 **天书工程 · Sencly‘s Project 0.3.0** 并启动。第一次体验建议创建普通世界，按 **I** 选采运难度，按 **J** 打开中文任务书。只想专心建厂时，选悠闲模式和原版和平难度即可。前哨防守需要玩家主动开战。
 
@@ -287,7 +304,7 @@
 
 0.3.0 是一个独立的 PCL 实例，保留原 0.2.0 目录。两个实例的存档和选项相互独立。
 
-- 在另一台已安装 0.2.0 的电脑上，可以先备份存档和版本目录，在副本中移出旧的 `mods/sencly-0.2.0.jar`，按 `mods.lock.json` 补齐 KubeJS 2101.7.1-build.181 和 Rhino 2101.2.7-build.81，再把增量包中的 `mods`、`kubejs` 和 `config` 合并到该副本。增量包不含第三方 JAR。原有 12 项任务的 ID 不变。旧手册可用调度器潜行对空右键补领新版。
+- 在另一台已安装 0.2.0 的电脑上，可以先备份存档和版本目录，在副本中移出旧的 `mods/sencly-0.2.0.jar`，按当前 `mods.lock.json` 补齐全部第三方依赖（含上文七个补充依赖），再把增量包中的 `mods`、`kubejs` 和 `config` 合并到该副本。增量包不含第三方 JAR。原有 12 项任务的 ID 不变。旧手册可用调度器潜行对空右键补领新版。
 - 源码包仅包含自制源码、文档、配置、工具和依赖清单。建议把它用于版本管理。客户端、第三方模组、PCL 本机设置和存档留在本地。已有 Git 记录里的文件不会因补加忽略规则而消失。
 
 ## KubeJS 配方维护
@@ -296,7 +313,7 @@
 
 ## 工程维护
 
-PCL 实例与其他整合包隔离。工程保存自制模组源码、任务配置和构建工具。主模组产物为 `dist/sencly-0.3.0.jar`，已安装到 PCL，无需再放一份。第三方模组沿用本机版本，文件名和 SHA-256 记录在 [mods.lock.json](mods.lock.json)。
+PCL 实例与其他整合包隔离。工程保存自制模组源码、任务配置和构建工具。完整构建会在 `dist/` 生成 `sencly-core-0.3.0.jar`、`sencly-arrival-0.3.0.jar`、`sencly-outpost-0.3.0.jar` 和 `sencly-stellaris-0.1.0.jar`，不会自动安装到 PCL。请勿同时保留旧单体包和新版核心。第三方模组的文件名和 SHA-256 记录在 [mods.lock.json](mods.lock.json)。
 
 | 位置 | 内容 |
 | --- | --- |

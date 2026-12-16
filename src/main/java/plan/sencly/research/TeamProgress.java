@@ -48,6 +48,8 @@ final class TeamProgress extends SavedData {
             changed = true;
         }
         if (changed) {
+            // Restored ranks already unlock the tree on reload; keep the first session identical.
+            entry(key).treeUnlocked = true;
             migrated.put(player, key);
             setDirty();
         }

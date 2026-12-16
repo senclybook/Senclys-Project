@@ -38,7 +38,7 @@ public final class AuditFixSpaceProbe {
         try {
             var s=e.getServer();
             var l=s.overworld();
-            long world=l.getSeed(), flight=GalaxyData.flightSeed(s);
+            long world=l.getSeed(), flight=GalaxyData.usableFlightSeed(s).orElseThrow();
             // A provisioned R17 QA save is already saved/reopened before the first logical pilot joins.
             // Keep the independent cold-new assertion; record the observed production fallback without
             // reseeding this save or preventing the downstream landing/placement acceptance.
@@ -46,7 +46,7 @@ public final class AuditFixSpaceProbe {
                 if(Boolean.getBoolean("sencly.auditR19")) require(flight!=world,"fixed R18 delayed flight seed returned to base");
                 if(flight==world) System.out.println("AUDIT_R17_DELAYED_FLIGHT_SEED_NOTE baseSeedRetained="+world);
             } else require(flight!=world,"new save did not get a distinct flight seed");
-            require(flight==GalaxyData.flightSeed(s),"flight seed is not stable");
+            require(flight==GalaxyData.usableFlightSeed(s).orElseThrow(),"flight seed is not stable");
             var first=StarshipNet.serverBodies(s).stream().filter(b->b.id().equals("first")).findFirst().orElseThrow();
             var moon=s.getLevel(ResourceKey.create(Registries.DIMENSION,ResourceLocation.parse("stellaris:moon")));
             require(first.dimensionId().equals("stellaris:moon")&&moon!=null,"first destination is unavailable");
@@ -307,7 +307,7 @@ public final class AuditFixSpaceProbe {
     }
 
     static void verifyGeneratedAsteroid(ServerLevel space) throws Exception {
-        long seed=GalaxyData.flightSeed(space.getServer());
+        long seed=GalaxyData.usableFlightSeed(space.getServer()).orElseThrow();
         var cluster=StarspaceMath.asteroidClusters(seed,StarshipNet.serverBodies(space.getServer())).stream()
             .filter(c->c.index()<8&&c.titaniumRich()).findFirst().orElseThrow();
         var ore=BuiltInRegistries.BLOCK.get(ResourceLocation.parse("stellaris:moon_desh_ore"));

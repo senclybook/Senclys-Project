@@ -33,6 +33,12 @@ public final class GuideProbe {
         var result = match.value().assemble(input, level.registryAccess());
         check(result.getCount() == count && result.is(BuiltInRegistries.ITEM.getOptional(
                 ResourceLocation.parse(output)).orElseThrow()), output + " got " + result);
+        if (java.util.Arrays.asList(keys).contains("water_bucket")) {
+            var bucket = net.minecraft.world.item.Items.BUCKET;
+            var remainder = match.value().getRemainingItems(input);
+            check(remainder.stream().mapToInt(stack -> stack.is(bucket) ? stack.getCount() : 0).sum() == 1,
+                output + " must return one empty bucket");
+        }
     }
 
     @SubscribeEvent public static void start(ServerStartedEvent event) {
@@ -66,6 +72,9 @@ public final class GuideProbe {
             check(pages.get(13).raw().getString().contains("切到制造"), "missing manufacturing step");
             check(pages.get(14).raw().getString().contains("第二章") && pages.get(14).raw().getString().contains("解锁新内容"),
                     "wrong circuit chapter or research tab");
+            String electrumGuide = pages.get(10).raw().getString();
+            check(electrumGuide.contains("铜块居中，四边放红石"),
+                "surface electrum guide reverses copper block and redstone");
             var l = event.getServer().overworld();
             String wood = "oak_planks", cu = "copper_ingot", fe = "iron_ingot", red = "redstone",
                     wire = "sencly:copper_wire", coil = "sencly:coil", motor = "sencly:motor",
@@ -80,6 +89,9 @@ public final class GuideProbe {
             craft(l, motor, 1, ".a./bcb/.a.", "create:iron_sheet", coil, shaft);
             craft(l, "oritech:basic_generator_block", 1, "aaa/bcb/ded", cu, motor, "furnace", fe, red);
             craft(l, electrum, 1, "aa/bb", "gold_ingot", red);
+            craft(l, electrum, 1, ".a./aba/.a.", red, "copper_block");
+            craft(l, "paper", 6, "abc/d..", wood, "spruce_planks", "acacia_planks", "water_bucket");
+            craft(l, "clay_ball", 8, "aab/bc.", "dirt", "sand", "water_bucket");
             craft(l, "oritech:steel_ingot", 1, "aa/bb", fe, "coal");
             craft(l, "furnace", 1, "aaa/a.a/aaa", "cobblestone");
             craft(l, "oritech:foundry_block", 1, "aaa/aba/cdc", cu, "cauldron", electrum, motor);
@@ -93,7 +105,7 @@ public final class GuideProbe {
             for (String color : java.util.List.of("blue","red","yellow"))
                 check(l.getRecipeManager().byKey(ResourceLocation.parse("sencly:matrix_"+color)).isEmpty(),
                     "old non-station matrix recipe " + color);
-            System.out.println("GUIDE_PROBE_PASS fresh pages=" + pages.size() + " recipes=19 directMatrixRecipes=0");
+            System.out.println("GUIDE_PROBE_PASS fresh pages=" + pages.size() + " recipes=22 directMatrixRecipes=0");
         } catch (Throwable t) {
             t.printStackTrace();
             System.out.println("GUIDE_PROBE_FAIL " + t);

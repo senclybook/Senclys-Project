@@ -255,7 +255,7 @@ public final class DysonSwarm {
 
         @Override public MultiblockBlueprint blueprint() { return MultiblockBlueprint.RAIL_EJECTOR; }
         @Override public MultiblockBlueprint.Facing preferredFacing() { return lastFacing; }
-        @Override public IItemHandler multiblockItems() { return formed ? port : null; }
+        @Override public IItemHandler multiblockItems() { return !isRemoved() && formed ? port : null; }
         @Override public int receiveMultiblockEnergy(int maxReceive, boolean simulate) { return receiveEnergy(maxReceive, simulate); }
 
         @Override public MultiblockBlueprint.CheckResult checkAndUpdate(ServerLevel server) {
@@ -337,7 +337,8 @@ public final class DysonSwarm {
                     }
                     server.sendParticles(ParticleTypes.FLAME, m.getX() + 0.5, m.getY() + 0.5, m.getZ() + 0.5,
                         12, 0.25, 0.25, 0.25, 0.08);
-                    server.playSound(null, m, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 0.65f, 1.45f);
+                    if (!FactoryMute.muted(server, worldPosition))
+                        server.playSound(null, m, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 0.65f, 1.45f);
                     if (after == 1 || after == 50 || after == 100 || after == 200 || after == DysonMath.MAX_SWARM_SAILS) {
                         var msg = Component.literal("§6☀ 戴森云轨道更新：§f在轨太阳帆 §e" + after + " / "
                             + DysonMath.MAX_SWARM_SAILS + "§f（射线接收站单台出力 §b"
@@ -371,7 +372,7 @@ public final class DysonSwarm {
         @Override protected NonNullList<ItemStack> getItems() { return items; }
         @Override protected void setItems(NonNullList<ItemStack> contents) { items = contents; }
         @Override protected Component getDefaultName() { return Component.translatable("container.sencly.rail_ejector"); }
-        @Override public boolean canPlaceItem(int slot, ItemStack stack) { return stack.is(SOLAR_SAIL.get()); }
+        @Override public boolean canPlaceItem(int slot, ItemStack stack) { return !isRemoved() && stack.is(SOLAR_SAIL.get()); }
         @Override public int[] getSlotsForFace(Direction side) { return new int[]{0,1,2,3,4,5,6,7,8}; }
         @Override public boolean canPlaceItemThroughFace(int slot, ItemStack stack, Direction side) { return canPlaceItem(slot, stack); }
         @Override public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction side) { return false; }
@@ -379,7 +380,7 @@ public final class DysonSwarm {
         private final IItemHandler port = new IItemHandler() {
             private final InvWrapper inv = new InvWrapper(EjectorBE.this);
             @Override public int getSlots() { return SIZE; }
-            @Override public ItemStack getStackInSlot(int slot) { return getItem(slot); }
+            @Override public ItemStack getStackInSlot(int slot) { return isRemoved() ? ItemStack.EMPTY : getItem(slot); }
             @Override public int getSlotLimit(int slot) { return getMaxStackSize(); }
             @Override public boolean isItemValid(int slot, ItemStack stack) { return canPlaceItem(slot, stack); }
             @Override public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
@@ -389,15 +390,15 @@ public final class DysonSwarm {
         };
 
         @Override public int receiveEnergy(int amount, boolean simulate) {
-            if (amount <= 0) return 0;
+            if (amount <= 0 || !canReceive()) return 0;
             int accepted = Math.min(amount, DysonMath.EJECTOR_CAPACITY - energy);
             if (!simulate && accepted > 0) { energy += accepted; setChanged(); }
             return accepted;
         }
         @Override public int extractEnergy(int amount, boolean simulate) { return 0; }
-        @Override public int getEnergyStored() { return energy; }
+        @Override public int getEnergyStored() { return isRemoved() ? 0 : energy; }
         @Override public int getMaxEnergyStored() { return DysonMath.EJECTOR_CAPACITY; }
-        @Override public boolean canReceive() { return energy < DysonMath.EJECTOR_CAPACITY; }
+        @Override public boolean canReceive() { return !isRemoved() && energy < DysonMath.EJECTOR_CAPACITY; }
         @Override public boolean canExtract() { return false; }
 
         @Override protected AbstractContainerMenu createMenu(int id, Inventory inv) {
@@ -468,14 +469,10 @@ public final class DysonSwarm {
                     || !(level.getBlockEntity(pos) instanceof ReceiverBE be))
                 return ItemInteractionResult.sidedSuccess(level.isClientSide);
             if (stack.is(GRAVITON_LENS.get())) {
-                ItemStack cur = be.items.get(0);
-                int space = cur.isEmpty() ? stack.getMaxStackSize() : cur.getMaxStackSize() - cur.getCount();
-                if (space > 0) {
-                    int take = Math.min(space, stack.getCount());
-                    if (cur.isEmpty()) be.items.set(0, new ItemStack(GRAVITON_LENS.get(), take));
-                    else cur.grow(take);
+                ItemStack remaining = be.port.insertItem(0, stack.copy(), false);
+                int take = stack.getCount() - remaining.getCount();
+                if (take > 0) {
                     if (!sp.isCreative()) stack.shrink(take);
-                    be.setChanged();
                     sp.displayClientMessage(Component.literal("§d已装入引力透镜 ×" + take
                         + "（1.5x 聚能增幅，库存 " + be.items.get(0).getCount() + "）"), true);
                     return ItemInteractionResult.SUCCESS;
@@ -531,7 +528,7 @@ public final class DysonSwarm {
 
         @Override public MultiblockBlueprint blueprint() { return MultiblockBlueprint.RAY_RECEIVER; }
         @Override public MultiblockBlueprint.Facing preferredFacing() { return lastFacing; }
-        @Override public IItemHandler multiblockItems() { return formed ? port : null; }
+        @Override public IItemHandler multiblockItems() { return !isRemoved() && formed ? port : null; }
         @Override public int receiveMultiblockEnergy(int maxReceive, boolean simulate) { return 0; }
 
         @Override public MultiblockBlueprint.CheckResult checkAndUpdate(ServerLevel server) {
@@ -620,7 +617,7 @@ public final class DysonSwarm {
         @Override protected NonNullList<ItemStack> getItems() { return items; }
         @Override protected void setItems(NonNullList<ItemStack> contents) { items = contents; }
         @Override protected Component getDefaultName() { return Component.translatable("block.sencly.ray_receiver"); }
-        @Override public boolean canPlaceItem(int slot, ItemStack stack) { return slot == 0 && stack.is(GRAVITON_LENS.get()); }
+        @Override public boolean canPlaceItem(int slot, ItemStack stack) { return !isRemoved() && slot == 0 && stack.is(GRAVITON_LENS.get()); }
         @Override public int[] getSlotsForFace(Direction side) { return new int[]{0}; }
         @Override public boolean canPlaceItemThroughFace(int slot, ItemStack stack, Direction side) { return canPlaceItem(slot, stack); }
         @Override public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction side) { return false; }
@@ -628,7 +625,7 @@ public final class DysonSwarm {
         private final IItemHandler port = new IItemHandler() {
             private final InvWrapper inv = new InvWrapper(ReceiverBE.this);
             @Override public int getSlots() { return 1; }
-            @Override public ItemStack getStackInSlot(int slot) { return getItem(slot); }
+            @Override public ItemStack getStackInSlot(int slot) { return isRemoved() ? ItemStack.EMPTY : getItem(slot); }
             @Override public int getSlotLimit(int slot) { return getMaxStackSize(); }
             @Override public boolean isItemValid(int slot, ItemStack stack) { return canPlaceItem(slot, stack); }
             @Override public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
@@ -639,15 +636,15 @@ public final class DysonSwarm {
 
         @Override public int receiveEnergy(int amount, boolean simulate) { return 0; }
         @Override public int extractEnergy(int amount, boolean simulate) {
-            if (amount <= 0 || energy <= 0) return 0;
+            if (amount <= 0 || !canExtract()) return 0;
             int taken = Math.min(amount, Math.min(energy, DysonMath.RECEIVER_MAX_BOOSTED));
             if (!simulate && taken > 0) { energy -= taken; setChanged(); }
             return taken;
         }
-        @Override public int getEnergyStored() { return energy; }
+        @Override public int getEnergyStored() { return isRemoved() ? 0 : energy; }
         @Override public int getMaxEnergyStored() { return DysonMath.RECEIVER_CAPACITY; }
         @Override public boolean canReceive() { return false; }
-        @Override public boolean canExtract() { return energy > 0; }
+        @Override public boolean canExtract() { return !isRemoved() && energy > 0; }
 
         @Override protected AbstractContainerMenu createMenu(int id, Inventory inv) { return null; }
 

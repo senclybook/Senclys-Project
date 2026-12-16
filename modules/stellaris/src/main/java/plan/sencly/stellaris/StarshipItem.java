@@ -56,6 +56,7 @@ public final class StarshipItem extends Item {
         float yaw = ctx.getPlayer() != null ? ctx.getPlayer().getYRot() : 0.0f;
         StarshipEntity ship = new StarshipEntity(
             serverLevel, placePos.getX() + 0.5, placePos.getY() + 0.05, placePos.getZ() + 0.5, yaw, fuel);
+        ship.restoreAnvilData(ctx.getItemInHand());
         CustomData packed = ctx.getItemInHand().get(DataComponents.CUSTOM_DATA);
         if (packed != null) ship.restoreReturnCoords(packed.copyTag().getCompound("ReturnCoords"));
         if (!canDeploy(serverLevel, ship)) {
@@ -76,6 +77,10 @@ public final class StarshipItem extends Item {
 
     static boolean canDeploy(ServerLevel level, StarshipEntity ship) {
         var hull = ship.getBoundingBox();
+        // As at warp arrival, the whole hull must fit, not just the clicked block.
+        var border = level.getWorldBorder();
+        if (hull.minX < border.getMinX() || hull.maxX > border.getMaxX()
+                || hull.minZ < border.getMinZ() || hull.maxZ > border.getMaxZ()) return false;
         return !level.getBlockCollisions(ship, hull).iterator().hasNext()
             && level.getEntitiesOfClass(StarshipEntity.class, hull).isEmpty();
     }

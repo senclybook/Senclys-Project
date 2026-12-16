@@ -13,6 +13,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
@@ -30,6 +31,11 @@ public final class MultiblockPreviewRenderer {
         if (actual.equals(g.expectedBlockId())) return true;
         return (g.kind() == 4 || g.kind() == 7 || g.kind() == 9)
             && (actual.equals("sencly:energy_hatch") || actual.equals("sencly:item_hatch"));
+    }
+
+    @SubscribeEvent
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        MultiblockNet.clearPreview();
     }
 
     @SubscribeEvent

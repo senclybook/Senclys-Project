@@ -52,6 +52,11 @@ public final class StarshipItem extends Item {
         if (level.isClientSide) return InteractionResult.SUCCESS;
         if (!(level instanceof ServerLevel serverLevel)) return InteractionResult.PASS;
         BlockPos placePos = ctx.getClickedPos().relative(ctx.getClickedFace());
+        if (ctx.getPlayer() instanceof ServerPlayer sp
+                && (!sp.mayBuild() || !serverLevel.mayInteract(sp, placePos))) {
+            Sencly.tell(sp, "此区域受保护，无法部署星际飞船。");
+            return InteractionResult.FAIL;
+        }
         int fuel = readFuel(ctx.getItemInHand());
         float yaw = ctx.getPlayer() != null ? ctx.getPlayer().getYRot() : 0.0f;
         StarshipEntity ship = new StarshipEntity(
@@ -78,9 +83,13 @@ public final class StarshipItem extends Item {
     static boolean canDeploy(ServerLevel level, StarshipEntity ship) {
         var hull = ship.getBoundingBox();
         // As at warp arrival, the whole hull must fit, not just the clicked block.
+        if (hull.minY < level.getMinBuildHeight()) return false;
         var border = level.getWorldBorder();
         if (hull.minX < border.getMinX() || hull.maxX > border.getMaxX()
                 || hull.minZ < border.getMinZ() || hull.maxZ > border.getMaxZ()) return false;
+        BlockPos min = BlockPos.containing(hull.minX, hull.minY, hull.minZ);
+        BlockPos max = BlockPos.containing(hull.maxX, hull.maxY, hull.maxZ);
+        if (!level.hasChunksAt(min, max)) return false;
         return !level.getBlockCollisions(ship, hull).iterator().hasNext()
             && level.getEntitiesOfClass(StarshipEntity.class, hull).isEmpty();
     }

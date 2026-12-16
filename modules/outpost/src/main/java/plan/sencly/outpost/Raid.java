@@ -136,7 +136,8 @@ public final class Raid {
         if (won) {
             r.wins++;
             r.setDirty();
-            Sencly.give(nearby(level).getFirst(), new ItemStack(Sencly.CORE.get()));
+            var winners = nearby(level);
+            if (!winners.isEmpty()) Sencly.give(winners.getFirst(), new ItemStack(Sencly.CORE.get()));
             level.sendParticles(ParticleTypes.FIREWORK, front.getX() + 0.5, front.getY() + 1.5, front.getZ() + 0.5, 45, 0.6, 0.5, 0.6, 0.16);
         }
         for (ServerPlayer p : level.players()) tell(p, message);

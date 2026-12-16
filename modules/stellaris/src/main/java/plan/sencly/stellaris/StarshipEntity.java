@@ -317,6 +317,10 @@ public final class StarshipEntity extends Entity {
 
     void packIntoInventory(ServerPlayer sp) {
         if (isRemoved() || isVehicle()) return;
+        if (sp.isSpectator() || !sp.mayBuild() || !level().mayInteract(sp, blockPosition())) {
+            Sencly.tell(sp, "此区域受保护，无法收纳这艘星际飞船。");
+            return;
+        }
         // A stowed starship is indivisible. Reserve a real slot rather than dropping
         // it out of an overflowing inventory (especially dangerous during EVA).
         var inventory = sp.getInventory();
@@ -580,7 +584,8 @@ public final class StarshipEntity extends Entity {
         var sun = bodies.get(0);
         double dSun = sun.distanceTo(getX(), getY(), getZ());
         if (dSun < sun.atmoRadius()) {
-            Vec3 away = new Vec3(getX() - sun.x(), getY() - sun.y(), getZ() - sun.z()).normalize().scale(2.2);
+            Vec3 delta = new Vec3(getX() - sun.x(), getY() - sun.y(), getZ() - sun.z());
+            Vec3 away = (delta.lengthSqr() < 1e-4 ? new Vec3(0, 0, 1) : delta.normalize()).scale(2.2);
             setDeltaMovement(away);
             if (warnCooldown == 0) {
                 warnCooldown = 40;
@@ -617,7 +622,8 @@ public final class StarshipEntity extends Entity {
                 Sencly.tell(pilot, "目标星球维度 " + target.dimensionId() + " 未就绪（请确认外部 Stellaris 模组已启用）。");
             }
             // Gently deflect outside atmosphere
-            Vec3 out = new Vec3(getX() - target.x(), getY() - target.y(), getZ() - target.z()).normalize().scale(1.6);
+            Vec3 delta = new Vec3(getX() - target.x(), getY() - target.y(), getZ() - target.z());
+            Vec3 out = (delta.lengthSqr() < 1e-4 ? new Vec3(0, 0, 1) : delta.normalize()).scale(1.6);
             setDeltaMovement(out);
             return;
         }
@@ -814,6 +820,8 @@ public final class StarshipEntity extends Entity {
 
     private boolean hasArrivalClearance(ServerLevel space, Vec3 dest, double headroom) {
         var hull = getBoundingBox().move(dest.subtract(position())).expandTowards(0, headroom, 0);
+        // Upper-atmosphere re-entry legitimately arrives above maxBuildHeight (e.g. Y=335); only guard void floor.
+        if (hull.minY < space.getMinBuildHeight()) return false;
         var border = space.getWorldBorder();
         if (hull.minX < border.getMinX() || hull.maxX > border.getMaxX()
                 || hull.minZ < border.getMinZ() || hull.maxZ > border.getMaxZ()) return false;
@@ -928,6 +936,7 @@ public final class StarshipEntity extends Entity {
                         double jitter = (rng.nextDouble() - 0.5) * 0.9;
                         if (dist + jitter > r) continue;
                         BlockPos bp = new BlockPos(cx + dx, cy + dy, cz + dz);
+                        if (!space.isInWorldBounds(bp) || !space.getWorldBorder().isWithinBounds(bp)) continue;
                         Block chosen;
                         double roll = rng.nextDouble();
                         if (dist < r * 0.55 && cluster.titaniumRich() && roll < 0.28) {
@@ -941,7 +950,11 @@ public final class StarshipEntity extends Entity {
                         } else {
                             chosen = (roll < 0.65) ? Blocks.COBBLED_DEEPSLATE : Blocks.BASALT;
                         }
-                        if (space.isEmptyBlock(bp)) space.setBlock(bp, chosen.defaultBlockState(), 2);
+                        if (space.isEmptyBlock(bp)
+                                && space.getEntitiesOfClass(Entity.class, new net.minecraft.world.phys.AABB(bp).inflate(2.5),
+                                    e -> e instanceof StarshipEntity || e instanceof Player).isEmpty()) {
+                            space.setBlock(bp, chosen.defaultBlockState(), 2);
+                        }
                     }
                 }
             }

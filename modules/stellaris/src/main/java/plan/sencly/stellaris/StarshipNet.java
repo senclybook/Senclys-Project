@@ -27,6 +27,13 @@ public final class StarshipNet {
     static volatile int clientDysonSails = 0;
     static volatile List<StarspaceMath.Body> clientBodies = List.of();
 
+    static void resetClient() {
+        clientSeed = 0L;
+        clientFirstLabel = "绯砂星";
+        clientDysonSails = 0;
+        clientBodies = List.of();
+    }
+
     public record ControlInput(
         int entityId,
         byte forward,

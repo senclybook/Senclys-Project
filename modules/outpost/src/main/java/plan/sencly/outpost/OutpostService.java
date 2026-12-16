@@ -5,6 +5,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import plan.sencly.Route;
@@ -27,6 +28,14 @@ public final class OutpostService {
 
     public static void interact(Route r, ServerPlayer p, BlockPos pos, boolean shift) {
         ServerLevel level = p.serverLevel();
+        if (!level.dimension().equals(Level.OVERWORLD)) {
+            tell(p, "前哨与母港航线仅可在主世界设置。");
+            return;
+        }
+        if (p.isSpectator() || !p.mayBuild() || !level.mayInteract(p, pos)) {
+            tell(p, "此区域受保护，无法修改站点。");
+            return;
+        }
         boolean atHome = pos.equals(r.home), atFront = pos.equals(r.front);
         Raid current = active(r);
         if (current != null) {
@@ -68,7 +77,9 @@ public final class OutpostService {
                 if (barrel.getItem(slot).is(Sencly.createItem("copper_sheet"))) {
                     barrel.removeItem(slot, 1);
                     barrel.setChanged();
-                    level.sendParticles(ParticleTypes.END_ROD, r.front.getX() + 0.5, r.front.getY() + 1.2, r.front.getZ() + 0.5, 7, 0.35, 0.1, 0.35, 0.02);
+                    if (r.front != null) {
+                        level.sendParticles(ParticleTypes.END_ROD, r.front.getX() + 0.5, r.front.getY() + 1.2, r.front.getZ() + 0.5, 7, 0.35, 0.1, 0.35, 0.02);
+                    }
                     return true;
                 }
             }

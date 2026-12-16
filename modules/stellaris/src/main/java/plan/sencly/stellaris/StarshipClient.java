@@ -26,6 +26,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterDimensionSpecialEffectsEvent;
@@ -248,6 +249,14 @@ public final class StarshipClient {
         static int targetCardY(int width, int height, int leftW, int rightW) {
             // Leave eight pixels between the two lower cards, or move the target under the header.
             return width - (rightW + 10) < 10 + leftW + 8 ? 32 : height - 76;
+        }
+
+        @SubscribeEvent
+        public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+            StarshipNet.resetClient();
+            pulseFovBoost = 0.0f;
+            clientLaserTick = 0;
+            lastWarpSeat = null;
         }
 
         @SubscribeEvent

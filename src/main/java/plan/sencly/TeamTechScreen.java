@@ -219,6 +219,25 @@ public final class TeamTechScreen extends Screen {
         g.drawString(font,clipped,a,b,color,false);
     }
 
+    private void fitLabel(GuiGraphics g,String s,int a,int b,int max,int color){
+        int sw=font.width(s);
+        if(sw<=max){ g.drawString(font,s,a,b,color,false); return; }
+        float sc=Math.max(0.66f,(float)max/sw);
+        var pose=g.pose();
+        pose.pushPose();
+        pose.translate(a,b+Math.round((1f-sc)*4f),0);
+        pose.scale(sc,sc,1f);
+        g.drawString(font,s,0,0,color,false);
+        pose.popPose();
+    }
+
+    private void sectionLabel(GuiGraphics g,String s,int a,int b,int max,int color){
+        int sw=Math.min(max,font.width(s));
+        // Mask connector lines cleanly behind tier headers so text never clashes with wires.
+        g.fill(a-2,b-1,a+sw+2,b+9,INK);
+        label(g,s,a,b,max,color);
+    }
+
     private static String cost(Node n){
         return ((n.blue()>0?"蓝"+n.blue()+" ":"")+(n.red()>0?"红"+n.red()+" ":"")+(n.yellow()>0?"黄"+n.yellow()+" ":"")
             +(n.purple()>0?"紫"+n.purple()+" ":"")+(n.green()>0?"绿"+n.green():"")).stripTrailing();
@@ -232,15 +251,15 @@ public final class TeamTechScreen extends Screen {
             g.fill(pa+bw,mid,ca,mid+1,color);
             g.fill(ca-4,mid-2,ca-2,mid+3,color);
         } else if(parent.row()==child.row() && child.col()>parent.col()+1){
-            // Skip-column arc below the cards so energy -> structure passes cleanly without touching row titles!
-            int pMidX=pa+bw/2, cMidX=ca+bw/2, pBot=pb+bh, arcY=pBot+4;
+            // Skip-column arc just below the cards so energy -> structure stays clear of tier headers.
+            int pMidX=pa+bw/2, cMidX=ca+bw/2, pBot=pb+bh, arcY=pBot+3;
             g.fill(pMidX,pBot,pMidX+1,arcY+1,color);
             g.fill(Math.min(pMidX,cMidX),arcY,Math.max(pMidX,cMidX)+1,arcY+1,color);
             g.fill(cMidX,pBot,cMidX+1,arcY+1,color);
             g.fill(cMidX-2,pBot+1,cMidX+3,pBot+3,color);
         } else {
             int pMidX=pa+bw/2, cMidX=ca+bw/2;
-            int pBottom=pb+bh, gapY=(pBottom+cb)/2;
+            int pBottom=pb+bh, gapY=Math.min(cb-6, pBottom+6);
             g.fill(pMidX,pBottom,pMidX+1,gapY+1,color);
             g.fill(Math.min(pMidX,cMidX),gapY,Math.max(pMidX,cMidX)+1,gapY+1,color);
             g.fill(cMidX,gapY,cMidX+1,cb,color);
@@ -289,18 +308,18 @@ public final class TeamTechScreen extends Screen {
 
         // Subtle tech-grid dots
         for(int a=x+10;a<x+w-6;a+=14) for(int b=y+46;b<y+h-54;b+=14) g.fill(a,b,a+1,b+1,0xff20364a);
-        if(!personal){
-            label(g,"第一阶 · 母星科研与钛前化工（蓝 → 红 → 化工 → 黄）",x+8,y+43,w-16,DIM);
-            label(g,"第二阶 · 星际航行、异星钛冶金与行星物流（星舰 → 粗钛酸浸 → 3×3×5 PLS）",x+8,y+43+rowHeight,w-16,GOLD);
-            label(g,"第三阶 · 星际物流、空间翘曲与戴森云工程（5×5×7 ILS → 紫/绿矩阵 → 戴森云）",x+8,y+43+rowHeight*2,w-16,ACTIVE);
-        }
 
-        // Render DAG edges behind node cards
+        // Render DAG edges behind tier headers and node cards
         for(var n:list){
             for(String pid:n.parents()){
                 var parent=list.stream().filter(p->p.id().equals(pid)).findFirst().orElse(null);
                 if(parent!=null) drawConnector(g,parent,n,parent.done()?ACTIVE:LINE);
             }
+        }
+        if(!personal){
+            sectionLabel(g,"第一阶 · 母星科研与钛前化工（蓝 → 红 → 化工 → 黄）",x+8,y+43,w-16,DIM);
+            sectionLabel(g,"第二阶 · 星际航行、异星钛冶金与行星物流（星舰 → 粗钛酸浸 → 3×3×5 PLS）",x+8,y+43+rowHeight,w-16,GOLD);
+            sectionLabel(g,"第三阶 · 星际物流、空间翘曲与戴森云工程（5×5×7 ILS → 紫/绿矩阵 → 戴森云）",x+8,y+43+rowHeight*2,w-16,ACTIVE);
         }
 
         // Render node cards with crisp GTNH 32x32 item icons & animated researchable pulse
@@ -329,7 +348,7 @@ public final class TeamTechScreen extends Screen {
             label(g,status,tx,d-13,38,state);
             String price=cost(n);
             if(font.width(price)>tw-40 && bh>=40)
-                label(g,price,tx,b+(bh-8)/2,tw,DIM);
+                fitLabel(g,price,tx,b+(bh-8)/2,tw,DIM);
             else label(g,price,tx+40,d-13,Math.max(10,tw-40),DIM);
         }
 

@@ -118,7 +118,15 @@ public final class Smoke {
             if(!btns.isEmpty()) { btns.getFirst().onPress(); return; }
         }
         if(!launched && mc.screen instanceof TitleScreen && mc.getOverlay()==null) {
-            if(++menuWait<12) return;
+            if(++menuWait==10 && !titleShot) {
+                titleShot=true;
+                check(mc.screen.getClass().getSimpleName().equals("WorkshopScreen"),
+                    "Dyson orbital WorkshopScreen active from sencly-arrival, got: "+mc.screen.getClass().getName());
+                if(Boolean.getBoolean("sencly.capture")) {
+                    net.minecraft.client.Screenshot.grab(mc.gameDirectory,"title_dyson.png",mc.getMainRenderTarget(),c->{});
+                }
+            }
+            if(menuWait<14) return;
             menuWait=0;
             launched=true;
             if(Boolean.getBoolean("sencly.fastFrameworkSmoke")) {
@@ -217,18 +225,32 @@ public final class Smoke {
                     } else if(fastLaserTicks>=68 && !jeiShot1Grab) {
                         jeiShot1Grab=true;
                         net.minecraft.client.Screenshot.grab(mc.gameDirectory,"jei_multiblock.png",mc.getMainRenderTarget(),c->{});
-                    } else if(fastLaserTicks>=72 && !jeiShot2) {
+                    } else if(fastLaserTicks>=71 && !jeiShot1Layer) {
+                        jeiShot1Layer=true;
+                        MultiblockJei.setPreviewLayer("sencly:matrix_tower", 1);
+                    } else if(fastLaserTicks>=77 && !jeiShot1LayerGrab) {
+                        jeiShot1LayerGrab=true;
+                        net.minecraft.client.Screenshot.grab(mc.gameDirectory,"jei_multiblock_layer.png",mc.getMainRenderTarget(),c->{});
+                        MultiblockJei.setPreviewLayer("sencly:matrix_tower", -1);
+                    } else if(fastLaserTicks>=80 && !jeiShot2) {
                         jeiShot2=true;
                         MatrixJei.runtime.getRecipesGui().showTypes(java.util.List.of(MatrixJei.CHEM_TYPE));
-                    } else if(fastLaserTicks>=80 && !jeiShot2Grab) {
+                    } else if(fastLaserTicks>=88 && !jeiShot2Grab) {
                         jeiShot2Grab=true;
                         net.minecraft.client.Screenshot.grab(mc.gameDirectory,"jei_chemical.png",mc.getMainRenderTarget(),c->{});
-                    } else if(fastLaserTicks>=84 && !jeiShot3) {
+                    } else if(fastLaserTicks>=91 && !jeiShot3) {
                         jeiShot3=true;
                         MatrixJei.runtime.getRecipesGui().showTypes(java.util.List.of(MatrixJei.MATRIX_TYPE));
-                    } else if(fastLaserTicks>=92 && !jeiShot3Grab) {
+                    } else if(fastLaserTicks>=99 && !jeiShot3Grab) {
                         jeiShot3Grab=true;
                         net.minecraft.client.Screenshot.grab(mc.gameDirectory,"jei_matrix.png",mc.getMainRenderTarget(),c->{});
+                        mc.setScreen(null);
+                    } else if(fastLaserTicks>=103 && !techTreeOpen) {
+                        techTreeOpen=true;
+                        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new TeamTechNet.OpenRequest());
+                    } else if(fastLaserTicks>=113 && !techTreeGrab && mc.screen instanceof TeamTechScreen) {
+                        techTreeGrab=true;
+                        net.minecraft.client.Screenshot.grab(mc.gameDirectory,"tech_tree_live.png",mc.getMainRenderTarget(),c->{});
                         mc.setScreen(null);
                     }
                 }
@@ -367,7 +389,8 @@ public final class Smoke {
     }
 
     static volatile boolean clientInGame;
-    static boolean fastRan, laserShot1, laserShot2, jeiShot1, jeiShot1Grab, jeiShot2, jeiShot2Grab, jeiShot3, jeiShot3Grab;
+    static boolean titleShot, fastRan, laserShot1, laserShot2, jeiShot1, jeiShot1Grab, jeiShot1Layer, jeiShot1LayerGrab,
+        jeiShot2, jeiShot2Grab, jeiShot3, jeiShot3Grab, techTreeOpen, techTreeGrab;
     static int fastLaserTicks;
     @SubscribeEvent public static void server(ServerTickEvent.Post e) {
         if(done||requestsBook||!launched||!Boolean.getBoolean("sencly.test")) return;
@@ -376,7 +399,7 @@ public final class Smoke {
             var players=e.getServer().getPlayerList().getPlayers();
             if(players.isEmpty()) return;
             ServerPlayer sp=players.getFirst();
-            if(Boolean.getBoolean("sencly.capture") && fastLaserTicks<100) {
+            if(Boolean.getBoolean("sencly.capture") && fastLaserTicks<122) {
                 if(!clientInGame) return;
                 fastLaserTicks++;
                 if(fastLaserTicks==15) {
@@ -394,6 +417,11 @@ public final class Smoke {
                 }
                 if(fastLaserTicks==38) {
                     sp.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(FieldKit.LASER2.get()));
+                }
+                if(fastLaserTicks==100) {
+                    sp.getInventory().add(new ItemStack(MatrixManufacturer.item("sencly:matrix_blue"), 16));
+                    sp.getInventory().add(new ItemStack(MatrixManufacturer.item("sencly:matrix_red"), 12));
+                    plan.sencly.research.Research.unlockTree(sp, false);
                 }
                 return;
             }

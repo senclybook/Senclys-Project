@@ -120,6 +120,13 @@ final class LiquidTank {
                 : Component.translatable(MSG + "status", fluid.getHoverName(), fluid.getAmount(), CAPACITY), true);
         }
 
+        void writeJade(CompoundTag out) {
+            FluidStack fluid = handler.getFluid();
+            out.putInt("Cap", CAPACITY);
+            out.putInt("Amount", fluid.getAmount());
+            if (!fluid.isEmpty()) out.putString("Fluid", fluid.getHoverName().getString());
+        }
+
         @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.loadAdditional(tag, registries);
             FluidStack fluid = FluidStack.parseOptional(registries, tag.getCompound("Contents"));

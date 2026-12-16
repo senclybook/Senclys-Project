@@ -157,6 +157,54 @@ public final class MultiblockBlueprintTest {
             }
         }
 
-        System.out.println("PASS: MultiblockBlueprint (Matrix + Chemical + 3x3x5 PLS + 5x5x7 ILS + 3x3x5 Dyson Ejector/Receiver)");
+        // 10. Atomic Multi-Tier Auto-Upgrade Plan (Matrix Tower & Chemical Tower Tier 1 -> 2 -> 3 -> 4, all 4 facings!)
+        for (MultiblockBlueprint stackBp : List.of(MultiblockBlueprint.MATRIX_TOWER, MultiblockBlueprint.CHEMICAL_TOWER)) {
+            String cornerCasing = stackBp == MultiblockBlueprint.MATRIX_TOWER
+                ? "sencly:machine_casing" : "sencly:chem_casing";
+            for (Facing f : Facing.values()) {
+                Map<Pos, String> w = new HashMap<>();
+                for (Slot s : stackBp.slotsForTiers(1)) {
+                    w.put(f.toWorld(origin, s.lx(), s.ly(), s.lz()), s.preferredBlockId());
+                }
+                for (int t = 1; t < stackBp.maxTiers(); t++) {
+                    TierUpgradePlan plan = stackBp.planTierUpgrade(origin, f, t,
+                        p -> w.getOrDefault(p, "minecraft:air"));
+                    check(plan.possible() && plan.targetTier() == t + 1,
+                        stackBp.id() + " upgrade plan must be possible at tier " + t);
+                    check(plan.neededItems().equals(Map.of(cornerCasing, 4, "sencly:research_glass", 4)),
+                        stackBp.id() + " exact delta must be 4 casing + 4 glass, got " + plan.neededItems());
+                    // Apply plan exactly like ProjectorItem.autoUpgradeTier
+                    for (Pos p : plan.liftUpByOne()) {
+                        w.put(new Pos(p.x(), p.y() + 1, p.z()), w.get(p));
+                    }
+                    for (Pos p : plan.clearToAir()) {
+                        w.put(p, "minecraft:air");
+                    }
+                    for (var e : plan.placeBlocks().entrySet()) {
+                        w.put(e.getKey(), e.getValue());
+                    }
+                    CheckResult after = stackBp.validate(origin, f, p -> w.getOrDefault(p, "minecraft:air"));
+                    check(after.formed() && after.tiers() == t + 1,
+                        stackBp.id() + " must form tier " + (t + 1) + " after upgrade, got " + after);
+                }
+                // Max tier cannot upgrade further
+                check(!stackBp.planTierUpgrade(origin, f, stackBp.maxTiers(),
+                    p -> w.getOrDefault(p, "minecraft:air")).possible(),
+                    stackBp.id() + " max tier must not plan further upgrade");
+            }
+            // Obstruction above cap must fail cleanly with blockedAbove populated
+            Map<Pos, String> blocked = new HashMap<>();
+            for (Slot s : stackBp.slotsForTiers(1)) {
+                blocked.put(Facing.NORTH.toWorld(origin, s.lx(), s.ly(), s.lz()), s.preferredBlockId());
+            }
+            Pos obstacle = Facing.NORTH.toWorld(origin, 0, 2, 1);
+            blocked.put(obstacle, "minecraft:cobblestone");
+            TierUpgradePlan bpPlan = stackBp.planTierUpgrade(origin, Facing.NORTH, 1,
+                p -> blocked.getOrDefault(p, "minecraft:air"));
+            check(!bpPlan.possible() && bpPlan.blockedAbove().equals(List.of(obstacle)),
+                "obstructed space above tower must block upgrade cleanly");
+        }
+
+        System.out.println("PASS: MultiblockBlueprint (Matrix + Chemical + 3x3x5 PLS + 5x5x7 ILS + 3x3x5 Dyson + Tier Auto-Upgrade)");
     }
 }

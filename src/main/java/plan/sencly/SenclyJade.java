@@ -17,6 +17,13 @@ public final class SenclyJade implements IWailaPlugin {
         registry.registerBlockDataProvider(DysonReadout.INSTANCE, DysonSwarm.ReceiverBE.class);
         registry.registerBlockDataProvider(PowerReadout.INSTANCE, TieredPower.GeneratorBE.class);
         registry.registerBlockDataProvider(PowerReadout.INSTANCE, TieredPower.ExchangerBE.class);
+        registry.registerBlockDataProvider(CoalGenReadout.INSTANCE, CoalGenerator.Engine.class);
+        registry.registerBlockDataProvider(AccumulatorReadout.INSTANCE, PowerGrid.Bank.class);
+        registry.registerBlockDataProvider(TankReadout.INSTANCE, LiquidTank.Reservoir.class);
+        registry.registerBlockDataProvider(PumpReadout.INSTANCE, LiquidPipes.Motor.class);
+        registry.registerBlockDataProvider(WarehouseReadout.INSTANCE, Warehouse.Stock.class);
+        registry.registerBlockDataProvider(HatchReadout.INSTANCE, plan.sencly.multiblock.MultiblockBlocks.EnergyHatchBE.class);
+        registry.registerBlockDataProvider(HatchReadout.INSTANCE, plan.sencly.multiblock.MultiblockBlocks.ItemHatchBE.class);
     }
 
     private enum LabReadout implements IBlockComponentProvider, IServerDataProvider<BlockAccessor> {
@@ -96,7 +103,7 @@ public final class SenclyJade implements IWailaPlugin {
                     int out = info.getInt("Out");
                     tip.add(Component.literal("热电出力 " + out + " FE/t · 燃料 " + info.getInt("Fuel") + " · 余燃 " + info.getInt("Burn") + "t")
                         .withStyle(out > 0 ? ChatFormatting.AQUA : ChatFormatting.GOLD));
-                    tip.add(Component.literal("存电 " + fe + " / " + cap + " FE · 支持煤/煤块/烈焰棒"));
+                    tip.add(Component.literal("存电 " + fe + " / " + cap + " FE · 支持煤/石墨/精炼燃油/煤块/烈焰棒"));
                 }
                 case "exchanger" -> {
                     boolean dis = info.getBoolean("Discharge");
@@ -237,6 +244,144 @@ public final class SenclyJade implements IWailaPlugin {
         }
     }
 
+    private enum CoalGenReadout implements IBlockComponentProvider, IServerDataProvider<BlockAccessor> {
+        INSTANCE;
+        @Override public ResourceLocation getUid() { return ResourceLocation.fromNamespaceAndPath("sencly", "coal_generator"); }
+        @Override public void appendServerData(net.minecraft.nbt.CompoundTag data, BlockAccessor target) {
+            if (target.getBlockEntity() instanceof CoalGenerator.Engine eng) {
+                var info = new net.minecraft.nbt.CompoundTag();
+                eng.writeJade(info);
+                data.put("SenclyCoalGen", info);
+            }
+        }
+        @Override public void appendTooltip(ITooltip tip, BlockAccessor target, IPluginConfig config) {
+            var info = target.getServerData().getCompound("SenclyCoalGen");
+            if (info.isEmpty()) return;
+            boolean redstone = info.getBoolean("Redstone");
+            boolean working = info.getBoolean("Working");
+            String state = redstone ? "红石暂停燃烧" : working ? "发电中 · 40 FE/t" : "待机 · 缺燃料或满电";
+            tip.add(Component.literal(state).withStyle(working ? ChatFormatting.AQUA : ChatFormatting.GOLD));
+            tip.add(Component.literal("存电 " + info.getInt("FE") + " / " + info.getInt("Cap")
+                + " FE · 煤炭 " + info.getInt("Fuel") + " · 余燃 " + info.getInt("Burn") + "t"));
+        }
+    }
+
+    private enum AccumulatorReadout implements IBlockComponentProvider, IServerDataProvider<BlockAccessor> {
+        INSTANCE;
+        @Override public ResourceLocation getUid() { return ResourceLocation.fromNamespaceAndPath("sencly", "accumulator"); }
+        @Override public void appendServerData(net.minecraft.nbt.CompoundTag data, BlockAccessor target) {
+            if (target.getBlockEntity() instanceof PowerGrid.Bank bank) {
+                var info = new net.minecraft.nbt.CompoundTag();
+                bank.writeJade(info);
+                data.put("SenclyAcc", info);
+            }
+        }
+        @Override public void appendTooltip(ITooltip tip, BlockAccessor target, IPluginConfig config) {
+            var info = target.getServerData().getCompound("SenclyAcc");
+            if (info.isEmpty()) return;
+            int fe = info.getInt("FE"), cap = Math.max(1, info.getInt("Cap"));
+            int pct = fe * 100 / cap;
+            tip.add(Component.literal("蓄电 " + fe + " / " + cap + " FE（" + pct + "%）")
+                .withStyle(pct > 20 ? ChatFormatting.AQUA : ChatFormatting.GOLD));
+            tip.add(Component.literal("充/放上限 " + info.getInt("Rate") + " FE/t · 支持比较器读数"));
+        }
+    }
+
+    private enum TankReadout implements IBlockComponentProvider, IServerDataProvider<BlockAccessor> {
+        INSTANCE;
+        @Override public ResourceLocation getUid() { return ResourceLocation.fromNamespaceAndPath("sencly", "fluid_tank"); }
+        @Override public void appendServerData(net.minecraft.nbt.CompoundTag data, BlockAccessor target) {
+            if (target.getBlockEntity() instanceof LiquidTank.Reservoir tank) {
+                var info = new net.minecraft.nbt.CompoundTag();
+                tank.writeJade(info);
+                data.put("SenclyTank", info);
+            }
+        }
+        @Override public void appendTooltip(ITooltip tip, BlockAccessor target, IPluginConfig config) {
+            var info = target.getServerData().getCompound("SenclyTank");
+            if (info.isEmpty()) return;
+            int amt = info.getInt("Amount"), cap = info.getInt("Cap");
+            if (amt <= 0) {
+                tip.add(Component.literal("空罐 · 容量 " + cap + " mB").withStyle(ChatFormatting.GRAY));
+            } else {
+                tip.add(Component.literal(info.getString("Fluid") + " · " + amt + " / " + cap + " mB")
+                    .withStyle(ChatFormatting.AQUA));
+            }
+        }
+    }
+
+    private enum PumpReadout implements IBlockComponentProvider, IServerDataProvider<BlockAccessor> {
+        INSTANCE;
+        @Override public ResourceLocation getUid() { return ResourceLocation.fromNamespaceAndPath("sencly", "fluid_pump"); }
+        @Override public void appendServerData(net.minecraft.nbt.CompoundTag data, BlockAccessor target) {
+            if (target.getBlockEntity() instanceof LiquidPipes.Motor motor) {
+                var info = new net.minecraft.nbt.CompoundTag();
+                motor.writeJade(info);
+                data.put("SenclyPump", info);
+            }
+        }
+        @Override public void appendTooltip(ITooltip tip, BlockAccessor target, IPluginConfig config) {
+            var info = target.getServerData().getCompound("SenclyPump");
+            if (info.isEmpty()) return;
+            boolean powered = info.getBoolean("Powered");
+            tip.add(Component.literal(powered
+                    ? ("红石激活 · 朝" + info.getString("Dir") + "泵送 250 mB/0.5s")
+                    : ("未通红石 · 朝" + info.getString("Dir") + "（需红石信号驱动）"))
+                .withStyle(powered ? ChatFormatting.AQUA : ChatFormatting.GOLD));
+            int amt = info.getInt("Amount");
+            if (amt > 0) {
+                tip.add(Component.literal("泵内暂存：" + info.getString("Fluid") + " " + amt + " mB"));
+            }
+        }
+    }
+
+    private enum WarehouseReadout implements IBlockComponentProvider, IServerDataProvider<BlockAccessor> {
+        INSTANCE;
+        @Override public ResourceLocation getUid() { return ResourceLocation.fromNamespaceAndPath("sencly", "warehouse"); }
+        @Override public void appendServerData(net.minecraft.nbt.CompoundTag data, BlockAccessor target) {
+            if (target.getBlockEntity() instanceof Warehouse.Stock stock) {
+                var info = new net.minecraft.nbt.CompoundTag();
+                stock.writeJade(info);
+                data.put("SenclyWarehouse", info);
+            }
+        }
+        @Override public void appendTooltip(ITooltip tip, BlockAccessor target, IPluginConfig config) {
+            var info = target.getServerData().getCompound("SenclyWarehouse");
+            if (info.isEmpty()) return;
+            tip.add(Component.literal("仓储已用 " + info.getInt("Used") + " / " + info.getInt("Cap")
+                + " 格 · 共 " + info.getInt("Total") + " 件").withStyle(ChatFormatting.AQUA));
+        }
+    }
+
+    private enum HatchReadout implements IBlockComponentProvider, IServerDataProvider<BlockAccessor> {
+        INSTANCE;
+        @Override public ResourceLocation getUid() { return ResourceLocation.fromNamespaceAndPath("sencly", "multiblock_hatch"); }
+        @Override public void appendServerData(net.minecraft.nbt.CompoundTag data, BlockAccessor target) {
+            var info = new net.minecraft.nbt.CompoundTag();
+            if (target.getBlockEntity() instanceof plan.sencly.multiblock.MultiblockBlocks.EnergyHatchBE eh) eh.writeJade(info);
+            else if (target.getBlockEntity() instanceof plan.sencly.multiblock.MultiblockBlocks.ItemHatchBE ih) ih.writeJade(info);
+            if (!info.isEmpty()) data.put("SenclyHatch", info);
+        }
+        @Override public void appendTooltip(ITooltip tip, BlockAccessor target, IPluginConfig config) {
+            var info = target.getServerData().getCompound("SenclyHatch");
+            String kind = info.getString("Kind");
+            if (kind.isBlank()) return;
+            boolean linked = info.getBoolean("Linked");
+            if (linked) {
+                tip.add(Component.literal("✓ 已绑定主控 (" + info.getString("Ctrl") + ")").withStyle(ChatFormatting.GREEN));
+            } else {
+                tip.add(Component.literal("未绑定主控 · 请置于多方块底层外壳位").withStyle(ChatFormatting.GOLD));
+            }
+            if (kind.equals("energy")) {
+                tip.add(Component.literal("仓内存电 " + info.getInt("FE") + " / " + info.getInt("Cap") + " FE · 速率 1,000 FE/t")
+                    .withStyle(ChatFormatting.AQUA));
+            } else if (linked) {
+                tip.add(Component.literal("代理主控槽位：" + info.getInt("Used") + " / " + info.getInt("Slots") + " 格已占")
+                    .withStyle(ChatFormatting.AQUA));
+            }
+        }
+    }
+
     @Override public void registerClient(IWailaClientRegistration registry) {
         registry.registerBlockComponent(LabReadout.INSTANCE, MatrixContent.Lab.class);
         registry.registerBlockComponent(ChemReadout.INSTANCE, ChemicalTower.ReactorBlock.class);
@@ -247,6 +392,13 @@ public final class SenclyJade implements IWailaPlugin {
         registry.registerBlockComponent(PowerReadout.INSTANCE, TieredPower.SolarBlock.class);
         registry.registerBlockComponent(PowerReadout.INSTANCE, TieredPower.ThermalBlock.class);
         registry.registerBlockComponent(PowerReadout.INSTANCE, TieredPower.ExchangerBlock.class);
+        registry.registerBlockComponent(CoalGenReadout.INSTANCE, CoalGenerator.GeneratorBlock.class);
+        registry.registerBlockComponent(AccumulatorReadout.INSTANCE, PowerGrid.Accumulator.class);
+        registry.registerBlockComponent(TankReadout.INSTANCE, LiquidTank.TankBlock.class);
+        registry.registerBlockComponent(PumpReadout.INSTANCE, LiquidPipes.Pump.class);
+        registry.registerBlockComponent(WarehouseReadout.INSTANCE, Warehouse.WarehouseBlock.class);
+        registry.registerBlockComponent(HatchReadout.INSTANCE, plan.sencly.multiblock.MultiblockBlocks.EnergyHatchBlock.class);
+        registry.registerBlockComponent(HatchReadout.INSTANCE, plan.sencly.multiblock.MultiblockBlocks.ItemHatchBlock.class);
         registry.registerBlockComponent(new Readout("deposit"),Industry.Deposit.class);
         registry.registerBlockComponent(new Readout("machine"),MachineBlock.class);
     }

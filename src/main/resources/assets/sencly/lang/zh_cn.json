@@ -251,7 +251,7 @@
   "tip.sencly.solar_panel.2": "需先在科技树解锁「能量矩阵」；建议并联蓄电器度过黑夜。",
   "message.sencly.solar_panel.status": "太阳能板：当前 %1$s FE/t · 存电 %2$s / %3$s FE",
   "block.sencly.thermal_generator": "高阶热能发电机",
-  "tip.sencly.thermal_generator": "高密度工业基荷电源：输出 180 FE/t，支持煤、木炭、煤块与烈焰棒。",
+  "tip.sencly.thermal_generator": "高密度工业基荷电源：输出 180 FE/t，支持煤、石墨、精炼燃油、煤块与烈焰棒。",
   "tip.sencly.thermal_generator.2": "燃煤效率为早期燃煤机的近两倍，支持运输带/漏斗自动供料。",
   "message.sencly.thermal_generator.status": "热能发电机：%1$s FE/t · 存电 %2$s/%3$s FE · 待燃 %4$s 份（余 %5$s 刻）",
   "block.sencly.energy_exchanger": "能量枢纽",
@@ -334,5 +334,12 @@
   "container.sencly.rail_ejector": "电磁轨道弹射器 · 太阳帆弹舱",
   "block.sencly.ray_receiver": "射线接收站",
   "tip.sencly.ray_receiver": "中期戴森云供电核心 · 3×3×5 多方块主控：接收在轨太阳帆能量，单台最高 6,400 FE/t。",
-  "tip.sencly.ray_receiver.2": "顶部需保持露天；装入引力透镜可增幅至 9,600 FE/t，直连电缆与电线杆向外供电。"
+  "tip.sencly.ray_receiver.2": "顶部需保持露天；装入引力透镜可增幅至 9,600 FE/t，直连电缆与电线杆向外供电。",
+  "config.jade.plugin_sencly.dyson_swarm": "戴森云弹射器与射线接收站",
+  "config.jade.plugin_sencly.coal_generator": "燃煤发电机状态",
+  "config.jade.plugin_sencly.accumulator": "蓄电器电量",
+  "config.jade.plugin_sencly.fluid_tank": "工业储液罐",
+  "config.jade.plugin_sencly.fluid_pump": "流体泵状态",
+  "config.jade.plugin_sencly.warehouse": "工业货仓统计",
+  "config.jade.plugin_sencly.multiblock_hatch": "多方块能源/物料仓"
 }

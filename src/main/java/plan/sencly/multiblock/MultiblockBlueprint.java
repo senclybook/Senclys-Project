@@ -501,4 +501,72 @@ public final class MultiblockBlueprint {
     public static int speedNumerator(int tiers) {
         return 2 + Math.max(0, tiers - 1); // divide by 2 -> 2/2=1.0x, 3/2=1.5x, 4/2=2.0x, 5/2=2.5x
     }
+
+    /**
+     * Atomic, zero-loss upgrade plan for raising a formed stackable tower from {@code currentTier}
+     * to {@code currentTier + 1}. Reusable old-cap blocks are lifted up by +1 into the new cap so
+     * zero blocks are lost or duplicated and only the exact net delta items are consumed.
+     */
+    public record TierUpgradePlan(
+        boolean possible,
+        int targetTier,
+        List<Pos> blockedAbove,
+        List<Pos> liftUpByOne,
+        List<Pos> clearToAir,
+        Map<Pos, String> placeBlocks,
+        Map<String, Integer> neededItems
+    ) {}
+
+    public TierUpgradePlan planTierUpgrade(Pos origin, Facing facing, int currentTier, BlockProbe probe) {
+        if (currentTier < 1 || currentTier >= maxTiers || ringSlots.isEmpty()) {
+            return new TierUpgradePlan(false, currentTier, List.of(), List.of(), List.of(), Map.of(), Map.of());
+        }
+        int targetTier = currentTier + 1;
+        Map<String, Slot> oldCapByXZ = new LinkedHashMap<>();
+        for (Slot s : capSlots) {
+            oldCapByXZ.put(s.lx() + "," + s.lz(), new Slot(s.lx(), s.ly() + (currentTier - 1), s.lz(), s.role(), s.preferredBlockId));
+        }
+        Map<String, Slot> newRingByXZ = new LinkedHashMap<>();
+        for (Slot s : ringSlots) {
+            newRingByXZ.put(s.lx() + "," + s.lz(), new Slot(s.lx(), s.ly() + (currentTier - 1), s.lz(), s.role(), s.preferredBlockId));
+        }
+
+        List<Pos> blockedAbove = new ArrayList<>();
+        List<Pos> liftUpByOne = new ArrayList<>();
+        List<Pos> clearToAir = new ArrayList<>();
+        Map<Pos, String> placeBlocks = new LinkedHashMap<>();
+        Map<String, Integer> neededItems = new LinkedHashMap<>();
+
+        for (var entry : oldCapByXZ.entrySet()) {
+            Slot oldCap = entry.getValue();
+            Slot newRing = newRingByXZ.get(entry.getKey());
+            if (newRing == null) {
+                return new TierUpgradePlan(false, targetTier, List.of(), List.of(), List.of(), Map.of(), Map.of());
+            }
+            Pos oldPos = facing.toWorld(origin, oldCap.lx(), oldCap.ly(), oldCap.lz());
+            Pos abovePos = facing.toWorld(origin, oldCap.lx(), oldCap.ly() + 1, oldCap.lz());
+            String aboveActual = probe.blockAt(abovePos);
+            if (!matchesRole(Role.AIR, controllerId, aboveActual)) {
+                blockedAbove.add(abovePos);
+            }
+            String oldActual = probe.blockAt(oldPos);
+            if (matchesRole(newRing.role(), controllerId, oldActual)) {
+                // Old cap block already satisfies the new ring role (e.g. 4 corner casings): keep it and place a fresh block above.
+                placeBlocks.put(abovePos, oldCap.preferredBlockId());
+                neededItems.merge(oldCap.preferredBlockId(), 1, Integer::sum);
+            } else {
+                // Old cap block is lifted +1 into the new cap (preserving exact block, zero item loss).
+                liftUpByOne.add(oldPos);
+                if (newRing.role() == Role.AIR) {
+                    clearToAir.add(oldPos);
+                } else {
+                    placeBlocks.put(oldPos, newRing.preferredBlockId());
+                    neededItems.merge(newRing.preferredBlockId(), 1, Integer::sum);
+                }
+            }
+        }
+        boolean possible = blockedAbove.isEmpty();
+        return new TierUpgradePlan(possible, targetTier, List.copyOf(blockedAbove), List.copyOf(liftUpByOne),
+            List.copyOf(clearToAir), Collections.unmodifiableMap(placeBlocks), Collections.unmodifiableMap(neededItems));
+    }
 }

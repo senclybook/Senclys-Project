@@ -242,8 +242,12 @@ public final class StarshipClient {
         }
 
         static int targetCardY(int width, int height) {
+            return targetCardY(width, height, 168, 198);
+        }
+
+        static int targetCardY(int width, int height, int leftW, int rightW) {
             // Leave eight pixels between the two lower cards, or move the target under the header.
-            return width - 208 < 10 + 168 + 8 ? 32 : height - 76;
+            return width - (rightW + 10) < 10 + leftW + 8 ? 32 : height - 76;
         }
 
         @SubscribeEvent
@@ -607,26 +611,32 @@ public final class StarshipClient {
             gg.fill(topX, 23, topX + topW, 24, 0xCC4EE2EC);
             gg.drawString(font, topText, topX + 9, 12, 0xFFE6FAFF, false);
 
-            // 3. Left flight gauges (Fuel + Pressurized Cabin + Atmospheric Ascent bar)
-            int lx = 10, ly = h - 76;
-            gg.fill(lx, ly, lx + 168, ly + 64, 0x9909131F);
-            gg.fill(lx, ly, lx + 168, ly + 1, 0xCC4EE2EC);
+            // 3. Left flight gauges (auto-fit width so Chinese/ASCII telemetry never clips at any GUI scale)
             int fuelPct = ship.getFuel() * 100 / StarshipEntity.MAX_FUEL;
-            gg.drawString(font, "燃料舱：" + fuelPct + "%", lx + 8, ly + 7, fuelPct < 15 ? 0xFFFF6655 : 0xFF9AF4E8, false);
-            gg.fill(lx + 8, ly + 19, lx + 158, ly + 25, 0xFF1A2838);
-            gg.fill(lx + 8, ly + 19, lx + 8 + (150 * fuelPct / 100), ly + 25,
-                fuelPct < 15 ? 0xFFFF5544 : 0xFF39D9C8);
-            gg.drawString(font, "座舱维生：✓ 气密加压", lx + 8, ly + 31, 0xFF7FFFD4, false);
+            String fuelLine = "燃料舱：" + fuelPct + "%";
+            String cabinLine = "座舱维生：✓ 气密加压";
+            String statusLine;
+            int statusCol;
             if (inSpace) {
-                String pText = ship.isPulseActive() ? "脉冲引擎：▶ 激燃巡航中" : "脉冲引擎：待命（按 G / W+Space）";
-                gg.drawString(font, pText, lx + 8, ly + 45, ship.isPulseActive() ? 0xFF66F8FF : 0xFFB8D4E6, false);
+                statusLine = ship.isPulseActive() ? "脉冲引擎：▶ 激燃巡航中" : "脉冲引擎：待命（按 G / W+Space）";
+                statusCol = ship.isPulseActive() ? 0xFF66F8FF : 0xFFB8D4E6;
             } else {
                 int climbPct = (int) Math.round(StarspaceMath.atmosphereFactor(ship.getY()) * 100.0);
-                String cText = ship.getReentryTicks() > 0 ? "状态：再入大气层减速着陆！"
+                statusLine = ship.getReentryTicks() > 0 ? "状态：再入大气层减速着陆！"
                     : "冲出大气层：" + climbPct + "%（Y=" + Math.round(ship.getY()) + "/380）";
-                gg.drawString(font, cText, lx + 8, ly + 45,
-                    ship.getReentryTicks() > 0 ? 0xFFFFA844 : 0xFFB8D4E6, false);
+                statusCol = ship.getReentryTicks() > 0 ? 0xFFFFA844 : 0xFFB8D4E6;
             }
+            int lw = Math.max(176, Math.max(font.width(fuelLine), Math.max(font.width(cabinLine), font.width(statusLine))) + 16);
+            int lx = 10, ly = h - 76;
+            gg.fill(lx, ly, lx + lw, ly + 64, 0x9909131F);
+            gg.fill(lx, ly, lx + lw, ly + 1, 0xCC4EE2EC);
+            gg.drawString(font, fuelLine, lx + 8, ly + 7, fuelPct < 15 ? 0xFFFF6655 : 0xFF9AF4E8, false);
+            int barW = lw - 16;
+            gg.fill(lx + 8, ly + 19, lx + 8 + barW, ly + 25, 0xFF1A2838);
+            gg.fill(lx + 8, ly + 19, lx + 8 + (barW * fuelPct / 100), ly + 25,
+                fuelPct < 15 ? 0xFFFF5544 : 0xFF39D9C8);
+            gg.drawString(font, cabinLine, lx + 8, ly + 31, 0xFF7FFFD4, false);
+            gg.drawString(font, statusLine, lx + 8, ly + 45, statusCol, false);
 
             // 4. Center reticle + 3D-to-2D projected planet markers inside star_space
             int cx = w / 2, cy = h / 2;
@@ -637,7 +647,7 @@ public final class StarshipClient {
             gg.fill(cx, cy + 6, cx + 1, cy + 13, retCol);
 
             if (inSpace) {
-                renderSpacePlanetMarkers(gg, font, mc, ship, w, h);
+                renderSpacePlanetMarkers(gg, font, mc, ship, w, h, lw);
             } else {
                 String hint = "W/S 推力 · 鼠标转向 · Space 垂直拉升 · Ctrl 下降 · 过 Y=380 直入 3D 太空";
                 int hw = font.width(hint);
@@ -646,7 +656,7 @@ public final class StarshipClient {
         }
 
         private static void renderSpacePlanetMarkers(GuiGraphics gg, Font font, Minecraft mc,
-                                                     StarshipEntity ship, int w, int h) {
+                                                     StarshipEntity ship, int w, int h, int leftCardW) {
             Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
             Vec3 look = Vec3.directionFromRotation(mc.player.getXRot(), mc.player.getYRot()).normalize();
             Vec3 right = look.cross(new Vec3(0, 1, 0));
@@ -664,54 +674,94 @@ public final class StarshipClient {
             for (StarspaceMath.Body b : StarshipNet.clientBodies) {
                 Vec3 rel = new Vec3(b.x() - eye.x, b.y() - eye.y, b.z() - eye.z);
                 double z = rel.dot(look);
-                if (z <= 12.0) continue; // behind camera
                 double x = rel.dot(right);
                 double y = rel.dot(up);
-                double ndcX = x / (z * tanHalfY * aspect);
-                double ndcY = y / (z * tanHalfY);
-                if (Math.abs(ndcX) > 1.05 || Math.abs(ndcY) > 1.05) continue;
-
-                int sx = (int) ((ndcX * 0.5 + 0.5) * w);
-                int sy = (int) ((0.5 - ndcY * 0.5) * h);
+                int dist = (int) Math.round(rel.length());
                 boolean isLocked = locked.isPresent() && locked.get().id().equals(b.id());
                 int mCol = isLocked ? 0xFF66FFFF : (b.hasTitanium() ? 0xFFD9C2FF : (b.star() ? 0xFFFFCC66 : 0xFF9AD8FF));
-                int box = isLocked ? 10 : 6;
 
-                // Corner brackets around projected planet center
-                gg.fill(sx - box, sy - box, sx - box + 4, sy - box + 1, mCol);
-                gg.fill(sx - box, sy - box, sx - box + 1, sy - box + 4, mCol);
-                gg.fill(sx + box - 3, sy - box, sx + box + 1, sy - box + 1, mCol);
-                gg.fill(sx + box, sy - box, sx + box + 1, sy - box + 4, mCol);
-                gg.fill(sx - box, sy + box, sx - box + 4, sy + box + 1, mCol);
-                gg.fill(sx - box, sy + box - 3, sx - box + 1, sy + box + 1, mCol);
-                gg.fill(sx + box - 3, sy + box, sx + box + 1, sy + box + 1, mCol);
-                gg.fill(sx + box, sy + box - 3, sx + box + 1, sy + box + 1, mCol);
+                if (z > 12.0) {
+                    double ndcX = x / (z * tanHalfY * aspect);
+                    double ndcY = y / (z * tanHalfY);
+                    if (Math.abs(ndcX) <= 0.96 && Math.abs(ndcY) <= 0.92) {
+                        int sx = (int) ((ndcX * 0.5 + 0.5) * w);
+                        int sy = (int) ((0.5 - ndcY * 0.5) * h);
+                        int box = isLocked ? 10 : 6;
+                        gg.fill(sx - box, sy - box, sx - box + 4, sy - box + 1, mCol);
+                        gg.fill(sx - box, sy - box, sx - box + 1, sy - box + 4, mCol);
+                        gg.fill(sx + box - 3, sy - box, sx + box + 1, sy - box + 1, mCol);
+                        gg.fill(sx + box, sy - box, sx + box + 1, sy - box + 4, mCol);
+                        gg.fill(sx - box, sy + box, sx - box + 4, sy + box + 1, mCol);
+                        gg.fill(sx - box, sy + box - 3, sx - box + 1, sy + box + 1, mCol);
+                        gg.fill(sx + box - 3, sy + box, sx + box + 1, sy + box + 1, mCol);
+                        gg.fill(sx + box, sy + box - 3, sx + box + 1, sy + box + 1, mCol);
+                        String tag = b.label() + " " + dist + "m";
+                        gg.drawString(font, tag, sx - font.width(tag) / 2, sy + box + 4, mCol, true);
+                        continue;
+                    }
+                }
 
-                int dist = (int) Math.round(rel.length());
-                String tag = b.label() + " " + dist + "m";
-                gg.drawString(font, tag, sx - font.width(tag) / 2, sy + box + 4, mCol, true);
+                // Off-screen or behind-camera directional edge compass indicator for landable planets!
+                if (!b.landable()) continue;
+                double dirX = z > 1.0 ? (x / (z * tanHalfY * aspect)) : x;
+                double dirY = z > 1.0 ? (y / (z * tanHalfY)) : y;
+                if (Math.abs(dirX) < 1e-4 && Math.abs(dirY) < 1e-4) dirX = 1.0;
+                double maxAxis = Math.max(Math.abs(dirX) / 0.92, Math.abs(dirY) / 0.78);
+                if (maxAxis < 1e-4) maxAxis = 1.0;
+                double exNdc = dirX / maxAxis;
+                double eyNdc = dirY / maxAxis;
+                String arrow = Math.abs(exNdc) >= Math.abs(eyNdc)
+                    ? (exNdc < 0 ? "◀ " : " ▶")
+                    : (eyNdc > 0 ? "▲ " : "▼ ");
+                String label = (arrow.equals(" ▶")) ? (b.label() + " " + dist + "m" + arrow)
+                    : (arrow + b.label() + " " + dist + "m");
+                int lwTag = font.width(label);
+                int px = Mth.clamp((int) ((exNdc * 0.5 + 0.5) * w) - lwTag / 2, 10, Math.max(10, w - lwTag - 10));
+                int py = Mth.clamp((int) ((0.5 - eyNdc * 0.5) * h) - 4, 30, Math.max(30, h - 88));
+                gg.fill(px - 3, py - 2, px + lwTag + 3, py + 10, 0x88081420);
+                gg.drawString(font, label, px, py, mCol, false);
             }
 
-            // Right-side locked target telemetry card
-            int rx = w - 208, ry = targetCardY(w, h);
-            gg.fill(rx, ry, rx + 198, ry + 64, 0x9909131F);
-            gg.fill(rx, ry, rx + 198, ry + 1, 0xCC4EE2EC);
+            // Right-side locked target telemetry card (auto-fit width + live Space Warper count!)
+            int warpers = mc.player.getInventory().countItem(plan.sencly.Sencly.WARPER.get());
+            String r1, r2, r3, r4;
+            int c1, c2, c3, c4;
             if (locked.isPresent()) {
                 var t = locked.get();
                 double dist = t.distanceTo(ship.getX(), ship.getY(), ship.getZ());
                 double spd = Math.max(20.0, ship.isPulseActive() ? ship.getDisplaySpeed() : Math.max(37.0, ship.getDisplaySpeed()));
                 int eta = (int) Math.max(1, Math.round(Math.max(0.0, dist - t.atmoRadius()) / spd));
-                gg.drawString(font, "锁定目标：" + t.label(), rx + 8, ry + 7,
-                    t.hasTitanium() ? 0xFFE6D4FF : 0xFF88F5FF, false);
-                gg.drawString(font, "距离：" + Math.round(dist) + " m  ·  预计 " + eta + " 秒", rx + 8, ry + 21, 0xFFFFFFFF, false);
-                gg.drawString(font, t.resourceNote(), rx + 8, ry + 35, 0xFFAAD8E8, false);
-                gg.drawString(font, t.landable() ? "飞入光晕着陆 · [B] 空间翘曲瞬间跃迁" : "警告：恒星高温区禁止驶入",
-                    rx + 8, ry + 49, t.landable() ? 0xFF7BFFB0 : 0xFFFF8855, false);
+                r1 = "锁定目标：" + t.label();
+                c1 = t.hasTitanium() ? 0xFFE6D4FF : 0xFF88F5FF;
+                r2 = "距离：" + Math.round(dist) + " m  ·  预计 " + eta + " 秒";
+                c2 = 0xFFFFFFFF;
+                r3 = t.resourceNote();
+                c3 = 0xFFAAD8E8;
+                if (t.landable()) {
+                    r4 = warpers > 0 ? ("飞入光晕着陆 · [B] 翘曲跃迁（余 " + warpers + "）") : "飞入光晕着陆 · [B] 翘曲（缺翘曲器）";
+                    c4 = warpers > 0 ? 0xFF7BFFB0 : 0xFFE6D48A;
+                } else {
+                    r4 = "警告：恒星高温区禁止驶入";
+                    c4 = 0xFFFF8855;
+                }
             } else {
-                gg.drawString(font, "扫描中 · 转动准星锁定 3D 星球", rx + 8, ry + 14, 0xFFB8D4E6, false);
-                gg.drawString(font, "G 脉冲引擎 · [B] 翘曲跃迁（绿矩阵）", rx + 8, ry + 32, 0xFF66F0FF, false);
-                gg.drawString(font, "按住 [左键] 发射舰载采矿激光采小行星", rx + 8, ry + 46, 0xFFA8C8D8, false);
+                r1 = "扫描中 · 转动准星锁定 3D 星球";
+                c1 = 0xFFB8D4E6;
+                r2 = "G 脉冲引擎 · [B] 翘曲跃迁" + (warpers > 0 ? ("（余 " + warpers + "）") : "（绿矩阵）");
+                c2 = 0xFF66F0FF;
+                r3 = "按住 [左键] 发射舰载采矿激光采小行星";
+                c3 = 0xFFA8C8D8;
+                r4 = "屏幕边缘箭头指示视野外可着陆行星";
+                c4 = 0xFF7BA4BC;
             }
+            int rw = Math.max(204, Math.max(Math.max(font.width(r1), font.width(r2)), Math.max(font.width(r3), font.width(r4))) + 16);
+            int rx = Math.max(10, w - rw - 10), ry = targetCardY(w, h, leftCardW, rw);
+            gg.fill(rx, ry, rx + rw, ry + 64, 0x9909131F);
+            gg.fill(rx, ry, rx + rw, ry + 1, 0xCC4EE2EC);
+            gg.drawString(font, r1, rx + 8, ry + 7, c1, false);
+            gg.drawString(font, r2, rx + 8, ry + 21, c2, false);
+            gg.drawString(font, r3, rx + 8, ry + 35, c3, false);
+            gg.drawString(font, r4, rx + 8, ry + 49, c4, false);
         }
     }
 }

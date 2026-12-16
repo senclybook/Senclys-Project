@@ -93,6 +93,16 @@ final class Warehouse {
 
         Stock(BlockPos pos, BlockState state) { super(TYPE.get(), pos, state); }
 
+        void writeJade(CompoundTag out) {
+            int used = 0, total = 0;
+            for (ItemStack s : items) {
+                if (!s.isEmpty()) { used++; total += s.getCount(); }
+            }
+            out.putInt("Used", used);
+            out.putInt("Cap", SIZE);
+            out.putInt("Total", total);
+        }
+
         @Override public int getContainerSize() { return SIZE; }
         @Override protected NonNullList<ItemStack> getItems() { return items; }
         @Override protected void setItems(NonNullList<ItemStack> items) { this.items = items; }

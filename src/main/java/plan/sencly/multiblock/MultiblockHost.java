@@ -30,6 +30,12 @@ public interface MultiblockHost {
     /** Converts pure blueprint Pos to Minecraft BlockPos. */
     static BlockPos toBlockPos(Pos p) { return new BlockPos(p.x(), p.y(), p.z()); }
 
+    /** Returns the registry ID string of the block at wp, or minecraft:barrier if chunk is unloaded. */
+    static String blockIdAt(ServerLevel level, BlockPos wp) {
+        if (!level.hasChunkAt(wp)) return "minecraft:barrier";
+        return BuiltInRegistries.BLOCK.getKey(level.getBlockState(wp).getBlock()).toString();
+    }
+
     final class Active {
         private Active() {}
         private static final java.util.Map<MultiblockHost, CheckResult> MEMBERS =
@@ -44,11 +50,7 @@ public interface MultiblockHost {
 
     /** Validates a multiblock in the live world and binds every discovered Energy/Item Hatch back to origin. */
     static CheckResult validateAndBind(ServerLevel level, BlockPos origin, MultiblockBlueprint bp, Facing pref) {
-        CheckResult result = bp.validate(toPos(origin), pref, p -> {
-            BlockPos wp = toBlockPos(p);
-            if (!level.hasChunkAt(wp)) return "minecraft:barrier";
-            return BuiltInRegistries.BLOCK.getKey(level.getBlockState(wp).getBlock()).toString();
-        });
+        CheckResult result = bp.validate(toPos(origin), pref, p -> blockIdAt(level, toBlockPos(p)));
         if (!(level.getBlockEntity(origin) instanceof MultiblockHost host)) return result;
         CheckResult previous = Active.MEMBERS.put(host, result);
         if (previous != null && previous.formed()) {

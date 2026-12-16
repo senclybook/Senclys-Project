@@ -244,6 +244,12 @@ final class PowerGrid {
         }
         int signal() { return energy == 0 ? 0 : 1 + energy * 14 / CAPACITY; }
 
+        void writeJade(CompoundTag out) {
+            out.putInt("FE", energy);
+            out.putInt("Cap", CAPACITY);
+            out.putInt("Rate", RATE);
+        }
+
         void push(ServerLevel server) {
             int offered = extractEnergy(RATE, true);
             if (offered <= 0) return;

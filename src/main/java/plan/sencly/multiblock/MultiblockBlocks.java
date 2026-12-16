@@ -177,6 +177,17 @@ public final class MultiblockBlocks {
         @Override public boolean canExtract() { return false; }
         @Override public boolean canReceive() { return true; }
 
+        public void writeJade(CompoundTag out) {
+            out.putString("Kind", "energy");
+            out.putInt("FE", stored);
+            out.putInt("Cap", CAP);
+            boolean linked = level != null && controllerPos != null && level.hasChunkAt(controllerPos)
+                && level.getBlockEntity(controllerPos) instanceof MultiblockHost host
+                && MultiblockHost.ownsHatch(host, worldPosition, true);
+            out.putBoolean("Linked", linked);
+            if (linked) out.putString("Ctrl", controllerPos.toShortString());
+        }
+
         @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider reg) {
             super.saveAdditional(tag, reg);
             tag.putInt("Energy", stored);
@@ -239,6 +250,19 @@ public final class MultiblockBlocks {
         };
 
         IItemHandler proxy() { return forwarding; }
+
+        public void writeJade(CompoundTag out) {
+            out.putString("Kind", "item");
+            IItemHandler h = delegate();
+            out.putBoolean("Linked", h != null);
+            if (h != null && controllerPos != null) {
+                out.putString("Ctrl", controllerPos.toShortString());
+                int slots = h.getSlots(), used = 0;
+                for (int i = 0; i < slots; i++) if (!h.getStackInSlot(i).isEmpty()) used++;
+                out.putInt("Used", used);
+                out.putInt("Slots", slots);
+            }
+        }
 
         @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider reg) {
             super.saveAdditional(tag, reg);
@@ -305,7 +329,11 @@ public final class MultiblockBlocks {
             if (!player.mayBuild() || player.isSpectator()) return;
             CheckResult before = host.checkAndUpdate(server);
             if (before.formed()) {
-                inspect(server, player, pos, host);
+                if (before.tiers() < host.blueprint().maxTiers()) {
+                    autoUpgradeTier(server, player, pos, host, before);
+                } else {
+                    inspect(server, player, pos, host);
+                }
                 return;
             }
             // Build bottom-up cleanly using blocks from inventory (or creative mode).
@@ -338,6 +366,102 @@ public final class MultiblockBlocks {
                 player.sendSystemMessage(Component.literal("§e已自动放置 " + placed + " 块，仍缺："
                     + summarizeMissing(after.mismatches()) + "（已更新全息蓝图投影）"));
             }
+        }
+
+        private static void autoUpgradeTier(ServerLevel server, ServerPlayer player, BlockPos pos,
+                                            MultiblockHost host, CheckResult before) {
+            TierUpgradePlan plan = host.blueprint().planTierUpgrade(
+                MultiblockHost.toPos(pos), before.facing(), before.tiers(),
+                p -> MultiblockHost.blockIdAt(server, MultiblockHost.toBlockPos(p)));
+            if (!plan.blockedAbove().isEmpty()) {
+                Pos first = plan.blockedAbove().getFirst();
+                player.sendSystemMessage(Component.literal(String.format(
+                    "§e⚠ 无法加高至第 %d 层：顶部上方 (%d, %d, %d) 等 %d 处有阻挡，请先清理上方空间。",
+                    plan.targetTier(), first.x(), first.y(), first.z(), plan.blockedAbove().size())));
+                inspect(server, player, pos, host);
+                return;
+            }
+            if (!plan.possible()) {
+                inspect(server, player, pos, host);
+                return;
+            }
+            // Verify world bounds & permissions for every touched block BEFORE mutating anything.
+            for (Pos p : plan.liftUpByOne()) {
+                BlockPos bp = MultiblockHost.toBlockPos(p);
+                BlockPos up = bp.above();
+                if (!canEdit(server, player, bp) || !canEdit(server, player, up)
+                        || !server.getBlockState(up).canBeReplaced()) {
+                    player.sendSystemMessage(Component.literal("§e⚠ 顶部上方空间受保护或超出建筑高度，无法自动加高。"));
+                    return;
+                }
+            }
+            for (Pos p : plan.placeBlocks().keySet()) {
+                BlockPos bp = MultiblockHost.toBlockPos(p);
+                if (!canEdit(server, player, bp)) {
+                    player.sendSystemMessage(Component.literal("§e⚠ 目标位置受保护或超出建筑高度，无法自动加高。"));
+                    return;
+                }
+            }
+            // Verify full inventory stock before mutating (100% atomic upgrade!).
+            if (!player.isCreative()) {
+                List<String> missing = new ArrayList<>();
+                for (var e : plan.neededItems().entrySet()) {
+                    Block blk = BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse(e.getKey())).orElse(null);
+                    if (blk == null || blk == Blocks.AIR) return;
+                    int have = countItem(player, blk.asItem());
+                    if (have < e.getValue()) {
+                        missing.add(blk.getName().getString() + "×" + (e.getValue() - have));
+                    }
+                }
+                if (!missing.isEmpty()) {
+                    player.sendSystemMessage(Component.literal(
+                        "§e加高至第 " + plan.targetTier() + " 层还缺：" + String.join("、", missing)));
+                    inspect(server, player, pos, host);
+                    return;
+                }
+                for (var e : plan.neededItems().entrySet()) {
+                    Block blk = BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse(e.getKey())).orElseThrow();
+                    for (int i = 0; i < e.getValue(); i++) consumeOne(player, blk.asItem());
+                }
+            }
+            // 1. Lift reusable old-cap blocks up by +1 cleanly.
+            for (Pos p : plan.liftUpByOne()) {
+                BlockPos bp = MultiblockHost.toBlockPos(p);
+                BlockState oldState = server.getBlockState(bp);
+                server.setBlockAndUpdate(bp.above(), oldState);
+            }
+            // 2. Clear hollow core slots left behind.
+            for (Pos p : plan.clearToAir()) {
+                server.setBlockAndUpdate(MultiblockHost.toBlockPos(p), Blocks.AIR.defaultBlockState());
+            }
+            // 3. Place newly consumed ring + new-cap corner blocks.
+            for (var e : plan.placeBlocks().entrySet()) {
+                Block blk = BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse(e.getValue())).orElse(null);
+                if (blk != null && blk != Blocks.AIR) {
+                    server.setBlockAndUpdate(MultiblockHost.toBlockPos(e.getKey()), blk.defaultBlockState());
+                }
+            }
+            server.playSound(null, pos, SoundEvents.ANVIL_PLACE, SoundSource.BLOCKS, 0.55f, 1.45f);
+            player.getInventory().setChanged();
+            player.containerMenu.broadcastChanges();
+            CheckResult after = host.checkAndUpdate(server);
+            MultiblockNet.sendPreview(player, pos, after, host.blueprint());
+            double speed = MultiblockBlueprint.speedNumerator(after.tiers()) / 2.0;
+            player.sendSystemMessage(Component.literal(String.format(
+                "§b★ 多方块已自动加高至 §e%d 层§b（速度 §f%.1fx§b）！", after.tiers(), speed)));
+        }
+
+        private static boolean canEdit(ServerLevel server, ServerPlayer player, BlockPos target) {
+            return server.isInWorldBounds(target) && server.getWorldBorder().isWithinBounds(target)
+                && server.mayInteract(player, target);
+        }
+
+        private static int countItem(ServerPlayer player, Item item) {
+            int total = 0;
+            for (ItemStack s : player.getInventory().items) {
+                if (!s.isEmpty() && s.is(item)) total += s.getCount();
+            }
+            return total;
         }
 
         private static boolean consumeOne(ServerPlayer player, Item item) {

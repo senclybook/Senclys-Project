@@ -224,6 +224,21 @@ final class LiquidPipes {
 
         Motor(BlockPos pos, BlockState state) { super(TYPE.get(), pos, state); }
 
+        void writeJade(CompoundTag out) {
+            boolean powered = level != null && level.hasNeighborSignal(worldPosition);
+            out.putBoolean("Powered", powered);
+            Direction facing = getBlockState().hasProperty(FACING) ? getBlockState().getValue(FACING) : Direction.NORTH;
+            out.putString("Dir", switch (facing) {
+                case NORTH -> "北";
+                case SOUTH -> "南";
+                case EAST -> "东";
+                case WEST -> "西";
+                default -> facing.getName();
+            });
+            out.putInt("Amount", buffer.getAmount());
+            if (!buffer.isEmpty()) out.putString("Fluid", buffer.getHoverName().getString());
+        }
+
         private void restore(CompoundTag tag, HolderLookup.Provider registries) {
             buffer = FluidStack.parseOptional(registries, tag);
             if (buffer.getAmount() > CAPACITY) buffer = buffer.copyWithAmount(CAPACITY);

@@ -190,14 +190,14 @@ public final class StarshipEntity extends Entity {
 
     @Override
     public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
-        // Airborne and non-lunar dismounts retain vanilla behavior.
-        if (level() instanceof ServerLevel moon && moon.dimension().location().toString().equals("stellaris:moon")
+        // Safe flat-ground dismount search across all planetary dimensions (Overworld, Moon, Mars, Venus, Mercury).
+        if (level() instanceof ServerLevel planet && !isInStarSpace()
                 && getReentryTicks() == 0 && getDeltaMovement().horizontalDistanceSqr() <= 0.04 && Math.abs(getDeltaMovement().y) <= .05) {
             var hullFloor = getBoundingBox().move(0, -0.0625, 0);
             var low = BlockPos.containing(hullFloor.minX, hullFloor.minY, hullFloor.minZ);
             var high = BlockPos.containing(hullFloor.maxX, hullFloor.maxY, hullFloor.maxZ);
-            if (moon.hasChunksAt(low, high) && !moon.getBlockCollisions(this,getBoundingBox()).iterator().hasNext()
-                    && moon.getBlockCollisions(this, hullFloor).iterator().hasNext()) {
+            if (planet.hasChunksAt(low, high) && !planet.getBlockCollisions(this,getBoundingBox()).iterator().hasNext()
+                    && planet.getBlockCollisions(this, hullFloor).iterator().hasNext()) {
                 var anchor = BlockPos.containing(getX(), getBoundingBox().minY + 1.0e-4, getZ());
                 var standing = passenger.getDimensions(net.minecraft.world.entity.Pose.STANDING);
                 int[] heights = {0,-1,1};
@@ -210,23 +210,23 @@ public final class StarshipEntity extends Entity {
                             var support = feet.below();
                             var exit = Vec3.atBottomCenterOf(feet);
                             var body = standing.makeBoundingBox(exit);
-                            if (support.getY() < moon.getMinBuildHeight() || body.maxY >= moon.getMaxBuildHeight()
-                                    || getBoundingBox().intersects(body) || !moon.getWorldBorder().isWithinBounds(body)) continue;
+                            if (support.getY() < planet.getMinBuildHeight() || body.maxY >= planet.getMaxBuildHeight()
+                                    || getBoundingBox().intersects(body) || !planet.getWorldBorder().isWithinBounds(body)) continue;
                             var min = BlockPos.containing(body.minX, body.minY, body.minZ);
                             var max = BlockPos.containing(body.maxX-1.0e-5, body.maxY-1.0e-5, body.maxZ-1.0e-5);
-                            if (!moon.hasChunksAt(min.below(), max)) continue;
-                            var ground = moon.getBlockState(support);
-                            if (!ground.isFaceSturdy(moon,support,net.minecraft.core.Direction.UP) || !ground.getFluidState().isEmpty()
+                            if (!planet.hasChunksAt(min.below(), max)) continue;
+                            var ground = planet.getBlockState(support);
+                            if (!ground.isFaceSturdy(planet,support,net.minecraft.core.Direction.UP) || !ground.getFluidState().isEmpty()
                                     || passenger.getType().isBlockDangerous(ground)) continue;
                             boolean dry = true;
                             for (var occupied : BlockPos.betweenClosed(min,max)) {
-                                var state = moon.getBlockState(occupied);
+                                var state = planet.getBlockState(occupied);
                                 if (!state.getFluidState().isEmpty() || passenger.getType().isBlockDangerous(state)) {
                                     dry = false;
                                     break;
                                 }
                             }
-                            if (dry && moon.noCollision(passenger,body)) return exit;
+                            if (dry && planet.noCollision(passenger,body)) return exit;
                         }
                     }
                 }

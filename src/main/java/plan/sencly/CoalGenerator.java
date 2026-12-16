@@ -137,6 +137,17 @@ final class CoalGenerator {
                 stored, fuel.getCount(), remaining), true);
         }
 
+        void writeJade(CompoundTag out) {
+            out.putInt("FE", stored);
+            out.putInt("Cap", CAPACITY);
+            out.putInt("Fuel", fuel.getCount());
+            out.putInt("Burn", remaining);
+            boolean redstone = level != null && level.hasNeighborSignal(worldPosition);
+            boolean working = !redstone && stored <= CAPACITY - RATE && (remaining > 0 || !fuel.isEmpty());
+            out.putBoolean("Redstone", redstone);
+            out.putBoolean("Working", working);
+        }
+
         private void tick(ServerLevel world) {
             if (isRemoved() || dispatching) return;
             boolean powered = world.hasNeighborSignal(worldPosition);

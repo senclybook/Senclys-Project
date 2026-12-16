@@ -161,6 +161,50 @@ class PackIntegrityTests(unittest.TestCase):
                     continue
                 self.assertIn(ref, valid_ids, f"{rel} references unregistered id '{ref}'")
 
+    def test_all_registered_blocks_have_loot_tables_and_pickaxe_tag(self):
+        sencly_blocks = set()
+        for java in (ROOT / "src/main/java").rglob("*.java"):
+            text = java.read_text(encoding="utf-8")
+            consts = dict(re.findall(r'static\s+final\s+String\s+([A-Z0-9_]+)\s*=\s*"([a-z0-9_]+)"', text))
+            for pat in (r'registerBlock\(\s*"([a-z0-9_]+)"', r'BLOCKS\.register\(\s*"([a-z0-9_]+)"', r'\bmachine\(\s*"([a-z0-9_]+)"'):
+                for m in re.finditer(pat, text):
+                    sencly_blocks.add(m.group(1))
+            for pat in (r'registerBlock\(\s*([A-Z0-9_]+)\b', r'BLOCKS\.register\(\s*([A-Z0-9_]+)\b'):
+                for m in re.finditer(pat, text):
+                    if m.group(1) in consts:
+                        sencly_blocks.add(consts[m.group(1)])
+            for m in re.finditer(r'\bore\(\s*"([a-z0-9_]+)"', text):
+                sencly_blocks.add(m.group(1) + "_deposit")
+
+        loot = {p.stem for p in (ROOT / "src/main/resources/data/sencly/loot_table/blocks").glob("*.json")}
+        self.assertEqual([], sorted(b for b in sencly_blocks if b not in loot), "Blocks missing loot tables")
+
+        pickaxe = set(json.loads(
+            (ROOT / "src/main/resources/data/minecraft/tags/block/mineable/pickaxe.json").read_text(encoding="utf-8")
+        )["values"])
+        self.assertEqual([], sorted(b for b in sencly_blocks if f"sencly:{b}" not in pickaxe),
+                         "Blocks missing mineable/pickaxe tag")
+
+    def test_lang_parity_and_jade_uids_complete(self):
+        for res_root in (
+            ROOT / "src/main/resources/assets/sencly/lang",
+            ROOT / "modules/stellaris/src/main/resources/assets/sencly_stellaris/lang",
+        ):
+            zh = json.loads((res_root / "zh_cn.json").read_text(encoding="utf-8"))
+            en = json.loads((res_root / "en_us.json").read_text(encoding="utf-8"))
+            self.assertEqual([], sorted(set(zh) - set(en)), f"{res_root.relative_to(ROOT)} missing in en_us.json")
+            self.assertEqual([], sorted(set(en) - set(zh)), f"{res_root.relative_to(ROOT)} missing in zh_cn.json")
+
+        zh_core = json.loads((ROOT / "src/main/resources/assets/sencly/lang/zh_cn.json").read_text(encoding="utf-8"))
+        en_core = json.loads((ROOT / "src/main/resources/assets/sencly/lang/en_us.json").read_text(encoding="utf-8"))
+        jade_src = (ROOT / "src/main/java/plan/sencly/SenclyJade.java").read_text(encoding="utf-8")
+        uids = re.findall(r'fromNamespaceAndPath\("sencly",\s*"([a-z0-9_]+)"\)', jade_src)
+        uids += re.findall(r'new Readout\("([a-z0-9_]+)"\)', jade_src)
+        for uid in uids:
+            key = f"config.jade.plugin_sencly.{uid}"
+            self.assertIn(key, zh_core, f"Missing zh_cn Jade config key: {key}")
+            self.assertIn(key, en_core, f"Missing en_us Jade config key: {key}")
+
 
 if __name__ == "__main__":
     unittest.main()

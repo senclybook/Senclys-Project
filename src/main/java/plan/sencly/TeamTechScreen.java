@@ -159,7 +159,34 @@ public final class TeamTechScreen extends Screen {
             submitSelected();
             return true;
         }
+        if(keyCode==GLFW.GLFW_KEY_LEFT || keyCode==GLFW.GLFW_KEY_RIGHT
+                || keyCode==GLFW.GLFW_KEY_UP || keyCode==GLFW.GLFW_KEY_DOWN){
+            moveSelection(
+                keyCode==GLFW.GLFW_KEY_RIGHT?1:keyCode==GLFW.GLFW_KEY_LEFT?-1:0,
+                keyCode==GLFW.GLFW_KEY_DOWN?1:keyCode==GLFW.GLFW_KEY_UP?-1:0);
+            return true;
+        }
         return super.keyPressed(keyCode,scanCode,modifiers);
+    }
+
+    private void moveSelection(int dx,int dy){
+        var list=visible();
+        if(list.isEmpty()) return;
+        var cur=selected();
+        if(cur==null){ selection=list.getFirst().id(); return; }
+        Node best=null;
+        int bestScore=Integer.MAX_VALUE;
+        for(var n:list){
+            if(n.id().equals(cur.id())) continue;
+            int dc=n.col()-cur.col(), dr=n.row()-cur.row();
+            if(dx!=0 && Integer.signum(dc)!=dx) continue;
+            if(dy!=0 && Integer.signum(dr)!=dy) continue;
+            int primary=dx!=0?Math.abs(dc):Math.abs(dr);
+            int secondary=dx!=0?Math.abs(dr):Math.abs(dc);
+            int score=primary*10+secondary*30;
+            if(score<bestScore){ bestScore=score; best=n; }
+        }
+        if(best!=null){ selection=best.id(); noticeTicks=0; }
     }
 
     @Override public boolean mouseClicked(double mx,double my,int key){
@@ -276,15 +303,21 @@ public final class TeamTechScreen extends Screen {
             }
         }
 
-        // Render node cards with crisp GTNH 32x32 item icons
+        // Render node cards with crisp GTNH 32x32 item icons & animated researchable pulse
         int bh=boxHeight(), bw=colStep()-8;
+        float pulse=0.5f+0.5f*(float)Math.sin(System.currentTimeMillis()/260.0);
+        int pulseBorder=lerpColor(0xff2aa9a5,0xff8cfff3,pulse);
+        Node hovered=null;
         for(var n:list){
             int a=left(n),b=top(n),r=a+bw,d=b+bh;
-            int state=n.done()?ACTIVE:!n.ready()?DIM:!n.affordable(view)?GOLD:TEXT;
+            boolean researchable=!n.done() && n.ready() && n.affordable(view) && view.canSubmit();
+            int state=n.done()?ACTIVE:!n.ready()?DIM:!n.affordable(view)?GOLD:researchable?0xff7ffff2:TEXT;
             boolean focus=n.id().equals(selection);
             boolean hover=in(mx,my,a,b,bw,bh);
-            g.fill(a,b,r,d,focus?ACTIVE:hover?TEXT:LINE);
-            g.fill(a+1,b+1,r-1,d-1,focus?0xff174357:n.done()?OK_BG:CARD);
+            if(hover) hovered=n;
+            int border=focus?ACTIVE:hover?TEXT:researchable?pulseBorder:LINE;
+            g.fill(a,b,r,d,border);
+            g.fill(a+1,b+1,r-1,d-1,focus?0xff174357:n.done()?OK_BG:researchable?0xff12364a:CARD);
             g.fill(a,b,a+3,d,state);
             // Icon badge on left inside card
             int iconY=b+(bh-16)/2;
@@ -292,12 +325,12 @@ public final class TeamTechScreen extends Screen {
             g.renderItem(iconStack(n.icon()), a+7, iconY);
             int tx=a+28, tw=r-tx-5;
             label(g,n.title(),tx,b+5,tw,TEXT);
-            String status=n.done()?"已解锁":!n.ready()?"未开放":!n.affordable(view)?"缺矩阵":"可研究";
-            label(g,status,tx,d-13,34,state);
+            String status=n.done()?"✓已解锁":!n.ready()?"未开放":!n.affordable(view)?"缺矩阵":researchable?"★可研究":"待点亮";
+            label(g,status,tx,d-13,38,state);
             String price=cost(n);
-            if(font.width(price)>tw-36 && bh>=40)
+            if(font.width(price)>tw-40 && bh>=40)
                 label(g,price,tx,b+(bh-8)/2,tw,DIM);
-            else label(g,price,tx+36,d-13,Math.max(10,tw-36),DIM);
+            else label(g,price,tx+40,d-13,Math.max(10,tw-40),DIM);
         }
 
         // Footer detail & research submission bar
@@ -316,13 +349,68 @@ public final class TeamTechScreen extends Screen {
             label(g,n.detail(),x+8,f+18,w-110,TEXT);
         }
         String hint=noticeTicks>0?notice:personal
-            ?"同队共享强化，按 蓝 → 红 → 黄 依次升级 · [Tab] 切页 · [T] 关闭"
-            :"点出「星际航行」获得离母星许可 · 双击节点或按 [Enter] 提交 · [T] 关闭";
+            ?"同队共享强化，按 蓝 → 红 → 黄 依次升级 · 方向键/Tab 切页 · [T] 关闭"
+            :"悬停节点看完整说明与矩阵缺口 · 双击或 [Enter] 提交 · 方向键导航 · [T] 关闭";
         label(g,hint,x+8,f+34,w-110,noticeTicks>0?GOLD:DIM);
         String why=reason(n);
         boolean readyBtn=why.isEmpty();
         boolean btnHover=in(mx,my,x+w-95,f+25,88,20);
         g.fill(x+w-95,f+25,x+w-7,f+45,readyBtn?(btnHover?0xff8bf8ea:ACTIVE):LINE);
         g.drawCenteredString(font,readyBtn?"提交研究":why,x+w-51,f+31,readyBtn?INK:TEXT);
+
+        if(hovered!=null){
+            renderNodeTooltip(g,hovered,list,mx,my);
+        }
+    }
+
+    private static int lerpColor(int a,int b,float t){
+        int ar=(a>>16)&255, ag=(a>>8)&255, ab=a&255;
+        int br=(b>>16)&255, bg=(b>>8)&255, bb=b&255;
+        return 0xff000000
+            | (((int)(ar+(br-ar)*t)&255)<<16)
+            | (((int)(ag+(bg-ag)*t)&255)<<8)
+            | ((int)(ab+(bb-ab)*t)&255);
+    }
+
+    private void renderNodeTooltip(GuiGraphics g,Node n,List<Node> list,int mx,int my){
+        List<Component> lines=new ArrayList<>();
+        String badge=n.done()?" §a[✓ 已解锁]"
+            :!n.ready()?" §7[前置未满足]"
+            :!view.canSubmit()?" §e[待蓝矩阵点亮]"
+            :!n.affordable(view)?" §6[矩阵不足]"
+            :" §b[★ 可立即研究]";
+        lines.add(Component.literal("§f"+n.title()+badge));
+        for(var line:font.getSplitter().splitLines(n.detail(),220,net.minecraft.network.chat.Style.EMPTY)){
+            lines.add(Component.literal("§7"+line.getString()));
+        }
+        if(!n.parents().isEmpty()){
+            lines.add(Component.literal("§3前置科技："));
+            for(String pid:n.parents()){
+                Node p=list.stream().filter(x->x.id().equals(pid)).findFirst().orElse(null);
+                boolean ok=p!=null && p.done();
+                String pname=p!=null?p.title():pid;
+                lines.add(Component.literal((ok?"  §a✓ ":"  §c✗ ")+pname));
+            }
+        }
+        int[] req={n.blue(),n.red(),n.yellow(),n.purple(),n.green()};
+        int[] have={view.blue(),view.red(),view.yellow(),view.purple(),view.green()};
+        String[] names={"蓝矩阵","红矩阵","黄矩阵","紫矩阵","绿矩阵"};
+        lines.add(Component.literal("§3研究消耗（对比背包）："));
+        for(int i=0;i<5;i++){
+            if(req[i]<=0) continue;
+            if(n.done()){
+                lines.add(Component.literal("  §7· "+names[i]+" ×"+req[i]+"（已投入）"));
+            } else if(have[i]>=req[i]){
+                lines.add(Component.literal("  §a✓ "+names[i]+" ×"+req[i]+"（背包 "+have[i]+"）"));
+            } else {
+                lines.add(Component.literal("  §c✗ "+names[i]+" ×"+req[i]+"（背包 "+have[i]+"，缺 "+(req[i]-have[i])+"）"));
+            }
+        }
+        if(!n.done() && n.ready() && n.affordable(view) && view.canSubmit()){
+            lines.add(Component.literal("§b▶ 双击节点或按 [Enter] 提交研究"));
+        } else if(!n.done() && !view.canSubmit()){
+            lines.add(Component.literal("§e先合成 1 枚蓝矩阵点亮科技树即可按 [T] 远程研究"));
+        }
+        g.renderComponentTooltip(font,lines,mx,my);
     }
 }

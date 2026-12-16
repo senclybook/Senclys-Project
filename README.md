@@ -313,7 +313,7 @@ python -B tools/onboarding/preflight.py "D:\天书工程测试副本" --lock mod
 
 ## KubeJS 配方维护
 
-动力过渡和电力工序由 [sencly_industry.js](pack/kubejs/server_scripts/sencly_industry.js) 管理。Create 留在开荒；通电后由 Oritech 铸造器准备粗加工材料，天书装配台 Mk.I 负责装配。旧 Oritech 装配机停止生产，不清空库存。配方更新详见 [电力接班说明](docs/guides/oritech-electric-handoff.md)。
+动力过渡和电力工序由 [sencly_industry.js](pack/kubejs/server_scripts/sencly_industry.js) 管理。Create 留在开荒；通电后由 Oritech 铸造器准备粗加工材料，天书装配台 Mk.I 负责装配。旧 Oritech 装配机停止生产，不清空库存。配方更新详见 [合成表与任务书整理版](docs/guides/recipe-quest-cleanup.md)；[电力接班说明](docs/guides/oritech-electric-handoff.md) 为 78 任务旧版存档。
 
 ## 工程维护
 

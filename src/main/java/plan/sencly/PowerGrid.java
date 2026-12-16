@@ -33,7 +33,6 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.registries.DeferredBlock;
@@ -54,15 +53,7 @@ final class PowerGrid {
         () -> BlockEntityType.Builder.of(Bank::new, ACCUMULATOR.get()).build(null));
 
     static void register(IEventBus bus) {
-        bus.addListener(PowerGrid::tab);
         bus.addListener(PowerGrid::capabilities);
-    }
-
-    private static void tab(BuildCreativeModeTabContentsEvent event) {
-        if (event.getTabKey().location().toString().equals("minecraft:redstone_blocks")) {
-            event.accept(CABLE_ITEM.get());
-            event.accept(ACCUMULATOR_ITEM.get());
-        }
     }
 
     private static void capabilities(RegisterCapabilitiesEvent event) {

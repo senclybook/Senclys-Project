@@ -29,7 +29,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
-import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.items.wrapper.InvWrapper;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredItem;
@@ -46,15 +45,10 @@ final class Warehouse {
 
     static void register(IEventBus bus) {
         bus.addListener(Warehouse::capabilities);
-        bus.addListener(Warehouse::tab);
     }
 
     private static void capabilities(RegisterCapabilitiesEvent event) {
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, TYPE.get(), (stock, side) -> stock.handler);
-    }
-
-    private static void tab(BuildCreativeModeTabContentsEvent event) {
-        if (event.getTabKey().location().toString().equals("minecraft:redstone_blocks")) event.accept(ITEM.get());
     }
 
     static final class WarehouseBlock extends Block implements EntityBlock {

@@ -21,7 +21,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import plan.sencly.multiblock.MultiblockBlocks;
@@ -68,19 +67,13 @@ public final class MatrixContent {
                 ItemHints.append(lines, "matrix_lab");
             }
         });
-        var parts = List.of("matrix_blue", "matrix_red", "matrix_yellow", "matrix_purple", "matrix_green",
+        List.of("matrix_blue", "matrix_red", "matrix_yellow", "matrix_purple", "matrix_green",
                 "energy_substrate", "structure_substrate")
-            .stream().map(id -> Sencly.ITEMS.registerItem(id, props -> new Item(props) {
+            .forEach(id -> Sencly.ITEMS.registerItem(id, props -> new Item(props) {
                 @Override public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> lines, TooltipFlag flag) {
                     ItemHints.append(lines, id);
                 }
-            })).toList();
-        bus.addListener((BuildCreativeModeTabContentsEvent e) -> {
-            if (e.getTabKey().location().toString().equals("minecraft:redstone_blocks")) {
-                e.accept(LAB.get());
-                parts.forEach(item -> e.accept(item.get()));
-            }
-        });
+            }));
     }
 
     static final class Lab extends Block implements EntityBlock {

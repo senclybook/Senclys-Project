@@ -50,7 +50,7 @@ public final class GuideProbe {
             check(pages.get(15).raw().getString().contains("可选速查"), "reference separator");
             check(pages.stream().noneMatch(page -> page.raw().getString().contains("让水流做工")),
                     "obsolete waterwheel path");
-            String[] index = {"铸造器怎么摆", "装配器怎么摆", "发电后怎么做电机", "第一块基础电路板", "研究要备多少矩阵", "用目镜选矿"};
+            String[] index = {"铸造器怎么摆", "装配台怎么摆", "发电后怎么做电机", "第一块基础电路板", "研究要备多少矩阵", "用目镜选矿"};
             for (int i = 0; i < index.length; i++)
                 check(pages.get(16+i).raw().getString().contains(index[i]), "reference index " + (i+17));
             for (int i = 0; i < pages.size(); i++) {
@@ -96,7 +96,7 @@ public final class GuideProbe {
             craft(l, "furnace", 1, "aaa/a.a/aaa", "cobblestone");
             craft(l, "oritech:foundry_block", 1, "aaa/aba/cdc", cu, "cauldron", electrum, motor);
             craft(l, "oritech:machine_core_1", 1, "aaa/aba/aaa", wood, "crafting_table");
-            craft(l, "oritech:assembler_block", 1, "aba/cdc/efe", cu, electrum, motor,
+            craft(l, "sencly:assembler", 1, "aba/cdc/efe", cu, electrum, motor,
                     "oritech:steel_ingot", frame, "blast_furnace");
             craft(l, "sencly:matrix_lab", 1, "aaa/bcb/.d.", "glass", cu, red, frame);
             craft(l, "sencly:machine_casing", 6, "aba/bcb/aba", fe, cu, frame);

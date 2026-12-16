@@ -11,7 +11,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -34,21 +33,6 @@ public final class StellarisItems {
 
     static void register(IEventBus bus) {
         ITEMS.register(bus);
-        bus.addListener(StellarisItems::tab);
-    }
-
-    private static void tab(BuildCreativeModeTabContentsEvent event) {
-        String key = event.getTabKey().location().toString();
-        if (key.equals("minecraft:redstone_blocks")) {
-            event.accept(STAR_CHART.get());
-            event.accept(ORBITAL_THRUSTER.get());
-            event.accept(STARSHIP.get());
-        } else if (key.equals("minecraft:ingredients")) {
-            event.accept(RAW_TITANIUM.get());
-            event.accept(TITANIUM_DUST.get());
-            event.accept(TITANIUM_INGOT.get());
-            event.accept(TITANIUM_ALLOY.get());
-        }
     }
 
     private static class HintItem extends Item {

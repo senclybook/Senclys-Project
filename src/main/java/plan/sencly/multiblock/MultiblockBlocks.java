@@ -30,7 +30,6 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.energy.IEnergyStorage;
-import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.registries.*;
 import plan.sencly.multiblock.MultiblockBlueprint.*;
@@ -90,22 +89,11 @@ public final class MultiblockBlocks {
         ITEMS.register(bus);
         TYPES.register(bus);
         bus.addListener(MultiblockBlocks::capabilities);
-        bus.addListener(MultiblockBlocks::tab);
     }
 
     private static void capabilities(RegisterCapabilitiesEvent e) {
         e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, ENERGY_HATCH_TYPE.get(), (be, side) -> be);
         e.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ITEM_HATCH_TYPE.get(), (be, side) -> be.proxy());
-    }
-
-    private static void tab(BuildCreativeModeTabContentsEvent e) {
-        if (e.getTabKey().location().toString().equals("minecraft:redstone_blocks")) {
-            e.accept(CASING_ITEM.get());
-            e.accept(GLASS_ITEM.get());
-            e.accept(ENERGY_HATCH_ITEM.get());
-            e.accept(ITEM_HATCH_ITEM.get());
-            e.accept(PROJECTOR.get());
-        }
     }
 
     // ==================== Research Glass ====================

@@ -31,9 +31,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.registries.DeferredBlock;
@@ -56,14 +54,8 @@ final class LiquidPipes {
     static final Supplier<BlockEntityType<Motor>> TYPE = Industry.TYPES.register("fluid_pump",
         () -> BlockEntityType.Builder.of(Motor::new, PUMP.get()).build(null));
 
-    static void register(IEventBus bus) { bus.addListener(LiquidPipes::tab); }
-
-    private static void tab(BuildCreativeModeTabContentsEvent event) {
-        if (event.getTabKey().location().toString().equals("minecraft:redstone_blocks")) {
-            event.accept(PIPE_ITEM.get());
-            event.accept(PUMP_ITEM.get());
-        }
-    }
+    // Load this class before the shared deferred registries are registered on the bus.
+    static void register() {}
 
     private static IFluidHandler port(Level level, BlockPos pos, Direction side) {
         if (!level.hasChunkAt(pos)) return null;

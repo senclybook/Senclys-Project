@@ -46,7 +46,6 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.energy.IEnergyStorage;
-import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -102,7 +101,6 @@ public final class LogisticsTower {
 
     static void register(IEventBus bus) {
         bus.addListener(LogisticsTower::capabilities);
-        bus.addListener(LogisticsTower::tab);
         NeoForge.EVENT_BUS.addListener(LogisticsTower::dispatchOnTick);
         NeoForge.EVENT_BUS.addListener(LogisticsTower::registerCommands);
     }
@@ -146,16 +144,6 @@ public final class LogisticsTower {
     private static void capabilities(RegisterCapabilitiesEvent e) {
         e.registerBlockEntity(Capabilities.ItemHandler.BLOCK, TYPE.get(), (be, side) -> be.port);
         e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, TYPE.get(), (be, side) -> be);
-    }
-
-    private static void tab(BuildCreativeModeTabContentsEvent e) {
-        if (e.getTabKey().location().toString().equals("minecraft:redstone_blocks")) {
-            e.accept(CASING_ITEM.get());
-            e.accept(PLANETARY_ITEM.get());
-            e.accept(INTERSTELLAR_ITEM.get());
-            e.accept(DRONE.get());
-            e.accept(VESSEL.get());
-        }
     }
 
     private static Set<TowerBE> pool(MinecraftServer server) {

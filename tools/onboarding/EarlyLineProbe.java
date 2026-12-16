@@ -209,7 +209,7 @@ public final class EarlyLineProbe {
         var preview=ServerQuestFile.INSTANCE.getOrCreateTeamData(UUID.randomUUID());
         preview.setCompleted(quest(604).getId(), new java.util.Date());
         require(preview.areDependenciesComplete(quest(605))&&quest(605).isVisible(preview),"ground receipt hidden");
-        require(preview.areDependenciesComplete(quest(606))&&!quest(606).isVisible(preview),"unfinished warp task visible");
+        require(preview.areDependenciesComplete(quest(606))&&quest(606).isVisible(preview)&&quest(606).isOptional(),"warper branch unavailable");
         System.out.println("SENCLY_OPENING_PASS kit-once, real FTB tasks/payouts, furnace and live hand press, 3-motor gate and exact generator budget");
         phase=99;
     }

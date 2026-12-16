@@ -52,8 +52,6 @@ public final class QuestRuntimeProbe {
             var pending = new ArrayList<>(f.getAllTasks());
             int items=0, clicks=0, claims=0, salvage=0;
             check(pending.size() == 96, "wrong baseline");
-            pending.removeIf(t -> t.getId()==0x5300000000000606L); // reserved milestone
-            check(pending.size()==95,"reserved milestone missing");
             while (!pending.isEmpty()) {
                 int old = pending.size();
                 for (var it = pending.iterator(); it.hasNext();) {
@@ -67,6 +65,9 @@ public final class QuestRuntimeProbe {
                         salvage++;
                     } else if (t instanceof ItemTask objective) {
                         int need=Math.toIntExact(t.getMaxProgress());
+                        if (t.getId()==0x5300000000000606L)
+                            check(q.isOptional() && q.isVisible(d) && need==1 &&
+                                    BuiltInRegistries.ITEM.getKey(objective.getItemStack().getItem()).toString().equals("sencly:space_warper"),"warper objective");
                         submit(d,player,objective,need-1);
                         submit(d,player,objective,need);
                         items++;
@@ -92,7 +93,7 @@ public final class QuestRuntimeProbe {
                 }
                 if (old==pending.size()) throw new AssertionError("blocked "+pending.getFirst().getId());
             }
-            check(salvage==1 && items+clicks==94 && claims==75,"unexpected totals "+items+"/"+clicks+"/"+claims);
+            check(salvage==1 && items==70 && clicks==25 && claims==76,"unexpected totals "+items+"/"+clicks+"/"+claims);
             System.out.println("R31_QUEST_PASS seeded="+salvage+" items="+items+" checkmarks="+clicks+" claims="+claims+" repeat=0 crossTeam=0");
         } catch(Throwable t) {
             System.err.println("R31_QUEST_FAIL "+t);

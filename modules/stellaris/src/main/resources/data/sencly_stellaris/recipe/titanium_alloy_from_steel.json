@@ -1,0 +1,27 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "oritech"
+    }
+  ],
+  "type": "sencly:research_shaped",
+  "requires": "titanium_metallurgy",
+  "group": "sencly_stellaris:titanium_alloy",
+  "category": "misc",
+  "pattern": [
+    "TS"
+  ],
+  "key": {
+    "T": {
+      "item": "sencly_stellaris:titanium_ingot"
+    },
+    "S": {
+      "item": "oritech:steel_ingot"
+    }
+  },
+  "result": {
+    "id": "sencly_stellaris:titanium_alloy",
+    "count": 2
+  }
+}

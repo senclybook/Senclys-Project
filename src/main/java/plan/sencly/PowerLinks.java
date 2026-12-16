@@ -27,7 +27,6 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
@@ -70,7 +69,6 @@ final class PowerLinks extends SavedData {
     });
     static void register(IEventBus bus) {
         bus.addListener(PowerLinks::payload);
-        bus.addListener(PowerLinks::tab);
         NeoForge.EVENT_BUS.addListener(PowerLinks::tick);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST,PowerLinks::broken);
     }
@@ -81,12 +79,6 @@ final class PowerLinks extends SavedData {
         var links=graph.sockets.get(pos);
         if (links!=null) List.copyOf(links).forEach(graph::remove);
         if (!starts.isEmpty()) starts.values().removeIf(s->s.pos.equals(pos)&&s.dimension.equals(l.dimension().location()));
-    }
-    private static void tab(BuildCreativeModeTabContentsEvent e) {
-        if (e.getTabKey().location().toString().equals("minecraft:redstone_blocks")) {
-            e.accept(POLE_ITEM.get());
-            e.accept(SPOOL.get());
-        }
     }
     private static final Factory<PowerLinks> FACTORY = new Factory<>(PowerLinks::new,PowerLinks::load);
     private static PowerLinks get(ServerLevel l) {

@@ -20,7 +20,7 @@
 
 1. **恒星系勘测**（`orbital_survey`，前置：`structure`，耗 蓝×16 红×12 黄×4）：解锁「恒星系星图仪」（`sencly_stellaris:star_chart`）与玩家指令 `/sencly_stellaris chart`，锁定并查看本存档随机生成的恒星系、隔壁首航星名称、轨道与钛矿保底储量。
 2. **星际航行**（`interstellar_flight`，双前置：`precision` + `orbital_survey`，耗 蓝×24 红×16 黄×12）：解除离母星轨道封锁（`Stellaris.canDepart(player)`），解锁玩家指令 `/sencly_stellaris flight`、「星际推进模块」（`sencly_stellaris:orbital_thruster`）以及 Stellaris 火箭引擎、火箭组装站、火箭发射平台与化工燃油桶配方。首航免翘曲器。
-3. **异星钛冶金**（`titanium_metallurgy`，前置：`interstellar_flight`，耗 蓝×24 红×20 黄×16）：解锁隔壁星粗钛提炼与「钛合金板」（`sencly_stellaris:titanium_alloy`）加工链（1×直烧 / 2×Oritech 粉碎 / 3×化工反应塔硫酸酸浸出精炼钛粉 → 精炼钛锭 → 钛合金板）。
+3. **异星钛冶金**（`titanium_metallurgy`，前置：`interstellar_flight`，耗 蓝×24 红×20 黄×16）：粗钛可先直烧、经 Oritech 粉碎或在化工反应塔酸浸，再炼成精炼钛锭。做「钛合金板」（`sencly_stellaris:titanium_alloy`）则必须由本队解锁异星钛冶金，用工作台或绑定本队的天书装配台。原 Oritech 铸造器的钢锭/戴斯锭路线保留原投入和产量，但改用同一科研门槛；不使用外部材料也可走机架配方。
 
 ## 指令列表
 

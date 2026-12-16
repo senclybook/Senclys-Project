@@ -29,7 +29,6 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.energy.IEnergyStorage;
-import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.wrapper.InvWrapper;
 import net.neoforged.neoforge.registries.DeferredBlock;
@@ -131,7 +130,6 @@ public final class DysonSwarm {
 
     static void register(IEventBus bus) {
         bus.addListener(DysonSwarm::capabilities);
-        bus.addListener(DysonSwarm::tab);
     }
 
     private static void capabilities(RegisterCapabilitiesEvent e) {
@@ -141,18 +139,6 @@ public final class DysonSwarm {
         e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, RECEIVER_TYPE.get(), (be, side) -> be);
         e.registerBlockEntity(Capabilities.ItemHandler.BLOCK, SILO_TYPE.get(), (be, side) -> be.port);
         e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, SILO_TYPE.get(), (be, side) -> be);
-    }
-
-    private static void tab(BuildCreativeModeTabContentsEvent e) {
-        if (e.getTabKey().location().toString().equals("minecraft:redstone_blocks")) {
-            e.accept(DYSON_CASING_ITEM.get());
-            e.accept(RAIL_EJECTOR_ITEM.get());
-            e.accept(RAY_RECEIVER_ITEM.get());
-            e.accept(VERTICAL_SILO_ITEM.get());
-            e.accept(SOLAR_SAIL.get());
-            e.accept(GRAVITON_LENS.get());
-            e.accept(CARRIER_ROCKET.get());
-        }
     }
 
     // ==================== Persistent Star-System Dyson Swarm & Sphere State ====================

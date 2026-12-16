@@ -25,7 +25,6 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidUtil;
@@ -46,16 +45,11 @@ final class LiquidTank {
 
     static void register(IEventBus bus) {
         bus.addListener(LiquidTank::capabilities);
-        bus.addListener(LiquidTank::tab);
         NeoForge.EVENT_BUS.addListener(LiquidTank::beforeBreak);
     }
 
     private static void capabilities(RegisterCapabilitiesEvent event) {
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, TYPE.get(), (tank, side) -> tank.handler);
-    }
-
-    private static void tab(BuildCreativeModeTabContentsEvent event) {
-        if (event.getTabKey().location().toString().equals("minecraft:redstone_blocks")) event.accept(ITEM.get());
     }
 
     // A normal loot drop is an empty shell. Stop the break before drops and tool damage.

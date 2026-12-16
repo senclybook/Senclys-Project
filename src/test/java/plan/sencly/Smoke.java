@@ -346,7 +346,7 @@ public final class Smoke {
                     check(liveMotion,"client received moving half-slot snapshots");
                     var file=ClientQuestFile.INSTANCE;
                     check(file!=null && file.getAllChapters().size()==QUEST_CHAPTERS && file.getAllTasks().size()==QUEST_COUNT,"client quest sync");
-                    for(String title:new String[]{"第一章 · 蓝矩阵（木石开荒至点亮科技树）","第二章 · 红矩阵（电磁科研至能量矩阵）"})
+                    for(String title:new String[]{"第一章 · 蓝矩阵","第二章 · 红矩阵"})
                         check(file.getAllChapters().stream().anyMatch(c->title.equals(c.getTitle().getString())),"Chinese quest title: "+title);
                     var quests=file.getAllChapters().stream().flatMap(c->c.getQuests().stream()).toList();
                     check(quests.size()==QUEST_COUNT && quests.stream().allMatch(q->!q.getDescription().isEmpty()),"all quest descriptions");
@@ -361,8 +361,14 @@ public final class Smoke {
                     var filter=mezz.jei.common.Internal.getJeiRuntime().getIngredientFilter();
                     filter.setFilterText("caikuangji");
                     boolean matches=filter.getFilteredItemStacks().stream().anyMatch(item->item.is(Industry.MINER.get().asItem()));
-                    filter.setFilterText("");
                     check(matches,"pinyin finds miner in JEI");
+                    filter.setFilterText("天书装配");
+                    check(filter.getFilteredItemStacks().stream().anyMatch(item -> item.is(Industry.ASSEMBLER.get().asItem())),
+                        "JEI assembly search alias");
+                    filter.setFilterText("@天书");
+                    check(filter.getFilteredItemStacks().stream().anyMatch(item -> item.is(Sencly.TERMINAL.get())),
+                        "JEI mod search alias");
+                    filter.setFilterText("");
                     net.minecraft.client.KeyMapping.click(com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM.getOrCreate(74));
                 }
                 if(questTicks==28) {
@@ -511,6 +517,18 @@ public final class Smoke {
                         "live FTB Quests loaded: "+QUEST_CHAPTERS+" chapters / "+QUEST_COUNT+" quests");
                     check(MatrixJei.runtime!=null, "JEI runtime loaded live");
                     var rm=MatrixJei.runtime.getRecipeManager();
+                    var coreJobs=rm.createRecipeLookup(MatrixJei.ASSEMBLY_TYPE).get().toList();
+                    var compatJobs=rm.createRecipeLookup(MatrixJei.COMPAT_TYPE).get().toList();
+                    check(coreJobs.size()==6 && !compatJobs.isEmpty()
+                        && coreJobs.size()+compatJobs.size()==l.getRecipeManager().getAllRecipesFor(AssemblyRecipe.TYPE).size()
+                        && compatJobs.stream().allMatch(job -> job.id().getPath().startsWith("station/")),
+                        "JEI dedicated assembly pages match live recipes");
+                    check(rm.createRecipeCategoryLookup().get().noneMatch(c ->
+                        c.getRecipeType().getUid().equals(ResourceLocation.parse("oritech:assembler"))),
+                        "retired assembler tab absent");
+                    check(rm.createRecipeCatalystLookup(mezz.jei.api.constants.RecipeTypes.CRAFTING).getItemStack()
+                        .noneMatch(stack -> stack.is(Industry.ASSEMBLER.get().asItem())),
+                        "Mk.I does not advertise every workbench recipe");
                     long mbCount=rm.createRecipeLookup(MultiblockJei.TYPE).get().count();
                     long chemCount=rm.createRecipeLookup(MatrixJei.CHEM_TYPE).get().count();
                     long crushCount=rm.createRecipeLookup(MatrixJei.CRUSH_TYPE).get().count();
@@ -737,8 +755,8 @@ public final class Smoke {
         for(var name:new String[]{"saw_wire","mix_coils","electric_frame","electric_motor"})
             recipeType(l,name,"oritech:foundry");
         for(var name:new String[]{"mix_board","coat_board","etch_circuit","vacuum_tube","micro_crystal","processor"})
-            recipeType(l,name,"oritech:assembler");
-        for(var name:new String[]{"bootstrap_generator","bootstrap_foundry","bootstrap_pulverizer","bootstrap_electric_assembler","oritech_motor_adapter"})
+            recipeType(l,name,"sencly:assembly");
+        for(var name:new String[]{"bootstrap_generator","bootstrap_foundry","bootstrap_pulverizer","assembler","oritech_motor_adapter"})
             recipeType(l,name,"minecraft:crafting");
         check(l.getRecipeManager().byKey(ResourceLocation.fromNamespaceAndPath("sencly","space_warper")).isEmpty(),
             "legacy warper item has no recipe before its era");
@@ -1310,7 +1328,8 @@ public final class Smoke {
             recipeType(l, name, "oritech:foundry");
         for (String name : java.util.List.of("batch_machine_casing", "batch_research_glass", "batch_power_cable",
                 "steel_vacuum_tube", "plastic_circuit", "wafer_micro_crystal", "electric_turbine", "electric_particle_container"))
-            recipeType(l, name, "oritech:assembler");
+            check(recipes.byKey(ResourceLocation.fromNamespaceAndPath("sencly",name)).isEmpty(),
+                "obsolete assembly shortcut removed: "+name);
         // Verify covered deposit scan + compass + 4-coal Smelter/Refiner hand buffering!
         BlockPos covOre = line.north(14).west(6);
         l.setBlockAndUpdate(covOre, Industry.COPPER.get().defaultBlockState());

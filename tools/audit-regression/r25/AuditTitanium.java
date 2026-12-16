@@ -1,39 +1,90 @@
 package plan.sencly.research;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.event.server.ServerStartedEvent;
-import net.minecraft.resources.ResourceLocation;
+
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.*;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
+import net.minecraft.world.level.storage.LevelResource;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import rearth.oritech.init.recipes.OritechRecipe;
-import java.util.*;
-@EventBusSubscriber(modid="sencly")
-public class AuditTitanium {
- static final String S="sencly_stellaris:";
- static ItemStack stack(String id){return BuiltInRegistries.ITEM.get(ResourceLocation.parse(id)).getDefaultInstance();}
- static void check(boolean v,String msg){if(!v)throw new AssertionError(msg);}
- @SubscribeEvent public static void run(ServerStartedEvent e){
- if(!Boolean.getBoolean("sencly.auditTitanium")) return;
- try{
- check(e.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).normalize().getFileName().toString().equals("audit-probe"),"disposable audit world required");
- var w=e.getServer().overworld(); var rm=w.getRecipeManager();
- var raw=stack(S+"raw_titanium");var ingot=stack(S+"titanium_ingot");var alloy=stack(S+"titanium_alloy");
- for(var type:List.of(RecipeType.SMELTING,RecipeType.BLASTING)){
- var rec=rm.getRecipeFor(type,new SingleRecipeInput(raw),w).orElseThrow().value();
- check(ItemStack.matches(rec.getResultItem(w.registryAccess()),ingot),"smelt");
- }
- String[] keys={S+"oritech_pulverize_raw_titanium",S+"oritech_foundry_titanium_alloy","sencly:stellaris_foundry_desh_titanium_alloy"};
- for(int i=0;i<3;i++){
- var r=(OritechRecipe)rm.byKey(ResourceLocation.parse(keys[i])).orElseThrow().value();
- var inputs=r.getInputs();
- check(inputs.size()==(i==0?1:2)&&inputs.get(0).test(i==0?raw:ingot),"base");
- if(i>0) check(inputs.get(1).test(stack(i==1?"oritech:steel_ingot":"stellaris:desh_ingot")),keys[i]);
- check(ItemStack.matches(r.getResults().get(0),(i==0?stack(S+"titanium_dust"):alloy).copyWithCount(2)),keys[i]);
- }
- var g=(ResearchShaped)rm.byKey(ResourceLocation.parse(S+"titanium_alloy")).orElseThrow().value();
- check(g.requiredResearch().equals("titanium_metallurgy")&&!Research.canAutomate(w,g,UUID.randomUUID())&&ItemStack.matches(g.getResultItem(w.registryAccess()),alloy.copyWithCount(2)),"gate");
- System.out.println("AUDIT_TITANIUM_PASS smelt blast crush steel desh gate");
- }catch(Throwable t){t.printStackTrace();System.out.println("AUDIT_TITANIUM_FAIL "+t);}
- }
+
+@EventBusSubscriber(modid = "sencly")
+public final class AuditTitanium {
+    private static final String S = "sencly_stellaris:";
+
+    private static ItemStack stack(String id) {
+        return BuiltInRegistries.ITEM.get(ResourceLocation.parse(id)).getDefaultInstance();
+    }
+
+    private static void check(boolean value, String message) {
+        if (!value) throw new AssertionError(message);
+    }
+
+    @SubscribeEvent public static void run(ServerStartedEvent event) {
+        if (!Boolean.getBoolean("sencly.auditTitanium")) return;
+        try {
+            var server = event.getServer();
+            check(server.getWorldPath(LevelResource.ROOT).normalize().getFileName().toString()
+                    .equals("audit-probe"), "disposable audit world required");
+            var world = server.overworld();
+            var recipes = world.getRecipeManager();
+            var raw = stack(S + "raw_titanium");
+            var ingot = stack(S + "titanium_ingot");
+            var alloy = stack(S + "titanium_alloy");
+            for (var type : List.of(RecipeType.SMELTING, RecipeType.BLASTING)) {
+                var match = recipes.getRecipeFor(type, new SingleRecipeInput(raw), world).orElseThrow().value();
+                check(ItemStack.matches(match.getResultItem(world.registryAccess()), ingot), "direct refining");
+            }
+            var crush = (OritechRecipe) recipes.byKey(ResourceLocation.parse(S + "oritech_pulverize_raw_titanium"))
+                .orElseThrow().value();
+            check(crush.getInputs().size() == 1 && crush.getInputs().getFirst().test(raw)
+                && ItemStack.matches(crush.getResults().getFirst(), stack(S + "titanium_dust").copyWithCount(2)),
+                "ungated raw ore pulverizing");
+
+            var expected = Set.of(S + "titanium_alloy", S + "titanium_alloy_from_steel", S + "titanium_alloy_from_desh");
+            Set<String> found = new HashSet<>();
+            var granted = UUID.randomUUID();
+            var locked = UUID.randomUUID();
+            var data = new TeamProgress();
+            data.entry(granted).known.addAll(ResearchTree.NODES.keySet());
+            world.getDataStorage().set("sencly_team_tech", data);
+            for (var entry : recipes.getRecipes()) {
+                var recipe = entry.value();
+                if (recipe instanceof OritechRecipe oritech) {
+                    check(oritech.getResults().stream().noneMatch(s -> s.is(alloy.getItem())),
+                        "Oritech alloy bypass " + entry.id());
+                    continue;
+                }
+                var output = recipe.getResultItem(world.registryAccess());
+                if (output == null || !output.is(alloy.getItem())) continue;
+                found.add(entry.id().toString());
+                check(recipe instanceof ResearchShaped, "ungated output " + entry.id());
+                var research = (ResearchShaped) recipe;
+                check(research.requiredResearch().equals("titanium_metallurgy")
+                    && ItemStack.matches(output, alloy.copyWithCount(2)), "research, count " + entry.id());
+                var ingredients = research.getIngredients().stream().map(ingredient ->
+                    Arrays.stream(ingredient.getItems()).findFirst().orElse(ItemStack.EMPTY)).toList();
+                var grid = CraftingInput.of(research.getWidth(), research.getHeight(), ingredients);
+                check(!research.matches(grid, world)
+                    && !Research.matchesAutomation(world, research, grid, null)
+                    && !Research.matchesAutomation(world, research, grid, locked)
+                    && Research.matchesAutomation(world, research, grid, granted),
+                    "no owner / unbound / locked vs granted team " + entry.id());
+            }
+            check(found.equals(expected), "alloy recipe paths " + found);
+            System.out.println("AUDIT_TITANIUM_PASS smelt blast crush; three gated plate routes; locked and authorized teams; no Oritech plate output");
+        } catch (Throwable t) {
+            t.printStackTrace();
+            System.out.println("AUDIT_TITANIUM_FAIL " + t);
+        }
+    }
 }

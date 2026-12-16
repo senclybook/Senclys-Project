@@ -1,4 +1,4 @@
-// 天书工程：Create 仅用于开荒，通电后由 Oritech 接手常用件与精密制造。
+// 天书工程：Create 仅用于开荒，通电后由铸造器与装配台 Mk.I 接手。
 ServerEvents.recipes(event => {
   const mc = id => 'minecraft:' + id
   const s = id => 'sencly:' + id
@@ -12,8 +12,22 @@ ServerEvents.recipes(event => {
       results: [{ id: out, count: count }], time: time }).id(s(id))
   }
   const foundry = (id, out, count, a, b) => powered(id, 'foundry', out, count, 80, [a,b])
+  // Move Oritech-exclusive parts to the same powered station. Keep tags and quantities.
+  const station = (id, ingredients, result, ticks) => {
+    event.custom({ type: 'sencly:assembly', pattern: ['AB','CD'],
+      key: { A: ingredients[0], B: ingredients[1], C: ingredients[2], D: ingredients[3] },
+      result: result, ticks: ticks }).id(s(id))
+  }
   const assemble = (id, out, count, time, a, b, c, d) =>
-    powered(id, 'assembler', s(out), count, time, [a,b,c,d])
+    station(id, [a,b,c,d].map(item => ({ item: item })), { id:s(out), count:count }, time)
+  event.forEachRecipe({ type: 'oritech:assembler', mod: 'oritech' }, recipe => {
+    const original = JSON.parse(recipe.json.toString())
+    station('station/' + recipe.getId().toString().split(':')[1], original.ingredients,
+      original.results[0], original.time)
+  })
+  event.remove({ type: 'oritech:assembler' })
+  event.remove({ output: 'oritech:assembler_block' })
+
 
   const iron = mc('iron_ingot')
   const copper = mc('copper_ingot')
@@ -47,8 +61,8 @@ ServerEvents.recipes(event => {
   make('oritech_motor_adapter', 1, ['CMC'], {C:copper,M:motor}, o('motor'))
 
   // 以合金和电机开启电装，不强制先去下界/末地或依赖世界生成。
-  make('bootstrap_electric_assembler', 1, ['CEC','MAM','FBF'],
-    {C:copper,E:o('electrum_ingot'),M:motor,A:steel,F:frame,B:mc('blast_furnace')}, o('assembler_block'))
+  make('assembler', 1, ['CEC','MAM','FBF'],
+    {C:copper,E:o('electrum_ingot'),M:motor,A:steel,F:frame,B:mc('blast_furnace')})
 
   assemble('mix_board', 'circuit_board', 2, 72, mc('paper'), mc('paper'), mc('clay_ball'), mc('clay_ball'))
   assemble('coat_board', 'coated_board', 2, 72, s('circuit_board'), s('circuit_board'), wire, wire)
@@ -67,7 +81,6 @@ ServerEvents.recipes(event => {
   make('charging_dock', 1, [' W ','CFC','IRI'],
     {W:coil, C:copper, F:mc('furnace'), I:iron, R:redstone})
   make('crusher', 1, ['I I', 'SFS', ' M '], {I:iron, S:steel, F:frame, M:motor})
-  make('assembler', 1, [' C ', 'MTM', 'BFB'], {C:circuit, M:motor, T:mc('crafting_table'), B:s('belt'), F:frame})
   make('miner_mk2', 1, [' C ', 'MDM', 'IFI'], {C:circuit, M:motor, D:s('miner'), I:iron, F:frame})
   make('electric_miner', 1, ['ICI', ' F ', ' I '], {C:copper,I:iron,F:frame}, s('miner'))
   make('electric_smelter', 1, [' C ', 'IFI', ' C '], {C:copper,I:iron,F:mc('blast_furnace')}, s('smelter'))

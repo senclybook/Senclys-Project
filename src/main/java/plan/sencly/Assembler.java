@@ -40,6 +40,21 @@ final class Assembler extends Machine {
     };
     final NonNullList<ItemStack> input=NonNullList.withSize(SLOTS,ItemStack.EMPTY);
     private java.util.UUID researchTeam;
+    private int energy;
+    final net.neoforged.neoforge.energy.IEnergyStorage power = new net.neoforged.neoforge.energy.IEnergyStorage() {
+        public int receiveEnergy(int max, boolean simulate) {
+            if (isRemoved() || level == null || !level.isLoaded(worldPosition)
+                    || level.getBlockEntity(worldPosition) != Assembler.this) return 0;
+            int amount=Math.clamp(max,0,16000-energy);
+            if (!simulate && amount>0) { energy+=amount; setChanged(); }
+            return amount;
+        }
+        public int extractEnergy(int max, boolean simulate) { return 0; }
+        public int getEnergyStored() { return energy; }
+        public int getMaxEnergyStored() { return 16000; }
+        public boolean canExtract() { return false; }
+        public boolean canReceive() { return true; }
+    };
     String recipeId="";
     String state="请先选择配方";
     ItemStack missing=ItemStack.EMPTY;
@@ -95,6 +110,9 @@ final class Assembler extends Machine {
             var recipe=byKey(key);
             if(recipe!=null && usable(recipe,sample) && runnable(recipe)) ids.add(key.toString());
         }
+        level.getRecipeManager().getAllRecipesFor(AssemblyRecipe.TYPE).stream()
+            .filter(h->usable(h.value(),sample) && runnable(h.value()))
+            .map(h->h.id().toString()).sorted().forEach(ids::add);
         var rest=level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING).stream()
             .filter(h->usable(h.value(),sample) && runnable(h.value()))
             .map(h->h.id().toString()).sorted().toList();
@@ -136,13 +154,20 @@ final class Assembler extends Machine {
 
     void configure(ItemStack sample) {
         if(sample.isEmpty()) {
-            int at=-1;
-            for(int i=0;i<PLANS.length;i++) if(recipeId.equals("sencly:"+PLANS[i].id)) at=i;
-            for(int i=1;i<=PLANS.length;i++) {
-                var key=ResourceLocation.fromNamespaceAndPath("sencly",PLANS[(at+i+PLANS.length)%PLANS.length].id);
-                var recipe=byKey(key);
-                if(recipe!=null && runnable(recipe)) { select(key.toString()); return; }
+            // First copies have no sample. Keep all machine-only recipes accessible.
+            var ids=new ArrayList<String>();
+            for(var id:List.of("mix_board","coat_board","etch_circuit","vacuum_tube","micro_crystal","processor")) {
+                var recipe=byKey(ResourceLocation.fromNamespaceAndPath("sencly",id));
+                if(recipe instanceof AssemblyRecipe && runnable(recipe)) ids.add("sencly:"+id);
             }
+            for(var plan:PLANS) {
+                var recipe=byKey(ResourceLocation.fromNamespaceAndPath("sencly",plan.id));
+                if(recipe!=null && runnable(recipe)) ids.add("sencly:"+plan.id);
+            }
+            level.getRecipeManager().getAllRecipesFor(AssemblyRecipe.TYPE).stream()
+                .filter(h->runnable(h.value())).map(h->h.id().toString()).sorted()
+                .filter(id->!ids.contains(id)).forEach(ids::add);
+            if(!ids.isEmpty()) { select(ids.get((ids.indexOf(recipeId)+1)%ids.size())); return; }
             note("没有可用配方 · 请检查脚本",ItemStack.EMPTY);
             return;
         }
@@ -247,7 +272,11 @@ final class Assembler extends Machine {
         }
     }
     @Override void describe(Player p) {
-        p.displayClientMessage(Component.literal(job()+" · 朝"+side()+" · ").append(status()),true);
+        // Keep the translation key intact until the receiving client renders it.
+        var recipe=live();
+        Component title=recipe instanceof AssemblyRecipe
+            ? recipe.getResultItem(level.registryAccess()).getHoverName() : Component.literal(job());
+        p.displayClientMessage(title.copy().append(" · 朝"+side()+" · ").append(status()),true);
     }
     @Override void collect(Player p) {
         if(cargo.isEmpty() && buffered()>0) {
@@ -284,8 +313,11 @@ final class Assembler extends Machine {
             note(researchTeam==null?"未绑定队伍 · 持调度器潜行右键":"所属队伍尚未解锁此配方",ItemStack.EMPTY);
             return;
         }
+        int ticks=live instanceof AssemblyRecipe a ? a.ticks() : 40;
+        int cost=live instanceof AssemblyRecipe ? ticks*20 : 0;
+        if(energy<cost) { note("等待供电 · 每批 "+cost+" FE", ItemStack.EMPTY); return; }
         progress+=STEP;
-        if(progress<40) return;
+        if(progress<ticks) return;
         progress=0;
         BarrelBlockEntity barrel=level.getBlockEntity(worldPosition.above()) instanceof BarrelBlockEntity b?b:null;
         int barrelSize=barrel==null?0:barrel.getContainerSize();
@@ -353,14 +385,16 @@ final class Assembler extends Machine {
             for(int i=0;i<barrelSize;i++) if(take[SLOTS+i]>0) barrel.removeItem(i,take[SLOTS+i]);
             barrel.setChanged();
         }
+        energy-=cost;
         cargo=out;
         missing=ItemStack.EMPTY;
-        state="自动装配 · 每批 2 秒";
+        state=cost==0?"自动装配 · 每批 2 秒":"四格装配 · 每批 "+cost+" FE";
         MachineFx.ASSEMBLE.pulse(level,worldPosition,direction(),true);
         sync();
     }
     @Override protected void saveAdditional(CompoundTag tag,HolderLookup.Provider lookup) {
         super.saveAdditional(tag,lookup);
+        tag.putInt("assemblyFE",energy);
         if(researchTeam!=null) tag.putUUID("ResearchTeam",researchTeam);
         if(!recipeId.isEmpty()) tag.putString("recipe",recipeId);
         tag.putString("readout",state);
@@ -371,6 +405,7 @@ final class Assembler extends Machine {
     }
     @Override protected void loadAdditional(CompoundTag tag,HolderLookup.Provider lookup) {
         super.loadAdditional(tag,lookup);
+        energy=Math.clamp(tag.getInt("assemblyFE"),0,16000);
         researchTeam=tag.hasUUID("ResearchTeam")?tag.getUUID("ResearchTeam"):null;
         recipeId=tag.getString("recipe");
         if(recipeId.isEmpty() && tag.contains("plan")) recipeId="sencly:"+tag.getString("plan");

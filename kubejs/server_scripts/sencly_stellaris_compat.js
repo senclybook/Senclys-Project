@@ -70,10 +70,23 @@ if (Platform.isLoaded('stellaris')) {
       C: 'minecraft:copper_ingot'
     }).id(s('stellaris_polymer_spacesuit_boots'))
 
-    // 5. 钢锭互通：允许将 Stellaris 钢锭无损转为 Oritech 钢锭，兼容既有电装/铸造配方
+    // 5. 只对储存配方按来源分开。零件、设备仍可使用通用材料标签。
+    // 两边原来都认同一组钢锭、粗铀和对应储存块，压块和拆块时会出现两个结果。
+    // c:ingots/steel 还包含生物钢，不能让普通钢块抢走它的专用配方。
     if (Platform.isLoaded('oritech')) {
-      event.shapeless(o('steel_ingot'), [st('steel_ingot')])
-        .id(s('stellaris_to_oritech_steel'))
+      var storagePair = (item, block, packId, unpackId) => {
+        event.remove({ id: packId })
+        event.remove({ id: unpackId })
+        event.shaped(block, ['XXX', 'XXX', 'XXX'], { X: item }).id(packId)
+        event.shapeless(Item.of(item, 9), [block]).id(unpackId)
+      }
+      storagePair(o('steel_ingot'), o('steel_block'), o('steel_blockblock'), o('steel_blockblockinv'))
+      storagePair(st('steel_ingot'), st('steel_block'), st('misc/steel_block'), st('misc/steel_ingot'))
+      storagePair(o('raw_uranium'), o('raw_uranium_block'), o('raw_uranium_blockblock'), o('raw_uranium_blockblockinv'))
+      storagePair(st('raw_uranium'), st('raw_uranium_block'), st('misc/raw_uranium_block'), st('misc/raw_uranium_ingot'))
+
+      // 单个钢锭在工作台拆为九粒；1:1 转换单独放在切石机，避免与拆粒争用同一格。
+      event.stonecutting(o('steel_ingot'), st('steel_ingot')).id(s('stellaris_to_oritech_steel'))
     }
 
     // 6. 邻星矿石 -> 异星钛冶金链路（与 sencly_stellaris 的月球/火星伴生掉落与化工塔酸浸互补）
@@ -82,8 +95,6 @@ if (Platform.isLoaded('stellaris')) {
         ss('titanium_dust'), 1, 120, [st('raw_desh_ingot')])
       oritechMachine('stellaris_pulverize_tharsite_titanium', 'pulverizer',
         ss('titanium_dust'), 2, 120, [st('raw_tharsite')])
-      oritechMachine('stellaris_foundry_desh_titanium_alloy', 'foundry',
-        ss('titanium_alloy'), 2, 100, [ss('titanium_ingot'), st('desh_ingot')])
     }
   })
 }

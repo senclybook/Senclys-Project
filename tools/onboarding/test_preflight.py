@@ -23,8 +23,12 @@ class Check(unittest.TestCase):
         self.quests(pf.BASE)
         self.script = self.root / pf.SCRIPT
         self.script.parent.mkdir(parents=True)
-        verified = Path(__file__).resolve().parents[2] / "pack" / pf.SCRIPT
-        self.fixed = verified.read_text(encoding="utf-8-sig")
+        self.fixed = "event.custom({ item: item, count: count, time: time })\n"
+        self.old = self.fixed.replace("item: item", "item").replace("count: count", "count").replace("time: time", "time")
+        for name, text in (("FIXED_JS", self.fixed), ("OLD_JS", self.old)):
+            mock = patch.object(pf, name, hashlib.sha256(text.strip().encode()).hexdigest())
+            mock.start()
+            self.addCleanup(mock.stop)
         self.script.write_bytes(b"\xef\xbb\xbf" + self.fixed.replace("\n", "\r\n").encode())
         self.jar("a", "sencly", classes=[pf.RESEARCH])
         for key, version in pf.VERSIONS.items():
@@ -80,10 +84,7 @@ class Check(unittest.TestCase):
                     self.assertEqual(options.read_bytes(), original)
 
     def test_industry_script(self):
-        old = (self.fixed.replace("item: item", "item").replace("count: count", "count")
-               .replace("time: time", "time").replace("}, s('belt'))", "})")
-               .replace("}, s('splitter'))", "})"))
-        for text, reason in ((old, "f80c7cf"), (self.fixed + "// custom", "自定义"), (None, "缺失")):
+        for text, reason in ((self.old, "f80c7cf"), (self.fixed + "// custom", "自定义"), (None, "缺失")):
             if text is None:
                 self.script.unlink()
             else:
@@ -97,6 +98,30 @@ class Check(unittest.TestCase):
             self.jar("a", "sencly", classes=[pf.RESEARCH, pf.GUIDE])
             with self.assertRaisesRegex(ValueError, reason):
                 pf.check(self.root)
+
+    def test_updated_assembly_scripts_and_core_must_match(self):
+        self.quests(pf.CURRENT)
+        self.jar("a", "sencly", classes=[pf.RESEARCH, pf.GUIDE, pf.ASSEMBLY])
+        self.jar("star", "sencly_stellaris", "0.1.0")
+        source = Path(__file__).resolve().parents[2] / "pack"
+        self.assertEqual(len(pf.ASSEMBLY_SCRIPTS), 3)
+        for rel in pf.ASSEMBLY_SCRIPTS:
+            (self.root / rel).write_bytes((source / rel).read_bytes())
+        self.assertIn("96 任务 · 装配整理版", pf.check(self.root))
+        self.jar("a", "sencly", classes=[pf.RESEARCH, pf.GUIDE])
+        with self.assertRaisesRegex(ValueError, "不要混装"):
+            pf.check(self.root)
+        self.jar("a", "sencly", classes=[pf.RESEARCH, pf.GUIDE, pf.ASSEMBLY])
+        for rel in pf.ASSEMBLY_SCRIPTS:
+            path = self.root / rel
+            original = path.read_bytes()
+            path.write_bytes(original + b"\n// inconsistent file")
+            with self.assertRaisesRegex(ValueError, "不要混装"):
+                pf.check(self.root)
+            path.write_bytes(original)
+        self.quests(pf.NEW)
+        with self.assertRaisesRegex(ValueError, "不要混装"):
+            pf.check(self.root)
 
     def test_missing_duplicate(self):
         self.jar("renamed", "sencly")

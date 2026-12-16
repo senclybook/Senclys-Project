@@ -53,7 +53,8 @@ public final class Sencly {
     public Sencly(IEventBus bus) {
         Equipment.register(bus);
         FxSounds.register(bus);
-        FactoryMute.register(bus);
+        FactoryMute.register();
+        CreativeTabs.register(bus);
         plan.sencly.research.Research.initialize(bus);
         Industry.register(bus);
         plan.sencly.multiblock.MultiblockBlocks.register(bus);
@@ -63,7 +64,7 @@ public final class Sencly {
         DysonSwarm.register(bus);
         Warehouse.register(bus);
         LiquidTank.register(bus);
-        LiquidPipes.register(bus);
+        LiquidPipes.register();
         CoalGenerator.register(bus);
         TieredPower.register(bus);
         PowerGrid.register(bus);
@@ -269,7 +270,7 @@ public final class Sencly {
             "§1§l一条带接两只桶§r\n\n把分合器放在带上。\n让一条带朝它送货，\n两条带朝外，各接一桶。\n两桶都空时，轮流进货。\n\n堵一边，货从另一边走。\n另接一条出带就能三分。\n把两条出带改成朝里，\n就变成三路合一。\n\n它不看矿种。要挑粗铁，\n翻回上一页看筛选器。",
             "§1§l让带子从桶里取货§r\n\n第一段带紧贴木桶，\n箭头指向桶外。\n主手拿调度器，潜行右键\n这段带子，别点木桶。\n看见「后方取货已开启」\n往桶里放一块圆石试试。\n\n再点一次就关掉取货。\n贴着熔炉时，取的是\n底面允许取出的东西。",
             "§1§l一份粗矿出两锭§r\n\n粗矿先过辊式破碎机，\n再把两份粉碎矿送去炼。\n破碎机每秒出两份，\n一台炉子来不及炼。\n用分合器分给两台就好。\n\n试着放八份粗铜。\n破碎机用掉一块煤，\n两台炉子各用一块煤，\n最后两个桶共收十六锭。",
-            "§1§l装配台怎么选配方§r\n\n这是装配台 Mk.I。\n要做电路板，请用\n第 18 页的装配器。\n\n副手拿一件成品做样品，\n主手用调度器潜行右键。\n副手空着会轮换预设。\n先看准星下显示的配方，\n再往机顶木桶放原料。\n\n成品从箭头这头出来。\n红石信号能暂停装配台。",
+            "§1§l装配台怎么选配方§r\n\n装配台接电做电路板。\n第 18 页看怎么摆，\n第 20 页看怎么投料。\n\n副手拿一件成品做样品，\n主手用调度器潜行右键。\n副手空着会轮换预设。\n先看准星下显示的配方，\n再往机顶木桶放原料。\n\n成品从箭头这头出来。\n红石信号能暂停装配台。",
             "§1§l换成二代矿机§r\n\n用一代矿机做原料。\n背包里搜「采矿机」，\n指向二代按 R 看配方。\n\n标准设置下每秒两份矿。\n两台破碎机刚好接得住，\n再接四台炉，每秒四锭。\n\n如果只有一台炉，先别急\n着换矿机。带上堆满了\n粉碎矿，就先补炉子。",
             "§1§l可选：用木桶设母港§r\n\n和平难度可以直接跳过。\n全程科研都不需要前哨。\n\n在主世界放一个木桶，\n拿调度器右键设为母港。\n换空手开桶，存些铜板。\n母港附近三十二格内\n会减少敌对生物刷新。\n\n想找回母港坐标，\n拿调度器对空右键。",
             "§1§l选一处平地放前哨§r\n\n离母港水平四十八至八十\n格，再放一个木桶。\n附近十六格尽量留平地。\n用调度器右键一次绑定。\n开桶放料时请换空手。\n\n往前哨桶里放铜板，\n守住时每四秒最多用一块\n补一点护盾，最多三点。\n前哨没料才从母港取，\n母港区块要有人加载。",

@@ -31,7 +31,6 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.energy.IEnergyStorage;
-import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredItem;
@@ -76,7 +75,6 @@ public final class TieredPower {
 
     static void register(IEventBus bus) {
         bus.addListener(TieredPower::capabilities);
-        bus.addListener(TieredPower::tab);
     }
 
     private static void capabilities(RegisterCapabilitiesEvent e) {
@@ -87,19 +85,6 @@ public final class TieredPower {
         e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, EXCHANGER_TYPE.get(), (be, side) -> be);
         e.registerBlockEntity(Capabilities.ItemHandler.BLOCK, EXCHANGER_TYPE.get(), (be, side) -> be);
         e.registerItem(Capabilities.EnergyStorage.ITEM, (stack, ctx) -> new CellEnergy(stack), ENERGY_CELL.get());
-    }
-
-    private static void tab(BuildCreativeModeTabContentsEvent e) {
-        if (e.getTabKey().location().toString().equals("minecraft:redstone_blocks")) {
-            e.accept(WIND_ITEM.get());
-            e.accept(SOLAR_ITEM.get());
-            e.accept(THERMAL_ITEM.get());
-            e.accept(EXCHANGER_ITEM.get());
-            e.accept(ENERGY_CELL.get());
-            ItemStack full = new ItemStack(ENERGY_CELL.get());
-            setCellEnergy(full, CELL_CAP);
-            e.accept(full);
-        }
     }
 
     // ==================== Pure Power Formulas (delegated to PowerMath) ====================

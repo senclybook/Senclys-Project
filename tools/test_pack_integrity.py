@@ -37,7 +37,7 @@ def registered_ids():
             for m in re.finditer(pat, text):
                 if m.group(1) in consts:
                     sencly.add(consts[m.group(1)])
-        for m in re.finditer(r'List\.of\(([^)]+)\)\s*\.stream\(\)\.map\(\s*id\s*->\s*Sencly\.ITEMS\.registerItem', text):
+        for m in re.finditer(r'List\.of\(([^)]+)\)\s*\.(?:stream\(\)\.map|forEach)\(\s*id\s*->\s*Sencly\.ITEMS\.registerItem', text):
             for lit in re.findall(r'"([a-z0-9_]+)"', m.group(1)):
                 sencly.add(lit)
         for m in re.finditer(r'\bore\(\s*"([a-z0-9_]+)"', text):

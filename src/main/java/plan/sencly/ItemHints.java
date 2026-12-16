@@ -18,6 +18,9 @@ final class ItemHints {
             case "terminal", "assembler", "splitter", "sorter", "visor_mk2", "extractor", "extractor_mk2" ->
                 out.add(Component.translatable(key + ".3").withStyle(ChatFormatting.GRAY));
         }
+        if ("terminal".equals(id)) {
+            out.add(Component.translatable(key + ".4").withStyle(ChatFormatting.GRAY));
+        }
     }
 
     static BlockItem block(Block block, Item.Properties props, String id) {

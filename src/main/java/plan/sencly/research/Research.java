@@ -45,7 +45,12 @@ public final class Research extends SavedData {
     public static void initialize(IEventBus bus) {
         DeferredRegister<RecipeSerializer<?>> types = DeferredRegister.create(Registries.RECIPE_SERIALIZER, "sencly");
         types.register("research_shaped", () -> ResearchShaped.SERIALIZER);
+        types.register("assembly", () -> plan.sencly.AssemblyRecipe.SERIALIZER);
         types.register(bus);
+        DeferredRegister<net.minecraft.world.item.crafting.RecipeType<?>> machines =
+            DeferredRegister.create(Registries.RECIPE_TYPE, "sencly");
+        machines.register("assembly", () -> plan.sencly.AssemblyRecipe.TYPE);
+        machines.register(bus);
         NeoForge.EVENT_BUS.addListener(Research::commands);
         NeoForge.EVENT_BUS.addListener(Research::onPlayerTick);
         TeamScope.init();

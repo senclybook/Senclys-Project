@@ -20,8 +20,6 @@ import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.*;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.*;
 
 /** One removable, non-redstone acoustic switch per machine. */
@@ -34,13 +32,8 @@ public final class FactoryMute extends SavedData {
             .sound(SoundType.METAL).pushReaction(PushReaction.DESTROY));
     static final DeferredItem<BlockItem> ITEM = Sencly.ITEMS.registerItem(ID, p -> ItemHints.block(BUTTON.get(), p, ID));
 
-    public static void register(IEventBus bus) {
-        bus.addListener(FactoryMute::creative);
-    }
-    private static void creative(BuildCreativeModeTabContentsEvent e) {
-        if (e.getTabKey().location().toString().equals("minecraft:redstone_blocks")) e.accept(ITEM.get());
-    }
-
+    // Load this class before the shared deferred registries are registered on the bus.
+    static void register() {}
     private static boolean supported(BlockState s) {
         return (s.getBlock() instanceof MachineBlock m && !m.belt) || s.is(Equipment.ALARM.get())
             || s.is(Warehouse.BLOCK.get()) || s.is(LiquidTank.TANK.get()) || s.is(LiquidPipes.PUMP.get())

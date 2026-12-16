@@ -24,7 +24,6 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.energy.IEnergyStorage;
-import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.wrapper.InvWrapper;
 import net.neoforged.neoforge.registries.DeferredBlock;
@@ -113,25 +112,11 @@ public final class ChemicalTower {
 
     static void register(IEventBus bus) {
         bus.addListener(ChemicalTower::capabilities);
-        bus.addListener(ChemicalTower::tab);
     }
 
     private static void capabilities(RegisterCapabilitiesEvent e) {
         e.registerBlockEntity(Capabilities.ItemHandler.BLOCK, TYPE.get(), (be, side) -> be.port);
         e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, TYPE.get(), (be, side) -> be);
-    }
-
-    private static void tab(BuildCreativeModeTabContentsEvent e) {
-        if (e.getTabKey().location().toString().equals("minecraft:redstone_blocks")) {
-            e.accept(CHEM_CASING_ITEM.get());
-            e.accept(REACTOR_ITEM.get());
-            e.accept(GRAPHITE.get());
-            e.accept(SULFUR_DUST.get());
-            e.accept(SULFURIC_ACID.get());
-            e.accept(REFINED_FUEL.get());
-            e.accept(PLASTIC_SHEET.get());
-            e.accept(SILICON_WAFER.get());
-        }
     }
 
     static final class ReactorBlock extends Block implements EntityBlock {

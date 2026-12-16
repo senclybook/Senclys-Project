@@ -18,9 +18,12 @@ public class QuestAudit {
  static String id(int number){return "5200000000000"+String.format(Locale.ROOT,"%03d",number);}
  static String taskId(int number){return "5300000000000"+String.format(Locale.ROOT,"%03d",number);}
  static void item(int number,String expected,long count){
-  var task=tasksById.get(taskId(number));
+  item(taskId(number),expected,count);
+ }
+ static void item(String taskKey,String expected,long count){
+  var task=tasksById.get(taskKey);
   must(task!=null&&task.getString("type").equals("item")&&task.getCompound("item").getString("id").equals(expected)
-    &&(task.contains("count")?task.getLong("count"):1)==count&&!task.getBoolean("consume_items"),"wrong inventory gate "+taskId(number));
+    &&(task.contains("count")?task.getLong("count"):1)==count&&!task.getBoolean("consume_items"),"wrong inventory gate "+taskKey);
  }
  static void must(boolean b,String msg){if(!b)throw new IllegalStateException(msg);}
  static String add(CompoundTag tag){
@@ -104,6 +107,7 @@ public class QuestAudit {
    var positions=new HashSet<String>();
    for(Tag raw:chapter.getList("quests",10)){
     var q=(CompoundTag)raw;String id=add(q);
+    if (id.equals(id(606))) must(!q.getBoolean("invisible"),"warper task must be visible");
     if(q.getBoolean("optional"))optional.add(id);
     if(grp.equals(TOPIC_GROUP)) must(q.getBoolean("optional"),"topic quest must be optional "+id);
     if(q.getString("shape").equals("hexagon"))hexagons.add(id);
@@ -186,7 +190,8 @@ public class QuestAudit {
     "redstone starter bypass");
   must(tasksById.get(taskId(502)).getString("type").equals("checkmark"),"wrench starter bypass");
   item(801,"oritech:foundry_block",1);
-  item(802,"oritech:assembler_block",1);
+  item(802,"sencly:assembler",1);
+  item("6300000000000010","sencly:terminal",1);
   item(803,"sencly:matrix_lab",1);
   item(804,"sencly:matrix_blue",8);
   item(811,"sencly:energy_substrate",1);
@@ -238,8 +243,8 @@ public class QuestAudit {
   must(lang.getString("chapter.5100000000000002.title").contains("专题一 · 发电"),"topic1 title");
   must(lang.getString("quest.5200000000000105.title").equals("第一张工作台"),"workbench title");
   must(lang.getString("quest.5200000000000019.title").equals("精炼站 Mk.I"),"refiner quest title");
-  must(deps.get(id(605)).equals(Set.of(id(604))),"flight supplies must not require the reserved warper milestone");
-  must(tasksById.get(taskId(606)).getString("type").equals("custom"),"warper milestone must stay unavailable until implemented");
+  must(deps.get(id(605)).equals(Set.of(id(604))),"flight supplies must not require the optional warper milestone");
+  item(606,"sencly:space_warper",1);
   System.out.println("FTB Library OK: "+ids.size()+" unique IDs, "+chapters+" chapters ("+mainChapters+" mainline + "+topicChapters+" topics), "+tasks+" tasks; translations, quantities, positions and acyclic links OK");
  }
 }

@@ -19,7 +19,6 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredItem;
@@ -41,16 +40,7 @@ final class Equipment {
         });
 
     static void register(IEventBus bus) {
-        bus.addListener(Equipment::tab);
         NeoForge.EVENT_BUS.addListener(Equipment::inspect);
-    }
-
-    private static void tab(BuildCreativeModeTabContentsEvent event) {
-        if (event.getTabKey().location().toString().equals("minecraft:redstone_blocks")) {
-            event.accept(LATTICE.get());
-            event.accept(PROBE.get());
-            event.accept(ALARM_ITEM.get());
-        }
     }
 
     private static void inspect(PlayerInteractEvent.RightClickBlock event) {

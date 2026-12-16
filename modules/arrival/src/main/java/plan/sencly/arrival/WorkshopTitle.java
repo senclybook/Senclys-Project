@@ -3,6 +3,7 @@ package plan.sencly.arrival;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -26,6 +27,7 @@ public final class WorkshopTitle {
     private static final ResourceLocation ART=ResourceLocation.fromNamespaceAndPath("sencly_arrival","textures/gui/title_orbit.png");
     private static final boolean VANILLA=Boolean.getBoolean("sencly.keepVanillaTitle");
     private static final int CYAN=0xFF82CABA, WARM=0xFFE9AF76, PAPER=0xFFECEDE1, INK=0xFF0B151A;
+    private static final int[][] EMBLEM_POINTS={{9,0},{17,4},{17,13},{9,17},{1,13},{1,4},{9,0}};
     private WorkshopTitle() {}
 
     @SubscribeEvent(priority=EventPriority.LOWEST)
@@ -78,7 +80,7 @@ public final class WorkshopTitle {
     }
     private static void emblem(GuiGraphics g,int x,int y) {
         // Pixel cell, tilted ring, and warm collection node. Original mark, no game logo assets.
-        int[][] points={{9,0},{17,4},{17,13},{9,17},{1,13},{1,4},{9,0}};
+        int[][] points=EMBLEM_POINTS;
         for(int i=1;i<points.length;i++)
             pixelLine(g,x+points[i-1][0],y+points[i-1][1],x+points[i][0],y+points[i][1],0xFF77A7A3);
         pixelLine(g,x+2,y+13,x+16,y+5,0xFF3D7779);
@@ -99,6 +101,7 @@ public final class WorkshopTitle {
         private final Map<AbstractWidget,Kind> skins=new IdentityHashMap<>();
         private final NativeFallbackLogo fallbackLogo;
         private int x,span,header,split;
+        private List<WorkshopShade.Band> shade=List.of();
         private boolean laidOut, usable, subtitle;
         private WorkshopScreen() { this(new NativeFallbackLogo()); }
         private WorkshopScreen(NativeFallbackLogo fallbackLogo) {
@@ -134,8 +137,9 @@ public final class WorkshopTitle {
                 utilities.stream().map(w -> new WorkshopLayout.Size(w.getWidth(),w.getHeight())).toList());
             usable=plan!=null;
             fallbackLogo.visible=!usable;
-            if(!usable) return;
+            if(!usable) { shade=List.of(); return; }
             x=plan.x(); span=plan.span(); header=plan.header(); split=plan.split(); subtitle=plan.subtitle();
+            shade=WorkshopShade.bands(Math.min(width,x+span+Math.max(64,width/8)));
             for(int i=0;i<actions.size();i++) apply(actions.get(i),plan.actions().get(i));
             for(int i=0;i<pair.size();i++) apply(pair.get(i),plan.pair().get(i));
             for(int i=0;i<utilities.size();i++) {
@@ -153,11 +157,9 @@ public final class WorkshopTitle {
             if(!laidOut) layout();
             if(!usable) { super.renderPanorama(g,delta);return; }
             WorkshopOrbit.render(g,ART,width,height,x+span);
-            int fadeEnd=Math.min(width,x+span+Math.max(64,width/8));
-            for(int i=0;i<fadeEnd;i++) {
-                double t=i/(double)fadeEnd;
-                int a=(int)(243*(1-t)*(1-t));
-                g.fill(i,0,i+1,height,(a<<24)|0x061117);
+            for (int i=0;i<shade.size();i++) {
+                var band=shade.get(i);
+                g.fill(band.from(),0,band.to(),height,band.color());
             }
             g.fillGradient(0,Math.max(0,height-31),width,height,0x00050C10,0xDC050C10);
         }

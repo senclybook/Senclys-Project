@@ -1,6 +1,7 @@
 {
   "type": "sencly:research_shaped",
   "requires": "titanium_metallurgy",
+  "group": "sencly_stellaris:titanium_alloy",
   "category": "misc",
   "pattern": [
     "TCT",

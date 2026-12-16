@@ -3,6 +3,8 @@ package plan.sencly;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
@@ -13,6 +15,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
 @EventBusSubscriber(modid="sencly", value=Dist.CLIENT)
@@ -60,10 +63,93 @@ public final class PowerWireHud {
                 to=anchor(level,target);
                 tooFar=first.distSqr(target)>RANGE*RANGE || first.equals(target);
             }
+            // Highlight selected origin terminal with a subtle cyan diamond beacon so it stays easy to spot.
+            Vec3 origin=anchor(level,first).subtract(camera);
+            diamond(buffer,pose,origin,0.22f,0x58e8ff);
             // Amber indicates tentative routing, not acceptance. Only the server binds machines.
-            cable(buffer,pose,anchor(level,first).subtract(camera),to.subtract(camera),tooFar?0xff5442:0xffbc54);
+            cable(buffer,pose,origin,to.subtract(camera),tooFar?0xff5442:0xffbc54);
         }
         source.endBatch(lines);
+    }
+
+    /** Compact HUD badge below the crosshair showing live span distance & copper wire cost while wiring. */
+    @SubscribeEvent public static void hud(RenderGuiEvent.Post event) {
+        var mc=Minecraft.getInstance();
+        var level=mc.level;
+        var player=mc.player;
+        var snapshot=PowerLinks.latest;
+        if(level==null || player==null || snapshot==null || mc.screen!=null || mc.options.hideGui
+                || !player.isAlive() || player.isSpectator() || !player.isHolding(PowerLinks.SPOOL.get())
+                || !level.dimension().location().equals(snapshot.dimension())) return;
+        BlockPos first=snapshot.selected().orElse(null);
+        if(first==null || !level.hasChunkAt(first)) return;
+
+        double dist;
+        boolean same=false;
+        if(mc.hitResult instanceof BlockHitResult hit && hit.getType()==HitResult.Type.BLOCK) {
+            BlockPos target=hit.getBlockPos();
+            same=first.equals(target);
+            dist=Math.sqrt(first.distSqr(target));
+        } else {
+            Vec3 to=player.getEyePosition().add(player.getLookAngle().scale(1.5)).add(0,-.24,0);
+            dist=first.getCenter().distanceTo(to);
+        }
+        boolean tooFar=dist>RANGE;
+        int cost=Math.max(1,(int)Math.ceil(dist/8.0));
+        boolean creative=player.getAbilities().instabuild;
+        int owned=creative ? Integer.MAX_VALUE : player.getInventory().countItem(Sencly.WIRE.get());
+
+        String text;
+        int accent;
+        if(same) {
+            text="接线起点已选 · 瞄准另一端右键连接（潜行右键空气取消）";
+            accent=0xffbc54;
+        } else if(tooFar) {
+            text=String.format("接线超出跨度 · %.1f / 24.0m", dist);
+            accent=0xff6655;
+        } else if(!creative && owned<cost) {
+            text=String.format("接线 %.1f / 24m · 需 %d 铜线（包内仅 %d）", dist, cost, owned);
+            accent=0xff7744;
+        } else {
+            text=String.format("接线 %.1f / 24m · 消耗 %d 铜线%s",
+                dist, cost, creative ? "（创造）" : "（包内 " + owned + "）");
+            accent=0x66f0c8;
+        }
+
+        GuiGraphics g=event.getGuiGraphics();
+        Font font=mc.font;
+        int w=mc.getWindow().getGuiScaledWidth();
+        int h=mc.getWindow().getGuiScaledHeight();
+        int tw=font.width(text);
+        int x=(w-tw)/2-7;
+        int y=h/2+18;
+        int bw=tw+14;
+        g.fill(x,y,x+bw,y+15,0xc80d141b);
+        g.fill(x,y,x+bw,y+1,0xff000000|accent);
+        g.fill(x,y+14,x+bw,y+15,0x88334455);
+        g.drawString(font,text,x+7,y+4,0xff000000|accent,false);
+    }
+
+    private static void diamond(VertexConsumer out, PoseStack.Pose pose, Vec3 c, float r, int color) {
+        int red=(color>>16)&255, gr=(color>>8)&255, blue=color&255;
+        float cx=(float)c.x, cy=(float)c.y, cz=(float)c.z;
+        seg(out,pose,cx,cy+r,cz,cx+r,cy,cz,red,gr,blue);
+        seg(out,pose,cx,cy+r,cz,cx-r,cy,cz,red,gr,blue);
+        seg(out,pose,cx,cy+r,cz,cx,cy,cz+r,red,gr,blue);
+        seg(out,pose,cx,cy+r,cz,cx,cy,cz-r,red,gr,blue);
+        seg(out,pose,cx,cy-r,cz,cx+r,cy,cz,red,gr,blue);
+        seg(out,pose,cx,cy-r,cz,cx-r,cy,cz,red,gr,blue);
+        seg(out,pose,cx,cy-r,cz,cx,cy,cz+r,red,gr,blue);
+        seg(out,pose,cx,cy-r,cz,cx,cy,cz-r,red,gr,blue);
+    }
+
+    private static void seg(VertexConsumer out, PoseStack.Pose pose, float x0, float y0, float z0,
+            float x1, float y1, float z1, int r, int g, int b) {
+        float dx=x1-x0, dy=y1-y0, dz=z1-z0;
+        float d=(float)Math.sqrt(dx*dx+dy*dy+dz*dz);
+        if(d<.00001f) return;
+        out.addVertex(pose,x0,y0,z0).setColor(r,g,b,255).setNormal(pose,dx/d,dy/d,dz/d);
+        out.addVertex(pose,x1,y1,z1).setColor(r,g,b,255).setNormal(pose,dx/d,dy/d,dz/d);
     }
 
     private static void cable(VertexConsumer out, PoseStack.Pose pose, Vec3 a, Vec3 b, int preview) {

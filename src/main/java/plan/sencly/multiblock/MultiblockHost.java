@@ -24,6 +24,12 @@ public interface MultiblockHost {
     /** Feeds FE from linked Energy Hatches into the controller. */
     int receiveMultiblockEnergy(int maxReceive, boolean simulate);
 
+    /** True for power-generating multiblocks (e.g. Ray Receiver) whose Energy Hatches export FE. */
+    default boolean isEnergyProducer() { return false; }
+
+    /** Pulls FE from power-generating controllers through bound Energy Hatches. */
+    default int extractMultiblockEnergy(int maxExtract, boolean simulate) { return 0; }
+
     /** Converts Minecraft BlockPos to pure blueprint Pos. */
     static Pos toPos(BlockPos p) { return new Pos(p.getX(), p.getY(), p.getZ()); }
 
@@ -46,6 +52,15 @@ public interface MultiblockHost {
         CheckResult result = Active.MEMBERS.get(host);
         return result != null && result.formed()
             && (energy ? result.energyHatches() : result.itemHatches()).contains(toPos(hatch));
+    }
+
+    /** Returns live world positions of all Energy Hatches currently bound to this formed host. */
+    static java.util.List<BlockPos> boundEnergyHatches(MultiblockHost host) {
+        CheckResult result = Active.MEMBERS.get(host);
+        if (result == null || !result.formed() || result.energyHatches().isEmpty()) return java.util.List.of();
+        var out = new java.util.ArrayList<BlockPos>(result.energyHatches().size());
+        for (Pos p : result.energyHatches()) out.add(toBlockPos(p));
+        return out;
     }
 
     /** Validates a multiblock in the live world and binds every discovered Energy/Item Hatch back to origin. */

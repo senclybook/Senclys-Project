@@ -21,6 +21,8 @@ public final class MultiblockNet {
     static volatile Hologram latest;
     static volatile long receivedAtMs;
 
+    public static void clearPreview() { latest = null; }
+
     public record Ghost(BlockPos pos, byte kind, String expectedBlockId) {}
 
     public record Hologram(ResourceLocation dimension, BlockPos origin, List<Ghost> ghosts) implements CustomPacketPayload {

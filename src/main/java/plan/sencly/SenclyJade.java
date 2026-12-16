@@ -373,8 +373,13 @@ public final class SenclyJade implements IWailaPlugin {
                 tip.add(Component.literal("未绑定主控 · 请置于多方块底层外壳位").withStyle(ChatFormatting.GOLD));
             }
             if (kind.equals("energy")) {
-                tip.add(Component.literal("仓内存电 " + info.getInt("FE") + " / " + info.getInt("Cap") + " FE · 速率 1,000 FE/t")
-                    .withStyle(ChatFormatting.AQUA));
+                if (info.getBoolean("Output")) {
+                    tip.add(Component.literal("发电输出仓 · 主控存电 " + info.getInt("FE") + " / " + info.getInt("Cap") + " FE")
+                        .withStyle(ChatFormatting.GOLD));
+                } else {
+                    tip.add(Component.literal("仓内存电 " + info.getInt("FE") + " / " + info.getInt("Cap") + " FE · 速率 1,000 FE/t")
+                        .withStyle(ChatFormatting.AQUA));
+                }
             } else if (linked) {
                 tip.add(Component.literal("代理主控槽位：" + info.getInt("Used") + " / " + info.getInt("Slots") + " 格已占")
                     .withStyle(ChatFormatting.AQUA));

@@ -307,7 +307,9 @@ public final class ChemicalTower {
         @Override public int getContainerSize() { return SIZE; }
         @Override protected NonNullList<ItemStack> getItems() { return items; }
         @Override protected void setItems(NonNullList<ItemStack> contents) { items = contents; }
-        @Override protected Component getDefaultName() { return Component.translatable("container.sencly.chemical_reactor"); }
+        @Override protected Component getDefaultName() {
+            return Component.literal("化工塔 " + Math.max(1, tiers) + "层 · 1-7料 8主 9副");
+        }
 
         @Override public boolean canPlaceItem(int slot, ItemStack stack) {
             if (isRemoved() || slot < 0 || slot >= OUT_PRIMARY || stack.isEmpty()) return false;

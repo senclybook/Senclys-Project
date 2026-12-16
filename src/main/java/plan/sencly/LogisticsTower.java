@@ -527,8 +527,8 @@ public final class LogisticsTower {
         @Override protected NonNullList<ItemStack> getItems() { return items; }
         @Override protected void setItems(NonNullList<ItemStack> contents) { items = contents; }
         @Override protected Component getDefaultName() {
-            return Component.translatable(isInterstellar()
-                ? "container.sencly.interstellar_tower" : "container.sencly.planetary_tower");
+            return Component.literal((isInterstellar() ? "ILS #" : "PLS #") + channel + " " + mode.label
+                + (isInterstellar() ? " · 7机 8船 9滤" : " · 7机 9滤"));
         }
 
         @Override public boolean canPlaceItem(int slot, ItemStack stack) {

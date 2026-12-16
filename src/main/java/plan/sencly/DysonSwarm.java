@@ -371,7 +371,7 @@ public final class DysonSwarm {
         @Override public int getContainerSize() { return SIZE; }
         @Override protected NonNullList<ItemStack> getItems() { return items; }
         @Override protected void setItems(NonNullList<ItemStack> contents) { items = contents; }
-        @Override protected Component getDefaultName() { return Component.translatable("container.sencly.rail_ejector"); }
+        @Override protected Component getDefaultName() { return Component.literal("轨道弹射器 · 放入太阳帆"); }
         @Override public boolean canPlaceItem(int slot, ItemStack stack) { return !isRemoved() && stack.is(SOLAR_SAIL.get()); }
         @Override public int[] getSlotsForFace(Direction side) { return new int[]{0,1,2,3,4,5,6,7,8}; }
         @Override public boolean canPlaceItemThroughFace(int slot, ItemStack stack, Direction side) { return canPlaceItem(slot, stack); }
@@ -530,6 +530,10 @@ public final class DysonSwarm {
         @Override public MultiblockBlueprint.Facing preferredFacing() { return lastFacing; }
         @Override public IItemHandler multiblockItems() { return !isRemoved() && formed ? port : null; }
         @Override public int receiveMultiblockEnergy(int maxReceive, boolean simulate) { return 0; }
+        @Override public boolean isEnergyProducer() { return true; }
+        @Override public int extractMultiblockEnergy(int maxExtract, boolean simulate) {
+            return formed ? extractEnergy(maxExtract, simulate) : 0;
+        }
 
         @Override public MultiblockBlueprint.CheckResult checkAndUpdate(ServerLevel server) {
             var res = MultiblockHost.validateAndBind(server, worldPosition, MultiblockBlueprint.RAY_RECEIVER, lastFacing);
@@ -589,10 +593,23 @@ public final class DysonSwarm {
                 lastOutput = 0;
             }
             if (energy > 0) {
-                int moved = PowerGrid.distribute(server, worldPosition, Math.min(energy, DysonMath.RECEIVER_MAX_BOOSTED));
+                int budget = Math.min(energy, DysonMath.RECEIVER_MAX_BOOSTED);
+                int moved = PowerGrid.distribute(server, worldPosition, budget);
                 if (moved > 0) {
                     energy -= moved;
+                    budget -= moved;
                     setChanged();
+                }
+                if (formed && energy > 0 && budget > 0) {
+                    for (BlockPos hatchPos : MultiblockHost.boundEnergyHatches(this)) {
+                        if (energy <= 0 || budget <= 0) break;
+                        int viaHatch = PowerGrid.distribute(server, hatchPos, Math.min(energy, budget));
+                        if (viaHatch > 0) {
+                            energy -= viaHatch;
+                            budget -= viaHatch;
+                            setChanged();
+                        }
+                    }
                 }
             }
         }

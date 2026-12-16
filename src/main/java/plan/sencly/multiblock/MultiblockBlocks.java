@@ -123,8 +123,15 @@ public final class MultiblockBlocks {
         }
         @Override protected InteractionResult useWithoutItem(BlockState s, Level l, BlockPos pos, Player p, BlockHitResult hit) {
             if (!l.isClientSide && l.getBlockEntity(pos) instanceof EnergyHatchBE be) {
-                p.displayClientMessage(Component.translatable("message.sencly.energy_hatch.status",
-                    be.stored, EnergyHatchBE.CAP, be.controllerPos == null ? "未绑定主控" : be.controllerPos.toShortString()), true);
+                MultiblockHost host = be.linkedHost();
+                if (host != null && host.isEnergyProducer()) {
+                    p.displayClientMessage(Component.literal(String.format(
+                        "§6多方块能源输出仓 · 主控存电 %d / %d FE · 绑定主控 %s",
+                        be.getEnergyStored(), be.getMaxEnergyStored(), be.controllerPos.toShortString())), true);
+                } else {
+                    p.displayClientMessage(Component.translatable("message.sencly.energy_hatch.status",
+                        be.stored, EnergyHatchBE.CAP, be.controllerPos == null ? "未绑定主控" : be.controllerPos.toShortString()), true);
+                }
             }
             return InteractionResult.sidedSuccess(l.isClientSide);
         }
@@ -152,10 +159,21 @@ public final class MultiblockBlocks {
             setChanged();
         }
 
+        private MultiblockHost linkedHost() {
+            if (isRemoved() || level == null || controllerPos == null || !level.hasChunkAt(controllerPos)) return null;
+            return level.getBlockEntity(controllerPos) instanceof MultiblockHost host
+                && MultiblockHost.ownsHatch(host, worldPosition, true) ? host : null;
+        }
+
+        private boolean isOutputMode() {
+            MultiblockHost host = linkedHost();
+            return host != null && host.isEnergyProducer();
+        }
+
         void tickServer(ServerLevel level) {
-            if (isRemoved() || stored <= 0 || controllerPos == null || !level.hasChunkAt(controllerPos)) return;
-            if (level.getBlockEntity(controllerPos) instanceof MultiblockHost host
-                    && MultiblockHost.ownsHatch(host, worldPosition, true)) {
+            if (isRemoved() || stored <= 0) return;
+            MultiblockHost host = linkedHost();
+            if (host != null && !host.isEnergyProducer()) {
                 int offer = Math.min(RATE, stored);
                 int moved = host.receiveMultiblockEnergy(offer, false);
                 if (moved > 0) {
@@ -166,26 +184,40 @@ public final class MultiblockBlocks {
         }
 
         @Override public int receiveEnergy(int maxReceive, boolean simulate) {
-            if (maxReceive <= 0) return 0;
+            if (isRemoved() || maxReceive <= 0 || isOutputMode()) return 0;
             int accepted = Math.min(maxReceive, Math.min(CAP - stored, RATE));
             if (accepted > 0 && !simulate) { stored += accepted; setChanged(); }
             return accepted;
         }
-        @Override public int extractEnergy(int maxExtract, boolean simulate) { return 0; }
-        @Override public int getEnergyStored() { return stored; }
-        @Override public int getMaxEnergyStored() { return CAP; }
-        @Override public boolean canExtract() { return false; }
-        @Override public boolean canReceive() { return true; }
+        @Override public int extractEnergy(int maxExtract, boolean simulate) {
+            if (isRemoved() || maxExtract <= 0) return 0;
+            MultiblockHost host = linkedHost();
+            return host != null && host.isEnergyProducer() ? host.extractMultiblockEnergy(maxExtract, simulate) : 0;
+        }
+        @Override public int getEnergyStored() {
+            if (isRemoved()) return 0;
+            MultiblockHost host = linkedHost();
+            if (host != null && host.isEnergyProducer() && host instanceof IEnergyStorage es) return es.getEnergyStored();
+            return stored;
+        }
+        @Override public int getMaxEnergyStored() {
+            MultiblockHost host = linkedHost();
+            if (host != null && host.isEnergyProducer() && host instanceof IEnergyStorage es) return es.getMaxEnergyStored();
+            return CAP;
+        }
+        @Override public boolean canExtract() { return !isRemoved() && isOutputMode(); }
+        @Override public boolean canReceive() { return !isRemoved() && !isOutputMode(); }
 
         public void writeJade(CompoundTag out) {
             out.putString("Kind", "energy");
-            out.putInt("FE", stored);
-            out.putInt("Cap", CAP);
-            boolean linked = level != null && controllerPos != null && level.hasChunkAt(controllerPos)
-                && level.getBlockEntity(controllerPos) instanceof MultiblockHost host
-                && MultiblockHost.ownsHatch(host, worldPosition, true);
+            MultiblockHost host = linkedHost();
+            boolean linked = host != null;
+            boolean output = linked && host.isEnergyProducer();
             out.putBoolean("Linked", linked);
-            if (linked) out.putString("Ctrl", controllerPos.toShortString());
+            out.putBoolean("Output", output);
+            out.putInt("FE", getEnergyStored());
+            out.putInt("Cap", getMaxEnergyStored());
+            if (linked && controllerPos != null) out.putString("Ctrl", controllerPos.toShortString());
         }
 
         @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider reg) {

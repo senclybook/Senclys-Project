@@ -262,6 +262,9 @@ public final class Smoke {
                         prodGrab=true;
                         net.minecraft.client.Screenshot.grab(mc.gameDirectory,"production_screen.png",mc.getMainRenderTarget(),c->{});
                         mc.setScreen(null);
+                    } else if(fastLaserTicks>=149 && !wireGrab && mc.screen==null) {
+                        wireGrab=true;
+                        net.minecraft.client.Screenshot.grab(mc.gameDirectory,"wire_hud.png",mc.getMainRenderTarget(),c->{});
                     }
                 }
             }
@@ -400,7 +403,7 @@ public final class Smoke {
 
     static volatile boolean clientInGame;
     static boolean titleShot, fastRan, laserShot1, laserShot2, jeiShot1, jeiShot1Grab, jeiShot1Layer, jeiShot1LayerGrab,
-        jeiShot2, jeiShot2Grab, jeiShot3, jeiShot3Grab, techTreeOpen, techTreeGrab, holoGrab, prodOpen, prodGrab;
+        jeiShot2, jeiShot2Grab, jeiShot3, jeiShot3Grab, techTreeOpen, techTreeGrab, holoGrab, prodOpen, prodGrab, wireGrab;
     static int fastLaserTicks;
     @SubscribeEvent public static void server(ServerTickEvent.Post e) {
         if(done||requestsBook||!launched||!Boolean.getBoolean("sencly.test")) return;
@@ -409,7 +412,7 @@ public final class Smoke {
             var players=e.getServer().getPlayerList().getPlayers();
             if(players.isEmpty()) return;
             ServerPlayer sp=players.getFirst();
-            if(Boolean.getBoolean("sencly.capture") && fastLaserTicks<145) {
+            if(Boolean.getBoolean("sencly.capture") && fastLaserTicks<156) {
                 if(!clientInGame) return;
                 fastLaserTicks++;
                 if(fastLaserTicks==15) {
@@ -443,6 +446,24 @@ public final class Smoke {
                     if(l.getBlockEntity(ctrl) instanceof plan.sencly.multiblock.MultiblockHost host) {
                         plan.sencly.multiblock.MultiblockBlocks.ProjectorItem.inspect(l,sp,ctrl,host);
                     }
+                }
+                if(fastLaserTicks==141) {
+                    // Clear hologram and showcase live Wire Spool 3D preview + distance/cost HUD pill!
+                    plan.sencly.multiblock.MultiblockNet.clearPreview();
+                    BlockPos poleA=new BlockPos(-2,120,4);
+                    BlockPos poleB=new BlockPos(3,120,7);
+                    for(int dx=-3;dx<=4;dx++) for(int dz=0;dz<=8;dz++) {
+                        l.setBlockAndUpdate(new BlockPos(dx,119,dz),Blocks.GRASS_BLOCK.defaultBlockState());
+                        for(int dy=120;dy<=123;dy++) l.setBlockAndUpdate(new BlockPos(dx,dy,dz),Blocks.AIR.defaultBlockState());
+                    }
+                    l.setBlockAndUpdate(poleA,PowerLinks.POLE.get().defaultBlockState());
+                    l.setBlockAndUpdate(poleB,PowerLinks.POLE.get().defaultBlockState());
+                    sp.teleportTo(l,-0.5,120.0,3.5,-42f,14f);
+                    sp.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(PowerLinks.SPOOL.get()));
+                    sp.getInventory().add(new ItemStack(Sencly.WIRE.get(), 12));
+                    var hitA=new BlockHitResult(Vec3.atCenterOf(poleA),Direction.UP,poleA,false);
+                    PowerLinks.SPOOL.get().onItemUseFirst(sp.getMainHandItem(),
+                        new net.minecraft.world.item.context.UseOnContext(sp,InteractionHand.MAIN_HAND,hitA));
                 }
                 return;
             }
@@ -1422,7 +1443,8 @@ public final class Smoke {
         BlockPos ejPos = new BlockPos(line.getX() + 24, 150, line.getZ() - 24);
         BlockPos rxPos = new BlockPos(line.getX() + 30, 150, line.getZ() - 24);
         placeBlueprint(l, ejPos, plan.sencly.multiblock.MultiblockBlueprint.RAIL_EJECTOR, null, null);
-        placeBlueprint(l, rxPos, plan.sencly.multiblock.MultiblockBlueprint.RAY_RECEIVER, null, null);
+        var rxHatch = facing.toWorld(plan.sencly.multiblock.MultiblockHost.toPos(rxPos), 1, -1, 1);
+        placeBlueprint(l, rxPos, plan.sencly.multiblock.MultiblockBlueprint.RAY_RECEIVER, rxHatch, null);
         var ej = (DysonSwarm.EjectorBE) l.getBlockEntity(ejPos);
         var rx = (DysonSwarm.ReceiverBE) l.getBlockEntity(rxPos);
         check(ej != null && rx != null && ej.checkAndUpdate(l).formed() && rx.checkAndUpdate(l).formed()
@@ -1435,13 +1457,20 @@ public final class Smoke {
         int sailsAfter = DysonSwarm.getActiveSails(l.getServer());
         check(sailsAfter == sailsBefore + 1 && ej.countSails() == 1,
             "3x3x5 EM-Rail Ejector launched 1 Solar Sail into star orbit (active=" + sailsAfter + ")");
-        // Place Accumulator at front face (north of NORTH-facing controller, outside the 3x3x5 footprint)
+        // Place Accumulators at front face AND outside base energy_hatch to prove both direct & hatch power export!
         l.setBlockAndUpdate(rxPos.north(), PowerGrid.ACCUMULATOR.get().defaultBlockState());
+        BlockPos rxHatchBlock = plan.sencly.multiblock.MultiblockHost.toBlockPos(rxHatch);
+        l.setBlockAndUpdate(rxHatchBlock.east(), PowerGrid.ACCUMULATOR.get().defaultBlockState());
         var acc = (PowerGrid.Bank) l.getBlockEntity(rxPos.north());
+        var accHatch = (PowerGrid.Bank) l.getBlockEntity(rxHatchBlock.east());
+        var rxHatchCap = l.getCapability(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.BLOCK, rxHatchBlock, Direction.EAST);
+        check(rxHatchCap != null && rxHatchCap.canExtract() && !rxHatchCap.canReceive(),
+            "3x3x5 Ray Receiver energy_hatch auto-switches to output dynamo mode");
         rx.tickServer(l);
         int stdOut = rx.lastOutput;
-        check(stdOut == DysonMath.rayReceiverOutput(sailsAfter, true, false) && acc != null && acc.getEnergyStored() > 0,
-            "3x3x5 Ray Receiver generated " + stdOut + " FE/t and fed adjacent Accumulator");
+        check(stdOut == DysonMath.rayReceiverOutput(sailsAfter, true, false)
+                && acc != null && acc.getEnergyStored() > 0 && accHatch != null && accHatch.getEnergyStored() > 0,
+            "3x3x5 Ray Receiver generated " + stdOut + " FE/t and fed both controller & base energy_hatch Accumulators");
         rx.setItem(0, new ItemStack(DysonSwarm.GRAVITON_LENS.get(), 1));
         rx.tickServer(l);
         check(rx.lastOutput == DysonMath.rayReceiverOutput(sailsAfter, true, true) && rx.lensTicks > 0,

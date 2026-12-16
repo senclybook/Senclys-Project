@@ -256,7 +256,9 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
     @Override public int getContainerSize() { return SIZE; }
     @Override protected NonNullList<ItemStack> getItems() { return items; }
     @Override protected void setItems(NonNullList<ItemStack> contents) { items = contents; }
-    @Override protected Component getDefaultName() { return Component.translatable("container.sencly.matrix_lab"); }
+    @Override protected Component getDefaultName() {
+        return Component.literal("矩阵塔 " + Math.max(1, tiers) + "层 · 1-8料 9成品");
+    }
     @Override public boolean canPlaceItem(int slot, ItemStack stack) {
         if (isRemoved() || !manufacturing || slot < 0 || slot >= OUT || stack.isEmpty()) return false;
         String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();

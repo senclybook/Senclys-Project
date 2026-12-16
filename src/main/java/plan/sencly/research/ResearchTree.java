@@ -43,7 +43,7 @@ public final class ResearchTree {
         new Node("interstellar_logistics", "星际物流系统", List.of("planetary_logistics"), new Cost(40,32,28)),
         new Node("information_matrix", "信息矩阵（紫）", List.of("planetary_logistics"), new Cost(40,32,24,0,0)),
         new Node("gravity_matrix", "引力矩阵（绿）", List.of("information_matrix", "interstellar_logistics"), new Cost(48,40,32,16,0)),
-        new Node("dyson_swarm", "戴森云工程", List.of("gravity_matrix"), new Cost(64,48,40,24,12))
+        new Node("dyson_swarm", "戴森云与戴森球工程", List.of("gravity_matrix"), new Cost(64,48,40,24,12))
     ));
 
     static Map<String,Node> validate(List<Node> nodes) {

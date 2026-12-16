@@ -156,7 +156,7 @@ public final class TeamTechNet {
             case "interstellar_logistics" -> "sencly:interstellar_tower";
             case "information_matrix" -> "sencly:matrix_purple";
             case "gravity_matrix" -> "sencly:matrix_green";
-            case "dyson_swarm" -> "sencly:rail_ejector";
+            case "dyson_swarm" -> "sencly:carrier_rocket";
             default -> "sencly:matrix_blue";
         };
     }
@@ -195,7 +195,7 @@ public final class TeamTechNet {
                 case "interstellar_logistics"->"跨星大动脉：解锁 5×5×7 多方块星际物流塔（ILS）与运输船，跨维度自动互运钛矿与满电工业蓄电池！";
                 case "information_matrix"->"解锁信息矩阵（紫）产线、引力透镜与太阳帆工艺，为戴森云与星际曲速工程奠基。";
                 case "gravity_matrix"->"解锁引力矩阵（绿）与空间翘曲器量产：星舰解锁 [B] 曲速瞬间跃迁，脉冲引擎巡航提速至 170 m/s！";
-                case "dyson_swarm"->"中期戴森云起步：解锁 3×3×5 多方块电磁轨道弹射器与射线接收站，向恒星发射太阳帆并接收最高 6,400 FE/t 恒星能，为后续戴森球与反物质产线蓄力！";
+                case "dyson_swarm"->"戴森巨构：解锁 3×3×5 电磁轨道弹射器、垂直发射井、小型运载火箭与射线接收站，发射太阳帆与火箭实时构筑 120 节点 3D 戴森球（最高 38,400 FE/t），可在恒星轨道观测站 [0, 114, -613] 实地眺望！";
                 default->n.label();
             };
             int[] pos=layout(n.id(), idx++);

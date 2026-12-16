@@ -97,7 +97,7 @@ class PackIntegrityTests(unittest.TestCase):
                 for ref in refs:
                     if ref.startswith(("sencly:", "sencly_stellaris:")):
                         self.assertIn(ref, valid_ids, f"{path.relative_to(ROOT)} references unregistered id '{ref}'")
-        self.assertGreaterEqual(count, 41)
+        self.assertGreaterEqual(count, 69)
 
     def test_all_loot_tables_and_block_tags_reference_valid_ids(self):
         valid_ids = registered_ids()
@@ -310,6 +310,22 @@ class PackIntegrityTests(unittest.TestCase):
             src = (ROOT / rel).read_text(encoding="utf-8")
             self.assertIn("ClientPlayerNetworkEvent.LoggingOut", src,
                           f"{rel} holds client session state and must clear it on LoggingOut")
+
+
+    def test_hd_title_plate_and_bilinear_mcmeta(self):
+        import struct
+        plate = ROOT / "modules/arrival/src/main/resources/assets/sencly_arrival/textures/gui/title_orbit.png"
+        meta = plate.with_name(plate.name + ".mcmeta")
+        self.assertTrue(plate.is_file(), "Missing title_orbit.png")
+        self.assertTrue(meta.is_file(), "Missing title_orbit.png.mcmeta for smooth bilinear filtering")
+        data = plate.read_bytes()
+        self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
+        w, h = struct.unpack(">II", data[16:24])
+        self.assertGreaterEqual(w, 1920, f"title_orbit.png width must be >= 1920 HD, got {w}x{h}")
+        self.assertGreaterEqual(h, 1080, f"title_orbit.png height must be >= 1080 HD, got {w}x{h}")
+        tex = json.loads(meta.read_text(encoding="utf-8")).get("texture", {})
+        self.assertTrue(tex.get("blur"), "title_orbit.png.mcmeta must enable blur=true")
+        self.assertTrue(tex.get("clamp"), "title_orbit.png.mcmeta must enable clamp=true")
 
 
 if __name__ == "__main__":

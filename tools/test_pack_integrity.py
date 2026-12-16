@@ -205,6 +205,25 @@ class PackIntegrityTests(unittest.TestCase):
             self.assertIn(key, zh_core, f"Missing zh_cn Jade config key: {key}")
             self.assertIn(key, en_core, f"Missing en_us Jade config key: {key}")
 
+    def test_no_unused_textures_and_all_item_textures_32x32(self):
+        import struct
+        java_text = "\n".join(
+            p.read_text(encoding="utf-8")
+            for p in list((ROOT / "src/main/java").rglob("*.java")) + list((ROOT / "modules").rglob("*.java"))
+        )
+        for mod, base in (
+            ("sencly", ROOT / "src/main/resources/assets/sencly"),
+            ("sencly_stellaris", ROOT / "modules/stellaris/src/main/resources/assets/sencly_stellaris"),
+        ):
+            model_text = "\n".join(p.read_text(encoding="utf-8") for p in (base / "models").rglob("*.json"))
+            for png in sorted((base / "textures").rglob("*.png")):
+                rel = png.relative_to(base / "textures").with_suffix("").as_posix()
+                self.assertTrue(rel in model_text or rel in java_text,
+                                f"Unused texture in {mod}: {png.relative_to(ROOT)}")
+                if png.parent.name == "item":
+                    w, h = struct.unpack(">II", png.read_bytes()[16:24])
+                    self.assertEqual((32, 32), (w, h), f"Item texture must be 32x32 GTNH: {png.relative_to(ROOT)}")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -105,8 +105,59 @@ public class MultiblockArt {
             solid(15 - i, 20 - i, 2 + i * 2, 1, i == 0 ? C3 : C2);
         }
         saveBlock("item_hatch");
+        saveProjectorAndFinish();
+    }
 
-        // 5. Handheld Structure Hologram Projector (32x32 GTNH item sprite, binary alpha, >=2px margin)
+    static void drawJamAlarm(boolean alert) {
+        casingBase();
+        // Top & bottom subtle industrial hazard stripes (muted steel-amber standby, bright amber-black alert)
+        for (int x = 6; x < 26; x++) {
+            boolean stripe = ((x + 1) / 3) % 2 == 0;
+            int col = alert ? (stripe ? 0xf59e0b : K) : (stripe ? 0x526570 : S);
+            solid(x, 4, 1, 2, col);
+            solid(x, 26, 1, 2, col);
+        }
+        // Recessed armored monitor bezel
+        rim(6, 7, 20, 18, K, S, L);
+        rim(7, 8, 18, 16, alert ? 0xfb923c : D, alert ? 0x7c1d1d : 0x162933, K);
+        if (alert) {
+            // Blazing orange-red alert display with glowing white-gold '!' beacon
+            solid(9, 10, 14, 12, 0xdc2626);
+            solid(10, 11, 12, 10, 0xf97316);
+            // Outer dark halo behind '!' for razor contrast
+            solid(14, 11, 4, 7, 0x991b1b);
+            solid(14, 19, 4, 3, 0x991b1b);
+            // Crisp bright '!' glyph
+            solid(15, 11, 2, 6, 0xfffbeb);
+            solid(15, 19, 2, 2, 0xfffbeb);
+            // Corner alert LED pips
+            solid(9, 10, 1, 1, 0xfef08a); solid(22, 10, 1, 1, 0xfef08a);
+            solid(9, 21, 1, 1, 0xfef08a); solid(22, 21, 1, 1, 0xfef08a);
+        } else {
+            // Cool industrial slate-cyan standby readout with crisp cyan '!' emblem
+            solid(9, 10, 14, 12, 0x132c38);
+            solid(10, 11, 12, 10, 0x1a3b4a);
+            // Subtle horizontal scanlines
+            for (int y = 12; y <= 20; y += 2) solid(10, y, 12, 1, 0x163340);
+            // Crisp cyan '!' glyph
+            solid(15, 11, 2, 6, T2);
+            solid(15, 11, 1, 5, T3);
+            solid(15, 19, 2, 2, T2);
+            solid(15, 19, 1, 1, T3);
+            // Corner green/cyan status LED
+            solid(21, 11, 1, 1, 0x4ade80);
+        }
+    }
+
+    static void saveProjectorAndFinish() throws Exception {
+
+        // 5. Industrial Jam Alarm (standby & triggered alert, 32x32 GTNH bolted housing matching machine_casing)
+        drawJamAlarm(false);
+        saveBlock("jam_alarm");
+        drawJamAlarm(true);
+        saveBlock("jam_alarm_on");
+
+        // 6. Handheld Structure Hologram Projector (32x32 GTNH item sprite, binary alpha, >=2px margin)
         img = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);

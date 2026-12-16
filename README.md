@@ -10,11 +10,11 @@
 
 **默认物品美术规范（GTNH 32×32）。** 全部内置物品贴图（核心模组 44 件 + 星系模组 7 件 = 51 件）已默认采用统一 **GTNH 32×32** 工业像素画风，不再需要外部资源包，旧版 16×16 物品绘制死代码与历史对照包已移除。后续新增物品均沿用 `tools/art/gtnh/`、`PowerArt.java`、`MultiblockArt.java`、`ChemArt.java`、`LogisticsArt.java`、`DysonArt.java` 与 `tools/art/StellarisArt.java` 的调色盘与描边规范，并由 `tools/test_bundle.py` 自动守卫分辨率一致性。
 
-**GTNH 风格多方块大型设备、钛前化工、钛后物流塔与中期戴森云（`plan.sencly.multiblock` + `ChemicalTower` + `LogisticsTower` + `DysonSwarm`）。** 内置可复用的多方块蓝图校验、仓室绑定（`sencly:machine_casing`、`sencly:chem_casing`、`sencly:logistics_casing`、`sencly:dyson_casing`、`sencly:research_glass`、`sencly:energy_hatch`、`sencly:item_hatch`）与**全息结构投影仪（`sencly:structure_projector`）**——右键任意多方块主控开启 20 秒 3D 蓝图虚影，潜行右键可消耗背包材料一键自动搭建。包含：3×3×3 叠层**矩阵研究站**（蓝→红→黄→紫→绿五级矩阵）、红→黄段 3×3×3 叠层**化工反应塔**（钛前化工）、严格锁定在「异星钛冶金」之后的 3×3×5 **行星物流塔（PLS）**与 5×5×7 **星际物流塔（ILS）**，以及**游戏中期起步的 3×3×5 戴森云工程**（**电磁轨道弹射器**向恒星轨道发射太阳帆、**射线接收站**输出 176～6,400 FE/t 或装入**引力透镜** 1.5× 增幅至 9,600 FE/t，为后续戴森球主体与反物质产线蓄力）。
+**GTNH 风格多方块大型设备、钛前化工、钛后物流塔与中期戴森云（`plan.sencly.multiblock` + `ChemicalTower` + `LogisticsTower` + `DysonSwarm`）。** 内置可复用的多方块蓝图校验、仓室绑定（`sencly:machine_casing`、`sencly:chem_casing`、`sencly:logistics_casing`、`sencly:dyson_casing`、`sencly:research_glass`、`sencly:energy_hatch`、`sencly:item_hatch`）、**GTNH 风格 3D/分层多方块 JEI 蓝图（对任意主控按 `R` 查看旋转 3D 成品、分层切片、2D 俯视网格与总耗材）**，以及**全息结构投影仪（`sencly:structure_projector`）**——右键主控开启 20 秒 3D 蓝图虚影与右侧实时缺块 HUD 清单（障碍物以 3D 红叉标出），潜行右键消耗背包材料一键搭建，或对已成型的叠层矩阵塔/化工塔自动逐层加高（1→4 层提速至 2.5×）。包含：3×3×3 叠层**矩阵研究站**（蓝→红→黄→紫→绿五级矩阵）、红→黄段 3×3×3 叠层**化工反应塔**（钛前化工，全套 11 条工艺已接入 JEI）、严格锁定在「异星钛冶金」之后的 3×3×5 **行星物流塔（PLS）**与 5×5×7 **星际物流塔（ILS）**，以及**游戏中期起步的 3×3×5 戴森云工程**（**电磁轨道弹射器**向恒星轨道发射太阳帆、**射线接收站**输出 176～6,400 FE/t 或装入**引力透镜** 1.5× 增幅至 9,600 FE/t，底座能源仓自动切换为发电输出仓直连电网/线缆）。
 
 **自研阶梯发电与跨星能量枢纽（`sencly`）。** 在燃煤发电机（40 FE/t）与架空电网基础上，内置完整戴森球风格自研电力体系：**风力涡轮机**（24～64 FE/t 随海拔与风雨加成）、**太阳能板**（48 FE/t 无煤邻星开荒）、**高阶热能发电机**（180 FE/t 基荷）、**能量枢纽 + 工业蓄电池**（200,000 FE / 400 FE/t 充放电双模式切换，母星充饱运往隔壁星放电），以及中期**3×3×5 射线接收站**（恒星射线能最高 9,600 FE/t）。
 
-**模块拆分、无人深空式星际飞行与外部 Stellaris 框架。** 工厂、多方块物流与戴森云继续由 `sencly-core` 提供，旧注册 ID 保持 `sencly`；矩阵科技树已扩展至 12 节点 3×4 网格（母星蓝/红/化工/黄 → 恒星系勘测/星际航行/异星钛冶金/PLS → ILS/信息矩阵紫/引力矩阵绿/中期戴森云工程），并通过 `mods.lock.json` 正式接入外部 **`Stellaris 1.4.25` + `Potentials 0.7.1`** 太空框架，同时在 `sencly-stellaris` 自研**无人深空式可自由驾驶星舰（`sencly_stellaris:starship`）+ `star_space` 3D 实景恒星系空域 + 脉冲引擎（Pulse Drive）+ 3D 行星与动态戴森云太阳帆环带渲染 + 舰载采矿激光（左键）+ 空间翘曲器瞬间跃迁（B 键）+ 第一人称座舱 HUD + 物理小行星带**。见 [模块边界与升级](docs/architecture/sencly-modules.md) 和 [星系模块](modules/stellaris/README.md)。
+**模块拆分、戴森轨道主界面、无人深空式星际飞行与外部 Stellaris 框架。** 工厂、多方块物流、全套 JEI 工艺（含自动冶炼炉/辊式破碎机/化工塔/矩阵塔/多方块蓝图）与戴森云由 `sencly-core` 提供（严格保持零 Mixin，旧注册 ID 保持 `sencly`）；戴森轨道主菜单与开场跃舱演出由 `sencly-arrival` 承载；矩阵科技树已扩展至 12 节点 3×4 网格（悬停缺料提示、可研究节点脉冲高亮、方向键导航），并通过 `mods.lock.json` 正式接入外部 **`Stellaris 1.4.25` + `Potentials 0.7.1`** 太空框架，同时在 `sencly-stellaris` 自研**无人深空式可自由驾驶星舰（`sencly_stellaris:starship`）+ `star_space` 3D 实景恒星系空域 + 脉冲引擎（Pulse Drive）+ 屏幕边缘星球罗盘 + 3D 行星与动态戴森云太阳帆环带渲染 + 舰载采矿激光（左键）+ 空间翘曲器瞬间跃迁（B 键）+ 第一人称座舱 HUD + 物理小行星带**。见 [模块边界与升级](docs/architecture/sencly-modules.md) 和 [星系模块](modules/stellaris/README.md)。
 
 **作者 Sencly**　｜　0.3.0　｜　Minecraft Java 1.21.1 · NeoForge 21.1.211 · Java 21
 
@@ -235,7 +235,7 @@ python -B tools/onboarding/preflight.py "D:\天书工程测试副本" --lock mod
   - **第一章 · 蓝矩阵**：从原版木石与长明号补给起步 → 采矿上带 → 通电建厂 → 矩阵研究站 → **蓝·电磁矩阵** → **点亮科技树（按 `T` 打开）**。
   - **第二章 · 红矩阵**：蓝矩阵启程 → 解锁能量科技、电路板、储能基片 → **红·能量矩阵**。
   - **第三章 · 黄矩阵**：红矩阵启程 → 微晶、处理器、光晶格、晶构基片 → **黄·结构矩阵**。
-  - **第四章 · 星际航行与异星钛（框架）**：黄矩阵启程 → 精密工程（堵料报警器）+ 恒星系勘测（星图）→ **星际航行（轨道推进器）** → 粗钛矿与钛合金板（邻星框架）。
+  - **第四章 · 星际航行与异星钛**：黄矩阵启程 → 精密工程（堵料报警器）+ 恒星系勘测（星图）→ **星际航行（远辰星舰 3D 无缝出大气层 / 传统火箭）** → 登月采粗钛与化工酸浸 3× 提纯 → 钛合金板 → 3×3×5 PLS / 5×5×7 ILS、紫/绿矩阵、空间翘曲器与中期戴森云。
 - **专题 · 阶段工艺指南（4 章，全选修，讲清每个阶段该怎么干活）**：
   - **专题一 · 发电与供能指南**（手摇过渡 → 燃煤与架空电网 → 风/光/热自研电厂 → 跨星能量枢纽与中期戴森云射线接收）
   - **专题二 · 采矿、物流与仓储**（扩采、运输带分合与取货、工业仓库、流体储罐与泵、二代矿机）
@@ -333,16 +333,19 @@ PCL 实例与其他整合包隔离。工程保存自制模组源码、任务配�
 | `pack/kubejs/server_scripts/sencly_industry.js` | 23 个合成配方和 5 个机械动力工序 |
 | `src/main/java/plan/sencly/MachineBlock.java` | 机器放置、方向和交互 |
 | `src/main/java/plan/sencly/BeltRenderer.java` | 运输带货物移动和转弯显示 |
-| `src/main/java/plan/sencly/Opening.java`、`Cab.java`、`mixin/ArrivalCamera.java` | 跃出货舱、货舰解体、镜头和界面恢复 |
-| `src/main/java/plan/sencly/Wreck.java` | 残骸选址、船体结构、信标与丢失补救 |
-| `src/main/java/plan/sencly/Sencly.java` | 开局物资、中文手册、交互与母港范围 |
-| `src/main/java/plan/sencly/Route.java` | 航线存档、距离、铜板库存和站点管理 |
-| `src/main/java/plan/sencly/Raid.java` | 三波防守、状态条、奖励与清理 |
-| `src/main/resources/data/sencly/recipe/` | 10 个配方，含 6 张基础工业配方 |
-| `tools/QuestAudit.java` | 使用 FTB Library 离线核对章节、任务编号、依赖、坐标与中文文本 |
-| `tools/art/Art.java` | 核心设备面板、十帧带面动画、矿点贴图与 PCL 图标（物品贴图已统一为内置 GTNH 32×32，绘制源见 `tools/art/gtnh/`、`StellarisArt.java`） |
+| `src/main/java/plan/sencly/TeamTechScreen.java` | `[T]` 团队科技树（12 节点 3×4 DAG、悬停缺料提示、脉冲高亮与个人强化） |
+| `src/main/java/plan/sencly/MultiblockJei.java`、`multiblock/MultiblockPreviewRenderer.java` | GTNH 风格 3D/分层多方块 JEI 蓝图、20 秒 3D 虚影、实时右侧缺块 HUD 与 1→4 层自动加高 |
+| `src/main/java/plan/sencly/PowerWireHud.java`、`WrenchGridHud.java` | 接线盘实时跨度/铜线消耗 HUD 与 3D 起点菱标、工程扳手九宫格直观转向 |
+| `modules/arrival/src/main/java/plan/sencly/arrival/` | 戴森轨道主界面（`WorkshopTitle`）、开场跃舱演出（`Opening`/`Cab`）、残骸信标（`Wreck`）与客户端 Mixin |
+| `modules/outpost/src/main/java/plan/sencly/outpost/` | 母港安全区、前哨补给（`OutpostService`）与三波星潮防守（`Raid`） |
+| `modules/stellaris/src/main/java/plan/sencly/stellaris/` | 恒星系星图、无人深空式星舰、`star_space` 3D 空域、座舱 HUD 与伴生异星钛 |
+| `src/main/java/plan/sencly/Sencly.java`、`Route.java` | 开局物资、中文手册、交互注册与纯数据航线/残骸持久化存档 |
+| `src/main/resources/data/sencly/recipe/` & `modules/stellaris/.../recipe/` | 全套数据驱动配方（含科技门控 `sencly:research_shaped`） |
+| `tools/QuestAudit.java`、`tools/run_java_tests.py` | 一键编译运行全部 9 套独立 Java 单测、双镜像任务审计与离线 `audit-regression` 探针 |
+| `tools/test_pack_integrity.py` | 静态完整性门禁（配方/ID/科技节点/双份镜像/32×32 GTNH 贴图/任务零交叉/零 Mixin 与登出清理） |
+| `tools/art/Art.java` | 核心设备面板、十帧带面动画、矿点贴图与 PCL 图标（物品贴图已统一为内置 GTNH 32×32，绘制源见 `tools/art/gtnh/`、`MultiblockArt.java`、`StellarisArt.java`） |
 | `tools/art/models.py` | 运行 `python tools/art/models.py` 可更新八种工业设备的模型 JSON |
-| `src/test/java/plan/sencly/Smoke.java` | 仅用于自动化测试，正式模组不包含此类 |
+| `src/test/java/plan/sencly/Smoke.java` | 仅用于实机 1.21.1 自动化冒烟与 `SENCLY_CAPTURE=1` 截图验收，正式模组不包含此类 |
 
 本机离线构建使用 Python 3.11 以上、JDK 21 和已有的 PCL 库。工作区的 `.build/JAVA21` 优先于 `JAVA_HOME`。默认从 `D:\.minecraft` 读取已有的 NeoForge 21.1.211 配置、原版客户端及列出的模组。可设置 `SENCLY_MC` 切换根目录。
 

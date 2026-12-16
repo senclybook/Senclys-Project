@@ -6,7 +6,8 @@
 - `tools/build.py` — 声明式多模块构建管线，编译并隔离校验全部 4 个自制 JAR（`sencly-core`、`sencly-arrival`、`sencly-outpost`、`sencly-stellaris`）
 - `tools/bundle.py` — 从当前源码重新构建并输出源码包与 0.2.0 增量包
 - `tools/fetch_locked_addons.py` — 从 `mods.lock.json` 锁定的官方 CDN 拉取并按 SHA-256 校验 7 个扩展模组（KubeJS、Rhino、Oritech、Athena、GeckoLib、Potentials、Stellaris）
-- `tools/test_bundle.py`、`tools/test_fetch_locked_addons.py`、`tools/test_pack_integrity.py` — 离线打包、依赖锁、配方/注册 ID/科技节点/双份镜像完整性单元测试
+- `tools/test_bundle.py`、`tools/test_fetch_locked_addons.py`、`tools/test_flight_quest_contract.py`、`tools/test_pack_integrity.py` — 离线打包、依赖锁、配方/注册 ID/科技节点/双份镜像/32×32 GTNH 贴图/任务零交叉/核心零 Mixin 与登出清理单元测试（共 38 项，含 `tools/onboarding`）
+- `tools/run_java_tests.py` — 一键编译并执行全部 9 套独立 Java 单测、双镜像 `QuestAudit` 与离线 `audit-regression` 探针（共 15 套，自动清理临时编译目录）
 
 ## 2. 任务审计与奖励平衡
 - `tools/QuestAudit.java` — 基于 FTB Library 离线核对 2 分组 8 章 96 任务、旧档 ID 兼容性、反白嫖规则、主线闭环与镜像同步

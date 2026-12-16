@@ -85,7 +85,8 @@ public final class MultiblockNet {
             for (Slot s : bp.slotsForTiers(nextTier)) {
                 if (s.ly() >= res.tiers() && s.role() != Role.AIR) {
                     BlockPos wp = MultiblockHost.toBlockPos(res.facing().toWorld(MultiblockHost.toPos(origin), s.lx(), s.ly(), s.lz()));
-                    byte kind = s.role() == Role.GLASS ? (byte) 2 : (byte) 1;
+                    byte kind = s.role() == Role.GLASS ? (byte) 2
+                        : s.role() == Role.CHEM_CASING ? (byte) 5 : (byte) 1;
                     ghosts.add(new Ghost(wp, kind, s.preferredBlockId()));
                 }
             }

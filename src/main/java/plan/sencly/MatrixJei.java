@@ -110,8 +110,8 @@ public final class MatrixJei implements IModPlugin {
                     + "【提纯工艺】直烧 1× 钛锭 · 磨粉 2× 钛粉 · 化工反应塔酸浸 3× 钛粉 + 回收硫粉！")));
         registration.addIngredientInfo(new ItemStack(MultiblockBlocks.PROJECTOR.get()), VanillaTypes.ITEM_STACK,
             Component.literal("【全息结构投影仪（GTNH 风格）】\n"
-                + "· 右键任意多方块主控：投射 20 秒 3D 蓝图虚影并诊断缺失方块。\n"
-                + "· 潜行右键主控：自动消耗背包对应材料一键搭建完整结构。\n"
+                + "· 右键任意多方块主控：投射 20 秒 3D 蓝图虚影，并在右上角实时显示剩余待补方块清单。\n"
+                + "· 潜行右键主控：自动消耗背包材料一键搭建；对已成型的矩阵塔/化工塔潜行右键还可自动逐层加高（最高 4 层 2.5× 提速）！\n"
                 + "· 在 JEI 中对本物品按 U 或对任意多方块主控按 R，即可查看 3D 成品、逐层切片与总材料清单！"));
         registration.addIngredientInfo(
             List.of(new ItemStack(TieredPower.EXCHANGER_BLOCK.get()), new ItemStack(TieredPower.ENERGY_CELL.get())),
@@ -119,6 +119,30 @@ public final class MatrixJei implements IModPlugin {
             Component.literal("【跨星运电系统（能量枢纽 + 工业蓄电池）】\n"
                 + "· 空手潜行右键能量枢纽可切换「充电模式」与「放电模式」（双向 400 FE/t）。\n"
                 + "· 单枚工业蓄电池可储电 200,000 FE；母星充满后运至隔壁星放电，即可驱动异星钛产线，并支持 ILS 星际物流塔全自动跨星调运。"));
+        registration.addIngredientInfo(
+            List.of(new ItemStack(TieredPower.THERMAL_BLOCK.get()), new ItemStack(ChemicalTower.REFINED_FUEL.get()),
+                new ItemStack(ChemicalTower.GRAPHITE.get())),
+            VanillaTypes.ITEM_STACK,
+            Component.literal("【高阶热能发电机燃料热值（180 FE/t）】\n"
+                + "· 煤炭/木炭：14,400 FE（80 刻） · 干海带块：18,000 FE（100 刻）\n"
+                + "· 高纯石墨：36,000 FE（200 刻） · 烈焰棒：54,000 FE（300 刻）\n"
+                + "· 精炼合成燃油：90,000 FE（500 刻） · 煤炭块：144,000 FE（800 刻）\n"
+                + "支持传送带与漏斗自动供料，接红石可暂停燃烧。"));
+        registration.addIngredientInfo(
+            List.of(new ItemStack(LogisticsTower.PLANETARY.get()), new ItemStack(LogisticsTower.INTERSTELLAR.get()),
+                new ItemStack(LogisticsTower.DRONE.get()), new ItemStack(LogisticsTower.VESSEL.get())),
+            VanillaTypes.ITEM_STACK,
+            Component.literal("【钛后多方块物流网络（PLS / ILS）】\n"
+                + "· PLS（3×3×5）：装入无人机（上限 16）在同星球 #1~#16 频道自动调货。\n"
+                + "· ILS（5×5×7）：加装星际运输船（上限 8）跨维度自动互运钛矿与满电工业蓄电池。\n"
+                + "· 操作：空手潜行右键切仓储/供应/需求 · 扳手切频道 · 第 9 格放样品锁货 · 底座任意块可换能源/物料仓。"));
+        BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse("sencly_stellaris:starship")).ifPresent(ship ->
+            registration.addIngredientInfo(List.of(new ItemStack(ship), new ItemStack(Sencly.WARPER.get())),
+                VanillaTypes.ITEM_STACK,
+                Component.literal("【远辰星际飞船 · 3D 太空无缝航行】\n"
+                    + "· 解锁「星际航行」后，右键登舱抬头爬升过 Y=380 即可冲出大气层进入 3D 恒星系空域。\n"
+                    + "· 驾驶：W/S 推力 · 鼠标转向 · G 脉冲引擎 · 左键舰载激光采小行星 · 绿矩阵解锁后按 [B] 消耗空间翘曲器瞬间跃迁。\n"
+                    + "· 补给：手持精炼燃油、燃油桶、煤块或工业蓄电池右键飞船加油；空手潜行右键可收纳回背包。")));
         registration.addIngredientInfo(
             List.of(new ItemStack(DysonSwarm.RAIL_EJECTOR.get()), new ItemStack(DysonSwarm.RAY_RECEIVER.get()),
                 new ItemStack(DysonSwarm.SOLAR_SAIL.get()), new ItemStack(DysonSwarm.GRAVITON_LENS.get())),
@@ -187,6 +211,9 @@ public final class MatrixJei implements IModPlugin {
                 var technology = new ItemStack(MatrixManufacturer.item(batch.product())).getHoverName();
                 extras.addText(Component.translatable("jei.sencly.matrix.requires", technology), getWidth(), 12)
                     .setPosition(0, 41).setColor(0xFF8E5318).setTextAlignment(HorizontalAlignment.CENTER);
+            } else {
+                extras.addText(Component.literal("3×3×3 矩阵塔 · 叠4层提速2.5×"), getWidth(), 12)
+                    .setPosition(0, 41).setColor(0xFF0F766E).setTextAlignment(HorizontalAlignment.CENTER);
             }
         }
     }

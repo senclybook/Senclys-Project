@@ -252,6 +252,16 @@ public final class Smoke {
                         techTreeGrab=true;
                         net.minecraft.client.Screenshot.grab(mc.gameDirectory,"tech_tree_live.png",mc.getMainRenderTarget(),c->{});
                         mc.setScreen(null);
+                    } else if(fastLaserTicks>=125 && !holoGrab && mc.screen==null) {
+                        holoGrab=true;
+                        net.minecraft.client.Screenshot.grab(mc.gameDirectory,"hologram_hud.png",mc.getMainRenderTarget(),c->{});
+                    } else if(fastLaserTicks>=129 && !prodOpen) {
+                        prodOpen=true;
+                        mc.setScreen(new ProductionScreen());
+                    } else if(fastLaserTicks>=137 && !prodGrab && mc.screen instanceof ProductionScreen) {
+                        prodGrab=true;
+                        net.minecraft.client.Screenshot.grab(mc.gameDirectory,"production_screen.png",mc.getMainRenderTarget(),c->{});
+                        mc.setScreen(null);
                     }
                 }
             }
@@ -390,7 +400,7 @@ public final class Smoke {
 
     static volatile boolean clientInGame;
     static boolean titleShot, fastRan, laserShot1, laserShot2, jeiShot1, jeiShot1Grab, jeiShot1Layer, jeiShot1LayerGrab,
-        jeiShot2, jeiShot2Grab, jeiShot3, jeiShot3Grab, techTreeOpen, techTreeGrab;
+        jeiShot2, jeiShot2Grab, jeiShot3, jeiShot3Grab, techTreeOpen, techTreeGrab, holoGrab, prodOpen, prodGrab;
     static int fastLaserTicks;
     @SubscribeEvent public static void server(ServerTickEvent.Post e) {
         if(done||requestsBook||!launched||!Boolean.getBoolean("sencly.test")) return;
@@ -399,7 +409,7 @@ public final class Smoke {
             var players=e.getServer().getPlayerList().getPlayers();
             if(players.isEmpty()) return;
             ServerPlayer sp=players.getFirst();
-            if(Boolean.getBoolean("sencly.capture") && fastLaserTicks<122) {
+            if(Boolean.getBoolean("sencly.capture") && fastLaserTicks<145) {
                 if(!clientInGame) return;
                 fastLaserTicks++;
                 if(fastLaserTicks==15) {
@@ -422,6 +432,17 @@ public final class Smoke {
                     sp.getInventory().add(new ItemStack(MatrixManufacturer.item("sencly:matrix_blue"), 16));
                     sp.getInventory().add(new ItemStack(MatrixManufacturer.item("sencly:matrix_red"), 12));
                     plan.sencly.research.Research.unlockTree(sp, false);
+                }
+                if(fastLaserTicks==118) {
+                    BlockPos ctrl=new BlockPos(0,121,4);
+                    l.setBlockAndUpdate(ctrl,MatrixContent.LAB.get().defaultBlockState());
+                    // Put a stone obstacle inside hollow core so red X-cross highlight is visible too!
+                    l.setBlockAndUpdate(ctrl.south(),Blocks.COBBLESTONE.defaultBlockState());
+                    sp.teleportTo(l,0.5,121.0,-1.2,0f,12f);
+                    sp.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(plan.sencly.multiblock.MultiblockBlocks.PROJECTOR.get()));
+                    if(l.getBlockEntity(ctrl) instanceof plan.sencly.multiblock.MultiblockHost host) {
+                        plan.sencly.multiblock.MultiblockBlocks.ProjectorItem.inspect(l,sp,ctrl,host);
+                    }
                 }
                 return;
             }

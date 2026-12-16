@@ -2,23 +2,35 @@ package plan.sencly.multiblock;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
 /**
- * Client-side 3D GTNH hologram preview renderer (zero mixins, Embeddium-safe).
+ * Client-side 3D GTNH hologram preview renderer + live on-screen checklist HUD (zero mixins, Embeddium-safe).
  * Ghost boxes fade dynamically and vanish the instant a matching block is placed at that position.
  */
 @EventBusSubscriber(modid = "sencly", value = Dist.CLIENT)
 public final class MultiblockPreviewRenderer {
     private static final long DURATION_MS = 20_000L;
+
+    private static boolean satisfied(net.minecraft.client.multiplayer.ClientLevel level, MultiblockNet.Ghost g) {
+        if (!level.hasChunkAt(g.pos())) return false;
+        String actual = BuiltInRegistries.BLOCK.getKey(level.getBlockState(g.pos()).getBlock()).toString();
+        if (actual.equals(g.expectedBlockId())) return true;
+        return (g.kind() == 4 || g.kind() == 7 || g.kind() == 9)
+            && (actual.equals("sencly:energy_hatch") || actual.equals("sencly:item_hatch"));
+    }
 
     @SubscribeEvent
     public static void render(RenderLevelStageEvent event) {
@@ -45,12 +57,7 @@ public final class MultiblockPreviewRenderer {
         PoseStack.Pose pose = event.getPoseStack().last();
 
         for (var g : hologram.ghosts()) {
-            if (!level.hasChunkAt(g.pos())) continue;
-            // Disappear automatically once player places the right block (or clears an air slot)!
-            String actual = BuiltInRegistries.BLOCK.getKey(level.getBlockState(g.pos()).getBlock()).toString();
-            if (actual.equals(g.expectedBlockId())) continue;
-            if ((g.kind() == 4 || g.kind() == 7 || g.kind() == 9)
-                    && (actual.equals("sencly:energy_hatch") || actual.equals("sencly:item_hatch"))) continue;
+            if (!level.hasChunkAt(g.pos()) || satisfied(level, g)) continue;
 
             float r, gr, b;
             switch (g.kind()) {
@@ -69,8 +76,109 @@ public final class MultiblockPreviewRenderer {
             double z0 = g.pos().getZ() - cam.z + 0.03;
             double x1 = x0 + 0.94, y1 = y0 + 0.94, z1 = z0 + 0.94;
             drawBox(out, pose, (float) x0, (float) y0, (float) z0, (float) x1, (float) y1, (float) z1, r, gr, b, alpha);
+            // Draw inner red diagonal X-cross on blocking obstacles so dig-out targets stand out unmistakably
+            if (g.kind() == 3) {
+                edge(out, pose, (float) x0, (float) y0, (float) z0, (float) x1, (float) y1, (float) z1, r, gr, b, alpha);
+                edge(out, pose, (float) x1, (float) y0, (float) z0, (float) x0, (float) y1, (float) z1, r, gr, b, alpha);
+                edge(out, pose, (float) x0, (float) y0, (float) z1, (float) x1, (float) y1, (float) z0, r, gr, b, alpha);
+                edge(out, pose, (float) x1, (float) y0, (float) z1, (float) x0, (float) y1, (float) z0, r, gr, b, alpha);
+            }
         }
         source.endBatch(linesType);
+    }
+
+    /** Live top-right GTNH hologram checklist HUD showing remaining blocks in real time as the player builds. */
+    @SubscribeEvent
+    public static void renderHud(RenderGuiEvent.Post event) {
+        var mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null || mc.screen != null || mc.options.hideGui) return;
+        var hologram = MultiblockNet.latest;
+        if (hologram == null || hologram.ghosts().isEmpty()) return;
+        if (!mc.level.dimension().location().equals(hologram.dimension())) return;
+        long elapsed = System.currentTimeMillis() - MultiblockNet.receivedAtMs;
+        if (elapsed > DURATION_MS) return;
+
+        Map<Byte, Integer> counts = new LinkedHashMap<>();
+        int remaining = 0;
+        for (var g : hologram.ghosts()) {
+            if (satisfied(mc.level, g)) continue;
+            remaining++;
+            counts.merge(g.kind(), 1, Integer::sum);
+        }
+
+        GuiGraphics gg = event.getGuiGraphics();
+        Font font = mc.font;
+        int secLeft = Math.max(1, (int) ((DURATION_MS - elapsed + 999L) / 1000L));
+        String title = remaining == 0
+            ? "全息蓝图 · ✓ 槽位已补齐"
+            : "全息蓝图 · 尚缺 " + remaining + " 处（" + secLeft + "s）";
+        String footer = "潜行右键主控一键搭建/加高";
+
+        int maxW = Math.max(font.width(title), font.width(footer));
+        for (var e : counts.entrySet()) {
+            String row = kindLabel(e.getKey()) + " ×" + e.getValue();
+            maxW = Math.max(maxW, font.width(row) + 10);
+        }
+        int boxW = Math.max(138, maxW + 14);
+        int rows = counts.isEmpty() ? 1 : counts.size();
+        int boxH = 26 + rows * 11 + 12;
+        int x = gg.guiWidth() - boxW - 8;
+        int y = Math.max(40, (gg.guiHeight() - boxH) / 3);
+
+        gg.fill(x, y, x + boxW, y + boxH, 0xB8081420);
+        gg.fill(x, y, x + boxW, y + 1, remaining == 0 ? 0xFF4ADE80 : 0xFF38BDF8);
+        gg.fill(x, y + boxH - 1, x + boxW, y + boxH, 0xFF334155);
+        gg.drawString(font, title, x + 7, y + 5, remaining == 0 ? 0xFF6EE7B7 : 0xFFE2F5FF, false);
+
+        // Countdown bar
+        int barW = boxW - 14;
+        int filled = (int) Math.round(barW * (1.0 - elapsed / (double) DURATION_MS));
+        gg.fill(x + 7, y + 16, x + 7 + barW, y + 18, 0xFF1E293B);
+        if (filled > 0) {
+            gg.fill(x + 7, y + 16, x + 7 + filled, y + 18, remaining == 0 ? 0xFF4ADE80 : 0xFF38BDF8);
+        }
+
+        int ry = y + 22;
+        if (counts.isEmpty()) {
+            gg.drawString(font, "右键主控即可刷新并成型！", x + 7, ry, 0xFF86EFAC, false);
+            ry += 11;
+        } else {
+            for (var e : counts.entrySet()) {
+                int col = kindColor(e.getKey());
+                gg.fill(x + 7, ry + 1, x + 13, ry + 7, col);
+                gg.drawString(font, kindLabel(e.getKey()) + " ×" + e.getValue(), x + 17, ry, 0xFFE2E8F0, false);
+                ry += 11;
+            }
+        }
+        gg.drawString(font, footer, x + 7, ry + 1, 0xFF94A3B8, false);
+    }
+
+    private static String kindLabel(byte kind) {
+        return switch (kind) {
+            case 2 -> "科研观察玻璃";
+            case 3 -> "清理阻挡/杂物";
+            case 4 -> "底层机械块(可换仓)";
+            case 5 -> "耐腐化工机械方块";
+            case 6 -> "钛合金物流结构块";
+            case 7 -> "物流底座(可换仓)";
+            case 8 -> "戴森工程结构块";
+            case 9 -> "戴森底座(可换仓)";
+            default -> "标准工业机械方块";
+        };
+    }
+
+    private static int kindColor(byte kind) {
+        return switch (kind) {
+            case 2 -> 0xFF73E6FF;
+            case 3 -> 0xFFFF5247;
+            case 4 -> 0xFFFFCC59;
+            case 5 -> 0xFF59F285;
+            case 6 -> 0xFFC7B8FF;
+            case 7 -> 0xFFFAD17A;
+            case 8 -> 0xFFFFD640;
+            case 9 -> 0xFFFA9E47;
+            default -> 0xFF59F2D9;
+        };
     }
 
     private static void drawBox(VertexConsumer out, PoseStack.Pose pose,

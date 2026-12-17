@@ -26,6 +26,8 @@ final class CreativeTabs {
                 add(output, "sencly", "terminal", "wrench", "power_cell", "visor", "extractor",
                     "jetpack", "charging_dock", "visor_mk2", "extractor_mk2", "miner", "miner_mk2",
                     "copper_deposit", "iron_deposit", "coal_deposit", "redstone_deposit");
+                if (BuiltInRegistries.ITEM.containsKey(Industry.RAW_TITANIUM))
+                    add(output, "sencly", "titanium_deposit");
                 // Generate power, distribute it, then run a processing line.
                 add(output, "sencly", "coal_generator", "power_pole", "wire_spool", "power_cable",
                     "accumulator", "line_probe", "wind_turbine", "solar_panel", "thermal_generator",

@@ -1,15 +1,21 @@
 package plan.sencly;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EntityBlock;
@@ -37,6 +43,9 @@ final class Industry {
     static final DeferredBlock<Deposit> COPPER=ore("copper",Items.RAW_COPPER);
     static final DeferredBlock<Deposit> COAL=ore("coal",Items.COAL);
     static final DeferredBlock<Deposit> REDSTONE=ore("redstone",Items.REDSTONE);
+    // Resolve the optional companion's item only after item registration. No satellite classes in core.
+    static final ResourceLocation RAW_TITANIUM=ResourceLocation.parse("sencly_stellaris:raw_titanium");
+    static final DeferredBlock<Deposit> TITANIUM=ore("titanium",()->BuiltInRegistries.ITEM.get(RAW_TITANIUM));
     static final DeferredBlock<MachineBlock> MINER2=machine("miner_mk2",false);
     static final DeferredBlock<MachineBlock> ASSEMBLER=machine("assembler",false);
     static final DeferredBlock<MachineBlock> CRUSHER=machine("crusher",false);
@@ -51,7 +60,7 @@ final class Industry {
         ()->BlockEntityType.Builder.of(Machine::create,MINER.get(),BELT.get(),SMELTER.get(),SPLITTER.get(),SORTER.get(),CRUSHER.get(),MINER2.get(),ASSEMBLER.get(),DOCK.get(),REFINER.get()).build(null));
 
     static final Supplier<BlockEntityType<OreCell>> CELL=TYPES.register("deposit",
-        ()->BlockEntityType.Builder.of(OreCell::new,IRON.get(),COPPER.get(),COAL.get(),REDSTONE.get()).build(null));
+        ()->BlockEntityType.Builder.of(OreCell::new,IRON.get(),COPPER.get(),COAL.get(),REDSTONE.get(),TITANIUM.get()).build(null));
 
     static void register(IEventBus bus) {
         FEATURES.register("outcrop",Outcrop::new);
@@ -71,6 +80,10 @@ final class Industry {
     }
 
     private static DeferredBlock<Deposit> ore(String id,Item material) {
+        return ore(id,()->material);
+    }
+
+    private static DeferredBlock<Deposit> ore(String id,Supplier<Item> material) {
         var block=BLOCKS.registerBlock(id+"_deposit",p->new Deposit(p,material),
             Properties.of().strength(3,3).sound(SoundType.STONE).requiresCorrectToolForDrops().pushReaction(PushReaction.BLOCK));
         Sencly.ITEMS.registerItem(id + "_deposit", p -> ItemHints.block(block.get(), p, id + "_deposit"));
@@ -79,11 +92,19 @@ final class Industry {
 
     static final class Deposit extends Block implements EntityBlock {
         @Override public OreCell newBlockEntity(BlockPos pos,BlockState state) { return new OreCell(pos,state); }
-        final Item material;
-        Deposit(Properties p,Item material) {
+        private final Supplier<Item> material;
+        Item material() { return material.get(); }
+        Deposit(Properties p,Supplier<Item> material) {
             super(p);
             this.material=material;
             registerDefaultState(defaultBlockState().setValue(LEGACY_RESERVE,32));
+        }
+        @Override protected List<ItemStack> getDrops(BlockState state,LootParams.Builder context) {
+            // Breaking a depleted cell must not create a final extra unit after extraction.
+            var world=context.getLevel();
+            if(context.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof OreCell cell
+                    && cell.left(Production.get(world),world.getGameTime())==0) return List.of();
+            return super.getDrops(state,context);
         }
         @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) { b.add(LEGACY_RESERVE); }
     }
@@ -171,7 +192,9 @@ final class Industry {
         var rules=Production.get(level);
         var found=scan(level,origin);
         if(found.isEmpty()) {
-            Sencly.tell(p,SURVEY_RADIUS+" 格内未发现露天矿。试着前往主世界的新平原或沙漠。");
+            Sencly.tell(p,SURVEY_RADIUS+" 格内的已加载区块未发现可采露天矿。"+
+                (level.dimension()==net.minecraft.world.level.Level.OVERWORLD
+                    ? "试着前往新平原或沙漠。" : "请前往未探索的地表再试。"));
             return;
         }
         long now=level.getGameTime();

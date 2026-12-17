@@ -54,6 +54,7 @@ public final class Stellaris {
 
     public Stellaris(IEventBus bus) {
         StellarisItems.register(bus);
+        TitaniumOutcrop.register(bus);
         StarshipEntity.register(bus);
         bus.addListener(this::setup);
         NeoForge.EVENT_BUS.addListener(this::register);
@@ -336,7 +337,7 @@ public final class Stellaris {
     static String firstFlightStatus(MinecraftServer server, String label, String dimension) {
         if (!destinationLoaded(server, StarspaceMath.STAR_SPACE_ID)) return label + "：3D 空域未加载，无法按本航线起飞。";
         return destinationLoaded(server, dimension)
-            ? label + "（月球 · 正确开采戴斯矿可获得伴生粗钛）"
+            ? label + "（月球 · 紫色露天钛矿 / 戴斯矿伴生粗钛）"
             : label + "（月球维度未加载，不可着陆）";
     }
 
@@ -371,7 +372,7 @@ public final class Stellaris {
             : hasThruster ? "✓ 已备星际推进模块" : "○ 亦可合成星际推进模块组装 Stellaris 火箭"));
         Sencly.tell(player, "  4. 燃料与维生：精炼合成燃油/燃油桶/工业蓄电池均可给飞船加油；出舱采矿前请穿好满氧航天服。");
         Sencly.tell(player, "  5. 异星钛冶金：" + (titaniumTech ? "✓ 已解锁钛合金板工作台配方" : "○ 推荐同步解锁「异星钛冶金」")
-            + (moonReady ? " · 月球戴斯矿直接伴生粗钛，粗钛进化工塔酸浸可 3 倍出钛粉。" : ""));
+            + (moonReady ? " · 带上目镜、开采器和矿机。戴航天头盔也能长按 F 寻找露天钛矿，化工塔酸浸可得 3 倍钛粉。" : ""));
     }
 
     private int showAdmin(CommandSourceStack source, boolean init) {

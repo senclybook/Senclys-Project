@@ -42,6 +42,14 @@ public final class LogisticsMath {
         }
     }
 
+    /** Only actual home deliveries from a team's own off-world mines count toward its receipt. */
+    static int recordTitanium(int received, int accepted, java.util.UUID source, java.util.UUID destination,
+                              String from, String to) {
+        if (accepted <= 0 || source == null || !source.equals(destination) || !"minecraft:overworld".equals(to)
+                || !("stellaris:moon".equals(from) || "stellaris:mars".equals(from))) return received;
+        return Math.clamp((long) received + accepted, 0, VESSEL_BATCH);
+    }
+
     public static int clampChannel(int ch) {
         if (ch < 1) return MAX_CHANNELS;
         if (ch > MAX_CHANNELS) return 1;

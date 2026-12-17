@@ -17,6 +17,15 @@ public final class LogisticsMathTest {
         check(LogisticsMath.sharesNetwork(red, true, blue, true), "public both permits cross-team");
         check(!LogisticsMath.sharesNetwork(null, true, blue, true), "unclaimed legacy towers cannot ship");
 
+        String moon="stellaris:moon", mars="stellaris:mars", home="minecraft:overworld";
+        check(LogisticsMath.recordTitanium(0, 7, red, red, moon, home) == 7, "partial lunar shipment");
+        check(LogisticsMath.recordTitanium(7, 12, red, red, mars, home) == 16, "receipt capped at 16");
+        check(LogisticsMath.recordTitanium(2, 16, red, blue, moon, home) == 2, "public shipment excluded");
+        check(LogisticsMath.recordTitanium(2, 16, null, null, moon, home) == 2, "unbound towers excluded");
+        check(LogisticsMath.recordTitanium(2, 16, red, red, moon, mars) == 2, "not a home shipment");
+        check(LogisticsMath.recordTitanium(2, 16, red, red, home, home) == 2, "no drone credit");
+        check(LogisticsMath.recordTitanium(2, 16, red, red, "minecraft:the_end", home) == 2, "not a mining planet");
+        check(LogisticsMath.recordTitanium(2, 0, red, red, moon, home) == 2, "rejected cargo");
         // Channel wrapping
         check(LogisticsMath.clampChannel(0) == 16 && LogisticsMath.clampChannel(17) == 1
             && LogisticsMath.clampChannel(5) == 5, "channel wrap");

@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#sencly_stellaris:titanium_hosts",
+  "features": "sencly_stellaris:titanium_outcrop",
+  "step": "local_modifications"
+}

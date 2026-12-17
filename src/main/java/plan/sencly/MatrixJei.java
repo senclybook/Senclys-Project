@@ -84,7 +84,8 @@ public final class MatrixJei implements IModPlugin {
     // Plain searches narrow the catalog by job. No ingredient, recipe or upstream name is replaced.
     @Override public void registerIngredientAliases(IIngredientAliasRegistration registration) {
         route(registration, "天书采矿", "terminal", "visor", "visor_mk2", "extractor", "extractor_mk2",
-            "miner", "miner_mk2", "crusher", "smelter", "refiner");
+            "miner", "miner_mk2", "crusher", "smelter", "refiner",
+            "iron_deposit", "copper_deposit", "redstone_deposit", "coal_deposit", "titanium_deposit");
         route(registration, "天书物流", "belt", "splitter", "sorter", "warehouse", "line_probe", "jam_alarm",
             "fluid_tank", "fluid_pipe", "fluid_pump", "planetary_tower", "interstellar_tower",
             "logistics_drone", "logistics_vessel", "logistics_casing");
@@ -102,7 +103,7 @@ public final class MatrixJei implements IModPlugin {
             "matrix_lab", "chemical_reactor", "planetary_tower", "interstellar_tower",
             "rail_ejector", "vertical_silo", "ray_receiver");
         route(registration, "天书航天", "sencly_stellaris:star_chart", "sencly_stellaris:orbital_thruster",
-            "sencly_stellaris:starship", "sencly_stellaris:raw_titanium", "sencly_stellaris:titanium_dust",
+            "sencly_stellaris:starship", "titanium_deposit", "sencly_stellaris:raw_titanium", "sencly_stellaris:titanium_dust",
             "sencly_stellaris:titanium_ingot", "sencly_stellaris:titanium_alloy", "refined_fuel",
             "space_warper", "solar_sail", "graviton_lens", "carrier_rocket", "rail_ejector",
             "vertical_silo", "ray_receiver");
@@ -181,8 +182,8 @@ public final class MatrixJei implements IModPlugin {
         BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse("sencly_stellaris:raw_titanium")).ifPresent(ti ->
             registration.addIngredientInfo(new ItemStack(ti), VanillaTypes.ITEM_STACK,
                 Component.literal("【异星粗钛获取途径】\n"
-                    + "1. 月球（绯砂星）：开采月球戴斯矿石伴生 1× 异星粗钛（时运有效，勿用精准采集）。\n"
-                    + "2. 火星：火星铊石矿石伴生 2× 异星粗钛。火星紫金矿石完整掉落，不伴生粗钛。\n"
+                    + "1. 月球和火星的新地形有紫色露天钛矿。戴航天头盔、背包带目镜，长按 F 扫描。用激光取样或在矿格正上方放矿机。\n"
+                    + "2. 戴斯矿伴生 1 份，火星铊石矿伴生 2 份。要挖出原矿，勿用精准采集。火星紫金矿不伴生。\n"
                     + "3. 3D 恒星系空域：驾驶星际飞船用左键采矿激光直接开采富钛小行星。\n"
                     + "【提纯工艺】直烧 1× 钛锭 · 磨粉 2× 钛粉 · 化工反应塔酸浸 3× 钛粉 + 回收硫粉。")));
         registration.addIngredientInfo(new ItemStack(MultiblockBlocks.PROJECTOR.get()), VanillaTypes.ITEM_STACK,
@@ -211,7 +212,7 @@ public final class MatrixJei implements IModPlugin {
             VanillaTypes.ITEM_STACK,
             Component.literal("【钛后多方块物流网络（PLS / ILS）】\n"
                 + "· PLS（3×3×5）：装入无人机（上限 16）在同星球 #1~#16 频道自动调货。\n"
-                + "· ILS（5×5×7）：加装星际运输船（上限 8）跨维度自动互运钛矿与满电工业蓄电池。\n"
+                + "· ILS（5×5×7）：船放第 8 格，每艘每趟运 16 件。一端供 12,000 FE，调度器右键需求塔切换攒够 16 件再发。\n"
                 + "· 操作：空手潜行右键切仓储/供应/需求 · 扳手切频道 · 第 9 格放样品锁货 · 底座任意块可换能源/物料仓。"));
         BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse("sencly_stellaris:starship")).ifPresent(ship ->
             registration.addIngredientInfo(List.of(new ItemStack(ship), new ItemStack(Sencly.WARPER.get())),

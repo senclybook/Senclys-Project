@@ -112,12 +112,12 @@ public final class StarspaceMath {
             0x2E74B5, 0x45A863, 0x62C8FF, false, false
         ));
         list.add(new Body(
-            "first", moonTitle, "stellaris:moon", "无氧低重力 · 富集异星粗钛 / 戴斯矿",
+            "first", moonTitle, "stellaris:moon", "无氧低重力 · 露天钛矿 / 戴斯矿",
             fx, fy, fz, 54.0, 98.0,
             0xB8B5C8, 0x8F84AA, 0xA9C6FF, false, true
         ));
         list.add(new Body(
-            "mars", "赤锈星 · 火星", "stellaris:mars", "稀薄大气 · 高倍率粗钛 / 紫金 / 铊石",
+            "mars", "赤锈星 · 火星", "stellaris:mars", "稀薄大气 · 密集露天钛矿 / 紫金 / 铊石",
             Math.cos(marsAngle) * marsOrbit, 115.0, Math.sin(marsAngle) * marsOrbit, 62.0, 110.0,
             0xC95B34, 0x993E23, 0xFF9C5B, false, true
         ));

@@ -38,7 +38,7 @@ import plan.sencly.outpost.Raid;
 
 @EventBusSubscriber(modid="sencly")
 public final class Smoke {
-    private static final int QUEST_CHAPTERS=8, QUEST_COUNT=96;
+    private static final int QUEST_CHAPTERS=8, QUEST_COUNT=100;
     static boolean launched;
     static volatile boolean done;
     static volatile int tick, arrivalTicks;
@@ -942,6 +942,7 @@ public final class Smoke {
             for(long[] row:new long[][]{
                 {0x105,1},{0x101,0x105},{0x19,3},{0x201,0x204},{0x204,0x6200000000000005L - base},
                 {0x801,0x204},{0x803,0x802},{0x804,0x803},{0x809,0x804},{0x810,0x809},{0x808,0x814},{0x815,0x814},{0x816,0x808,0x815},
+                {0x817,0x816},{0x818,0x817},{0x819,0x817},{0x820,0x818},{0x821,0x820},{0x822,0x819,0x821},
                 {0x404,0x403},{0x601,0x403},{0x602,0x601},{0x603,0x602},{0x604,0x603},{0x606,0x604},{0x605,0x604},
                 {0x205,0x201},{0x305,0x302},{0x405,0x402},{0x508,0x507}}) {
                 var quest=file.getQuest(base+row[0]);
@@ -1304,6 +1305,140 @@ public final class Smoke {
         }
     }
 
+    private static void verifyTitanium(ServerLevel world) {
+        BlockPos ore=null;
+        // Only this disposable-world probe loads chunks. Gameplay scanning never does.
+        outer: for (int cx=0;cx<6;cx++) for (int cz=0;cz<6;cz++) {
+            var chunk=world.getChunk(cx,cz);
+            for (var pos:chunk.getBlockEntitiesPos()) {
+                if(chunk.getBlockState(pos).is(Industry.TITANIUM.get())) {
+                    ore=pos.immutable();
+                    break outer;
+                }
+            }
+        }
+        String label=world.dimension().location().toString();
+        check(ore!=null && world.isEmptyBlock(ore.above()) && world.getBlockEntity(ore) instanceof OreCell,
+            label+" generated a natural, accessible titanium outcrop");
+        check(Industry.scan(world,ore,64,Production.STANDARD).containsKey(Industry.TITANIUM.get()),
+            label+" titanium terminal survey");
+        var drill=place(world,ore.above(),Industry.MINER.get());
+        var cell=drill.ore();
+        var raw=plan.sencly.stellaris.StellarisItems.RAW_TITANIUM.get();
+        long now=world.getGameTime();
+        var samples=net.minecraft.world.level.block.Block.getDrops(world.getBlockState(ore),world,ore,cell);
+        check(samples.size()==1 && samples.getFirst().is(raw) && samples.getFirst().getCount()==1, label+" one destructive sample");
+        cell.mined=Production.STANDARD.capacity();
+        check(net.minecraft.world.level.block.Block.getDrops(world.getBlockState(ore),world,ore,cell).isEmpty(),
+            label+" exhausted deposit cannot drop a bonus sample");
+        cell.mined=0;
+        check(drill.period(Production.STANDARD)==20 && drill.mine(Production.STANDARD,now)
+            && drill.cargo.is(raw) && cell.left(Production.STANDARD,now)==9999, label+" Mk.I extracts raw Ti");
+        world.removeBlock(ore.above(),false);
+        drill=place(world,ore.above(),Industry.MINER2.get());
+        check(drill.period(Production.STANDARD)==10 && drill.mine(Production.FREE,now) && drill.cargo.is(raw)
+            && cell.mined==1, label+" Mk.II replacement and infinite mode preserve the debit");
+        drill.cargo=new ItemStack(raw,64);
+        check(!drill.mine(Production.STANDARD,now) && cell.mined==1, label+" blocked output preserves reserve");
+        drill.cargo=ItemStack.EMPTY;
+        var renew=new Production(1,20,false,false,true);
+        check(!drill.mine(renew,now) && drill.mine(renew,now+OreCell.RECOVERY), label+" depletion and renewal");
+    }
+
+    private static void verifySealedVisor(ServerLevel world, ServerPlayer p) {
+        var head=net.minecraft.world.entity.EquipmentSlot.HEAD;
+        var oldHead=p.getItemBySlot(head);
+        var oldHand=p.getOffhandItem();
+        BlockPos sample=p.blockPosition().east(3);
+        var previous=world.getBlockState(sample);
+        try {
+            world.setBlockAndUpdate(sample,Industry.TITANIUM.get().defaultBlockState());
+            var helmet=BuiltInRegistries.ITEM.get(ResourceLocation.parse("stellaris:space_suit_helmet"));
+            p.setItemSlot(head,new ItemStack(helmet));
+            p.setItemInHand(InteractionHand.OFF_HAND,new ItemStack(FieldKit.VISOR2.get()));
+            var scan=VisorScan.scan(p,142);
+            check(scan!=null && scan.radius()==96 && scan.hits().stream().anyMatch(hit ->
+                hit.kind().equals("titanium") && hit.pos().equals(sample) && hit.remaining()==10_000)
+                && p.getItemBySlot(head).is(helmet),"space helmet relays Mk.II visor, including titanium reserve");
+            p.setItemSlot(head,new ItemStack(Items.IRON_HELMET));
+            check(VisorScan.equipped(p)==null,"ordinary helmet cannot relay pocket visor");
+        } finally {
+            p.setItemSlot(head,oldHead);
+            p.setItemInHand(InteractionHand.OFF_HAND,oldHand);
+            world.setBlockAndUpdate(sample,previous);
+        }
+    }
+
+    private static void verifyFreight(ServerLevel home, ServerPlayer player, ServerLevel moon, BlockPos dest,
+                                      BlockPos from, java.util.UUID team) {
+        var bp=plan.sencly.multiblock.MultiblockBlueprint.INTERSTELLAR_TOWER;
+        placeBlueprint(home,dest,bp,null,null);
+        placeBlueprint(moon,from,bp,null,null);
+        var src=(LogisticsTower.TowerBE)moon.getBlockEntity(from);
+        var dst=(LogisticsTower.TowerBE)home.getBlockEntity(dest);
+        check(src.checkAndUpdate(moon).formed() && dst.checkAndUpdate(home).formed(),"Ti freight towers formed");
+        src.rebindTeam(team); dst.rebindTeam(team);
+        src.mode=LogisticsMath.Mode.SUPPLY;
+        dst.mode=LogisticsMath.Mode.DEMAND;
+        src.channel=dst.channel=16;
+        // The whole probe runs inside one ServerTickEvent.Post, before newly placed towers get
+        // their first block tick. Register both endpoints as the regular block tickers would.
+        src.tickServer(moon);
+        dst.tickServer(home);
+        dst.energy=24_000;
+        var raw=plan.sencly.stellaris.StellarisItems.RAW_TITANIUM.get();
+        src.setItem(LogisticsTower.SLOT_VESSELS,new ItemStack(LogisticsTower.VESSEL.get()));
+        dst.setItem(LogisticsTower.SLOT_FILTER,new ItemStack(raw));
+        var hit=new BlockHitResult(Vec3.atCenterOf(dest),Direction.UP,dest,false);
+        LogisticsTower.INTERSTELLAR.get().useItemOn(new ItemStack(Sencly.TERMINAL.get()),dst.getBlockState(),
+            home,dest,player,InteractionHand.MAIN_HAND,hit);
+        check(dst.bulkOnly,"terminal toggles cross-planet batching on demand tower");
+        var status=new net.minecraft.nbt.CompoundTag();
+        dst.writeJade(status);
+        check(status.getInt("Peers")==1 && status.getBoolean("BulkOnly"),"Jade sees online source and bulk mode");
+        src.setItem(0,new ItemStack(raw,10));
+        src.setItem(1,new ItemStack(raw,5));
+        src.setItem(2,new ItemStack(Items.COAL,64));
+        LogisticsTower.dispatchWaitingTowers(home.getServer());
+        check(dst.energy==24_000 && src.getItem(0).getCount()==10 && dst.getItem(0).isEmpty()
+            && dst.titaniumReceived==0,"15 eligible samples plus unrelated cargo: no early dispatch");
+        src.setItem(1,new ItemStack(raw,6));
+        for(int i=1;i<6;i++) dst.setItem(i,new ItemStack(Items.STONE,64));
+        dst.setItem(0,new ItemStack(raw,49));
+        LogisticsTower.dispatchWaitingTowers(home.getServer());
+        check(dst.energy==24_000 && src.getItem(1).getCount()==6 && dst.getItem(0).getCount()==49
+            && dst.titaniumReceived==0,"15 free slots: no partial load, FE loss or manual credit");
+        dst.setItem(0,new ItemStack(raw,48));
+        LogisticsTower.dispatchWaitingTowers(home.getServer());
+        check(dst.energy==12_000 && src.getItem(0).isEmpty() && src.getItem(1).isEmpty()
+            && src.getItem(2).getCount()==64 && dst.getItem(0).getCount()==64 && dst.titaniumReceived==16
+            && dst.tripsTotal==1,"mixed supply slots, one 16-Ti dispatch to home, one FE charge: trips="+dst.tripsTotal
+                +" energy="+dst.energy+" credited="+dst.titaniumReceived+" in slot="+dst.getItem(0).getCount());
+        var restored=new LogisticsTower.TowerBE(dest,dst.getBlockState());
+        restored.loadAdditional(dst.saveWithoutMetadata(home.registryAccess()),home.registryAccess());
+        check(restored.bulkOnly && restored.titaniumReceived==16 && restored.getItem(0).getCount()==64,
+            "delivery record and batching survive NBT");
+        restored.rebindTeam(java.util.UUID.randomUUID());
+        check(!restored.bulkOnly && restored.titaniumReceived==0 && restored.getItem(0).getCount()==64,
+            "tower rebind clears old team's receipt, preserves inventory");
+        var file=ServerQuestFile.INSTANCE;
+        var data=file.getNullableTeamData(team);
+        var receipt=file.getTask(0x5300000000000822L);
+        check(data!=null && receipt instanceof dev.ftb.mods.ftbquests.quest.task.CustomTask,
+            "FTB custom receipt loaded for current team");
+        FreightReceipt.sign(player,team);
+        check(!data.isCompleted(receipt),"receipt blocked before prerequisite quests");
+        // Only seed the two parents in this disposable integration world; the transfer above is real.
+        data.setCompleted(0x5200000000000819L,new java.util.Date());
+        data.setCompleted(0x5200000000000821L,new java.util.Date());
+        data.clearCachedProgress();
+        check(data.canStartTasks(receipt.getQuest()),"completed both shipment prerequisites");
+        LogisticsTower.INTERSTELLAR.get().useWithoutItem(dst.getBlockState(),home,dest,player,hit);
+        player.closeContainer();
+        check(data.isCompleted(receipt) && data.getProgress(receipt)==1 && dst.getItem(0).getCount()==64,
+            "owned demand tower signs FTB receipt without consuming shipment");
+    }
+
     private static void verifyNewFrameworks(ServerLevel l, ServerPlayer p) {
         var recipes = l.getServer().getRecipeManager();
         // 1. Verify all fixed research_shaped, chemistry, power, logistics, starship & mid-game Dyson Swarm recipes actually loaded!
@@ -1364,6 +1499,12 @@ public final class Smoke {
         ServerLevel moon = l.getServer().getLevel(moonKey);
         check(starSpace != null, "live 3D star_space dimension loaded");
         check(moon != null, "live external stellaris:moon dimension loaded");
+
+        var mars=l.getServer().getLevel(net.minecraft.resources.ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse("stellaris:mars")));
+        check(mars!=null, "live external stellaris:mars dimension loaded");
+        verifyTitanium(moon);
+        verifyTitanium(mars);
+        verifySealedVisor(l,p);
 
         // 4. Live 3x3x5 Planetary Logistics Tower (PLS) formation, team ownership, hatches & drone dispatch!
         var teamId = plan.sencly.research.Research.teamId(p);
@@ -1426,6 +1567,7 @@ public final class Smoke {
                     && TieredPower.getCellEnergy(moonIls.getItem(0)) == 0
                     && moonIls.getItem(1).isEmpty(),
                 "5x5x7 ILS cross-dim Moon->Overworld shipped ONLY full 200k FE cell, leaving empty cell on Moon");
+            verifyFreight(l, p, moon, ilsHomePos.above(16), ilsMoonPos.above(16), teamId);
         } finally {
             moon.setChunkForced(0, 0, false);
         }

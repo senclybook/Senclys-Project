@@ -103,7 +103,8 @@ class Machine extends BlockEntity {
         if(cargo.getCount()>=CAPACITY) return false;
         OreCell cell=ore();
         if(cell==null || cell.left(rules,time)==0) return false;
-        var material=((Industry.Deposit)cell.getBlockState().getBlock()).material;
+        var material=((Industry.Deposit)cell.getBlockState().getBlock()).material();
+        if(material==Items.AIR) return false;
         if(!cargo.isEmpty()&&!cargo.is(material)) return false;
         if(rules.fuel()) {
             if(charge==0) refuel();

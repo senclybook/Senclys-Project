@@ -6,7 +6,7 @@
 
 | 分类目录 | 内容说明 | 核心文件 |
 | --- | --- | --- |
-| [guides/](guides/) | 玩家流程、开局教学与测试候选安装指南 | [oritech-electric-handoff.md](guides/oritech-electric-handoff.md)、[factory-stage-2036e5c.md](guides/factory-stage-2036e5c.md)、[onboarding-rework.md](guides/onboarding-rework.md) |
+| [guides/](guides/) | 玩家流程、开局教学与测试候选安装指南 | [首批钛矿回港](guides/titanium-freight.md)、[oritech-electric-handoff.md](guides/oritech-electric-handoff.md)、[factory-stage-2036e5c.md](guides/factory-stage-2036e5c.md)、[onboarding-rework.md](guides/onboarding-rework.md) |
 | [architecture/](architecture/) | 模组架构、模块拆分边界与子系统设计规范 | [sencly-modules.md](architecture/sencly-modules.md)、[matrix-manufacturing.md](architecture/matrix-manufacturing.md)、[team-tech.md](architecture/team-tech.md)、[warehouse.md](architecture/warehouse.md) |
 | [qa/](qa/) | 阶段验收清单与实机冒烟测试 PASS 记录 | [dsp-stage-checklist.md](qa/dsp-stage-checklist.md)、[0.3.0-test.txt](qa/0.3.0-test.txt) |
 | [data/](data/) | 整合包任务奖励数值表（由 `tools/reward_overlay.py` 校验渲染） | [quest-rewards.csv](data/quest-rewards.csv) |
@@ -22,7 +22,7 @@
 | `modules/arrival/` | 子模块源码 | `sencly-arrival`（modId `sencly_arrival`）：按帧缓冲像素绘制的戴森球动态主界面（`WorkshopTitle`/`WorkshopOrbit`）、长明号开场演出、残骸信标与客户端 Mixin |
 | `modules/outpost/` | 子模块源码 | `sencly-outpost`（modId `sencly_outpost`）：母港安全区、前哨补给航线与三波星潮防守 |
 | `modules/stellaris/` | 子模块源码 | `sencly-stellaris`（modId `sencly_stellaris`）：无人深空式自由星舰、`star_space` 3D 恒星系与实时戴森球巨构渲染、物理恒星轨道观测站 `[0, 114, -613]`、外部 Stellaris 1.4.25 太空框架桥接与 GTNH 32× 物品 |
-| `pack/` | 整合包源配置 | FTB Quests（2 分组 8 章 96 任务：主线 4 章 + 专题 4 章）、KubeJS 工业与 Stellaris 兼容脚本、快捷键配置（`T` 科技树 / `Enter` 聊天） |
+| `pack/` | 整合包源配置 | FTB Quests（2 分组 8 章 100 任务：主线 4 章 + 专题 4 章）、KubeJS 工业与 Stellaris 兼容脚本、快捷键配置（`T` 科技树 / `Enter` 聊天） |
 | `config/`、`kubejs/` | 整合包运行镜像 | 与 `pack/` 保持字节一致（由 `QuestAudit` 与 `reward_overlay` 强制校验） |
 | `mods/`、`mods.lock.json` | 模组产物与依赖锁 | 4 个自制模块 JAR + 基础模组 + 7 个官方 CDN 锁定扩展（含 `Stellaris 1.4.25` 与 `Potentials 0.7.1`）的 SHA-256 清单 |
 | `tools/` | 工程与验证工具链 | 构建、打包、冒烟测试、依赖拉取、任务审计、奖励覆写、DSP/开局探针与美术生成（见 [tools/README.md](../tools/README.md)） |

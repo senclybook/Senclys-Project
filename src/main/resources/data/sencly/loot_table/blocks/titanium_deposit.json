@@ -1,0 +1,9 @@
+{
+  "neoforge:conditions":[{"type":"neoforge:mod_loaded","modid":"sencly_stellaris"}],
+  "type":"minecraft:block",
+  "pools":[{
+    "rolls":1,
+    "entries":[{"type":"minecraft:item","name":"sencly_stellaris:raw_titanium"}],
+    "conditions":[{"condition":"minecraft:survives_explosion"}]
+  }]
+}

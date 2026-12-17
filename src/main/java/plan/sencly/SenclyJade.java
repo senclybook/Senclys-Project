@@ -191,6 +191,16 @@ public final class SenclyJade implements IWailaPlugin {
             tip.add(Component.literal("锁定货品：" + (filter.isEmpty() ? "全部兼容物料" : filter)
                 + " · 在线对端 " + peers + " 座 · 调运 " + info.getInt("Trips") + " 次")
                 .withStyle(peers > 0 ? ChatFormatting.AQUA : ChatFormatting.GRAY));
+            if (info.contains("BulkOnly")) {
+                tip.add(Component.literal("跨星起运 · " + (info.getBoolean("BulkOnly") ? "至少 16 件" : "有货即发")
+                    + " · 调度器右键切换").withStyle(ChatFormatting.AQUA));
+                if (info.contains("TitaniumReceived")) {
+                    int count = info.getInt("TitaniumReceived");
+                    tip.add(Component.literal("本队母港 · 首批粗钛 " + count + "/" + LogisticsMath.VESSEL_BATCH
+                        + (count == LogisticsMath.VESSEL_BATCH ? " · 已到港" : " · 月球 / 火星来货"))
+                        .withStyle(count == LogisticsMath.VESSEL_BATCH ? ChatFormatting.GREEN : ChatFormatting.LIGHT_PURPLE));
+                }
+            }
             tip.add(Component.literal(!info.getBoolean("Claimed") ? "未绑定 · 空手潜行右键认领"
                 : (info.getBoolean("Public") ? "公共频道" : "仅队内") + " · 空手潜行点侧面底部切换公开状态"));
             tip.add(Component.literal("空手潜行点其余位置切模式 · 扳手右键切频道"));

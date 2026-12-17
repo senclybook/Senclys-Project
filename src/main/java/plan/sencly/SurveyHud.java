@@ -8,7 +8,6 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -62,8 +61,8 @@ public final class SurveyHud {
         var mc=Minecraft.getInstance();
         var p=mc.player;
         if(mc.level!=world || p!=owner) { clear(); world=mc.level; owner=p; }
-        if(p==null || world==null || !p.isAlive() || p.isSpectator() || SenclyHooks.isCutsceneActive() ||
-            !(p.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof FieldKit.Visor visor)) {
+        var visor=p==null?null:VisorScan.equipped(p);
+        if(visor==null || world==null || !p.isAlive() || p.isSpectator() || SenclyHooks.isCutsceneActive()) {
             clear(); return;
         }
         if(radius!=0 && radius!=visor.radius) clear();
@@ -110,7 +109,7 @@ public final class SurveyHud {
                 result.dimension().equals(world.dimension().location()) && result.radius()==radius) {
             replied=true; origin=result.origin();
             for(var hit:result.hits()) {
-                if(waiting.size()>=4) break;
+                if(waiting.size()>=VisorScan.MAX_HITS) break;
                 if(hit.remaining()<=0 || distance(hit.pos())>radius) continue;
                 String amount=hit.remaining()==Integer.MAX_VALUE?"无限":Production.number(hit.remaining());
                 Contact c=switch(hit.kind()) {
@@ -118,6 +117,7 @@ public final class SurveyHud {
                     case "copper" -> new Contact(hit.pos(),"铜矿",0xff56f5de,amount,Industry.COPPER.get());
                     case "coal" -> new Contact(hit.pos(),"煤矿",0xffc1d3e9,amount,Industry.COAL.get());
                     case "redstone" -> new Contact(hit.pos(),"红石矿",0xffff7184,amount,Industry.REDSTONE.get());
+                    case "titanium" -> new Contact(hit.pos(),"钛矿",0xffd3acff,amount,Industry.TITANIUM.get());
                     default -> null;
                 };
                 if(c!=null) waiting.add(c);
@@ -146,7 +146,7 @@ public final class SurveyHud {
     private static boolean visible(Minecraft mc) {
         return origin!=null && world==mc.level && owner==mc.player && !mc.options.hideGui && mc.screen==null &&
                 mc.player!=null && mc.player.isAlive() && !mc.player.isSpectator() &&
-                mc.player.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof FieldKit.Visor &&
+                VisorScan.equipped(mc.player)!=null &&
                 !SenclyHooks.isCutsceneActive();
     }
 

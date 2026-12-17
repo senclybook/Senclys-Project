@@ -13,13 +13,32 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 /** An equipped visor surveys loaded factory deposits, not ordinary ore blocks. */
 final class VisorScan {
-    private static final int MAX_HITS = 4;
+    static final int MAX_HITS = 5;
+    private static final TagKey<Item> VISOR_HOSTS = TagKey.create(Registries.ITEM,ResourceLocation.parse("sencly:visor_hosts"));
+
+    /** Both sides check the actual loadout. A sealed helmet can relay a carried visor. */
+    static FieldKit.Visor equipped(Player player) {
+        var head = player.getItemBySlot(EquipmentSlot.HEAD);
+        if (head.getItem() instanceof FieldKit.Visor worn) return worn;
+        if (!head.is(VISOR_HOSTS)) return null;
+        FieldKit.Visor best = player.getOffhandItem().getItem() instanceof FieldKit.Visor v ? v : null;
+        for (var stack : player.getInventory().items) {
+            if (stack.getItem() instanceof FieldKit.Visor visor && (best == null || visor.radius > best.radius))
+                best = visor;
+        }
+        return best;
+    }
+
     private static final Map<ServerPlayer,Long> NEXT = new WeakHashMap<>();
     static volatile Result latest;
 
@@ -83,8 +102,9 @@ final class VisorScan {
     }
 
     static Result scan(ServerPlayer player,int sequence) {
-        if (!player.isAlive() || player.isSpectator() ||
-            !(player.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof FieldKit.Visor visor)) return null;
+        if (!player.isAlive() || player.isSpectator()) return null;
+        var visor = equipped(player);
+        if (visor == null) return null;
         var level = player.serverLevel();
         long now = level.getGameTime();
         if (now < NEXT.getOrDefault(player,Long.MIN_VALUE)) return null;
@@ -112,6 +132,7 @@ final class VisorScan {
                     else if (deposit == Industry.COPPER.get()) kind = "copper";
                     else if (deposit == Industry.COAL.get()) kind = "coal";
                     else if (deposit == Industry.REDSTONE.get()) kind = "redstone";
+                    else if (deposit == Industry.TITANIUM.get()) kind = "titanium";
                     else continue;
                     var hit = new Hit(kind,pos.immutable(),left);
                     var previous = best.get(kind);

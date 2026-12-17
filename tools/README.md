@@ -10,7 +10,7 @@
 - `tools/run_java_tests.py` — 一键编译并执行全部 9 套独立 Java 单测、双镜像 `QuestAudit` 与离线 `audit-regression` 探针（共 15 套，自动清理临时编译目录）
 
 ## 2. 任务审计与奖励平衡
-- `tools/QuestAudit.java` — 基于 FTB Library 离线核对 2 分组 8 章 96 任务、旧档 ID 兼容性、反白嫖规则、主线闭环与镜像同步
+- `tools/QuestAudit.java` — 基于 FTB Library 离线核对 2 分组 8 章 100 任务、旧档 ID 兼容性、反白嫖规则、主线闭环与镜像同步
 - `tools/reward_overlay.py`、`tools/test_reward_overlay.py` — 校验并将 `docs/data/quest-rewards.csv` 渲染到双份任务章节
 
 ## 3. 集成验证与预检探针

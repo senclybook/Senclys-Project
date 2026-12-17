@@ -9,7 +9,7 @@ parser.add_argument('--stock',action='store_true',help='confirm the documented s
 args=parser.parse_args()
 
 def check():
- s=(args.project/'src/main/java/plan/sencly/SurveyHud.java').read_text()
+ s=(args.project/'src/main/java/plan/sencly/SurveyHud.java').read_text(encoding='utf8')
  code=s[s.index('    record Contact'):s.index('    private static void ping')]+'''
     static int sounds;
     static void ping(float a,float b){sounds++;}
@@ -23,7 +23,7 @@ class SurveyHud {
  static class Block {}
  static class Industry{
   static class Deposit extends Block { Deposit get(){return this;} }
-  static Deposit IRON=new Deposit(),COPPER=new Deposit(),COAL=new Deposit(),REDSTONE=new Deposit();
+  static Deposit IRON=new Deposit(),COPPER=new Deposit(),COAL=new Deposit(),REDSTONE=new Deposit(),TITANIUM=new Deposit();
  }
  record BlockPos(int getX,int getZ){ boolean closerToCenterThan(Object a,int r){return false;} }
  record State(Block getBlock){}
@@ -43,7 +43,11 @@ class SurveyHud {
  }
  record Hit(String kind,int remaining,BlockPos pos){}
  record Result(int sequence,String dimension,int radius,BlockPos origin,List<Hit> hits){}
- static class VisorScan{static Result latest;}
+ static class VisorScan{
+  static Result latest;
+  static final int MAX_HITS=5;
+  static FieldKit.Visor equipped(LocalPlayer p){ return (FieldKit.Visor)p.getItem(); }
+ }
 '''
  post='''
  public static void main(String[]args){
@@ -69,7 +73,7 @@ class SurveyHud {
  with TemporaryDirectory() as directory:
   p=Path(directory)/'SurveyHud.java'
   p.write_text(pre+code+post,encoding='utf8')
-  res=sp.run(['java',str(p)],text=True,capture_output=True)
+  res=sp.run(['java','-Dfile.encoding=UTF-8',str(p)],text=True,capture_output=True)
   if res.returncode:
    raise RuntimeError(res.stdout+res.stderr)
  print(res.stdout,end='')

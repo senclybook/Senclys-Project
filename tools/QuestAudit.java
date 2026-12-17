@@ -161,7 +161,7 @@ public class QuestAudit {
   item(602,"sencly:circuit",8);
   item(603,"sencly:copper_wire",32);
   item(604,"sencly:processor",4);
-  must(chapters==8&&mainChapters==4&&topicChapters==4&&deps.size()==96&&tasks==96,"counts: ch="+chapters+" main="+mainChapters+" topic="+topicChapters+" q="+deps.size());
+  must(chapters==8&&mainChapters==4&&topicChapters==4&&deps.size()==100&&tasks==100,"counts: ch="+chapters+" main="+mainChapters+" topic="+topicChapters+" q="+deps.size());
   must(deps.get(id(1)).isEmpty()&&tasksById.get(taskId(1)).getString("advancement").equals("sencly:salvage"),"entry gate");
 
   // Linear matrix-to-matrix mainline up to Chapter 4 fork (814), plus dual-branch convergence to Interstellar Flight (816).
@@ -181,6 +181,10 @@ public class QuestAudit {
   must(deps.get(id(816)).equals(Set.of(id(808),id(815))),"816 must converge 808 + 815");
   must(deps.get(id(817)).equals(Set.of(id(816))),"817 must follow 816");
   must(deps.get(id(818)).equals(Set.of(id(817))),"818 must follow 817");
+  must(deps.get(id(819)).equals(Set.of(id(817))),"bulk sample must follow first titanium");
+  must(deps.get(id(820)).equals(Set.of(id(818))),"PLS must follow titanium alloy");
+  must(deps.get(id(821)).equals(Set.of(id(820))),"vessel must follow PLS");
+  must(deps.get(id(822)).equals(Set.of(id(819),id(821))),"receipt must require both the sample and vessel");
 
   var motor=tasksById.get("6300000000000005");
   must(motor.getString("type").equals("item")&&motor.getCompound("item").getString("id").equals("sencly:motor")
@@ -204,6 +208,14 @@ public class QuestAudit {
   item(816,"sencly_stellaris:orbital_thruster",1);
   item(817,"sencly_stellaris:raw_titanium",1);
   item(818,"sencly_stellaris:titanium_alloy",1);
+  item(819,"sencly_stellaris:raw_titanium",16);
+  item(820,"sencly:planetary_tower",1);
+  item(821,"sencly:logistics_vessel",1);
+  must(tasksById.get(taskId(822)).getString("type").equals("custom"),"receipt requires a real shipment");
+  for(int n=819;n<=822;n++){
+   must(owners.get(taskId(n)).equals(id(n)), "changed freight task binding "+n);
+   must(owners.get("5400000000000"+n).equals(id(n)), "changed freight reward binding "+n);
+  }
   item(902,"sencly:coal_generator",1);
   item(903,"sencly:power_pole",2);
   item(904,"sencly:wind_turbine",1);
@@ -220,7 +232,7 @@ public class QuestAudit {
   must(deps.get("6200000000000017").equals(Set.of("6200000000000016","6200000000000004","6200000000000001")),"container deps");
   must(deps.get(id(201)).equals(Set.of(id(204))),"era1 gate");
   noFreeGoals();
-  must(gifts.size()==72,"reward coverage");
+  must(gifts.size()==76,"reward coverage");
 
   // Verify T-key tech tree & 2-group localization quality
   String intro=lang.getString("chapter.5100000000000008.chapter_subtitle");

@@ -101,6 +101,7 @@ public class Art {
         vein(block,"iron_deposit",0x7c4031,0xb9643b,0xee945d,0xffd190,0xffedd0);
         vein(block,"coal_deposit",0x0f111c,0x1b2130,0x2a3047,0x434f6b,0x98a5c1);
         vein(block,"redstone_deposit",0x500c30,0x9c1545,0xe91d43,0xff4545,0xffb580);
+        vein(block,"titanium_deposit",0x211d44,0x514381,0x956ed9,0xd7b5ff,0xdafbff);
         industrial(block);
         write(root+"/sencly.png",8,
             "..############..", ".#bbbbbbbbbbbb#.", "#bbdbbbbbbbhbbb#", "#bbbbbbccbbobbb#",

@@ -1,12 +1,12 @@
 """Read-only check of a Sencly instance. No installs, saves, network or backups.
 
 python -B preflight.py INSTANCE [--lock mods.lock.json]
-0 = recognized 70, 78 or 96 with matching markers; 2 = stop. Passing does not
+0 = recognized 70, 78, 96 or 100 with matching markers; 2 = stop. Passing does not
 identify a disposable copy or prove game compatibility. Never overwrite a live
 instance. With --lock, check four industrial mods and the four pinned team dependencies.
-The 96-task client also checks Athena, GeckoLib, Potentials and external Stellaris with --lock.
+The 96/100-task client also checks Athena, GeckoLib, Potentials and external Stellaris with --lock.
 The normalized industry script must match the detected core generation.
-The 96-task assembly update also verifies all three changed recipe scripts.
+The 96/100-task assembly update also verifies all three changed recipe scripts.
 Unknown legacy scripts warn only on 70-task profiles.
 """
 import argparse
@@ -24,7 +24,7 @@ except ImportError:  # Python 3.10, no downloads required.
 
 VERSIONS = {"create": "6.0.6", "kubejs": "2101.7.1-build.181",
             "rhino": "2101.2.7-build.81", "oritech": "1.2.14"}
-# Required by the 96-task client. Older profiles predate the external space integration.
+# Required by the 96/100-task client. Older profiles predate the external space integration.
 CURRENT_CLIENT = {"athena": "4.0.6", "geckolib": "4.9.6",
                   "potentials": "0.7.1", "stellaris": "1.4.25"}
 TEAM_LOCK = {
@@ -37,6 +37,9 @@ BASE = {f"52{100*i+n:014d}" for i, count in enumerate((19, 5, 5, 5, 5, 8, 6))
         for n in range(1, count+1)} | {f"62{n:014d}" for n in range(1, 18)}
 NEW = BASE | {f"52{n:014d}" for n in range(801, 809)}
 CURRENT = NEW | {f"52{n:014d}" for n in range(809, 819)} | {f"52{n:014d}" for n in range(901, 909)}
+FREIGHT = CURRENT | {f"52{n:014d}" for n in range(819, 823)}
+RECEIPT = "plan/sencly/FreightReceipt.class"
+OUTCROP = "plan/sencly/stellaris/TitaniumOutcrop.class"
 GUIDE = "plan/sencly/OpeningGuide.class"
 RESEARCH = "plan/sencly/research/Research.class"
 ASSEMBLY = "plan/sencly/AssemblyRecipe.class"
@@ -70,8 +73,8 @@ def check_script(root, count, assembly=False):
         problem = "非 UTF-8，无法核验"
     else:
         if assembly or digest == ASSEMBLY_SCRIPTS.get(SCRIPT):
-            if count != 96 or not assembly:
-                raise ValueError("装配台新版脚本须搭配 96 任务版与新版核心。不要混装")
+            if count not in (96, 100) or not assembly:
+                raise ValueError("装配台新版脚本须搭配 96/100 任务版与新版核心。不要混装")
             for path, expected in ASSEMBLY_SCRIPTS.items():
                 try:
                     valid = normalized_digest(root / path) == expected
@@ -85,7 +88,7 @@ def check_script(root, count, assembly=False):
         problem = ("旧版 f80c7cf，缺少 Rhino 和批量配方修复" if digest == OLD_JS
                    else "自定义或未知版本，无法核验，请保留原文件并比对差异")
     reason = f"{SCRIPT}：{problem}"
-    if count in (78, 96) or assembly:
+    if count in (78, 96, 100) or assembly:
         raise ValueError(reason + "。请核对整套客户端版本")
     print(f"警告：{reason}。升级副本时请核对并同步对应脚本。", file=sys.stderr)
 
@@ -121,7 +124,7 @@ def classify(root):
         ids.extend(re.findall(r'^\s*id:\s*"([56]2[0-9A-F]{14})"', text, re.M))
     if len(ids) == 75:
         raise ValueError("75 任务，可能是首航分支：不可覆盖")
-    if len(ids) != len(set(ids)) or set(ids) not in (BASE, NEW, CURRENT):
+    if len(ids) != len(set(ids)) or set(ids) not in (BASE, NEW, CURRENT, FREIGHT):
         raise ValueError(f"任务结构不明或重复（识别到 {len(ids)} 个编号）：不可覆盖")
     return len(ids)
 
@@ -153,7 +156,7 @@ def check(root, lock=None):
     versions = VERSIONS.copy()
     if lock:
         versions.update({'ftbteams': '2101.1.4', 'ftbquests': '2101.1.16', 'ftblibrary': '2101.1.21', 'architectury': '13.0.8'})
-        if count == 96:
+        if count in (96, 100):
             versions.update(CURRENT_CLIENT)
     found = {}
     for jar in sorted((root / "mods").iterdir()):
@@ -170,14 +173,14 @@ def check(root, lock=None):
                     raise ValueError(f"{key} 重复：{found[key][0].name}、{jar.name}")
                 found[key] = (jar, mod.get("version"), GUIDE in z.namelist(), RESEARCH in z.namelist(), ASSEMBLY in z.namelist())
     required = {"sencly", *versions}
-    # The 96-task profile contains first-flight tasks targeting this module's item IDs.
-    if count == 96:
+    # The 96/100-task profile contains first-flight tasks targeting this module's item IDs.
+    if count in (96, 100):
         required.add("sencly_stellaris")
     missing = required - found.keys()
     if missing:
         raise ValueError("缺少模组：" + ", ".join(sorted(missing)))
     core, _, guide, research, assembly = found["sencly"]
-    if not research or guide != (count in (78, 96)):
+    if not research or guide != (count in (78, 96, 100)):
         raise ValueError(f"{count} 任务与 {core.name} 不匹配：Research={research}, OpeningGuide={guide}")
     hashes = json.loads(lock.read_text(encoding="utf-8-sig")) if lock else None
     for key, expected in versions.items():
@@ -193,16 +196,25 @@ def check(root, lock=None):
                     digest.update(chunk)
             if digest.hexdigest() != hashes[key]["sha256"]:
                 raise ValueError(f"{jar.name}：{key} SHA-256 不符")
+    if count == 100:
+        if not assembly:
+            raise ValueError("100 任务需要装配台核心。不要混装")
+        for mod, marker in (("sencly", RECEIPT), ("sencly_stellaris", OUTCROP)):
+            with ZipFile(found[mod][0]) as jar:
+                if marker not in jar.namelist():
+                    raise ValueError(f"100 任务需要配套的异星采运版 {mod}。不要混装")
     check_script(root, count, assembly)
-    if count == 96:
+    if count in (96, 100):
         warn_tech_key(root)
+    if count == 100:
+        return "100 任务 · 异星采运版"
     return "70 任务 · 旧科研版" if count == 70 else "78 任务 · 重制版" if count == 78 else "96 任务 · 装配整理版" if assembly else "96 任务 · 主线专题版"
 
 
 def main():
     parser = argparse.ArgumentParser(description="只读预检，不修改实例。无法区分正式实例和副本。")
     parser.add_argument("instance", type=Path, help="包含 mods 和 config 的目录")
-    parser.add_argument("--lock", type=Path, help="用指定的 mods.lock.json 校验客户端依赖 SHA-256（96 任务版 12 项，70/78 任务版 8 项）")
+    parser.add_argument("--lock", type=Path, help="用指定的 mods.lock.json 校验客户端依赖 SHA-256（96/100 任务版 12 项，70/78 任务版 8 项）")
     args = parser.parse_args()
     try:
         label = check(args.instance, args.lock)

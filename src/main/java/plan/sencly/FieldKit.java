@@ -214,11 +214,15 @@ final class FieldKit {
             if(battery.getEnergyStored()<cost || !level.mayInteract(p,at) ||
                     !level.getWorldBorder().isWithinBounds(at)) { p.stopUsingItem(); return; }
             if(state.getBlock() instanceof Industry.Deposit deposit) {
+                Item material=deposit.material();
+                if(material==Items.AIR) {
+                    note(p,"当前未加载对应矿物"); p.stopUsingItem(); return;
+                }
                 if(!(level.getBlockEntity(at) instanceof OreCell cell) ||
                         !cell.take(Production.get(level),level.getGameTime())) {
                     note(p,"矿点已枯竭"); p.stopUsingItem(); return;
                 }
-                Sencly.give(server,new ItemStack(deposit.material));
+                Sencly.give(server,new ItemStack(material));
             } else if(level.getBlockEntity(at)!=null || state.getDestroySpeed(level,at)<0 ||
                     !server.gameMode.destroyBlock(at)) {
                 p.stopUsingItem(); return;

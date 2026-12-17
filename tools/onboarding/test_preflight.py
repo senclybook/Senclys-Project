@@ -123,6 +123,25 @@ class Check(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "不要混装"):
             pf.check(self.root)
 
+    def test_freight_requires_matching_modules_and_scripts(self):
+        self.quests(pf.FREIGHT)
+        source = Path(__file__).resolve().parents[2] / "pack"
+        for rel in pf.ASSEMBLY_SCRIPTS:
+            (self.root / rel).write_bytes((source / rel).read_bytes())
+        base = [pf.RESEARCH, pf.GUIDE, pf.ASSEMBLY]
+        self.jar("a", "sencly", classes=base)
+        self.jar("star", "sencly_stellaris", "0.1.0")
+        with self.assertRaisesRegex(ValueError, "异星采运版 sencly"):
+            pf.check(self.root)
+        self.jar("a", "sencly", classes=base + [pf.RECEIPT])
+        with self.assertRaisesRegex(ValueError, "异星采运版 sencly_stellaris"):
+            pf.check(self.root)
+        self.jar("star", "sencly_stellaris", "0.1.0", [pf.OUTCROP])
+        self.assertEqual("100 任务 · 异星采运版", pf.check(self.root))
+        self.script.write_text("changed", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "不要混装"):
+            pf.check(self.root)
+
     def test_missing_duplicate(self):
         self.jar("renamed", "sencly")
         with self.assertRaisesRegex(ValueError, "重复"):

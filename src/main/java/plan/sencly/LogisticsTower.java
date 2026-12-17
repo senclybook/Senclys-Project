@@ -223,6 +223,17 @@ public final class LogisticsTower {
                 MultiblockBlocks.ProjectorItem.inspect((ServerLevel) level, sp, pos, be);
                 return;
             }
+            if (held.is(Sencly.TERMINAL.get()) && be.isInterstellar()) {
+                if (be.mode != Mode.DEMAND) {
+                    Sencly.tell(sp, "在需求端设置跨星起运量。空手潜行右键主控中部切换模式。");
+                    return;
+                }
+                be.bulkOnly = !be.bulkOnly;
+                be.setChanged();
+                Sencly.tell(sp, be.bulkOnly ? "跨星集货 · 同一供应塔凑足 16 件、本站有足够空位后起运"
+                    : "跨星直送 · 有货即发。每趟消耗 12,000 FE。");
+                return;
+            }
             if (held.is(FieldKit.WRENCH.get())) {
                 be.channel = LogisticsMath.clampChannel(be.channel + (sp.isShiftKeyDown() ? -1 : 1));
                 be.setChanged();
@@ -236,6 +247,11 @@ public final class LogisticsTower {
                 level.playSound(null, pos, SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.BLOCKS, 0.6f, 1.15f);
                 Sencly.tell(sp, be.towerTitle() + "模式已切换为【" + be.mode.label + "】 · 频道 #" + be.channel);
                 return;
+            }
+            if (be.isInterstellar() && be.mode == Mode.DEMAND && level.dimension() == Level.OVERWORLD
+                    && be.titaniumReceived >= LogisticsMath.VESSEL_BATCH
+                    && net.neoforged.fml.ModList.get().isLoaded("ftbquests")) {
+                FreightReceipt.sign(sp, be.team);
             }
             sp.openMenu(be);
         }
@@ -262,6 +278,8 @@ public final class LogisticsTower {
         int channel = 1;
         private UUID team;
         private boolean publicChannel;
+        boolean bulkOnly;
+        int titaniumReceived;
 
         private void claim(ServerPlayer player) {
             if (team == null) rebindTeam(Research.teamId(player));
@@ -272,6 +290,8 @@ public final class LogisticsTower {
             team = key;
             // A new owner must explicitly consent before this tower serves the public network again.
             publicChannel = false;
+            titaniumReceived = 0;
+            bulkOnly = false;
             setChanged();
             return true;
         }
@@ -387,7 +407,7 @@ public final class LogisticsTower {
                 // The controller can still tick when its structure crosses a chunk edge.
                 // A cached formation must not authorize shipment after a casing breaks or unloads.
                 if (!src.checkAndUpdate(srcLevel).formed()) continue;
-                int moved = transferCargo(src, this, filter, maxMove);
+                int moved = transferCargo(src, this, filter, maxMove, srcDim, myDim);
                 if (moved > 0) {
                     payer.energy -= feCost;
                     payer.setChanged();
@@ -418,7 +438,15 @@ public final class LogisticsTower {
             return true;
         }
 
-        private static int transferCargo(TowerBE src, TowerBE dst, ItemStack demandFilter, int maxCount) {
+        private static int transferCargo(TowerBE src, TowerBE dst, ItemStack demandFilter, int maxCount,
+                                         String fromDimension, String toDimension) {
+            // Plan against a snapshot of the six cargo slots. Refuse a short load before mutating
+            // either tower, including when multiple source stacks compete for the last free slot.
+            boolean bulk = dst.bulkOnly && !fromDimension.equals(toDimension);
+            List<ItemStack> arrival = new ArrayList<>(CARGO_SLOTS);
+            for (int i = 0; i < CARGO_SLOTS; i++) arrival.add(dst.items.get(i).copy());
+            int[] taken = new int[CARGO_SLOTS];
+            int titanium = 0;
             ItemStack supplyFilter = src.items.get(SLOT_FILTER);
             int moved = 0;
             for (int si = 0; si < CARGO_SLOTS && moved < maxCount; si++) {
@@ -426,21 +454,30 @@ public final class LogisticsTower {
                 if (from.isEmpty()) continue;
                 if (!matchesFilter(from, supplyFilter) || !matchesFilter(from, demandFilter)) continue;
                 int want = Math.min(from.getCount(), maxCount - moved);
-                int accepted = insertCargo(dst, from, want);
-                if (accepted > 0) {
-                    from.shrink(accepted);
-                    if (from.isEmpty()) src.items.set(si, ItemStack.EMPTY);
-                    moved += accepted;
-                }
+                taken[si] = insertCargo(arrival, from, want);
+                moved += taken[si];
+                if (Industry.RAW_TITANIUM.equals(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(from.getItem())))
+                    titanium += taken[si];
             }
+            if (moved == 0 || (bulk && moved < LogisticsMath.VESSEL_BATCH)) return 0;
+            for (int i = 0; i < CARGO_SLOTS; i++) {
+                if (taken[i] > 0) {
+                    ItemStack from = src.items.get(i);
+                    from.shrink(taken[i]);
+                    if (from.isEmpty()) src.items.set(i, ItemStack.EMPTY);
+                }
+                dst.items.set(i, arrival.get(i));
+            }
+            dst.titaniumReceived = LogisticsMath.recordTitanium(dst.titaniumReceived, titanium,
+                src.team, dst.team, fromDimension, toDimension);
             return moved;
         }
 
-        private static int insertCargo(TowerBE dst, ItemStack proto, int count) {
+        private static int insertCargo(List<ItemStack> arrival, ItemStack proto, int count) {
             int remaining = count;
             // First stack onto matching slots (preserving components/NBT for charged Energy Cells!)
             for (int di = 0; di < CARGO_SLOTS && remaining > 0; di++) {
-                ItemStack cur = dst.items.get(di);
+                ItemStack cur = arrival.get(di);
                 if (!cur.isEmpty() && ItemStack.isSameItemSameComponents(cur, proto)) {
                     int space = Math.min(remaining, cur.getMaxStackSize() - cur.getCount());
                     if (space > 0) {
@@ -451,9 +488,9 @@ public final class LogisticsTower {
             }
             // Then occupy empty cargo slots
             for (int di = 0; di < CARGO_SLOTS && remaining > 0; di++) {
-                if (dst.items.get(di).isEmpty()) {
+                if (arrival.get(di).isEmpty()) {
                     int take = Math.min(remaining, proto.getMaxStackSize());
-                    dst.items.set(di, proto.copyWithCount(take));
+                    arrival.set(di, proto.copyWithCount(take));
                     remaining -= take;
                 }
             }
@@ -506,6 +543,11 @@ public final class LogisticsTower {
             data.putInt("Drones", droneCount());
             data.putInt("Vessels", vesselCount());
             data.putInt("Trips", tripsTotal);
+            if (isInterstellar() && mode == Mode.DEMAND) {
+                data.putBoolean("BulkOnly", bulkOnly);
+                if (level != null && level.dimension() == Level.OVERWORLD)
+                    data.putInt("TitaniumReceived", titaniumReceived);
+            }
             data.putInt("Peers", matchedPeers);
             ItemStack f = items.get(SLOT_FILTER);
             if (!f.isEmpty()) data.putString("Filter", f.getHoverName().getString());
@@ -619,6 +661,8 @@ public final class LogisticsTower {
             channel = LogisticsMath.clampChannel(tag.contains("Channel") ? tag.getInt("Channel") : 1);
             energy = Math.clamp(tag.getInt("Energy"), 0, maxEnergy());
             tripsTotal = Math.max(0, tag.getInt("Trips"));
+            bulkOnly = isInterstellar() && tag.getBoolean("BulkOnly");
+            titaniumReceived = team == null ? 0 : Math.clamp(tag.getInt("TitaniumReceived"), 0, LogisticsMath.VESSEL_BATCH);
             // World gameTime survives save/restart and is shared by all logistics dimensions.
             lastDispatchTick = readTripTick(tag, "LastDispatchTick");
             lastArrivalTick = readTripTick(tag, "LastArrivalTick");
@@ -639,6 +683,8 @@ public final class LogisticsTower {
             tag.putInt("Channel", channel);
             tag.putInt("Energy", energy);
             tag.putInt("Trips", tripsTotal);
+            if (bulkOnly) tag.putBoolean("BulkOnly", true);
+            if (titaniumReceived > 0) tag.putInt("TitaniumReceived", titaniumReceived);
             if (lastDispatchTick != Long.MIN_VALUE) tag.putLong("LastDispatchTick", lastDispatchTick);
             if (lastArrivalTick != Long.MIN_VALUE) tag.putLong("LastArrivalTick", lastArrivalTick);
         }

@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    {"id":"stellaris:moon_desert","required":false},
+    {"id":"stellaris:moon_caves","required":false},
+    {"id":"stellaris:mars_desert","required":false},
+    {"id":"stellaris:mars_rocky_plains","required":false},
+    {"id":"stellaris:mars_ice_spikes","required":false}
+  ]
+}

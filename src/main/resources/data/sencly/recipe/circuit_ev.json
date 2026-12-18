@@ -1,0 +1,25 @@
+{
+  "type": "sencly:research_shaped",
+  "category": "redstone",
+  "pattern": [
+    "TMT",
+    "MHM",
+    "TMT"
+  ],
+  "key": {
+    "T": {
+      "item": "sencly_stellaris:titanium_ingot"
+    },
+    "M": {
+      "item": "sencly:micro_crystal"
+    },
+    "H": {
+      "item": "sencly:circuit_hv"
+    }
+  },
+  "result": {
+    "id": "sencly:circuit_ev",
+    "count": 2
+  },
+  "requires": "planetary_logistics"
+}

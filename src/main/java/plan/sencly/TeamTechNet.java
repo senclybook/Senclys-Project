@@ -139,6 +139,10 @@ public final class TeamTechNet {
             case "information_matrix" -> new int[]{2, 1};
             case "gravity_matrix" -> new int[]{2, 2};
             case "dyson_swarm" -> new int[]{2, 3};
+            case "antimatter_engineering" -> new int[]{3, 0};
+            case "annihilation_containment" -> new int[]{3, 1};
+            case "universe_matrix" -> new int[]{3, 2};
+            case "artificial_star" -> new int[]{3, 3};
             default -> new int[]{index / 4, index % 4};
         };
     }
@@ -157,6 +161,10 @@ public final class TeamTechNet {
             case "information_matrix" -> "sencly:matrix_purple";
             case "gravity_matrix" -> "sencly:matrix_green";
             case "dyson_swarm" -> "sencly:carrier_rocket";
+            case "antimatter_engineering" -> "sencly:antimatter";
+            case "annihilation_containment" -> "sencly:antimatter_fuel_rod";
+            case "universe_matrix" -> "sencly:matrix_white";
+            case "artificial_star" -> "sencly:artificial_star_core";
             default -> "sencly:matrix_blue";
         };
     }
@@ -196,6 +204,10 @@ public final class TeamTechNet {
                 case "information_matrix"->"解锁信息矩阵（紫）产线、引力透镜与太阳帆工艺，为戴森云与星际曲速工程奠基。";
                 case "gravity_matrix"->"解锁引力矩阵（绿）与空间翘曲器量产：星舰解锁 [B] 曲速瞬间跃迁，脉冲引擎巡航提速至 170 m/s！";
                 case "dyson_swarm"->"戴森巨构：解锁 3×3×5 电磁轨道弹射器、垂直发射井、小型运载火箭与射线接收站，发射太阳帆与火箭实时构筑 120 节点 3D 戴森球（最高 38,400 FE/t），可在恒星轨道观测站 [0, 114, -613] 实地眺望！";
+                case "antimatter_engineering"->"终局第一阶：解锁反物质工程。化工厂用奇异物质与引力矩阵制反物质，再以引力透镜与信息矩阵采集临界光子。";
+                case "annihilation_containment"->"终局第二阶：解锁湮灭约束球与反物质燃料棒，把反物质稳定封装成可用能源。";
+                case "universe_matrix"->"终局第三阶：解锁宇宙矩阵（白）。矩阵研究站制造模式消耗五色矩阵 + 反物质 + 临界光子合成白矩阵。";
+                case "artificial_star"->"终局第四阶：解锁人造恒星核心装配，集齐白矩阵、反物质燃料棒、晶体电路与 LuV 机壳，完成天书工程的最终目标。";
                 default->n.label();
             };
             int[] pos=layout(n.id(), idx++);

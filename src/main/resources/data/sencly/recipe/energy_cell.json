@@ -1,18 +1,17 @@
 {
   "type": "sencly:research_shaped",
-  "requires": "structure",
   "category": "redstone",
   "pattern": [
-    "WIW",
+    "WHW",
     "EAE",
-    "WIW"
+    "WHW"
   ],
   "key": {
     "W": {
-      "item": "sencly:copper_wire"
+      "item": "sencly:cable_hv"
     },
-    "I": {
-      "item": "minecraft:iron_ingot"
+    "H": {
+      "item": "sencly:hull_mv"
     },
     "E": {
       "item": "sencly:energy_substrate"
@@ -24,5 +23,6 @@
   "result": {
     "id": "sencly:energy_cell",
     "count": 1
-  }
+  },
+  "requires": "structure"
 }

@@ -1,29 +1,25 @@
 {
   "type": "sencly:research_shaped",
-  "requires": "titanium_metallurgy",
-  "group": "sencly_stellaris:titanium_alloy",
-  "category": "misc",
+  "category": "redstone",
   "pattern": [
-    "TCT",
-    "IFI",
-    "TCT"
+    " T ",
+    "THT",
+    " C "
   ],
   "key": {
     "T": {
       "item": "sencly_stellaris:titanium_ingot"
     },
+    "H": {
+      "item": "sencly:hull_hv"
+    },
     "C": {
-      "item": "sencly:coil"
-    },
-    "I": {
-      "item": "minecraft:iron_ingot"
-    },
-    "F": {
-      "item": "sencly:machine_frame"
+      "item": "sencly:cable_hv"
     }
   },
   "result": {
     "id": "sencly_stellaris:titanium_alloy",
     "count": 2
-  }
+  },
+  "requires": "titanium_metallurgy"
 }

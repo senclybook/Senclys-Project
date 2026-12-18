@@ -1,0 +1,25 @@
+{
+  "type": "sencly:research_shaped",
+  "category": "redstone",
+  "pattern": [
+    "AAA",
+    " B ",
+    " C "
+  ],
+  "key": {
+    "A": {
+      "item": "oritech:electrum_ingot"
+    },
+    "B": {
+      "item": "sencly:cable_mv"
+    },
+    "C": {
+      "item": "sencly:circuit_mv"
+    }
+  },
+  "result": {
+    "id": "sencly:piston_mv",
+    "count": 1
+  },
+  "requires": "energy"
+}

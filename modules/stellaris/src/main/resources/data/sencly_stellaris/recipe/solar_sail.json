@@ -8,10 +8,18 @@
     "GSG"
   ],
   "key": {
-    "G": { "item": "sencly:graphite" },
-    "S": { "item": "sencly:silicon_wafer" },
-    "T": { "item": "sencly_stellaris:titanium_alloy" },
-    "C": { "item": "sencly:micro_crystal" }
+    "G": {
+      "item": "sencly:graphene"
+    },
+    "S": {
+      "item": "sencly:silicon_wafer"
+    },
+    "T": {
+      "item": "sencly_stellaris:titanium_alloy"
+    },
+    "C": {
+      "item": "sencly:circuit_ev"
+    }
   },
   "result": {
     "id": "sencly:solar_sail",

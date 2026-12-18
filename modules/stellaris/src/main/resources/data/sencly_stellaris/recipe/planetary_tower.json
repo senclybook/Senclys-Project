@@ -8,10 +8,18 @@
     "TPT"
   ],
   "key": {
-    "T": { "item": "sencly_stellaris:titanium_alloy" },
-    "P": { "item": "sencly:processor" },
-    "L": { "item": "sencly:logistics_casing" },
-    "W": { "item": "sencly:warehouse" }
+    "T": {
+      "item": "sencly_stellaris:titanium_alloy"
+    },
+    "P": {
+      "item": "sencly:circuit_ev"
+    },
+    "L": {
+      "item": "sencly:logistics_casing"
+    },
+    "W": {
+      "item": "sencly:robot_arm_ev"
+    }
   },
   "result": {
     "id": "sencly:planetary_tower",

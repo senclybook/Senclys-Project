@@ -8,11 +8,21 @@
     "FCF"
   ],
   "key": {
-    "T": { "item": "sencly_stellaris:titanium_alloy" },
-    "S": { "item": "sencly:solar_sail" },
-    "P": { "item": "sencly:processor" },
-    "F": { "item": "sencly:refined_fuel" },
-    "C": { "item": "sencly:particle_container" }
+    "T": {
+      "item": "sencly:hull_luv"
+    },
+    "S": {
+      "item": "sencly:solar_sail"
+    },
+    "P": {
+      "item": "sencly:circuit_luv"
+    },
+    "F": {
+      "item": "sencly:refined_fuel"
+    },
+    "C": {
+      "item": "sencly:casimir_crystal"
+    }
   },
   "result": {
     "id": "sencly:carrier_rocket",

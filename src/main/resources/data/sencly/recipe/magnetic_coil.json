@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " W ",
+    "WMW",
+    " W "
+  ],
+  "key": {
+    "W": {
+      "item": "sencly:copper_wire"
+    },
+    "M": {
+      "item": "sencly:magnet"
+    }
+  },
+  "result": {
+    "id": "sencly:magnetic_coil",
+    "count": 2
+  }
+}

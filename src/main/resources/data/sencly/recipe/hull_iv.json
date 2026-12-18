@@ -1,0 +1,22 @@
+{
+  "type": "sencly:research_shaped",
+  "category": "redstone",
+  "pattern": [
+    " C ",
+    "CHC",
+    " C "
+  ],
+  "key": {
+    "C": {
+      "item": "sencly:crystal_lattice"
+    },
+    "H": {
+      "item": "sencly:hull_ev"
+    }
+  },
+  "result": {
+    "id": "sencly:hull_iv",
+    "count": 2
+  },
+  "requires": "gravity_matrix"
+}

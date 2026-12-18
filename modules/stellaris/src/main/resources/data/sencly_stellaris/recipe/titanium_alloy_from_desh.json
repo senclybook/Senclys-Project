@@ -10,7 +10,7 @@
   "group": "sencly_stellaris:titanium_alloy",
   "category": "misc",
   "pattern": [
-    "TS"
+    "TSH"
   ],
   "key": {
     "T": {
@@ -18,6 +18,9 @@
     },
     "S": {
       "item": "stellaris:desh_ingot"
+    },
+    "H": {
+      "item": "sencly:hull_hv"
     }
   },
   "result": {

@@ -1,0 +1,22 @@
+{
+  "type": "sencly:research_shaped",
+  "category": "redstone",
+  "pattern": [
+    " S ",
+    "SHS",
+    " S "
+  ],
+  "key": {
+    "S": {
+      "item": "oritech:electrum_ingot"
+    },
+    "H": {
+      "item": "sencly:hull_mv"
+    }
+  },
+  "result": {
+    "id": "sencly:hull_hv",
+    "count": 2
+  },
+  "requires": "structure"
+}

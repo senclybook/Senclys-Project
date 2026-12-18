@@ -1,0 +1,25 @@
+{
+  "type": "sencly:research_shaped",
+  "category": "redstone",
+  "pattern": [
+    "EWE",
+    "WCW",
+    "EWE"
+  ],
+  "key": {
+    "E": {
+      "item": "oritech:electrum_ingot"
+    },
+    "W": {
+      "item": "sencly:copper_wire"
+    },
+    "C": {
+      "item": "sencly:circuit"
+    }
+  },
+  "result": {
+    "id": "sencly:circuit_mv",
+    "count": 2
+  },
+  "requires": "energy"
+}

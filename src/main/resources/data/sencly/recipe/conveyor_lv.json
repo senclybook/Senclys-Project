@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " A ",
+    " B ",
+    "ACA"
+  ],
+  "key": {
+    "A": {
+      "item": "oritech:steel_ingot"
+    },
+    "B": {
+      "item": "sencly:copper_wire"
+    },
+    "C": {
+      "item": "sencly:circuit"
+    }
+  },
+  "result": {
+    "id": "sencly:conveyor_lv",
+    "count": 1
+  }
+}

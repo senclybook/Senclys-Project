@@ -1,34 +1,34 @@
 {
   "type": "sencly:research_shaped",
-  "requires": "energy",
   "category": "redstone",
   "pattern": [
     "CTC",
-    "GBG",
-    "EFE"
+    "GHG",
+    "EUE"
   ],
   "key": {
     "C": {
-      "item": "sencly:circuit"
+      "item": "sencly:circuit_mv"
     },
     "T": {
       "item": "sencly:turbine"
     },
     "G": {
-      "item": "sencly:coal_generator"
+      "item": "sencly:cable_mv"
     },
-    "B": {
-      "item": "minecraft:blast_furnace"
+    "H": {
+      "item": "sencly:hull_mv"
     },
     "E": {
       "item": "sencly:energy_substrate"
     },
-    "F": {
-      "item": "sencly:machine_frame"
+    "U": {
+      "item": "sencly:accumulator"
     }
   },
   "result": {
     "id": "sencly:thermal_generator",
     "count": 1
-  }
+  },
+  "requires": "energy"
 }

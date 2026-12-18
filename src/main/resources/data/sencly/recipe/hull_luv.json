@@ -1,0 +1,22 @@
+{
+  "type": "sencly:research_shaped",
+  "category": "redstone",
+  "pattern": [
+    " G ",
+    "GHG",
+    " G "
+  ],
+  "key": {
+    "G": {
+      "item": "sencly:carbon_nanotube"
+    },
+    "H": {
+      "item": "sencly:hull_iv"
+    }
+  },
+  "result": {
+    "id": "sencly:hull_luv",
+    "count": 2
+  },
+  "requires": "dyson_swarm"
+}

@@ -8,10 +8,18 @@
     " E "
   ],
   "key": {
-    "M": { "item": "sencly:turbine" },
-    "T": { "item": "sencly_stellaris:titanium_alloy" },
-    "P": { "item": "sencly:processor" },
-    "E": { "item": "sencly:energy_cell" }
+    "M": {
+      "item": "sencly:motor_ev"
+    },
+    "T": {
+      "item": "sencly_stellaris:titanium_alloy"
+    },
+    "P": {
+      "item": "sencly:circuit_ev"
+    },
+    "E": {
+      "item": "sencly:energy_cell"
+    }
   },
   "result": {
     "id": "sencly:logistics_drone",

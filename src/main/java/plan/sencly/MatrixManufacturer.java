@@ -97,7 +97,9 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
         new Batch("sencly:matrix_red", 100, Map.of("sencly:energy_substrate",1,"sencly:circuit",1,
             "sencly:coil",1,"sencly:vacuum_tube",1)),
         new Batch("sencly:matrix_yellow", 140, Map.of("sencly:structure_substrate",1,"sencly:processor",1,
-            "sencly:micro_crystal",1,"oritech:steel_ingot",1))));
+            "sencly:micro_crystal",1,"sencly:circuit_hv",1)),
+        new Batch("sencly:matrix_white", 360, Map.of("sencly:matrix_purple",1,"sencly:matrix_green",1,
+            "sencly:antimatter",2,"sencly:critical_photon",2))));
 
     /** Extension hook for satellite modules (e.g. Purple Information & Green Gravity Matrices using off-world titanium). */
     public static void registerBatch(String product, int ticks, Map<String,Integer> inputs) {
@@ -114,6 +116,7 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
         return switch (product) {
             case "sencly:matrix_purple" -> "information_matrix";
             case "sencly:matrix_green" -> "gravity_matrix";
+            case "sencly:matrix_white" -> "universe_matrix";
             default -> null;
         };
     }

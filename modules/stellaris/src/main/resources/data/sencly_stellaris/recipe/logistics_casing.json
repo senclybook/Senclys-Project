@@ -8,9 +8,15 @@
     "TCT"
   ],
   "key": {
-    "T": { "item": "sencly_stellaris:titanium_alloy" },
-    "C": { "item": "sencly:machine_casing" },
-    "P": { "item": "sencly:plastic_sheet" }
+    "T": {
+      "item": "sencly_stellaris:titanium_alloy"
+    },
+    "C": {
+      "item": "sencly:hull_ev"
+    },
+    "P": {
+      "item": "sencly:cable_ev"
+    }
   },
   "result": {
     "id": "sencly:logistics_casing",

@@ -18,13 +18,13 @@
       "tag": "c:ingots/steel"
     },
     "P": {
-      "item": "sencly:processor"
+      "item": "sencly:circuit_hv"
     },
     "E": {
       "item": "sencly:plastic_sheet"
     },
     "F": {
-      "item": "sencly:machine_frame"
+      "item": "sencly:hull_hv"
     },
     "H": {
       "tag": "c:ingots/heavy_metal"

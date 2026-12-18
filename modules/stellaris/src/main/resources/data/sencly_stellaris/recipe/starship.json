@@ -18,13 +18,13 @@
       "item": "sencly:plastic_sheet"
     },
     "P": {
-      "item": "sencly:processor"
+      "item": "sencly:circuit_hv"
     },
     "T": {
       "item": "sencly_stellaris:orbital_thruster"
     },
     "K": {
-      "item": "sencly:machine_frame"
+      "item": "sencly:hull_hv"
     }
   },
   "result": {

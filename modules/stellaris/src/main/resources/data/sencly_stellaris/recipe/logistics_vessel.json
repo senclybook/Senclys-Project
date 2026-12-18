@@ -8,11 +8,21 @@
     "K K"
   ],
   "key": {
-    "T": { "item": "sencly_stellaris:titanium_alloy" },
-    "C": { "item": "sencly:particle_container" },
-    "P": { "item": "sencly:processor" },
-    "E": { "item": "sencly:energy_cell" },
-    "K": { "item": "sencly_stellaris:orbital_thruster" }
+    "T": {
+      "item": "sencly_stellaris:titanium_alloy"
+    },
+    "C": {
+      "item": "sencly:particle_container"
+    },
+    "P": {
+      "item": "sencly:circuit_ev"
+    },
+    "E": {
+      "item": "sencly:energy_cell"
+    },
+    "K": {
+      "item": "sencly_stellaris:orbital_thruster"
+    }
   },
   "result": {
     "id": "sencly:logistics_vessel",

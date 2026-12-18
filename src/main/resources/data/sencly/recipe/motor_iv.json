@@ -1,0 +1,25 @@
+{
+  "type": "sencly:research_shaped",
+  "category": "redstone",
+  "pattern": [
+    " A ",
+    "ABA",
+    " C "
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:crystal_lattice"
+    },
+    "B": {
+      "item": "sencly:cable_iv"
+    },
+    "C": {
+      "item": "sencly:circuit_iv"
+    }
+  },
+  "result": {
+    "id": "sencly:motor_iv",
+    "count": 1
+  },
+  "requires": "gravity_matrix"
+}

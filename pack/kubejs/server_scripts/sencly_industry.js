@@ -86,8 +86,10 @@ ServerEvents.recipes(event => {
   make('electric_smelter', 1, [' C ', 'IFI', ' C '], {C:copper,I:iron,F:mc('blast_furnace')}, s('smelter'))
   make('belt_roll', 48, ['NNN','CWC','PPP'], {N:mc('iron_nugget'), C:copper, W:wire, P:'#minecraft:planks'}, s('belt'))
   make('splitter_batch', 4, [' B ','BCB',' B '], {B:s('belt'), C:circuit}, s('splitter'))
-  make('turbine', 1, [' I ','CMC',' I '], {I:steel,C:coil,M:motor})
-  make('particle_container', 1, [' T ','TFC',' C '], {T:s('turbine'), F:frame, C:copper})
+  // MV 级电磁涡轮：用磁线圈与 MV 电动机，不再用 LV 线圈/电机。
+  make('turbine', 1, [' I ','CMC',' I '], {I:steel,C:s('magnetic_coil'),M:s('motor_mv')})
+  // 粒子容器是化工晶体/反物质/戴森线的关键中间件：必须用 HV 机壳与处理电路板，不再用早期机架+铜。
+  make('particle_container', 1, [' T ','TFH',' C '], {T:s('turbine'), F:s('hull_hv'), H:s('circuit_hv'), C:s('cable_hv')})
 
   // 旧翘曲器物品仍注册，保留存档；当前不提供工作台或机器配方。
   event.remove({ id: s('space_warper') })

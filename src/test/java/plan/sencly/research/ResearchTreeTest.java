@@ -25,16 +25,22 @@ public final class ResearchTreeTest {
         var info = NODES.get("information_matrix");
         var gravity = NODES.get("gravity_matrix");
         var dyson = NODES.get("dyson_swarm");
+        var antimatter = NODES.get("antimatter_engineering");
+        var containment = NODES.get("annihilation_containment");
+        var universe = NODES.get("universe_matrix");
+        var star = NODES.get("artificial_star");
         check(energy != null && chemistry != null && structure != null && precision != null
             && survey != null && flight != null && titanium != null && pls != null && ils != null
-            && info != null && gravity != null && dyson != null);
-        check(NODES.size() == 12);
+            && info != null && gravity != null && dyson != null
+            && antimatter != null && containment != null && universe != null && star != null);
+        check(NODES.size() == 16);
         invalid(List.of(energy, energy));
         invalid(List.of(structure));
         invalid(List.of(new Node("energy", "cycle", List.of("dyson_swarm"), energy.cost()),
-            chemistry, structure, precision, survey, flight, titanium, pls, ils, info, gravity, dyson));
+            chemistry, structure, precision, survey, flight, titanium, pls, ils, info, gravity, dyson,
+            antimatter, containment, universe, star));
         // Topological order from reversed input must place every parent before its children.
-        var ordered = List.copyOf(validate(List.of(dyson, gravity, info, ils, pls, titanium, flight, survey, precision, structure, chemistry, energy)).values());
+        var ordered = List.copyOf(validate(List.of(star, universe, containment, antimatter, dyson, gravity, info, ils, pls, titanium, flight, survey, precision, structure, chemistry, energy)).values());
         for (int i = 0; i < ordered.size(); i++) {
             for (String parent : ordered.get(i).parents()) {
                 int pIdx = -1;
@@ -53,6 +59,10 @@ public final class ResearchTreeTest {
         check(unlock(known, info.id(), rich, spent::add) == Result.LOCKED);
         check(unlock(known, gravity.id(), rich, spent::add) == Result.LOCKED);
         check(unlock(known, dyson.id(), rich, spent::add) == Result.LOCKED);
+        check(unlock(known, antimatter.id(), rich, spent::add) == Result.LOCKED);
+        check(unlock(known, containment.id(), rich, spent::add) == Result.LOCKED);
+        check(unlock(known, universe.id(), rich, spent::add) == Result.LOCKED);
+        check(unlock(known, star.id(), rich, spent::add) == Result.LOCKED);
         check(known.isEmpty() && spent.isEmpty());
 
         // Unlock home-planet chain + chemistry; verify dual-parent gate on interstellar_flight.
@@ -99,7 +109,23 @@ public final class ResearchTreeTest {
             check(unlock(known, node.id(), rich, spent::add) == Result.DONE);
             check(spent.size() == before + 1 && spent.get(before).equals(cost));
         }
+        // Endgame chain: antimatter -> annihilation containment -> universe matrix -> artificial star.
+        check(unlock(known, containment.id(), rich, spent::add) == Result.LOCKED);
+        check(unlock(known, universe.id(), rich, spent::add) == Result.LOCKED);
+        for (var node : List.of(antimatter, containment, universe, star)) {
+            var cost = node.cost();
+            int before = spent.size();
+            for (int i = 0; i < 5; i++) {
+                int[] stock = {cost.blue(), cost.red(), cost.yellow(), cost.purple(), cost.green()};
+                if (--stock[i] < 0) continue;
+                check(unlock(known, node.id(), new Cost(stock[0], stock[1], stock[2], stock[3], stock[4]), spent::add) == Result.SHORT);
+                check(!known.contains(node.id()) && spent.size() == before);
+            }
+            check(unlock(known, node.id(), cost, spent::add) == Result.PAID);
+            check(unlock(known, node.id(), rich, spent::add) == Result.DONE);
+            check(spent.size() == before + 1 && spent.get(before).equals(cost));
+        }
         check(known.equals(NODES.keySet()));
-        System.out.println("PASS: 12-node 5-matrix DAG (incl. chemistry, PLS/ILS, purple/green matrices & Dyson Swarm)");
+        System.out.println("PASS: 16-node 5-matrix DAG (incl. chemistry, PLS/ILS, purple/green matrices, Dyson Swarm & antimatter/universe-matrix endgame)");
     }
 }

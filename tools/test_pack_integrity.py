@@ -269,7 +269,7 @@ class PackIntegrityTests(unittest.TestCase):
             return ccw(p1, p3, p4) != ccw(p2, p3, p4) and ccw(p1, p2, p3) != ccw(p1, p2, p4)
 
         chapters = sorted((ROOT / "pack/config/ftbquests/quests/chapters").glob("*.snbt"))
-        self.assertEqual(8, len(chapters))
+        self.assertEqual(9, len(chapters))
         for ch in chapters:
             text = ch.read_text(encoding="utf-8")
             coords = {}

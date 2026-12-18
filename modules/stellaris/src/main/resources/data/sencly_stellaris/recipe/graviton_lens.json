@@ -8,10 +8,18 @@
     "TGT"
   ],
   "key": {
-    "T": { "item": "sencly_stellaris:titanium_alloy" },
-    "G": { "item": "minecraft:glass" },
-    "M": { "item": "sencly:micro_crystal" },
-    "P": { "item": "sencly:matrix_purple" }
+    "T": {
+      "item": "sencly_stellaris:titanium_alloy"
+    },
+    "G": {
+      "item": "sencly:casimir_crystal"
+    },
+    "M": {
+      "item": "sencly:circuit_ev"
+    },
+    "P": {
+      "item": "sencly:matrix_purple"
+    }
   },
   "result": {
     "id": "sencly:graviton_lens",

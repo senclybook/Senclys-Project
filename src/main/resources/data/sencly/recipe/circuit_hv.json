@@ -1,0 +1,25 @@
+{
+  "type": "sencly:research_shaped",
+  "category": "redstone",
+  "pattern": [
+    "EME",
+    "MPM",
+    "EME"
+  ],
+  "key": {
+    "E": {
+      "item": "oritech:electrum_ingot"
+    },
+    "M": {
+      "item": "sencly:circuit_mv"
+    },
+    "P": {
+      "item": "sencly:processor"
+    }
+  },
+  "result": {
+    "id": "sencly:circuit_hv",
+    "count": 2
+  },
+  "requires": "structure"
+}

@@ -161,7 +161,7 @@ public class QuestAudit {
   item(602,"sencly:circuit",8);
   item(603,"sencly:copper_wire",32);
   item(604,"sencly:processor",4);
-  must(chapters==8&&mainChapters==4&&topicChapters==4&&deps.size()==100&&tasks==100,"counts: ch="+chapters+" main="+mainChapters+" topic="+topicChapters+" q="+deps.size());
+  must(chapters==9&&mainChapters==4&&topicChapters==5&&deps.size()==110&&tasks==110,"counts: ch="+chapters+" main="+mainChapters+" topic="+topicChapters+" q="+deps.size());
   must(deps.get(id(1)).isEmpty()&&tasksById.get(taskId(1)).getString("advancement").equals("sencly:salvage"),"entry gate");
 
   // Linear matrix-to-matrix mainline up to Chapter 4 fork (814), plus dual-branch convergence to Interstellar Flight (816).

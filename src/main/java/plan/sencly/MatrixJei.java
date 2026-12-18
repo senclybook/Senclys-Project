@@ -95,9 +95,12 @@ public final class MatrixJei implements IModPlugin {
         route(registration, "天书装配", "assembler", "machine_frame", "copper_wire", "coil", "motor",
             "circuit", "circuit_board", "coated_board", "micro_crystal", "processor", "turbine", "vacuum_tube");
         route(registration, "天书矩阵", "matrix_lab", "matrix_blue", "matrix_red", "matrix_yellow",
-            "matrix_purple", "matrix_green", "energy_substrate", "structure_substrate");
+            "matrix_purple", "matrix_green", "matrix_white", "energy_substrate", "structure_substrate");
         route(registration, "天书化工", "chemical_reactor", "chem_casing", "graphite", "sulfur_dust",
-            "sulfuric_acid", "refined_fuel", "plastic_sheet", "silicon_wafer");
+            "sulfuric_acid", "refined_fuel", "plastic_sheet", "silicon_wafer", "graphene", "carbon_nanotube",
+            "organic_crystal", "titanium_crystal", "casimir_crystal", "strange_matter", "antimatter",
+            "critical_photon", "annihilation_sphere", "antimatter_fuel_rod", "matrix_white", "artificial_star_core");
+        route(registration, "天书阶梯", GtnhParts.ALL);
         route(registration, "天书建塔", "structure_projector", "machine_casing", "research_glass",
             "energy_hatch", "item_hatch", "chem_casing", "logistics_casing", "dyson_casing",
             "matrix_lab", "chemical_reactor", "planetary_tower", "interstellar_tower",
@@ -133,7 +136,7 @@ public final class MatrixJei implements IModPlugin {
         // 1. Matrix production sorted cleanly in progression order (Blue -> Red -> Yellow -> Purple -> Green)
         List<String> matrixOrder = List.of(
             "sencly:matrix_blue", "sencly:matrix_red", "sencly:matrix_yellow",
-            "sencly:matrix_purple", "sencly:matrix_green");
+            "sencly:matrix_purple", "sencly:matrix_green", "sencly:matrix_white");
         List<Batch> orderedMatrices = new ArrayList<>(MatrixManufacturer.RECIPES);
         // Optional modules can be absent. Never show a machine card with missing inputs.
         orderedMatrices.removeIf(b -> MatrixManufacturer.item(b.product()) == Items.AIR
@@ -148,7 +151,9 @@ public final class MatrixJei implements IModPlugin {
         List<String> chemOrder = List.of(
             "coal_coking", "sulfur_extraction", "sulfuric_acid", "refined_fuel",
             "plastic_sheet", "silicon_wafer", "chem_circuit", "chem_micro_crystal",
-            "rocket_fuel_synthesis", "titanium_acid_leach", "desh_titanium_leach");
+            "graphene_exfoliation", "carbon_nanotube", "organic_crystal", "titanium_crystal",
+            "casimir_crystal", "strange_matter", "antimatter", "critical_photon", "annihilation_sphere",
+            "antimatter_fuel_rod", "rocket_fuel_synthesis", "titanium_acid_leach", "desh_titanium_leach");
         List<Reaction> orderedChem = new ArrayList<>(ChemicalTower.REACTIONS);
         orderedChem.removeIf(r -> ChemicalTower.item(r.primary()) == Items.AIR
             || (r.byproductCount() > 0 && ChemicalTower.item(r.byproduct()) == Items.AIR)

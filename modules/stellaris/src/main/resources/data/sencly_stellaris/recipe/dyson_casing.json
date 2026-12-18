@@ -8,9 +8,15 @@
     "TGT"
   ],
   "key": {
-    "T": { "item": "sencly_stellaris:titanium_alloy" },
-    "G": { "item": "minecraft:gold_ingot" },
-    "C": { "item": "sencly:logistics_casing" }
+    "T": {
+      "item": "sencly:hull_luv"
+    },
+    "G": {
+      "item": "sencly:cable_luv"
+    },
+    "C": {
+      "item": "sencly:logistics_casing"
+    }
   },
   "result": {
     "id": "sencly:dyson_casing",

@@ -8,10 +8,18 @@
     "TKT"
   ],
   "key": {
-    "T": { "item": "sencly_stellaris:titanium_alloy" },
-    "K": { "item": "sencly_stellaris:orbital_thruster" },
-    "P": { "item": "sencly:processor" },
-    "L": { "item": "sencly:planetary_tower" }
+    "T": {
+      "item": "sencly_stellaris:titanium_alloy"
+    },
+    "K": {
+      "item": "sencly_stellaris:orbital_thruster"
+    },
+    "P": {
+      "item": "sencly:circuit_ev"
+    },
+    "L": {
+      "item": "sencly:planetary_tower"
+    }
   },
   "result": {
     "id": "sencly:interstellar_tower",

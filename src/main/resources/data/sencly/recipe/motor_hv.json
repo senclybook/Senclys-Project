@@ -1,0 +1,25 @@
+{
+  "type": "sencly:research_shaped",
+  "category": "redstone",
+  "pattern": [
+    " A ",
+    "ABA",
+    " C "
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:structure_substrate"
+    },
+    "B": {
+      "item": "sencly:cable_hv"
+    },
+    "C": {
+      "item": "sencly:circuit_hv"
+    }
+  },
+  "result": {
+    "id": "sencly:motor_hv",
+    "count": 1
+  },
+  "requires": "structure"
+}

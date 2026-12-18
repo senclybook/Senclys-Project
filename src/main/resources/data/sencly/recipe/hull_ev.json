@@ -1,0 +1,22 @@
+{
+  "type": "sencly:research_shaped",
+  "category": "redstone",
+  "pattern": [
+    " T ",
+    "THT",
+    " T "
+  ],
+  "key": {
+    "T": {
+      "item": "sencly_stellaris:titanium_ingot"
+    },
+    "H": {
+      "item": "sencly:hull_hv"
+    }
+  },
+  "result": {
+    "id": "sencly:hull_ev",
+    "count": 2
+  },
+  "requires": "planetary_logistics"
+}

@@ -8,11 +8,21 @@
     "TDT"
   ],
   "key": {
-    "T": { "item": "sencly_stellaris:titanium_alloy" },
-    "R": { "item": "sencly:carrier_rocket" },
-    "P": { "item": "sencly:processor" },
-    "C": { "item": "sencly:particle_container" },
-    "D": { "item": "sencly:dyson_casing" }
+    "T": {
+      "item": "sencly:hull_luv"
+    },
+    "R": {
+      "item": "sencly:carrier_rocket"
+    },
+    "P": {
+      "item": "sencly:circuit_luv"
+    },
+    "C": {
+      "item": "sencly:particle_container"
+    },
+    "D": {
+      "item": "sencly:dyson_casing"
+    }
   },
   "result": {
     "id": "sencly:vertical_silo",

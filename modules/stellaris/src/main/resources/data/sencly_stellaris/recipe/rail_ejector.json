@@ -8,11 +8,21 @@
     "TDT"
   ],
   "key": {
-    "T": { "item": "sencly_stellaris:titanium_alloy" },
-    "S": { "item": "sencly:solar_sail" },
-    "P": { "item": "sencly:processor" },
-    "L": { "item": "sencly:graviton_lens" },
-    "D": { "item": "sencly:dyson_casing" }
+    "T": {
+      "item": "sencly:hull_luv"
+    },
+    "S": {
+      "item": "sencly:solar_sail"
+    },
+    "P": {
+      "item": "sencly:circuit_luv"
+    },
+    "L": {
+      "item": "sencly:graviton_lens"
+    },
+    "D": {
+      "item": "sencly:dyson_casing"
+    }
   },
   "result": {
     "id": "sencly:rail_ejector",

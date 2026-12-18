@@ -8,9 +8,15 @@
     "TLT"
   ],
   "key": {
-    "T": { "item": "sencly_stellaris:titanium_alloy" },
-    "L": { "item": "sencly:graviton_lens" },
-    "G": { "item": "sencly:matrix_green" }
+    "T": {
+      "item": "sencly:hull_iv"
+    },
+    "L": {
+      "item": "sencly:graviton_lens"
+    },
+    "G": {
+      "item": "sencly:matrix_green"
+    }
   },
   "result": {
     "id": "sencly:space_warper",

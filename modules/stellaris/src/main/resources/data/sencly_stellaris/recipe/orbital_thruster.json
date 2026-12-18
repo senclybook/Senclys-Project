@@ -12,10 +12,10 @@
       "item": "sencly:turbine"
     },
     "P": {
-      "item": "sencly:processor"
+      "item": "sencly:circuit_hv"
     },
     "F": {
-      "item": "sencly:machine_frame"
+      "item": "sencly:hull_hv"
     },
     "K": {
       "item": "sencly:particle_container"

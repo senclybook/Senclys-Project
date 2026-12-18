@@ -1,11 +1,10 @@
 {
   "type": "sencly:research_shaped",
-  "requires": "precision",
   "category": "redstone",
   "pattern": [
     "GLG",
-    "WPW",
-    "IFI"
+    "LPL",
+    "WHW"
   ],
   "key": {
     "G": {
@@ -14,21 +13,19 @@
     "L": {
       "item": "sencly:crystal_lattice"
     },
-    "W": {
-      "item": "sencly:copper_wire"
-    },
     "P": {
-      "item": "sencly:processor"
+      "item": "sencly:circuit_hv"
     },
-    "I": {
-      "item": "minecraft:iron_ingot"
+    "W": {
+      "item": "sencly:cable_hv"
     },
-    "F": {
-      "item": "sencly:machine_frame"
+    "H": {
+      "item": "sencly:hull_hv"
     }
   },
   "result": {
     "id": "sencly:jam_alarm",
     "count": 1
-  }
+  },
+  "requires": "precision"
 }

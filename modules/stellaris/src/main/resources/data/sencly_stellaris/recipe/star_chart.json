@@ -12,13 +12,13 @@
       "item": "minecraft:glass"
     },
     "W": {
-      "item": "sencly:copper_wire"
+      "item": "sencly:cable_mv"
     },
     "K": {
       "item": "minecraft:compass"
     },
     "C": {
-      "item": "sencly:circuit"
+      "item": "sencly:circuit_mv"
     }
   },
   "result": {

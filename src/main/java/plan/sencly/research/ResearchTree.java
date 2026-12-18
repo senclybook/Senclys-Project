@@ -2,7 +2,7 @@ package plan.sencly.research;
 
 import java.util.*;
 
-/** Stable ids are also save keys. 12-node 3x4 DAG spanning home-planet matrices, spaceflight/titanium, PLS/ILS logistics, and Dyson Swarm. */
+/** Stable ids are also save keys. 16-node 4x4 DAG spanning home-planet matrices, spaceflight/titanium, PLS/ILS logistics, Dyson Swarm and the antimatter/universe-matrix endgame. */
 public final class ResearchTree {
     public record Cost(int blue, int red, int yellow, int purple, int green) {
         public Cost(int blue, int red, int yellow) {
@@ -43,7 +43,11 @@ public final class ResearchTree {
         new Node("interstellar_logistics", "星际物流系统", List.of("planetary_logistics"), new Cost(40,32,28)),
         new Node("information_matrix", "信息矩阵（紫）", List.of("planetary_logistics"), new Cost(40,32,24,0,0)),
         new Node("gravity_matrix", "引力矩阵（绿）", List.of("information_matrix", "interstellar_logistics"), new Cost(48,40,32,16,0)),
-        new Node("dyson_swarm", "戴森云与戴森球工程", List.of("gravity_matrix"), new Cost(64,48,40,24,12))
+        new Node("dyson_swarm", "戴森云与戴森球工程", List.of("gravity_matrix"), new Cost(64,48,40,24,12)),
+        new Node("antimatter_engineering", "反物质工程", List.of("gravity_matrix", "dyson_swarm"), new Cost(72,64,56,40,32)),
+        new Node("annihilation_containment", "湮灭约束与反物质燃料棒", List.of("antimatter_engineering"), new Cost(80,72,64,48,40)),
+        new Node("universe_matrix", "宇宙矩阵（白）", List.of("annihilation_containment"), new Cost(88,80,72,56,48)),
+        new Node("artificial_star", "人造恒星", List.of("universe_matrix"), new Cost(96,88,80,64,56))
     ));
 
     static Map<String,Node> validate(List<Node> nodes) {

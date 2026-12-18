@@ -19,6 +19,7 @@ JAVA_SUITES = [
     ("plan.sencly.multiblock.MultiblockBlueprintTest", []),
     ("plan.sencly.stellaris.GalaxyTest", []),
     ("plan.sencly.stellaris.StarspaceMathTest", []),
+    ("plan.sencly.research.ResearchTreeTest", []),
     ("QuestAudit", ["pack/config/ftbquests/quests"]),
     ("QuestAudit", ["config/ftbquests/quests"]),
     ("plan.sencly.stellaris.AuditFixCockpitProbe", []),

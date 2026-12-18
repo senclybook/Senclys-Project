@@ -1,7 +1,19 @@
 {
   "variants": {
-    "": {
+    "facing=north": {
       "model": "sencly:block/chemical_reactor"
+    },
+    "facing=east": {
+      "model": "sencly:block/chemical_reactor",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "sencly:block/chemical_reactor",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "sencly:block/chemical_reactor",
+      "y": 270
     }
   }
 }

@@ -1,1 +1,19 @@
-{ "variants": { "": { "model": "sencly:block/rail_ejector" } } }
+{
+  "variants": {
+    "facing=north": {
+      "model": "sencly:block/rail_ejector"
+    },
+    "facing=east": {
+      "model": "sencly:block/rail_ejector",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "sencly:block/rail_ejector",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "sencly:block/rail_ejector",
+      "y": 270
+    }
+  }
+}

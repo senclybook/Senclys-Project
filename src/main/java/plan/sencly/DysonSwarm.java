@@ -205,7 +205,18 @@ public final class DysonSwarm {
 
     // ==================== 3x3x5 Multiblock EM-Rail Ejector ====================
     public static final class EjectorBlock extends Block implements EntityBlock {
-        EjectorBlock(Properties p) { super(p); }
+        static final net.minecraft.world.level.block.state.properties.DirectionProperty FACING = net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING;
+        EjectorBlock(Properties p) {
+            super(p);
+            registerDefaultState(defaultBlockState().setValue(FACING, net.minecraft.core.Direction.NORTH));
+        }
+
+        @Override public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext ctx) {
+            return defaultBlockState().setValue(FACING, ctx.getHorizontalDirection().getOpposite());
+        }
+        @Override protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<Block, BlockState> b) {
+            b.add(FACING);
+        }
 
         @Override public EjectorBE newBlockEntity(BlockPos pos, BlockState state) { return new EjectorBE(pos, state); }
 
@@ -465,7 +476,18 @@ public final class DysonSwarm {
 
     // ==================== 3x3x5 Multiblock Ray Receiver ====================
     public static final class ReceiverBlock extends Block implements EntityBlock {
-        ReceiverBlock(Properties p) { super(p); }
+        static final net.minecraft.world.level.block.state.properties.DirectionProperty FACING = net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING;
+        ReceiverBlock(Properties p) {
+            super(p);
+            registerDefaultState(defaultBlockState().setValue(FACING, net.minecraft.core.Direction.NORTH));
+        }
+
+        @Override public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext ctx) {
+            return defaultBlockState().setValue(FACING, ctx.getHorizontalDirection().getOpposite());
+        }
+        @Override protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<Block, BlockState> b) {
+            b.add(FACING);
+        }
 
         @Override public ReceiverBE newBlockEntity(BlockPos pos, BlockState state) { return new ReceiverBE(pos, state); }
 
@@ -708,7 +730,18 @@ public final class DysonSwarm {
 
     // ==================== 3x3x5 Multiblock Vertical Launching Silo (Dyson Sphere Shell) ====================
     public static final class SiloBlock extends Block implements EntityBlock {
-        SiloBlock(Properties p) { super(p); }
+        static final net.minecraft.world.level.block.state.properties.DirectionProperty FACING = net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING;
+        SiloBlock(Properties p) {
+            super(p);
+            registerDefaultState(defaultBlockState().setValue(FACING, net.minecraft.core.Direction.NORTH));
+        }
+
+        @Override public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext ctx) {
+            return defaultBlockState().setValue(FACING, ctx.getHorizontalDirection().getOpposite());
+        }
+        @Override protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<Block, BlockState> b) {
+            b.add(FACING);
+        }
 
         @Override public SiloBE newBlockEntity(BlockPos pos, BlockState state) { return new SiloBE(pos, state); }
 

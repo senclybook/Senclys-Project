@@ -1,1 +1,19 @@
-{ "variants": { "": { "model": "sencly:block/ray_receiver" } } }
+{
+  "variants": {
+    "facing=north": {
+      "model": "sencly:block/ray_receiver"
+    },
+    "facing=east": {
+      "model": "sencly:block/ray_receiver",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "sencly:block/ray_receiver",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "sencly:block/ray_receiver",
+      "y": 270
+    }
+  }
+}

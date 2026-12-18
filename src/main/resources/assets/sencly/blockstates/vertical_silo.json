@@ -1,5 +1,19 @@
 {
   "variants": {
-    "": { "model": "sencly:block/vertical_silo" }
+    "facing=north": {
+      "model": "sencly:block/vertical_silo"
+    },
+    "facing=east": {
+      "model": "sencly:block/vertical_silo",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "sencly:block/vertical_silo",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "sencly:block/vertical_silo",
+      "y": 270
+    }
   }
 }

@@ -1,1 +1,19 @@
-{ "variants": { "": { "model": "sencly:block/interstellar_tower" } } }
+{
+  "variants": {
+    "facing=north": {
+      "model": "sencly:block/interstellar_tower"
+    },
+    "facing=east": {
+      "model": "sencly:block/interstellar_tower",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "sencly:block/interstellar_tower",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "sencly:block/interstellar_tower",
+      "y": 270
+    }
+  }
+}

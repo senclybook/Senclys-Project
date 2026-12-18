@@ -1,1 +1,19 @@
-{ "variants": { "": { "model": "sencly:block/planetary_tower" } } }
+{
+  "variants": {
+    "facing=north": {
+      "model": "sencly:block/planetary_tower"
+    },
+    "facing=east": {
+      "model": "sencly:block/planetary_tower",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "sencly:block/planetary_tower",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "sencly:block/planetary_tower",
+      "y": 270
+    }
+  }
+}

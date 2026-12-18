@@ -151,7 +151,18 @@ public final class ChemicalTower {
     }
 
     static final class ReactorBlock extends Block implements EntityBlock {
-        ReactorBlock(Properties p) { super(p); }
+        static final net.minecraft.world.level.block.state.properties.DirectionProperty FACING = net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING;
+        ReactorBlock(Properties p) {
+            super(p);
+            registerDefaultState(defaultBlockState().setValue(FACING, net.minecraft.core.Direction.NORTH));
+        }
+
+        @Override public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext ctx) {
+            return defaultBlockState().setValue(FACING, ctx.getHorizontalDirection().getOpposite());
+        }
+        @Override protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<Block, BlockState> b) {
+            b.add(FACING);
+        }
 
         @Override public ReactorBE newBlockEntity(BlockPos pos, BlockState state) { return new ReactorBE(pos, state); }
 

@@ -251,7 +251,8 @@ final class MultiblockJei {
             // Input BOM slots: exact total block counts for Tier 1 (pressing U on casings/glass opens this too!)
             List<ItemStack> bom = bomStacks(entry.blueprint(), 1);
             int x = 30;
-            for (int i = 0; i < Math.min(bom.size(), 4); i++) {
+            // Up to five stacks fit before the hatch-catalyst column: a 64+ piece casing split is no longer hidden.
+            for (int i = 0; i < Math.min(bom.size(), 5); i++) {
                 builder.addSlot(RecipeIngredientRole.INPUT, x, 127)
                     .setStandardSlotBackground()
                     .addItemStack(bom.get(i));

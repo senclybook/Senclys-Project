@@ -134,11 +134,14 @@ public final class MultiblockBlueprintTest {
                 && ir.itemHatches().equals(List.of(iiH)),
                 "ILS 5x5x7 must form with hatches facing=" + f + " bad=" + ir.mismatches());
 
-            // 9. Mid-Game 3x3x5 Dyson Swarm & Sphere Multiblocks (EM-Rail Ejector, Ray Receiver & Vertical Launching Silo)
+            // 9. Distinct Dyson megastructure silhouettes: Rail Ejector 5x3x5, Ray Receiver 5x5x4, Vertical Silo 3x3x8
             for (MultiblockBlueprint dysonBp : List.of(
                     MultiblockBlueprint.RAIL_EJECTOR,
                     MultiblockBlueprint.RAY_RECEIVER,
                     MultiblockBlueprint.VERTICAL_SILO)) {
+                int[] dims = dysonBp == MultiblockBlueprint.RAIL_EJECTOR ? new int[]{5, 3, 5}
+                    : dysonBp == MultiblockBlueprint.RAY_RECEIVER ? new int[]{5, 5, 4}
+                    : new int[]{3, 3, 8};
                 Map<Pos, String> dw = new HashMap<>();
                 int dMinX = 99, dMaxX = -99, dMinY = 99, dMaxY = -99, dMinZ = 99, dMaxZ = -99;
                 for (Slot s : dysonBp.slotsForTiers(1)) {
@@ -147,8 +150,9 @@ public final class MultiblockBlueprintTest {
                     dMinZ = Math.min(dMinZ, s.lz()); dMaxZ = Math.max(dMaxZ, s.lz());
                     dw.put(f.toWorld(origin, s.lx(), s.ly(), s.lz()), s.preferredBlockId());
                 }
-                check(dMaxX - dMinX + 1 == 3 && dMaxZ - dMinZ + 1 == 3 && dMaxY - dMinY + 1 == 5,
-                    dysonBp.id() + " must be strictly 3x3x5");
+                check(dMaxX - dMinX + 1 == dims[0] && dMaxZ - dMinZ + 1 == dims[1] && dMaxY - dMinY + 1 == dims[2],
+                    dysonBp.id() + " must be strictly " + dims[0] + "x" + dims[1] + "x" + dims[2]
+                        + " got " + (dMaxX - dMinX + 1) + "x" + (dMaxZ - dMinZ + 1) + "x" + (dMaxY - dMinY + 1));
                 Pos deH = f.toWorld(origin, -1, -1, 1);
                 Pos diH = f.toWorld(origin, 1, -1, 1);
                 dw.put(deH, "sencly:energy_hatch");
@@ -156,7 +160,7 @@ public final class MultiblockBlueprintTest {
                 CheckResult dr = dysonBp.validate(origin, Facing.NORTH, p -> dw.getOrDefault(p, "minecraft:air"));
                 check(dr.formed() && dr.facing() == f && dr.energyHatches().equals(List.of(deH))
                     && dr.itemHatches().equals(List.of(diH)),
-                    dysonBp.id() + " 3x3x5 must form with hatches facing=" + f + " bad=" + dr.mismatches());
+                    dysonBp.id() + " must form with hatches facing=" + f + " bad=" + dr.mismatches());
             }
         }
 
@@ -208,6 +212,6 @@ public final class MultiblockBlueprintTest {
                 "obstructed space above tower must block upgrade cleanly");
         }
 
-        System.out.println("PASS: MultiblockBlueprint (Matrix + Chemical + 3x3x5 PLS + 5x5x7 ILS + 3x3x5 Dyson + Tier Auto-Upgrade)");
+        System.out.println("PASS: MultiblockBlueprint (Matrix + Chemical + 3x3x5 PLS + 5x5x7 ILS + 5x3x5 Rail / 5x5x4 Ray / 3x3x8 Silo + Tier Auto-Upgrade)");
     }
 }

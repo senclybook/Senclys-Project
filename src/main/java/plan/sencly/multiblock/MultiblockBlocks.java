@@ -33,6 +33,7 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.registries.*;
 import plan.sencly.multiblock.MultiblockBlueprint.*;
+import plan.sencly.research.Research;
 
 /**
  * GTNH-style Multiblock structural components:
@@ -347,6 +348,13 @@ public final class MultiblockBlocks {
 
         private static void autoBuild(ServerLevel server, ServerPlayer player, BlockPos pos, MultiblockHost host) {
             if (!player.mayBuild() || player.isSpectator()) return;
+            String required = requiredResearch(host);
+            if (required != null && !player.isCreative() && !Research.isUnlocked(player, required)) {
+                player.sendSystemMessage(Component.literal(
+                    "§c该多方块需要先在科技树解锁研究节点「" + required + "」。投影仪不会替你跳过阶段。"));
+                inspect(server, player, pos, host);
+                return;
+            }
             CheckResult before = host.checkAndUpdate(server);
             if (before.formed()) {
                 if (before.tiers() < host.blueprint().maxTiers()) {
@@ -386,6 +394,17 @@ public final class MultiblockBlocks {
                 player.sendSystemMessage(Component.literal("§e已自动放置 " + placed + " 块，仍缺："
                     + summarizeMissing(after.mismatches()) + "（已更新全息蓝图投影）"));
             }
+        }
+
+        /** GTNH-style tech gate for the convenience auto-build, keyed by controller id. */
+        private static String requiredResearch(MultiblockHost host) {
+            return switch (host.blueprint().controllerId()) {
+                case "sencly:chemical_reactor" -> "chemistry";
+                case "sencly:planetary_tower" -> "planetary_logistics";
+                case "sencly:interstellar_tower" -> "interstellar_logistics";
+                case "sencly:rail_ejector", "sencly:ray_receiver", "sencly:vertical_silo" -> "dyson_swarm";
+                default -> null;
+            };
         }
 
         private static void autoUpgradeTier(ServerLevel server, ServerPlayer player, BlockPos pos,

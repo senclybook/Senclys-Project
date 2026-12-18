@@ -224,8 +224,8 @@ public final class SenclyJade implements IWailaPlugin {
             String kind = info.getString("Kind");
             if (kind.isBlank()) return;
             boolean formed = info.getBoolean("Formed");
-            String title = kind.equals("ejector") ? "电磁轨道弹射器（3×3×5）"
-                : kind.equals("silo") ? "垂直发射井（3×3×5）" : "射线接收站（3×3×5）";
+            String title = kind.equals("ejector") ? "电磁轨道弹射器（5×3×5）"
+                : kind.equals("silo") ? "垂直发射井（3×3×8）" : "射线接收站（5×5×4）";
             if (!formed) {
                 tip.add(Component.literal(title + " 未成型 · 缺 " + info.getInt("Missing") + " 处（右键投影蓝图）")
                     .withStyle(ChatFormatting.GOLD));

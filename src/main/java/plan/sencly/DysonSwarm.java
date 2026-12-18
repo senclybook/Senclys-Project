@@ -38,8 +38,8 @@ import plan.sencly.multiblock.MultiblockBlueprint;
 import plan.sencly.multiblock.MultiblockHost;
 
 /**
- * Mid-game GTNH 3x3x5 Multiblock Dyson Swarm:
- *   - sencly:dyson_casing   (3x3x5 structural frame for Ejector & Receiver)
+ * GTNH-style Multiblock Dyson Swarm & Sphere megastructure:
+ *   - sencly:dyson_casing   (structural frame for Ejector 5x3x5, Receiver 5x5x4 & Silo 3x3x8)
  *   - sencly:rail_ejector   (EM-Rail Ejector: consumes Solar Sails + 12,000 FE to launch sails into star orbit)
  *   - sencly:ray_receiver   (Ray Receiver: converts orbiting Dyson Swarm energy into 176..6,400 FE/t, or 9,600 FE/t with Graviton Lens)
  *   - sencly:solar_sail     (Orbital photovoltaic sail projectile)
@@ -571,7 +571,8 @@ public final class DysonSwarm {
         }
 
         private BlockPos collectorTop(MultiblockBlueprint.Facing f) {
-            return MultiblockHost.toBlockPos(f.toWorld(MultiblockHost.toPos(worldPosition), 0, 4, 1));
+            // 5x5x4 dish: the focal casing feed sits at local (0, 2, 2); sky is read one block above it.
+            return MultiblockHost.toBlockPos(f.toWorld(MultiblockHost.toPos(worldPosition), 0, 3, 2));
         }
 
         private boolean readyToGenerate(ServerLevel world) {
@@ -793,7 +794,8 @@ public final class DysonSwarm {
         }
 
         private BlockPos muzzleTop(MultiblockBlueprint.Facing f) {
-            return MultiblockHost.toBlockPos(f.toWorld(MultiblockHost.toPos(worldPosition), 0, 4, 1));
+            // 3x3x8 silo: local top collar is layer 6, so the launch/exhaust column starts at layer 7.
+            return MultiblockHost.toBlockPos(f.toWorld(MultiblockHost.toPos(worldPosition), 0, 7, 1));
         }
 
         public int countRockets() {

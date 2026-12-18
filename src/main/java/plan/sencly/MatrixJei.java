@@ -232,9 +232,9 @@ public final class MatrixJei implements IModPlugin {
                 new ItemStack(DysonSwarm.CARRIER_ROCKET.get()), new ItemStack(DysonSwarm.GRAVITON_LENS.get())),
             VanillaTypes.ITEM_STACK,
             Component.literal("【戴森云与戴森球巨构工程】\n"
-                + "· 3×3×5 电磁轨道弹射器（顶部露天）：耗 12,000 FE 发射太阳帆（上限 400），构建旋转戴森云双环。\n"
-                + "· 3×3×5 垂直发射井（顶部露天）：耗 48,000 FE 发射小型运载火箭（上限 120 节点），为戴森球增添节点。\n"
-                + "· 3×3×5 射线接收站（顶部露天）：底座能源仓直出电网，单台最高 25,600 FE/t（装引力透镜 38,400 FE/t）。"));
+                + "· 5×3×5 电磁轨道弹射器（双轨加速通道，顶部露天）：耗 12,000 FE 发射太阳帆（上限 400），构建旋转戴森云双环。\n"
+                + "· 3×3×8 垂直发射井（高架发射管，顶部露天）：耗 48,000 FE 发射小型运载火箭（上限 120 节点），为戴森球增添节点。\n"
+                + "· 5×5×4 射线接收站（阶梯天线碟，顶部露天）：底座能源仓直出电网，单台最高 25,600 FE/t（装引力透镜 38,400 FE/t）。"));
     }
 
     @Override public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {

@@ -96,7 +96,10 @@ public final class MultiblockBlueprint {
 
     public String dimensionsLabel() {
         return switch (id) {
-            case "sencly:planetary_tower", "sencly:rail_ejector", "sencly:ray_receiver", "sencly:vertical_silo" -> "3×3×5";
+            case "sencly:planetary_tower" -> "3×3×5";
+            case "sencly:rail_ejector" -> "5×3×5";
+            case "sencly:ray_receiver" -> "5×5×4";
+            case "sencly:vertical_silo" -> "3×3×8";
             case "sencly:interstellar_tower" -> "5×5×7";
             default -> "3×3×3";
         };
@@ -139,31 +142,33 @@ public final class MultiblockBlueprint {
     public static final MultiblockBlueprint INTERSTELLAR_TOWER = buildInterstellarTower();
 
     /**
-     * Mid-Game GTNH 3x3x5 EM-Rail Ejector (launches Solar Sails into the central star's Dyson Swarm):
-     *   Layer -1: 3x3 dyson_casing base (accepts energy_hatch / item_hatch)
-     *   Layer  0: rail_ejector controller + 4 corner dyson_casing + 3 research_glass walls + hollow barrel
-     *   Layers 1..2: 3x3 glass-walled electromagnetic accelerator barrel
-     *   Layer  3: 8 perimeter dyson_casing muzzle crown + open center muzzle (air)
+     * Distinct GTNH-style 5x3x5 EM-Rail Ejector (long twin-rail accelerator silhouette, not a square tower):
+     *   Layer -1: 5x3 dyson_casing base (accepts energy_hatch / item_hatch)
+     *   Layer  0: controller at front-centre, glass inspection windows on the front, side & back casing frame, hollow breech
+     *   Layers 1..2: two parallel 5-block accelerator rails (z=0 and z=2) with an open 5x1 launching channel between them
+     *   Layer  3: muzzle bridge: casing rails + open central launch aperture (2 casing ends, 3 air)
      */
-    public static final MultiblockBlueprint RAIL_EJECTOR = buildDysonTower("sencly:rail_ejector", false);
+    public static final MultiblockBlueprint RAIL_EJECTOR = buildRailEjector();
 
     /**
-     * Mid-Game GTNH 3x3x5 Ray Receiver (converts orbiting Dyson Swarm solar energy into high-output FE/t):
-     *   Layer -1: 3x3 dyson_casing base (accepts energy_hatch / item_hatch)
-     *   Layer  0: ray_receiver controller + 4 corner dyson_casing + 3 research_glass walls + hollow collector
-     *   Layers 1..2: 3x3 glass-walled photon waveguide shaft
-     *   Layer  3: 4 corner dyson_casing + 4 edge research_glass collector dish + open center sky aperture
+     * Distinct GTNH-style 5x5x4 Ray Receiver (broad parabolic dish silhouette):
+     *   Layer -1: 5x5 dyson_casing base (accepts energy_hatch / item_hatch)
+     *   Layer  0: outer 5x5 ring: controller front-centre, casing corners, research_glass photon windows; 3x3 hollow collector chamber
+     *   Layer  1: stepped 3x3 dish ring: casing corners, glass rim, glass centre lens
+     *   Layer  2: narrow 3x3 dish crown: casing focal feed at centre, glass petals on the four edges, open corners
      */
-    public static final MultiblockBlueprint RAY_RECEIVER = buildDysonTower("sencly:ray_receiver", true);
+    public static final MultiblockBlueprint RAY_RECEIVER = buildRayReceiver();
 
     /**
-     * Dyson Sphere 3x3x5 Vertical Launching Silo (launches Carrier Rockets to assemble 3D Dyson Sphere frame & shell plates):
+     * Distinct GTNH-style 3x3x8 Vertical Launching Silo (tall gantry silhouette with a 5-block open launch tube):
      *   Layer -1: 3x3 dyson_casing base (accepts energy_hatch / item_hatch)
-     *   Layer  0: vertical_silo controller + 4 corner dyson_casing + 3 research_glass gantry walls + hollow launch tube
-     *   Layers 1..2: 3x3 glass-walled vertical rocket gantry
-     *   Layer  3: 8 perimeter dyson_casing launch collar + open center rocket bay (air)
+     *   Layer  0: vertical_silo controller + 4 corner pylons + glass gantry walls + hollow launch tube
+     *   Layers 1..2: glass-walled launch tube with 4 corner pylons (open 1x1 centre)
+     *   Layer  3: solid casing brace ring (hoops the gantry together)
+     *   Layers 4..5: glass-walled launch tube with 4 corner pylons
+     *   Layer  6: 8-block casing launch collar + open rocket bay (air)
      */
-    public static final MultiblockBlueprint VERTICAL_SILO = buildDysonTower("sencly:vertical_silo", false);
+    public static final MultiblockBlueprint VERTICAL_SILO = buildVerticalSilo();
 
     public static MultiblockBlueprint createSimple(String id, String controllerId,
                                                    List<Slot> baseSlots, List<Slot> ringSlots,
@@ -374,13 +379,106 @@ public final class MultiblockBlueprint {
         return new MultiblockBlueprint(id, controllerId, base, List.of(), cap, 1);
     }
 
-    private static MultiblockBlueprint buildDysonTower(String controllerId, boolean glassDishCrown) {
+    private static MultiblockBlueprint buildRailEjector() {
+        String controllerId = "sencly:rail_ejector";
         List<Slot> base = new ArrayList<>();
+        // Layer -1: 5x3 dyson base (hatches allowed anywhere)
+        for (int lz = 0; lz <= 2; lz++)
+            for (int lx = -2; lx <= 2; lx++)
+                base.add(new Slot(lx, -1, lz, Role.DYSON_BASE, "sencly:dyson_casing"));
+        // Layer 0: controller face, glass windows, casing side/back frame, hollow breech
+        for (int lz = 0; lz <= 2; lz++) {
+            for (int lx = -2; lx <= 2; lx++) {
+                if (lx == 0 && lz == 0) {
+                    base.add(new Slot(lx, 0, lz, Role.CONTROLLER, controllerId));
+                } else if (lz == 0) {
+                    boolean glass = Math.abs(lx) == 1;
+                    base.add(new Slot(lx, 0, lz, glass ? Role.GLASS : Role.DYSON_CASING,
+                        glass ? "sencly:research_glass" : "sencly:dyson_casing"));
+                } else if (lz == 2) {
+                    base.add(new Slot(lx, 0, lz, Role.DYSON_CASING, "sencly:dyson_casing"));
+                } else if (Math.abs(lx) == 2) {
+                    base.add(new Slot(lx, 0, lz, Role.DYSON_CASING, "sencly:dyson_casing"));
+                } else {
+                    base.add(new Slot(lx, 0, lz, Role.AIR, "minecraft:air"));
+                }
+            }
+        }
+        // Layers 1..2: twin parallel accelerator rails, open channel in the middle row
+        for (int y = 1; y <= 2; y++) {
+            for (int lx = -2; lx <= 2; lx++) {
+                base.add(new Slot(lx, y, 0, Role.DYSON_CASING, "sencly:dyson_casing"));
+                base.add(new Slot(lx, y, 1, Role.AIR, "minecraft:air"));
+                base.add(new Slot(lx, y, 2, Role.DYSON_CASING, "sencly:dyson_casing"));
+            }
+        }
+        // Layer 3: muzzle bridge with an open central launch aperture (air stays open to the sky)
+        List<Slot> cap = new ArrayList<>();
+        for (int lx = -2; lx <= 2; lx++) {
+            cap.add(new Slot(lx, 3, 0, Role.DYSON_CASING, "sencly:dyson_casing"));
+            cap.add(new Slot(lx, 3, 2, Role.DYSON_CASING, "sencly:dyson_casing"));
+            boolean endCap = Math.abs(lx) == 2;
+            cap.add(new Slot(lx, 3, 1, endCap ? Role.DYSON_CASING : Role.AIR,
+                endCap ? "sencly:dyson_casing" : "minecraft:air"));
+        }
+        return new MultiblockBlueprint("sencly:rail_ejector", controllerId, base, List.of(), cap, 1);
+    }
+
+    private static MultiblockBlueprint buildRayReceiver() {
+        String controllerId = "sencly:ray_receiver";
+        List<Slot> base = new ArrayList<>();
+        // Layer -1: 5x5 dyson base (hatches allowed anywhere)
+        for (int lz = 0; lz <= 4; lz++)
+            for (int lx = -2; lx <= 2; lx++)
+                base.add(new Slot(lx, -1, lz, Role.DYSON_BASE, "sencly:dyson_casing"));
+        // Layer 0: 5x5 outer ring with controller, glass windows and a 3x3 hollow collector
+        for (int lz = 0; lz <= 4; lz++) {
+            for (int lx = -2; lx <= 2; lx++) {
+                boolean edge = Math.abs(lx) == 2 || lz == 0 || lz == 4;
+                if (lx == 0 && lz == 0) {
+                    base.add(new Slot(lx, 0, lz, Role.CONTROLLER, controllerId));
+                } else if (!edge) {
+                    base.add(new Slot(lx, 0, lz, Role.AIR, "minecraft:air"));
+                } else if (Math.abs(lx) == 2 && (lz == 0 || lz == 4)) {
+                    base.add(new Slot(lx, 0, lz, Role.DYSON_CASING, "sencly:dyson_casing"));
+                } else {
+                    base.add(new Slot(lx, 0, lz, Role.GLASS, "sencly:research_glass"));
+                }
+            }
+        }
+        // Layer 1: stepped 3x3 dish ring (casing corners, glass rim + glass lens centre)
+        for (int lz = 1; lz <= 3; lz++) {
+            for (int lx = -1; lx <= 1; lx++) {
+                boolean corner = Math.abs(lx) == 1 && (lz == 1 || lz == 3);
+                base.add(new Slot(lx, 1, lz,
+                    corner ? Role.DYSON_CASING : Role.GLASS,
+                    corner ? "sencly:dyson_casing" : "sencly:research_glass"));
+            }
+        }
+        // Layer 2: narrow dish crown (focal casing feed + four glass petals, open corners)
+        List<Slot> cap = new ArrayList<>();
+        for (int lz = 1; lz <= 3; lz++) {
+            for (int lx = -1; lx <= 1; lx++) {
+                boolean corner = Math.abs(lx) == 1 && (lz == 1 || lz == 3);
+                boolean centre = lx == 0 && lz == 2;
+                if (corner) cap.add(new Slot(lx, 2, lz, Role.AIR, "minecraft:air"));
+                else if (centre) cap.add(new Slot(lx, 2, lz, Role.DYSON_CASING, "sencly:dyson_casing"));
+                else cap.add(new Slot(lx, 2, lz, Role.GLASS, "sencly:research_glass"));
+            }
+        }
+        return new MultiblockBlueprint("sencly:ray_receiver", controllerId, base, List.of(), cap, 1);
+    }
+
+    private static MultiblockBlueprint buildVerticalSilo() {
+        String controllerId = "sencly:vertical_silo";
+        List<Slot> base = new ArrayList<>();
+        // Layer -1: 3x3 dyson base (hatches allowed anywhere)
         for (int lz = 0; lz <= 2; lz++) {
             for (int lx = -1; lx <= 1; lx++) {
                 base.add(new Slot(lx, -1, lz, Role.DYSON_BASE, "sencly:dyson_casing"));
             }
         }
+        // Layer 0: controller, 4 corner pylons, glass walls, hollow launch tube
         for (int lz = 0; lz <= 2; lz++) {
             for (int lx = -1; lx <= 1; lx++) {
                 if (lx == 0 && lz == 0) {
@@ -394,12 +492,16 @@ public final class MultiblockBlueprint {
                 }
             }
         }
-        for (int y = 1; y <= 2; y++) {
+        // Layers 1..5: tall glass gantry with a casing hoop at layer 3
+        for (int y = 1; y <= 5; y++) {
+            boolean hoop = y == 3;
             for (int lz = 0; lz <= 2; lz++) {
                 for (int lx = -1; lx <= 1; lx++) {
                     if (lx == 0 && lz == 1) {
                         base.add(new Slot(lx, y, lz, Role.AIR, "minecraft:air"));
                     } else if (Math.abs(lx) == 1 && (lz == 0 || lz == 2)) {
+                        base.add(new Slot(lx, y, lz, Role.DYSON_CASING, "sencly:dyson_casing"));
+                    } else if (hoop) {
                         base.add(new Slot(lx, y, lz, Role.DYSON_CASING, "sencly:dyson_casing"));
                     } else {
                         base.add(new Slot(lx, y, lz, Role.GLASS, "sencly:research_glass"));
@@ -407,19 +509,18 @@ public final class MultiblockBlueprint {
                 }
             }
         }
+        // Layer 6: 8-block casing launch collar + open rocket bay
         List<Slot> cap = new ArrayList<>();
         for (int lz = 0; lz <= 2; lz++) {
             for (int lx = -1; lx <= 1; lx++) {
                 if (lx == 0 && lz == 1) {
-                    cap.add(new Slot(lx, 3, lz, Role.AIR, "minecraft:air"));
-                } else if (glassDishCrown && !(Math.abs(lx) == 1 && (lz == 0 || lz == 2))) {
-                    cap.add(new Slot(lx, 3, lz, Role.GLASS, "sencly:research_glass"));
+                    cap.add(new Slot(lx, 6, lz, Role.AIR, "minecraft:air"));
                 } else {
-                    cap.add(new Slot(lx, 3, lz, Role.DYSON_CASING, "sencly:dyson_casing"));
+                    cap.add(new Slot(lx, 6, lz, Role.DYSON_CASING, "sencly:dyson_casing"));
                 }
             }
         }
-        return new MultiblockBlueprint(controllerId, controllerId, base, List.of(), cap, 1);
+        return new MultiblockBlueprint("sencly:vertical_silo", controllerId, base, List.of(), cap, 1);
     }
 
     public static boolean matchesRole(Role role, String controllerId, String actualBlockId) {

@@ -1636,7 +1636,7 @@ public final class Smoke {
         FieldKit.WRENCH.get().useOn(new net.minecraft.world.item.context.UseOnContext(p, InteractionHand.MAIN_HAND, wHit));
         check(wBelt.direction() == Direction.SOUTH, "3x3 WrenchGrid direct click pointed belt SOUTH");
 
-        // 6c. Live 3x3x5 Dyson Swarm + Dyson Sphere Shell: EM-Rail Ejector + Vertical Silo + Ray Receiver + Graviton Lens boost!
+        // 6c. Live 5x3x5 Rail / 5x5x4 Ray / 3x3x8 Silo Dyson Swarm + Dyson Sphere Shell: EM-Rail Ejector + Vertical Silo + Ray Receiver + Graviton Lens boost!
         BlockPos ejPos = new BlockPos(line.getX() + 24, 150, line.getZ() - 24);
         BlockPos rxPos = new BlockPos(line.getX() + 30, 150, line.getZ() - 24);
         BlockPos siloPos = new BlockPos(line.getX() + 36, 150, line.getZ() - 24);
@@ -1650,7 +1650,7 @@ public final class Smoke {
         check(ej != null && rx != null && silo != null
                 && ej.checkAndUpdate(l).formed() && rx.checkAndUpdate(l).formed() && silo.checkAndUpdate(l).formed()
                 && ej.skyClear && rx.skyClear && silo.skyClear,
-            "3x3x5 Dyson EM-Rail Ejector, Ray Receiver & Vertical Launching Silo formed live with open sky");
+            "Dyson EM-Rail Ejector 5x3x5, Ray Receiver 5x5x4 & Vertical Launching Silo 3x3x8 formed live with open sky");
         int sailsBefore = DysonSwarm.getActiveSails(l.getServer());
         int nodesBefore = DysonSwarm.getActiveNodes(l.getServer());
         ej.receiveEnergy(20_000, false);

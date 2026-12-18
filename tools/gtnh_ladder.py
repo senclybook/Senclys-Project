@@ -26,17 +26,17 @@ JAVA_OUT = ROOT / "src/main/java/plan/sencly/GtnhParts.java"
 
 TIERS = [
     dict(key="lv", zh="LV", mat="oritech:steel_ingot", mat_zh="钢锭", mat_en="Steel Ingot", gate=None,
-         cable_zh="铜线", control_zh="基础电路板", mat_short="钢", cable_key="copper_wire", control_key=None),
+         cable_zh="铜线", control_zh="基础电路板", cable_en="Copper Wire", control_en="Basic Circuit", mat_short="钢", cable_key="copper_wire", control_key=None),
     dict(key="mv", zh="MV", mat="oritech:electrum_ingot", mat_zh="琥珀金锭", mat_en="Electrum Ingot", gate="energy",
-         cable_zh="退火铜线缆", control_zh="高级电路板", mat_short="琥珀金", cable_key="cable_mv", control_key="circuit_mv"),
+         cable_zh="退火铜线缆", control_zh="高级电路板", cable_en="Annealed Copper Cable", control_en="Advanced Circuit (MV)", mat_short="琥珀金", cable_key="cable_mv", control_key="circuit_mv"),
     dict(key="hv", zh="HV", mat="sencly:structure_substrate", mat_zh="晶构基片", mat_en="Structure Substrate", gate="structure",
-         cable_zh="金线缆", control_zh="处理电路板", mat_short="晶构", cable_key="cable_hv", control_key="circuit_hv"),
+         cable_zh="金线缆", control_zh="处理电路板", cable_en="Gold Cable", control_en="Processor Circuit (HV)", mat_short="晶构", cable_key="cable_hv", control_key="circuit_hv"),
     dict(key="ev", zh="EV", mat="sencly_stellaris:titanium_alloy", mat_zh="钛合金板", mat_en="Titanium Alloy", gate="planetary_logistics",
-         cable_zh="钛线缆", control_zh="纳米电路", mat_short="钛合金", cable_key="cable_ev", control_key="circuit_ev"),
+         cable_zh="钛线缆", control_zh="纳米电路", cable_en="Titanium Cable", control_en="Nano Circuit (EV)", mat_short="钛合金", cable_key="cable_ev", control_key="circuit_ev"),
     dict(key="iv", zh="IV", mat="sencly:crystal_lattice", mat_zh="光晶格", mat_en="Crystal Lattice", gate="gravity_matrix",
-         cable_zh="超导线缆", control_zh="量子电路", mat_short="光晶格", cable_key="cable_iv", control_key="circuit_iv"),
+         cable_zh="超导线缆", control_zh="量子电路", cable_en="Superconducting Cable", control_en="Quantum Circuit (IV)", mat_short="光晶格", cable_key="cable_iv", control_key="circuit_iv"),
     dict(key="luv", zh="LuV", mat="sencly:carbon_nanotube", mat_zh="碳纳米管", mat_en="Carbon Nanotube", gate="dyson_swarm",
-         cable_zh="超导总线缆", control_zh="晶体电路", mat_short="碳纳米管", cable_key="cable_luv", control_key="circuit_luv"),
+         cable_zh="超导总线缆", control_zh="晶体电路", cable_en="LuV Superconducting Bus", control_en="Crystal Circuit (LuV)", mat_short="碳纳米管", cable_key="cable_luv", control_key="circuit_luv"),
 ]
 
 # id -> (zh name, en name, zh tip 1, zh tip 2, en tip 1, en tip 2)
@@ -177,7 +177,7 @@ def add_component_items():
             ITEMS[iid] = (
                 f"{t} {comp['zh']}", f"{t} {comp['en']}",
                 f"{tier['mat_zh']}×3 + {tier['cable_zh']} + {ctrl_zh} 合成。", comp["use_zh"],
-                f"{tier['mat_en']} x3 + {t}'s cable + {ctrl_zh} (EN name) in the pattern.", comp["use_en"],
+                f"{tier['mat_en']} x3 + {tier['cable_en']} + {tier['control_en']} arranged in the pattern.", comp["use_en"],
             )
             comp.setdefault("recipes", []).append(dict(
                 id=iid, result=f"sencly:{iid}", count=1, gate=tier["gate"],

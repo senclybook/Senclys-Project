@@ -40,7 +40,9 @@ CURRENT = NEW | {f"52{n:014d}" for n in range(809, 819)} | {f"52{n:014d}" for n 
 FREIGHT = CURRENT | {f"52{n:014d}" for n in range(819, 823)}
 # v0.4 GTNH ladder: 100 freight tasks + optional chapter "专题五 · 零件阶梯与终局" (10).
 LADDER = FREIGHT | {f"52{n:014d}" for n in range(1001, 1011)}
-SUPPORTED = (96, 100, 110)
+# v0.4 dyson era: + mainline chapter 5 (quests 1101..1111).
+DYSON = LADDER | {f"52{n:014d}" for n in range(1101, 1112)}
+SUPPORTED = (96, 100, 110, 121)
 RECEIPT = "plan/sencly/FreightReceipt.class"
 OUTCROP = "plan/sencly/stellaris/TitaniumOutcrop.class"
 GUIDE = "plan/sencly/OpeningGuide.class"
@@ -77,7 +79,7 @@ def check_script(root, count, assembly=False):
     else:
         if assembly or digest == ASSEMBLY_SCRIPTS.get(SCRIPT):
             if count not in SUPPORTED or not assembly:
-                raise ValueError("装配台新版脚本须搭配 96/100/110 任务版与新版核心。不要混装")
+                raise ValueError("装配台新版脚本须搭配 96/100/110/121 任务版与新版核心。不要混装")
             for path, expected in ASSEMBLY_SCRIPTS.items():
                 try:
                     valid = normalized_digest(root / path) == expected
@@ -127,7 +129,7 @@ def classify(root):
         ids.extend(re.findall(r'^\s*id:\s*"([56]2[0-9A-F]{14})"', text, re.M))
     if len(ids) == 75:
         raise ValueError("75 任务，可能是首航分支：不可覆盖")
-    if len(ids) != len(set(ids)) or set(ids) not in (BASE, NEW, CURRENT, FREIGHT, LADDER):
+    if len(ids) != len(set(ids)) or set(ids) not in (BASE, NEW, CURRENT, FREIGHT, LADDER, DYSON):
         raise ValueError(f"任务结构不明或重复（识别到 {len(ids)} 个编号）：不可覆盖")
     return len(ids)
 
@@ -209,6 +211,8 @@ def check(root, lock=None):
     check_script(root, count, assembly)
     if count in SUPPORTED:
         warn_tech_key(root)
+    if count == 121:
+        return "121 任务 · 戴森球纪元版"
     if count == 110:
         return "110 任务 · GTNH 阶梯版"
     if count == 100:

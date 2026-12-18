@@ -16,7 +16,9 @@ public class QuestAudit {
  static Map<String,Set<String>> ancestors=new HashMap<>();
  static String w(int n){return "6200000000000"+String.format(Locale.ROOT,"%03d",n);}
  static String id(int number){return "5200000000000"+String.format(Locale.ROOT,"%03d",number);}
- static String taskId(int number){return "5300000000000"+String.format(Locale.ROOT,"%03d",number);}
+  static String taskId(int number){return "5300000000000"+String.format(Locale.ROOT,"%03d",number);}
+  static String dysonId(int number){return "520000000000"+String.format(Locale.ROOT,"%04d",number);}
+  static String dysonTaskId(int number){return "530000000000"+String.format(Locale.ROOT,"%04d",number);}
  static void item(int number,String expected,long count){
   item(taskId(number),expected,count);
  }
@@ -161,7 +163,7 @@ public class QuestAudit {
   item(602,"sencly:circuit",8);
   item(603,"sencly:copper_wire",32);
   item(604,"sencly:processor",4);
-  must(chapters==9&&mainChapters==4&&topicChapters==5&&deps.size()==110&&tasks==110,"counts: ch="+chapters+" main="+mainChapters+" topic="+topicChapters+" q="+deps.size());
+  must(chapters==10&&mainChapters==5&&topicChapters==5&&deps.size()==121&&tasks==121,"counts: ch="+chapters+" main="+mainChapters+" topic="+topicChapters+" q="+deps.size());
   must(deps.get(id(1)).isEmpty()&&tasksById.get(taskId(1)).getString("advancement").equals("sencly:salvage"),"entry gate");
 
   // Linear matrix-to-matrix mainline up to Chapter 4 fork (814), plus dual-branch convergence to Interstellar Flight (816).
@@ -172,7 +174,11 @@ public class QuestAudit {
     id(812),w(14),w(15),id(806),id(813),id(807),
     id(814));
   var fullMain=new LinkedHashSet<>(linearSpine);
+  var dysonLine=new ArrayList<String>();
+  for(int n=817;n<=822;n++)dysonLine.add(id(n));
+  for(int n=1101;n<=1111;n++)dysonLine.add(dysonId(n));
   fullMain.addAll(List.of(id(808),id(815),id(816)));
+  fullMain.addAll(dysonLine);
   must(hexagons.equals(fullMain),"main route marker mismatch: hex="+hexagons.size()+" expected="+fullMain.size());
   for(String key:deps.keySet())must(optional.contains(key)!=fullMain.contains(key),"wrong optional flag "+key);
   for(int i=1;i<linearSpine.size();i++)must(deps.get(linearSpine.get(i)).equals(Set.of(linearSpine.get(i-1))),"broken main route "+linearSpine.get(i));
@@ -185,6 +191,16 @@ public class QuestAudit {
   must(deps.get(id(820)).equals(Set.of(id(818))),"PLS must follow titanium alloy");
   must(deps.get(id(821)).equals(Set.of(id(820))),"vessel must follow PLS");
   must(deps.get(id(822)).equals(Set.of(id(819),id(821))),"receipt must require both the sample and vessel");
+  must(deps.get(dysonId(1101)).equals(Set.of(id(822))),"dyson chapter must start after receipt");
+  for(int n=1102;n<=1111;n++)must(deps.get(dysonId(n)).equals(Set.of(dysonId(n-1))),"dyson mainline broken "+n);
+  item(dysonTaskId(1101),"sencly:matrix_purple",4);
+  item(dysonTaskId(1105),"sencly:rail_ejector",1);
+  item(dysonTaskId(1106),"sencly:ray_receiver",1);
+  item(dysonTaskId(1107),"sencly:vertical_silo",1);
+  item(dysonTaskId(1108),"sencly:antimatter",1);
+  item(dysonTaskId(1109),"sencly:antimatter_fuel_rod",1);
+  item(dysonTaskId(1110),"sencly:matrix_white",1);
+  item(dysonTaskId(1111),"sencly:artificial_star_core",1);
 
   var motor=tasksById.get("6300000000000005");
   must(motor.getString("type").equals("item")&&motor.getCompound("item").getString("id").equals("sencly:motor")

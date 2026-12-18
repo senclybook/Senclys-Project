@@ -129,7 +129,15 @@ public final class MultiblockBlueprintTest {
                     cMinZ = Math.min(cMinZ, s.lz()); cMaxZ = Math.max(cMaxZ, s.lz());
                 }
                 check(cMaxX - cMinX + 1 == 5 && cMaxZ - cMinZ + 1 == 5 && cMaxY - cMinY + 1 == tier + 2,
-                    "chem tower must be 5x5x(3..6), got " + (cMaxX - cMinX + 1) + "x" + (cMaxZ - cMinZ + 1) + "x" + (cMaxY - cMinY + 1));
+                    "chem tower must fit a 5x5x(3..6) envelope, got " + (cMaxX - cMinX + 1) + "x" + (cMaxZ - cMinZ + 1) + "x" + (cMaxY - cMinY + 1));
+                // It must NOT be a full 5x5 rectangular box: outer corners at y=-1/0 are absent (notched vessel) and
+                // every upper column layer is a slender 3x3 (not 5x5).
+                for (Slot s : MultiblockBlueprint.CHEMICAL_TOWER.slotsForTiers(tier)) {
+                    if (s.ly() <= 0) check(!(Math.abs(s.lx()) == 2 && (s.lz() == 0 || s.lz() == 4)),
+                        "chemical tower lower corners must stay notched/free at y=" + s.ly());
+                    else check(Math.abs(s.lx()) <= 1 && s.lz() >= 1 && s.lz() <= 3,
+                        "chemical tower upper layers must taper to a 3x3 column at y=" + s.ly());
+                }
             }
         }
 
@@ -209,7 +217,7 @@ public final class MultiblockBlueprintTest {
         for (MultiblockBlueprint stackBp : List.of(MultiblockBlueprint.MATRIX_TOWER, MultiblockBlueprint.CHEMICAL_TOWER)) {
             Map<String, Integer> expectedDelta = stackBp == MultiblockBlueprint.MATRIX_TOWER
                 ? Map.of("sencly:machine_casing", 4, "sencly:research_glass", 4)
-                : Map.of("sencly:chem_casing", 4, "sencly:research_glass", 12);
+                : Map.of("sencly:chem_casing", 4, "sencly:research_glass", 4);
             for (Facing f : Facing.values()) {
                 Map<Pos, String> w = new HashMap<>();
                 for (Slot s : stackBp.slotsForTiers(1)) {

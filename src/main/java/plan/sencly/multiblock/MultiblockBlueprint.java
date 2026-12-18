@@ -96,7 +96,7 @@ public final class MultiblockBlueprint {
 
     public String dimensionsLabel() {
         return switch (id) {
-            case "sencly:chemical_tower" -> "5×5×3~6";
+            case "sencly:chemical_tower" -> "5×5底+3×3塔";
             case "sencly:planetary_tower" -> "3×3×5";
             case "sencly:rail_ejector" -> "5×3×5";
             case "sencly:ray_receiver" -> "5×5×4";
@@ -111,6 +111,11 @@ public final class MultiblockBlueprint {
         return "sencly:chemical_tower".equals(id) ? "5×5" : "3×3";
     }
 
+    /** Per-tier JEI header: chemical tower is a tapered notched 5x5 base + 3x3 column, never a 5x5 box. */
+    public String tieredDimensionsLabel(int hCount) {
+        return "sencly:chemical_tower".equals(id) ? "5×5底+3×3塔 高" + hCount : footprintLabel() + "×" + hCount;
+    }
+
     /**
      * Canonical GTNH + DSP 3x3x3(+stackable) Matrix Research Tower:
      *   Layer -1 (base, 3x3):   9x machine_casing (any base casing may be replaced by energy_hatch or item_hatch)
@@ -122,12 +127,13 @@ public final class MultiblockBlueprint {
     public static final MultiblockBlueprint MATRIX_TOWER = buildMatrixTower();
 
     /**
-     * Distinct GTNH Large-Chemical-Reactor style 5x5 Chemical Plant (3..6 layers tall, stackable 1..4 tiers):
-     *   Layer -1 (base, 5x5):   25x machine_casing (any base slot replaceable by energy_hatch or item_hatch)
-     *   Layer  0 (shell, 5x5):  front-centre chemical_reactor controller, corner chem_casing columns,
-     *                           glass inspection windows on front/sides/back, hollow 3x3 reaction chamber
-     *   Extra tiers (2..4):     5x5 ring of 4 corner chem_casing + 12 research_glass walls + hollow 3x3 chamber
-     *   Top cap (5x5):          16 perimeter chem_casing lids, 8 research_glass skylights + 1 centre machine_casing vent
+     * Distinct GTNH Chemical Plant silhouette (not a 5x5 box): wide notched lower reaction vessel with a slender
+     * 3x3 fractionating column rising from its centre; stackable 1..4 tiers, 3..6 layers tall.
+     *   Layer -1 (base, 5x5 minus corners): 21x machine_casing cross-platform (base slots accept energy/item hatches)
+     *   Layer  0 (vessel, 5x5 minus corners): front-centre controller, chem_casing side/back pillars, glass inspection
+     *                           windows on the four straight faces, open 3x3 reaction chamber inside; the 4 outer corners are free
+     *   Extra tiers (2..4):     3x3 column ring: 4 corner chem_casing + 4 research_glass walls + hollow centre air
+     *   Top cap (3x3):          8 chem_casing crown + 1 centre machine_casing exhaust vent
      */
     public static final MultiblockBlueprint CHEMICAL_TOWER = buildChemicalTower();
 
@@ -238,54 +244,52 @@ public final class MultiblockBlueprint {
 
     private static MultiblockBlueprint buildChemicalTower() {
         List<Slot> base = new ArrayList<>();
-        // Layer -1: 5x5 base (hatches may replace any base slot)
-        for (int lz = 0; lz <= 4; lz++)
-            for (int lx = -2; lx <= 2; lx++)
-                base.add(new Slot(lx, -1, lz, Role.BASE_CASING, "sencly:machine_casing"));
-        // Layer 0: LCR-style shell with corner columns, inspection windows and a hollow 3x3 reaction chamber
+        // Layer -1: notched 5x5 platform (5x5 minus the 4 outer corners = 21 slots); hatches may replace any slot.
         for (int lz = 0; lz <= 4; lz++) {
             for (int lx = -2; lx <= 2; lx++) {
-                boolean edge = Math.abs(lx) == 2 || lz == 0 || lz == 4;
-                if (lx == 0 && lz == 0) {
-                    base.add(new Slot(lx, 0, lz, Role.CONTROLLER, "sencly:chemical_reactor"));
-                } else if (!edge) {
+                boolean corner = Math.abs(lx) == 2 && (lz == 0 || lz == 4);
+                if (!corner) base.add(new Slot(lx, -1, lz, Role.BASE_CASING, "sencly:machine_casing"));
+            }
+        }
+        // Layer 0: wide lower reaction vessel (notched 5x5 rim) with a hollow 3x3 chamber; corners stay free so the
+        // silhouette reads as a round-bottom flask/flange instead of a solid square hull.
+        for (int lz = 0; lz <= 4; lz++) {
+            for (int lx = -2; lx <= 2; lx++) {
+                boolean corner = Math.abs(lx) == 2 && (lz == 0 || lz == 4);
+                if (corner) continue;
+                boolean inner = Math.abs(lx) <= 1 && lz >= 1 && lz <= 3;
+                if (inner) {
                     base.add(new Slot(lx, 0, lz, Role.AIR, "minecraft:air"));
-                } else if (Math.abs(lx) == 2 && (lz == 0 || lz == 4)) {
-                    base.add(new Slot(lx, 0, lz, Role.CHEM_CASING, "sencly:chem_casing"));
-                } else if (lz == 0 || lz == 4) {
-                    base.add(new Slot(lx, 0, lz, Role.GLASS, "sencly:research_glass"));
-                } else if (lz == 2) {
+                } else if (lx == 0 && lz == 0) {
+                    base.add(new Slot(lx, 0, lz, Role.CONTROLLER, "sencly:chemical_reactor"));
+                } else if ((Math.abs(lx) == 1 && (lz == 0 || lz == 4)) || (Math.abs(lx) == 2 && lz == 2)) {
                     base.add(new Slot(lx, 0, lz, Role.GLASS, "sencly:research_glass"));
                 } else {
                     base.add(new Slot(lx, 0, lz, Role.CHEM_CASING, "sencly:chem_casing"));
                 }
             }
         }
-        // Extra tiers: 5x5 glass-walled ring with 4 corner chem_casing columns and hollow 3x3 chamber
+        // Extra tiers: slender 3x3 fractionating column centred over the vessel (4 corner chem_casing + 4 glass walls + air core)
         List<Slot> ring = new ArrayList<>();
-        for (int lz = 0; lz <= 4; lz++) {
-            for (int lx = -2; lx <= 2; lx++) {
-                boolean edge = Math.abs(lx) == 2 || lz == 0 || lz == 4;
-                if (!edge) {
+        for (int lz = 1; lz <= 3; lz++) {
+            for (int lx = -1; lx <= 1; lx++) {
+                if (lx == 0 && lz == 2) {
                     ring.add(new Slot(lx, 1, lz, Role.AIR, "minecraft:air"));
-                } else if (Math.abs(lx) == 2 && (lz == 0 || lz == 4)) {
+                } else if (Math.abs(lx) == 1 && (lz == 1 || lz == 3)) {
                     ring.add(new Slot(lx, 1, lz, Role.CHEM_CASING, "sencly:chem_casing"));
                 } else {
                     ring.add(new Slot(lx, 1, lz, Role.GLASS, "sencly:research_glass"));
                 }
             }
         }
-        // Top cap: 5x5 casing lid with 8 glass skylights and a central machine_casing exhaust vent
+        // Top cap: 3x3 chem_casing crown with a central machine_casing exhaust vent (3x3 keeps stack upgrades zero-loss)
         List<Slot> cap = new ArrayList<>();
-        for (int lz = 0; lz <= 4; lz++) {
-            for (int lx = -2; lx <= 2; lx++) {
-                boolean edge = Math.abs(lx) == 2 || lz == 0 || lz == 4;
-                if (edge) {
-                    cap.add(new Slot(lx, 1, lz, Role.CHEM_CASING, "sencly:chem_casing"));
-                } else if (lx == 0 && lz == 2) {
+        for (int lz = 1; lz <= 3; lz++) {
+            for (int lx = -1; lx <= 1; lx++) {
+                if (lx == 0 && lz == 2) {
                     cap.add(new Slot(lx, 1, lz, Role.CASING, "sencly:machine_casing"));
                 } else {
-                    cap.add(new Slot(lx, 1, lz, Role.GLASS, "sencly:research_glass"));
+                    cap.add(new Slot(lx, 1, lz, Role.CHEM_CASING, "sencly:chem_casing"));
                 }
             }
         }

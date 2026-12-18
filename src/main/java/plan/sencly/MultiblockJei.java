@@ -50,10 +50,11 @@ final class MultiblockJei {
 
     static final RecipeType<Entry> TYPE = RecipeType.create("sencly", "multiblock_structure", Entry.class);
 
-    static final int WIDTH = 176;
-    static final int HEIGHT = 152;
-    private static final int VP_X = 2, VP_Y = 14, VP_W = 104, VP_H = 94;
-    private static final int CTRL_X = 109, CTRL_W = 65;
+    static final int WIDTH = 300;
+    static final int HEIGHT = 196;
+    private static final int VP_X = 4, VP_Y = 16, VP_W = 150, VP_H = 134;
+    private static final int CTRL_X = 158, CTRL_W = 138;
+    private static final int BOM_Y = 170;
 
     record Entry(MultiblockBlueprint blueprint, String title, String summary, String techHint) {
         ItemStack controllerStack() {
@@ -195,29 +196,29 @@ final class MultiblockJei {
     private static List<Btn> buttonsFor(Entry entry, ViewState st, int totalLayers) {
         List<Btn> list = new ArrayList<>();
         // 1. Full / Layer toggle
-        list.add(new Btn(CTRL_X, 15, CTRL_W, 12,
+        list.add(new Btn(CTRL_X, 16, CTRL_W, 13,
             st.layer < 0 ? "切换: 分层图" : "切换: 成品图",
             "在「完整 3D 成品」与「逐层搭建切片」间切换",
             () -> st.layer = (st.layer < 0 ? 0 : -1)));
         // 2. Down / Up layer buttons
-        list.add(new Btn(CTRL_X, 28, 31, 12, "▼下层", "切换到下一层（底层起）", () -> {
+        list.add(new Btn(CTRL_X, 30, 67, 13, "▼ 下一层", "切换到下一层（底层起）", () -> {
             if (st.layer < 0) st.layer = 0;
             else st.layer = (st.layer - 1 + totalLayers) % totalLayers;
         }));
-        list.add(new Btn(CTRL_X + 34, 28, 31, 12, "▲上层", "切换到上一层", () -> {
+        list.add(new Btn(CTRL_X + 70, 30, 68, 13, "▲ 上一层", "切换到上一层", () -> {
             if (st.layer < 0) st.layer = totalLayers - 1;
             else st.layer = (st.layer + 1) % totalLayers;
         }));
         // 3. Rotate / Reset buttons
-        list.add(new Btn(CTRL_X, 41, 31, 12, st.autoRotate ? "‖停转" : "↻旋转",
+        list.add(new Btn(CTRL_X, 44, 67, 13, st.autoRotate ? "‖ 停转" : "↻ 旋转",
             "暂停或恢复 3D 自动旋转（也可左键直接拖拽）",
             () -> st.autoRotate = !st.autoRotate));
-        list.add(new Btn(CTRL_X + 34, 41, 31, 12, "重置", "重置 3D 视角与缩放", st::reset));
+        list.add(new Btn(CTRL_X + 70, 44, 68, 13, "重置", "重置 3D 视角与缩放", st::reset));
         // 4. Stack Tier button (only for stackable Matrix/Chemical Towers)
         int maxT = entry.blueprint().maxTiers();
         if (maxT > 1) {
             String speed = (MultiblockBlueprint.speedNumerator(st.tiers) / 2.0) + "×";
-            list.add(new Btn(CTRL_X, 54, CTRL_W, 12,
+            list.add(new Btn(CTRL_X, 58, CTRL_W, 13,
                 "叠层: " + st.tiers + "/" + maxT + " (" + speed + ")",
                 "点击预览向上叠加 1~" + maxT + " 层环的搭建结构与提速倍率",
                 () -> {
@@ -244,26 +245,24 @@ final class MultiblockJei {
 
         @Override public void setRecipe(IRecipeLayoutBuilder builder, Entry entry, IFocusGroup focus) {
             // Output slot: Controller (pressing R on controller opens this multiblock blueprint!)
-            builder.addSlot(RecipeIngredientRole.OUTPUT, 4, 127)
+            builder.addSlot(RecipeIngredientRole.OUTPUT, 4, BOM_Y)
                 .setOutputSlotBackground()
                 .addItemStack(entry.controllerStack());
 
             // Input BOM slots: exact total block counts for Tier 1 (pressing U on casings/glass opens this too!)
             List<ItemStack> bom = bomStacks(entry.blueprint(), 1);
-            int x = 30;
-            // Up to five stacks fit before the hatch-catalyst column: a 64+ piece casing split is no longer hidden.
-            for (int i = 0; i < Math.min(bom.size(), 5); i++) {
-                builder.addSlot(RecipeIngredientRole.INPUT, x, 127)
+            int x = 36;
+            for (int i = 0; i < Math.min(bom.size(), 9); i++) {
+                builder.addSlot(RecipeIngredientRole.INPUT, x, BOM_Y)
                     .setStandardSlotBackground()
                     .addItemStack(bom.get(i));
                 x += 20;
             }
-
-            // Optional Base Hatch replacement slots (CATALYST so pressing U on Energy/Item Hatch also lists all multiblocks!)
-            builder.addSlot(RecipeIngredientRole.CATALYST, 136, 127)
+            // Optional hatch replacement catalysts: energy/item hatches can sit on ANY casing or window slot.
+            builder.addSlot(RecipeIngredientRole.CATALYST, 250, BOM_Y)
                 .setStandardSlotBackground()
                 .addItemStack(new ItemStack(MultiblockBlocks.ENERGY_HATCH_ITEM.get()));
-            builder.addSlot(RecipeIngredientRole.CATALYST, 156, 127)
+            builder.addSlot(RecipeIngredientRole.CATALYST, 272, BOM_Y)
                 .setStandardSlotBackground()
                 .addItemStack(new ItemStack(MultiblockBlocks.ITEM_HATCH_ITEM.get()));
         }
@@ -331,11 +330,12 @@ final class MultiblockJei {
             if (bp.maxTiers() > 1 && st.tiers > 1) {
                 dims = bp.tieredDimensionsLabel(hCount);
             }
-            g.drawString(font, entry.title() + " [" + dims + "]", 2, 2, 0xFF1E293B, false);
             String badge = st.layer < 0 ? "成品总览" : ("第 " + (st.layer + 1) + "/" + hCount + " 层");
             int badgeW = font.width(badge);
-            g.fill(WIDTH - badgeW - 6, 1, WIDTH - 1, 11, st.layer < 0 ? 0xFF0369A1 : 0xFFB45309);
-            g.drawString(font, badge, WIDTH - badgeW - 3, 2, 0xFFFFFFFF, false);
+            int badgeX = WIDTH - badgeW - 8;
+            drawFitLine(g, font, entry.title() + " [" + dims + "]", 4, 3, badgeX - 10, 1.0f, 0xFF1E293B);
+            g.fill(badgeX, 2, WIDTH - 2, 14, st.layer < 0 ? 0xFF0369A1 : 0xFFB45309);
+            g.drawString(font, badge, badgeX + 3, 4, 0xFFFFFFFF, false);
 
             // 2. Left 3D Blueprint Viewport frame
             g.fill(VP_X, VP_Y, VP_X + VP_W, VP_Y + VP_H, 0xFF0F172A);
@@ -346,20 +346,17 @@ final class MultiblockJei {
             g.fill(VP_X + VP_W - 7, VP_Y + VP_H - 3, VP_X + VP_W - 2, VP_Y + VP_H - 2, 0xFF38BDF8);
             g.fill(VP_X + VP_W - 3, VP_Y + VP_H - 7, VP_X + VP_W - 2, VP_Y + VP_H - 2, 0xFF38BDF8);
 
-            // Render live 3D multiblock inside viewport
-            render3DStructure(g, allSlots, st, activeLy);
-
-            // If in Layer Slice Mode, overlay a crisp 2D top-down grid map in the top-left of the viewport!
-            if (st.layer >= 0) {
+            // Full view = live 3D multiblock. Layer view = clean top-down grid of exactly that y layer.
+            if (st.layer < 0) {
+                render3DStructure(g, allSlots, st, activeLy);
+                g.pose().pushPose();
+                g.pose().translate(VP_X + 5, VP_Y + VP_H - 12, 250);
+                g.pose().scale(0.8f, 0.8f, 1f);
+                g.drawString(font, "左键拖拽旋转 · 滚轮缩放", 0, 0, 0xFF94A3B8, false);
+                g.pose().popPose();
+            } else {
                 drawTopDownMiniGrid(g, allSlots, activeLy, mouseX, mouseY);
             }
-
-            // Viewport micro hint footer
-            g.pose().pushPose();
-            g.pose().translate(VP_X + 4, VP_Y + VP_H - 8, 250);
-            g.pose().scale(0.72f, 0.72f, 1f);
-            g.drawString(font, "左键拖拽旋转 · 滚轮缩放", 0, 0, 0xFF94A3B8, false);
-            g.pose().popPose();
 
             // 3. Right GTNH Control Buttons
             for (Btn b : buttonsFor(entry, st, hCount)) {
@@ -376,12 +373,12 @@ final class MultiblockJei {
             }
 
             // 4. Right Info Readout (current layer breakdown or structure tips, strictly auto-fit inside box!)
-            int infoY = bp.maxTiers() > 1 ? 68 : 55;
+            int infoY = bp.maxTiers() > 1 ? 74 : 61;
             int infoH = (VP_Y + VP_H) - infoY;
             g.fill(CTRL_X, infoY, CTRL_X + CTRL_W, VP_Y + VP_H, 0xFFE2E8F0);
             drawBorder(g, CTRL_X, infoY, CTRL_W, infoH, 0xFF94A3B8);
 
-            int maxLineW = CTRL_W - 6;
+            int maxLineW = CTRL_W - 10;
             List<String> infoTexts = new ArrayList<>();
             List<Integer> infoColors = new ArrayList<>();
             if (st.layer >= 0) {
@@ -399,23 +396,26 @@ final class MultiblockJei {
                     infoColors.add(0xFF1E3A8A);
                 }
                 if (airCount > 0) {
-                    infoTexts.add("中心留空 ×" + airCount);
+                    infoTexts.add("中空 ×" + airCount);
                     infoColors.add(0xFF64748B);
                 }
+                infoTexts.add("深色空格/缺角=无需放块");
+                infoColors.add(0xFF64748B);
             } else {
                 infoTexts.add(entry.summary());
                 infoColors.add(0xFF0F172A);
                 infoTexts.add(entry.techHint());
                 infoColors.add(0xFF0369A1);
+                infoTexts.add("缺角/空格=造型留空");
+                infoColors.add(0xFF64748B);
+                infoTexts.add("仓室可换任意机壳/窗位");
+                infoColors.add(0xFF475569);
                 if (st.tiers > 1) {
                     Map<String, Integer> tBom = materialCounts(bp, st.tiers, false);
                     StringBuilder sb = new StringBuilder(st.tiers + "层:");
                     for (var e : tBom.entrySet()) sb.append(" ").append(shortBlockName(e.getKey())).append("×").append(e.getValue());
                     infoTexts.add(sb.toString());
                     infoColors.add(0xFFB45309);
-                } else {
-                    infoTexts.add("底层可换能源/物料仓");
-                    infoColors.add(0xFF475569);
                 }
                 infoTexts.add("投影仪右键看虚影");
                 infoColors.add(0xFF0F766E);
@@ -423,20 +423,18 @@ final class MultiblockJei {
                 infoColors.add(0xFF0F766E);
             }
             int availH = Math.max(8, infoH - 4);
-            float lineStep = Math.min(8.0f, availH / (float) Math.max(1, infoTexts.size()));
-            float baseScale = Math.min(0.72f, Math.max(0.54f, (lineStep - 0.8f) / 8.0f));
+            float lineStep = Math.min(11.0f, availH / (float) Math.max(1, infoTexts.size()));
+            float baseScale = Math.min(0.86f, Math.max(0.62f, (lineStep - 1.2f) / 8.0f));
             for (int i = 0; i < infoTexts.size(); i++) {
                 int lyPos = infoY + 2 + Math.round(i * lineStep);
                 drawFitLine(g, font, infoTexts.get(i), CTRL_X + 3, lyPos, maxLineW, baseScale, infoColors.get(i));
             }
 
-            // 5. Bottom BOM Section Header
-            g.fill(0, 112, WIDTH, 113, 0xFFCBD5E1);
-            g.drawString(font, "主控", 3, 116, 0xFF334155, false);
-            String bomLabel = st.tiers > 1 ? ("总材料(1层基准):") : "搭建所需总材料:";
-            g.drawString(font, bomLabel, 30, 116, 0xFF0F172A, false);
-            g.drawString(font, "可换仓:", 134, 116, 0xFF475569, false);
-            g.fill(130, 116, 131, 147, 0xFFCBD5E1);
+            // 5. Bottom BOM Section Header (height 196: header at y=154, slots start at BOM_Y=170)
+            g.fill(0, 153, WIDTH, 154, 0xFFCBD5E1);
+            g.drawString(font, "主控", 4, 157, 0xFF334155, false);
+            g.drawString(font, "所需材料（1层；右下角为数量）", 36, 157, 0xFF0F172A, false);
+            g.drawString(font, "可换仓室", 244, 157, 0xFF475569, false);
         }
 
         @Override public void getTooltip(ITooltipBuilder tooltip, Entry entry, IRecipeSlotsView slotsView,
@@ -472,7 +470,7 @@ final class MultiblockJei {
             if (mouseX >= VP_X && mouseX < VP_X + VP_W && mouseY >= VP_Y && mouseY < VP_Y + VP_H) {
                 tooltip.add(Component.literal("§b" + entry.title() + " (" + entry.blueprint().dimensionsLabel() + ")"));
                 tooltip.add(Component.literal("§7左键拖拽旋转 · 滚轮缩放 · 右侧按钮切换分层视图"));
-                tooltip.add(Component.literal("§e提示：全息结构投影仪右键看虚影，潜行右键一键搭建；成型后主控模型会亮起「已成型」面板。仓室可插在任意机壳/观察窗位，观察窗也能用同族机壳或仓室顶替！"));
+                tooltip.add(Component.literal("§e缺角/空格=设计留空；仓室可换任意机壳/窗位。"));
             }
         }
     }
@@ -501,23 +499,18 @@ final class MultiblockJei {
         float diag = (float) Math.sqrt(spanX * spanX + spanY * spanY + spanZ * spanZ);
         float blockPx = (Math.min(VP_W, VP_H) * 0.72f / Math.max(2.6f, diag)) * st.zoom;
 
-        // Sort opaque blocks first, then translucent glass back-to-front by camera Z!
+        // Painter's algorithm in one back-to-front list. Depth test is disabled for the preview, so every solid
+        // block is guaranteed to be drawn regardless of GUI depth state; flush when opaque/glass batches switch.
         Matrix4f rotMat = new Matrix4f()
             .rotate(Axis.XP.rotationDegrees(st.pitch))
             .rotate(Axis.YP.rotationDegrees(st.yaw));
-        List<Slot> opaque = new ArrayList<>();
-        List<Slot> glass = new ArrayList<>();
-        for (Slot s : visible) {
-            if (s.role() == Role.GLASS) glass.add(s);
-            else opaque.add(s);
-        }
+        List<Slot> ordered = new ArrayList<>(visible);
         Comparator<Slot> backToFront = Comparator.comparingDouble(s -> {
             Vector3f v = new Vector3f(s.lx() + 0.5f - cx, s.ly() + 0.5f - cy, s.lz() + 0.5f - cz);
             rotMat.transformPosition(v);
             return v.z;
         });
-        opaque.sort(backToFront);
-        glass.sort(backToFront);
+        ordered.sort(backToFront);
 
         var mc = Minecraft.getInstance();
         var dispatcher = mc.getBlockRenderer();
@@ -529,7 +522,7 @@ final class MultiblockJei {
         g.flush();
         g.enableScissor(ox + VP_X + 1, oy + VP_Y + 1, ox + VP_X + VP_W - 1, oy + VP_Y + VP_H - 1);
         Lighting.setupFor3DItems();
-        RenderSystem.enableDepthTest();
+        RenderSystem.disableDepthTest();
         pose.pushPose();
         pose.translate(VP_X + VP_W * 0.5f, VP_Y + VP_H * 0.5f - 2f, 150f);
         pose.scale(blockPx, -blockPx, blockPx);
@@ -537,15 +530,13 @@ final class MultiblockJei {
         pose.mulPose(Axis.YP.rotationDegrees(st.yaw));
         pose.translate(-cx, -cy, -cz);
 
-        for (Slot s : opaque) {
-            BlockState state = blockOf(s.preferredBlockId()).defaultBlockState();
-            pose.pushPose();
-            pose.translate(s.lx(), s.ly(), s.lz());
-            dispatcher.renderSingleBlock(state, pose, g.bufferSource(), LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
-            pose.popPose();
-        }
-        g.flush();
-        for (Slot s : glass) {
+        boolean lastGlass = false;
+        boolean first = true;
+        for (Slot s : ordered) {
+            boolean isGlass = s.role() == Role.GLASS;
+            if (!first && isGlass != lastGlass) g.flush();
+            first = false;
+            lastGlass = isGlass;
             BlockState state = blockOf(s.preferredBlockId()).defaultBlockState();
             pose.pushPose();
             pose.translate(s.lx(), s.ly(), s.lz());
@@ -555,6 +546,7 @@ final class MultiblockJei {
         g.flush();
         pose.popPose();
         g.disableScissor();
+        RenderSystem.enableDepthTest();
         Lighting.setupFor3DItems();
     }
 
@@ -566,52 +558,78 @@ final class MultiblockJei {
         }
     }
 
-    private static Slot hitMiniGrid(List<Slot> allSlots, int activeLy, double mouseX, double mouseY) {
-        int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE;
-        int minZ = Integer.MAX_VALUE, maxZ = Integer.MIN_VALUE;
-        List<Slot> slice = new ArrayList<>();
+    private static int[] sliceBounds(List<Slot> allSlots, int activeLy) {
+        int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, minZ = Integer.MAX_VALUE, maxZ = Integer.MIN_VALUE;
         for (Slot s : allSlots) {
             if (s.ly() != activeLy) continue;
-            slice.add(s);
             minX = Math.min(minX, s.lx()); maxX = Math.max(maxX, s.lx());
             minZ = Math.min(minZ, s.lz()); maxZ = Math.max(maxZ, s.lz());
         }
-        if (slice.isEmpty()) return null;
-        int cell = (maxX - minX + 1) > 3 ? 6 : 8;
-        int gx = VP_X + 4, gy = VP_Y + 4;
-        for (Slot s : slice) {
-            int px = gx + 1 + (s.lx() - minX) * cell;
-            int pz = gy + 1 + (s.lz() - minZ) * cell;
-            if (mouseX >= px && mouseX < px + cell && mouseY >= pz && mouseY < pz + cell) {
-                return s;
-            }
+        return minX > maxX ? null : new int[]{minX, maxX, minZ, maxZ};
+    }
+
+    private static int miniCell(int cols, int rows) {
+        return Math.max(6, Math.min(26, Math.min((VP_W - 20) / Math.max(1, cols), (VP_H - 28) / Math.max(1, rows))));
+    }
+
+    private static Slot hitMiniGrid(List<Slot> allSlots, int activeLy, double mouseX, double mouseY) {
+        int[] b = sliceBounds(allSlots, activeLy);
+        if (b == null) return null;
+        int cols = b[1] - b[0] + 1, rows = b[3] - b[2] + 1;
+        int cell = miniCell(cols, rows);
+        int gw = cols * cell + 2, gh = rows * cell + 2;
+        int gx = VP_X + (VP_W - gw) / 2, gy = VP_Y + 16 + (VP_H - 20 - gh) / 2;
+        for (Slot s : allSlots) {
+            if (s.ly() != activeLy) continue;
+            int px = gx + 1 + (s.lx() - b[0]) * cell;
+            int pz = gy + 1 + (s.lz() - b[2]) * cell;
+            if (mouseX >= px && mouseX < px + cell && mouseY >= pz && mouseY < pz + cell) return s;
         }
         return null;
     }
 
     private static void drawTopDownMiniGrid(GuiGraphics g, List<Slot> allSlots, int activeLy, double mouseX, double mouseY) {
-        int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE;
-        int minZ = Integer.MAX_VALUE, maxZ = Integer.MIN_VALUE;
-        List<Slot> slice = new ArrayList<>();
-        for (Slot s : allSlots) {
-            if (s.ly() != activeLy) continue;
-            slice.add(s);
-            minX = Math.min(minX, s.lx()); maxX = Math.max(maxX, s.lx());
-            minZ = Math.min(minZ, s.lz()); maxZ = Math.max(maxZ, s.lz());
-        }
-        if (slice.isEmpty()) return;
-        int cell = (maxX - minX + 1) > 3 ? 6 : 8;
-        int gw = (maxX - minX + 1) * cell + 2;
-        int gh = (maxZ - minZ + 1) * cell + 2;
-        int gx = VP_X + 4, gy = VP_Y + 4;
+        int[] b = sliceBounds(allSlots, activeLy);
+        if (b == null) return;
+        int cols = b[1] - b[0] + 1, rows = b[3] - b[2] + 1;
+        int cell = miniCell(cols, rows);
+        int gw = cols * cell + 2, gh = rows * cell + 2;
+        int gx = VP_X + (VP_W - gw) / 2, gy = VP_Y + 16 + (VP_H - 20 - gh) / 2;
+        var font = Minecraft.getInstance().font;
+        g.drawString(font, "俯视分层图 · y=" + activeLy + " · 深色格=无需放块", VP_X + 4, VP_Y + 3, 0xFFB8D4E6, false);
         g.pose().pushPose();
         g.pose().translate(0, 0, 260);
-        g.fill(gx, gy, gx + gw, gy + gh, 0xCC020617);
+        g.fill(gx, gy, gx + gw, gy + gh, 0xEE020617);
         drawBorder(g, gx, gy, gw, gh, 0xFF475569);
-        for (Slot s : slice) {
-            int px = gx + 1 + (s.lx() - minX) * cell;
-            int pz = gy + 1 + (s.lz() - minZ) * cell;
-            g.fill(px + 1, pz + 1, px + cell - 1, pz + cell - 1, roleColor(s.role()));
+        // faint cell grid across the whole bounding box so intentional notches/air gaps read as deliberate empty cells
+        for (int c = 0; c < cols; c++) for (int r = 0; r < rows; r++) {
+            int px = gx + 1 + c * cell, pz = gy + 1 + r * cell;
+            g.fill(px + cell - 1, pz + 1, px + cell, pz + cell - 1, 0x3341556B);
+            g.fill(px + 1, pz + cell - 1, px + cell - 1, pz + cell, 0x3341556B);
+        }
+        for (Slot s : allSlots) {
+            if (s.ly() != activeLy) continue;
+            int px = gx + 1 + (s.lx() - b[0]) * cell;
+            int pz = gy + 1 + (s.lz() - b[2]) * cell;
+            int pad = cell >= 14 ? 2 : 1;
+            if (s.role() == Role.AIR) {
+                drawBorder(g, px + pad, pz + pad, cell - pad * 2, cell - pad * 2, 0xFF38BDF8);
+            } else {
+                g.fill(px + pad, pz + pad, px + cell - pad, pz + cell - pad, roleColor(s.role()));
+                if (s.role() == Role.CONTROLLER) drawBorder(g, px + pad, pz + pad, cell - pad * 2, cell - pad * 2, 0xFFFFFFFF);
+            }
+            if (cell >= 18) {
+                String tag = switch (s.role()) {
+                    case CONTROLLER -> "控";
+                    case GLASS -> "窗";
+                    case CHEM_CASING -> "耐";
+                    case LOGISTICS_CASING, LOGISTICS_BASE -> "物";
+                    case DYSON_CASING, DYSON_BASE -> "戴";
+                    case CASING, BASE_CASING -> "壳";
+                    default -> "";
+                };
+                if (cell >= 22 && !tag.isEmpty()) g.drawString(font, tag, px + (cell - 7) / 2, pz + (cell - 8) / 2, 0xFF0F172A, false);
+            }
             if (mouseX >= px && mouseX < px + cell && mouseY >= pz && mouseY < pz + cell) {
                 drawBorder(g, px, pz, cell, cell, 0xFFFFFFFF);
             }

@@ -1,14 +1,14 @@
-"""Generate the GTNH-style component/material ladder (items, recipes, models, lang, 32x32 art).
+"""Generate the Sencly matrix-industrial component/material ladder (items, recipes, models, lang, 32x32 art).
 
 Run from the repository root:
     python -B tools/gtnh_ladder.py          # Java registration + recipes + models + lang
-    python -B tools/gtnh_ladder.py --art    # also redraw the 32x32 GTNH item textures
+    python -B tools/gtnh_ladder.py --art    # also redraw the 32x32 Sencly item textures
 
 Design notes:
 - Every tier is (mat, cable, control). Component recipes share one shape per family and swap
-  materials by tier, exactly like GTNH electric motors / pumps / pistons / conveyors / robot arms.
+  materials by tier, exactly like Sencly electric motors / pumps / pistons / conveyors / robot arms.
 - Existing early-game items (motor, coil, machine_frame, circuit, processor) are not renamed:
-  they stay the Steam/early-LV legacy chain, while this file adds the MV..LuV ladder.
+  they stay the Steam/early-Blue-tier legacy chain, while this file adds the Red-tier..White-tier ladder.
 - The script is idempotent and only owns the ids listed below; existing lang keys are preserved.
 """
 from __future__ import annotations
@@ -25,18 +25,18 @@ LANG_DIR = ROOT / "src/main/resources/assets/sencly/lang"
 JAVA_OUT = ROOT / "src/main/java/plan/sencly/GtnhParts.java"
 
 TIERS = [
-    dict(key="lv", zh="LV", mat="oritech:steel_ingot", mat_zh="钢锭", mat_en="Steel Ingot", gate=None,
+    dict(key="lv", zh="蓝阶", en_tier="Blue-tier", mat="oritech:steel_ingot", mat_zh="钢锭", mat_en="Steel Ingot", gate=None,
          cable_zh="铜线", control_zh="基础电路板", cable_en="Copper Wire", control_en="Basic Circuit", mat_short="钢", cable_key="copper_wire", control_key=None),
-    dict(key="mv", zh="MV", mat="oritech:electrum_ingot", mat_zh="琥珀金锭", mat_en="Electrum Ingot", gate="energy",
-         cable_zh="退火铜线缆", control_zh="高级电路板", cable_en="Annealed Copper Cable", control_en="Advanced Circuit (MV)", mat_short="琥珀金", cable_key="cable_mv", control_key="circuit_mv"),
-    dict(key="hv", zh="HV", mat="sencly:structure_substrate", mat_zh="晶构基片", mat_en="Structure Substrate", gate="structure",
-         cable_zh="金线缆", control_zh="处理电路板", cable_en="Gold Cable", control_en="Processor Circuit (HV)", mat_short="晶构", cable_key="cable_hv", control_key="circuit_hv"),
-    dict(key="ev", zh="EV", mat="sencly_stellaris:titanium_alloy", mat_zh="钛合金板", mat_en="Titanium Alloy", gate="planetary_logistics",
-         cable_zh="钛线缆", control_zh="纳米电路", cable_en="Titanium Cable", control_en="Nano Circuit (EV)", mat_short="钛合金", cable_key="cable_ev", control_key="circuit_ev"),
-    dict(key="iv", zh="IV", mat="sencly:crystal_lattice", mat_zh="光晶格", mat_en="Crystal Lattice", gate="gravity_matrix",
-         cable_zh="超导线缆", control_zh="量子电路", cable_en="Superconducting Cable", control_en="Quantum Circuit (IV)", mat_short="光晶格", cable_key="cable_iv", control_key="circuit_iv"),
-    dict(key="luv", zh="LuV", mat="sencly:carbon_nanotube", mat_zh="碳纳米管", mat_en="Carbon Nanotube", gate="dyson_swarm",
-         cable_zh="超导总线缆", control_zh="晶体电路", cable_en="LuV Superconducting Bus", control_en="Crystal Circuit (LuV)", mat_short="碳纳米管", cable_key="cable_luv", control_key="circuit_luv"),
+    dict(key="mv", zh="红阶", en_tier="Red-tier", mat="oritech:electrum_ingot", mat_zh="琥珀金锭", mat_en="Electrum Ingot", gate="energy",
+         cable_zh="退火铜线缆", control_zh="高级电路板", cable_en="Annealed Copper Cable", control_en="Advanced Circuit (Red-tier)", mat_short="琥珀金", cable_key="cable_mv", control_key="circuit_mv"),
+    dict(key="hv", zh="黄阶", en_tier="Yellow-tier", mat="sencly:structure_substrate", mat_zh="晶构基片", mat_en="Structure Substrate", gate="structure",
+         cable_zh="金线缆", control_zh="处理电路板", cable_en="Gold Cable", control_en="Processor Circuit (Yellow-tier)", mat_short="晶构", cable_key="cable_hv", control_key="circuit_hv"),
+    dict(key="ev", zh="紫阶", en_tier="Purple-tier", mat="sencly_stellaris:titanium_alloy", mat_zh="钛合金板", mat_en="Titanium Alloy", gate="planetary_logistics",
+         cable_zh="钛线缆", control_zh="纳米电路", cable_en="Titanium Cable", control_en="Nano Circuit (Purple-tier)", mat_short="钛合金", cable_key="cable_ev", control_key="circuit_ev"),
+    dict(key="iv", zh="绿阶", en_tier="Green-tier", mat="sencly:crystal_lattice", mat_zh="光晶格", mat_en="Crystal Lattice", gate="gravity_matrix",
+         cable_zh="超导线缆", control_zh="量子电路", cable_en="Superconducting Cable", control_en="Quantum Circuit (Green-tier)", mat_short="光晶格", cable_key="cable_iv", control_key="circuit_iv"),
+    dict(key="luv", zh="白阶", en_tier="White-tier", mat="sencly:carbon_nanotube", mat_zh="碳纳米管", mat_en="Carbon Nanotube", gate="dyson_swarm",
+         cable_zh="超导总线缆", control_zh="晶体电路", cable_en="White-tier Superconducting Bus", control_en="Crystal Circuit (White-tier)", mat_short="碳纳米管", cable_key="cable_luv", control_key="circuit_luv"),
 ]
 
 # id -> (zh name, en name, zh tip 1, zh tip 2, en tip 1, en tip 2)
@@ -46,72 +46,72 @@ ITEMS: dict[str, tuple[str, str, str, str, str, str]] = {}
 CABLES = [
     dict(id="cable_mv", zh="退火铜线缆", en="Annealed Copper Cable", gate="energy",
          pattern=[" W ", "WGW", " W "], keys={"W": "sencly:copper_wire", "G": "minecraft:gold_ingot"}, count=4,
-         tip1="4 根铜线在芯线上绞合退火，得到 MV 级导线。", tip2="用于高级电路板、MV 电动部件与磁线圈之后的布线。",
-         en1="Four copper wires twisted around a core: the MV-grade conductor.", en2="Used by MV circuits, motors and pumps."),
+         tip1="4 根铜线在芯线上绞合退火，得到红阶级导线。", tip2="用于高级电路板、红阶电动部件与磁线圈之后的布线。",
+         en1="Four copper wires twisted around a core: the Red-tier-grade conductor.", en2="Used by Red-tier circuits, motors and pumps."),
     dict(id="cable_hv", zh="金线缆", en="Gold Cable", gate="structure",
          pattern=[" C ", "CEC", " C "], keys={"C": "sencly:cable_mv", "E": "oritech:electrum_ingot"}, count=4,
-         tip1="4 根退火铜线缆外镀琥珀金，耐压提升到 HV。", tip2="用于处理电路板与 HV 级部件。",
-         en1="Annealed copper cables sleeved in electrum for HV service.", en2="Used by processor circuits and HV components."),
+         tip1="4 根退火铜线缆外镀琥珀金，耐压提升到黄阶。", tip2="用于处理电路板与黄阶级部件。",
+         en1="Annealed copper cables sleeved in electrum for Yellow-tier service.", en2="Used by processor circuits and Yellow-tier components."),
     dict(id="cable_ev", zh="钛线缆", en="Titanium Cable", gate="planetary_logistics",
          pattern=[" C ", "CTC", " C "], keys={"C": "sencly:cable_hv", "T": "sencly_stellaris:titanium_ingot"}, count=4,
-         tip1="金线缆外加异星钛铠装，可承载 EV 级功率。", tip2="用于纳米电路与 EV 级部件。",
-         en1="Gold cable armored with off-world titanium for EV power.", en2="Used by nano circuits and EV components."),
+         tip1="金线缆外加异星钛铠装，可承载紫阶级功率。", tip2="用于纳米电路与紫阶级部件。",
+         en1="Gold cable armored with off-world titanium for Purple-tier power.", en2="Used by nano circuits and Purple-tier components."),
     dict(id="cable_iv", zh="超导线缆", en="Superconducting Cable", gate="gravity_matrix",
          pattern=[" C ", "CGC", " C "], keys={"C": "sencly:cable_ev", "G": "sencly:graphene"}, count=4,
-         tip1="钛线缆外覆石墨烯超导层，进入 IV 时代。", tip2="用于量子电路与 IV 级部件。",
-         en1="Titanium cable clad in a graphene superconducting layer.", en2="Used by quantum circuits and IV components."),
-    dict(id="cable_luv", zh="超导总线缆", en="LuV Superconducting Bus", gate="dyson_swarm",
+         tip1="钛线缆外覆石墨烯超导层，进入绿阶时代。", tip2="用于量子电路与绿阶级部件。",
+         en1="Titanium cable clad in a graphene superconducting layer.", en2="Used by quantum circuits and Green-tier components."),
+    dict(id="cable_luv", zh="超导总线缆", en="White-tier Superconducting Bus", gate="dyson_swarm",
          pattern=[" C ", "CNC", " C "], keys={"C": "sencly:cable_iv", "N": "sencly:carbon_nanotube"}, count=4,
-         tip1="碳纳米管编织的超导总线，戴森工程专用。", tip2="用于晶体电路、LuV 级部件与戴森巨构。",
-         en1="A carbon-nanotube superconducting bus for Dyson engineering.", en2="Used by crystal circuits and LuV components."),
+         tip1="碳纳米管编织的超导总线，戴森工程专用。", tip2="用于晶体电路、白阶级部件与戴森巨构。",
+         en1="A carbon-nanotube superconducting bus for Dyson engineering.", en2="Used by crystal circuits and White-tier components."),
 ]
 
 # ---------------------------------------------------------------- circuits
 CIRCUITS = [
-    dict(id="circuit_mv", zh="高级电路板（MV）", en="Advanced Circuit (MV)", gate="energy",
+    dict(id="circuit_mv", zh="高级电路板（红阶）", en="Advanced Circuit (Red-tier)", gate="energy",
          pattern=["EWE", "WCW", "EWE"], keys={"E": "oritech:electrum_ingot", "W": "sencly:copper_wire", "C": "sencly:circuit"}, count=2,
-         tip1="在基础电路板外压合铜线与琥珀金引脚，一次 2 块。", tip2="MV 电动部件的控制核心，也是红矩阵之后的电子基础。",
-         en1="Presses electrum pins and copper wire onto basic circuits, 2 at a time.", en2="Control core of MV components."),
-    dict(id="circuit_hv", zh="处理电路板（HV）", en="Processor Circuit (HV)", gate="structure",
+         tip1="在基础电路板外压合铜线与琥珀金引脚，一次 2 块。", tip2="红阶电动部件的控制核心，也是红矩阵之后的电子基础。",
+         en1="Presses electrum pins and copper wire onto basic circuits, 2 at a time.", en2="Control core of Red-tier components."),
+    dict(id="circuit_hv", zh="处理电路板（黄阶）", en="Processor Circuit (Yellow-tier)", gate="structure",
          pattern=["EME", "MPM", "EME"], keys={"E": "oritech:electrum_ingot", "M": "sencly:circuit_mv", "P": "sencly:processor"}, count=2,
-         tip1="把两块高级电路板与处理器叠进琥珀金载板，一次 2 块。", tip2="HV 电动部件、化工厂主控与金线缆设备的控制核心。",
-         en1="Stacks two advanced circuits and a processor onto an electrum carrier.", en2="Control core of HV machines."),
-    dict(id="circuit_ev", zh="纳米电路（EV）", en="Nano Circuit (EV)", gate="planetary_logistics",
+         tip1="把两块高级电路板与处理器叠进琥珀金载板，一次 2 块。", tip2="黄阶电动部件、化工厂主控与金线缆设备的控制核心。",
+         en1="Stacks two advanced circuits and a processor onto an electrum carrier.", en2="Control core of Yellow-tier machines."),
+    dict(id="circuit_ev", zh="纳米电路（紫阶）", en="Nano Circuit (Purple-tier)", gate="planetary_logistics",
          pattern=["TMT", "MHM", "TMT"], keys={"T": "sencly_stellaris:titanium_ingot", "M": "sencly:micro_crystal", "H": "sencly:circuit_hv"}, count=2,
-         tip1="钛基板集成四块微晶与处理电路板，一次 2 块。", tip2="EV 电动部件、物流塔与紫矩阵时代的中枢。",
-         en1="A titanium board carrying four micro crystals and a processor circuit.", en2="Backbone of EV components and logistics towers."),
-    dict(id="circuit_iv", zh="量子电路（IV）", en="Quantum Circuit (IV)", gate="gravity_matrix",
+         tip1="钛基板集成四块微晶与处理电路板，一次 2 块。", tip2="紫阶电动部件、物流塔与紫矩阵时代的中枢。",
+         en1="A titanium board carrying four micro crystals and a processor circuit.", en2="Backbone of Purple-tier components and logistics towers."),
+    dict(id="circuit_iv", zh="量子电路（绿阶）", en="Quantum Circuit (Green-tier)", gate="gravity_matrix",
          pattern=["GMG", "MQM", "GMG"], keys={"G": "sencly:graphene", "M": "sencly:circuit_ev", "Q": "sencly:crystal_lattice"}, count=2,
-         tip1="石墨烯载板 + 纳米电路 + 光晶格谐振腔，一次 2 块。", tip2="IV 电动部件与戴森工程控制核心。",
-         en1="Graphene carrier, nano circuits and a crystal lattice resonator.", en2="Control core of IV components and Dyson works."),
-    dict(id="circuit_luv", zh="晶体电路（LuV）", en="Crystal Circuit (LuV)", gate="dyson_swarm",
+         tip1="石墨烯载板 + 纳米电路 + 光晶格谐振腔，一次 2 块。", tip2="绿阶电动部件与戴森工程控制核心。",
+         en1="Graphene carrier, nano circuits and a crystal lattice resonator.", en2="Control core of Green-tier components and Dyson works."),
+    dict(id="circuit_luv", zh="晶体电路（白阶）", en="Crystal Circuit (White-tier)", gate="dyson_swarm",
          pattern=["LCL", "CNC", "LCL"], keys={"L": "sencly:crystal_lattice", "C": "sencly:circuit_iv", "N": "sencly:carbon_nanotube"}, count=2,
-         tip1="两块光晶格夹住量子电路，并用碳纳米管桥接，一次 2 块。", tip2="LuV 部件、戴森巨构与反物质产线的控制核心。",
-         en1="Two crystal lattices sandwiching quantum circuits bridged by nanotubes.", en2="Control core of LuV parts and antimatter works."),
+         tip1="两块光晶格夹住量子电路，并用碳纳米管桥接，一次 2 块。", tip2="白阶部件、戴森巨构与反物质产线的控制核心。",
+         en1="Two crystal lattices sandwiching quantum circuits bridged by nanotubes.", en2="Control core of White-tier parts and antimatter works."),
 ]
 
 # ---------------------------------------------------------------- hulls
 HULLS = [
-    dict(id="hull_mv", zh="MV 机器外壳", en="MV Machine Hull", gate="energy",
+    dict(id="hull_mv", zh="红阶机器外壳", en="Red-tier Machine Hull", gate="energy",
          pattern=[" S ", "SFS", " S "], keys={"S": "oritech:steel_ingot", "F": "sencly:machine_frame"}, count=2,
          tip1="钢锭包覆标准机架，一次 2 个。", tip2="替代基础机架，用于红矩阵之后的机器与高级多方块。",
-         en1="Steel ingots around a standard frame, 2 at a time.", en2="Replaces basic frames in MV machines."),
-    dict(id="hull_hv", zh="HV 机器外壳", en="HV Machine Hull", gate="structure",
+         en1="Steel ingots around a standard frame, 2 at a time.", en2="Replaces basic frames in Red-tier machines."),
+    dict(id="hull_hv", zh="黄阶机器外壳", en="Yellow-tier Machine Hull", gate="structure",
          pattern=[" S ", "SHS", " S "], keys={"S": "oritech:electrum_ingot", "H": "sencly:hull_mv"}, count=2,
-         tip1="琥珀金包覆 MV 机壳，一次 2 个。", tip2="化工塔主控、能量枢纽与 HV 设备的结构底座。",
-         en1="Electrum around an MV hull, 2 at a time.", en2="Structural base for HV machines."),
-    dict(id="hull_ev", zh="EV 机器外壳", en="EV Machine Hull", gate="planetary_logistics",
+         tip1="琥珀金包覆红阶机壳，一次 2 个。", tip2="化工塔主控、能量枢纽与黄阶设备的结构底座。",
+         en1="Electrum around an Red-tier hull, 2 at a time.", en2="Structural base for Yellow-tier machines."),
+    dict(id="hull_ev", zh="紫阶机器外壳", en="Purple-tier Machine Hull", gate="planetary_logistics",
          pattern=[" T ", "THT", " T "], keys={"T": "sencly_stellaris:titanium_ingot", "H": "sencly:hull_hv"}, count=2,
-         tip1="异星钛锭包覆 HV 机壳，一次 2 个。", tip2="物流塔与 EV 设备的承力外壳。",
-         en1="Off-world titanium around an HV hull, 2 at a time.", en2="Load-bearing shell for logistics towers."),
-    dict(id="hull_iv", zh="IV 机器外壳", en="IV Machine Hull", gate="gravity_matrix",
+         tip1="异星钛锭包覆黄阶机壳，一次 2 个。", tip2="物流塔与紫阶设备的承力外壳。",
+         en1="Off-world titanium around an Yellow-tier hull, 2 at a time.", en2="Load-bearing shell for logistics towers."),
+    dict(id="hull_iv", zh="绿阶机器外壳", en="Green-tier Machine Hull", gate="gravity_matrix",
          pattern=[" C ", "CHC", " C "], keys={"C": "sencly:crystal_lattice", "H": "sencly:hull_ev"}, count=2,
-         tip1="光晶格包覆 EV 机壳，一次 2 个。", tip2="IV 设备与戴森设备的结构底座。",
-         en1="Crystal lattice around an EV hull, 2 at a time.", en2="Structural base for IV and Dyson equipment."),
-    dict(id="hull_luv", zh="LuV 机器外壳", en="LuV Machine Hull", gate="dyson_swarm",
+         tip1="光晶格包覆紫阶机壳，一次 2 个。", tip2="绿阶设备与戴森设备的结构底座。",
+         en1="Crystal lattice around an Purple-tier hull, 2 at a time.", en2="Structural base for Green-tier and Dyson equipment."),
+    dict(id="hull_luv", zh="白阶机器外壳", en="White-tier Machine Hull", gate="dyson_swarm",
          pattern=[" G ", "GHG", " G "], keys={"G": "sencly:carbon_nanotube", "H": "sencly:hull_iv"}, count=2,
-         tip1="碳纳米管编织包覆 IV 机壳，一次 2 个。", tip2="人造恒星核心与终极机器的外壳。",
-         en1="Carbon nanotube weave around an IV hull, 2 at a time.", en2="Shell of the Artificial Star core."),
+         tip1="碳纳米管编织包覆绿阶机壳，一次 2 个。", tip2="人造恒星核心与终极机器的外壳。",
+         en1="Carbon nanotube weave around an Green-tier hull, 2 at a time.", en2="Shell of the Artificial Star core."),
 ]
 
 # ---------------------------------------------------------------- components
@@ -135,8 +135,8 @@ SPECIAL_ITEMS = {
                  "化工塔：2 高纯石墨 + 1 硫酸插层剥离，反应 160 刻，产出 2。", "高级电路、超导线缆、碳纳米管与卡西米尔晶体的原料。",
                  "Chemical Tower: 2 graphite + 1 sulfuric acid, 160 ticks, yields 2.", "Feedstock for advanced circuits, cables and nanotubes."),
     "carbon_nanotube": ("碳纳米管", "Carbon Nanotube",
-                        "化工塔：2 石墨烯 + 2 塑料片 + 1 钢锭催化，反应 200 刻，产出 1。", "LuV 部件、超导总线缆与湮灭约束球的结构材料。",
-                        "Chemical Tower: 2 graphene + 2 plastic + 1 steel, 200 ticks.", "Structural material for LuV parts and constraint spheres."),
+                        "化工塔：2 石墨烯 + 2 塑料片 + 1 钢锭催化，反应 200 刻，产出 1。", "白阶部件、超导总线缆与湮灭约束球的结构材料。",
+                        "Chemical Tower: 2 graphene + 2 plastic + 1 steel, 200 ticks.", "Structural material for White-tier parts and constraint spheres."),
     "organic_crystal": ("有机晶体", "Organic Crystal",
                         "化工塔：1 精炼燃油 + 2 塑料片 + 1 石英，反应 120 刻，产出 2。", "钛晶石的前体，也是信息矩阵时代的基础晶体。",
                         "Chemical Tower: refined fuel + plastic + quartz, 120 ticks.", "Precursor to titanium crystals."),
@@ -173,7 +173,7 @@ def add_component_items():
         for comp in COMPONENTS:
             iid = f"{comp['key']}_{tier['key']}"
             ITEMS[iid] = (
-                f"{t} {comp['zh']}", f"{t} {comp['en']}",
+                f"{t}{comp['zh']}", f"{tier['en_tier']} {comp['en']}",
                 f"{tier['mat_zh']}×3 + {tier['cable_zh']} + {ctrl_zh} 合成。", comp["use_zh"],
                 f"{tier['mat_en']} x3 + {tier['cable_en']} + {tier['control_en']} arranged in the pattern.", comp["use_en"],
             )
@@ -199,8 +199,8 @@ def add_simple_items():
         "Four copper wires around one magnet, 2 at a time.", "Core of motors and early electromagnetic devices.")
     ITEMS["artificial_star_core"] = (
         "人造恒星核心", "Artificial Star Core",
-        "4 根反物质燃料棒 + 1 白矩阵 + 2 晶体电路 + 1 LuV 机壳。", "戴森球之后的新能源核心，也是本工程的终局象征。",
-        "Four antimatter fuel rods + white matrix + crystal circuits + LuV hull.", "The endgame ignition core of the Artificial Star.")
+        "4 根反物质燃料棒 + 1 白矩阵 + 2 晶体电路 + 1 白阶机壳。", "戴森球之后的新能源核心，也是本工程的终局象征。",
+        "Four antimatter fuel rods + white matrix + crystal circuits + White-tier hull.", "The endgame ignition core of the Artificial Star.")
 
 
 def shaped_recipe(spec: dict) -> dict:
@@ -244,7 +244,7 @@ def write_java():
         "import net.minecraft.world.item.Item;",
         "import net.neoforged.neoforge.registries.DeferredItem;",
         "",
-        "/** GTNH-style MV..LuV part ladder. IDs/naming generated by tools/gtnh_ladder.py. */",
+        "/** Sencly matrix-industrial Red-tier..White-tier part ladder. IDs/naming generated by tools/gtnh_ladder.py. */",
         "final class GtnhParts {",
         "    private GtnhParts() {}",
         "",
@@ -295,7 +295,7 @@ def write_lang():
 
 
 def art_main_clean():
-    """Draw the 32x32 GTNH item textures via tools/gtnh_ladder_art.py (Pillow)."""
+    """Draw the 32x32 Sencly item textures via tools/gtnh_ladder_art.py (Pillow)."""
     import subprocess
     script = Path(__file__).with_name("gtnh_ladder_art.py")
     subprocess.run([sys.executable, "-B", str(script)], cwd=str(ROOT), check=True)

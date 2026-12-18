@@ -207,7 +207,7 @@ public final class TeamTechNet {
                 case "antimatter_engineering"->"终局第一阶：解锁反物质工程。化工厂用奇异物质与引力矩阵制反物质，再以引力透镜与信息矩阵采集临界光子。";
                 case "annihilation_containment"->"终局第二阶：解锁湮灭约束球与反物质燃料棒，把反物质稳定封装成可用能源。";
                 case "universe_matrix"->"终局第三阶：解锁宇宙矩阵（白）。矩阵研究站制造模式消耗五色矩阵 + 反物质 + 临界光子合成白矩阵。";
-                case "artificial_star"->"终局第四阶：解锁人造恒星核心装配，集齐白矩阵、反物质燃料棒、晶体电路与 LuV 机壳，完成天书工程的最终目标。";
+                case "artificial_star"->"终局第四阶：解锁人造恒星核心装配，集齐白矩阵、反物质燃料棒、晶体电路与 白阶机壳，完成天书工程的最终目标。";
                 default->n.label();
             };
             int[] pos=layout(n.id(), idx++);

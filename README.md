@@ -10,9 +10,9 @@
 
 **仓库目录索引。** 本仓库已按模块源码（`src/`、`modules/{arrival,outpost,stellaris}/`）、整合包配置（`pack/`、`config/`、`kubejs/`）、分类文档（[docs/README.md](docs/README.md)）、工程工具（[tools/README.md](tools/README.md)）与历史归档（`archive/legacy-0.2.0/`）分门别类存储。
 
-**默认物品美术规范（GTNH 32×32）。** 全部内置物品贴图（核心模组 45 件 + 星系模组 7 件 = 52 件）已默认采用统一 **GTNH 32×32** 工业像素画风，不再需要外部资源包，旧版 16×16 物品绘制死代码与历史对照包已移除。后续新增物品均沿用 `tools/art/gtnh/`、`PowerArt.java`、`MultiblockArt.java`、`ChemArt.java`、`LogisticsArt.java`、`DysonArt.java` 与 `tools/art/StellarisArt.java` 的调色盘与描边规范，并由 `tools/test_bundle.py` 与 `tools/test_pack_integrity.py` 自动守卫分辨率一致性。
+**默认物品美术规范（天书 32×32）。** 全部内置物品贴图（核心模组 45 件 + 星系模组 7 件 = 52 件）已默认采用统一 **天书 32×32** 工业像素画风，不再需要外部资源包，旧版 16×16 物品绘制死代码与历史对照包已移除。后续新增物品均沿用 `tools/art/gtnh/`、`PowerArt.java`、`MultiblockArt.java`、`ChemArt.java`、`LogisticsArt.java`、`DysonArt.java` 与 `tools/art/StellarisArt.java` 的调色盘与描边规范，并由 `tools/test_bundle.py` 与 `tools/test_pack_integrity.py` 自动守卫分辨率一致性。
 
-**GTNH 风格多方块大型设备、钛前化工、钛后物流塔与 3D 戴森球巨构（`plan.sencly.multiblock` + `ChemicalTower` + `LogisticsTower` + `DysonSwarm`）。** 内置可复用的多方块蓝图校验、仓室绑定（`sencly:machine_casing`、`sencly:chem_casing`、`sencly:logistics_casing`、`sencly:dyson_casing`、`sencly:research_glass`、`sencly:energy_hatch`、`sencly:item_hatch`）、**7 种 GTNH 风格 3D/分层多方块 JEI 蓝图（对任意主控按 `R` 查看旋转 3D 成品、分层切片、2D 俯视网格与总耗材）**，以及**全息结构投影仪（`sencly:structure_projector`）**——右键主控开启 20 秒 3D 蓝图虚影与右侧实时缺块 HUD 清单（障碍物以 3D 红叉标出），潜行右键消耗背包材料一键搭建（需先在科技树解锁该多方块对应的研究节点），或对已成型的叠层矩阵塔/化工塔自动逐层加高（1→4 层提速至 2.5×）。包含：初期紧凑的 DSP 实验室式叠层**矩阵研究站**（4×4 底板 + 带右翼/前廊的 3×3 观察室 + 顶部 2×2 小顶；加高时每层补 2×2 塔身与四个角柱，蓝→红→黄→紫→绿五级矩阵）、红→黄段 5×5 缺角底座+3×3 塔身叠层**化工反应塔**（钛前化工，全套 11 条工艺已接入 JEI）、严格锁定在「异星钛冶金」之后、DSP「小钉子」式的无底座 3×3 塔身 + 3×3 发射甲板 + 1×1 天线尖塔 **行星物流塔（PLS）**（总高 5 层，直接 3×3 落地）与 7×7×8 **星际物流塔（ILS）**，以及**5×3×5 电磁轨道弹射器 / 3×3×8 垂直发射井 / 5×5×4 射线接收站组成的戴森球巨构**（**电磁轨道弹射器**发射太阳帆、**垂直发射井**发射**小型运载火箭**逐级构筑 120 节点 3D 戴森球骨架与蓝色曲面光伏壳板、**射线接收站**输出最高 25,600 FE/t 或装入**引力透镜** 1.5× 增幅至 **38,400 FE/t**，底座能源仓自动切换为发电输出仓直连电网/线缆）。
+**天书星港风多方块大型设备、钛前化工、钛后物流塔与 3D 戴森球巨构（`plan.sencly.multiblock` + `ChemicalTower` + `LogisticsTower` + `DysonSwarm`）。** 内置可复用的多方块蓝图校验、仓室绑定（`sencly:machine_casing`、`sencly:chem_casing`、`sencly:logistics_casing`、`sencly:dyson_casing`、`sencly:research_glass`、`sencly:energy_hatch`、`sencly:item_hatch`）、**7 种 天书星港风 3D/分层多方块 JEI 蓝图（对任意主控按 `R` 查看旋转 3D 成品、分层切片、2D 俯视网格与总耗材）**，以及**全息结构投影仪（`sencly:structure_projector`）**——右键主控开启 20 秒 3D 蓝图虚影与右侧实时缺块 HUD 清单（障碍物以 3D 红叉标出），潜行右键消耗背包材料一键搭建（需先在科技树解锁该多方块对应的研究节点），或对已成型的叠层矩阵塔/化工塔自动逐层加高（1→4 层提速至 2.5×）。包含：初期紧凑的 DSP 实验室式叠层**矩阵研究站**（4×4 底板 + 带右翼/前廊的 3×3 观察室 + 顶部 2×2 小顶；加高时每层补 2×2 塔身与四个角柱，蓝→红→黄→紫→绿五级矩阵）、红→黄段 5×5 缺角底座+3×3 塔身叠层**化工反应塔**（钛前化工，全套 11 条工艺已接入 JEI）、严格锁定在「异星钛冶金」之后、DSP「小钉子」式的无底座 3×3 塔身 + 3×3 发射甲板 + 1×1 天线尖塔 **行星物流塔（PLS）**（总高 5 层，直接 3×3 落地）与 7×7×8 **星际物流塔（ILS）**，以及**5×3×5 电磁轨道弹射器 / 3×3×8 垂直发射井 / 5×5×4 射线接收站组成的戴森球巨构**（**电磁轨道弹射器**发射太阳帆、**垂直发射井**发射**小型运载火箭**逐级构筑 120 节点 3D 戴森球骨架与蓝色曲面光伏壳板、**射线接收站**输出最高 25,600 FE/t 或装入**引力透镜** 1.5× 增幅至 **38,400 FE/t**，底座能源仓自动切换为发电输出仓直连电网/线缆）。
 
 **自研阶梯发电与跨星能量枢纽（`sencly`）。** 在燃煤发电机（40 FE/t）与架空电网基础上，内置完整戴森球风格自研电力体系：**风力涡轮机**（24～64 FE/t 随海拔与风雨加成）、**太阳能板**（48 FE/t 无煤邻星开荒）、**高阶热能发电机**（180 FE/t 基荷）、**能量枢纽 + 工业蓄电池**（200,000 FE / 400 FE/t 充放电双模式切换，母星充饱运往隔壁星放电），以及 **5×5×4 射线接收站**（恒星射线能最高 **38,400 FE/t**）。
 
@@ -153,7 +153,7 @@ python -B tools/onboarding/preflight.py "D:\天书工程测试副本" --lock mod
 
 ## 早期工业与零件车间
 
-完成第一章前半段「压板与通电」后，即可同步推进左侧「专题二/三」和「第二/三章」的零件与自动化产线。这里参考 [GTNH 的分阶段科技树](https://github.com/GTNewHorizons/GTNH-Dev-Doc/blob/master/vision%20of%20the%20modpack/breakdown/general.md)，用基础零件引出专用设备，再用整线产能检验各分支。任务提供引导和经验，配方只检查材料，可在和平模式完成。
+完成第一章前半段「压板与通电」后，即可同步推进左侧「专题二/三」和「第二/三章」的零件与自动化产线。这里参考 [天书 的分阶段科技树](https://github.com/GTNewHorizons/天书-Dev-Doc/blob/master/vision%20of%20the%20modpack/breakdown/general.md)，用基础零件引出专用设备，再用整线产能检验各分支。任务提供引导和经验，配方只检查材料，可在和平模式完成。
 
 ![动力车间的三条生产分支](docs/images/technology.png)
 
@@ -242,7 +242,7 @@ python -B tools/onboarding/preflight.py "D:\天书工程测试副本" --lock mod
 - **主线 · 矩阵纪元（6 章，严格由上一级矩阵开头、下一级矩阵收尾）**：
   - **第一章 · 蓝矩阵**：从长明号补给起步 → 采矿上带 → 通电建厂 → 矩阵研究站 → 搓出第一颗蓝矩阵点亮科技树 → **攒 8 颗蓝·电磁矩阵收尾**。
   - **第二章 · 红矩阵**：蓝矩阵检查点开头 → 解锁能量科技、基础电路板、储能基片 → **8 颗红·能量矩阵收尾**。
-  - **第三章 · 黄矩阵**：红矩阵检查点开头 → 微晶、处理器、光晶格、晶构基片、HV 处理电路板 → **8 颗黄·结构矩阵收尾**。
+  - **第三章 · 黄矩阵**：红矩阵检查点开头 → 微晶、处理器、光晶格、晶构基片、黄阶处理电路板 → **8 颗黄·结构矩阵收尾**。
   - **第四章 · 紫矩阵**：黄矩阵检查点开头 → 精密工程/恒星系勘测 → 远辰星舰/登月采钛 → 钛合金板 → DSP 小尖塔式行星物流塔/7×7×8 星际物流塔 → 母港签收 → **4 颗紫·信息矩阵收尾**。
   - **第五章 · 绿矩阵**：紫矩阵检查点开头 → 引力透镜（卡西米尔晶体线）→ **4 颗绿·引力矩阵收尾**。
   - **第六章 · 白矩阵**：绿矩阵检查点开头 → 太阳帆 → **5×3×5 电磁轨道弹射器** / **5×5×4 射线接收站** / **3×3×8 垂直发射井** → 反物质 → 反物质燃料棒 → **宇宙矩阵（白）** → **人造恒星核心**。
@@ -251,7 +251,7 @@ python -B tools/onboarding/preflight.py "D:\天书工程测试副本" --lock mod
   - **专题二 · 采矿、物流与仓储**（扩采、运输带分合与取货、工业仓库、流体储罐与泵、二代矿机）
   - **专题三 · 冶炼、破碎与自动化产线**（精炼站、自动冶炼炉、破碎倍产、装配台 Mk.I、电力规模量产）
   - **专题四 · 外勤装备、防守与星港订单**（快捷工具、目镜/激光开采器/充电台、轻型喷气背包、可选前哨与星港订单）
-- **专题五 · 零件阶梯与终局**（10 步可选：磁线圈 → MV 高级电路 → HV 机壳/化工塔 → 石墨烯与卡西米尔晶体 → EV 机壳 → 反物质 → 反物质燃料棒 → 宇宙矩阵（白））
+- **专题五 · 零件阶梯与终局**（10 步可选：磁线圈 → 红阶高级电路 → 黄阶机壳/化工塔 → 石墨烯与卡西米尔晶体 → 紫阶机壳 → 反物质 → 反物质燃料棒 → 宇宙矩阵（白））
 - 物品任务检查背包，不吃掉交验物；带勾选框的是现场操作提示。完整的[开局顺序与验收](docs/guides/onboarding-rework.md)、[任务奖励明细](docs/data/quest-rewards.csv)。
 
 | 按键 | 用法 |
@@ -300,7 +300,7 @@ python -B tools/onboarding/preflight.py "D:\天书工程测试副本" --lock mod
 
 ## 辅助模组
 
-参考 [GTNH 对任务书、配方查询和地图的设计说明](https://github.com/GTNewHorizons/GTNH-Dev-Doc/blob/master/vision%20of%20the%20modpack/breakdown/general.md)，在原有 Create、JEI、Jade、FerriteCore 和自制模组上增加以下 21 个文件，含依赖库。
+参考 [天书 对任务书、配方查询和地图的设计说明](https://github.com/GTNewHorizons/天书-Dev-Doc/blob/master/vision%20of%20the%20modpack/breakdown/general.md)，在原有 Create、JEI、Jade、FerriteCore 和自制模组上增加以下 21 个文件，含依赖库。
 
 | 用途 | 新增模组 |
 | --- | --- |
@@ -311,27 +311,27 @@ python -B tools/onboarding/preflight.py "D:\天书工程测试副本" --lock mod
 | 渲染、加载与经验球合并 | Embeddium、ModernFix、Clumps |
 | 依赖与队伍数据 | Architectury、FTB Library、FTB Teams、Balm、Searchables |
 
-## 零件阶梯与终局（GTNH 式工业化升级）
+## 零件阶梯与终局（天书 式工业化升级）
 
-本分支把原来“从铁铜红石一路做到戴森球”的零件链，改成了 GTNH 风格的六档阶梯。每档由 **同档结构材料 + 同档线缆 + 同档电路** 组成，机器必须用对应档位的零件，旧物品保留给开荒与旧存档：
+本分支把原来“从铁铜红石一路做到戴森球”的零件链，改成了 天书星港风的六档阶梯。每档由 **同档结构材料 + 同档线缆 + 同档电路** 组成，机器必须用对应档位的零件，旧物品保留给开荒与旧存档：
 
 | 档位 | 结构材料 | 线缆 | 电路 | 典型部件 | 研究门槛 |
 | --- | --- | --- | --- | --- | --- |
-| LV | 钢锭 | 铜线 | 基础电路板 | LV 电动机 / 泵 / 活塞 / 传送带 / 机械臂 | 无 |
-| MV | 琥珀金锭 | 退火铜线缆 | 高级电路板 | MV 五件套 + MV 机壳 | `energy` |
-| HV | 晶构基片 | 金线缆 | 处理电路板 | HV 五件套 + HV 机壳 | `structure` |
-| EV | 钛合金板 | 钛线缆 | 纳米电路 | EV 五件套 + EV 机壳 | `planetary_logistics` |
-| IV | 光晶格 | 超导线缆 | 量子电路 | IV 五件套 + IV 机壳 | `gravity_matrix` |
-| LuV | 碳纳米管 | 超导总线缆 | 晶体电路 | LuV 五件套 + LuV 机壳 | `dyson_swarm` |
+| 蓝阶 | 钢锭 | 铜线 | 基础电路板 | 蓝阶电动机 / 泵 / 活塞 / 传送带 / 机械臂 | 无 |
+| 红阶 | 琥珀金锭 | 退火铜线缆 | 高级电路板 | 红阶五件套 + 红阶机壳 | `energy` |
+| 黄阶 | 晶构基片 | 金线缆 | 处理电路板 | 黄阶五件套 + 黄阶机壳 | `structure` |
+| 紫阶 | 钛合金板 | 钛线缆 | 纳米电路 | 紫阶五件套 + 紫阶机壳 | `planetary_logistics` |
+| 绿阶 | 光晶格 | 超导线缆 | 量子电路 | 绿阶五件套 + 绿阶机壳 | `gravity_matrix` |
+| 白阶 | 碳纳米管 | 超导总线缆 | 晶体电路 | 白阶五件套 + 白阶机壳 | `dyson_swarm` |
 
 - 化工塔新增 石墨烯、碳纳米管、有机晶体、钛晶石、卡西米尔晶体、奇异物质、反物质、临界光子、湮灭约束球、反物质燃料棒 10 条反应；矩阵研究站新增 **宇宙矩阵（白）** 批次；科技树扩展为 **16 节点 4×4**（新增 `antimatter_engineering` → `annihilation_containment` → `universe_matrix` → `artificial_star`）。
 - 化工塔主控、能量枢纽、能量电池、太阳能板、热能发电机、磁线圈/高级电路，以及钛合金、轨道推进器、星舰、火箭站、行星/星际物流塔、引力透镜、太阳帆、曲速器、戴森机壳/弹射器/接收站/发射井/运载火箭等配方全部换用对应档位部件。
 - **远辰星际飞船驾驶修复（0.3.0）**：修掉客户端 vanilla `ServerboundMoveVehiclePacket` 把服务端权威飞船位置每刻拽回原点的 bug（`isControlledByLocalInstance()` 返回 false）；部署改为自动选在玩家前方且不与人物重叠（不再卡头顶，更大的 5.2×2.35 碰撞箱）；外观换成更大的白/橙/青涂装星舰（约 9 格翼展、分段后掠翼、串列尾翼、发光双引擎），乘员坐在敞篷座舱里、第一人称改为相机空间纤细座舱框不再挡字幕；遥测/操作提示移到顶部 Jade 下方，燃料/高度表移到右下避免被聊天盖住；W/S 水平巡航不再因低头俯冲。`tools/make_ship_probe.py` 实机客户端按住 W 130 tick 前进 118 格、Space 60 tick 爬升 31 格验证通过。
-- **GTNH 式灵活成型与成型模型**：结构判定改成谓词表——能源仓、物料仓可替换任意机壳/观察窗位（不再限于底座），观察窗可用科研玻璃、同族机壳或仓室，内部中空与主控仍保留；七种主控新增 `formed` 方块状态，成型后模型切到发光面板（正面亮色核心+边框）、触发一次粒子和提示音，拆坏后自动退回未成型模型。
+- **天书 式灵活成型与成型模型**：结构判定改成谓词表——能源仓、物料仓可替换任意机壳/观察窗位（不再限于底座），观察窗可用科研玻璃、同族机壳或仓室，内部中空与主控仍保留；七种主控新增 `formed` 方块状态，成型后模型切到发光面板（正面亮色核心+边框）、触发一次粒子和提示音，拆坏后自动退回未成型模型。
 - **主控朝向模型**：化工塔、行星/星际物流塔、电磁轨道弹射器、射线接收站、垂直发射井的主控方块现在带 `facing` 朝向属性：放下时正面朝向玩家，模型用 `orientable_with_bottom` 区分正面面板与侧/顶/底机壳，转动机器不再四面一个样。
 - **戴森云/戴森球按队伍记账**：电磁轨道弹射器、垂直发射井、射线接收站在放置或首次交互时绑定队伍（`Research.teamId`）；每个队伍有自己的太阳帆与节点计数，射线接收站只吃本队射上去的帆/节点，发射进度与 Jade/提示也按本队读。旧存档只有全局计数时，第一支发射的队伍会连同旧天空一起继承，之后与其他队隔离；3D 戴森球渲染仍按全服总和显示。
-- **能源仓四级阶梯**：MK.I（LV，64,000 FE / 1,000 FE/t）→ MK.II（MV，256,000 / 4,000）→ MK.III（HV，1,024,000 / 16,000）→ MK.IV（EV，4,096,000 / 64,000）。升级配方逐级消耗上一代能源仓 + 同档机壳/线缆/电路；四种能源仓都能替换任意多方块底层的机壳槽，原位换仓不必拆塔。
-- 调研与完整路线图：[GTNH 调研笔记](docs/research/gtnh/) 与 [GTNH × 戴森球计划升级路线图](docs/design/gtnh-dsp-roadmap.md)。新增离线门禁 `tools/test_gtnh_ladder.py`，禁止后期配方回退到基础机架/线圈/铜线/电路/处理器。
+- **能源仓四级阶梯**：MK.I（蓝阶，64,000 FE / 1,000 FE/t）→ MK.II（红阶，256,000 / 4,000）→ MK.III（黄阶，1,024,000 / 16,000）→ MK.绿阶（紫阶，4,096,000 / 64,000）。升级配方逐级消耗上一代能源仓 + 同档机壳/线缆/电路；四种能源仓都能替换任意多方块底层的机壳槽，原位换仓不必拆塔。
+- 调研与完整路线图：[天书 调研笔记](docs/research/gtnh/) 与 [天书 × 戴森球计划升级路线图](docs/design/gtnh-dsp-roadmap.md)。新增离线门禁 `tools/test_gtnh_ladder.py`，禁止后期配方回退到基础机架/线圈/铜线/电路/处理器。
 
 ## 版本更新与分享
 
@@ -367,7 +367,7 @@ PCL 实例与其他整合包隔离。工程保存自制模组源码、任务配�
 | `src/main/java/plan/sencly/MachineBlock.java` | 机器放置、方向和交互 |
 | `src/main/java/plan/sencly/BeltRenderer.java` | 运输带货物移动和转弯显示 |
 | `src/main/java/plan/sencly/TeamTechScreen.java` | `[T]` 团队科技树（12 节点 3×4 DAG、悬停缺料提示、脉冲高亮与个人强化） |
-| `src/main/java/plan/sencly/MultiblockJei.java`、`multiblock/MultiblockPreviewRenderer.java` | 7 种 GTNH 风格 3D/分层多方块 JEI 蓝图、20 秒 3D 虚影、实时右侧缺块 HUD 与 1→4 层自动加高 |
+| `src/main/java/plan/sencly/MultiblockJei.java`、`multiblock/MultiblockPreviewRenderer.java` | 7 种 天书星港风 3D/分层多方块 JEI 蓝图、20 秒 3D 虚影、实时右侧缺块 HUD 与 1→4 层自动加高 |
 | `src/main/java/plan/sencly/PowerWireHud.java`、`WrenchGridHud.java` | 接线盘实时跨度/铜线消耗 HUD 与 3D 起点菱标、工程扳手九宫格直观转向 |
 | `modules/arrival/src/main/java/plan/sencly/arrival/` | 按帧缓冲像素绘制的戴森球动态主界面（`WorkshopTitle`/`WorkshopOrbit`）、开场跃舱演出（`Opening`/`Cab`）、残骸信标（`Wreck`）与客户端 Mixin |
 | `modules/outpost/src/main/java/plan/sencly/outpost/` | 母港安全区、前哨补给（`OutpostService`）与三波星潮防守（`Raid`） |
@@ -375,8 +375,8 @@ PCL 实例与其他整合包隔离。工程保存自制模组源码、任务配�
 | `src/main/java/plan/sencly/Sencly.java`、`Route.java` | 开局物资、中文手册、交互注册与纯数据航线/残骸持久化存档 |
 | `src/main/resources/data/sencly/recipe/` & `modules/stellaris/.../recipe/` | 全套数据驱动配方（含科技门控 `sencly:research_shaped`） |
 | `tools/QuestAudit.java`、`tools/run_java_tests.py` | 一键编译运行全部 9 套独立 Java 单测、双镜像任务审计与离线 `audit-regression` 探针 |
-| `tools/test_pack_integrity.py` | 静态完整性门禁（配方/ID/科技节点/双份镜像/32×32 GTNH 贴图/任务零交叉/零 Mixin 与登出清理） |
-| `tools/art/Art.java` | 核心设备面板、十帧带面动画、矿点贴图与 PCL 图标（物品贴图已统一为内置 GTNH 32×32，绘制源见 `tools/art/gtnh/`、`MultiblockArt.java`、`StellarisArt.java`） |
+| `tools/test_pack_integrity.py` | 静态完整性门禁（配方/ID/科技节点/双份镜像/32×32 天书 贴图/任务零交叉/零 Mixin 与登出清理） |
+| `tools/art/Art.java` | 核心设备面板、十帧带面动画、矿点贴图与 PCL 图标（物品贴图已统一为内置 天书 32×32，绘制源见 `tools/art/gtnh/`、`MultiblockArt.java`、`StellarisArt.java`） |
 | `tools/art/models.py` | 运行 `python tools/art/models.py` 可更新八种工业设备的模型 JSON |
 | `src/test/java/plan/sencly/Smoke.java` | 仅用于实机 1.21.1 自动化冒烟与 `SENCLY_CAPTURE=1` 截图验收，正式模组不包含此类 |
 

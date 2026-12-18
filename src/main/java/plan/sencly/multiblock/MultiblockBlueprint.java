@@ -97,7 +97,7 @@ public final class MultiblockBlueprint {
     public String dimensionsLabel() {
         return switch (id) {
             case "sencly:chemical_tower" -> "5×5底+3×3塔";
-            case "sencly:matrix_tower" -> "4×4底/3×3塔/2×2顶";
+            case "sencly:matrix_tower" -> "4×4底/3×3室/2×2柱+四角";
             case "sencly:planetary_tower" -> "3×3塔+天线";
             case "sencly:rail_ejector" -> "5×3×5";
             case "sencly:ray_receiver" -> "5×5×4";
@@ -119,7 +119,7 @@ public final class MultiblockBlueprint {
     /** Per-tier JEI header: chemical tower is a tapered notched 5x5 base + 3x3 column, never a 5x5 box. */
     public String tieredDimensionsLabel(int hCount) {
         return switch (id) {
-            case "sencly:matrix_tower" -> "4×4底+3×3塔 高" + hCount;
+            case "sencly:matrix_tower" -> "4×4底+2×2柱+四角 高" + hCount;
             case "sencly:chemical_tower" -> "5×5底+3×3塔 高" + hCount;
             default -> footprintLabel() + "×" + hCount;
         };

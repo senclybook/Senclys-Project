@@ -79,10 +79,11 @@ public final class MatrixContent {
     static final class Lab extends Block implements EntityBlock {
         Lab(Properties properties) {
             super(properties);
-            registerDefaultState(defaultBlockState().setValue(WorkshopVisual.WORKING,false));
+            registerDefaultState(defaultBlockState().setValue(WorkshopVisual.WORKING,false).setValue(WorkshopVisual.FORMED,false));
         }
         @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) {
             b.add(WorkshopVisual.WORKING);
+            b.add(WorkshopVisual.FORMED);
         }
 
         @Override public MatrixManufacturer newBlockEntity(BlockPos pos, BlockState state) {

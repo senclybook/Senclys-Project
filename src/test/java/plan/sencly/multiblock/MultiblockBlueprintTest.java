@@ -55,13 +55,35 @@ public final class MultiblockBlueprintTest {
                 tierHatch + " must be accepted as a base energy hatch, bad=" + tr.mismatches());
         }
 
-        // 3. Hatches are NOT allowed on upper casing corners (only base accepts hatches).
-        var badHatch = build(origin, Facing.SOUTH, 1);
-        badHatch.put(Facing.SOUTH.toWorld(origin, 1, 0, 2), "sencly:energy_hatch");
-        CheckResult bhRes = MultiblockBlueprint.MATRIX_TOWER.validate(
-            origin, Facing.SOUTH, p -> badHatch.getOrDefault(p, "minecraft:air"));
-        check(!bhRes.formed() && bhRes.mismatches().size() == 1 && bhRes.mismatches().getFirst().occupied(),
-            "hatch on upper corner must be rejected as occupied mismatch");
+        // 3. GTNH-style flexible shell: hatches may replace ANY casing or observation-window slot (upper corners too).
+        var upperHatch = build(origin, Facing.SOUTH, 1);
+        Pos upPos = Facing.SOUTH.toWorld(origin, 1, 0, 2);
+        upperHatch.put(upPos, "sencly:energy_hatch");
+        CheckResult uhRes = MultiblockBlueprint.MATRIX_TOWER.validate(
+            origin, Facing.SOUTH, p -> upperHatch.getOrDefault(p, "minecraft:air"));
+        check(uhRes.formed() && uhRes.tiers() == 1 && uhRes.energyHatches().equals(List.of(upPos)),
+            "hatch on upper shell casing must be accepted and recorded, bad=" + uhRes.mismatches());
+        // 3b. Observation windows are not forced glass: native casing or a roof hatch keeps the structure formed.
+        Pos glassPos = null, capPos = null;
+        for (Slot s : MultiblockBlueprint.MATRIX_TOWER.slotsForTiers(1)) {
+            Pos wp = Facing.NORTH.toWorld(origin, s.lx(), s.ly(), s.lz());
+            if (s.role() == MultiblockBlueprint.Role.GLASS && glassPos == null) glassPos = wp;
+            if (s.ly() == 1 && s.role() == MultiblockBlueprint.Role.CASING && capPos == null) capPos = wp;
+        }
+        check(glassPos != null && capPos != null, "matrix tower must have glass and cap casing slots");
+        var solidShell = build(origin, Facing.NORTH, 1);
+        solidShell.put(glassPos, "sencly:machine_casing");
+        solidShell.put(capPos, "sencly:energy_hatch_hv");
+        CheckResult ssRes = MultiblockBlueprint.MATRIX_TOWER.validate(
+            origin, Facing.NORTH, p -> solidShell.getOrDefault(p, "minecraft:air"));
+        check(ssRes.formed() && ssRes.energyHatches().equals(List.of(capPos)),
+            "solid casing windows and roof hatch must form GTNH-style, bad=" + ssRes.mismatches());
+        // 3c. Wrong-family casing is still rejected; flexibility is bounded to the controller family + hatches.
+        var wrongShell = build(origin, Facing.NORTH, 1);
+        wrongShell.put(glassPos, "sencly:chem_casing");
+        CheckResult wsRes = MultiblockBlueprint.MATRIX_TOWER.validate(
+            origin, Facing.NORTH, p -> wrongShell.getOrDefault(p, "minecraft:air"));
+        check(!wsRes.formed() && !wsRes.mismatches().isEmpty(), "wrong-family casing must not replace native glass");
 
         // 4. Missing glass block reports exact missing block and best facing.
         var missing = build(origin, Facing.WEST, 1);

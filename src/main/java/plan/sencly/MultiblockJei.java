@@ -472,7 +472,7 @@ final class MultiblockJei {
             if (mouseX >= VP_X && mouseX < VP_X + VP_W && mouseY >= VP_Y && mouseY < VP_Y + VP_H) {
                 tooltip.add(Component.literal("§b" + entry.title() + " (" + entry.blueprint().dimensionsLabel() + ")"));
                 tooltip.add(Component.literal("§7左键拖拽旋转 · 滚轮缩放 · 右侧按钮切换分层视图"));
-                tooltip.add(Component.literal("§e提示：放下主控后，用「全息结构投影仪」右键看 3D 虚影，潜行右键一键搭建或逐层加高！"));
+                tooltip.add(Component.literal("§e提示：全息结构投影仪右键看虚影，潜行右键一键搭建；成型后主控模型会亮起「已成型」面板。仓室可插在任意机壳/观察窗位，观察窗也能用同族机壳或仓室顶替！"));
             }
         }
     }

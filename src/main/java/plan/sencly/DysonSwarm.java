@@ -243,7 +243,7 @@ public final class DysonSwarm {
         static final net.minecraft.world.level.block.state.properties.DirectionProperty FACING = net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING;
         EjectorBlock(Properties p) {
             super(p);
-            registerDefaultState(defaultBlockState().setValue(FACING, net.minecraft.core.Direction.NORTH));
+            registerDefaultState(defaultBlockState().setValue(FACING, net.minecraft.core.Direction.NORTH).setValue(WorkshopVisual.FORMED, false));
         }
 
         @Override public void setPlacedBy(Level level, BlockPos pos, BlockState state, net.minecraft.world.entity.LivingEntity placer, ItemStack stack) {
@@ -256,6 +256,7 @@ public final class DysonSwarm {
         }
         @Override protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<Block, BlockState> b) {
             b.add(FACING);
+            b.add(WorkshopVisual.FORMED);
         }
 
         @Override public EjectorBE newBlockEntity(BlockPos pos, BlockState state) { return new EjectorBE(pos, state); }
@@ -343,6 +344,7 @@ public final class DysonSwarm {
             boolean sky = directSky(server, muzzleTop(res.facing()));
             boolean changed = formed != res.formed() || skyClear != sky || missingCount != res.mismatches().size();
             formed = res.formed();
+            MultiblockVisual.setFormed(server, worldPosition, formed);
             skyClear = sky;
             missingCount = res.mismatches().size();
             lastFacing = res.facing();
@@ -543,6 +545,7 @@ public final class DysonSwarm {
         }
         @Override protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<Block, BlockState> b) {
             b.add(FACING);
+            b.add(WorkshopVisual.FORMED);
         }
 
         @Override public ReceiverBE newBlockEntity(BlockPos pos, BlockState state) { return new ReceiverBE(pos, state); }
@@ -651,6 +654,7 @@ public final class DysonSwarm {
             footprint = res.formed() ? ReceiverFootprint.capture(server, worldPosition, res) : null;
             boolean changed = formed != res.formed() || skyClear != sky || missingCount != res.mismatches().size();
             formed = res.formed();
+            MultiblockVisual.setFormed(server, worldPosition, formed);
             skyClear = sky;
             missingCount = res.mismatches().size();
             lastFacing = res.facing();
@@ -814,6 +818,7 @@ public final class DysonSwarm {
         }
         @Override protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<Block, BlockState> b) {
             b.add(FACING);
+            b.add(WorkshopVisual.FORMED);
         }
 
         @Override public SiloBE newBlockEntity(BlockPos pos, BlockState state) { return new SiloBE(pos, state); }
@@ -901,6 +906,7 @@ public final class DysonSwarm {
             boolean sky = directSky(server, muzzleTop(res.facing()));
             boolean changed = formed != res.formed() || skyClear != sky || missingCount != res.mismatches().size();
             formed = res.formed();
+            MultiblockVisual.setFormed(server, worldPosition, formed);
             skyClear = sky;
             missingCount = res.mismatches().size();
             lastFacing = res.facing();

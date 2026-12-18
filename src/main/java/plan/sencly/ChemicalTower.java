@@ -154,7 +154,7 @@ public final class ChemicalTower {
         static final net.minecraft.world.level.block.state.properties.DirectionProperty FACING = net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING;
         ReactorBlock(Properties p) {
             super(p);
-            registerDefaultState(defaultBlockState().setValue(FACING, net.minecraft.core.Direction.NORTH));
+            registerDefaultState(defaultBlockState().setValue(FACING, net.minecraft.core.Direction.NORTH).setValue(WorkshopVisual.FORMED, false));
         }
 
         @Override public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext ctx) {
@@ -162,6 +162,7 @@ public final class ChemicalTower {
         }
         @Override protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<Block, BlockState> b) {
             b.add(FACING);
+            b.add(WorkshopVisual.FORMED);
         }
 
         @Override public ReactorBE newBlockEntity(BlockPos pos, BlockState state) { return new ReactorBE(pos, state); }
@@ -221,6 +222,7 @@ public final class ChemicalTower {
             tiers = res.formed() ? res.tiers() : 0;
             missingCount = res.mismatches().size();
             lastFacing = res.facing();
+            MultiblockVisual.setFormed(server, worldPosition, formed);
             if (changed) setChanged();
             return res;
         }

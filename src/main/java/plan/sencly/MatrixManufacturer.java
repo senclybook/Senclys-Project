@@ -63,6 +63,7 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
         tiers = res.formed() ? res.tiers() : 0;
         missingCount = res.mismatches().size();
         lastFacing = res.facing();
+        MultiblockVisual.setFormed(server, worldPosition, formed);
         if (changed) setChanged();
         return res;
     }

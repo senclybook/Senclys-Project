@@ -175,7 +175,7 @@ public final class LogisticsTower {
         TowerBlock(Properties p, boolean interstellar) {
             super(p);
             this.interstellar = interstellar;
-            registerDefaultState(defaultBlockState().setValue(FACING, net.minecraft.core.Direction.NORTH));
+            registerDefaultState(defaultBlockState().setValue(FACING, net.minecraft.core.Direction.NORTH).setValue(WorkshopVisual.FORMED, false));
         }
 
         @Override public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext ctx) {
@@ -183,6 +183,7 @@ public final class LogisticsTower {
         }
         @Override protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<Block, BlockState> b) {
             b.add(FACING);
+            b.add(WorkshopVisual.FORMED);
         }
 
         @Override public TowerBE newBlockEntity(BlockPos pos, BlockState state) { return new TowerBE(pos, state); }
@@ -354,6 +355,7 @@ public final class LogisticsTower {
             formed = res.formed();
             missingCount = res.mismatches().size();
             lastFacing = res.facing();
+            MultiblockVisual.setFormed(server, worldPosition, formed);
             if (changed) setChanged();
             return res;
         }

@@ -194,7 +194,7 @@ public final class MatrixJei implements IModPlugin {
         registration.addIngredientInfo(new ItemStack(MultiblockBlocks.PROJECTOR.get()), VanillaTypes.ITEM_STACK,
             Component.literal("【看蓝图和搭建】\n"
                 + "· 右键任意多方块主控：投射 20 秒 3D 蓝图虚影，并在右上角实时显示剩余待补方块清单。\n"
-                + "· 潜行右键主控：自动消耗背包材料一键搭建；对已成型的矩阵塔/化工塔潜行右键还可自动逐层加高（最高 4 层，速度 2.5 倍）。\n"
+                + "· 潜行右键主控：自动消耗背包材料一键搭建；对已成型的矩阵塔/化工塔潜行右键还可自动逐层加高（最高 4 层，速度 2.5 倍）。\n· GTNH 式灵活外壳：能源/物料仓可放在任意机壳或观察窗位，观察窗可用科研玻璃或同族机壳，成型后主控模型自动切换为发光面板并闪一下。\n"
                 + "· 在 JEI 中对本物品按 U 或对任意多方块主控按 R，即可查看 3D 成品、逐层切片与总材料清单。"));
         registration.addIngredientInfo(
             List.of(new ItemStack(TieredPower.EXCHANGER_BLOCK.get()), new ItemStack(TieredPower.ENERGY_CELL.get())),

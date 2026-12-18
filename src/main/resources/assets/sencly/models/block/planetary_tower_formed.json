@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/orientable_with_bottom",
+  "textures": {
+    "front": "sencly:block/planetary_tower_front_formed",
+    "side": "sencly:block/logistics_casing",
+    "top": "sencly:block/logistics_tower_top",
+    "bottom": "sencly:block/logistics_casing"
+  }
+}

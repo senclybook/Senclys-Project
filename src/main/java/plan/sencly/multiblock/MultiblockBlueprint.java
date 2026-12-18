@@ -566,25 +566,58 @@ public final class MultiblockBlueprint {
         };
     }
 
+    /** Any energy hatch tier or item hatch can be plugged into a casing/window slot like GTNH hatches. */
+    public static boolean isHatch(String blockId) {
+        return isEnergyHatch(blockId) || "sencly:item_hatch".equals(blockId);
+    }
+
+    /** Native casing family of a controller's shell; used for flexible window/casing substitution. */
+    public static String shellCasingFor(String controllerId) {
+        if (controllerId == null) return "sencly:machine_casing";
+        if (controllerId.contains("chemical")) return "sencly:chem_casing";
+        if (controllerId.contains("planetary") || controllerId.contains("interstellar")) return "sencly:logistics_casing";
+        if (controllerId.contains("rail_ejector") || controllerId.contains("ray_receiver") || controllerId.contains("vertical_silo"))
+            return "sencly:dyson_casing";
+        return "sencly:machine_casing";
+    }
+
+    /**
+     * GTNH-style flexible structure predicate used for live formation checks.
+     * Casing positions accept their native casing OR any energy/item hatch anywhere on the shell;
+     * observation windows accept research glass, the native casing (solid-wall build) or a hatch.
+     * The hollow interior must still stay air and the controller block itself is never substituted.
+     */
     public static boolean matchesRole(Role role, String controllerId, String actualBlockId) {
         return switch (role) {
-            case AIR -> actualBlockId.equals("minecraft:air") || actualBlockId.equals("minecraft:cave_air")
-                    || actualBlockId.equals("minecraft:void_air");
+            case AIR -> isAir(actualBlockId);
+            case CONTROLLER -> actualBlockId.equals(controllerId);
+            case CASING -> actualBlockId.equals("sencly:machine_casing") || isHatch(actualBlockId);
+            case CHEM_CASING -> actualBlockId.equals("sencly:chem_casing") || isHatch(actualBlockId);
+            case LOGISTICS_CASING -> actualBlockId.equals("sencly:logistics_casing") || isHatch(actualBlockId);
+            case DYSON_CASING -> actualBlockId.equals("sencly:dyson_casing") || isHatch(actualBlockId);
+            case GLASS -> actualBlockId.equals("sencly:research_glass")
+                    || actualBlockId.equals(shellCasingFor(controllerId)) || isHatch(actualBlockId);
+            case BASE_CASING -> actualBlockId.equals("sencly:machine_casing") || isHatch(actualBlockId);
+            case LOGISTICS_BASE -> actualBlockId.equals("sencly:logistics_casing") || isHatch(actualBlockId);
+            case DYSON_BASE -> actualBlockId.equals("sencly:dyson_casing") || isHatch(actualBlockId);
+        };
+    }
+
+    private static boolean isAir(String blockId) {
+        return blockId.equals("minecraft:air") || blockId.equals("minecraft:cave_air") || blockId.equals("minecraft:void_air");
+    }
+
+    /** Exact role predicate kept for the tier-upgrade planner's zero-loss cap reuse arithmetic. */
+    public static boolean matchesRoleStrict(Role role, String controllerId, String actualBlockId) {
+        return switch (role) {
+            case AIR -> isAir(actualBlockId);
             case CONTROLLER -> actualBlockId.equals(controllerId);
             case CASING -> actualBlockId.equals("sencly:machine_casing");
             case CHEM_CASING -> actualBlockId.equals("sencly:chem_casing");
             case LOGISTICS_CASING -> actualBlockId.equals("sencly:logistics_casing");
             case DYSON_CASING -> actualBlockId.equals("sencly:dyson_casing");
             case GLASS -> actualBlockId.equals("sencly:research_glass");
-            case BASE_CASING -> actualBlockId.equals("sencly:machine_casing")
-                    || isEnergyHatch(actualBlockId)
-                    || actualBlockId.equals("sencly:item_hatch");
-            case LOGISTICS_BASE -> actualBlockId.equals("sencly:logistics_casing")
-                    || isEnergyHatch(actualBlockId)
-                    || actualBlockId.equals("sencly:item_hatch");
-            case DYSON_BASE -> actualBlockId.equals("sencly:dyson_casing")
-                    || isEnergyHatch(actualBlockId)
-                    || actualBlockId.equals("sencly:item_hatch");
+            case BASE_CASING, LOGISTICS_BASE, DYSON_BASE -> matchesRole(role, controllerId, actualBlockId);
         };
     }
 
@@ -612,10 +645,9 @@ public final class MultiblockBlueprint {
             Pos wp = facing.toWorld(origin, s.lx, s.ly, s.lz);
             String actual = probe.blockAt(wp);
             if (matchesRole(s.role, controllerId, actual)) {
-                if (s.role == Role.BASE_CASING || s.role == Role.LOGISTICS_BASE || s.role == Role.DYSON_BASE) {
-                    if (isEnergyHatch(actual)) energy.add(wp);
-                    else if (actual.equals("sencly:item_hatch")) items.add(wp);
-                }
+                // GTNH-style: a hatch may sit in any casing or observation-window shell slot, not only the bottom base.
+                if (isEnergyHatch(actual)) energy.add(wp);
+                else if (actual.equals("sencly:item_hatch")) items.add(wp);
             } else {
                 boolean occupied = !matchesRole(Role.AIR, controllerId, actual);
                 bad.add(new Mismatch(wp, s.role, s.preferredBlockId, occupied));
@@ -699,11 +731,11 @@ public final class MultiblockBlueprint {
             Pos oldPos = facing.toWorld(origin, oldCap.lx(), oldCap.ly(), oldCap.lz());
             Pos abovePos = facing.toWorld(origin, oldCap.lx(), oldCap.ly() + 1, oldCap.lz());
             String aboveActual = probe.blockAt(abovePos);
-            if (!matchesRole(Role.AIR, controllerId, aboveActual)) {
+            if (!matchesRoleStrict(Role.AIR, controllerId, aboveActual)) {
                 blockedAbove.add(abovePos);
             }
             String oldActual = probe.blockAt(oldPos);
-            if (matchesRole(newRing.role(), controllerId, oldActual)) {
+            if (matchesRoleStrict(newRing.role(), controllerId, oldActual)) {
                 // Old cap block already satisfies the new ring role (e.g. 4 corner casings): keep it and place a fresh block above.
                 placeBlocks.put(abovePos, oldCap.preferredBlockId());
                 neededItems.merge(oldCap.preferredBlockId(), 1, Integer::sum);

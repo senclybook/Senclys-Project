@@ -1,18 +1,33 @@
 {
   "variants": {
-    "facing=north": {
+    "facing=north,formed=false": {
       "model": "sencly:block/chemical_reactor"
     },
-    "facing=east": {
+    "facing=north,formed=true": {
+      "model": "sencly:block/chemical_reactor_formed"
+    },
+    "facing=east,formed=false": {
       "model": "sencly:block/chemical_reactor",
       "y": 90
     },
-    "facing=south": {
+    "facing=east,formed=true": {
+      "model": "sencly:block/chemical_reactor_formed",
+      "y": 90
+    },
+    "facing=south,formed=false": {
       "model": "sencly:block/chemical_reactor",
       "y": 180
     },
-    "facing=west": {
+    "facing=south,formed=true": {
+      "model": "sencly:block/chemical_reactor_formed",
+      "y": 180
+    },
+    "facing=west,formed=false": {
       "model": "sencly:block/chemical_reactor",
+      "y": 270
+    },
+    "facing=west,formed=true": {
+      "model": "sencly:block/chemical_reactor_formed",
       "y": 270
     }
   }

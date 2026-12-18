@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/orientable_with_bottom",
+  "textures": {
+    "front": "sencly:block/chemical_reactor_formed",
+    "side": "sencly:block/chem_casing",
+    "top": "sencly:block/chemical_reactor_top",
+    "bottom": "sencly:block/power_base"
+  }
+}

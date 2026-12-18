@@ -24,7 +24,7 @@
       "item": "sencly:processor"
     },
     "R": {
-      "item": "sencly:relay_board"
+      "item": "sencly:circuit_hv"
     }
   },
   "result": {

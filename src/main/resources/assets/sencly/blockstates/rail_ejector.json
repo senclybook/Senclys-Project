@@ -1,1 +1,34 @@
-{ "variants": { "": { "model": "sencly:block/rail_ejector" } } }
+{
+  "variants": {
+    "facing=north,formed=false": {
+      "model": "sencly:block/rail_ejector"
+    },
+    "facing=north,formed=true": {
+      "model": "sencly:block/rail_ejector_formed"
+    },
+    "facing=east,formed=false": {
+      "model": "sencly:block/rail_ejector",
+      "y": 90
+    },
+    "facing=east,formed=true": {
+      "model": "sencly:block/rail_ejector_formed",
+      "y": 90
+    },
+    "facing=south,formed=false": {
+      "model": "sencly:block/rail_ejector",
+      "y": 180
+    },
+    "facing=south,formed=true": {
+      "model": "sencly:block/rail_ejector_formed",
+      "y": 180
+    },
+    "facing=west,formed=false": {
+      "model": "sencly:block/rail_ejector",
+      "y": 270
+    },
+    "facing=west,formed=true": {
+      "model": "sencly:block/rail_ejector_formed",
+      "y": 270
+    }
+  }
+}

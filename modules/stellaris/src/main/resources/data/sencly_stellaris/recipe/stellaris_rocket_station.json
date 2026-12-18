@@ -1,24 +1,30 @@
 {
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "stellaris"
+    }
+  ],
   "type": "sencly:research_shaped",
   "requires": "interstellar_flight",
   "category": "misc",
   "pattern": [
-    "PCP",
-    "VFV",
+    "SPS",
+    "EFE",
     "HHH"
   ],
   "key": {
+    "S": {
+      "tag": "c:ingots/steel"
+    },
     "P": {
-      "item": "sencly:alloy_steel"
+      "item": "sencly:circuit_hv"
     },
-    "C": {
-      "item": "sencly:flight_computer"
-    },
-    "V": {
-      "item": "sencly:vector_motor"
+    "E": {
+      "item": "sencly:plastic_sheet"
     },
     "F": {
-      "item": "sencly:sealed_frame"
+      "item": "sencly:hull_hv"
     },
     "H": {
       "tag": "c:ingots/heavy_metal"

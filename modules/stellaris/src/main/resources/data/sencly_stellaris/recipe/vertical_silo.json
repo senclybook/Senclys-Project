@@ -4,7 +4,7 @@
   "category": "misc",
   "pattern": [
     "BRB",
-    "QFQ",
+    "QFA",
     "CWC"
   ],
   "key": {
@@ -18,13 +18,16 @@
       "item": "sencly:quantum_core"
     },
     "F": {
-      "item": "sencly:stellar_frame"
+      "item": "sencly:hull_luv"
     },
     "C": {
       "item": "sencly:dyson_casing"
     },
     "W": {
       "item": "sencly:warp_drive"
+    },
+    "A": {
+      "item": "sencly:robot_arm_luv"
     }
   },
   "result": {

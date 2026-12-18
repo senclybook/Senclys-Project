@@ -3,16 +3,16 @@
   "requires": "gravity_matrix",
   "category": "misc",
   "pattern": [
-    " L ",
-    "PGP",
-    " L "
+    "TLT",
+    "LGL",
+    "TLT"
   ],
   "key": {
+    "T": {
+      "item": "sencly:hull_iv"
+    },
     "L": {
       "item": "sencly:graviton_lens"
-    },
-    "P": {
-      "item": "sencly:photonic_core"
     },
     "G": {
       "item": "sencly:matrix_green"

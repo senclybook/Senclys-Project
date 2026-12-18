@@ -33,6 +33,7 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.registries.*;
 import plan.sencly.multiblock.MultiblockBlueprint.*;
+import plan.sencly.research.Research;
 
 /**
  * GTNH-style Multiblock structural components:
@@ -59,18 +60,30 @@ public final class MultiblockBlocks {
     public static final DeferredBlock<EnergyHatchBlock> ENERGY_HATCH = BLOCKS.registerBlock("energy_hatch", EnergyHatchBlock::new,
         Properties.of().strength(3.0F, 8.0F).sound(SoundType.METAL).requiresCorrectToolForDrops().pushReaction(PushReaction.BLOCK));
 
+    /** Tiered energy hatches: same block entity class, capacity/rate chosen from the placed block. */
+    public static final DeferredBlock<EnergyHatchBlock> ENERGY_HATCH_MV = BLOCKS.registerBlock("energy_hatch_mv", EnergyHatchBlock::new,
+        Properties.of().strength(3.5F, 9.0F).sound(SoundType.METAL).requiresCorrectToolForDrops().pushReaction(PushReaction.BLOCK));
+    public static final DeferredBlock<EnergyHatchBlock> ENERGY_HATCH_HV = BLOCKS.registerBlock("energy_hatch_hv", EnergyHatchBlock::new,
+        Properties.of().strength(4.0F, 10.0F).sound(SoundType.METAL).requiresCorrectToolForDrops().pushReaction(PushReaction.BLOCK));
+    public static final DeferredBlock<EnergyHatchBlock> ENERGY_HATCH_EV = BLOCKS.registerBlock("energy_hatch_ev", EnergyHatchBlock::new,
+        Properties.of().strength(4.5F, 12.0F).sound(SoundType.METAL).requiresCorrectToolForDrops().pushReaction(PushReaction.BLOCK));
+
     public static final DeferredBlock<ItemHatchBlock> ITEM_HATCH = BLOCKS.registerBlock("item_hatch", ItemHatchBlock::new,
         Properties.of().strength(3.0F, 8.0F).sound(SoundType.METAL).requiresCorrectToolForDrops().pushReaction(PushReaction.BLOCK));
 
     public static final DeferredItem<BlockItem> CASING_ITEM = ITEMS.registerItem("machine_casing", p -> tipBlock(MACHINE_CASING.get(), p, "machine_casing"));
     public static final DeferredItem<BlockItem> GLASS_ITEM = ITEMS.registerItem("research_glass", p -> tipBlock(RESEARCH_GLASS.get(), p, "research_glass"));
     public static final DeferredItem<BlockItem> ENERGY_HATCH_ITEM = ITEMS.registerItem("energy_hatch", p -> tipBlock(ENERGY_HATCH.get(), p, "energy_hatch"));
+    public static final DeferredItem<BlockItem> ENERGY_HATCH_MV_ITEM = ITEMS.registerItem("energy_hatch_mv", p -> tipBlock(ENERGY_HATCH_MV.get(), p, "energy_hatch_mv"));
+    public static final DeferredItem<BlockItem> ENERGY_HATCH_HV_ITEM = ITEMS.registerItem("energy_hatch_hv", p -> tipBlock(ENERGY_HATCH_HV.get(), p, "energy_hatch_hv"));
+    public static final DeferredItem<BlockItem> ENERGY_HATCH_EV_ITEM = ITEMS.registerItem("energy_hatch_ev", p -> tipBlock(ENERGY_HATCH_EV.get(), p, "energy_hatch_ev"));
     public static final DeferredItem<BlockItem> ITEM_HATCH_ITEM = ITEMS.registerItem("item_hatch", p -> tipBlock(ITEM_HATCH.get(), p, "item_hatch"));
     public static final DeferredItem<ProjectorItem> PROJECTOR = ITEMS.registerItem("structure_projector",
         p -> new ProjectorItem(p.stacksTo(1)));
 
     public static final Supplier<BlockEntityType<EnergyHatchBE>> ENERGY_HATCH_TYPE = TYPES.register("energy_hatch",
-        () -> BlockEntityType.Builder.of(EnergyHatchBE::new, ENERGY_HATCH.get()).build(null));
+        () -> BlockEntityType.Builder.of(EnergyHatchBE::new, ENERGY_HATCH.get(), ENERGY_HATCH_MV.get(),
+            ENERGY_HATCH_HV.get(), ENERGY_HATCH_EV.get()).build(null));
     public static final Supplier<BlockEntityType<ItemHatchBE>> ITEM_HATCH_TYPE = TYPES.register("item_hatch",
         () -> BlockEntityType.Builder.of(ItemHatchBE::new, ITEM_HATCH.get()).build(null));
 
@@ -118,7 +131,7 @@ public final class MultiblockBlocks {
                         be.getEnergyStored(), be.getMaxEnergyStored(), be.controllerPos.toShortString())), true);
                 } else {
                     p.displayClientMessage(Component.translatable("message.sencly.energy_hatch.status",
-                        be.stored, EnergyHatchBE.CAP, be.controllerPos == null ? "未绑定主控" : be.controllerPos.toShortString()), true);
+                        be.stored, be.capacity, be.controllerPos == null ? "未绑定主控" : be.controllerPos.toShortString()), true);
                 }
             }
             return InteractionResult.sidedSuccess(l.isClientSide);
@@ -126,11 +139,19 @@ public final class MultiblockBlocks {
     }
 
     public static final class EnergyHatchBE extends BlockEntity implements IEnergyStorage {
-        static final int CAP = 64_000, RATE = 1_000;
+        static final int[] TIER_CAPACITY = {64_000, 256_000, 1_024_000, 4_096_000};
+        static final int[] TIER_RATE = {1_000, 4_000, 16_000, 64_000};
         private int stored;
         BlockPos controllerPos;
+        final int tier, capacity, rate;
 
-        public EnergyHatchBE(BlockPos pos, BlockState state) { super(ENERGY_HATCH_TYPE.get(), pos, state); }
+        public EnergyHatchBE(BlockPos pos, BlockState state) {
+            super(ENERGY_HATCH_TYPE.get(), pos, state);
+            Block block = state.getBlock();
+            tier = block == ENERGY_HATCH_MV.get() ? 1 : block == ENERGY_HATCH_HV.get() ? 2 : block == ENERGY_HATCH_EV.get() ? 3 : 0;
+            capacity = TIER_CAPACITY[tier];
+            rate = TIER_RATE[tier];
+        }
 
         public void bind(BlockPos controller) {
             if (Objects.equals(controllerPos, controller)) return;
@@ -162,7 +183,7 @@ public final class MultiblockBlocks {
             if (isRemoved() || stored <= 0) return;
             MultiblockHost host = linkedHost();
             if (host != null && !host.isEnergyProducer()) {
-                int offer = Math.min(RATE, stored);
+                int offer = Math.min(rate, stored);
                 int moved = host.receiveMultiblockEnergy(offer, false);
                 if (moved > 0) {
                     stored -= moved;
@@ -173,7 +194,7 @@ public final class MultiblockBlocks {
 
         @Override public int receiveEnergy(int maxReceive, boolean simulate) {
             if (isRemoved() || maxReceive <= 0 || isOutputMode()) return 0;
-            int accepted = Math.min(maxReceive, Math.min(CAP - stored, RATE));
+            int accepted = Math.min(maxReceive, Math.min(capacity - stored, rate));
             if (accepted > 0 && !simulate) { stored += accepted; setChanged(); }
             return accepted;
         }
@@ -191,7 +212,7 @@ public final class MultiblockBlocks {
         @Override public int getMaxEnergyStored() {
             MultiblockHost host = linkedHost();
             if (host != null && host.isEnergyProducer() && host instanceof IEnergyStorage es) return es.getMaxEnergyStored();
-            return CAP;
+            return capacity;
         }
         @Override public boolean canExtract() { return !isRemoved() && isOutputMode(); }
         @Override public boolean canReceive() { return !isRemoved() && !isOutputMode(); }
@@ -215,7 +236,7 @@ public final class MultiblockBlocks {
         }
         @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider reg) {
             super.loadAdditional(tag, reg);
-            stored = Math.clamp(tag.getInt("Energy"), 0, CAP);
+            stored = Math.clamp(tag.getInt("Energy"), 0, capacity);
             controllerPos = tag.contains("Controller") ? BlockPos.of(tag.getLong("Controller")) : null;
         }
     }
@@ -347,6 +368,13 @@ public final class MultiblockBlocks {
 
         private static void autoBuild(ServerLevel server, ServerPlayer player, BlockPos pos, MultiblockHost host) {
             if (!player.mayBuild() || player.isSpectator()) return;
+            String required = requiredResearch(host);
+            if (required != null && !player.isCreative() && !Research.isUnlocked(player, required)) {
+                player.sendSystemMessage(Component.literal(
+                    "§c该多方块需要先在科技树解锁研究节点「" + required + "」。投影仪不会替你跳过阶段。"));
+                inspect(server, player, pos, host);
+                return;
+            }
             CheckResult before = host.checkAndUpdate(server);
             if (before.formed()) {
                 if (before.tiers() < host.blueprint().maxTiers()) {
@@ -386,6 +414,17 @@ public final class MultiblockBlocks {
                 player.sendSystemMessage(Component.literal("§e已自动放置 " + placed + " 块，仍缺："
                     + summarizeMissing(after.mismatches()) + "（已更新全息蓝图投影）"));
             }
+        }
+
+        /** GTNH-style tech gate for the convenience auto-build, keyed by controller id. */
+        private static String requiredResearch(MultiblockHost host) {
+            return switch (host.blueprint().controllerId()) {
+                case "sencly:chemical_reactor" -> "chemistry";
+                case "sencly:planetary_tower" -> "planetary_logistics";
+                case "sencly:interstellar_tower" -> "interstellar_logistics";
+                case "sencly:rail_ejector", "sencly:ray_receiver", "sencly:vertical_silo" -> "dyson_swarm";
+                default -> null;
+            };
         }
 
         private static void autoUpgradeTier(ServerLevel server, ServerPlayer player, BlockPos pos,

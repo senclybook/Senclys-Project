@@ -20,6 +20,10 @@
     {
       "id": "sencly:silicon_wafer",
       "count": 2
+    },
+    {
+      "id": "sencly:graphene",
+      "count": 1
     }
   ],
   "result": {

@@ -33,7 +33,7 @@ import plan.sencly.multiblock.MultiblockBlueprint;
 import plan.sencly.multiblock.MultiblockHost;
 
 /**
- * GTNH-style Pre-Titanium Chemical Reaction Tower (3x3x3 stackable up to 4 tiers for 2.5x speed).
+ * GTNH Large-Chemical-Reactor style 5x5 chemical plant (3..6 layers tall, stackable 1..4 tiers up to 2.5x speed).
  * Produces Graphite, Sulfur, Sulfuric Acid, Refined Fuel, Plastic Sheets, Silicon Wafers,
  * plus high-yield chemical circuit & micro-crystal lines.
  */
@@ -74,6 +74,37 @@ public final class ChemicalTower {
         new Reaction("slice_boule", 160,
             Map.of("sencly:silicon_boule", 1, "sencly:sulfuric_acid", 1, "minecraft:glass", 1),
             "sencly:silicon_wafer", 8, "", 0),
+        // GTNH-style DSP material chain (v0.4): carbon -> crystals -> strange matter -> antimatter.
+        new Reaction("antimatter_fuel_rod", 400,
+            Map.of("sencly:antimatter", 2, "sencly:annihilation_sphere", 1, "sencly:crystal_lattice", 2),
+            "sencly:antimatter_fuel_rod", 1, "", 0),
+        new Reaction("annihilation_sphere", 300,
+            Map.of("sencly:strange_matter", 2, "sencly:carbon_nanotube", 2, "sencly_stellaris:titanium_alloy", 2),
+            "sencly:annihilation_sphere", 2, "", 0),
+        new Reaction("critical_photon", 360,
+            Map.of("sencly:antimatter", 1, "sencly:graviton_lens", 1, "sencly:matrix_purple", 1),
+            "sencly:critical_photon", 2, "", 0),
+        new Reaction("antimatter", 400,
+            Map.of("sencly:strange_matter", 1, "sencly:particle_container", 1, "sencly:matrix_green", 1, "sencly:sulfuric_acid", 1),
+            "sencly:antimatter", 1, "", 0),
+        new Reaction("strange_matter", 320,
+            Map.of("sencly:particle_container", 2, "sencly:casimir_crystal", 1, "sencly_stellaris:titanium_alloy", 2, "sencly:sulfuric_acid", 1),
+            "sencly:strange_matter", 1, "", 0),
+        new Reaction("casimir_crystal", 240,
+            Map.of("sencly:graphene", 2, "sencly:titanium_crystal", 2, "sencly:particle_container", 1),
+            "sencly:casimir_crystal", 1, "", 0),
+        new Reaction("titanium_crystal", 140,
+            Map.of("sencly_stellaris:titanium_ingot", 1, "sencly:organic_crystal", 2, "sencly:sulfuric_acid", 1),
+            "sencly:titanium_crystal", 2, "", 0),
+        new Reaction("organic_crystal", 120,
+            Map.of("sencly:refined_fuel", 1, "sencly:plastic_sheet", 2, "minecraft:quartz", 1),
+            "sencly:organic_crystal", 2, "", 0),
+        new Reaction("carbon_nanotube", 200,
+            Map.of("sencly:graphene", 2, "sencly:plastic_sheet", 2, "oritech:steel_ingot", 1),
+            "sencly:carbon_nanotube", 1, "", 0),
+        new Reaction("graphene_exfoliation", 160,
+            Map.of("sencly:graphite", 2, "sencly:sulfuric_acid", 1),
+            "sencly:graphene", 2, "", 0),
         new Reaction("chem_circuit", 100,
             Map.of("sencly:plastic_sheet", 2, "sencly:copper_wire", 2, "sencly:sulfuric_acid", 1),
             "sencly:circuit", 4, "", 0),
@@ -112,6 +143,18 @@ public final class ChemicalTower {
             byproduct == null ? "" : byproduct, byproductCount));
     }
 
+    static String gate(Reaction recipe) {
+        return switch (recipe.id()) {
+            case "annihilation_sphere", "antimatter_fuel_rod" -> "annihilation_containment";
+            case "antimatter", "critical_photon" -> "antimatter_engineering";
+            case "strange_matter" -> "gravity_matrix";
+            case "casimir_crystal" -> "planetary_logistics";
+            case "titanium_crystal", "titanium_acid_leach", "desh_titanium_leach" -> "titanium_metallurgy";
+            case "rocket_fuel_synthesis" -> "interstellar_flight";
+            default -> "";
+        };
+    }
+
     static Item item(String id) {
         return id.isEmpty() ? Items.AIR : BuiltInRegistries.ITEM.get(ResourceLocation.parse(id));
     }
@@ -126,7 +169,19 @@ public final class ChemicalTower {
     }
 
     static final class ReactorBlock extends Block implements EntityBlock {
-        ReactorBlock(Properties p) { super(p); }
+        static final net.minecraft.world.level.block.state.properties.DirectionProperty FACING = net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING;
+        ReactorBlock(Properties p) {
+            super(p);
+            registerDefaultState(defaultBlockState().setValue(FACING, net.minecraft.core.Direction.NORTH).setValue(WorkshopVisual.FORMED, false));
+        }
+
+        @Override public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext ctx) {
+            return defaultBlockState().setValue(FACING, ctx.getHorizontalDirection().getOpposite());
+        }
+        @Override protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<Block, BlockState> b) {
+            b.add(FACING);
+            b.add(WorkshopVisual.FORMED);
+        }
 
         @Override public ReactorBE newBlockEntity(BlockPos pos, BlockState state) { return new ReactorBE(pos, state); }
 
@@ -139,9 +194,15 @@ public final class ChemicalTower {
             super.onRemove(s, l, pos, next, moving);
         }
 
+        @Override public void setPlacedBy(Level level,BlockPos pos,BlockState state,net.minecraft.world.entity.LivingEntity placer,ItemStack item) {
+            super.setPlacedBy(level,pos,state,placer,item);
+            if (placer instanceof ServerPlayer p && level.getBlockEntity(pos) instanceof ReactorBE be) be.bind(p);
+        }
+
         private void interact(Player player, Level level, BlockPos pos) {
             if (!(player instanceof ServerPlayer server) || server.isSpectator()) return;
             if (!(level.getBlockEntity(pos) instanceof ReactorBE be)) return;
+            be.bind(server);
             var res = be.checkAndUpdate((ServerLevel) level);
             if (!res.formed()) {
                 MultiblockBlocks.ProjectorItem.inspect((ServerLevel) level, server, pos, be);
@@ -185,6 +246,7 @@ public final class ChemicalTower {
             tiers = res.formed() ? res.tiers() : 0;
             missingCount = res.mismatches().size();
             lastFacing = res.facing();
+            MultiblockVisual.setFormed(server, worldPosition, formed);
             if (changed) setChanged();
             return res;
         }
@@ -210,7 +272,18 @@ public final class ChemicalTower {
             return true;
         }
 
+        private UUID team;
+        void bind(ServerPlayer p) {
+            if (team==null) {
+                team=plan.sencly.research.Research.teamId(p);
+                setChanged();
+            }
+        }
+
         private boolean ready(Reaction rx) {
+            String required=gate(rx);
+            if (!required.isEmpty() && (!(level instanceof ServerLevel world)
+                    || !plan.sencly.research.Research.isTeamUnlocked(world,team,required))) return false;
             return canInsertOutput(OUT_PRIMARY, rx.primary, rx.primaryCount)
                 && canInsertOutput(OUT_BYPRODUCT, rx.byproduct, rx.byproductCount)
                 && hasInputs(rx);
@@ -375,6 +448,7 @@ public final class ChemicalTower {
 
         @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider reg) {
             super.loadAdditional(tag, reg);
+            team=tag.hasUUID("ResearchTeam") ? tag.getUUID("ResearchTeam") : null;
             items = NonNullList.withSize(SIZE, ItemStack.EMPTY);
             ContainerHelper.loadAllItems(tag, items, reg);
             energy = Math.clamp(tag.getInt("Energy"), 0, CAPACITY);
@@ -390,6 +464,7 @@ public final class ChemicalTower {
 
         @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider reg) {
             super.saveAdditional(tag, reg);
+            if (team!=null) tag.putUUID("ResearchTeam", team);
             ContainerHelper.saveAllItems(tag, items, reg);
             tag.putInt("Energy", energy);
             tag.putString("Running", running);

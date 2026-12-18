@@ -16,7 +16,9 @@ public class QuestAudit {
  static Map<String,Set<String>> ancestors=new HashMap<>();
  static String w(int n){return "6200000000000"+String.format(Locale.ROOT,"%03d",n);}
  static String id(int number){return "5200000000000"+String.format(Locale.ROOT,"%03d",number);}
- static String taskId(int number){return "5300000000000"+String.format(Locale.ROOT,"%03d",number);}
+  static String taskId(int number){return "5300000000000"+String.format(Locale.ROOT,"%03d",number);}
+  static String dysonId(int number){return "520000000000"+String.format(Locale.ROOT,"%04d",number);}
+  static String dysonTaskId(int number){return "530000000000"+String.format(Locale.ROOT,"%04d",number);}
  static void item(int number,String expected,long count){
   item(taskId(number),expected,count);
  }
@@ -161,18 +163,23 @@ public class QuestAudit {
   item(602,"sencly:circuit",8);
   item(603,"sencly:copper_wire",32);
   item(604,"sencly:processor",4);
-  must(chapters==8&&mainChapters==4&&topicChapters==4&&deps.size()==103&&tasks==103,"counts: ch="+chapters+" main="+mainChapters+" topic="+topicChapters+" q="+deps.size());
+  must(chapters==11&&mainChapters==6&&topicChapters==5&&deps.size()==150&&tasks==150,"counts: ch="+chapters+" main="+mainChapters+" topic="+topicChapters+" q="+deps.size());
   must(deps.get(id(1)).isEmpty()&&tasksById.get(taskId(1)).getString("advancement").equals("sencly:salvage"),"entry gate");
 
   // Linear matrix-to-matrix mainline up to Chapter 4 fork (814), plus dual-branch convergence to Interstellar Flight (816).
   var linearSpine=List.of(
     id(1),id(105),id(101),id(103),id(2),id(3),id(10),id(4),
-    w(1),w(2),w(3),w(5),id(204),id(801),w(4),id(802),id(803),id(804),id(809),
-    id(810),w(7),id(811),id(805),
-    id(812),w(14),w(15),id(806),id(813),id(807),
-    id(814));
+    w(1),w(2),w(3),w(5),id(204),id(801),w(4),id(802),id(803),id(809),id(804),
+    dysonId(1121),id(810),w(7),id(811),id(805),
+    dysonId(1122),id(812),w(14),w(15),id(806),id(813),id(807),
+    dysonId(1123),id(814));
   var fullMain=new LinkedHashSet<>(linearSpine);
+  var dysonLine=new ArrayList<String>();
+  for(int n=817;n<=822;n++)dysonLine.add(id(n));
+  for(int n=1101;n<=1111;n++)dysonLine.add(dysonId(n));
+  for(int n=1121;n<=1125;n++)dysonLine.add(dysonId(n));
   fullMain.addAll(List.of(id(808),id(815),id(816)));
+  fullMain.addAll(dysonLine);
   must(hexagons.equals(fullMain),"main route marker mismatch: hex="+hexagons.size()+" expected="+fullMain.size());
   for(String key:deps.keySet())must(optional.contains(key)!=fullMain.contains(key),"wrong optional flag "+key);
   for(int i=1;i<linearSpine.size();i++)must(deps.get(linearSpine.get(i)).equals(Set.of(linearSpine.get(i-1))),"broken main route "+linearSpine.get(i));
@@ -185,6 +192,29 @@ public class QuestAudit {
   must(deps.get(id(820)).equals(Set.of(id(818))),"PLS must follow titanium alloy");
   must(deps.get(id(821)).equals(Set.of(id(820))),"vessel must follow PLS");
   must(deps.get(id(822)).equals(Set.of(id(819),id(821))),"receipt must require both the sample and vessel");
+  must(deps.get(dysonId(1101)).equals(Set.of(id(822))),"purple matrix must close chapter 4");
+  must(deps.get(dysonId(1124)).equals(Set.of(dysonId(1101))),"green chapter must open with purple matrix");
+  must(deps.get(dysonId(1103)).equals(Set.of(dysonId(1124))),"graviton lens must follow purple matrix checkpoint");
+  must(deps.get(dysonId(1102)).equals(Set.of(dysonId(1103))),"green matrix must close chapter 5");
+  must(deps.get(dysonId(1125)).equals(Set.of(dysonId(1102))),"white chapter must open with green matrix");
+  must(deps.get(dysonId(1104)).equals(Set.of(dysonId(1125))),"solar sail must follow green matrix checkpoint");
+  for(int n=1105;n<=1111;n++)must(deps.get(dysonId(n)).equals(Set.of(dysonId(n-1))),"white chapter mainline broken "+n);
+  item(dysonTaskId(1121),"sencly:matrix_blue",1);
+  item(dysonTaskId(1122),"sencly:matrix_red",1);
+  item(dysonTaskId(1123),"sencly:matrix_yellow",1);
+  item(dysonTaskId(1124),"sencly:matrix_purple",1);
+  item(dysonTaskId(1125),"sencly:matrix_green",1);
+  item(dysonTaskId(1101),"sencly:matrix_purple",4);
+  item(dysonTaskId(1102),"sencly:matrix_green",4);
+  item(dysonTaskId(1103),"sencly:graviton_lens",2);
+  item(dysonTaskId(1104),"sencly:solar_sail",8);
+  item(dysonTaskId(1105),"sencly:rail_ejector",1);
+  item(dysonTaskId(1106),"sencly:ray_receiver",1);
+  item(dysonTaskId(1107),"sencly:vertical_silo",1);
+  item(dysonTaskId(1108),"sencly:antimatter",1);
+  item(dysonTaskId(1109),"sencly:antimatter_fuel_rod",1);
+  item(dysonTaskId(1110),"sencly:matrix_white",1);
+  item(dysonTaskId(1111),"sencly:artificial_star_core",1);
 
   var motor=tasksById.get("6300000000000005");
   must(motor.getString("type").equals("item")&&motor.getCompound("item").getString("id").equals("sencly:motor")
@@ -243,25 +273,27 @@ public class QuestAudit {
   must(gifts.size()==79,"reward coverage");
 
   // Verify T-key tech tree & 2-group localization quality
-  String intro=lang.getString("chapter.5100000000000008.chapter_subtitle");
-  must(intro.contains("FTB") && intro.contains("个人强化") && intro.contains("T") && !intro.contains("全服"),"research team scope");
-  for(int n:new int[]{803,804,805,806,807,808,809}){
+  String intro=lang.getList("quest."+id(809)+".quest_desc",8).getAsString()+lang.getList("quest."+id(810)+".quest_desc",8).getAsString();
+  must(intro.contains("FTB") && intro.contains("个人强化") && intro.contains("T") && !intro.contains("全服"),"team tech scope");
+  for(int n:new int[]{803,804,805,806,807,808,809,810,812}){
    String key="quest."+id(n)+".";
    String text=lang.getString(key+"quest_subtitle")+lang.getList(key+"quest_desc",8).getAsString();
    for(String stale:List.of("按回车","工作台一次出 4 个","装配器每批出 4 个","装配器做 8 个结构矩阵","世界研究","全服"))
     must(!text.contains(stale),"obsolete research instruction "+id(n)+": "+stale);
    if(n==803)must(text.contains("潜行右键")&&text.contains("制造")&&text.contains("研究"),"lab guide switch");
-   if(n==804)must(text.contains("提交研究")&&text.contains("能量矩阵")&&text.contains("T"),"lab guide blue");
-   if(n==805)must(text.contains("结构矩阵")&&text.contains("制造")&&text.contains("T"),"lab guide red");
-   if(n==807)must(text.contains("精密工程")&&text.contains("制造")&&text.contains("T"),"lab guide yellow");
+   if(n==810)must(text.contains("提交研究")&&text.contains("能量矩阵")&&text.contains("T"),"energy research guide");
+   if(n==812)must(text.contains("结构矩阵")&&text.contains("T"),"structure research guide");
+   if(n==807)must(text.contains("精密机电")&&text.contains("制造")&&text.contains("T"),"yellow matrix guide");
    if(n==809)must(text.contains("T")&&text.contains("解锁新内容")&&text.contains("个人强化"),"tech tree unlock guide");
   }
-  must(lang.getString("chapter.5100000000000005.title").contains("第一章 · 蓝矩阵"),"ch1 title");
-  must(lang.getString("chapter.5100000000000001.title").contains("第二章 · 红矩阵"),"ch2 title");
-  must(lang.getString("chapter.6100000000000001.title").contains("第三章 · 黄矩阵"),"ch3 title");
-  must(lang.getString("chapter.5100000000000008.title").contains("第四章 · 星际航行"),"ch4 title");
+  must(lang.getString("chapter.5100000000000005.title").contains("第一章 · 电磁矩阵"),"ch1 title");
+  must(lang.getString("chapter.5100000000000001.title").contains("第二章 · 能量矩阵"),"ch2 title");
+  must(lang.getString("chapter.6100000000000001.title").contains("第三章 · 结构矩阵"),"ch3 title");
+  must(lang.getString("chapter.5100000000000008.title").contains("第四章 · 信息矩阵"),"ch4 title");
+  must(lang.getString("chapter.5100000000000011.title").contains("第五章 · 引力矩阵"),"ch5 title");
+  must(lang.getString("chapter.5100000000000010.title").contains("第六章 · 宇宙矩阵"),"ch6 title");
   must(lang.getString("chapter.5100000000000002.title").contains("专题一 · 发电"),"topic1 title");
-  must(lang.getString("quest.5200000000000105.title").equals("第一张工作台"),"workbench title");
+  must(lang.getString("quest.5200000000000105.title").equals("先来张工作台"),"workbench title");
   must(lang.getString("quest.5200000000000019.title").equals("精炼站 Mk.I"),"refiner quest title");
   must(deps.get(id(605)).equals(Set.of(id(604))),"flight supplies must not require the optional warper milestone");
   item(606,"sencly:space_warper",1);

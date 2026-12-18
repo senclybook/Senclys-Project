@@ -1,25 +1,25 @@
 {
   "type": "sencly:research_shaped",
-  "requires": "chemistry",
-  "category": "building",
+  "category": "redstone",
   "pattern": [
-    "CIC",
-    "IMI",
-    "CIC"
+    "ESE",
+    "SHS",
+    "ESE"
   ],
   "key": {
-    "C": {
-      "item": "minecraft:copper_ingot"
+    "E": {
+      "item": "oritech:electrum_ingot"
     },
-    "I": {
-      "item": "minecraft:iron_ingot"
+    "S": {
+      "item": "oritech:steel_ingot"
     },
-    "M": {
-      "item": "sencly:machine_casing"
+    "H": {
+      "item": "sencly:hull_mv"
     }
   },
   "result": {
     "id": "sencly:chem_casing",
     "count": 4
-  }
+  },
+  "requires": "chemistry"
 }

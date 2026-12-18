@@ -1,5 +1,34 @@
 {
   "variants": {
-    "": { "model": "sencly:block/vertical_silo" }
+    "facing=north,formed=false": {
+      "model": "sencly:block/vertical_silo"
+    },
+    "facing=north,formed=true": {
+      "model": "sencly:block/vertical_silo_formed"
+    },
+    "facing=east,formed=false": {
+      "model": "sencly:block/vertical_silo",
+      "y": 90
+    },
+    "facing=east,formed=true": {
+      "model": "sencly:block/vertical_silo_formed",
+      "y": 90
+    },
+    "facing=south,formed=false": {
+      "model": "sencly:block/vertical_silo",
+      "y": 180
+    },
+    "facing=south,formed=true": {
+      "model": "sencly:block/vertical_silo_formed",
+      "y": 180
+    },
+    "facing=west,formed=false": {
+      "model": "sencly:block/vertical_silo",
+      "y": 270
+    },
+    "facing=west,formed=true": {
+      "model": "sencly:block/vertical_silo_formed",
+      "y": 270
+    }
   }
 }

@@ -1,0 +1,25 @@
+{
+  "type": "sencly:research_shaped",
+  "category": "redstone",
+  "pattern": [
+    " A ",
+    " B ",
+    "ACA"
+  ],
+  "key": {
+    "A": {
+      "item": "oritech:electrum_ingot"
+    },
+    "B": {
+      "item": "sencly:cable_mv"
+    },
+    "C": {
+      "item": "sencly:circuit_mv"
+    }
+  },
+  "result": {
+    "id": "sencly:conveyor_mv",
+    "count": 1
+  },
+  "requires": "energy"
+}

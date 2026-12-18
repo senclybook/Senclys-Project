@@ -21,6 +21,6 @@
   "entity.sencly_stellaris.starship": "Farstar Personal Starship",
   "key.sencly_stellaris.pulse_drive": "Starship Pulse Drive",
   "key.sencly_stellaris.warp_jump": "Starship Hyperdrive Warp",
-  "tip.sencly_stellaris.starship": "Free-flight 3D starship · Climb past Y=380 to enter 3D star_space seamlessly",
-  "tip.sencly_stellaris.starship.2": "Right-click to board · G Pulse Drive · Left-click Mining Laser · [B] Hyperdrive Warp (Green Matrix)"
+  "tip.sencly_stellaris.starship": "Larger white/orange open-cockpit starfighter · free 3D flight · Climb past Y=380 to enter 3D star_space seamlessly",
+  "tip.sencly_stellaris.starship.2": "Deploys ahead → right-click to board · W/S cruise (horizontal) · Space climb · Ctrl descend · mouse steer · G pulse · LMB mining laser · B hyperdrive warp"
 }

@@ -37,7 +37,7 @@ def bundle():
                 continue
             recipe_fixture = path.suffix in {".json", ".mcmeta"} and path.is_relative_to(
                 ROOT / "tools/audit-regression/factory-recipes")
-            if recipe_fixture or path.suffix in {".py", ".java", ".md", ".txt", ".csv", ".png", ".patch", ".cjs"}:
+            if recipe_fixture or path.is_relative_to(ROOT / "tools/onboarding/fixtures") or path.suffix in {".py", ".java", ".md", ".txt", ".csv", ".png", ".patch", ".cjs"}:
                 files.append(path)
     source_folders = [
         (ROOT / spec.rel_root / "src") if spec.rel_root != "." else (ROOT / "src")

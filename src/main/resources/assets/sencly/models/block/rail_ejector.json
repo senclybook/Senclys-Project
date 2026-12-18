@@ -1,8 +1,9 @@
 {
-  "parent": "minecraft:block/cube_bottom_top",
+  "parent": "minecraft:block/orientable_with_bottom",
   "textures": {
+    "front": "sencly:block/rail_ejector_front",
+    "side": "sencly:block/dyson_casing",
     "top": "sencly:block/dyson_top",
-    "bottom": "sencly:block/dyson_casing",
-    "side": "sencly:block/rail_ejector_front"
+    "bottom": "sencly:block/dyson_casing"
   }
 }

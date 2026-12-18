@@ -1,1 +1,34 @@
-{ "variants": { "": { "model": "sencly:block/ray_receiver" } } }
+{
+  "variants": {
+    "facing=north,formed=false": {
+      "model": "sencly:block/ray_receiver"
+    },
+    "facing=north,formed=true": {
+      "model": "sencly:block/ray_receiver_formed"
+    },
+    "facing=east,formed=false": {
+      "model": "sencly:block/ray_receiver",
+      "y": 90
+    },
+    "facing=east,formed=true": {
+      "model": "sencly:block/ray_receiver_formed",
+      "y": 90
+    },
+    "facing=south,formed=false": {
+      "model": "sencly:block/ray_receiver",
+      "y": 180
+    },
+    "facing=south,formed=true": {
+      "model": "sencly:block/ray_receiver_formed",
+      "y": 180
+    },
+    "facing=west,formed=false": {
+      "model": "sencly:block/ray_receiver",
+      "y": 270
+    },
+    "facing=west,formed=true": {
+      "model": "sencly:block/ray_receiver_formed",
+      "y": 270
+    }
+  }
+}

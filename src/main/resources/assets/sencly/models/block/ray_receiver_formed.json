@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/orientable_with_bottom",
+  "textures": {
+    "front": "sencly:block/ray_receiver_front_formed",
+    "side": "sencly:block/dyson_casing",
+    "top": "sencly:block/dyson_top",
+    "bottom": "sencly:block/dyson_casing"
+  }
+}

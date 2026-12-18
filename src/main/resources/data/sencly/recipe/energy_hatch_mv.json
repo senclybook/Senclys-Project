@@ -1,0 +1,28 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "energy",
+  "category": "redstone",
+  "pattern": [
+    " B ",
+    "CHC",
+    " A "
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:hull_mv"
+    },
+    "B": {
+      "item": "sencly:cable_mv"
+    },
+    "C": {
+      "item": "sencly:circuit_mv"
+    },
+    "H": {
+      "item": "sencly:energy_hatch"
+    }
+  },
+  "result": {
+    "id": "sencly:energy_hatch_mv",
+    "count": 1
+  }
+}

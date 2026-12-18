@@ -1,0 +1,25 @@
+{
+  "type": "sencly:research_shaped",
+  "category": "redstone",
+  "pattern": [
+    "LCL",
+    "CNC",
+    "LCL"
+  ],
+  "key": {
+    "L": {
+      "item": "sencly:crystal_lattice"
+    },
+    "C": {
+      "item": "sencly:circuit_iv"
+    },
+    "N": {
+      "item": "sencly:carbon_nanotube"
+    }
+  },
+  "result": {
+    "id": "sencly:circuit_luv",
+    "count": 2
+  },
+  "requires": "dyson_swarm"
+}

@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "working=false": {
+      "model": "sencly:block/induction_furnace"
+    },
+    "working=true": {
+      "model": "sencly:block/induction_furnace_on"
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "type": "sencly:research_shaped",
+  "category": "redstone",
+  "pattern": [
+    "AAA",
+    " B ",
+    " C "
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:carbon_nanotube"
+    },
+    "B": {
+      "item": "sencly:cable_luv"
+    },
+    "C": {
+      "item": "sencly:circuit_luv"
+    }
+  },
+  "result": {
+    "id": "sencly:piston_luv",
+    "count": 1
+  },
+  "requires": "dyson_swarm"
+}

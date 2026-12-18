@@ -20,6 +20,10 @@
     {
       "id": "sencly:superconducting_ring",
       "count": 1
+    },
+    {
+      "id": "sencly:cable_luv",
+      "count": 1
     }
   ],
   "result": {

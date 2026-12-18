@@ -90,7 +90,7 @@ public final class Research extends SavedData {
         state.setDirty();
         if (announce) {
             var server = p.serverLevel().getServer();
-            var banner = Component.literal("§b★ 科技树已点亮！§f已掌握【蓝·电磁矩阵】，按 §e[T] §f可随时打开全队科技树与个人强化面板。");
+            var banner = Component.literal("§b★ 科技树已点亮！§f已掌握【电磁矩阵】，按 §e[T] §f可随时打开全队科技树与个人强化面板。");
             for (var member : server.getPlayerList().getPlayers()) {
                 if (key.equals(teamId(member))) {
                     member.sendSystemMessage(banner);
@@ -333,7 +333,7 @@ public final class Research extends SavedData {
         UUID key = teamId(p);
         if (data == null || key == null) { tell(p, "队伍科研数据不可用，未扣除矩阵。"); return 0; }
         tell(p, "队伍科技树 | 背包与副手：" + new Wallet(p).available.label()
-            + (data.entry(key).treeUnlocked ? " | 科技树已点亮 [T]" : " | 待点亮（制作蓝矩阵解锁）"));
+            + (data.entry(key).treeUnlocked ? " | 科技树已点亮 [T]" : " | 待点亮（制作电磁矩阵解锁）"));
         tell(p, "点亮科技树后按 [T] 可随时打开面板并提交研究，或在矩阵研究站旁输入命令研究。");
         for (var node : NODES.values()) {
             boolean done = data.entry(key).known.contains(node.id());
@@ -355,7 +355,7 @@ public final class Research extends SavedData {
         UUID key = teamId(p);
         if (data == null || key == null) { tell(p, "队伍科研数据不可用，未扣除矩阵。"); return false; }
         if (!prepareSubmission(p)) {
-            tell(p, "请先获得【蓝·电磁矩阵】点亮科技树，或站在科研模式矩阵研究站 4 格内提交。");
+            tell(p, "请先获得【电磁矩阵】点亮科技树，或站在科研模式矩阵研究站 4 格内提交。");
             return false;
         }
         var wallet = new Wallet(p);

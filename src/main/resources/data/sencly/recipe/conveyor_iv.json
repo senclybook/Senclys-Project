@@ -1,0 +1,25 @@
+{
+  "type": "sencly:research_shaped",
+  "category": "redstone",
+  "pattern": [
+    " A ",
+    " B ",
+    "ACA"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:crystal_lattice"
+    },
+    "B": {
+      "item": "sencly:cable_iv"
+    },
+    "C": {
+      "item": "sencly:circuit_iv"
+    }
+  },
+  "result": {
+    "id": "sencly:conveyor_iv",
+    "count": 1
+  },
+  "requires": "gravity_matrix"
+}

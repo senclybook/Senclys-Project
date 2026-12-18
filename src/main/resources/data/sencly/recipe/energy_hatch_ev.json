@@ -1,0 +1,28 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "planetary_logistics",
+  "category": "redstone",
+  "pattern": [
+    " B ",
+    "CHC",
+    " A "
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:hull_ev"
+    },
+    "B": {
+      "item": "sencly:cable_ev"
+    },
+    "C": {
+      "item": "sencly:circuit_ev"
+    },
+    "H": {
+      "item": "sencly:energy_hatch_hv"
+    }
+  },
+  "result": {
+    "id": "sencly:energy_hatch_ev",
+    "count": 1
+  }
+}

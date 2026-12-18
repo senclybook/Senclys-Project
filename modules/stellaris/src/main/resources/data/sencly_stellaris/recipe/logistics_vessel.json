@@ -24,6 +24,10 @@
     {
       "id": "sencly:titanium_frame",
       "count": 4
+    },
+    {
+      "id": "sencly:circuit_ev",
+      "count": 1
     }
   ],
   "result": {

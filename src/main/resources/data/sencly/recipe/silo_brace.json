@@ -3,7 +3,7 @@
   "requires": "dyson_swarm",
   "category": "misc",
   "pattern": [
-    "S S",
+    "SPS",
     "TFT",
     "S S"
   ],
@@ -16,6 +16,9 @@
     },
     "F": {
       "item": "sencly:stellar_frame"
+    },
+    "P": {
+      "item": "sencly:piston_luv"
     }
   },
   "result": {

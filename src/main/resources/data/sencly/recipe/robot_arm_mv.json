@@ -1,0 +1,25 @@
+{
+  "type": "sencly:research_shaped",
+  "category": "redstone",
+  "pattern": [
+    " A ",
+    " C ",
+    "ABA"
+  ],
+  "key": {
+    "A": {
+      "item": "oritech:electrum_ingot"
+    },
+    "B": {
+      "item": "sencly:cable_mv"
+    },
+    "C": {
+      "item": "sencly:circuit_mv"
+    }
+  },
+  "result": {
+    "id": "sencly:robot_arm_mv",
+    "count": 1
+  },
+  "requires": "energy"
+}

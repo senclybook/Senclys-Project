@@ -1,31 +1,31 @@
 {
   "type": "sencly:research_shaped",
-  "requires": "energy",
   "category": "redstone",
   "pattern": [
-    "GGG",
-    "CEC",
-    "WFW"
+    "GSG",
+    "SES",
+    "CHC"
   ],
   "key": {
     "G": {
       "item": "minecraft:glass"
     },
-    "C": {
-      "item": "sencly:circuit"
+    "S": {
+      "item": "sencly:silicon_wafer"
     },
     "E": {
       "item": "sencly:energy_substrate"
     },
-    "W": {
-      "item": "sencly:copper_wire"
+    "C": {
+      "item": "sencly:circuit_mv"
     },
-    "F": {
-      "item": "sencly:machine_frame"
+    "H": {
+      "item": "sencly:hull_mv"
     }
   },
   "result": {
     "id": "sencly:solar_panel",
     "count": 1
-  }
+  },
+  "requires": "chemistry"
 }

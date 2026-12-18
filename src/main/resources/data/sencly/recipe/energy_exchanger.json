@@ -1,21 +1,20 @@
 {
   "type": "sencly:research_shaped",
-  "requires": "structure",
   "category": "redstone",
   "pattern": [
     "CPC",
     "AQA",
-    "LFL"
+    "LHL"
   ],
   "key": {
     "C": {
-      "item": "sencly:relay_board"
+      "item": "sencly:cable_hv"
     },
     "P": {
-      "item": "sencly:processor"
+      "item": "sencly:circuit_hv"
     },
     "A": {
-      "item": "sencly:accumulator"
+      "item": "sencly:energy_cell"
     },
     "Q": {
       "item": "sencly:particle_container"
@@ -23,12 +22,13 @@
     "L": {
       "item": "sencly:structure_substrate"
     },
-    "F": {
-      "item": "sencly:reinforced_frame"
+    "H": {
+      "item": "sencly:hull_hv"
     }
   },
   "result": {
     "id": "sencly:energy_exchanger",
     "count": 1
-  }
+  },
+  "requires": "structure"
 }

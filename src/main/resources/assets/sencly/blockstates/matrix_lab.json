@@ -1,8 +1,19 @@
 {
   "multipart": [
     {
+      "when": {
+        "formed": "false"
+      },
       "apply": {
         "model": "sencly:block/matrix_lab"
+      }
+    },
+    {
+      "when": {
+        "formed": "true"
+      },
+      "apply": {
+        "model": "sencly:block/matrix_lab_formed"
       }
     },
     {

@@ -1,0 +1,20 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "sencly:block/alloy",
+    "titan": "sencly:block/titan",
+    "carbon": "sencly:block/carbon",
+    "amber": "sencly:block/amber",
+    "alloy": "sencly:block/alloy",
+    "hatch": "sencly:block/hatch",
+    "lamp": "sencly:block/lamp"
+  },
+  "elements": [
+    {"from":[1,0,1],"to":[15,3,15],"faces":{"up":{"texture":"#titan","uv":[0,0,16,16]},"down":{"texture":"#titan","uv":[0,0,16,16]},"north":{"texture":"#titan","uv":[0,0,16,16]},"east":{"texture":"#titan","uv":[0,0,16,16]},"south":{"texture":"#titan","uv":[0,0,16,16]},"west":{"texture":"#titan","uv":[0,0,16,16]}}},
+    {"from":[3,3,3],"to":[13,6,13],"faces":{"up":{"texture":"#carbon","uv":[0,0,16,16]},"down":{"texture":"#carbon","uv":[0,0,16,16]},"north":{"texture":"#carbon","uv":[0,0,16,16]},"east":{"texture":"#carbon","uv":[0,0,16,16]},"south":{"texture":"#carbon","uv":[0,0,16,16]},"west":{"texture":"#carbon","uv":[0,0,16,16]}}},
+    {"from":[4,6,5],"to":[10,14,11],"faces":{"up":{"texture":"#amber","uv":[0,0,16,16]},"down":{"texture":"#amber","uv":[0,0,16,16]},"north":{"texture":"#amber","uv":[0,0,16,16]},"east":{"texture":"#amber","uv":[0,0,16,16]},"south":{"texture":"#amber","uv":[0,0,16,16]},"west":{"texture":"#amber","uv":[0,0,16,16]}}},
+    {"from":[3,11,3],"to":[13,16,13],"faces":{"up":{"texture":"#alloy","uv":[0,0,16,16]},"down":{"texture":"#alloy","uv":[0,0,16,16]},"north":{"texture":"#hatch","uv":[0,0,16,16]},"east":{"texture":"#alloy","uv":[0,0,16,16]},"south":{"texture":"#hatch","uv":[0,0,16,16]},"west":{"texture":"#alloy","uv":[0,0,16,16]}}},
+    {"from":[5,12,2],"to":[11,14,4],"faces":{"up":{"texture":"#lamp","uv":[0,0,16,16]},"down":{"texture":"#lamp","uv":[0,0,16,16]},"north":{"texture":"#lamp","uv":[0,0,16,16]},"east":{"texture":"#lamp","uv":[0,0,16,16]},"south":{"texture":"#lamp","uv":[0,0,16,16]},"west":{"texture":"#lamp","uv":[0,0,16,16]}},"shade":false,"light_emission":12},
+    {"from":[5,12,12],"to":[11,14,14],"faces":{"up":{"texture":"#lamp","uv":[0,0,16,16]},"down":{"texture":"#lamp","uv":[0,0,16,16]},"north":{"texture":"#lamp","uv":[0,0,16,16]},"east":{"texture":"#lamp","uv":[0,0,16,16]},"south":{"texture":"#lamp","uv":[0,0,16,16]},"west":{"texture":"#lamp","uv":[0,0,16,16]}},"shade":false,"light_emission":12}
+  ]
+}

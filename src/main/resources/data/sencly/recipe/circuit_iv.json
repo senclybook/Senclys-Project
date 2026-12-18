@@ -1,0 +1,25 @@
+{
+  "type": "sencly:research_shaped",
+  "category": "redstone",
+  "pattern": [
+    "GMG",
+    "MQM",
+    "GMG"
+  ],
+  "key": {
+    "G": {
+      "item": "sencly:graphene"
+    },
+    "M": {
+      "item": "sencly:circuit_ev"
+    },
+    "Q": {
+      "item": "sencly:crystal_lattice"
+    }
+  },
+  "result": {
+    "id": "sencly:circuit_iv",
+    "count": 2
+  },
+  "requires": "gravity_matrix"
+}

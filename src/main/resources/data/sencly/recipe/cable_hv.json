@@ -1,0 +1,22 @@
+{
+  "type": "sencly:research_shaped",
+  "category": "redstone",
+  "pattern": [
+    " C ",
+    "CEC",
+    " C "
+  ],
+  "key": {
+    "C": {
+      "item": "sencly:cable_mv"
+    },
+    "E": {
+      "item": "oritech:electrum_ingot"
+    }
+  },
+  "result": {
+    "id": "sencly:cable_hv",
+    "count": 4
+  },
+  "requires": "structure"
+}

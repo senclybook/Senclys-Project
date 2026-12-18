@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "working=false": {
+      "model": "sencly:block/lithography_array"
+    },
+    "working=true": {
+      "model": "sencly:block/lithography_array_on"
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "structure",
+  "category": "redstone",
+  "pattern": [
+    " B ",
+    "CHC",
+    " A "
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:hull_hv"
+    },
+    "B": {
+      "item": "sencly:cable_hv"
+    },
+    "C": {
+      "item": "sencly:circuit_hv"
+    },
+    "H": {
+      "item": "sencly:energy_hatch_mv"
+    }
+  },
+  "result": {
+    "id": "sencly:energy_hatch_hv",
+    "count": 1
+  }
+}

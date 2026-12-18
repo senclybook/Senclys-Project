@@ -1,0 +1,28 @@
+{
+  "type": "sencly:research_shaped",
+  "category": "redstone",
+  "pattern": [
+    " A ",
+    "BXB",
+    "ACA"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly_stellaris:titanium_alloy"
+    },
+    "B": {
+      "item": "sencly:cable_ev"
+    },
+    "C": {
+      "item": "sencly:circuit_ev"
+    },
+    "X": {
+      "item": "sencly:pump_hv"
+    }
+  },
+  "result": {
+    "id": "sencly:pump_ev",
+    "count": 2
+  },
+  "requires": "planetary_logistics"
+}

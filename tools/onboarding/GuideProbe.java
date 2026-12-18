@@ -67,7 +67,7 @@ public final class GuideProbe {
                 check(lines <= 14, "page overflow " + (i + 1) + ": " + lines);
             }
             String tower = pages.get(12).raw().getString();
-            check(tower.contains("21 个标准工业机械方块") && tower.contains("4 块科研观察玻璃")
+            check(tower.contains("28 个工业机械方块") && tower.contains("4 块科研观察玻璃") && tower.contains("2×2 小顶")
                     && tower.contains("全息结构投影仪") && tower.contains("潜行右键主控"), "missing matrix tower setup");
             check(pages.get(13).raw().getString().contains("切到制造"), "missing manufacturing step");
             check(pages.get(14).raw().getString().contains("第二章") && pages.get(14).raw().getString().contains("解锁新内容"),

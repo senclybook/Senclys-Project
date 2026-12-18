@@ -1,0 +1,22 @@
+{
+  "type": "sencly:research_shaped",
+  "category": "redstone",
+  "pattern": [
+    " C ",
+    "CTC",
+    " C "
+  ],
+  "key": {
+    "C": {
+      "item": "sencly:cable_hv"
+    },
+    "T": {
+      "item": "sencly_stellaris:titanium_ingot"
+    }
+  },
+  "result": {
+    "id": "sencly:cable_ev",
+    "count": 4
+  },
+  "requires": "planetary_logistics"
+}

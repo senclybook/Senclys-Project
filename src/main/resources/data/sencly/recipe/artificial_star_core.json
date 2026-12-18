@@ -1,0 +1,28 @@
+{
+  "type": "sencly:research_shaped",
+  "category": "redstone",
+  "pattern": [
+    "RWR",
+    "CHC",
+    "RWR"
+  ],
+  "key": {
+    "R": {
+      "item": "sencly:antimatter_fuel_rod"
+    },
+    "W": {
+      "item": "sencly:matrix_white"
+    },
+    "C": {
+      "item": "sencly:circuit_luv"
+    },
+    "H": {
+      "item": "sencly:hull_luv"
+    }
+  },
+  "result": {
+    "id": "sencly:artificial_star_core",
+    "count": 1
+  },
+  "requires": "artificial_star"
+}

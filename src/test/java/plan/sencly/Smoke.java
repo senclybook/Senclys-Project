@@ -38,7 +38,7 @@ import plan.sencly.outpost.Raid;
 
 @EventBusSubscriber(modid="sencly")
 public final class Smoke {
-    private static final int QUEST_CHAPTERS=8, QUEST_COUNT=103;
+    private static final int QUEST_CHAPTERS=11, QUEST_COUNT=150;
     static boolean launched;
     static volatile boolean done;
     static volatile int tick, arrivalTicks;
@@ -351,12 +351,12 @@ public final class Smoke {
                     check(liveMotion,"client received moving half-slot snapshots");
                     var file=ClientQuestFile.INSTANCE;
                     check(file!=null && file.getAllChapters().size()==QUEST_CHAPTERS && file.getAllTasks().size()==QUEST_COUNT,"client quest sync");
-                    for(String title:new String[]{"第一章 · 蓝矩阵","第二章 · 红矩阵"})
+                    for(String title:new String[]{"第一章 · 电磁矩阵","第二章 · 能量矩阵"})
                         check(file.getAllChapters().stream().anyMatch(c->title.equals(c.getTitle().getString())),"Chinese quest title: "+title);
                     var quests=file.getAllChapters().stream().flatMap(c->c.getQuests().stream()).toList();
                     check(quests.size()==QUEST_COUNT && quests.stream().allMatch(q->!q.getDescription().isEmpty()),"all quest descriptions");
                     check(file.getAllChapters().stream().anyMatch(c->c.getTitle().getString().contains("专题一 · 发电")),"power topic chapter localized");
-                    check(file.getAllChapters().stream().filter(c->c.getTitle().getString().contains("专题")).count()==4,"four localized topics");
+                    check(file.getAllChapters().stream().filter(c->c.getTitle().getString().contains("专题")).count()==5,"five localized topics");
                     for(var e2:java.util.Map.of("i","sencly.production","t","sencly.tech_tree","j","ftbquests.quests","m","ftbchunks.map","n","ftbchunks.add_waypoint",
                             "y","findme.search","f7","moreoverlays.lightoverlay.desc","f9","moreoverlays.chunkbounds.desc").entrySet()) {
                         var matches=java.util.Arrays.stream(mc.options.keyMappings)
@@ -529,7 +529,7 @@ public final class Smoke {
                     var rm=MatrixJei.runtime.getRecipeManager();
                     var coreJobs=rm.createRecipeLookup(MatrixJei.ASSEMBLY_TYPE).get().toList();
                     var compatJobs=rm.createRecipeLookup(MatrixJei.COMPAT_TYPE).get().toList();
-                    check(coreJobs.size()==6 && !compatJobs.isEmpty()
+                    check(coreJobs.size()==14 && !compatJobs.isEmpty()
                         && coreJobs.size()+compatJobs.size()==l.getRecipeManager().getAllRecipesFor(AssemblyRecipe.TYPE).size()
                         && compatJobs.stream().allMatch(job -> job.id().getPath().startsWith("station/")),
                         "JEI dedicated assembly pages match live recipes");
@@ -544,8 +544,11 @@ public final class Smoke {
                     long crushCount=rm.createRecipeLookup(MatrixJei.CRUSH_TYPE).get().count();
                     long matCount=rm.createRecipeLookup(MatrixJei.MATRIX_TYPE).get().count();
                     long smeltCount=rm.createRecipeLookup(MatrixJei.METAL_SMELTING_TYPE).get().count();
-                    check(mbCount==7 && chemCount==11 && crushCount==3 && matCount==5 && smeltCount==6,
+                    check(mbCount==10 && chemCount==23 && crushCount==3 && matCount==6 && smeltCount==6,
                         "JEI live recipes loaded: multiblocks="+mbCount+" chem="+chemCount+" crusher="+crushCount+" matrices="+matCount+" auto-smelting="+smeltCount);
+                    int worksCount=0;
+                    for(int i=0;i<3;i++) worksCount+=rm.createRecipeLookup(MatrixJei.worksType(i)).get().count();
+                    check(worksCount==22,"22 synced JEI production plans");
                     verifyNewFrameworks(l, sp);
                     Files.writeString(Path.of("PASS"), results.toString());
                     System.out.println("[SMOKE] FAST FRAMEWORK SMOKE PASS!");
@@ -1449,6 +1452,71 @@ public final class Smoke {
             "owned demand tower signs FTB receipt without consuming shipment");
     }
 
+    private static void verifyFabrication(ServerLevel world,ServerPlayer player) {
+        var layouts=java.util.List.of(plan.sencly.multiblock.MultiblockBlueprint.INDUCTION_FURNACE,
+            plan.sencly.multiblock.MultiblockBlueprint.LITHOGRAPHY_ARRAY,plan.sencly.multiblock.MultiblockBlueprint.ORBITAL_LINE);
+        var prior=player.position();
+        int tested=0;
+        for (int station=0;station<3;station++) {
+            var bp=layouts.get(station);
+            BlockPos origin=line.offset(station*9,49,10);
+            var second=plan.sencly.multiblock.MultiblockHost.toPos(origin.below());
+            placeBlueprint(world,origin,bp,second,null);
+            var cell=(Fabricator)world.getBlockEntity(origin);
+            cell.bindIfNeeded(player);
+            check(cell.checkAndUpdate(world).formed() && cell.lanes==2,bp.id()+" dual hatch formation");
+            var jobs=Fabricator.recipes(world,station);
+            cell.tick(world);
+            player.teleportTo(world,origin.getX()+0.5,origin.getY(),origin.getZ()-32,0,0);
+            check(!cell.control(player,2),"remote controls refused from 32 blocks");
+            player.teleportTo(world,origin.getX()+0.5,origin.getY(),origin.getZ()-2.5,0,0);
+            if(station==1) {
+                cell.receiveMultiblockEnergy(800,false);
+                for(int i=0;i<200;i++) cell.tick(world);
+                check(cell.purity==200 && cell.energy==0,"powered cleanroom purge");
+            }
+            for(int j=0;j<jobs.size();j++) {
+                var h=jobs.get(j);
+                var recipe=h.value();
+                var port=cell.multiblockItems();
+                check(cell.control(player,2) && cell.shown==j,"lock order "+h.id());
+                for(int i=0;i<recipe.inputs().size();i++)
+                    check(port.insertItem(i,recipe.inputs().get(i).copy(),false).isEmpty(),"feed "+h.id()+" #"+i);
+                if(recipe.hot()) {
+                    cell.tick(world);
+                    check(cell.status==Fabricator.Status.HEAT,"stellar smelting requires phase coils");
+                    for (var slot:bp.slotsForTiers(1)) if (slot.role()==plan.sencly.multiblock.MultiblockBlueprint.Role.HEAT_COIL)
+                        world.setBlockAndUpdate(origin.offset(slot.lx(),slot.ly(),slot.lz()),IndustrialWorks.PHASE_COIL.get().defaultBlockState());
+                    check(cell.checkAndUpdate(world).formed() && cell.phase,"phase upgrade");
+                }
+                if (j==0 && station==0) {
+                    for (int i=0;i<recipe.inputs().size();i++) port.insertItem(i,recipe.inputs().get(i).copy(),false);
+                    cell.tick(world);
+                    check(cell.status==Fabricator.Status.POWER && cell.progress==0 && cell.batch==2,"dual batch waits for power");
+                    cell.receiveMultiblockEnergy(recipe.rate()*2,false);
+                    cell.tick(world);
+                    cell.tick(world);
+                    check(cell.progress==1 && cell.energy==0 && !cell.getItem(0).isEmpty(),"power loss preserves order");
+                    cell.setItem(8,new ItemStack(Items.DIRT));
+                    cell.tick(world);
+                    check(cell.status==Fabricator.Status.OUTPUT && cell.progress==1,"blocked output preserves order");
+                    cell.setItem(8,ItemStack.EMPTY);
+                }
+                int factor=j==0 && station==0?2:1;
+                for(int step=0;step<=recipe.ticks() && cell.getItem(8).isEmpty();step++) {
+                    cell.receiveMultiblockEnergy(1000,false);
+                    cell.tick(world);
+                }
+                var out=port.extractItem(8,64,false);
+                check(out.is(recipe.result().getItem()) && out.getCount()==recipe.result().getCount()*factor
+                    && cell.isEmpty(),"fabricated "+h.id()+" x"+factor+" status="+cell.status+" result="+out);
+                tested++;
+            }
+        }
+        player.teleportTo(world,prior.x,prior.y,prior.z,0,0);
+        check(tested==22,"all counted fabrication recipes completed");
+    }
+
     private static void verifyNewFrameworks(ServerLevel l, ServerPlayer p) {
         var recipes = l.getServer().getRecipeManager();
         // 1. Verify all fixed research_shaped, chemistry, power, logistics, starship & mid-game Dyson Swarm recipes actually loaded!
@@ -1516,20 +1584,20 @@ public final class Smoke {
         verifyTitanium(mars);
         verifySealedVisor(l,p);
 
-        // 4. Live 3x3x5 Planetary Logistics Tower (PLS) formation, team ownership, hatches & drone dispatch!
+        // 4. Live DSP-spire Planetary Logistics Station (PLS) direct 3x3 hub/shaft/dish/mast formation (no pedestal), team ownership, hatches & drone dispatch!
         var teamId = plan.sencly.research.Research.teamId(p);
         check(teamId != null, "FTB team id resolved for test player");
         BlockPos plsA = line.north(24);
         BlockPos plsB = line.north(24).east(12);
         var facing = plan.sencly.multiblock.MultiblockBlueprint.Facing.NORTH;
         placeBlueprint(l, plsA, plan.sencly.multiblock.MultiblockBlueprint.PLANETARY_TOWER, null, null);
-        var ePos = facing.toWorld(plan.sencly.multiblock.MultiblockHost.toPos(plsB), -1, -1, 1);
-        var iPos = facing.toWorld(plan.sencly.multiblock.MultiblockHost.toPos(plsB), 1, -1, 1);
+        var ePos = facing.toWorld(plan.sencly.multiblock.MultiblockHost.toPos(plsB), -1, 0, 1);
+        var iPos = facing.toWorld(plan.sencly.multiblock.MultiblockHost.toPos(plsB), 1, 0, 1);
         placeBlueprint(l, plsB, plan.sencly.multiblock.MultiblockBlueprint.PLANETARY_TOWER, ePos, iPos);
         var supPls = (LogisticsTower.TowerBE) l.getBlockEntity(plsA);
         var demPls = (LogisticsTower.TowerBE) l.getBlockEntity(plsB);
         check(supPls != null && demPls != null && supPls.checkAndUpdate(l).formed() && demPls.checkAndUpdate(l).formed(),
-            "3x3x5 PLS multiblock towers formed live");
+            "DSP-spire PLS multiblock towers formed live");
         supPls.rebindTeam(teamId);
         demPls.rebindTeam(teamId);
         var eCap = l.getCapability(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.BLOCK,
@@ -1537,7 +1605,7 @@ public final class Smoke {
         var iCap = l.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK,
             plan.sencly.multiblock.MultiblockHost.toBlockPos(iPos), Direction.EAST);
         check(eCap != null && eCap.receiveEnergy(1500, false) == 1000 && iCap != null && iCap.getSlots() == 6,
-            "3x3x5 PLS energy_hatch (1000 FE/t) & item_hatch bound");
+            "DSP-spire PLS energy_hatch (1000 FE/t) & item_hatch bound");
         supPls.mode = LogisticsMath.Mode.SUPPLY; supPls.channel = 1; supPls.energy = 20_000;
         supPls.setItem(0, new ItemStack(Items.IRON_INGOT, 16));
         supPls.setItem(LogisticsTower.SLOT_DRONES, new ItemStack(LogisticsTower.DRONE.get(), 2));
@@ -1545,9 +1613,9 @@ public final class Smoke {
         supPls.tickServer(l); demPls.tickServer(l);
         LogisticsTower.dispatchWaitingTowers(l.getServer());
         check(demPls.getItem(0).is(Items.IRON_INGOT) && demPls.getItem(0).getCount() == 16 && supPls.getItem(0).isEmpty(),
-            "3x3x5 PLS team-bound drone dispatch moved 16 items on channel #1");
+            "DSP-spire PLS team-bound drone dispatch moved 16 items on channel #1");
 
-        // 5. Live 5x5x7 Cross-Dimension ILS (stellaris:moon -> minecraft:overworld) with full/empty Energy Cell filter!
+        // 5. Live 7x7x8 Cross-Dimension ILS (stellaris:moon -> minecraft:overworld) with full/empty Energy Cell filter!
         BlockPos ilsMoonPos = new BlockPos(0, 120, 0);
         BlockPos ilsHomePos = line.north(40);
         moon.setChunkForced(0, 0, true);
@@ -1557,7 +1625,7 @@ public final class Smoke {
             var moonIls = (LogisticsTower.TowerBE) moon.getBlockEntity(ilsMoonPos);
             var homeIls = (LogisticsTower.TowerBE) l.getBlockEntity(ilsHomePos);
             check(moonIls != null && homeIls != null && moonIls.checkAndUpdate(moon).formed() && homeIls.checkAndUpdate(l).formed(),
-                "5x5x7 ILS towers formed across Moon & Overworld");
+                "7x7x8 ILS towers formed across Moon & Overworld");
             moonIls.rebindTeam(teamId);
             homeIls.rebindTeam(teamId);
             ItemStack fullCell = new ItemStack(TieredPower.ENERGY_CELL.get());
@@ -1576,34 +1644,30 @@ public final class Smoke {
                     && moonIls.getItem(0).is(TieredPower.ENERGY_CELL.get())
                     && TieredPower.getCellEnergy(moonIls.getItem(0)) == 0
                     && moonIls.getItem(1).isEmpty(),
-                "5x5x7 ILS cross-dim Moon->Overworld shipped ONLY full 200k FE cell, leaving empty cell on Moon");
+                "7x7x8 ILS cross-dim Moon->Overworld shipped ONLY full 200k FE cell, leaving empty cell on Moon");
             verifyFreight(l, p, moon, ilsHomePos.above(16), ilsMoonPos.above(16), teamId);
         } finally {
             moon.setChunkForced(0, 0, false);
         }
 
-        // 6. Live 3x3x3 Chemical Reaction Tower GTNH 3x Titanium Acid Leaching!
+        // 6. Live DSP/GTNH notched-vessel Chemical Tower 3x Titanium Acid Leaching!
         BlockPos chemPos = line.north(24).west(10);
         placeBlueprint(l, chemPos, plan.sencly.multiblock.MultiblockBlueprint.CHEMICAL_TOWER, null, null);
         var chem = (ChemicalTower.ReactorBE) l.getBlockEntity(chemPos);
-        check(chem != null && chem.checkAndUpdate(l).formed(), "3x3x3 Chemical Tower formed live");
+        check(chem != null && chem.checkAndUpdate(l).formed(), "notched-vessel + 3x3 column Chemical Tower formed live");
         chem.receiveEnergy(30_000, false);
         chem.setItem(0, new ItemStack(plan.sencly.stellaris.StellarisItems.RAW_TITANIUM.get(), 1));
         chem.setItem(1, new ItemStack(ChemicalTower.SULFURIC_ACID.get(), 1));
-        for (int t = 0; t < 125; t++) chem.tickServer(l);
-        check(chem.getItem(ChemicalTower.OUT_PRIMARY).is(plan.sencly.stellaris.StellarisItems.TITANIUM_DUST.get())
-                && chem.getItem(ChemicalTower.OUT_PRIMARY).getCount() == 3
-                && chem.getItem(ChemicalTower.OUT_BYPRODUCT).is(ChemicalTower.SULFUR_DUST.get()),
-            "Chemical Tower GTNH acid-leach produced 3x titanium_dust + 1x sulfur_dust");
-
+        chem.bind(p);
+        chem.tickServer(l);
+        check(chem.getItem(0).getCount()==1 && chem.getEnergyStored()==30_000,"locked chemistry retains both stock and power");
         // 6b. Live Mid-Game Team-Gated Purple & Green Matrix synthesis + WorkshopVisual WORKING state + 3x3 WrenchGrid!
         var purpleItem = MatrixManufacturer.item("sencly:matrix_purple");
         var greenItem = MatrixManufacturer.item("sencly:matrix_green");
         // Unlock team tech nodes up through gravity_matrix so audit-round15 team tech gate is live-verified!
         plan.sencly.research.Research.unlockTree(p, false);
-        for (String nodeId : java.util.List.of("energy", "structure", "precision", "orbital_survey",
-                "interstellar_flight", "titanium_metallurgy", "planetary_logistics", "interstellar_logistics",
-                "information_matrix", "gravity_matrix")) {
+        for (String nodeId : plan.sencly.research.ResearchTree.NODES.keySet()) {
+            if (nodeId.equals("antimatter_engineering")) break;
             var cost = plan.sencly.research.ResearchTree.NODES.get(nodeId).cost();
             if (cost.blue() > 0) p.getInventory().add(new ItemStack(MatrixManufacturer.item("sencly:matrix_blue"), cost.blue()));
             if (cost.red() > 0) p.getInventory().add(new ItemStack(MatrixManufacturer.item("sencly:matrix_red"), cost.red()));
@@ -1612,15 +1676,22 @@ public final class Smoke {
             if (cost.green() > 0) p.getInventory().add(new ItemStack(greenItem, cost.green()));
             check(plan.sencly.research.Research.research(p, nodeId), "team tech unlocked live: " + nodeId);
         }
+        for (int t = 0; t < 125; t++) chem.tickServer(l);
+        check(chem.getItem(ChemicalTower.OUT_PRIMARY).is(plan.sencly.stellaris.StellarisItems.TITANIUM_DUST.get())
+                && chem.getItem(ChemicalTower.OUT_PRIMARY).getCount() == 3
+                && chem.getItem(ChemicalTower.OUT_BYPRODUCT).is(ChemicalTower.SULFUR_DUST.get()),
+            "Chemical Tower GTNH acid-leach produced 3x titanium_dust + 1x sulfur_dust");
+
+        verifyFabrication(l,p);
         BlockPos matPos = line.north(24).west(18);
         placeBlueprint(l, matPos, plan.sencly.multiblock.MultiblockBlueprint.MATRIX_TOWER, null, null);
         var lab = (MatrixManufacturer) l.getBlockEntity(matPos);
-        check(lab != null && lab.checkAndUpdate(l).formed(), "3x3x3 Matrix Tower formed for Purple/Green synthesis");
+        check(lab != null && lab.checkAndUpdate(l).formed(), "DSP-lab style Matrix Tower formed for Purple/Green synthesis");
         lab.bindResearchTeam(p);
         lab.manufacturing = true;
         lab.receiveEnergy(30_000, false);
         lab.setItem(0, new ItemStack(plan.sencly.stellaris.StellarisItems.TITANIUM_ALLOY.get(), 1));
-        lab.setItem(1, new ItemStack(Sencly.PROCESSOR.get(), 1));
+        lab.setItem(1, new ItemStack(MatrixManufacturer.item("sencly:circuit_ev"), 1));
         lab.setItem(2, new ItemStack(ChemicalTower.SILICON_WAFER.get(), 2));
         lab.setItem(3, new ItemStack(ChemicalTower.PLASTIC_SHEET.get(), 2));
         lab.tick();
@@ -1631,8 +1702,8 @@ public final class Smoke {
         lab.setItem(8, ItemStack.EMPTY);
         lab.setItem(0, new ItemStack(purpleItem, 1));
         lab.setItem(1, new ItemStack(DysonSwarm.GRAVITON_LENS.get(), 1));
-        lab.setItem(2, new ItemStack(Sencly.CONTAINER.get(), 1));
-        lab.setItem(3, new ItemStack(plan.sencly.stellaris.StellarisItems.TITANIUM_ALLOY.get(), 1));
+        lab.setItem(2, new ItemStack(MatrixManufacturer.item("sencly:casimir_crystal"), 1));
+        lab.setItem(3, new ItemStack(MatrixManufacturer.item("sencly:circuit_ev"), 1));
         for (int t = 0; t < 225; t++) lab.tick();
         check(lab.getItem(8).is(greenItem) && lab.getItem(8).getCount() == 4,
             "Matrix Tower produced 4x Green Gravity Matrix live");
@@ -1646,7 +1717,7 @@ public final class Smoke {
         FieldKit.WRENCH.get().useOn(new net.minecraft.world.item.context.UseOnContext(p, InteractionHand.MAIN_HAND, wHit));
         check(wBelt.direction() == Direction.SOUTH, "3x3 WrenchGrid direct click pointed belt SOUTH");
 
-        // 6c. Live 3x3x5 Dyson Swarm + Dyson Sphere Shell: EM-Rail Ejector + Vertical Silo + Ray Receiver + Graviton Lens boost!
+        // 6c. Live 5x7x5 Rail / 7x7x5 Ray / 5x5x9 Silo Dyson Swarm + Dyson Sphere Shell: EM-Rail Ejector + Vertical Silo + Ray Receiver + Graviton Lens boost!
         BlockPos ejPos = new BlockPos(line.getX() + 24, 150, line.getZ() - 24);
         BlockPos rxPos = new BlockPos(line.getX() + 30, 150, line.getZ() - 24);
         BlockPos siloPos = new BlockPos(line.getX() + 36, 150, line.getZ() - 24);
@@ -1660,7 +1731,7 @@ public final class Smoke {
         check(ej != null && rx != null && silo != null
                 && ej.checkAndUpdate(l).formed() && rx.checkAndUpdate(l).formed() && silo.checkAndUpdate(l).formed()
                 && ej.skyClear && rx.skyClear && silo.skyClear,
-            "3x3x5 Dyson EM-Rail Ejector, Ray Receiver & Vertical Launching Silo formed live with open sky");
+            "Dyson EM-Rail Ejector 5x7x5, Ray Receiver 7x7x5 & Vertical Launching Silo 5x5x9 formed live with open sky");
         int sailsBefore = DysonSwarm.getActiveSails(l.getServer());
         int nodesBefore = DysonSwarm.getActiveNodes(l.getServer());
         ej.receiveEnergy(20_000, false);
@@ -1668,7 +1739,7 @@ public final class Smoke {
         for (int t = 0; t < 45; t++) ej.tickServer(l);
         int sailsAfter = DysonSwarm.getActiveSails(l.getServer());
         check(sailsAfter == sailsBefore + 1 && ej.countSails() == 1,
-            "3x3x5 EM-Rail Ejector launched 1 Solar Sail into star orbit (active=" + sailsAfter + ")");
+            "5x7x5 EM-Rail Ejector launched 1 Solar Sail into star orbit (active=" + sailsAfter + ")");
         // Place Accumulators at front face AND outside base energy_hatch to prove both direct & hatch power export!
         l.setBlockAndUpdate(rxPos.north(), PowerGrid.ACCUMULATOR.get().defaultBlockState());
         BlockPos rxHatchBlock = plan.sencly.multiblock.MultiblockHost.toBlockPos(rxHatch);
@@ -1677,26 +1748,26 @@ public final class Smoke {
         var accHatch = (PowerGrid.Bank) l.getBlockEntity(rxHatchBlock.east());
         var rxHatchCap = l.getCapability(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.BLOCK, rxHatchBlock, Direction.EAST);
         check(rxHatchCap != null && rxHatchCap.canExtract() && !rxHatchCap.canReceive(),
-            "3x3x5 Ray Receiver energy_hatch auto-switches to output dynamo mode");
+            "7x7x5 Ray Receiver energy_hatch auto-switches to output dynamo mode");
         rx.tickServer(l);
         int stdOut = rx.lastOutput;
         check(stdOut == DysonMath.rayReceiverOutput(sailsAfter, nodesBefore, true, false)
                 && acc != null && acc.getEnergyStored() > 0 && accHatch != null && accHatch.getEnergyStored() > 0,
-            "3x3x5 Ray Receiver generated " + stdOut + " FE/t and fed both controller & base energy_hatch Accumulators");
+            "7x7x5 Ray Receiver generated " + stdOut + " FE/t and fed both controller & base energy_hatch Accumulators");
         rx.setItem(0, new ItemStack(DysonSwarm.GRAVITON_LENS.get(), 1));
         rx.tickServer(l);
         check(rx.lastOutput == DysonMath.rayReceiverOutput(sailsAfter, nodesBefore, true, true) && rx.lensTicks > 0,
-            "3x3x5 Ray Receiver Graviton Lens boosted output 1.5x to " + rx.lastOutput + " FE/t");
-        // Launch 1 Small Carrier Rocket from 3x3x5 Vertical Launching Silo -> builds Dyson Sphere Shell Node & boosts Receiver!
+            "7x7x5 Ray Receiver Graviton Lens boosted output 1.5x to " + rx.lastOutput + " FE/t");
+        // Launch 1 Small Carrier Rocket from 5x5x9 Vertical Launching Silo -> builds Dyson Sphere Shell Node & boosts Receiver!
         silo.receiveEnergy(64_000, false);
         silo.setItem(0, new ItemStack(DysonSwarm.CARRIER_ROCKET.get(), 2));
         for (int t = 0; t < 65; t++) silo.tickServer(l);
         int nodesAfter = DysonSwarm.getActiveNodes(l.getServer());
         check(nodesAfter == nodesBefore + 1 && silo.countRockets() == 1,
-            "3x3x5 Vertical Launching Silo launched 1 Carrier Rocket into Dyson Sphere shell (nodes=" + nodesAfter + ")");
+            "5x5x9 Vertical Launching Silo launched 1 Carrier Rocket into Dyson Sphere shell (nodes=" + nodesAfter + ")");
         rx.tickServer(l);
         check(rx.lastOutput == DysonMath.rayReceiverOutput(sailsAfter, nodesAfter, true, true),
-            "3x3x5 Ray Receiver scaled up with new Dyson Sphere node to " + rx.lastOutput + " FE/t");
+            "7x7x5 Ray Receiver scaled up with new Dyson Sphere node to " + rx.lastOutput + " FE/t");
         // Verify physical Solar Orbital Observation Deck materializes cleanly in 3D star_space!
         plan.sencly.stellaris.StarshipEntity.ensureObservationDeck(starSpace);
         BlockPos deckFloor = new BlockPos(

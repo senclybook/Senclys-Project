@@ -1,0 +1,28 @@
+{
+  "type": "sencly:research_shaped",
+  "category": "redstone",
+  "pattern": [
+    " A ",
+    "BXB",
+    "ACA"
+  ],
+  "key": {
+    "A": {
+      "item": "oritech:electrum_ingot"
+    },
+    "B": {
+      "item": "sencly:cable_mv"
+    },
+    "C": {
+      "item": "sencly:circuit_mv"
+    },
+    "X": {
+      "item": "sencly:motor_lv"
+    }
+  },
+  "result": {
+    "id": "sencly:motor_mv",
+    "count": 2
+  },
+  "requires": "energy"
+}

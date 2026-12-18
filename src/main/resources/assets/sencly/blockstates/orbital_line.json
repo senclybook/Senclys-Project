@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "working=false": {
+      "model": "sencly:block/orbital_line"
+    },
+    "working=true": {
+      "model": "sencly:block/orbital_line_on"
+    }
+  }
+}

@@ -1,34 +1,34 @@
 {
   "type": "sencly:research_shaped",
-  "requires": "chemistry",
   "category": "redstone",
   "pattern": [
     "GCG",
-    "EFE",
-    "KPK"
+    "PHP",
+    "KMK"
   ],
   "key": {
     "G": {
       "item": "sencly:research_glass"
     },
     "C": {
-      "item": "sencly:relay_board"
+      "item": "sencly:circuit_mv"
     },
-    "E": {
-      "item": "sencly:energy_substrate"
+    "P": {
+      "item": "sencly:pump_mv"
     },
-    "F": {
-      "item": "sencly:reinforced_frame"
+    "H": {
+      "item": "sencly:hull_mv"
     },
     "K": {
       "item": "sencly:chem_casing"
     },
-    "P": {
-      "item": "sencly:fluid_pump"
+    "M": {
+      "item": "sencly:robot_arm_mv"
     }
   },
   "result": {
     "id": "sencly:chemical_reactor",
     "count": 1
-  }
+  },
+  "requires": "chemistry"
 }

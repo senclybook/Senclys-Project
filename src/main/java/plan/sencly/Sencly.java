@@ -75,6 +75,7 @@ public final class Sencly {
         JetpackFlight.register(bus);
         bus.addListener(Production::register);
         bus.addListener(VisorScan::register);
+        GtnhParts.init();
         ITEMS.register(bus);
         var events = NeoForge.EVENT_BUS;
         events.addListener(this::login);

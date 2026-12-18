@@ -5,7 +5,7 @@ import java.nio.file.*;
 import javax.imageio.ImageIO;
 
 /**
- * Canonical GTNH 32x32 textures for Mid-Game Purple/Green Matrices & 3x3x5 Dyson Swarm Multiblocks:
+ * Canonical GTNH 32x32 textures for Mid-Game Purple/Green Matrices & Dyson Swarm Multiblocks:
  * 4 block faces (dyson_casing, rail_ejector_front, ray_receiver_front, dyson_top)
  * + 4 GTNH 32x32 item sprites (matrix_purple, matrix_green, solar_sail, graviton_lens)
  * with strict binary alpha & >=2px margin.

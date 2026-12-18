@@ -24,6 +24,10 @@
     {
       "id": "sencly:warp_drive",
       "count": 1
+    },
+    {
+      "id": "sencly:circuit_luv",
+      "count": 1
     }
   ],
   "result": {

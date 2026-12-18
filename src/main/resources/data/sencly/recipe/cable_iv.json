@@ -1,0 +1,22 @@
+{
+  "type": "sencly:research_shaped",
+  "category": "redstone",
+  "pattern": [
+    " C ",
+    "CGC",
+    " C "
+  ],
+  "key": {
+    "C": {
+      "item": "sencly:cable_ev"
+    },
+    "G": {
+      "item": "sencly:graphene"
+    }
+  },
+  "result": {
+    "id": "sencly:cable_iv",
+    "count": 4
+  },
+  "requires": "gravity_matrix"
+}

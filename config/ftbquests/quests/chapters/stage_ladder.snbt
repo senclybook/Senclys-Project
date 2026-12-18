@@ -1,0 +1,475 @@
+{
+  filename: "stage_ladder"
+  id: "5100000000000009"
+  group: "5900000000000001"
+  order_index: 4
+  icon: { id: "sencly:motor_ev" }
+  default_quest_shape: "circle"
+  quests: [
+    {
+      id: "5200000000001001"
+      optional: true
+      x: 0.0d
+      y: 0.0d
+      icon: { id: "sencly:magnetic_coil" }
+      tasks: [{
+        id: "5300000000001001"
+        type: "item"
+        item: { count: 1, id: "sencly:magnetic_coil" }
+        count: 2L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001002"
+      optional: true
+      x: 2.5d
+      y: 0.0d
+      dependencies: ["5200000000001001"]
+      icon: { id: "sencly:circuit_mv" }
+      tasks: [{
+        id: "5300000000001002"
+        type: "item"
+        item: { count: 1, id: "sencly:circuit_mv" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001003"
+      optional: true
+      x: 5.0d
+      y: 0.0d
+      dependencies: ["5200000000001002"]
+      icon: { id: "sencly:hull_hv" }
+      tasks: [{
+        id: "5300000000001003"
+        type: "item"
+        item: { count: 1, id: "sencly:hull_hv" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001004"
+      optional: true
+      x: 7.5d
+      y: 0.0d
+      dependencies: ["5200000000001003"]
+      icon: { id: "sencly:chemical_reactor" }
+      tasks: [{
+        id: "5300000000001004"
+        type: "item"
+        item: { count: 1, id: "sencly:chemical_reactor" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001005"
+      optional: true
+      x: 10.0d
+      y: 0.0d
+      dependencies: ["5200000000001004"]
+      icon: { id: "sencly:graphene" }
+      tasks: [{
+        id: "5300000000001005"
+        type: "item"
+        item: { count: 1, id: "sencly:graphene" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001006"
+      optional: true
+      x: 12.5d
+      y: 0.0d
+      dependencies: ["5200000000001005"]
+      icon: { id: "sencly:casimir_crystal" }
+      tasks: [{
+        id: "5300000000001006"
+        type: "item"
+        item: { count: 1, id: "sencly:casimir_crystal" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001007"
+      optional: true
+      x: 15.0d
+      y: 0.0d
+      dependencies: ["5200000000001006"]
+      icon: { id: "sencly:hull_ev" }
+      tasks: [{
+        id: "5300000000001007"
+        type: "item"
+        item: { count: 1, id: "sencly:hull_ev" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001008"
+      optional: true
+      x: 17.5d
+      y: 0.0d
+      dependencies: ["5200000000001007"]
+      icon: { id: "sencly:antimatter" }
+      tasks: [{
+        id: "5300000000001008"
+        type: "item"
+        item: { count: 1, id: "sencly:antimatter" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001009"
+      optional: true
+      x: 20.0d
+      y: 0.0d
+      dependencies: ["5200000000001008"]
+      icon: { id: "sencly:antimatter_fuel_rod" }
+      tasks: [{
+        id: "5300000000001009"
+        type: "item"
+        item: { count: 1, id: "sencly:antimatter_fuel_rod" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001010"
+      optional: true
+      x: 22.5d
+      y: 0.0d
+      size: 1.5d
+      dependencies: ["5200000000001009"]
+      icon: { id: "sencly:matrix_white" }
+      tasks: [{
+        id: "5300000000001010"
+        type: "item"
+        item: { count: 1, id: "sencly:matrix_white" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001201"
+      optional: true
+      x: 0.0d
+      y: 3.0d
+      dependencies: ["5200000000000802"]
+      icon: { id: "sencly:steel_gear" }
+      tasks: [{
+        id: "5300000000001201"
+        type: "item"
+        item: { count: 1, id: "sencly:steel_gear" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001202"
+      optional: true
+      x: 2.0d
+      y: 3.0d
+      dependencies: ["5200000000001201"]
+      icon: { id: "sencly:servo_motor" }
+      tasks: [{
+        id: "5300000000001202"
+        type: "item"
+        item: { count: 1, id: "sencly:servo_motor" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001203"
+      optional: true
+      x: 0.0d
+      y: 5.0d
+      dependencies: ["5200000000000802"]
+      icon: { id: "sencly:relay_board" }
+      tasks: [{
+        id: "5300000000001203"
+        type: "item"
+        item: { count: 1, id: "sencly:relay_board" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001204"
+      optional: true
+      x: 4.0d
+      y: 4.0d
+      dependencies: ["5200000000001202", "5200000000001203", "5200000000000805"]
+      icon: { id: "sencly:induction_furnace" }
+      tasks: [{
+        id: "5300000000001204"
+        type: "item"
+        item: { count: 1, id: "sencly:induction_furnace" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001205"
+      optional: true
+      x: 6.0d
+      y: 4.0d
+      dependencies: ["5200000000001204"]
+      icon: { id: "sencly:induction_coil" }
+      tasks: [{
+        id: "5300000000001205"
+        type: "item"
+        item: { count: 1, id: "sencly:induction_coil" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001206"
+      optional: true
+      x: 8.0d
+      y: 3.0d
+      dependencies: ["5200000000001205"]
+      icon: { id: "sencly:alloy_steel" }
+      tasks: [{
+        id: "5300000000001206"
+        type: "item"
+        item: { count: 1, id: "sencly:alloy_steel" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001207"
+      optional: true
+      x: 8.0d
+      y: 5.0d
+      dependencies: ["5200000000001205"]
+      icon: { id: "sencly:silicon_boule" }
+      tasks: [{
+        id: "5300000000001207"
+        type: "item"
+        item: { count: 1, id: "sencly:silicon_boule" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001208"
+      optional: true
+      x: 8.0d
+      y: 7.0d
+      dependencies: ["5200000000000812"]
+      icon: { id: "sencly:photoresist" }
+      tasks: [{
+        id: "5300000000001208"
+        type: "item"
+        item: { count: 1, id: "sencly:photoresist" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001209"
+      optional: true
+      x: 10.0d
+      y: 3.0d
+      dependencies: ["5200000000001206", "5200000000000807"]
+      icon: { id: "sencly:sealed_frame" }
+      tasks: [{
+        id: "5300000000001209"
+        type: "item"
+        item: { count: 1, id: "sencly:sealed_frame" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001210"
+      optional: true
+      x: 12.0d
+      y: 3.0d
+      dependencies: ["5200000000001209"]
+      icon: { id: "sencly:vector_motor" }
+      tasks: [{
+        id: "5300000000001210"
+        type: "item"
+        item: { count: 1, id: "sencly:vector_motor" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001211"
+      optional: true
+      x: 14.0d
+      y: 5.0d
+      dependencies: ["5200000000001210", "5200000000001207", "5200000000001208"]
+      icon: { id: "sencly:lithography_array" }
+      tasks: [{
+        id: "5300000000001211"
+        type: "item"
+        item: { count: 1, id: "sencly:lithography_array" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001212"
+      optional: true
+      x: 16.0d
+      y: 5.0d
+      dependencies: ["5200000000001211"]
+      icon: { id: "sencly:logic_die" }
+      tasks: [{
+        id: "5300000000001212"
+        type: "item"
+        item: { count: 1, id: "sencly:logic_die" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001213"
+      optional: true
+      x: 18.0d
+      y: 5.0d
+      dependencies: ["5200000000001212"]
+      icon: { id: "sencly:flight_computer" }
+      tasks: [{
+        id: "5300000000001213"
+        type: "item"
+        item: { count: 1, id: "sencly:flight_computer" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001214"
+      optional: true
+      x: 0.0d
+      y: 10.0d
+      dependencies: ["5200000000000818"]
+      icon: { id: "sencly:titanium_frame" }
+      tasks: [{
+        id: "5300000000001214"
+        type: "item"
+        item: { count: 1, id: "sencly:titanium_frame" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001215"
+      optional: true
+      x: 2.0d
+      y: 9.0d
+      dependencies: ["5200000000001214"]
+      icon: { id: "sencly:photonic_core" }
+      tasks: [{
+        id: "5300000000001215"
+        type: "item"
+        item: { count: 1, id: "sencly:photonic_core" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001216"
+      optional: true
+      x: 2.0d
+      y: 11.0d
+      dependencies: ["5200000000001214"]
+      icon: { id: "sencly:maglev_motor" }
+      tasks: [{
+        id: "5300000000001216"
+        type: "item"
+        item: { count: 1, id: "sencly:maglev_motor" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001217"
+      optional: true
+      x: 4.0d
+      y: 10.0d
+      dependencies: ["5200000000001215", "5200000000001216"]
+      icon: { id: "sencly:orbital_line" }
+      tasks: [{
+        id: "5300000000001217"
+        type: "item"
+        item: { count: 1, id: "sencly:orbital_line" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001218"
+      optional: true
+      x: 6.0d
+      y: 9.0d
+      dependencies: ["5200000000001217"]
+      icon: { id: "sencly:warp_drive" }
+      tasks: [{
+        id: "5300000000001218"
+        type: "item"
+        item: { count: 1, id: "sencly:warp_drive" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001219"
+      optional: true
+      x: 6.0d
+      y: 11.0d
+      dependencies: ["5200000000001217", "5200000000001102"]
+      icon: { id: "sencly:superconducting_ring" }
+      tasks: [{
+        id: "5300000000001219"
+        type: "item"
+        item: { count: 1, id: "sencly:superconducting_ring" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001220"
+      optional: true
+      x: 8.0d
+      y: 11.0d
+      dependencies: ["5200000000001219"]
+      icon: { id: "sencly:phase_coil" }
+      tasks: [{
+        id: "5300000000001220"
+        type: "item"
+        item: { count: 1, id: "sencly:phase_coil" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001221"
+      optional: true
+      x: 10.0d
+      y: 11.0d
+      dependencies: ["5200000000001220"]
+      icon: { id: "sencly:stellar_alloy" }
+      tasks: [{
+        id: "5300000000001221"
+        type: "item"
+        item: { count: 1, id: "sencly:stellar_alloy" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+  ]
+}

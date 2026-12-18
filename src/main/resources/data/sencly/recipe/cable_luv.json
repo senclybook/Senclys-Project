@@ -1,0 +1,22 @@
+{
+  "type": "sencly:research_shaped",
+  "category": "redstone",
+  "pattern": [
+    " C ",
+    "CNC",
+    " C "
+  ],
+  "key": {
+    "C": {
+      "item": "sencly:cable_iv"
+    },
+    "N": {
+      "item": "sencly:carbon_nanotube"
+    }
+  },
+  "result": {
+    "id": "sencly:cable_luv",
+    "count": 4
+  },
+  "requires": "dyson_swarm"
+}

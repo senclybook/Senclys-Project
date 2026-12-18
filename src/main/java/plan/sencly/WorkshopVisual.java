@@ -9,6 +9,7 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 /** Work lamps are purely visual. Update clients on transitions, not on every work tick. */
 final class WorkshopVisual {
     static final BooleanProperty WORKING = BooleanProperty.create("working");
+    static final BooleanProperty FORMED = BooleanProperty.create("formed");
 
     private WorkshopVisual() {}
 

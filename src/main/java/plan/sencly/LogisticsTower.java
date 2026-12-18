@@ -59,8 +59,8 @@ import plan.sencly.multiblock.MultiblockHost;
 
 /**
  * Post-Titanium GTNH Multiblock Logistics Towers:
- * - Planetary Logistics Tower (PLS, 3x3x5): intra-planet drone shipping across 16 channels (requires planetary_logistics)
- * - Interstellar Logistics Tower (ILS, 5x5x7): cross-dimension orbital vessel shipping (Overworld <-> Moon <-> Mars)
+ * - Planetary Logistics Tower (PLS, DSP-style compact 3x3 spire: no pedestal, hub + shaft + 3x3 dish deck + 1x1 mast): intra-planet drone shipping across 16 channels (requires planetary_logistics)
+ * - Interstellar Logistics Tower (ILS, 7x7x8 starport): cross-dimension orbital vessel shipping (Overworld <-> Moon <-> Mars)
  *   including charged sencly:energy_cell transport with full component/NBT preservation (requires interstellar_logistics).
  */
 public final class LogisticsTower {
@@ -170,10 +170,20 @@ public final class LogisticsTower {
     }
 
     static final class TowerBlock extends Block implements EntityBlock {
+        static final net.minecraft.world.level.block.state.properties.DirectionProperty FACING = net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING;
         final boolean interstellar;
         TowerBlock(Properties p, boolean interstellar) {
             super(p);
             this.interstellar = interstellar;
+            registerDefaultState(defaultBlockState().setValue(FACING, net.minecraft.core.Direction.NORTH).setValue(WorkshopVisual.FORMED, false));
+        }
+
+        @Override public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext ctx) {
+            return defaultBlockState().setValue(FACING, ctx.getHorizontalDirection().getOpposite());
+        }
+        @Override protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<Block, BlockState> b) {
+            b.add(FACING);
+            b.add(WorkshopVisual.FORMED);
         }
 
         @Override public TowerBE newBlockEntity(BlockPos pos, BlockState state) { return new TowerBE(pos, state); }
@@ -345,6 +355,7 @@ public final class LogisticsTower {
             formed = res.formed();
             missingCount = res.mismatches().size();
             lastFacing = res.facing();
+            MultiblockVisual.setFormed(server, worldPosition, formed);
             if (changed) setChanged();
             return res;
         }
@@ -499,7 +510,7 @@ public final class LogisticsTower {
 
         private static void spawnLaunchPlume(ServerLevel level, TowerBE tower, boolean planetary) {
             var center = tower.lastFacing.toWorld(MultiblockHost.toPos(tower.worldPosition), 0,
-                tower.isInterstellar() ? 6 : 4, tower.isInterstellar() ? 2 : 1);
+                tower.isInterstellar() ? 7 : 5, tower.isInterstellar() ? 3 : 1);
             double x = center.x() + 0.5, y = center.y() + 0.5, z = center.z() + 0.5;
             if (planetary) {
                 level.sendParticles(ParticleTypes.ELECTRIC_SPARK, x, y, z, 10, 0.5, 1.2, 0.5, 0.08);

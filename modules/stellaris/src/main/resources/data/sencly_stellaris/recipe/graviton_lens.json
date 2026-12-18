@@ -3,26 +3,26 @@
   "requires": "information_matrix",
   "category": "misc",
   "pattern": [
-    "TLT",
-    "PMP",
-    "TLT"
+    "TGT",
+    "MPM",
+    "TGT"
   ],
   "key": {
     "T": {
       "item": "sencly_stellaris:titanium_alloy"
     },
-    "L": {
-      "item": "sencly:focus_lens"
-    },
-    "P": {
-      "item": "sencly:photonic_core"
+    "G": {
+      "item": "sencly:casimir_crystal"
     },
     "M": {
+      "item": "sencly:circuit_ev"
+    },
+    "P": {
       "item": "sencly:matrix_purple"
     }
   },
   "result": {
     "id": "sencly:graviton_lens",
-    "count": 4
+    "count": 2
   }
 }

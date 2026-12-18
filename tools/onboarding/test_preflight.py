@@ -103,7 +103,8 @@ class Check(unittest.TestCase):
         self.quests(pf.CURRENT)
         self.jar("a", "sencly", classes=[pf.RESEARCH, pf.GUIDE, pf.ASSEMBLY])
         self.jar("star", "sencly_stellaris", "0.1.0")
-        source = Path(__file__).resolve().parents[2] / "pack"
+        # Historical script fixtures use the original digests. Keep current scripts exclusive to 150.
+        source = Path(__file__).resolve().parent / "fixtures" / "freight"
         self.assertEqual(len(pf.ASSEMBLY_SCRIPTS), 3)
         for rel in pf.ASSEMBLY_SCRIPTS:
             (self.root / rel).write_bytes((source / rel).read_bytes())
@@ -125,7 +126,8 @@ class Check(unittest.TestCase):
 
     def test_freight_requires_matching_modules_and_scripts(self):
         self.quests(pf.FREIGHT)
-        source = Path(__file__).resolve().parents[2] / "pack"
+        # Historical script fixtures use the original digests. Keep current scripts exclusive to 150.
+        source = Path(__file__).resolve().parent / "fixtures" / "freight"
         for rel in pf.ASSEMBLY_SCRIPTS:
             (self.root / rel).write_bytes((source / rel).read_bytes())
         base = [pf.RESEARCH, pf.GUIDE, pf.ASSEMBLY]
@@ -154,6 +156,21 @@ class Check(unittest.TestCase):
         self.script.write_text("changed", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "不要混装"):
             pf.check(self.root)
+
+    def test_industry_profile_requires_both_branches_and_matching_scripts(self):
+        self.quests(pf.INDUSTRY)
+        source = Path(__file__).resolve().parents[2] / "pack"
+        for path in pf.ASSEMBLY_SCRIPTS:
+            (self.root / path).write_bytes((source / path).read_bytes())
+        self.jar("star", "sencly_stellaris", "0.1.0", [pf.OUTCROP])
+        self.jar("tower", "sencly_outpost", classes=[pf.SENTRY, pf.RELAY, pf.CONSOLE])
+        base = [pf.RESEARCH, pf.GUIDE, pf.ASSEMBLY, pf.RECEIPT, pf.STATION]
+        for name in ["Fabricator", "GtnhParts"]:
+            self.jar("a", "sencly", classes=base + [f"plan/sencly/{name}.class"])
+            with self.assertRaisesRegex(ValueError, "150 任务"):
+                pf.check(self.root)
+        self.jar("a", "sencly", classes=base + ["plan/sencly/Fabricator.class", "plan/sencly/GtnhParts.class"])
+        self.assertEqual("150 任务 · 六阶工业与星潮防线", pf.check(self.root))
 
     def test_missing_duplicate(self):
         self.jar("renamed", "sencly")

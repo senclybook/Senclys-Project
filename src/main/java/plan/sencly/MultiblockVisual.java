@@ -1,0 +1,28 @@
+package plan.sencly;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+
+/** Pushes multiblock formed/unformed state to the controller blockstate and clients, with a one-shot formation flash. */
+final class MultiblockVisual {
+    private MultiblockVisual() {}
+
+    static void setFormed(Level world, BlockPos pos, boolean formed) {
+        if (!(world instanceof ServerLevel server)) return;
+        var state = server.getBlockState(pos);
+        if (!state.hasProperty(WorkshopVisual.FORMED) || state.getValue(WorkshopVisual.FORMED) == formed) return;
+        server.setBlock(pos, state.setValue(WorkshopVisual.FORMED, formed), Block.UPDATE_CLIENTS);
+        if (formed) {
+            server.sendParticles(ParticleTypes.END_ROD, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5,
+                14, 0.45, 0.55, 0.45, 0.025);
+            server.sendParticles(ParticleTypes.ELECTRIC_SPARK, pos.getX() + 0.5, pos.getY() + 0.8, pos.getZ() + 0.5,
+                8, 0.35, 0.35, 0.35, 0.02);
+            server.playSound(null, pos, SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, 0.45f, 1.6f);
+        }
+    }
+}

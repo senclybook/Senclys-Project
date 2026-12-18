@@ -1,11 +1,10 @@
 {
   "type": "sencly:research_shaped",
-  "requires": "precision",
   "category": "redstone",
   "pattern": [
     "GLG",
-    "WPW",
-    "IFI"
+    "LPL",
+    "WHW"
   ],
   "key": {
     "G": {
@@ -14,21 +13,19 @@
     "L": {
       "item": "sencly:crystal_lattice"
     },
-    "W": {
-      "item": "sencly:relay_board"
-    },
     "P": {
-      "item": "sencly:processor"
+      "item": "sencly:circuit_hv"
     },
-    "I": {
-      "item": "sencly:alloy_steel"
+    "W": {
+      "item": "sencly:cable_hv"
     },
-    "F": {
-      "item": "sencly:reinforced_frame"
+    "H": {
+      "item": "sencly:hull_hv"
     }
   },
   "result": {
     "id": "sencly:jam_alarm",
     "count": 1
-  }
+  },
+  "requires": "precision"
 }

@@ -67,7 +67,7 @@ public final class MatrixContent {
                 ItemHints.append(lines, "matrix_lab");
             }
         });
-        List.of("matrix_blue", "matrix_red", "matrix_yellow", "matrix_purple", "matrix_green",
+        List.of("matrix_blue", "matrix_red", "matrix_yellow", "matrix_purple", "matrix_green", "matrix_white",
                 "energy_substrate", "structure_substrate")
             .forEach(id -> Sencly.ITEMS.registerItem(id, props -> new Item(props) {
                 @Override public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> lines, TooltipFlag flag) {
@@ -79,10 +79,11 @@ public final class MatrixContent {
     static final class Lab extends Block implements EntityBlock {
         Lab(Properties properties) {
             super(properties);
-            registerDefaultState(defaultBlockState().setValue(WorkshopVisual.WORKING,false));
+            registerDefaultState(defaultBlockState().setValue(WorkshopVisual.WORKING,false).setValue(WorkshopVisual.FORMED,false));
         }
         @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) {
             b.add(WorkshopVisual.WORKING);
+            b.add(WorkshopVisual.FORMED);
         }
 
         @Override public MatrixManufacturer newBlockEntity(BlockPos pos, BlockState state) {

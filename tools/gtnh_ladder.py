@@ -130,6 +130,7 @@ COMPONENTS = [
 
 # Special items without shaped recipes from this script (made in ChemicalTower / MatrixManufacturer).
 SPECIAL_ITEMS = {
+    # matrix_white is intentionally NOT registered here: MatrixContent already registers the six coloured matrices.
     "graphene": ("石墨烯", "Graphene",
                  "化工塔：2 高纯石墨 + 1 硫酸插层剥离，反应 160 刻，产出 2。", "高级电路、超导线缆、碳纳米管与卡西米尔晶体的原料。",
                  "Chemical Tower: 2 graphite + 1 sulfuric acid, 160 ticks, yields 2.", "Feedstock for advanced circuits, cables and nanotubes."),
@@ -160,9 +161,6 @@ SPECIAL_ITEMS = {
     "antimatter_fuel_rod": ("反物质燃料棒", "Antimatter Fuel Rod",
                             "化工塔：2 反物质 + 1 湮灭约束球 + 2 光晶格，反应 400 刻，产出 1。", "人造恒星的点火燃料，也是戴森球之后的新能源。",
                             "Chemical Tower: antimatter + constraint sphere + crystal lattice, 400 ticks.", "Ignition fuel for the Artificial Star."),
-    "matrix_white": ("宇宙矩阵（白）", "Universe Matrix (White)",
-                     "矩阵研究站切到制造：1 紫矩阵 + 1 绿矩阵 + 2 反物质 + 2 临界光子，需解锁【宇宙矩阵】科技。", "六色矩阵的最终汇聚：所有学科的终点。",
-                     "Matrix Tower in manufacturing mode: purple + green + antimatter + critical photons.", "The final convergence of all six sciences."),
 }
 
 

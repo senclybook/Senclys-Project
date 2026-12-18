@@ -63,7 +63,6 @@ final class GtnhParts {
         "critical_photon",
         "annihilation_sphere",
         "antimatter_fuel_rod",
-        "matrix_white",
         "magnet",
         "magnetic_coil",
         "artificial_star_core",
@@ -124,7 +123,6 @@ final class GtnhParts {
     static final DeferredItem<Item> CRITICAL_PHOTON = Sencly.part("critical_photon");
     static final DeferredItem<Item> ANNIHILATION_SPHERE = Sencly.part("annihilation_sphere");
     static final DeferredItem<Item> ANTIMATTER_FUEL_ROD = Sencly.part("antimatter_fuel_rod");
-    static final DeferredItem<Item> MATRIX_WHITE = Sencly.part("matrix_white");
     static final DeferredItem<Item> MAGNET = Sencly.part("magnet");
     static final DeferredItem<Item> MAGNETIC_COIL = Sencly.part("magnetic_coil");
     static final DeferredItem<Item> ARTIFICIAL_STAR_CORE = Sencly.part("artificial_star_core");

@@ -114,8 +114,11 @@ class GtnhLadderTests(unittest.TestCase):
         self.assertIn("artificial_star_core", recipes)
         self.assertEqual(recipes["artificial_star_core"][1].get("requires"), "artificial_star")
         gen = (ROOT / "src/main/java/plan/sencly/GtnhParts.java").read_text(encoding="utf-8")
-        for iid in ("annihilation_sphere", "antimatter_fuel_rod", "critical_photon", "matrix_white"):
+        for iid in ("annihilation_sphere", "antimatter_fuel_rod", "critical_photon"):
             self.assertIn(f'Sencly.part("{iid}")', gen, iid)
+        # matrix_white is registered once in MatrixContent (the six coloured matrices); GtnhParts must NOT duplicate it.
+        self.assertNotIn("matrix_white", gen)
+        self.assertIn("\"matrix_white\"", (ROOT / "src/main/java/plan/sencly/MatrixContent.java").read_text(encoding="utf-8"))
         chem = (ROOT / "src/main/java/plan/sencly/ChemicalTower.java").read_text(encoding="utf-8")
         for rid in ("graphene_exfoliation", "carbon_nanotube", "organic_crystal", "titanium_crystal",
                     "casimir_crystal", "strange_matter", "antimatter", "critical_photon",
@@ -128,7 +131,7 @@ class GtnhLadderTests(unittest.TestCase):
         self.assertIn('new Batch("sencly:matrix_white"', mill)
         self.assertIn('case "sencly:matrix_white" -> "universe_matrix"', mill)
         # all 59 generated items must be registered through part("...") so integrity can see them
-        self.assertEqual(59, gen.count("Sencly.part("))
+        self.assertEqual(58, gen.count("Sencly.part("))  # matrix_white is owned by MatrixContent
 
     def test_particle_container_uses_tier_parts_and_preflight_hash_matches(self):
         for rel in ("kubejs/server_scripts/sencly_industry.js", "pack/kubejs/server_scripts/sencly_industry.js"):

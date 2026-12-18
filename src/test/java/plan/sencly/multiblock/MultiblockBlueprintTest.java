@@ -111,7 +111,7 @@ public final class MultiblockBlueprintTest {
             }
         }
 
-        // 8. Post-Titanium 3x3x5 PLS & 5x5x7 ILS Multiblock Towers (exact bounds, 4-way rotation + base hatches)
+        // 8. Post-Titanium 3x3x5 PLS & 7x7x8 Starport ILS Multiblock Towers (exact bounds, 4-way rotation + base hatches)
         for (Facing f : Facing.values()) {
             Map<Pos, String> plsWorld = new HashMap<>();
             int minX = 99, maxX = -99, minY = 99, maxY = -99, minZ = 99, maxZ = -99;
@@ -141,8 +141,8 @@ public final class MultiblockBlueprintTest {
                 iMinZ = Math.min(iMinZ, s.lz()); iMaxZ = Math.max(iMaxZ, s.lz());
                 ilsWorld.put(f.toWorld(origin, s.lx(), s.ly(), s.lz()), s.preferredBlockId());
             }
-            check(iMaxX - iMinX + 1 == 5 && iMaxZ - iMinZ + 1 == 5 && iMaxY - iMinY + 1 == 7,
-                "ILS must be strictly 5x5x7");
+            check(iMaxX - iMinX + 1 == 7 && iMaxZ - iMinZ + 1 == 7 && iMaxY - iMinY + 1 == 8,
+                "ILS must be strictly 7x7x8");
             Pos ieH = f.toWorld(origin, -2, -1, 2);
             Pos iiH = f.toWorld(origin, 2, -1, 2);
             ilsWorld.put(ieH, "sencly:energy_hatch");
@@ -151,7 +151,7 @@ public final class MultiblockBlueprintTest {
                 origin, Facing.NORTH, p -> ilsWorld.getOrDefault(p, "minecraft:air"));
             check(ir.formed() && ir.facing() == f && ir.energyHatches().equals(List.of(ieH))
                 && ir.itemHatches().equals(List.of(iiH)),
-                "ILS 5x5x7 must form with hatches facing=" + f + " bad=" + ir.mismatches());
+                "ILS 7x7x8 must form with hatches facing=" + f + " bad=" + ir.mismatches());
 
             // 9. Distinct Dyson megastructure silhouettes: Rail Ejector 5x3x5, Ray Receiver 5x5x4, Vertical Silo 3x3x8
             for (MultiblockBlueprint dysonBp : List.of(
@@ -232,6 +232,6 @@ public final class MultiblockBlueprintTest {
                 "obstructed space above tower must block upgrade cleanly");
         }
 
-        System.out.println("PASS: MultiblockBlueprint (Matrix + Chemical + 3x3x5 PLS + 5x5x7 ILS + 5x3x5 Rail / 5x5x4 Ray / 3x3x8 Silo + Tier Auto-Upgrade)");
+        System.out.println("PASS: MultiblockBlueprint (Matrix + Chemical + 3x3x5 PLS + 7x7x8 Starport ILS + 5x3x5 Rail / 5x5x4 Ray / 3x3x8 Silo + Tier Auto-Upgrade)");
     }
 }

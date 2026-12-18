@@ -217,7 +217,7 @@ public final class MatrixJei implements IModPlugin {
             VanillaTypes.ITEM_STACK,
             Component.literal("【钛后多方块物流网络（PLS / ILS）】\n"
                 + "· PLS（3×3×5）：装入无人机（上限 16）在同星球 #1~#16 频道自动调货。\n"
-                + "· ILS（5×5×7）：船放第 8 格，每艘每趟运 16 件。一端供 12,000 FE，调度器右键需求塔切换攒够 16 件再发。\n"
+                + "· ILS（7×7×8）：船放第 8 格，每艘每趟运 16 件。一端供 12,000 FE，调度器右键需求塔切换攒够 16 件再发。\n"
                 + "· 操作：空手潜行右键切仓储/供应/需求 · 扳手切频道 · 第 9 格放样品锁货 · 底座任意块可换能源/物料仓。"));
         BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse("sencly_stellaris:starship")).ifPresent(ship ->
             registration.addIngredientInfo(List.of(new ItemStack(ship), new ItemStack(Sencly.WARPER.get())),

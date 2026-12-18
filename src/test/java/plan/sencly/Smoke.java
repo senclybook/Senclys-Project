@@ -1537,7 +1537,7 @@ public final class Smoke {
         check(demPls.getItem(0).is(Items.IRON_INGOT) && demPls.getItem(0).getCount() == 16 && supPls.getItem(0).isEmpty(),
             "3x3x5 PLS team-bound drone dispatch moved 16 items on channel #1");
 
-        // 5. Live 5x5x7 Cross-Dimension ILS (stellaris:moon -> minecraft:overworld) with full/empty Energy Cell filter!
+        // 5. Live 7x7x8 Cross-Dimension ILS (stellaris:moon -> minecraft:overworld) with full/empty Energy Cell filter!
         BlockPos ilsMoonPos = new BlockPos(0, 120, 0);
         BlockPos ilsHomePos = line.north(40);
         moon.setChunkForced(0, 0, true);
@@ -1547,7 +1547,7 @@ public final class Smoke {
             var moonIls = (LogisticsTower.TowerBE) moon.getBlockEntity(ilsMoonPos);
             var homeIls = (LogisticsTower.TowerBE) l.getBlockEntity(ilsHomePos);
             check(moonIls != null && homeIls != null && moonIls.checkAndUpdate(moon).formed() && homeIls.checkAndUpdate(l).formed(),
-                "5x5x7 ILS towers formed across Moon & Overworld");
+                "7x7x8 ILS towers formed across Moon & Overworld");
             moonIls.rebindTeam(teamId);
             homeIls.rebindTeam(teamId);
             ItemStack fullCell = new ItemStack(TieredPower.ENERGY_CELL.get());
@@ -1566,7 +1566,7 @@ public final class Smoke {
                     && moonIls.getItem(0).is(TieredPower.ENERGY_CELL.get())
                     && TieredPower.getCellEnergy(moonIls.getItem(0)) == 0
                     && moonIls.getItem(1).isEmpty(),
-                "5x5x7 ILS cross-dim Moon->Overworld shipped ONLY full 200k FE cell, leaving empty cell on Moon");
+                "7x7x8 ILS cross-dim Moon->Overworld shipped ONLY full 200k FE cell, leaving empty cell on Moon");
             verifyFreight(l, p, moon, ilsHomePos.above(16), ilsMoonPos.above(16), teamId);
         } finally {
             moon.setChunkForced(0, 0, false);

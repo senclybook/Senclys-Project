@@ -60,7 +60,7 @@ import plan.sencly.multiblock.MultiblockHost;
 /**
  * Post-Titanium GTNH Multiblock Logistics Towers:
  * - Planetary Logistics Tower (PLS, 3x3x5): intra-planet drone shipping across 16 channels (requires planetary_logistics)
- * - Interstellar Logistics Tower (ILS, 5x5x7): cross-dimension orbital vessel shipping (Overworld <-> Moon <-> Mars)
+ * - Interstellar Logistics Tower (ILS, 7x7x8 starport): cross-dimension orbital vessel shipping (Overworld <-> Moon <-> Mars)
  *   including charged sencly:energy_cell transport with full component/NBT preservation (requires interstellar_logistics).
  */
 public final class LogisticsTower {
@@ -508,7 +508,7 @@ public final class LogisticsTower {
 
         private static void spawnLaunchPlume(ServerLevel level, TowerBE tower, boolean planetary) {
             var center = tower.lastFacing.toWorld(MultiblockHost.toPos(tower.worldPosition), 0,
-                tower.isInterstellar() ? 6 : 4, tower.isInterstellar() ? 2 : 1);
+                tower.isInterstellar() ? 7 : 4, tower.isInterstellar() ? 3 : 1);
             double x = center.x() + 0.5, y = center.y() + 0.5, z = center.z() + 0.5;
             if (planetary) {
                 level.sendParticles(ParticleTypes.ELECTRIC_SPARK, x, y, z, 10, 0.5, 1.2, 0.5, 0.08);

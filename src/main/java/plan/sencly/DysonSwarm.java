@@ -3,10 +3,12 @@ package plan.sencly;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.Supplier;
 import net.minecraft.core.*;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -141,13 +143,10 @@ public final class DysonSwarm {
         e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, SILO_TYPE.get(), (be, side) -> be);
     }
 
-    // ==================== Persistent Star-System Dyson Swarm & Sphere State ====================
+    // ==================== Persistent Per-Team Dyson Swarm & Sphere State ====================
     public static final class SwarmData extends SavedData {
         private static final String KEY = "sencly_dyson_swarm";
-        int activeSails;
-        int totalLaunched;
-        int activeNodes;
-        int totalRockets;
+        final DysonLedger ledger = new DysonLedger();
 
         static SwarmData get(MinecraftServer server) {
             if (server == null || !server.isSameThread()) return new SwarmData();
@@ -157,50 +156,86 @@ public final class DysonSwarm {
 
         private static SwarmData load(CompoundTag tag, HolderLookup.Provider reg) {
             SwarmData d = new SwarmData();
-            d.activeSails = Math.clamp(tag.getInt("ActiveSails"), 0, DysonMath.MAX_SWARM_SAILS);
-            d.totalLaunched = Math.max(0, tag.getInt("TotalLaunched"));
-            d.activeNodes = Math.clamp(tag.getInt("ActiveNodes"), 0, DysonMath.MAX_SHELL_NODES);
-            d.totalRockets = Math.max(0, tag.getInt("TotalRockets"));
+            d.ledger.putLegacy(
+                Math.clamp(tag.getInt("ActiveSails"), 0, DysonMath.MAX_SWARM_SAILS),
+                Math.max(0, tag.getInt("TotalLaunched")),
+                Math.clamp(tag.getInt("ActiveNodes"), 0, DysonMath.MAX_SHELL_NODES),
+                Math.max(0, tag.getInt("TotalRockets")));
+            ListTag list = tag.getList("Teams", 10);
+            for (int i = 0; i < list.size(); i++) {
+                CompoundTag ct = (CompoundTag) list.get(i);
+                if (!ct.contains("Id")) continue;
+                d.ledger.putTeam(ct.getUUID("Id"),
+                    Math.clamp(ct.getInt("ActiveSails"), 0, DysonMath.MAX_SWARM_SAILS),
+                    Math.max(0, ct.getInt("TotalLaunched")),
+                    Math.clamp(ct.getInt("ActiveNodes"), 0, DysonMath.MAX_SHELL_NODES),
+                    Math.max(0, ct.getInt("TotalRockets")));
+            }
             return d;
         }
 
         @Override public CompoundTag save(CompoundTag tag, HolderLookup.Provider reg) {
-            tag.putInt("ActiveSails", activeSails);
-            tag.putInt("TotalLaunched", totalLaunched);
-            tag.putInt("ActiveNodes", activeNodes);
-            tag.putInt("TotalRockets", totalRockets);
+            DysonLedger.Counters legacy = ledger.legacy();
+            tag.putInt("ActiveSails", legacy.activeSails);
+            tag.putInt("TotalLaunched", legacy.totalLaunched);
+            tag.putInt("ActiveNodes", legacy.activeNodes);
+            tag.putInt("TotalRockets", legacy.totalRockets);
+            ListTag list = new ListTag();
+            for (var e : ledger.teams().entrySet()) {
+                CompoundTag ct = new CompoundTag();
+                ct.putUUID("Id", e.getKey());
+                ct.putInt("ActiveSails", e.getValue().activeSails);
+                ct.putInt("TotalLaunched", e.getValue().totalLaunched);
+                ct.putInt("ActiveNodes", e.getValue().activeNodes);
+                ct.putInt("TotalRockets", e.getValue().totalRockets);
+                list.add(ct);
+            }
+            tag.put("Teams", list);
             return tag;
         }
     }
 
-    /** Public cross-module API read by sencly_stellaris to sync the 3D Sun Dyson Ring to star_space clients. */
+    /** Global sails across every team (used by the shared 3D megastructure renderer and legacy callers). */
     public static int getActiveSails(MinecraftServer server) {
-        return server == null ? 0 : SwarmData.get(server).activeSails;
+        return server == null ? 0 : SwarmData.get(server).ledger.globalSails();
     }
 
-    /** Public cross-module API read by sencly_stellaris to sync the 3D Dyson Sphere frame & shell plates. */
+    /** Sails owned by one team; old pre-team saves are visible until the first team claims them. */
+    public static int getActiveSails(MinecraftServer server, UUID team) {
+        if (server == null) return 0;
+        return team == null ? getActiveSails(server) : SwarmData.get(server).ledger.sails(team);
+    }
+
     public static int getActiveNodes(MinecraftServer server) {
-        return server == null ? 0 : SwarmData.get(server).activeNodes;
+        return server == null ? 0 : SwarmData.get(server).ledger.globalNodes();
     }
 
-    /** Launches one or more Solar Sails into orbit around the central star (clamped to mid-game swarm cap). */
-    public static int launchSail(MinecraftServer server, int count) {
-        if (server == null || count <= 0) return 0;
-        SwarmData data = SwarmData.get(server);
-        data.totalLaunched += count;
-        data.activeSails = Math.min(DysonMath.MAX_SWARM_SAILS, data.activeSails + count);
-        data.setDirty();
-        return data.activeSails;
+    public static int getActiveNodes(MinecraftServer server, UUID team) {
+        if (server == null) return 0;
+        return team == null ? getActiveNodes(server) : SwarmData.get(server).ledger.nodes(team);
     }
 
-    /** Launches one or more Carrier Rockets to assemble Dyson Sphere structural ribs & solar shell plates. */
-    public static int launchRocket(MinecraftServer server, int count) {
+    /** Legacy/untracked launch (tools, tests, unclaimed blocks); counts only toward the shared global sky. */
+    public static int launchSail(MinecraftServer server, int count) { return launchSail(server, null, count); }
+
+    /** Launches one or more Solar Sails into the owning team's swarm. */
+    public static int launchSail(MinecraftServer server, UUID team, int count) {
         if (server == null || count <= 0) return 0;
         SwarmData data = SwarmData.get(server);
-        data.totalRockets += count;
-        data.activeNodes = Math.min(DysonMath.MAX_SHELL_NODES, data.activeNodes + count);
+        int after = data.ledger.launchSails(team, count, DysonMath.MAX_SWARM_SAILS);
         data.setDirty();
-        return data.activeNodes;
+        return after;
+    }
+
+    public static int launchRocket(MinecraftServer server, int count) { return launchRocket(server, null, count); }
+
+    /** Launches one or more Carrier Rockets into the owning team's Dyson Sphere shell. */
+    public static int launchRocket(MinecraftServer server, UUID team, int count) {
+        if (server == null || count <= 0) return 0;
+        SwarmData data = SwarmData.get(server);
+        int after = data.ledger.launchRockets(team, count, DysonMath.MAX_SHELL_NODES);
+        data.setDirty();
+        return after;
     }
 
     // ==================== 3x3x5 Multiblock EM-Rail Ejector ====================
@@ -209,6 +244,11 @@ public final class DysonSwarm {
         EjectorBlock(Properties p) {
             super(p);
             registerDefaultState(defaultBlockState().setValue(FACING, net.minecraft.core.Direction.NORTH));
+        }
+
+        @Override public void setPlacedBy(Level level, BlockPos pos, BlockState state, net.minecraft.world.entity.LivingEntity placer, ItemStack stack) {
+            super.setPlacedBy(level, pos, state, placer, stack);
+            if (!level.isClientSide && placer instanceof ServerPlayer sp && level.getBlockEntity(pos) instanceof EjectorBE be) be.bindTeam(sp);
         }
 
         @Override public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext ctx) {
@@ -239,6 +279,7 @@ public final class DysonSwarm {
             if (!(player instanceof ServerPlayer sp) || !(level instanceof ServerLevel sl)
                     || !(level.getBlockEntity(pos) instanceof EjectorBE be))
                 return ItemInteractionResult.sidedSuccess(level.isClientSide);
+            be.bindTeam(sp);
             if (stack.is(SOLAR_SAIL.get())) {
                 ItemStack rem = be.insertSails(stack.copy());
                 int moved = stack.getCount() - rem.getCount();
@@ -263,6 +304,7 @@ public final class DysonSwarm {
         }
 
         private static void openOrInspect(ServerLevel sl, ServerPlayer sp, BlockPos pos, EjectorBE be) {
+            be.bindTeam(sp);
             var res = be.checkAndUpdate(sl);
             if (!res.formed()) {
                 MultiblockBlocks.ProjectorItem.inspect(sl, sp, pos, be);
@@ -281,6 +323,13 @@ public final class DysonSwarm {
         int missingCount;
         private MultiblockBlueprint.Facing lastFacing = MultiblockBlueprint.Facing.NORTH;
         private int energy, progress, checkTicks;
+        UUID ownerTeam;
+
+        void bindTeam(ServerPlayer sp) {
+            if (ownerTeam != null || sp == null) return;
+            UUID id = plan.sencly.research.Research.teamId(sp);
+            if (id != null) { ownerTeam = id; setChanged(); }
+        }
 
         public EjectorBE(BlockPos pos, BlockState state) { super(EJECTOR_TYPE.get(), pos, state); }
 
@@ -344,7 +393,7 @@ public final class DysonSwarm {
         void tickServer(ServerLevel server) {
             if (checkTicks++ % 20 == 0) checkAndUpdate(server);
             if (!formed || !skyClear) return;
-            int currentSails = getActiveSails(server.getServer());
+            int currentSails = getActiveSails(server.getServer(), ownerTeam);
             if (currentSails >= DysonMath.MAX_SWARM_SAILS) return;
             if (countSails() <= 0 || energy < DysonMath.EJECTOR_RATE) return;
 
@@ -360,7 +409,7 @@ public final class DysonSwarm {
             }
             if (progress >= DysonMath.EJECTOR_CYCLE_TICKS) {
                 if (consumeOneSail()) {
-                    int after = launchSail(server.getServer(), 1);
+                    int after = launchSail(server.getServer(), ownerTeam, 1);
                     BlockPos m = muzzleTop(lastFacing);
                     for (int dy = 0; dy < 18; dy++) {
                         server.sendParticles(ParticleTypes.END_ROD, m.getX() + 0.5, m.getY() + dy * 0.9, m.getZ() + 0.5,
@@ -387,7 +436,7 @@ public final class DysonSwarm {
         void writeJade(CompoundTag tag) {
             if (level instanceof ServerLevel sl) {
                 checkAndUpdate(sl);
-                tag.putInt("Swarm", getActiveSails(sl.getServer()));
+                tag.putInt("Swarm", getActiveSails(sl.getServer(), ownerTeam));
             }
             tag.putString("Kind", "ejector");
             tag.putBoolean("Formed", formed);
@@ -464,6 +513,7 @@ public final class DysonSwarm {
             ContainerHelper.loadAllItems(tag, items, reg);
             energy = Math.clamp(tag.getInt("Energy"), 0, DysonMath.EJECTOR_CAPACITY);
             progress = Math.clamp(tag.getInt("Progress"), 0, DysonMath.EJECTOR_CYCLE_TICKS - 1);
+            ownerTeam = tag.contains("OwnerTeam") ? tag.getUUID("OwnerTeam") : null;
         }
 
         @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider reg) {
@@ -471,6 +521,7 @@ public final class DysonSwarm {
             ContainerHelper.saveAllItems(tag, items, reg);
             tag.putInt("Energy", energy);
             tag.putInt("Progress", progress);
+            if (ownerTeam != null) tag.putUUID("OwnerTeam", ownerTeam);
         }
     }
 
@@ -480,6 +531,11 @@ public final class DysonSwarm {
         ReceiverBlock(Properties p) {
             super(p);
             registerDefaultState(defaultBlockState().setValue(FACING, net.minecraft.core.Direction.NORTH));
+        }
+
+        @Override public void setPlacedBy(Level level, BlockPos pos, BlockState state, net.minecraft.world.entity.LivingEntity placer, ItemStack stack) {
+            super.setPlacedBy(level, pos, state, placer, stack);
+            if (!level.isClientSide && placer instanceof ServerPlayer sp && level.getBlockEntity(pos) instanceof ReceiverBE be) be.bindTeam(sp);
         }
 
         @Override public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext ctx) {
@@ -510,6 +566,7 @@ public final class DysonSwarm {
             if (!(player instanceof ServerPlayer sp) || !(level instanceof ServerLevel sl)
                     || !(level.getBlockEntity(pos) instanceof ReceiverBE be))
                 return ItemInteractionResult.sidedSuccess(level.isClientSide);
+            be.bindTeam(sp);
             if (stack.is(GRAVITON_LENS.get())) {
                 ItemStack remaining = be.port.insertItem(0, stack.copy(), false);
                 int take = stack.getCount() - remaining.getCount();
@@ -528,6 +585,7 @@ public final class DysonSwarm {
                 Player player, BlockHitResult hit) {
             if (player instanceof ServerPlayer sp && level instanceof ServerLevel sl
                     && level.getBlockEntity(pos) instanceof ReceiverBE be) {
+                be.bindTeam(sp);
                 if (sp.isShiftKeyDown() && !be.items.get(0).isEmpty()) {
                     Sencly.give(sp, be.items.get(0).copy());
                     be.items.set(0, ItemStack.EMPTY);
@@ -541,12 +599,13 @@ public final class DysonSwarm {
         }
 
         private static void inspectOrReport(ServerLevel sl, ServerPlayer sp, BlockPos pos, ReceiverBE be) {
+            be.bindTeam(sp);
             var res = be.checkAndUpdate(sl);
             if (!res.formed()) {
                 MultiblockBlocks.ProjectorItem.inspect(sl, sp, pos, be);
             } else {
-                int sails = getActiveSails(sl.getServer());
-                int nodes = getActiveNodes(sl.getServer());
+                int sails = getActiveSails(sl.getServer(), be.ownerTeam);
+                int nodes = getActiveNodes(sl.getServer(), be.ownerTeam);
                 sp.displayClientMessage(Component.literal(String.format(
                     "§6☀ 射线接收站：§b%d FE/t §7| 太阳帆 %d/%d · 球体结构 %d/%d | 存电 %d/%d FE%s",
                     be.lastOutput, sails, DysonMath.MAX_SWARM_SAILS, nodes, DysonMath.MAX_SHELL_NODES,
@@ -567,6 +626,13 @@ public final class DysonSwarm {
         private MultiblockBlueprint.Facing lastFacing = MultiblockBlueprint.Facing.NORTH;
         private int energy, checkTicks;
         private ReceiverFootprint footprint;
+        UUID ownerTeam;
+
+        void bindTeam(ServerPlayer sp) {
+            if (ownerTeam != null || sp == null) return;
+            UUID id = plan.sencly.research.Research.teamId(sp);
+            if (id != null) { ownerTeam = id; setChanged(); }
+        }
 
         public ReceiverBE(BlockPos pos, BlockState state) { super(RECEIVER_TYPE.get(), pos, state); }
 
@@ -613,8 +679,8 @@ public final class DysonSwarm {
 
         void tickServer(ServerLevel server) {
             if (checkTicks++ % 20 == 0) checkAndUpdate(server);
-            int sails = getActiveSails(server.getServer());
-            int nodes = getActiveNodes(server.getServer());
+            int sails = getActiveSails(server.getServer(), ownerTeam);
+            int nodes = getActiveNodes(server.getServer(), ownerTeam);
             if ((sails > 0 || nodes > 0) && energy < DysonMath.RECEIVER_CAPACITY && readyToGenerate(server)) {
                 if (lensTicks <= 0 && items.get(0).is(GRAVITON_LENS.get())) {
                     items.get(0).shrink(1);
@@ -663,8 +729,8 @@ public final class DysonSwarm {
         void writeJade(CompoundTag tag) {
             if (level instanceof ServerLevel sl) {
                 checkAndUpdate(sl);
-                tag.putInt("Swarm", getActiveSails(sl.getServer()));
-                tag.putInt("Nodes", getActiveNodes(sl.getServer()));
+                tag.putInt("Swarm", getActiveSails(sl.getServer(), ownerTeam));
+                tag.putInt("Nodes", getActiveNodes(sl.getServer(), ownerTeam));
             }
             tag.putString("Kind", "receiver");
             tag.putBoolean("Formed", formed);
@@ -674,6 +740,7 @@ public final class DysonSwarm {
             tag.putInt("Cap", DysonMath.RECEIVER_CAPACITY);
             tag.putInt("Out", lastOutput);
             tag.putInt("LensTicks", lensTicks);
+            if (ownerTeam != null) tag.putUUID("OwnerTeam", ownerTeam);
             tag.putInt("LensReserve", items.get(0).getCount());
         }
 
@@ -718,6 +785,7 @@ public final class DysonSwarm {
             ContainerHelper.loadAllItems(tag, items, reg);
             energy = Math.clamp(tag.getInt("Energy"), 0, DysonMath.RECEIVER_CAPACITY);
             lensTicks = Math.max(0, tag.getInt("LensTicks"));
+            ownerTeam = tag.contains("OwnerTeam") ? tag.getUUID("OwnerTeam") : null;
         }
 
         @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider reg) {
@@ -734,6 +802,11 @@ public final class DysonSwarm {
         SiloBlock(Properties p) {
             super(p);
             registerDefaultState(defaultBlockState().setValue(FACING, net.minecraft.core.Direction.NORTH));
+        }
+
+        @Override public void setPlacedBy(Level level, BlockPos pos, BlockState state, net.minecraft.world.entity.LivingEntity placer, ItemStack stack) {
+            super.setPlacedBy(level, pos, state, placer, stack);
+            if (!level.isClientSide && placer instanceof ServerPlayer sp && level.getBlockEntity(pos) instanceof SiloBE be) be.bindTeam(sp);
         }
 
         @Override public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext ctx) {
@@ -764,6 +837,7 @@ public final class DysonSwarm {
             if (!(player instanceof ServerPlayer sp) || !(level instanceof ServerLevel sl)
                     || !(level.getBlockEntity(pos) instanceof SiloBE be))
                 return ItemInteractionResult.sidedSuccess(level.isClientSide);
+            be.bindTeam(sp);
             if (stack.is(CARRIER_ROCKET.get())) {
                 ItemStack rem = be.insertRockets(stack.copy());
                 int moved = stack.getCount() - rem.getCount();
@@ -788,6 +862,7 @@ public final class DysonSwarm {
         }
 
         private static void openOrInspect(ServerLevel sl, ServerPlayer sp, BlockPos pos, SiloBE be) {
+            be.bindTeam(sp);
             var res = be.checkAndUpdate(sl);
             if (!res.formed()) {
                 MultiblockBlocks.ProjectorItem.inspect(sl, sp, pos, be);
@@ -806,6 +881,13 @@ public final class DysonSwarm {
         int missingCount;
         private MultiblockBlueprint.Facing lastFacing = MultiblockBlueprint.Facing.NORTH;
         private int energy, progress, checkTicks;
+        UUID ownerTeam;
+
+        void bindTeam(ServerPlayer sp) {
+            if (ownerTeam != null || sp == null) return;
+            UUID id = plan.sencly.research.Research.teamId(sp);
+            if (id != null) { ownerTeam = id; setChanged(); }
+        }
 
         public SiloBE(BlockPos pos, BlockState state) { super(SILO_TYPE.get(), pos, state); }
 
@@ -870,7 +952,7 @@ public final class DysonSwarm {
         void tickServer(ServerLevel server) {
             if (checkTicks++ % 20 == 0) checkAndUpdate(server);
             if (!formed || !skyClear) return;
-            if (getActiveNodes(server.getServer()) >= DysonMath.MAX_SHELL_NODES) return;
+            if (getActiveNodes(server.getServer(), ownerTeam) >= DysonMath.MAX_SHELL_NODES) return;
             if (countRockets() <= 0 || energy < DysonMath.SILO_RATE) return;
 
             if (progress + 1 >= DysonMath.SILO_CYCLE_TICKS
@@ -886,8 +968,8 @@ public final class DysonSwarm {
             }
             if (progress >= DysonMath.SILO_CYCLE_TICKS) {
                 if (consumeOneRocket()) {
-                    int after = launchRocket(server.getServer(), 1);
-                    int sails = getActiveSails(server.getServer());
+                    int after = launchRocket(server.getServer(), ownerTeam, 1);
+                    int sails = getActiveSails(server.getServer(), ownerTeam);
                     BlockPos m = muzzleTop(lastFacing);
                     for (int dy = 0; dy < 26; dy++) {
                         server.sendParticles(ParticleTypes.FLAME, m.getX() + 0.5, m.getY() + dy * 1.0, m.getZ() + 0.5,
@@ -921,7 +1003,7 @@ public final class DysonSwarm {
         void writeJade(CompoundTag tag) {
             if (level instanceof ServerLevel sl) {
                 checkAndUpdate(sl);
-                tag.putInt("Nodes", getActiveNodes(sl.getServer()));
+                tag.putInt("Nodes", getActiveNodes(sl.getServer(), ownerTeam));
             }
             tag.putString("Kind", "silo");
             tag.putBoolean("Formed", formed);
@@ -998,6 +1080,7 @@ public final class DysonSwarm {
             ContainerHelper.loadAllItems(tag, items, reg);
             energy = Math.clamp(tag.getInt("Energy"), 0, DysonMath.SILO_CAPACITY);
             progress = Math.clamp(tag.getInt("Progress"), 0, DysonMath.SILO_CYCLE_TICKS - 1);
+            ownerTeam = tag.contains("OwnerTeam") ? tag.getUUID("OwnerTeam") : null;
         }
 
         @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider reg) {
@@ -1005,6 +1088,7 @@ public final class DysonSwarm {
             ContainerHelper.saveAllItems(tag, items, reg);
             tag.putInt("Energy", energy);
             tag.putInt("Progress", progress);
+            if (ownerTeam != null) tag.putUUID("OwnerTeam", ownerTeam);
         }
     }
 }

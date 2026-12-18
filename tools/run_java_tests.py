@@ -14,6 +14,7 @@ JAVA_SUITES = [
     ("plan.sencly.BeamShapeTest", []),
     ("plan.sencly.BeltSurveyTest", []),
     ("plan.sencly.DysonMathTest", []),
+    ("plan.sencly.DysonLedgerTest", []),
     ("plan.sencly.LogisticsMathTest", []),
     ("plan.sencly.PowerMathTest", []),
     ("plan.sencly.multiblock.MultiblockBlueprintTest", []),

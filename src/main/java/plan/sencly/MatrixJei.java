@@ -216,7 +216,7 @@ public final class MatrixJei implements IModPlugin {
                 new ItemStack(LogisticsTower.DRONE.get()), new ItemStack(LogisticsTower.VESSEL.get())),
             VanillaTypes.ITEM_STACK,
             Component.literal("【钛后多方块物流网络（PLS / ILS）】\n"
-                + "· PLS（DSP 小尖塔：5×5 缺角底座 + 3×3 塔身 + 5×5 天线盘 + 1×1 天线）：装入无人机（上限 16）在同星球 #1~#16 频道自动调货。\n"
+                + "· PLS（DSP 小尖塔：不要底座，直接 3×3 塔身 + 3×3 发射甲板 + 1×1 天线尖塔，高 5 层）：装入无人机（上限 16）在同星球 #1~#16 频道自动调货。\n"
                 + "· ILS（7×7×8）：船放第 8 格，每艘每趟运 16 件。一端供 12,000 FE，调度器右键需求塔切换攒够 16 件再发。\n"
                 + "· 操作：空手潜行右键切仓储/供应/需求 · 扳手切频道 · 第 9 格放样品锁货 · 底座任意块可换能源/物料仓。"));
         BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse("sencly_stellaris:starship")).ifPresent(ship ->
@@ -352,7 +352,7 @@ public final class MatrixJei implements IModPlugin {
                 extras.addText(Component.translatable("jei.sencly.matrix.requires", technology), getWidth(), 12)
                     .setPosition(0, 41).setColor(0xFF8E5318).setTextAlignment(HorizontalAlignment.CENTER);
             } else {
-                extras.addText(Component.literal("5×5底+3×3塔 DSP 实验室式矩阵塔 · 叠4层提速2.5×"), getWidth(), 12)
+                extras.addText(Component.literal("4×4底+3×3塔 DSP 实验室式矩阵塔 · 叠4层提速2.5×"), getWidth(), 12)
                     .setPosition(0, 41).setColor(0xFF0F766E).setTextAlignment(HorizontalAlignment.CENTER);
             }
         }

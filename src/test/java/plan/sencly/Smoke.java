@@ -1506,15 +1506,15 @@ public final class Smoke {
         verifyTitanium(mars);
         verifySealedVisor(l,p);
 
-        // 4. Live DSP-spire Planetary Logistics Station (PLS) pad/shaft/dish/mast formation, team ownership, hatches & drone dispatch!
+        // 4. Live DSP-spire Planetary Logistics Station (PLS) direct 3x3 hub/shaft/dish/mast formation (no pedestal), team ownership, hatches & drone dispatch!
         var teamId = plan.sencly.research.Research.teamId(p);
         check(teamId != null, "FTB team id resolved for test player");
         BlockPos plsA = line.north(24);
         BlockPos plsB = line.north(24).east(12);
         var facing = plan.sencly.multiblock.MultiblockBlueprint.Facing.NORTH;
         placeBlueprint(l, plsA, plan.sencly.multiblock.MultiblockBlueprint.PLANETARY_TOWER, null, null);
-        var ePos = facing.toWorld(plan.sencly.multiblock.MultiblockHost.toPos(plsB), -1, -1, 1);
-        var iPos = facing.toWorld(plan.sencly.multiblock.MultiblockHost.toPos(plsB), 1, -1, 1);
+        var ePos = facing.toWorld(plan.sencly.multiblock.MultiblockHost.toPos(plsB), -1, 0, 1);
+        var iPos = facing.toWorld(plan.sencly.multiblock.MultiblockHost.toPos(plsB), 1, 0, 1);
         placeBlueprint(l, plsB, plan.sencly.multiblock.MultiblockBlueprint.PLANETARY_TOWER, ePos, iPos);
         var supPls = (LogisticsTower.TowerBE) l.getBlockEntity(plsA);
         var demPls = (LogisticsTower.TowerBE) l.getBlockEntity(plsB);

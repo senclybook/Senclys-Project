@@ -2,7 +2,7 @@ package plan.sencly;
 
 /**
  * Pure-Java routing, energy cost, and fleet throughput math for Post-Titanium GTNH Multiblock
- * Planetary Logistics Stations (PLS, DSP-style 5x5 pad + 3x3 shaft + dish deck + mast) and Interstellar Logistics Stations (ILS, 7x7x8 starport).
+ * Planetary Logistics Stations (PLS, DSP-style compact 3x3 spire: hub + shaft + 3x3 dish deck + 1x1 mast, no pedestal) and Interstellar Logistics Stations (ILS, 7x7x8 starport).
  * Zero Minecraft/NeoForge imports for fast offline unit testing.
  */
 public final class LogisticsMath {

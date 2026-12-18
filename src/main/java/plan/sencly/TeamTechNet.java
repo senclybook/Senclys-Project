@@ -199,7 +199,7 @@ public final class TeamTechNet {
                 case "orbital_survey"->"解锁恒星系星图与 /sencly_stellaris chart，定位隔壁首航星与钛矿。";
                 case "interstellar_flight"->"解锁远辰星际飞船、轨道推进器与离母星许可，可无缝冲出大气层遨游 3D 恒星系空域。";
                 case "titanium_metallurgy"->"本队解锁后，可用工作台或绑定本队的装配台做钛合金板。粗钛可以先提炼，Oritech 铸造器不能制板。";
-                case "planetary_logistics"->"钛后物流起点：解锁 DSP 小尖塔式行星物流塔（PLS：5×5 缺角底座 + 3×3 塔身 + 天线盘）与无人机，支持同星球多频道自动调货。";
+                case "planetary_logistics"->"钛后物流起点：解锁 DSP 小尖塔式行星物流塔（PLS：无底座 3×3 塔身 + 3×3 天线甲板 + 1×1 天线尖塔）与无人机，支持同星球多频道自动调货。";
                 case "interstellar_logistics"->"跨星大动脉：解锁 7×7×8 多方块星际物流塔（ILS）与运输船，跨维度自动互运钛矿与满电工业蓄电池！";
                 case "information_matrix"->"解锁信息矩阵（紫）产线、引力透镜与太阳帆工艺，为戴森云与星际曲速工程奠基。";
                 case "gravity_matrix"->"解锁引力矩阵（绿）与空间翘曲器量产：星舰解锁 [B] 曲速瞬间跃迁，脉冲引擎巡航提速至 170 m/s！";

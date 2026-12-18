@@ -318,7 +318,7 @@ public final class TeamTechScreen extends Screen {
         }
         if(!personal){
             sectionLabel(g,"第一阶 · 母星科研与钛前化工（蓝 → 红 → 化工 → 黄）",x+8,y+43,w-16,DIM);
-            sectionLabel(g,"第二阶 · 星际航行、异星钛冶金与行星物流（星舰 → 粗钛酸浸 → DSP 小尖塔 PLS）",x+8,y+43+rowHeight,w-16,GOLD);
+            sectionLabel(g,"第二阶 · 星际航行、异星钛冶金与行星物流（星舰 → 粗钛酸浸 → 无底座 3×3 DSP 小尖塔 PLS）",x+8,y+43+rowHeight,w-16,GOLD);
             sectionLabel(g,"第三阶 · 星际物流、空间翘曲与戴森球工程（7×7×8 ILS → 紫/绿矩阵 → 3D 戴森球）",x+8,y+43+rowHeight*2,w-16,ACTIVE);
             sectionLabel(g,"第四阶 · 反物质工程与宇宙矩阵（奇异物质 → 反物质燃料棒 → 白矩阵 → 人造恒星）",x+8,y+43+rowHeight*3,w-16,GOLD);
         }

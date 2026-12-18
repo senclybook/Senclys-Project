@@ -20,7 +20,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 import plan.sencly.TeamTechNet.*;
 
-/** DSP-inspired team tech tree & personal upgrade panel. Opened via [T] once illuminated or at a Matrix Lab. */
+/** Team tech tree & personal upgrade panel. Opened via [T] once illuminated or at a Matrix Lab. */
 @EventBusSubscriber(modid="sencly",value=Dist.CLIENT)
 public final class TeamTechScreen extends Screen {
     static final KeyMapping OPEN = new KeyMapping("key.sencly.tech_tree", GLFW.GLFW_KEY_T, "key.categories.sencly");
@@ -239,8 +239,8 @@ public final class TeamTechScreen extends Screen {
     }
 
     private static String cost(Node n){
-        return ((n.blue()>0?"蓝"+n.blue()+" ":"")+(n.red()>0?"红"+n.red()+" ":"")+(n.yellow()>0?"黄"+n.yellow()+" ":"")
-            +(n.purple()>0?"紫"+n.purple()+" ":"")+(n.green()>0?"绿"+n.green():"")).stripTrailing();
+        return ((n.blue()>0?"电磁"+n.blue()+" ":"")+(n.red()>0?"能量"+n.red()+" ":"")+(n.yellow()>0?"结构"+n.yellow()+" ":"")
+            +(n.purple()>0?"信息"+n.purple()+" ":"")+(n.green()>0?"引力"+n.green():"")).stripTrailing();
     }
 
     private void drawConnector(GuiGraphics g, Node parent, Node child, int color){
@@ -268,14 +268,14 @@ public final class TeamTechScreen extends Screen {
     }
 
     private static final String[] WALLET_ITEMS={"sencly:matrix_blue","sencly:matrix_red","sencly:matrix_yellow","sencly:matrix_purple","sencly:matrix_green"};
-    private static final String[] WALLET_LABELS={"蓝","红","黄","紫","绿"};
+    private static final String[] WALLET_LABELS={"电磁","能量","结构","信息","引力"};
     private static final int[] WALLET_COLORS={0xff75cfff,0xffff8886,GOLD,0xffd78cff,0xff62f7a0};
 
     @Override public void render(GuiGraphics g,int mx,int my,float delta){
         g.fill(0,0,width,height,0xa4000712);
         g.fill(x-1,y-1,x+w+1,y+h+1,LINE);
         g.fill(x,y,x+w,y+h,INK);
-        // Header bar with DSP-style dual tabs
+        // Header bar with dual tabs
         g.fill(x,y,x+w,y+20,PANEL);
         int tab=x+(personal?72:0);
         g.fill(tab,y+18,tab+72,y+20,ACTIVE);
@@ -285,7 +285,7 @@ public final class TeamTechScreen extends Screen {
         label(g,teamBadge,x+152,y+6,w-176,view.team().isEmpty()?GOLD:view.unlocked()?TEXT:DIM);
         label(g,"×",x+w-13,y+6,12,TEXT);
 
-        // Matrix wallet bar with live GTNH icons (all 5 DSP matrices) & tab completion bar
+        // Matrix wallet bar with live matrix icons & tab completion bar
         g.fill(x,y+20,x+w,y+40,0xff0d1d2d);
         g.fill(x,y+39,x+w,y+40,0xff1e384e);
         int[] balances={view.blue(),view.red(),view.yellow(),view.purple(),view.green()};
@@ -317,13 +317,13 @@ public final class TeamTechScreen extends Screen {
             }
         }
         if(!personal){
-            sectionLabel(g,"第一阶 · 母星科研与钛前化工（蓝 → 红 → 化工 → 黄）",x+8,y+43,w-16,DIM);
-            sectionLabel(g,"第二阶 · 星际航行、异星钛冶金与行星物流（星舰 → 粗钛酸浸 → 无底座 3×3 DSP 小尖塔 PLS）",x+8,y+43+rowHeight,w-16,GOLD);
+            sectionLabel(g,"第一阶 · 母星科研与钛前化工（电磁 → 能量 → 化工 → 结构）",x+8,y+43,w-16,DIM);
+            sectionLabel(g,"第二阶 · 星际航行、异星钛冶金与行星物流（星舰 → 粗钛酸浸 → 无底座 3×3 行星物流塔）",x+8,y+43+rowHeight,w-16,GOLD);
             sectionLabel(g,"第三阶 · 星际物流、空间翘曲与戴森球工程（7×7×8 ILS → 信息矩阵/引力矩阵 → 3D 戴森球）",x+8,y+43+rowHeight*2,w-16,ACTIVE);
             sectionLabel(g,"第四阶 · 反物质工程与宇宙矩阵（奇异物质 → 反物质燃料棒 → 宇宙矩阵 → 人造恒星）",x+8,y+43+rowHeight*3,w-16,GOLD);
         }
 
-        // Render node cards with crisp GTNH 32x32 item icons & animated researchable pulse
+        // Render node cards with crisp item icons & animated researchable pulse
         int bh=boxHeight(), bw=colStep()-8;
         float pulse=0.5f+0.5f*(float)Math.sin(System.currentTimeMillis()/260.0);
         int pulseBorder=lerpColor(0xff2aa9a5,0xff8cfff3,pulse);
@@ -369,7 +369,7 @@ public final class TeamTechScreen extends Screen {
             label(g,n.detail(),x+8,f+18,w-110,TEXT);
         }
         String hint=noticeTicks>0?notice:personal
-            ?"同队共享强化，按 蓝 → 红 → 黄 依次升级 · 方向键/Tab 切页 · [T] 关闭"
+            ?"同队共享强化，按 电磁 → 能量 → 结构 依次升级 · 方向键/Tab 切页 · [T] 关闭"
             :"悬停节点看完整说明与矩阵缺口 · 双击或 [Enter] 提交 · 方向键导航 · [T] 关闭";
         label(g,hint,x+8,f+34,w-110,noticeTicks>0?GOLD:DIM);
         String why=reason(n);

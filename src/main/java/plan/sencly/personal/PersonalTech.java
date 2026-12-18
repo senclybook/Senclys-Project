@@ -120,7 +120,7 @@ public final class PersonalTech {
     }
 
     private static int show(ServerPlayer player) {
-        player.sendSystemMessage(Component.literal("个人科技 · 当前 FTB 队伍共享，换队后使用新队进度。各分支依次消耗蓝、红、结构矩阵。点击预填，回车支付。"));
+        player.sendSystemMessage(Component.literal("个人科技 · 当前 FTB 队伍共享，换队后使用新队进度。各分支依次消耗电磁矩阵、能量矩阵、结构矩阵。点击预填，回车支付。"));
         for (Track track : Track.values()) {
             int level = rank(player, track);
             if (level < 0) {

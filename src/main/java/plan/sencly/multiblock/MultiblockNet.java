@@ -13,7 +13,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import plan.sencly.multiblock.MultiblockBlueprint.*;
 
-/** Streams compact GTNH-style 3D multiblock ghost hologram previews from server to client. */
+/** Streams compact 3D multiblock ghost hologram previews from server to client. */
 @EventBusSubscriber(modid = "sencly")
 public final class MultiblockNet {
     private MultiblockNet() {}
@@ -23,7 +23,7 @@ public final class MultiblockNet {
 
     public static void clearPreview() { latest = null; }
 
-    public record Ghost(BlockPos pos, byte kind, String expectedBlockId) {}
+    public record Ghost(BlockPos pos, byte kind, String expectedBlockId, String controllerId) {}
 
     public record Hologram(ResourceLocation dimension, BlockPos origin, List<Ghost> ghosts) implements CustomPacketPayload {
         public static final Type<Hologram> TYPE = new Type<>(ResourceLocation.parse("sencly:multiblock_hologram"));
@@ -39,6 +39,7 @@ public final class MultiblockNet {
                 b.writeBlockPos(g.pos);
                 b.writeByte(g.kind);
                 b.writeUtf(g.expectedBlockId, 64);
+                b.writeUtf(g.controllerId(), 64);
             }
         }
 
@@ -48,7 +49,7 @@ public final class MultiblockNet {
             int n = Math.min(256, b.readVarInt());
             List<Ghost> list = new ArrayList<>(n);
             for (int i = 0; i < n; i++) {
-                list.add(new Ghost(b.readBlockPos(), b.readByte(), b.readUtf(64)));
+                list.add(new Ghost(b.readBlockPos(), b.readByte(), b.readUtf(64), b.readUtf(64)));
             }
             return new Hologram(dim, origin, List.copyOf(list));
         }
@@ -63,6 +64,19 @@ public final class MultiblockNet {
         });
     }
 
+    private static byte kindForRole(Role role) {
+        return switch (role) {
+            case GLASS -> (byte) 2;
+            case BASE_CASING -> (byte) 4;
+            case CHEM_CASING -> (byte) 5;
+            case LOGISTICS_CASING -> (byte) 6;
+            case LOGISTICS_BASE -> (byte) 7;
+            case DYSON_CASING -> (byte) 8;
+            case DYSON_BASE -> (byte) 9;
+            default -> (byte) 1;
+        };
+    }
+
     /** Sends every mismatch slot (or next stack ring preview if formed) to the player for 20s 3D hologram display. */
     public static void sendPreview(ServerPlayer player, BlockPos origin, CheckResult res, MultiblockBlueprint bp) {
         List<Ghost> ghosts = new ArrayList<>();
@@ -70,16 +84,9 @@ public final class MultiblockNet {
             for (Mismatch m : res.mismatches()) {
                 byte kind = m.occupied() ? (byte) 3 : switch (m.expected()) {
                     case AIR -> (byte) 3;
-                    case GLASS -> (byte) 2;
-                    case BASE_CASING -> (byte) 4;
-                    case CHEM_CASING -> (byte) 5;
-                    case LOGISTICS_CASING -> (byte) 6;
-                    case LOGISTICS_BASE -> (byte) 7;
-                    case DYSON_CASING -> (byte) 8;
-                    case DYSON_BASE -> (byte) 9;
-                    default -> (byte) 1;
+                    default -> kindForRole(m.expected());
                 };
-                ghosts.add(new Ghost(MultiblockHost.toBlockPos(m.pos()), kind, m.preferredBlockId()));
+                ghosts.add(new Ghost(MultiblockHost.toBlockPos(m.pos()), kind, m.preferredBlockId(), bp.controllerId()));
             }
         } else if (res.tiers() < bp.maxTiers()) {
             // Show soft expansion ghost for next stackable tier!
@@ -87,9 +94,7 @@ public final class MultiblockNet {
             for (Slot s : bp.slotsForTiers(nextTier)) {
                 if (s.ly() >= res.tiers() && s.role() != Role.AIR) {
                     BlockPos wp = MultiblockHost.toBlockPos(res.facing().toWorld(MultiblockHost.toPos(origin), s.lx(), s.ly(), s.lz()));
-                    byte kind = s.role() == Role.GLASS ? (byte) 2
-                        : s.role() == Role.CHEM_CASING ? (byte) 5 : (byte) 1;
-                    ghosts.add(new Ghost(wp, kind, s.preferredBlockId()));
+                    ghosts.add(new Ghost(wp, kindForRole(s.role()), s.preferredBlockId(), bp.controllerId()));
                 }
             }
         }

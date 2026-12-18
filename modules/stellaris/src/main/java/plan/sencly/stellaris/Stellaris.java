@@ -296,7 +296,7 @@ public final class Stellaris {
 
     static void showPlayerChart(ServerPlayer player) {
         if (!canSurvey(player)) {
-            Sencly.tell(player, "尚未解锁「恒星系勘测」科技。请先按 T 在科技树提交研究（蓝×16 红×12 黄×4）。");
+            Sencly.tell(player, "尚未解锁「恒星系勘测」科技。请先按 T 在科技树提交研究（电磁矩阵×16、能量矩阵×12、结构矩阵×4）。");
             return;
         }
         StarterGalaxy.SystemPlan plan;
@@ -343,7 +343,7 @@ public final class Stellaris {
 
     static void showFlightReadiness(ServerPlayer player) {
         if (!canDepart(player)) {
-            Sencly.tell(player, "尚未解锁「星际航行」科技，禁止离开母星。请先完成「精密工程」与「恒星系勘测」，再按 T 提交「星际航行」（蓝×24 红×16 黄×12）。");
+            Sencly.tell(player, "尚未解锁「星际航行」科技，禁止离开母星。请先完成「精密工程」与「恒星系勘测」，再按 T 提交「星际航行」（电磁矩阵×24、能量矩阵×16、结构矩阵×12）。");
             return;
         }
         StarterGalaxy.SystemPlan plan;

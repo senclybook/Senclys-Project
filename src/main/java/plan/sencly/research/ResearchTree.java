@@ -17,11 +17,11 @@ public final class ResearchTree {
                 && purple >= c.purple && green >= c.green;
         }
         public String label() {
-            return "蓝×" + blue
-                + (red > 0 ? " 红×" + red : "")
-                + (yellow > 0 ? " 黄×" + yellow : "")
-                + (purple > 0 ? " 紫×" + purple : "")
-                + (green > 0 ? " 绿×" + green : "");
+            return "电磁矩阵×" + blue
+                + (red > 0 ? " 能量矩阵×" + red : "")
+                + (yellow > 0 ? " 结构矩阵×" + yellow : "")
+                + (purple > 0 ? " 信息矩阵×" + purple : "")
+                + (green > 0 ? " 引力矩阵×" + green : "");
         }
     }
     public record Node(String id, String label, List<String> parents, Cost cost) {

@@ -18,19 +18,35 @@ import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
 /**
- * Client-side 3D GTNH hologram preview renderer + live on-screen checklist HUD (zero mixins, Embeddium-safe).
+ * Client-side 3D hologram preview renderer + live on-screen checklist HUD (zero mixins, Embeddium-safe).
  * Ghost boxes fade dynamically and vanish the instant a matching block is placed at that position.
  */
 @EventBusSubscriber(modid = "sencly", value = Dist.CLIENT)
 public final class MultiblockPreviewRenderer {
     private static final long DURATION_MS = 20_000L;
 
+    private static MultiblockBlueprint.Role roleForKind(int kind) {
+        return switch (kind) {
+            case 1 -> MultiblockBlueprint.Role.CASING;
+            case 2 -> MultiblockBlueprint.Role.GLASS;
+            case 4 -> MultiblockBlueprint.Role.BASE_CASING;
+            case 5 -> MultiblockBlueprint.Role.CHEM_CASING;
+            case 6 -> MultiblockBlueprint.Role.LOGISTICS_CASING;
+            case 7 -> MultiblockBlueprint.Role.LOGISTICS_BASE;
+            case 8 -> MultiblockBlueprint.Role.DYSON_CASING;
+            case 9 -> MultiblockBlueprint.Role.DYSON_BASE;
+            default -> null;
+        };
+    }
+
     private static boolean satisfied(net.minecraft.client.multiplayer.ClientLevel level, MultiblockNet.Ghost g) {
         if (!level.hasChunkAt(g.pos())) return false;
         String actual = BuiltInRegistries.BLOCK.getKey(level.getBlockState(g.pos()).getBlock()).toString();
         if (actual.equals(g.expectedBlockId())) return true;
-        return (g.kind() == 4 || g.kind() == 7 || g.kind() == 9)
-            && (MultiblockBlueprint.isEnergyHatch(actual) || actual.equals("sencly:item_hatch"));
+        var role = roleForKind(g.kind());
+        // Mirror the live formation predicate: an energy/item hatch may sit in ANY casing or window slot,
+        // and a window may be built solid with the controller's native casing. Kind 3 = wrong block to clear.
+        return role != null && MultiblockBlueprint.matchesRole(role, g.controllerId(), actual);
     }
 
     @SubscribeEvent

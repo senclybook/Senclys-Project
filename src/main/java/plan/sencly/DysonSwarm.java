@@ -238,7 +238,7 @@ public final class DysonSwarm {
         return after;
     }
 
-    // ==================== 3x3x5 Multiblock EM-Rail Ejector ====================
+    // ==================== 5x3x5 Multiblock EM-Rail Ejector ====================
     public static final class EjectorBlock extends Block implements EntityBlock {
         static final net.minecraft.world.level.block.state.properties.DirectionProperty FACING = net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING;
         EjectorBlock(Properties p) {
@@ -527,7 +527,7 @@ public final class DysonSwarm {
         }
     }
 
-    // ==================== 3x3x5 Multiblock Ray Receiver ====================
+    // ==================== 5x5x4 Multiblock Ray Receiver ====================
     public static final class ReceiverBlock extends Block implements EntityBlock {
         static final net.minecraft.world.level.block.state.properties.DirectionProperty FACING = net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING;
         ReceiverBlock(Properties p) {
@@ -800,7 +800,7 @@ public final class DysonSwarm {
         }
     }
 
-    // ==================== 3x3x5 Multiblock Vertical Launching Silo (Dyson Sphere Shell) ====================
+    // ==================== 3x3x8 Multiblock Vertical Launching Silo (Dyson Sphere Shell) ====================
     public static final class SiloBlock extends Block implements EntityBlock {
         static final net.minecraft.world.level.block.state.properties.DirectionProperty FACING = net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING;
         SiloBlock(Properties p) {

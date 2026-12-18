@@ -32,6 +32,26 @@ public final class MultiblockBlueprintTest {
             }
         }
 
+        // 1b. DSP-inspired Matrix Lab silhouette: octagonal 5x5 pad + winged 3x3 glass lab tower (not a 3x3 cube).
+        {
+            int mMinX = 99, mMaxX = -99, mMinY = 99, mMaxY = -99, mMinZ = 99, mMaxZ = -99;
+            boolean hasWing = false, hasPorch = false;
+            for (Slot s : MultiblockBlueprint.MATRIX_TOWER.slotsForTiers(1)) {
+                mMinX = Math.min(mMinX, s.lx()); mMaxX = Math.max(mMaxX, s.lx());
+                mMinY = Math.min(mMinY, s.ly()); mMaxY = Math.max(mMaxY, s.ly());
+                mMinZ = Math.min(mMinZ, s.lz()); mMaxZ = Math.max(mMaxZ, s.lz());
+                if (s.ly() == -1) check(!(Math.abs(s.lx()) == 2 && (s.lz() == -1 || s.lz() == 3)),
+                    "matrix lab pad corners must stay notched/free");
+                if (s.ly() >= 1) check(Math.abs(s.lx()) <= 1 && s.lz() >= 0 && s.lz() <= 2,
+                    "matrix lab upper tower must stay a 3x3 core");
+                if (s.ly() == 0 && Math.abs(s.lx()) == 2 && s.lz() == 1) hasWing = true;
+                if (s.ly() == 0 && s.lz() == -1 && Math.abs(s.lx()) == 1) hasPorch = true;
+            }
+            check(mMaxX - mMinX + 1 == 5 && mMaxZ - mMinZ + 1 == 5 && mMaxY - mMinY + 1 == 3,
+                "matrix lab tier1 must fit a 5x5x3 pad+tower envelope");
+            check(hasWing && hasPorch, "matrix lab must have DSP-style side wings and front porch rails");
+        }
+
         // 2. Energy & Item Hatch substitution on Layer -1 base must form and record exact hatch coordinates.
         var hatchWorld = build(origin, Facing.EAST, 2);
         Pos ePos = Facing.EAST.toWorld(origin, -1, -1, 1);
@@ -141,7 +161,7 @@ public final class MultiblockBlueprintTest {
             }
         }
 
-        // 8. Post-Titanium 3x3x5 PLS & 7x7x8 Starport ILS Multiblock Towers (exact bounds, 4-way rotation + base hatches)
+        // 8. DSP-inspired PLS pad/shaft/dish/mast & 7x7x8 Starport ILS Multiblock Towers (envelope bounds, 4-way rotation + base hatches)
         for (Facing f : Facing.values()) {
             Map<Pos, String> plsWorld = new HashMap<>();
             int minX = 99, maxX = -99, minY = 99, maxY = -99, minZ = 99, maxZ = -99;
@@ -151,8 +171,15 @@ public final class MultiblockBlueprintTest {
                 minZ = Math.min(minZ, s.lz()); maxZ = Math.max(maxZ, s.lz());
                 plsWorld.put(f.toWorld(origin, s.lx(), s.ly(), s.lz()), s.preferredBlockId());
             }
-            check(maxX - minX + 1 == 3 && maxZ - minZ + 1 == 3 && maxY - minY + 1 == 5,
-                "PLS must be strictly 3x3x5");
+            check(maxX - minX + 1 == 5 && maxZ - minZ + 1 == 5 && maxY - minY + 1 == 6,
+                "PLS must fit a 5x5x6 DSP-style pad+spire envelope");
+            for (Slot s : MultiblockBlueprint.PLANETARY_TOWER.slotsForTiers(1)) {
+                if (s.ly() <= 0) check(!(Math.abs(s.lx()) == 2 && (s.lz() == -1 || s.lz() == 3)),
+                    "PLS pad corners must stay notched/free at y=" + s.ly());
+                if (s.ly() == 1 || s.ly() == 2) check(Math.abs(s.lx()) <= 1 && s.lz() >= 0 && s.lz() <= 2,
+                    "PLS shaft must narrow to a 3x3 at y=" + s.ly());
+                if (s.ly() == 4) check(s.lx() == 0 && s.lz() == 1, "PLS antenna mast must be a 1x1 spire");
+            }
             Pos peH = f.toWorld(origin, -1, -1, 1);
             Pos piH = f.toWorld(origin, 1, -1, 1);
             plsWorld.put(peH, "sencly:energy_hatch");
@@ -161,7 +188,7 @@ public final class MultiblockBlueprintTest {
                 origin, Facing.NORTH, p -> plsWorld.getOrDefault(p, "minecraft:air"));
             check(pr.formed() && pr.facing() == f && pr.energyHatches().equals(List.of(peH))
                 && pr.itemHatches().equals(List.of(piH)),
-                "PLS 3x3x5 must form with hatches facing=" + f + " bad=" + pr.mismatches());
+                "PLS DSP-spire must form with hatches facing=" + f + " bad=" + pr.mismatches());
 
             Map<Pos, String> ilsWorld = new HashMap<>();
             int iMinX = 99, iMaxX = -99, iMinY = 99, iMaxY = -99, iMinZ = 99, iMaxZ = -99;
@@ -262,6 +289,6 @@ public final class MultiblockBlueprintTest {
                 "obstructed space above tower must block upgrade cleanly");
         }
 
-        System.out.println("PASS: MultiblockBlueprint (Matrix + Chemical + 3x3x5 PLS + 7x7x8 Starport ILS + 5x3x5 Rail / 5x5x4 Ray / 3x3x8 Silo + Tier Auto-Upgrade)");
+        System.out.println("PASS: MultiblockBlueprint (Matrix DSP-lab + Chemical notched-vessel/column + PLS pad-spire + 7x7x8 Starport ILS + 5x3x5 Rail / 5x5x4 Ray / 3x3x8 Silo + Tier Auto-Upgrade)");
     }
 }

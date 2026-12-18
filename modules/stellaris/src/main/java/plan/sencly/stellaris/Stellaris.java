@@ -85,7 +85,7 @@ public final class Stellaris {
 
     private void setup(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {
-            // GTNH sulfuric-acid leaching in the 3x3x3 Chemical Reaction Tower: 3x titanium dust + sulfur recovery.
+            // GTNH sulfuric-acid leaching in the notched-vessel Chemical Tower: 3x titanium dust + sulfur recovery.
             ChemicalTower.registerReaction(
                 "titanium_acid_leach", 120,
                 Map.of("sencly_stellaris:raw_titanium", 1, "sencly:sulfuric_acid", 1),

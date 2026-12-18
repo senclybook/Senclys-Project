@@ -97,7 +97,8 @@ public final class MultiblockBlueprint {
     public String dimensionsLabel() {
         return switch (id) {
             case "sencly:chemical_tower" -> "5×5底+3×3塔";
-            case "sencly:planetary_tower" -> "3×3×5";
+            case "sencly:matrix_tower" -> "5×5底+3×3塔";
+            case "sencly:planetary_tower" -> "5×5底/3×3塔+天线";
             case "sencly:rail_ejector" -> "5×3×5";
             case "sencly:ray_receiver" -> "5×5×4";
             case "sencly:vertical_silo" -> "3×3×8";
@@ -108,20 +109,27 @@ public final class MultiblockBlueprint {
 
     /** Horizontal footprint label used by JEI when showing per-tier heights. */
     public String footprintLabel() {
-        return "sencly:chemical_tower".equals(id) ? "5×5" : "3×3";
+        return switch (id) {
+            case "sencly:chemical_tower", "sencly:matrix_tower", "sencly:planetary_tower" -> "5×5";
+            default -> "3×3";
+        };
     }
 
     /** Per-tier JEI header: chemical tower is a tapered notched 5x5 base + 3x3 column, never a 5x5 box. */
     public String tieredDimensionsLabel(int hCount) {
-        return "sencly:chemical_tower".equals(id) ? "5×5底+3×3塔 高" + hCount : footprintLabel() + "×" + hCount;
+        return switch (id) {
+            case "sencly:chemical_tower", "sencly:matrix_tower" -> "5×5底+3×3塔 高" + hCount;
+            default -> footprintLabel() + "×" + hCount;
+        };
     }
 
     /**
-     * Canonical GTNH + DSP 3x3x3(+stackable) Matrix Research Tower:
-     *   Layer -1 (base, 3x3):   9x machine_casing (any base casing may be replaced by energy_hatch or item_hatch)
-     *   Layer  0 (core, 3x3):   front-center = matrix_lab controller, 4 corners = machine_casing,
-     *                           3 side/back walls = research_glass, center = air (hollow chamber)
-     *   Extra tiers (2..4):     stackable ring of 4 corner machine_casing + 4 wall research_glass + hollow center
+     * DSP-inspired Matrix Lab (not a plain 3x3 cube): wide octagonal launch-pad base, winged 3x3 glass lab chamber
+     * and a stackable 3x3 matrix core tower (1..4 tiers, 3..6 layers tall).
+     *   Layer -1 (pad):        notched 5x5 octagonal platform of machine_casing centred on the controller (hatches anywhere)
+     *   Layer  0 (lab):        front-center matrix_lab controller, 3x3 casing/glass chamber with hollow core, plus
+     *                          DSP-style side wings, a rear spine strut and a two-rail front porch on the pad
+     *   Extra tiers (2..4):    3x3 ring of 4 corner machine_casing + 4 wall research_glass + hollow center
      *   Top cap (3x3):          8 perimeter machine_casing + 1 center research_glass skylight
      */
     public static final MultiblockBlueprint MATRIX_TOWER = buildMatrixTower();
@@ -138,12 +146,14 @@ public final class MultiblockBlueprint {
     public static final MultiblockBlueprint CHEMICAL_TOWER = buildChemicalTower();
 
     /**
-     * Post-Titanium GTNH 3x3x5 Planetary Logistics Tower (PLS):
-     *   Layer -1 (3x3 base):    9x logistics_casing (any base slot replaceable by energy_hatch or item_hatch)
-     *   Layer  0 (3x3 core):    front-center = planetary_tower controller, 4 corners logistics_casing,
-     *                           3 side/back walls research_glass, center = air
-     *   Layers 1..2 (3x3 shaft):4 corners logistics_casing + 4 walls research_glass + hollow center air
-     *   Layer  3 (3x3 crown):   8 perimeter logistics_casing launch deck + open center drone bay (air)
+     * DSP-inspired Planetary Logistics Station ("little nail / mini spire"): octagonal pad, 3x3 hub with three
+     * outrigger legs, slender 3x3 shaft, wide notched dish-collar deck with an open drone bay and a single mast spike.
+     *   Layer -1 (pad):         notched 5x5 octagonal platform of logistics_casing centred on (0, lz=1); hatches anywhere
+     *   Layer  0 (hub):         front-center planetary_tower controller, 3x3 hub (4 corners logistics_casing, 4 glass walls,
+     *                           hollow core) plus three outrigger legs on the pad (left/right/back)
+     *   Layers 1..2 (shaft):    3x3 glass shaft: 4 logistics_casing corner pylons + 4 glass walls + hollow lift core
+     *   Layer  3 (dish deck):   wide notched 5x5 collar/deck of logistics_casing with an open 1x1 drone bay in the centre
+     *   Layer  4 (spire):       1x1 central logistics_casing antenna mast above the bay (total height 6 layers)
      */
     public static final MultiblockBlueprint PLANETARY_TOWER = buildPlanetaryTower();
 
@@ -195,13 +205,14 @@ public final class MultiblockBlueprint {
 
     private static MultiblockBlueprint buildMatrixTower() {
         List<Slot> base = new ArrayList<>();
-        // Layer y = -1: solid 3x3 base (lx in -1..1, lz in 0..2), hatches allowed anywhere on base!
-        for (int lz = 0; lz <= 2; lz++) {
-            for (int lx = -1; lx <= 1; lx++) {
-                base.add(new Slot(lx, -1, lz, Role.BASE_CASING, "sencly:machine_casing"));
+        // Layer -1: DSP-style octagonal launch pad = notched 5x5 centred on local (0, lz=1). Hatches may replace any pad slot.
+        for (int lz = -1; lz <= 3; lz++) {
+            for (int lx = -2; lx <= 2; lx++) {
+                boolean corner = Math.abs(lx) == 2 && (lz == -1 || lz == 3);
+                if (!corner) base.add(new Slot(lx, -1, lz, Role.BASE_CASING, "sencly:machine_casing"));
             }
         }
-        // Layer y = 0: controller at (0,0,0), corners casing, side/back walls research_glass, center air
+        // Layer 0: 3x3 glass lab chamber with canted corners and hollow core.
         for (int lz = 0; lz <= 2; lz++) {
             for (int lx = -1; lx <= 1; lx++) {
                 if (lx == 0 && lz == 0) {
@@ -215,7 +226,14 @@ public final class MultiblockBlueprint {
                 }
             }
         }
-        // Stackable upper ring (relative to tier offset y = 1, 2, 3): 4 corners casing, 4 walls glass, center air
+        // DSP lab accents on the pad: side experimental wings, rear spine strut, and a two-rail front porch with an open aisle.
+        base.add(new Slot(-2, 0, 1, Role.CASING, "sencly:machine_casing"));
+        base.add(new Slot(2, 0, 1, Role.CASING, "sencly:machine_casing"));
+        base.add(new Slot(0, 0, 3, Role.CASING, "sencly:machine_casing"));
+        base.add(new Slot(-1, 0, -1, Role.CASING, "sencly:machine_casing"));
+        base.add(new Slot(1, 0, -1, Role.CASING, "sencly:machine_casing"));
+        base.add(new Slot(0, 0, -1, Role.AIR, "minecraft:air"));
+        // Stackable upper ring (relative y=1,2,3): 4 corners casing, 4 walls glass, center air
         List<Slot> ring = new ArrayList<>();
         for (int lz = 0; lz <= 2; lz++) {
             for (int lx = -1; lx <= 1; lx++) {
@@ -228,7 +246,7 @@ public final class MultiblockBlueprint {
                 }
             }
         }
-        // Top cap (relative to tier=1 at y = 1; shifted up by tiers-1): 8 casing perimeter + center glass skylight
+        // Top cap (relative to tier=1 at y=1; shifted up by tiers-1): 8 casing perimeter + center glass skylight
         List<Slot> cap = new ArrayList<>();
         for (int lz = 0; lz <= 2; lz++) {
             for (int lx = -1; lx <= 1; lx++) {
@@ -298,13 +316,14 @@ public final class MultiblockBlueprint {
 
     private static MultiblockBlueprint buildPlanetaryTower() {
         List<Slot> base = new ArrayList<>();
-        // Layer y = -1: solid 3x3 titanium logistics base (lx in -1..1, lz in 0..2), hatches allowed anywhere!
-        for (int lz = 0; lz <= 2; lz++) {
-            for (int lx = -1; lx <= 1; lx++) {
-                base.add(new Slot(lx, -1, lz, Role.LOGISTICS_BASE, "sencly:logistics_casing"));
+        // Layer -1: DSP octagonal landing pad = notched 5x5 centred on local (0, lz=1); any slot accepts a hatch.
+        for (int lz = -1; lz <= 3; lz++) {
+            for (int lx = -2; lx <= 2; lx++) {
+                boolean corner = Math.abs(lx) == 2 && (lz == -1 || lz == 3);
+                if (!corner) base.add(new Slot(lx, -1, lz, Role.LOGISTICS_BASE, "sencly:logistics_casing"));
             }
         }
-        // Layer y = 0: controller at (0,0,0), 4 corners logistics_casing, 3 walls research_glass, hollow center
+        // Layer 0: 3x3 hub (controller front-centre, casing corners, glass walls, hollow core) + three outrigger legs.
         for (int lz = 0; lz <= 2; lz++) {
             for (int lx = -1; lx <= 1; lx++) {
                 if (lx == 0 && lz == 0) {
@@ -318,7 +337,10 @@ public final class MultiblockBlueprint {
                 }
             }
         }
-        // Layers y = 1..2: 3x3 vertical shaft (4 corners casing + 4 faces glass + hollow center air)
+        base.add(new Slot(-2, 0, 1, Role.LOGISTICS_CASING, "sencly:logistics_casing"));
+        base.add(new Slot(2, 0, 1, Role.LOGISTICS_CASING, "sencly:logistics_casing"));
+        base.add(new Slot(0, 0, 3, Role.LOGISTICS_CASING, "sencly:logistics_casing"));
+        // Layers 1..2: slender 3x3 shaft (4 pylon corners + 4 glass faces + hollow lift core)
         for (int y = 1; y <= 2; y++) {
             for (int lz = 0; lz <= 2; lz++) {
                 for (int lx = -1; lx <= 1; lx++) {
@@ -332,17 +354,20 @@ public final class MultiblockBlueprint {
                 }
             }
         }
-        // Layer y = 3: 3x3 launch deck rim (8 casing perimeter + open center drone bay air) -> total 3x3x5!
-        List<Slot> cap = new ArrayList<>();
-        for (int lz = 0; lz <= 2; lz++) {
-            for (int lx = -1; lx <= 1; lx++) {
+        // Layer 3: wide notched 5x5 dish-collar deck around the open 1x1 drone bay (centre local (0,3,1) = air)
+        for (int lz = -1; lz <= 3; lz++) {
+            for (int lx = -2; lx <= 2; lx++) {
+                boolean corner = Math.abs(lx) == 2 && (lz == -1 || lz == 3);
+                if (corner) continue;
                 if (lx == 0 && lz == 1) {
-                    cap.add(new Slot(lx, 3, lz, Role.AIR, "minecraft:air"));
+                    base.add(new Slot(lx, 3, lz, Role.AIR, "minecraft:air"));
                 } else {
-                    cap.add(new Slot(lx, 3, lz, Role.LOGISTICS_CASING, "sencly:logistics_casing"));
+                    base.add(new Slot(lx, 3, lz, Role.LOGISTICS_CASING, "sencly:logistics_casing"));
                 }
             }
         }
+        // Layer 4: 1x1 antenna mast spike above the bay -> total 6 layers tall, clearly not a 3x3 box tower.
+        List<Slot> cap = List.of(new Slot(0, 4, 1, Role.LOGISTICS_CASING, "sencly:logistics_casing"));
         return new MultiblockBlueprint("sencly:planetary_tower", "sencly:planetary_tower", base, List.of(), cap, 1);
     }
 

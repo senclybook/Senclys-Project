@@ -1506,7 +1506,7 @@ public final class Smoke {
         verifyTitanium(mars);
         verifySealedVisor(l,p);
 
-        // 4. Live 3x3x5 Planetary Logistics Tower (PLS) formation, team ownership, hatches & drone dispatch!
+        // 4. Live DSP-spire Planetary Logistics Station (PLS) pad/shaft/dish/mast formation, team ownership, hatches & drone dispatch!
         var teamId = plan.sencly.research.Research.teamId(p);
         check(teamId != null, "FTB team id resolved for test player");
         BlockPos plsA = line.north(24);
@@ -1519,7 +1519,7 @@ public final class Smoke {
         var supPls = (LogisticsTower.TowerBE) l.getBlockEntity(plsA);
         var demPls = (LogisticsTower.TowerBE) l.getBlockEntity(plsB);
         check(supPls != null && demPls != null && supPls.checkAndUpdate(l).formed() && demPls.checkAndUpdate(l).formed(),
-            "3x3x5 PLS multiblock towers formed live");
+            "DSP-spire PLS multiblock towers formed live");
         supPls.rebindTeam(teamId);
         demPls.rebindTeam(teamId);
         var eCap = l.getCapability(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.BLOCK,
@@ -1527,7 +1527,7 @@ public final class Smoke {
         var iCap = l.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK,
             plan.sencly.multiblock.MultiblockHost.toBlockPos(iPos), Direction.EAST);
         check(eCap != null && eCap.receiveEnergy(1500, false) == 1000 && iCap != null && iCap.getSlots() == 6,
-            "3x3x5 PLS energy_hatch (1000 FE/t) & item_hatch bound");
+            "DSP-spire PLS energy_hatch (1000 FE/t) & item_hatch bound");
         supPls.mode = LogisticsMath.Mode.SUPPLY; supPls.channel = 1; supPls.energy = 20_000;
         supPls.setItem(0, new ItemStack(Items.IRON_INGOT, 16));
         supPls.setItem(LogisticsTower.SLOT_DRONES, new ItemStack(LogisticsTower.DRONE.get(), 2));
@@ -1535,7 +1535,7 @@ public final class Smoke {
         supPls.tickServer(l); demPls.tickServer(l);
         LogisticsTower.dispatchWaitingTowers(l.getServer());
         check(demPls.getItem(0).is(Items.IRON_INGOT) && demPls.getItem(0).getCount() == 16 && supPls.getItem(0).isEmpty(),
-            "3x3x5 PLS team-bound drone dispatch moved 16 items on channel #1");
+            "DSP-spire PLS team-bound drone dispatch moved 16 items on channel #1");
 
         // 5. Live 7x7x8 Cross-Dimension ILS (stellaris:moon -> minecraft:overworld) with full/empty Energy Cell filter!
         BlockPos ilsMoonPos = new BlockPos(0, 120, 0);
@@ -1572,11 +1572,11 @@ public final class Smoke {
             moon.setChunkForced(0, 0, false);
         }
 
-        // 6. Live 3x3x3 Chemical Reaction Tower GTNH 3x Titanium Acid Leaching!
+        // 6. Live DSP/GTNH notched-vessel Chemical Tower 3x Titanium Acid Leaching!
         BlockPos chemPos = line.north(24).west(10);
         placeBlueprint(l, chemPos, plan.sencly.multiblock.MultiblockBlueprint.CHEMICAL_TOWER, null, null);
         var chem = (ChemicalTower.ReactorBE) l.getBlockEntity(chemPos);
-        check(chem != null && chem.checkAndUpdate(l).formed(), "3x3x3 Chemical Tower formed live");
+        check(chem != null && chem.checkAndUpdate(l).formed(), "notched-vessel + 3x3 column Chemical Tower formed live");
         chem.receiveEnergy(30_000, false);
         chem.setItem(0, new ItemStack(plan.sencly.stellaris.StellarisItems.RAW_TITANIUM.get(), 1));
         chem.setItem(1, new ItemStack(ChemicalTower.SULFURIC_ACID.get(), 1));
@@ -1605,7 +1605,7 @@ public final class Smoke {
         BlockPos matPos = line.north(24).west(18);
         placeBlueprint(l, matPos, plan.sencly.multiblock.MultiblockBlueprint.MATRIX_TOWER, null, null);
         var lab = (MatrixManufacturer) l.getBlockEntity(matPos);
-        check(lab != null && lab.checkAndUpdate(l).formed(), "3x3x3 Matrix Tower formed for Purple/Green synthesis");
+        check(lab != null && lab.checkAndUpdate(l).formed(), "DSP-lab style Matrix Tower formed for Purple/Green synthesis");
         lab.bindResearchTeam(p);
         lab.manufacturing = true;
         lab.receiveEnergy(30_000, false);
@@ -1658,7 +1658,7 @@ public final class Smoke {
         for (int t = 0; t < 45; t++) ej.tickServer(l);
         int sailsAfter = DysonSwarm.getActiveSails(l.getServer());
         check(sailsAfter == sailsBefore + 1 && ej.countSails() == 1,
-            "3x3x5 EM-Rail Ejector launched 1 Solar Sail into star orbit (active=" + sailsAfter + ")");
+            "5x3x5 EM-Rail Ejector launched 1 Solar Sail into star orbit (active=" + sailsAfter + ")");
         // Place Accumulators at front face AND outside base energy_hatch to prove both direct & hatch power export!
         l.setBlockAndUpdate(rxPos.north(), PowerGrid.ACCUMULATOR.get().defaultBlockState());
         BlockPos rxHatchBlock = plan.sencly.multiblock.MultiblockHost.toBlockPos(rxHatch);
@@ -1667,26 +1667,26 @@ public final class Smoke {
         var accHatch = (PowerGrid.Bank) l.getBlockEntity(rxHatchBlock.east());
         var rxHatchCap = l.getCapability(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.BLOCK, rxHatchBlock, Direction.EAST);
         check(rxHatchCap != null && rxHatchCap.canExtract() && !rxHatchCap.canReceive(),
-            "3x3x5 Ray Receiver energy_hatch auto-switches to output dynamo mode");
+            "5x5x4 Ray Receiver energy_hatch auto-switches to output dynamo mode");
         rx.tickServer(l);
         int stdOut = rx.lastOutput;
         check(stdOut == DysonMath.rayReceiverOutput(sailsAfter, nodesBefore, true, false)
                 && acc != null && acc.getEnergyStored() > 0 && accHatch != null && accHatch.getEnergyStored() > 0,
-            "3x3x5 Ray Receiver generated " + stdOut + " FE/t and fed both controller & base energy_hatch Accumulators");
+            "5x5x4 Ray Receiver generated " + stdOut + " FE/t and fed both controller & base energy_hatch Accumulators");
         rx.setItem(0, new ItemStack(DysonSwarm.GRAVITON_LENS.get(), 1));
         rx.tickServer(l);
         check(rx.lastOutput == DysonMath.rayReceiverOutput(sailsAfter, nodesBefore, true, true) && rx.lensTicks > 0,
-            "3x3x5 Ray Receiver Graviton Lens boosted output 1.5x to " + rx.lastOutput + " FE/t");
-        // Launch 1 Small Carrier Rocket from 3x3x5 Vertical Launching Silo -> builds Dyson Sphere Shell Node & boosts Receiver!
+            "5x5x4 Ray Receiver Graviton Lens boosted output 1.5x to " + rx.lastOutput + " FE/t");
+        // Launch 1 Small Carrier Rocket from 3x3x8 Vertical Launching Silo -> builds Dyson Sphere Shell Node & boosts Receiver!
         silo.receiveEnergy(64_000, false);
         silo.setItem(0, new ItemStack(DysonSwarm.CARRIER_ROCKET.get(), 2));
         for (int t = 0; t < 65; t++) silo.tickServer(l);
         int nodesAfter = DysonSwarm.getActiveNodes(l.getServer());
         check(nodesAfter == nodesBefore + 1 && silo.countRockets() == 1,
-            "3x3x5 Vertical Launching Silo launched 1 Carrier Rocket into Dyson Sphere shell (nodes=" + nodesAfter + ")");
+            "3x3x8 Vertical Launching Silo launched 1 Carrier Rocket into Dyson Sphere shell (nodes=" + nodesAfter + ")");
         rx.tickServer(l);
         check(rx.lastOutput == DysonMath.rayReceiverOutput(sailsAfter, nodesAfter, true, true),
-            "3x3x5 Ray Receiver scaled up with new Dyson Sphere node to " + rx.lastOutput + " FE/t");
+            "5x5x4 Ray Receiver scaled up with new Dyson Sphere node to " + rx.lastOutput + " FE/t");
         // Verify physical Solar Orbital Observation Deck materializes cleanly in 3D star_space!
         plan.sencly.stellaris.StarshipEntity.ensureObservationDeck(starSpace);
         BlockPos deckFloor = new BlockPos(

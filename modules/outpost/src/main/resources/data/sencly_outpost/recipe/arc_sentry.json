@@ -1,0 +1,14 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "energy",
+  "category": "building",
+  "pattern": ["CIC","BMB"," F "],
+  "key": {
+    "C": {"item":"sencly:coil"},
+    "I": {"item":"minecraft:iron_ingot"},
+    "B": {"item":"sencly:circuit"},
+    "M": {"item":"sencly:motor"},
+    "F": {"item":"sencly:machine_frame"}
+  },
+  "result": {"id":"sencly_outpost:arc_sentry","count":1}
+}

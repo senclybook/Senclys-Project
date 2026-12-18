@@ -1,0 +1,30 @@
+{
+  "type": "sencly:fabrication",
+  "station": "induction_furnace",
+  "requires": "stellar_materials",
+  "ticks": 200,
+  "rate": 128,
+  "hot": true,
+  "inputs": [
+    {
+      "id": "sencly:titanium_frame",
+      "count": 1
+    },
+    {
+      "id": "sencly:alloy_steel",
+      "count": 4
+    },
+    {
+      "id": "sencly:graphite",
+      "count": 2
+    },
+    {
+      "id": "sencly:crystal_lattice",
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "sencly:stellar_alloy",
+    "count": 6
+  }
+}

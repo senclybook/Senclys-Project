@@ -46,10 +46,12 @@ public final class Research extends SavedData {
         DeferredRegister<RecipeSerializer<?>> types = DeferredRegister.create(Registries.RECIPE_SERIALIZER, "sencly");
         types.register("research_shaped", () -> ResearchShaped.SERIALIZER);
         types.register("assembly", () -> plan.sencly.AssemblyRecipe.SERIALIZER);
+        types.register("fabrication", () -> plan.sencly.FabricationRecipe.SERIALIZER);
         types.register(bus);
         DeferredRegister<net.minecraft.world.item.crafting.RecipeType<?>> machines =
             DeferredRegister.create(Registries.RECIPE_TYPE, "sencly");
         machines.register("assembly", () -> plan.sencly.AssemblyRecipe.TYPE);
+        machines.register("fabrication", () -> plan.sencly.FabricationRecipe.TYPE);
         machines.register(bus);
         NeoForge.EVENT_BUS.addListener(Research::commands);
         NeoForge.EVENT_BUS.addListener(Research::onPlayerTick);
@@ -252,9 +254,10 @@ public final class Research extends SavedData {
 
     /** Authorization for the Sencly assembler. Vanilla player/crafter matching stays unchanged. */
     public static boolean canAutomate(Level level, net.minecraft.world.item.crafting.CraftingRecipe recipe, UUID team) {
-        return !(recipe instanceof ResearchShaped gated)
-            || (level instanceof ServerLevel world && world.getServer().isSameThread()
-                && isTeamUnlocked(world, team, gated.requiredResearch()));
+        String key=recipe instanceof ResearchShaped gated ? gated.requiredResearch()
+            : recipe instanceof plan.sencly.AssemblyRecipe job ? job.requiredResearch() : "";
+        return key.isEmpty() || (level instanceof ServerLevel world && world.getServer().isSameThread()
+                && isTeamUnlocked(world, team, key));
     }
 
     public static boolean matchesAutomation(Level level, net.minecraft.world.item.crafting.CraftingRecipe recipe,

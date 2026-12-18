@@ -60,7 +60,10 @@ final class CreativeTabs {
                     "logistics_drone", "interstellar_tower", "logistics_vessel", "dyson_casing",
                     "rail_ejector", "solar_sail", "ray_receiver", "graviton_lens", "vertical_silo",
                     "carrier_rocket");
-                if (ModList.get().isLoaded("sencly_outpost")) add(output, "sencly", "star_core");
+                if (ModList.get().isLoaded("sencly_outpost")) {
+                    add(output, "sencly", "star_core");
+                    add(output, "sencly_outpost", "relay", "arc_sentry", "coil_round");
+                }
             }).build());
     }
 

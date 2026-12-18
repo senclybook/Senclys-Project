@@ -3,18 +3,26 @@
   "requires": "information_matrix",
   "category": "misc",
   "pattern": [
-    "TGT",
-    "MPM",
-    "TGT"
+    "TLT",
+    "PMP",
+    "TLT"
   ],
   "key": {
-    "T": { "item": "sencly_stellaris:titanium_alloy" },
-    "G": { "item": "minecraft:glass" },
-    "M": { "item": "sencly:micro_crystal" },
-    "P": { "item": "sencly:matrix_purple" }
+    "T": {
+      "item": "sencly_stellaris:titanium_alloy"
+    },
+    "L": {
+      "item": "sencly:focus_lens"
+    },
+    "P": {
+      "item": "sencly:photonic_core"
+    },
+    "M": {
+      "item": "sencly:matrix_purple"
+    }
   },
   "result": {
     "id": "sencly:graviton_lens",
-    "count": 2
+    "count": 4
   }
 }

@@ -1,0 +1,24 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "orbital_fabrication",
+  "category": "misc",
+  "pattern": [
+    "AAA",
+    "BTB"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:alloy_steel"
+    },
+    "B": {
+      "item": "sencly:belt"
+    },
+    "T": {
+      "item": "sencly:titanium_frame"
+    }
+  },
+  "result": {
+    "id": "sencly:line_rail",
+    "count": 6
+  }
+}

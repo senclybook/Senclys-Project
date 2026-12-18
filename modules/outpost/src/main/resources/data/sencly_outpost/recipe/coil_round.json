@@ -1,0 +1,6 @@
+{
+  "type":"minecraft:crafting_shapeless",
+  "category":"misc",
+  "ingredients":[{"item":"minecraft:copper_ingot"},{"item":"minecraft:iron_ingot"},{"item":"minecraft:redstone"}],
+  "result":{"id":"sencly_outpost:coil_round","count":16}
+}

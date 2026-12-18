@@ -1,0 +1,17 @@
+{
+  "type": "sencly:fabrication",
+  "station": "induction_furnace",
+  "requires": "metallurgy",
+  "ticks": 80,
+  "rate": 32,
+  "inputs": [
+    {
+      "id": "minecraft:charcoal",
+      "count": 4
+    }
+  ],
+  "result": {
+    "id": "sencly:graphite",
+    "count": 3
+  }
+}

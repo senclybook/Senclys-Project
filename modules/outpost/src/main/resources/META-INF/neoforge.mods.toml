@@ -6,7 +6,7 @@ license="All Rights Reserved"
 modId="sencly_outpost"
 version="0.3.0"
 displayName="天书工程 · 前哨航线与星潮防守模块"
-description="母港安全区、48~80 格前哨航线补给与可选三波星潮防守。"
+description="母港安全区、48~80 格前哨航线补给与电磁哨塔、三波防守与可选五波强潮。"
 authors="Sencly"
 
 [[dependencies.sencly_outpost]]

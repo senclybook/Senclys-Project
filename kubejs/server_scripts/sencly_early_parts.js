@@ -48,11 +48,11 @@ ServerEvents.recipes(event => {
   foundry('foundry_coal_steel', steel, 1, 80, iron, mc('coal'))
   foundry('foundry_charcoal_steel', steel, 1, 80, iron, mc('charcoal'))
   // 化工高纯石墨炼钢：1 铁 + 1 石墨 -> 2 钢（提速且翻倍）
-  foundry('foundry_graphite_steel', steel, 2, 60, iron, s('graphite'))
+  foundry('foundry_graphite_steel', steel, 1, 36, iron, s('graphite'))
   // 铸造安山合金：1 铁锭 + 1 安山岩 -> 4 安山合金，解决前期扩采矿机与分合器瓶颈
   foundry('foundry_andesite_alloy', c('andesite_alloy'), 4, 72, iron, mc('andesite'))
   // 钢芯高产线圈：1 铜线 + 1 钢锭 -> 4 铜线圈（铁芯 2 倍产率）
-  foundry('foundry_steel_coils', coil, 4, 80, wire, steel)
+  foundry('foundry_steel_coils', coil, 2, 64, wire, steel)
   // 铜钢复合机架：1 钢锭 + 1 铜锭 -> 4 标准机架（钢铁 2 倍产率）
   foundry('foundry_steel_frame', frame, 4, 80, steel, copper)
 })

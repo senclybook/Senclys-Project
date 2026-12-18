@@ -1,19 +1,28 @@
 {
   "type": "sencly:research_shaped",
-  "requires": "planetary_logistics",
+  "requires": "orbital_fabrication",
   "category": "misc",
   "pattern": [
-    "TCT",
-    "CPC",
-    "TCT"
+    "TFT",
+    "PCP",
+    "TFT"
   ],
   "key": {
-    "T": { "item": "sencly_stellaris:titanium_alloy" },
-    "C": { "item": "sencly:machine_casing" },
-    "P": { "item": "sencly:plastic_sheet" }
+    "T": {
+      "item": "sencly_stellaris:titanium_alloy"
+    },
+    "F": {
+      "item": "sencly:titanium_frame"
+    },
+    "P": {
+      "item": "sencly:plastic_sheet"
+    },
+    "C": {
+      "item": "sencly:sealed_frame"
+    }
   },
   "result": {
     "id": "sencly:logistics_casing",
-    "count": 4
+    "count": 12
   }
 }

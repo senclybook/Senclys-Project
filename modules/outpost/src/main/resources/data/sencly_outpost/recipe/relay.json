@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [" R ","CBC"," I "],
+  "key": {
+    "R": {"item":"minecraft:redstone"},
+    "C": {"item":"minecraft:copper_ingot"},
+    "B": {"item":"minecraft:barrel"},
+    "I": {"item":"minecraft:iron_ingot"}
+  },
+  "result": {"id":"sencly_outpost:relay","count":1}
+}

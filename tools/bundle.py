@@ -2,7 +2,7 @@
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 
-from build import MODULES, ROOT, MOD, PACK, STELLAR, VERSION, build, digest, selected_modules, validate_module
+from build import MODULES, ROOT, MOD, OUTPOST, PACK, STELLAR, VERSION, build, digest, selected_modules, validate_module
 
 DIST = ROOT / "dist"
 RELEASE = VERSION.rsplit(" ", 1)[1]
@@ -24,8 +24,8 @@ def archive(name, entries):
 def bundle():
     # A matching version does not prove that dist contains the current sources.
     modules = selected_modules()
-    if STELLAR not in modules:
-        raise ValueError("The full quest bundle requires the Sencly Stellaris module. Core-only development: use tools/build.py, not tools/bundle.py.")
+    if STELLAR not in modules or OUTPOST not in modules:
+        raise ValueError("The full quest bundle requires the Sencly Stellaris and Outpost modules. Core-only development: use tools/build.py, not tools/bundle.py.")
     build()
     for name in modules:
         validate_module(DIST / name)

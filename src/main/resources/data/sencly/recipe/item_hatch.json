@@ -11,7 +11,7 @@
       "item": "sencly:belt"
     },
     "H": {
-      "item": "minecraft:hopper"
+      "item": "sencly:servo_motor"
     },
     "C": {
       "item": "sencly:machine_casing"

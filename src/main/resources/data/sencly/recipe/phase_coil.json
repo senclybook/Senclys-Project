@@ -1,0 +1,28 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "stellar_materials",
+  "category": "misc",
+  "pattern": [
+    "CRC",
+    "GPG",
+    "CRC"
+  ],
+  "key": {
+    "C": {
+      "item": "sencly:induction_coil"
+    },
+    "R": {
+      "item": "sencly:superconducting_ring"
+    },
+    "G": {
+      "item": "sencly:graviton_lens"
+    },
+    "P": {
+      "item": "sencly:photonic_core"
+    }
+  },
+  "result": {
+    "id": "sencly:phase_coil",
+    "count": 4
+  }
+}

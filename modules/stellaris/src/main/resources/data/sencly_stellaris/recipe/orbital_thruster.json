@@ -3,22 +3,25 @@
   "requires": "interstellar_flight",
   "category": "misc",
   "pattern": [
-    "TPT",
+    "MPM",
     "FKF",
     "T T"
   ],
   "key": {
-    "T": {
-      "item": "sencly:turbine"
+    "M": {
+      "item": "sencly:vector_motor"
     },
     "P": {
-      "item": "sencly:processor"
+      "item": "sencly:flight_computer"
     },
     "F": {
-      "item": "sencly:machine_frame"
+      "item": "sencly:sealed_frame"
     },
     "K": {
       "item": "sencly:particle_container"
+    },
+    "T": {
+      "item": "sencly:alloy_steel"
     }
   },
   "result": {

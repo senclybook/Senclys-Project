@@ -3,28 +3,28 @@
   "requires": "interstellar_flight",
   "category": "misc",
   "pattern": [
-    "SGS",
-    "EPE",
-    "TKT"
+    "LGL",
+    "FCF",
+    "TMT"
   ],
   "key": {
-    "S": {
-      "tag": "c:ingots/steel"
+    "L": {
+      "item": "sencly:alloy_steel"
     },
     "G": {
       "item": "minecraft:tinted_glass"
     },
-    "E": {
-      "item": "sencly:plastic_sheet"
+    "F": {
+      "item": "sencly:sealed_frame"
     },
-    "P": {
-      "item": "sencly:processor"
+    "C": {
+      "item": "sencly:flight_computer"
+    },
+    "M": {
+      "item": "sencly:vector_motor"
     },
     "T": {
       "item": "sencly_stellaris:orbital_thruster"
-    },
-    "K": {
-      "item": "sencly:machine_frame"
     }
   },
   "result": {

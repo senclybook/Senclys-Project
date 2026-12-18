@@ -1,0 +1,34 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "orbital_fabrication",
+  "category": "misc",
+  "pattern": [
+    "PCP",
+    "MFM",
+    "BTB"
+  ],
+  "key": {
+    "P": {
+      "item": "sencly:photonic_core"
+    },
+    "C": {
+      "item": "sencly:flight_computer"
+    },
+    "M": {
+      "item": "sencly:maglev_motor"
+    },
+    "F": {
+      "item": "sencly:titanium_frame"
+    },
+    "B": {
+      "item": "sencly:sealed_frame"
+    },
+    "T": {
+      "item": "sencly:assembler"
+    }
+  },
+  "result": {
+    "id": "sencly:orbital_line",
+    "count": 1
+  }
+}

@@ -9,7 +9,7 @@
   ],
   "key": {
     "C": {
-      "item": "sencly:coil"
+      "item": "sencly:relay_board"
     },
     "P": {
       "item": "sencly:processor"
@@ -24,7 +24,7 @@
       "item": "sencly:structure_substrate"
     },
     "F": {
-      "item": "sencly:machine_frame"
+      "item": "sencly:reinforced_frame"
     }
   },
   "result": {

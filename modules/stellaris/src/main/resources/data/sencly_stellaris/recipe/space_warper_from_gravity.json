@@ -3,14 +3,20 @@
   "requires": "gravity_matrix",
   "category": "misc",
   "pattern": [
-    "TLT",
-    "LGL",
-    "TLT"
+    " L ",
+    "PGP",
+    " L "
   ],
   "key": {
-    "T": { "item": "sencly_stellaris:titanium_alloy" },
-    "L": { "item": "sencly:graviton_lens" },
-    "G": { "item": "sencly:matrix_green" }
+    "L": {
+      "item": "sencly:graviton_lens"
+    },
+    "P": {
+      "item": "sencly:photonic_core"
+    },
+    "G": {
+      "item": "sencly:matrix_green"
+    }
   },
   "result": {
     "id": "sencly:space_warper",

@@ -1,10 +1,11 @@
 {
   "type": "sencly:research_shaped",
   "requires": "structure",
-  "category": "redstone",
+  "category": "misc",
   "pattern": [
-    "GMG",
-    "WRW"
+    " G ",
+    "MWM",
+    " G "
   ],
   "key": {
     "G": {
@@ -14,14 +15,11 @@
       "item": "sencly:micro_crystal"
     },
     "W": {
-      "item": "sencly:copper_wire"
-    },
-    "R": {
-      "item": "minecraft:redstone"
+      "item": "sencly:silicon_wafer"
     }
   },
   "result": {
     "id": "sencly:crystal_lattice",
-    "count": 2
+    "count": 4
   }
 }

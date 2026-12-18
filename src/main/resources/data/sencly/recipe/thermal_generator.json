@@ -9,7 +9,7 @@
   ],
   "key": {
     "C": {
-      "item": "sencly:circuit"
+      "item": "sencly:relay_board"
     },
     "T": {
       "item": "sencly:turbine"
@@ -24,7 +24,7 @@
       "item": "sencly:energy_substrate"
     },
     "F": {
-      "item": "sencly:machine_frame"
+      "item": "sencly:reinforced_frame"
     }
   },
   "result": {

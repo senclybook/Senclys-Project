@@ -86,6 +86,8 @@ public final class MatrixJei implements IModPlugin {
         route(registration, "天书采矿", "terminal", "visor", "visor_mk2", "extractor", "extractor_mk2",
             "miner", "miner_mk2", "crusher", "smelter", "refiner",
             "iron_deposit", "copper_deposit", "redstone_deposit", "coal_deposit", "titanium_deposit");
+        route(registration, "天书前哨", "terminal", "star_core", "sencly_outpost:relay", "sencly_outpost:arc_sentry",
+            "sencly_outpost:coil_round", "power_cable", "belt", "splitter");
         route(registration, "天书物流", "belt", "splitter", "sorter", "warehouse", "line_probe", "jam_alarm",
             "fluid_tank", "fluid_pipe", "fluid_pump", "planetary_tower", "interstellar_tower",
             "logistics_drone", "logistics_vessel", "logistics_casing");

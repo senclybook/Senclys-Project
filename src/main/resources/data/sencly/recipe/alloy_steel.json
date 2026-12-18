@@ -1,0 +1,25 @@
+{
+  "type": "sencly:fabrication",
+  "station": "induction_furnace",
+  "requires": "metallurgy",
+  "ticks": 160,
+  "rate": 40,
+  "inputs": [
+    {
+      "id": "oritech:steel_ingot",
+      "count": 4
+    },
+    {
+      "id": "sencly:graphite",
+      "count": 1
+    },
+    {
+      "id": "oritech:electrum_ingot",
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "sencly:alloy_steel",
+    "count": 4
+  }
+}

@@ -1,25 +1,19 @@
 {
-  "neoforge:conditions": [
-    {
-      "type": "neoforge:mod_loaded",
-      "modid": "oritech"
-    }
-  ],
-  "type": "sencly:research_shaped",
+  "type": "sencly:fabrication",
+  "station": "induction_furnace",
   "requires": "titanium_metallurgy",
-  "group": "sencly_stellaris:titanium_alloy",
-  "category": "misc",
-  "pattern": [
-    "TS"
-  ],
-  "key": {
-    "T": {
-      "item": "sencly_stellaris:titanium_ingot"
+  "ticks": 120,
+  "rate": 64,
+  "inputs": [
+    {
+      "id": "sencly_stellaris:titanium_ingot",
+      "count": 2
     },
-    "S": {
-      "item": "oritech:steel_ingot"
+    {
+      "id": "oritech:steel_ingot",
+      "count": 2
     }
-  },
+  ],
   "result": {
     "id": "sencly_stellaris:titanium_alloy",
     "count": 2

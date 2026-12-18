@@ -68,6 +68,12 @@ public final class ChemicalTower {
 
     // Ordered from more specific multi-ingredient recipes to simpler base recipes so reactions never collide.
     static final List<Reaction> REACTIONS = new java.util.concurrent.CopyOnWriteArrayList<>(List.of(
+        new Reaction("photoresist", 100,
+            Map.of("sencly:plastic_sheet", 1, "sencly:refined_fuel", 1, "sencly:sulfuric_acid", 1),
+            "sencly:photoresist", 6, "", 0),
+        new Reaction("slice_boule", 160,
+            Map.of("sencly:silicon_boule", 1, "sencly:sulfuric_acid", 1, "minecraft:glass", 1),
+            "sencly:silicon_wafer", 8, "", 0),
         new Reaction("chem_circuit", 100,
             Map.of("sencly:plastic_sheet", 2, "sencly:copper_wire", 2, "sencly:sulfuric_acid", 1),
             "sencly:circuit", 4, "", 0),

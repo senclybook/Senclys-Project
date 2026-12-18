@@ -3,16 +3,29 @@
   "requires": "dyson_swarm",
   "category": "misc",
   "pattern": [
-    "TST",
-    "PLP",
-    "TDT"
+    "RTR",
+    "QFQ",
+    "CPC"
   ],
   "key": {
-    "T": { "item": "sencly_stellaris:titanium_alloy" },
-    "S": { "item": "sencly:solar_sail" },
-    "P": { "item": "sencly:processor" },
-    "L": { "item": "sencly:graviton_lens" },
-    "D": { "item": "sencly:dyson_casing" }
+    "R": {
+      "item": "sencly:ejector_rail"
+    },
+    "T": {
+      "item": "sencly:solar_sail"
+    },
+    "Q": {
+      "item": "sencly:quantum_core"
+    },
+    "F": {
+      "item": "sencly:stellar_frame"
+    },
+    "C": {
+      "item": "sencly:dyson_casing"
+    },
+    "P": {
+      "item": "sencly:superconducting_ring"
+    }
   },
   "result": {
     "id": "sencly:rail_ejector",

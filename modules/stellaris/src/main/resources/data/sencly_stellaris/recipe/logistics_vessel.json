@@ -1,21 +1,33 @@
 {
-  "type": "sencly:research_shaped",
+  "type": "sencly:fabrication",
+  "station": "orbital_line",
   "requires": "interstellar_logistics",
-  "category": "misc",
-  "pattern": [
-    "TCT",
-    "PEP",
-    "K K"
+  "ticks": 240,
+  "rate": 144,
+  "inputs": [
+    {
+      "id": "sencly:warp_drive",
+      "count": 1
+    },
+    {
+      "id": "sencly:photonic_core",
+      "count": 2
+    },
+    {
+      "id": "sencly:maglev_motor",
+      "count": 2
+    },
+    {
+      "id": "sencly:energy_cell",
+      "count": 1
+    },
+    {
+      "id": "sencly:titanium_frame",
+      "count": 4
+    }
   ],
-  "key": {
-    "T": { "item": "sencly_stellaris:titanium_alloy" },
-    "C": { "item": "sencly:particle_container" },
-    "P": { "item": "sencly:processor" },
-    "E": { "item": "sencly:energy_cell" },
-    "K": { "item": "sencly_stellaris:orbital_thruster" }
-  },
   "result": {
     "id": "sencly:logistics_vessel",
-    "count": 1
+    "count": 2
   }
 }

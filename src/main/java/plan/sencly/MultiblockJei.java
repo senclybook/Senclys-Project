@@ -67,6 +67,12 @@ final class MultiblockJei {
                 "制造 5 色矩阵 · 20 FE/t", "可叠 1~4 层（最高 2.5× 提速）"),
             new Entry(MultiblockBlueprint.CHEMICAL_TOWER, "化工反应塔",
                 "钛前化工与钛酸浸 · 60 FE/t", "可叠 1~4 层（最高 2.5× 提速）"),
+            new Entry(MultiblockBlueprint.INDUCTION_FURNACE, "电磁感应炉",
+                "八个线圈统一等级", "相位线圈解锁星钢，常规批次提速"),
+            new Entry(MultiblockBlueprint.LITHOGRAPHY_ARRAY, "洁净光刻间",
+                "净化后光刻与封装", "供电并留出无尘工作腔"),
+            new Entry(MultiblockBlueprint.ORBITAL_LINE, "轨道精装线",
+                "长线装配无人机、运输船与火箭", "第二个能源仓可双批并行"),
             new Entry(MultiblockBlueprint.PLANETARY_TOWER, "行星物流塔 (PLS)",
                 "同星无人机高速自动调货", "解锁「行星内物流系统」后建造"),
             new Entry(MultiblockBlueprint.INTERSTELLAR_TOWER, "星际物流塔 (ILS)",
@@ -182,6 +188,10 @@ final class MultiblockJei {
             case CHEM_CASING -> 0xFF4ADE80;
             case LOGISTICS_BASE, LOGISTICS_CASING -> 0xFFC084FC;
             case DYSON_BASE, DYSON_CASING -> 0xFFFBBF24;
+            case POWER_PORT, HEAT_COIL, ACCELERATOR -> 0xFFFF9555;
+            case ITEM_PORT, LINE_RAIL, ARM -> 0xFF4BD3AC;
+            case CLEAN_CASING, CLEAN_BASE, FILTER, OPTICS -> 0xFF60BEFF;
+            case MIRROR, BRACE -> 0xFFBEA5FF;
             case AIR -> 0xFF1E293B;
         };
     }

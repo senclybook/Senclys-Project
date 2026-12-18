@@ -75,6 +75,50 @@ def collect_json_ids(obj, out):
 
 
 class PackIntegrityTests(unittest.TestCase):
+    def test_outpost_recipes_models_and_evidence(self):
+        base = ROOT / "modules/outpost/src/main/resources"
+        assets = base / "assets/sencly_outpost"
+        data = base / "data/sencly_outpost"
+
+        def load(path):
+            return json.loads(path.read_text(encoding="utf-8"))
+
+        locales = [load(assets / f"lang/{name}.json") for name in ("zh_cn", "en_us")]
+        self.assertEqual(locales[0].keys(), locales[1].keys())
+        stock = registered_ids()
+        tags = load(base / "data/minecraft/tags/block/mineable/pickaxe.json")["values"]
+        for name in ("arc_sentry", "relay", "coil_round"):
+            ident = f"sencly_outpost:{name}"
+            recipe = load(data / f"recipe/{name}.json")
+            self.assertEqual(recipe["result"]["id"], ident)
+            refs = []
+            collect_json_ids(recipe, refs)
+            self.assertFalse(set(refs) - {ident} - stock - {r for r in refs if r.startswith("minecraft:")})
+            self.assertTrue(load(assets / f"models/item/{name}.json"))
+            if name == "coil_round":
+                self.assertIn("item.sencly_outpost.coil_round", locales[0])
+                self.assertEqual(recipe["result"]["count"], 16)
+                self.assertEqual((assets / "textures/item/coil_round.png").read_bytes()[16:24],
+                                 bytes.fromhex("00000020 00000020"))
+                continue
+            self.assertIn("block.sencly_outpost." + name, locales[0])
+            self.assertIn(ident, tags)
+            self.assertEqual(load(data / f"loot_table/blocks/{name}.json")["pools"][0]["entries"][0]["name"], ident)
+            self.assertEqual(load(assets / f"blockstates/{name}.json")["variants"][""]["model"],
+                             "sencly_outpost:block/" + name)
+        gate = load(data / "recipe/arc_sentry.json")
+        self.assertEqual(gate["type"], "sencly:research_shaped")
+        self.assertIn(gate["requires"], research_nodes())
+        for model in ("arc_sentry", "sentry_head", "relay"):
+            raw = load(assets / f"models/block/{model}.json")
+            self.assertTrue(raw["elements"])
+            for part in raw["elements"]:
+                self.assertTrue(all(0 <= a < b <= 16 for a, b in zip(part["from"], part["to"])))
+                for face in part["faces"].values():
+                    self.assertIn(face["texture"].removeprefix("#"), raw["textures"])
+        proof = load(data / "advancement/stormbreak.json")
+        self.assertEqual(proof["criteria"]["held"]["trigger"], "minecraft:impossible")
+
     def test_all_recipes_reference_valid_ids_and_research_nodes(self):
         valid_ids = registered_ids()
         nodes = research_nodes()

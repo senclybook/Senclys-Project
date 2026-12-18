@@ -1,0 +1,25 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "lithography",
+  "category": "misc",
+  "pattern": [
+    "PPP",
+    "GSG",
+    "PPP"
+  ],
+  "key": {
+    "P": {
+      "item": "sencly:plastic_sheet"
+    },
+    "G": {
+      "item": "sencly:research_glass"
+    },
+    "S": {
+      "item": "sencly:servo_motor"
+    }
+  },
+  "result": {
+    "id": "sencly:clean_filter",
+    "count": 6
+  }
+}

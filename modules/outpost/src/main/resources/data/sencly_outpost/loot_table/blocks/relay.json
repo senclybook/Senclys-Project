@@ -1,0 +1,5 @@
+{
+  "type":"minecraft:block",
+  "pools":[{"rolls":1,"entries":[{"type":"minecraft:item","name":"sencly_outpost:relay"}],
+    "conditions":[{"condition":"minecraft:survives_explosion"}]}]
+}

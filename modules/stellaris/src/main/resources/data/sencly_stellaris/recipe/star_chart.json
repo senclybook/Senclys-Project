@@ -3,22 +3,22 @@
   "requires": "orbital_survey",
   "category": "misc",
   "pattern": [
-    "GGG",
-    "WKW",
-    " C "
+    " G ",
+    "LCL",
+    " P "
   ],
   "key": {
     "G": {
-      "item": "minecraft:glass"
+      "item": "sencly:research_glass"
     },
-    "W": {
-      "item": "sencly:copper_wire"
-    },
-    "K": {
-      "item": "minecraft:compass"
+    "L": {
+      "item": "sencly:focus_lens"
     },
     "C": {
-      "item": "sencly:circuit"
+      "item": "minecraft:compass"
+    },
+    "P": {
+      "item": "sencly:processor"
     }
   },
   "result": {

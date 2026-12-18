@@ -3,15 +3,26 @@
   "requires": "planetary_logistics",
   "category": "misc",
   "pattern": [
-    "TPT",
-    "LWL",
-    "TPT"
+    "FPF",
+    "MLM",
+    "FCF"
   ],
   "key": {
-    "T": { "item": "sencly_stellaris:titanium_alloy" },
-    "P": { "item": "sencly:processor" },
-    "L": { "item": "sencly:logistics_casing" },
-    "W": { "item": "sencly:warehouse" }
+    "F": {
+      "item": "sencly:titanium_frame"
+    },
+    "P": {
+      "item": "sencly:photonic_core"
+    },
+    "M": {
+      "item": "sencly:maglev_motor"
+    },
+    "L": {
+      "item": "sencly:logistics_casing"
+    },
+    "C": {
+      "item": "sencly:warehouse"
+    }
   },
   "result": {
     "id": "sencly:planetary_tower",

@@ -1,0 +1,29 @@
+{
+  "type": "sencly:fabrication",
+  "station": "orbital_line",
+  "requires": "gravity_matrix",
+  "ticks": 160,
+  "rate": 120,
+  "inputs": [
+    {
+      "id": "sencly:particle_container",
+      "count": 1
+    },
+    {
+      "id": "sencly:titanium_frame",
+      "count": 1
+    },
+    {
+      "id": "sencly:photonic_core",
+      "count": 2
+    },
+    {
+      "id": "sencly:matrix_purple",
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "sencly:superconducting_ring",
+    "count": 4
+  }
+}

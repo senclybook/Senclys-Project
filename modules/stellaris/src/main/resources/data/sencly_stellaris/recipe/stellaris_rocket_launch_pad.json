@@ -1,26 +1,20 @@
 {
-  "neoforge:conditions": [
-    {
-      "type": "neoforge:mod_loaded",
-      "modid": "stellaris"
-    }
-  ],
   "type": "sencly:research_shaped",
   "requires": "interstellar_flight",
   "category": "misc",
   "pattern": [
     "SSS",
-    "HCH"
+    "HFH"
   ],
   "key": {
     "S": {
-      "tag": "c:ingots/steel"
+      "item": "sencly:alloy_steel"
     },
     "H": {
       "tag": "c:ingots/heavy_metal"
     },
-    "C": {
-      "item": "sencly:machine_casing"
+    "F": {
+      "item": "sencly:sealed_frame"
     }
   },
   "result": {

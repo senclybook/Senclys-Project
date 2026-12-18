@@ -34,7 +34,7 @@ import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredItem;
 
 /** One physical inventory shared by the player menu, hoppers and industrial logistics. */
-final class Warehouse {
+public final class Warehouse {
     private static final String ID = "warehouse";
     private static final int SIZE = 6 * 9;
     static final DeferredBlock<WarehouseBlock> BLOCK = Industry.BLOCKS.registerBlock(ID,
@@ -51,8 +51,8 @@ final class Warehouse {
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, TYPE.get(), (stock, side) -> stock.handler);
     }
 
-    static final class WarehouseBlock extends Block implements EntityBlock {
-        WarehouseBlock(Properties properties) { super(properties); }
+    public static class WarehouseBlock extends Block implements EntityBlock {
+        protected WarehouseBlock(Properties properties) { super(properties); }
 
         @Override public Stock newBlockEntity(BlockPos pos, BlockState state) {
             return new Stock(pos, state);
@@ -81,8 +81,9 @@ final class Warehouse {
         }
     }
 
-    static final class Stock extends BaseContainerBlockEntity {
-        private NonNullList<ItemStack> items = NonNullList.withSize(SIZE, ItemStack.EMPTY);
+    public static class Stock extends BaseContainerBlockEntity {
+        private final int capacity;
+        private NonNullList<ItemStack> items;
         // Neighbours may still hold this capability after the warehouse has been removed.
         private final InvWrapper handler = new InvWrapper(this) {
             @Override public ItemStack getStackInSlot(int slot) {
@@ -102,7 +103,15 @@ final class Warehouse {
             }
         };
 
-        Stock(BlockPos pos, BlockState state) { super(TYPE.get(), pos, state); }
+        Stock(BlockPos pos, BlockState state) { this(TYPE.get(), pos, state, SIZE); }
+
+        protected Stock(BlockEntityType<?> type, BlockPos pos, BlockState state, int capacity) {
+            super(type, pos, state);
+            this.capacity = capacity;
+            items = NonNullList.withSize(capacity, ItemStack.EMPTY);
+        }
+
+        public final InvWrapper inventory() { return handler; }
 
         void writeJade(CompoundTag out) {
             int used = 0, total = 0;
@@ -110,11 +119,11 @@ final class Warehouse {
                 if (!s.isEmpty()) { used++; total += s.getCount(); }
             }
             out.putInt("Used", used);
-            out.putInt("Cap", SIZE);
+            out.putInt("Cap", capacity);
             out.putInt("Total", total);
         }
 
-        @Override public int getContainerSize() { return SIZE; }
+        @Override public int getContainerSize() { return capacity; }
         @Override protected NonNullList<ItemStack> getItems() { return items; }
         @Override protected void setItems(NonNullList<ItemStack> items) { this.items = items; }
         @Override protected Component getDefaultName() { return Component.translatable("container.sencly.warehouse"); }
@@ -125,7 +134,7 @@ final class Warehouse {
 
         @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.loadAdditional(tag, registries);
-            items = NonNullList.withSize(SIZE, ItemStack.EMPTY);
+            items = NonNullList.withSize(capacity, ItemStack.EMPTY);
             ContainerHelper.loadAllItems(tag, items, registries);
         }
 

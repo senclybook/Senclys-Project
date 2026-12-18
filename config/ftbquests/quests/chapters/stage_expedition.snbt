@@ -146,9 +146,61 @@
       ]
     }
     {
-      id: "5200000000000404"
+      id: "5200000000000911"
       optional: true
       x: -1.0d
+      y: 1.5d
+      icon: { id: "sencly_outpost:coil_round" }
+      dependencies: ["5200000000000006"]
+      tasks: [{
+        id: "5300000000000911"
+        type: "item"
+        item: { count: 1, id: "sencly_outpost:coil_round" }
+        count: 16L
+        consume_items: false
+      }]
+      rewards: [
+        { id: "5400000000000911", type: "item", item: { count: 1, id: "minecraft:copper_ingot" }, count: 4 }
+      ]
+    }
+    {
+      id: "5200000000000912"
+      optional: true
+      x: 1.0d
+      y: 1.5d
+      icon: { id: "sencly_outpost:arc_sentry" }
+      dependencies: ["5200000000000911"]
+      tasks: [{
+        id: "5300000000000912"
+        type: "item"
+        item: { count: 1, id: "sencly_outpost:arc_sentry" }
+        count: 1L
+        consume_items: false
+      }]
+      rewards: [
+        { id: "5400000000000912", type: "item", item: { count: 1, id: "minecraft:golden_carrot" }, count: 5 }
+      ]
+    }
+    {
+      id: "5200000000000913"
+      optional: true
+      x: 3.0d
+      y: 1.5d
+      icon: { id: "sencly:star_core" }
+      dependencies: ["5200000000000912"]
+      tasks: [{
+        id: "5300000000000913"
+        type: "advancement"
+        advancement: "sencly_outpost:stormbreak"
+      }]
+      rewards: [
+        { id: "5400000000000913", type: "item", item: { count: 1, id: "minecraft:diamond" }, count: 2 }
+      ]
+    }
+    {
+      id: "5200000000000404"
+      optional: true
+      x: 5.0d
       y: 1.5d
       icon: { id: "sencly:star_core" }
       dependencies: ["5200000000000403"]
@@ -250,7 +302,7 @@
       id: "5200000000000606"
       optional: true
       x: 1.0d
-      y: 1.5d
+      y: 6.5d
       icon: { id: "sencly:space_warper" }
       dependencies: ["5200000000000604"]
       tasks: [{

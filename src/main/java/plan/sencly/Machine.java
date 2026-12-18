@@ -187,7 +187,7 @@ class Machine extends BlockEntity {
             && !(be instanceof ChemicalTower.ReactorBE)
             && !(be instanceof TieredPower.ExchangerBE)
             && !(be instanceof plan.sencly.multiblock.MultiblockBlocks.ItemHatchBE)
-            && !(be != null && level.getBlockState(from).is(Warehouse.BLOCK.get()))) return;
+            && !(be instanceof Warehouse.Stock)) return;
         var source=level.getCapability(Capabilities.ItemHandler.BLOCK,from,furnace?Direction.DOWN:direction());
         if(source==null) return;
         for(int i=0;i<source.getSlots();i++) {

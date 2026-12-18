@@ -12,13 +12,13 @@
       "item": "sencly:research_glass"
     },
     "C": {
-      "item": "sencly:circuit"
+      "item": "sencly:relay_board"
     },
     "E": {
       "item": "sencly:energy_substrate"
     },
     "F": {
-      "item": "sencly:machine_frame"
+      "item": "sencly:reinforced_frame"
     },
     "K": {
       "item": "sencly:chem_casing"

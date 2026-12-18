@@ -1,19 +1,29 @@
 {
-  "type": "sencly:research_shaped",
+  "type": "sencly:fabrication",
+  "station": "orbital_line",
   "requires": "dyson_swarm",
-  "category": "misc",
-  "pattern": [
-    "TGT",
-    "GCG",
-    "TGT"
+  "ticks": 160,
+  "rate": 160,
+  "inputs": [
+    {
+      "id": "sencly:stellar_frame",
+      "count": 2
+    },
+    {
+      "id": "sencly:stellar_alloy",
+      "count": 4
+    },
+    {
+      "id": "sencly:logistics_casing",
+      "count": 4
+    },
+    {
+      "id": "sencly:superconducting_ring",
+      "count": 1
+    }
   ],
-  "key": {
-    "T": { "item": "sencly_stellaris:titanium_alloy" },
-    "G": { "item": "minecraft:gold_ingot" },
-    "C": { "item": "sencly:logistics_casing" }
-  },
   "result": {
     "id": "sencly:dyson_casing",
-    "count": 4
+    "count": 24
   }
 }

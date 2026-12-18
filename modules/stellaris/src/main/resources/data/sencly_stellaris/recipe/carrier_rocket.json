@@ -1,21 +1,33 @@
 {
-  "type": "sencly:research_shaped",
+  "type": "sencly:fabrication",
+  "station": "orbital_line",
   "requires": "dyson_swarm",
-  "category": "misc",
-  "pattern": [
-    " T ",
-    "SPS",
-    "FCF"
+  "ticks": 240,
+  "rate": 192,
+  "inputs": [
+    {
+      "id": "sencly:stellar_frame",
+      "count": 2
+    },
+    {
+      "id": "sencly:solar_sail",
+      "count": 8
+    },
+    {
+      "id": "sencly:quantum_core",
+      "count": 1
+    },
+    {
+      "id": "sencly:refined_fuel",
+      "count": 4
+    },
+    {
+      "id": "sencly:warp_drive",
+      "count": 1
+    }
   ],
-  "key": {
-    "T": { "item": "sencly_stellaris:titanium_alloy" },
-    "S": { "item": "sencly:solar_sail" },
-    "P": { "item": "sencly:processor" },
-    "F": { "item": "sencly:refined_fuel" },
-    "C": { "item": "sencly:particle_container" }
-  },
   "result": {
     "id": "sencly:carrier_rocket",
-    "count": 2
+    "count": 4
   }
 }

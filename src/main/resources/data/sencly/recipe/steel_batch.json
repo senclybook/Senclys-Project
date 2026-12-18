@@ -1,0 +1,21 @@
+{
+  "type": "sencly:fabrication",
+  "station": "induction_furnace",
+  "requires": "metallurgy",
+  "ticks": 100,
+  "rate": 32,
+  "inputs": [
+    {
+      "id": "minecraft:iron_ingot",
+      "count": 6
+    },
+    {
+      "id": "sencly:graphite",
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "oritech:steel_ingot",
+    "count": 6
+  }
+}

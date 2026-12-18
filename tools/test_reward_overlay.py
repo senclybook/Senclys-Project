@@ -19,7 +19,7 @@ class RewardTest(unittest.TestCase):
         shutil.copyfile(overlay.ROOT / 'docs/data/quest-rewards.csv', self.csv)
 
     def test_claim_and_idempotency(self):
-        self.assertEqual(overlay.plan(self.root), ({}, 76, 80))
+        self.assertEqual(overlay.plan(self.root), ({}, 79, 83))
         # Simulate the old barrel quest; only reward lines should change.
         expected = {}
         for prefix in ('pack', '.'):

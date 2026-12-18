@@ -18,6 +18,9 @@ import plan.sencly.SenclyHooks;
 @Mod("sencly_outpost")
 public final class SenclyOutpost {
     public SenclyOutpost(IEventBus bus) {
+        ArcSentry.register(bus);
+        Relay.register(bus);
+        Skimmer.register(bus);
         SenclyHooks.outpost = new SenclyHooks.Outpost() {
             @Override
             public void interact(ServerPlayer player, BlockPos pos, boolean shift, Route route) {

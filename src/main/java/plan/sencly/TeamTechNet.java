@@ -126,36 +126,26 @@ public final class TeamTechNet {
     }
 
     private static int[] layout(String id, int index) {
-        return switch(id) {
-            case "energy" -> new int[]{0, 0};
-            case "chemistry" -> new int[]{0, 1};
-            case "structure" -> new int[]{0, 2};
-            case "precision" -> new int[]{0, 3};
-            case "orbital_survey" -> new int[]{1, 0};
-            case "interstellar_flight" -> new int[]{1, 1};
-            case "titanium_metallurgy" -> new int[]{1, 2};
-            case "planetary_logistics" -> new int[]{1, 3};
-            case "interstellar_logistics" -> new int[]{2, 0};
-            case "information_matrix" -> new int[]{2, 1};
-            case "gravity_matrix" -> new int[]{2, 2};
-            case "dyson_swarm" -> new int[]{2, 3};
-            default -> new int[]{index / 4, index % 4};
-        };
+        return new int[]{index / 4, index % 4};
     }
 
     private static String iconForTech(String id) {
         return switch(id) {
             case "energy" -> "sencly:matrix_red";
+            case "metallurgy" -> "sencly:induction_furnace";
             case "chemistry" -> "sencly:chemical_reactor";
             case "structure" -> "sencly:matrix_yellow";
-            case "precision" -> "sencly:jam_alarm";
+            case "precision" -> "sencly:vector_motor";
+            case "lithography" -> "sencly:lithography_array";
             case "orbital_survey" -> "sencly_stellaris:star_chart";
             case "interstellar_flight" -> "sencly_stellaris:starship";
             case "titanium_metallurgy" -> "sencly_stellaris:titanium_alloy";
+            case "orbital_fabrication" -> "sencly:orbital_line";
             case "planetary_logistics" -> "sencly:planetary_tower";
-            case "interstellar_logistics" -> "sencly:interstellar_tower";
             case "information_matrix" -> "sencly:matrix_purple";
+            case "interstellar_logistics" -> "sencly:interstellar_tower";
             case "gravity_matrix" -> "sencly:matrix_green";
+            case "stellar_materials" -> "sencly:phase_coil";
             case "dyson_swarm" -> "sencly:carrier_rocket";
             default -> "sencly:matrix_blue";
         };
@@ -178,24 +168,24 @@ public final class TeamTechNet {
         var nodes=new ArrayList<Node>();
         int idx=0;
         for(var n:ResearchTree.NODES.values()){
-            String title=switch(n.id()){
-                case "energy"->"能量矩阵";
-                case "structure"->"结构矩阵";
-                default->n.label();
-            };
+            String title=n.label();
             String detail=switch(n.id()){
-                case "energy"->"解锁储能基片、太阳能板与高阶热能发电机，进入第二章制造能量矩阵（红）。";
-                case "chemistry"->"解锁多方块化工反应塔，开启高纯石墨、硫粉、硫酸、精炼燃油、塑料片与硅晶圆化工线（钛前化工）。";
-                case "structure"->"解锁光晶格、晶构基片与能量枢纽/蓄电池（跨星运电），进入第三章制造结构矩阵（黄）。";
-                case "precision"->"解锁堵料报警器，完善母星自动化产线监控。";
-                case "orbital_survey"->"解锁恒星系星图与 /sencly_stellaris chart，定位隔壁首航星与钛矿。";
-                case "interstellar_flight"->"解锁远辰星际飞船、轨道推进器与离母星许可，可无缝冲出大气层遨游 3D 恒星系空域。";
-                case "titanium_metallurgy"->"本队解锁后，可用工作台或绑定本队的装配台做钛合金板。粗钛可以先提炼，Oritech 铸造器不能制板。";
-                case "planetary_logistics"->"钛后物流起点：解锁 3×3×5 多方块行星物流塔（PLS）与无人机，支持同星球多频道自动调货。";
-                case "interstellar_logistics"->"跨星大动脉：解锁 5×5×7 多方块星际物流塔（ILS）与运输船，跨维度自动互运钛矿与满电工业蓄电池！";
-                case "information_matrix"->"解锁信息矩阵（紫）产线、引力透镜与太阳帆工艺，为戴森云与星际曲速工程奠基。";
-                case "gravity_matrix"->"解锁引力矩阵（绿）与空间翘曲器量产：星舰解锁 [B] 曲速瞬间跃迁，脉冲引擎巡航提速至 170 m/s！";
-                case "dyson_swarm"->"戴森巨构：解锁 3×3×5 电磁轨道弹射器、垂直发射井、小型运载火箭与射线接收站，发射太阳帆与火箭实时构筑 120 节点 3D 戴森球（最高 38,400 FE/t），可在恒星轨道观测站 [0, 114, -613] 实地眺望！";
+                case "energy"->"把储能基片送进矩阵塔。先留出电力做红矩阵，再并行准备化工和冶金。";
+                case "metallurgy"->"用八个感应线圈围出炉膛，炼合金钢与硅晶棒。第二个能源仓允许双批并行。";
+                case "chemistry"->"焦化供石墨，分硫制酸。先制塑料和硅晶圆，再把晶棒交给化工塔批量切片。";
+                case "structure"->"让合金钢、塑料和光晶格在晶构基片上汇合。黄矩阵是精密加工与勘测的共同门槛。";
+                case "precision"->"密封机架承压，矢量电机控制推力。用这两类部件改造母星工厂。";
+                case "lithography"->"为光刻间接电，等洁净度达到 100%。把晶圆与光刻胶做成逻辑芯粒，再封装飞控计算机。";
+                case "orbital_survey"->"用星图选定第一站。登月前检查燃料、氧气和返程空间，钛留到出发之后。";
+                case "interstellar_flight"->"用矢量驱动和飞控装配轨道推进器。远辰星舰和传统火箭都能完成首航。";
+                case "titanium_metallurgy"->"粗钛可直炼或酸浸增产。先拿到钛合金板，再回到母星炉旁搭下一代机架。";
+                case "orbital_fabrication"->"从钛骨架、磁悬浮电机与光子核心起步。把制造设备接成长线，批量装配无人机和舰船。";
+                case "planetary_logistics"->"先组装一对行星物流塔，装入运输机，跑通本地供需。保持旧产线供料。";
+                case "information_matrix"->"以光子核心制造紫矩阵。解锁引力透镜与太阳帆，开始准备星际运输船。";
+                case "interstellar_logistics"->"升级行星塔，在线上装配运输船。用供需两端把异星钛和满电电池送回母港。";
+                case "gravity_matrix"->"用引力透镜生产绿矩阵。量产空间翘曲器后，星舰按 B 跃迁。";
+                case "stellar_materials"->"将感应炉的八个线圈全部换成相位线圈。高温合金、量子核心和超导环用于建造恒星级设备。";
+                case "dyson_swarm"->"架设电磁轨道、聚光碟与垂直发射井。帆供短期发电，火箭建造永久节点，在轨道观测站检查成形进度。";
                 default->n.label();
             };
             int[] pos=layout(n.id(), idx++);

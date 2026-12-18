@@ -3,15 +3,26 @@
   "requires": "interstellar_logistics",
   "category": "misc",
   "pattern": [
-    "TKT",
+    "FWF",
     "PLP",
-    "TKT"
+    "FMF"
   ],
   "key": {
-    "T": { "item": "sencly_stellaris:titanium_alloy" },
-    "K": { "item": "sencly_stellaris:orbital_thruster" },
-    "P": { "item": "sencly:processor" },
-    "L": { "item": "sencly:planetary_tower" }
+    "F": {
+      "item": "sencly:titanium_frame"
+    },
+    "P": {
+      "item": "sencly:photonic_core"
+    },
+    "L": {
+      "item": "sencly:planetary_tower"
+    },
+    "W": {
+      "item": "sencly:warp_drive"
+    },
+    "M": {
+      "item": "sencly:maglev_motor"
+    }
   },
   "result": {
     "id": "sencly:interstellar_tower",

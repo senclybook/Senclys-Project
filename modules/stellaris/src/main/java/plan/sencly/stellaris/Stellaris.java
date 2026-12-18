@@ -108,13 +108,13 @@ public final class Stellaris {
             // Mid-game Purple Information Matrix & Green Gravity Matrix synthesis in the GTNH Matrix Tower.
             MatrixManufacturer.registerBatch(
                 "sencly:matrix_purple", 180,
-                Map.of("sencly_stellaris:titanium_alloy", 1, "sencly:processor", 1,
+                Map.of("sencly_stellaris:titanium_alloy", 1, "sencly:photonic_core", 1,
                     "sencly:silicon_wafer", 2, "sencly:plastic_sheet", 2)
             );
             MatrixManufacturer.registerBatch(
                 "sencly:matrix_green", 220,
                 Map.of("sencly:matrix_purple", 1, "sencly:graviton_lens", 1,
-                    "sencly:particle_container", 1, "sencly_stellaris:titanium_alloy", 1)
+                    "sencly:photonic_core", 1, "sencly:titanium_frame", 1)
             );
         });
     }

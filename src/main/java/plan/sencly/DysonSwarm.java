@@ -291,7 +291,7 @@ public final class DysonSwarm {
         }
 
         private BlockPos muzzleTop(MultiblockBlueprint.Facing f) {
-            return MultiblockHost.toBlockPos(f.toWorld(MultiblockHost.toPos(worldPosition), 0, 4, 1));
+            return MultiblockHost.toBlockPos(f.toWorld(MultiblockHost.toPos(worldPosition), 0, 4, 6));
         }
 
         public int countSails() {
@@ -571,7 +571,7 @@ public final class DysonSwarm {
         }
 
         private BlockPos collectorTop(MultiblockBlueprint.Facing f) {
-            return MultiblockHost.toBlockPos(f.toWorld(MultiblockHost.toPos(worldPosition), 0, 4, 1));
+            return MultiblockHost.toBlockPos(f.toWorld(MultiblockHost.toPos(worldPosition), 0, 4, 3));
         }
 
         private boolean readyToGenerate(ServerLevel world) {
@@ -793,7 +793,7 @@ public final class DysonSwarm {
         }
 
         private BlockPos muzzleTop(MultiblockBlueprint.Facing f) {
-            return MultiblockHost.toBlockPos(f.toWorld(MultiblockHost.toPos(worldPosition), 0, 4, 1));
+            return MultiblockHost.toBlockPos(f.toWorld(MultiblockHost.toPos(worldPosition), 0, 8, 2));
         }
 
         public int countRockets() {

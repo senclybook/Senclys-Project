@@ -1,0 +1,25 @@
+{
+  "type": "sencly:fabrication",
+  "station": "induction_furnace",
+  "requires": "metallurgy",
+  "ticks": 160,
+  "rate": 40,
+  "inputs": [
+    {
+      "id": "minecraft:sand",
+      "count": 8
+    },
+    {
+      "id": "sencly:graphite",
+      "count": 2
+    },
+    {
+      "id": "minecraft:glass",
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "sencly:silicon_boule",
+    "count": 2
+  }
+}

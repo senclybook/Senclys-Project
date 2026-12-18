@@ -1,0 +1,33 @@
+{
+  "type": "sencly:fabrication",
+  "station": "lithography_array",
+  "requires": "stellar_materials",
+  "ticks": 220,
+  "rate": 160,
+  "inputs": [
+    {
+      "id": "sencly:photonic_core",
+      "count": 4
+    },
+    {
+      "id": "sencly:graviton_lens",
+      "count": 1
+    },
+    {
+      "id": "sencly:matrix_green",
+      "count": 1
+    },
+    {
+      "id": "sencly:photoresist",
+      "count": 2
+    },
+    {
+      "id": "sencly:stellar_alloy",
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "sencly:quantum_core",
+    "count": 4
+  }
+}

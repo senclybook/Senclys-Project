@@ -1,0 +1,29 @@
+{
+  "type": "sencly:fabrication",
+  "station": "lithography_array",
+  "requires": "information_matrix",
+  "ticks": 140,
+  "rate": 96,
+  "inputs": [
+    {
+      "id": "sencly:silicon_wafer",
+      "count": 2
+    },
+    {
+      "id": "sencly:photoresist",
+      "count": 2
+    },
+    {
+      "id": "sencly:plastic_sheet",
+      "count": 4
+    },
+    {
+      "id": "sencly:focus_lens",
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "sencly:photon_film",
+    "count": 12
+  }
+}

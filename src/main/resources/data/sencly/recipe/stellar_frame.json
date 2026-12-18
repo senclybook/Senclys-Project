@@ -1,0 +1,29 @@
+{
+  "type": "sencly:fabrication",
+  "station": "orbital_line",
+  "requires": "stellar_materials",
+  "ticks": 160,
+  "rate": 160,
+  "inputs": [
+    {
+      "id": "sencly:titanium_frame",
+      "count": 2
+    },
+    {
+      "id": "sencly:stellar_alloy",
+      "count": 4
+    },
+    {
+      "id": "sencly:superconducting_ring",
+      "count": 1
+    },
+    {
+      "id": "sencly:maglev_motor",
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "sencly:stellar_frame",
+    "count": 6
+  }
+}

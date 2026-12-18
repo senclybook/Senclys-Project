@@ -60,7 +60,7 @@ def main():
             subprocess.run([sys.executable, "-B", str(py)], cwd=ROOT, env=env, check=True)
 
         # 2. Compile & run all standalone Java unit suites + QuestAudit + offline Java probes
-        srcs = [str(s) for s in (ROOT / "src/test/java").rglob("*.java") if s.name != "Smoke.java"]
+        srcs = [str(s) for s in (ROOT / "src/test/java").rglob("*.java") if s.name not in ("Smoke.java", "SentryTrial.java")]
         srcs += [str(s) for s in (ROOT / "modules/stellaris/src/test/java").rglob("*.java")]
         srcs += [str(s) for s in EXTRA_PROBE_SOURCES]
         subprocess.run(

@@ -27,17 +27,19 @@ class ReleaseTests(unittest.TestCase):
             build.assert_not_called()
             archive.assert_not_called()
 
-    @patch.object(bundle, "selected_modules", return_value=(builder.MOD, builder.STELLAR))
+    @patch.object(bundle, "selected_modules", return_value=(builder.MOD, builder.OUTPOST, builder.STELLAR))
     def test_bundle(self, _selection):
         with TemporaryDirectory(dir=bundle.ROOT) as tmp, patch.object(bundle, "DIST", Path(tmp)):
             jar = bundle.DIST / bundle.MOD
-            satellite = next(spec for spec in builder.MODULES if spec.jar == builder.STELLAR)
-            with ZipFile(bundle.DIST / satellite.jar, "w") as z:
-                z.writestr("META-INF/neoforge.mods.toml",
-                           f'[[mods]]\nmodId="{satellite.mod_id}"\nversion="{satellite.version}"\n'
-                           f'[[dependencies.{satellite.mod_id}]]\nmodId="sencly"\ntype="required"\n'
-                           'versionRange="[0.3.0,0.4.0)"')
-                z.writestr(satellite.entrypoint, b"")
+            for satellite in builder.MODULES:
+                if satellite.jar not in (builder.OUTPOST, builder.STELLAR):
+                    continue
+                with ZipFile(bundle.DIST / satellite.jar, "w") as z:
+                    z.writestr("META-INF/neoforge.mods.toml",
+                               f'[[mods]]\nmodId="{satellite.mod_id}"\nversion="{satellite.version}"\n'
+                               f'[[dependencies.{satellite.mod_id}]]\nmodId="sencly"\ntype="required"\n'
+                               'versionRange="[0.3.0,0.4.0)"')
+                    z.writestr(satellite.entrypoint, b"")
 
             def write_jar(content, smoke=False, mixin=False):
                 with ZipFile(jar, "w") as z:
@@ -86,7 +88,7 @@ class ReleaseTests(unittest.TestCase):
                                      fixture.read_bytes())
             with ZipFile(next(bundle.DIST.glob("*-update-*.zip"))) as update:
                 self.assertEqual([n for n in update.namelist() if n.endswith(".jar")],
-                                 ["mods/" + bundle.MOD, "mods/" + builder.STELLAR])
+                                 ["mods/" + bundle.MOD, "mods/" + builder.OUTPOST, "mods/" + builder.STELLAR])
                 self.assertEqual(update.read("mods/" + bundle.MOD), jar.read_bytes())
                 with ZipFile(jar) as built:
                     self.assertEqual(built.read("marker"), b"fresh")

@@ -1,0 +1,27 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "lithography",
+  "category": "misc",
+  "pattern": [
+    "GLG",
+    "RPR"
+  ],
+  "key": {
+    "G": {
+      "item": "sencly:research_glass"
+    },
+    "L": {
+      "item": "sencly:focus_lens"
+    },
+    "R": {
+      "item": "sencly:relay_board"
+    },
+    "P": {
+      "item": "sencly:processor"
+    }
+  },
+  "result": {
+    "id": "sencly:focus_array",
+    "count": 4
+  }
+}

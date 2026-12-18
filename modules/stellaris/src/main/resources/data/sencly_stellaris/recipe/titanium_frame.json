@@ -1,0 +1,22 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "titanium_metallurgy",
+  "category": "misc",
+  "pattern": [
+    "T T",
+    " F ",
+    "T T"
+  ],
+  "key": {
+    "T": {
+      "item": "sencly_stellaris:titanium_alloy"
+    },
+    "F": {
+      "item": "sencly:sealed_frame"
+    }
+  },
+  "result": {
+    "id": "sencly:titanium_frame",
+    "count": 4
+  }
+}

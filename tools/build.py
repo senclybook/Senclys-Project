@@ -167,8 +167,8 @@ def validate_module(path, test=False):
         raise ValueError(f"Unknown module JAR: {path.name}")
     with ZipFile(path) as jar:
         names = jar.namelist()
-        if not test and any(n.endswith(("/Smoke.class", "/GalaxyTest.class")) for n in names):
-            raise ValueError("Release contains Smoke or GalaxyTest")
+        if not test and any(n.endswith(("/Smoke.class", "/GalaxyTest.class", "/SentryTrial.class")) for n in names):
+            raise ValueError("Release contains Smoke, SentryTrial or GalaxyTest")
         meta = "META-INF/neoforge.mods.toml"
         if names.count(meta) != 1:
             raise ValueError(f"Invalid metadata: {path}")

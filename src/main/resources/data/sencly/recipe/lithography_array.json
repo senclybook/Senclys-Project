@@ -1,0 +1,34 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "lithography",
+  "category": "misc",
+  "pattern": [
+    "GLG",
+    "VFV",
+    "PRP"
+  ],
+  "key": {
+    "G": {
+      "item": "sencly:research_glass"
+    },
+    "L": {
+      "item": "sencly:focus_lens"
+    },
+    "V": {
+      "item": "sencly:vector_motor"
+    },
+    "F": {
+      "item": "sencly:sealed_frame"
+    },
+    "P": {
+      "item": "sencly:processor"
+    },
+    "R": {
+      "item": "sencly:relay_board"
+    }
+  },
+  "result": {
+    "id": "sencly:lithography_array",
+    "count": 1
+  }
+}

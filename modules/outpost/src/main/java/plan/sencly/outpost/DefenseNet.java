@@ -1,0 +1,205 @@
+package plan.sencly.outpost;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import plan.sencly.Route;
+import plan.sencly.Sencly;
+
+/** The client may choose a plan once. Coordinates, inventory, tactical state and all costs are server-owned. */
+@EventBusSubscriber(modid="sencly_outpost")
+public final class DefenseNet {
+    static final int CLOSE=0, OPEN=1, UPDATE=2, LIVE=3, WON=4, STOPPED=5;
+    static final int SITE=0, HOSTILE=1, HEAVY=2, READY=3, OFFLINE=4;
+    static final int PEACEFUL=1, KEY=2, SUPPLY=4, LANDING=8, SHORTAGE=16;
+    static final int MAX_BLIPS=96;
+    static volatile Frame incoming;
+    private record Session(long id, BlockPos front, BlockPos home, long until) {}
+    private static final Map<ServerPlayer,Session> sessions = new WeakHashMap<>();
+    private DefenseNet() {}
+
+    record Dot(int x,int z,int kind,int ammo,int power) {}
+    record Frame(int mode,long id,BlockPos front,int flags,int wave,int waves,int seconds,int hull,int shield,
+                 int frontStock,int homeStock,int towers,int ready,int budget,int fired,int spent,int misses,
+                 List<Dot> dots,String report) implements CustomPacketPayload {
+        static final Type<Frame> TYPE = new Type<>(ResourceLocation.parse("sencly_outpost:frame"));
+        static final StreamCodec<RegistryFriendlyByteBuf,Frame> CODEC = StreamCodec.ofMember(Frame::write,Frame::read);
+        @Override public Type<Frame> type() { return TYPE; }
+        void write(RegistryFriendlyByteBuf b) {
+            b.writeByte(mode); b.writeLong(id); b.writeBlockPos(front); b.writeByte(flags);
+            b.writeByte(wave); b.writeByte(waves); b.writeByte(seconds); b.writeByte(hull); b.writeByte(shield);
+            b.writeVarInt(frontStock); b.writeVarInt(homeStock); b.writeVarInt(towers); b.writeVarInt(ready);
+            b.writeVarInt(budget); b.writeVarInt(fired); b.writeVarInt(spent); b.writeVarInt(misses); b.writeByte(dots.size());
+            for (Dot d : dots) {
+                b.writeByte(d.x); b.writeByte(d.z); b.writeByte(d.kind); b.writeByte(d.ammo); b.writeShort(d.power);
+            }
+            b.writeUtf(report,96);
+        }
+        static Frame read(RegistryFriendlyByteBuf b) {
+            int mode=b.readUnsignedByte(); long id=b.readLong(); BlockPos front=b.readBlockPos(); int flags=b.readUnsignedByte();
+            int wave=b.readUnsignedByte(), waves=b.readUnsignedByte(), seconds=b.readUnsignedByte();
+            int hull=b.readUnsignedByte(), shield=b.readUnsignedByte();
+            int frontStock=b.readVarInt(), homeStock=b.readVarInt(), towers=b.readVarInt(), ready=b.readVarInt();
+            int budget=b.readVarInt(), fired=b.readVarInt(), spent=b.readVarInt(), misses=b.readVarInt(), count=b.readUnsignedByte();
+            if (count>MAX_BLIPS) throw new IllegalArgumentException("Invalid radar contact count");
+            var dots = new ArrayList<Dot>(count);
+            for (int i=0;i<count;i++) dots.add(new Dot(b.readByte(),b.readByte(),b.readUnsignedByte(),b.readUnsignedByte(),b.readUnsignedShort()));
+            return new Frame(mode,id,front,flags,wave,waves,seconds,hull,shield,frontStock,homeStock,towers,ready,budget,
+                fired,spent,misses,List.copyOf(dots),b.readUtf(96));
+        }
+        String reason(boolean surge) {
+            if ((flags & PEACEFUL)!=0) return "和平难度下无法启动防守";
+            if ((flags & LANDING)==0) return "半径 14 格内没有可用落点";
+            if ((flags & SUPPLY)==0) return "请先向前哨或已加载的母港放入铜板";
+            if (surge && (flags & KEY)==0) return "副手持星核碎片再打开指挥台";
+            return "";
+        }
+        int contacts() {
+            int n=0;
+            for (Dot dot:dots) if (dot.kind == HOSTILE || dot.kind == HEAVY) n++;
+            return n;
+        }
+    }
+
+    record Order(long id,int plan) implements CustomPacketPayload {
+        static final Type<Order> TYPE = new Type<>(ResourceLocation.parse("sencly_outpost:order"));
+        static final StreamCodec<RegistryFriendlyByteBuf,Order> CODEC = StreamCodec.of(
+            (b,o)->{ b.writeLong(o.id); b.writeByte(o.plan); },b->new Order(b.readLong(),b.readUnsignedByte()));
+        @Override public Type<Order> type() { return TYPE; }
+    }
+
+    @SubscribeEvent public static void register(RegisterPayloadHandlersEvent event) {
+        var registrar=event.registrar("1");
+        registrar.playToClient(Frame.TYPE,Frame.CODEC,(f,ctx)->incoming=f);
+        registrar.playToServer(Order.TYPE,Order.CODEC,(order,ctx)->{
+            if (!(ctx.player() instanceof ServerPlayer p)) return;
+            var session=sessions.get(p);
+            if (session==null || order.id!=session.id) return;
+            sessions.remove(p);
+            if (order.plan!=3 && order.plan!=5) return;
+            var r=Route.get(p.server.overworld());
+            if (!valid(p,r,session)) return;
+            OutpostService.start(p,r,order.plan==5);
+        });
+    }
+
+    private static boolean valid(ServerPlayer p,Route r,Session session) {
+        var level=p.serverLevel();
+        return session.front.equals(r.front) && session.home.equals(r.home) && r.activeRaid==null
+            && p.isAlive() && !p.isSpectator() && p.mayBuild() && level.dimension()==Level.OVERWORLD
+            && level.getGameTime()<session.until && p.distanceToSqr(Vec3.atCenterOf(r.front))<=36
+            && p.getMainHandItem().is(Sencly.TERMINAL.get()) && level.mayInteract(p,r.front)
+            && OutpostService.storage(level,r.front) instanceof Relay.Station;
+    }
+
+    static void open(ServerPlayer p,Route r) {
+        var level=p.serverLevel();
+        var s = new Session(level.random.nextLong(),r.front,r.home,level.getGameTime()+2400);
+        if (!valid(p,r,s)) { Sencly.tell(p,"走近前哨，用主手的星港调度器打开指挥台。"); return; }
+        sessions.put(p,s);
+        sendSetup(p,r,s,OPEN);
+    }
+
+    private static void sendSetup(ServerPlayer p,Route r,Session session,int mode) {
+        var level=p.serverLevel();
+        var sites = new ArrayList<Dot>();
+        if (mode!=CLOSE) for (int i=0;i<16;i++) {
+            var pos=Raid.locate(level,r.front,i);
+            if (pos!=null) sites.add(dot(r.front,pos,SITE));
+        }
+        int flags=(p.getOffhandItem().is(Sencly.CORE.get()) ? KEY : 0)
+            | (level.getDifficulty()==Difficulty.PEACEFUL ? PEACEFUL : 0) | (sites.isEmpty() ? 0 : LANDING);
+        var relay=OutpostService.storage(level,r.front);
+        String note=relay instanceof Relay.Station be ? be.log() : "";
+        PacketDistributor.sendToPlayer(p,picture(level,r,session.id,mode,flags,sites,null,note));
+    }
+
+    private static void close(ServerPlayer p, Session s) {
+        if (p.hasDisconnected()) return;
+        PacketDistributor.sendToPlayer(p,new Frame(CLOSE,s.id,s.front,0,0,0,0,0,0,0,0,0,0,0,0,0,0,List.of(),""));
+    }
+
+    static void invalidate(ServerLevel level) {
+        sessions.entrySet().removeIf(entry->{
+            if (entry.getKey().server!=level.getServer()) return false;
+            close(entry.getKey(),entry.getValue());
+            return true;
+        });
+    }
+
+    static void tick(ServerLevel level,Route r) {
+        if (sessions.isEmpty() || level.getGameTime()%20!=0) return;
+        sessions.entrySet().removeIf(entry->{
+            var p=entry.getKey();
+            var s=entry.getValue();
+            if (p.server!=level.getServer() || p.hasDisconnected()) return true;
+            if (!valid(p,r,s)) { close(p,s); return true; }
+            sendSetup(p,r,s,UPDATE);
+            return false;
+        });
+    }
+
+    static void live(ServerLevel level,Route route,Raid raid,List<ServerPlayer> players) {
+        var dots=new ArrayList<Dot>();
+        if (raid.delay>0) {
+            for (var site:raid.approach(level)) dots.add(dot(raid.front,site,SITE));
+        } else {
+            for (var h:raid.mobs) dots.add(dot(raid.front,h.blockPosition(),h.getMaxHealth()>10 ? HEAVY : HOSTILE));
+        }
+        var frame=picture(level,route,0,LIVE,raid.shortage ? SHORTAGE : 0,dots,raid,"");
+        for (var p:players) PacketDistributor.sendToPlayer(p,frame);
+    }
+
+    static void finish(ServerLevel level,Route route,Raid raid,String log,boolean won) {
+        var frame=picture(level,route,0,won?WON:STOPPED,0,new ArrayList<>(),raid,log);
+        for (var p:raid.nearby(level)) PacketDistributor.sendToPlayer(p,frame);
+    }
+
+    private static Dot dot(BlockPos center,BlockPos at,int kind) {
+        return new Dot(Math.clamp(at.getX()-center.getX(),-32,32),Math.clamp(at.getZ()-center.getZ(),-32,32),kind,0,0);
+    }
+
+    private static Frame picture(ServerLevel level,Route r,long id,int mode,int flags,List<Dot> dots,Raid raid,String report) {
+        int frontStock=OutpostService.plates(level,r.front);
+        int homeStock=level.hasChunkAt(r.home) ? OutpostService.plates(level,r.home) : -1;
+        if (frontStock>0 || homeStock>0) flags|=SUPPLY;
+        var towers = raid==null ? Raid.scan(level,r.front) : raid.sentries;
+        int ready=0, budget=0, count=0;
+        for (var tower:towers) {
+            if (tower.isRemoved()) continue;
+            int n=tower.available();
+            if (n>0) ready++;
+            budget+=n;
+            count++;
+            if (dots.size()<MAX_BLIPS) {
+                var pos=tower.getBlockPos();
+                dots.add(new Dot(pos.getX()-r.front.getX(),pos.getZ()-r.front.getZ(),n>0 ? READY:OFFLINE,
+                    tower.rounds(),tower.getEnergyStored()));
+            }
+        }
+        int wave=0,waves=0,seconds=0,hull=3,shield=1,shots=0,misses=0;
+        if (raid!=null) {
+            wave=raid.wave+(raid.delay>0?1:0); waves=raid.waves().length;
+            seconds=((raid.delay>0?raid.delay:raid.lifetime)+3)/4;
+            hull=Math.max(0,raid.hull); shield=raid.shield;
+            shots=raid.shots; misses=raid.breaches;
+        }
+        return new Frame(mode,id,r.front,flags,wave,waves,seconds,hull,shield,frontStock,homeStock,
+            count,ready,budget,shots,raid==null?0:raid.spent,misses,List.copyOf(dots),report);
+    }
+}

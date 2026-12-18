@@ -1,0 +1,24 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "dyson_swarm",
+  "category": "misc",
+  "pattern": [
+    "RRR",
+    "SMS"
+  ],
+  "key": {
+    "R": {
+      "item": "sencly:stellar_alloy"
+    },
+    "S": {
+      "item": "sencly:superconducting_ring"
+    },
+    "M": {
+      "item": "sencly:maglev_motor"
+    }
+  },
+  "result": {
+    "id": "sencly:ejector_rail",
+    "count": 8
+  }
+}

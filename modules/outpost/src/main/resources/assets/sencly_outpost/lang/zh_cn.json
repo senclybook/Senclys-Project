@@ -1,0 +1,13 @@
+{
+  "block.sencly_outpost.arc_sentry": "电磁哨塔 Mk.I",
+  "item.sencly_outpost.coil_round": "磁轨弹",
+  "tip.sencly_outpost.sentry": "前哨 16 格内布防 · 射程 16 格 · 每发 400 FE",
+  "tip.sencly_outpost.load": "右键或传送带装弹。只拦截本轮星潮，实心墙会挡住射线。",
+  "tip.sencly_outpost.round": "供电磁哨塔使用。铁锭、铜锭、红石粉各 1 份做 16 发。",
+  "tip.sencly_outpost.control": "空手潜行右键退弹 · 红石停火 · 每发 400 FE",
+  "config.jade.plugin_sencly_outpost.arc_sentry": "电磁哨塔",
+  "block.sencly_outpost.relay": "航路基站",
+  "tip.sencly_outpost.relay": "27 格中转仓 · 调度器绑定母港或前哨",
+  "tip.sencly_outpost.command": "前哨再次右键查看雷达。侧面运输带仅抽取磁轨弹。",
+  "entity.sencly_outpost.skimmer": "星潮入侵机"
+}

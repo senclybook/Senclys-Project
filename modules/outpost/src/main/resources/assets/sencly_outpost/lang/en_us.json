@@ -1,0 +1,13 @@
+{
+  "block.sencly_outpost.arc_sentry": "Arc Sentry Mk.I",
+  "item.sencly_outpost.coil_round": "Coil Round",
+  "tip.sencly_outpost.sentry": "Deploy within 16 blocks of an outpost. Range 16, 400 FE per shot.",
+  "tip.sencly_outpost.load": "Feed by hand or belt. Fires at raid targets in clear sight only.",
+  "tip.sencly_outpost.round": "One iron ingot, one copper ingot and one redstone dust make 16 rounds.",
+  "tip.sencly_outpost.control": "Sneak with an empty hand to unload. Redstone holds fire. 400 FE/shot.",
+  "config.jade.plugin_sencly_outpost.arc_sentry": "Arc Sentry",
+  "block.sencly_outpost.relay": "Route Relay",
+  "tip.sencly_outpost.relay": "27 slots · Bind a hub or an outpost with the dispatcher.",
+  "tip.sencly_outpost.command": "Use it again to plan a defense. Side belts extract rounds only.",
+  "entity.sencly_outpost.skimmer": "Tide Skimmer"
+}

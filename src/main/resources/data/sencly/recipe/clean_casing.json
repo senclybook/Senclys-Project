@@ -1,0 +1,28 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "precision",
+  "category": "misc",
+  "pattern": [
+    "SPS",
+    "GFG",
+    "SPS"
+  ],
+  "key": {
+    "S": {
+      "item": "sencly:alloy_steel"
+    },
+    "P": {
+      "item": "sencly:plastic_sheet"
+    },
+    "G": {
+      "item": "sencly:research_glass"
+    },
+    "F": {
+      "item": "sencly:sealed_frame"
+    }
+  },
+  "result": {
+    "id": "sencly:clean_casing",
+    "count": 12
+  }
+}

@@ -2,7 +2,7 @@ package plan.sencly.research;
 
 import java.util.*;
 
-/** Stable ids are also save keys. 12-node 3x4 DAG spanning home-planet matrices, spaceflight/titanium, PLS/ILS logistics, and Dyson Swarm. */
+/** Stable ids are also save keys. 16-node 4x4 DAG spanning home-planet matrices, spaceflight/titanium, PLS/ILS logistics, and Dyson Swarm. */
 public final class ResearchTree {
     public record Cost(int blue, int red, int yellow, int purple, int green) {
         public Cost(int blue, int red, int yellow) {
@@ -32,18 +32,22 @@ public final class ResearchTree {
         }
     }
     public static final Map<String,Node> NODES = validate(List.of(
-        new Node("energy", "储能基片 → 能量矩阵（红）", List.of(), new Cost(8,0,0)),
-        new Node("chemistry", "基础化工工程", List.of("energy"), new Cost(10,4,0)),
-        new Node("structure", "晶构基片 → 结构矩阵（黄）", List.of("energy"), new Cost(12,8,0)),
-        new Node("precision", "精密工程", List.of("structure"), new Cost(16,12,8)),
+        new Node("energy", "储能与红矩阵", List.of(), new Cost(8,0,0)),
+        new Node("metallurgy", "感应冶金", List.of("energy"), new Cost(12,4,0)),
+        new Node("chemistry", "煤化工", List.of("energy"), new Cost(10,4,0)),
+        new Node("structure", "结构矩阵", List.of("metallurgy", "chemistry"), new Cost(12,8,0)),
+        new Node("precision", "精密机电", List.of("structure"), new Cost(16,12,8)),
+        new Node("lithography", "洁净光刻", List.of("precision"), new Cost(20,12,8)),
         new Node("orbital_survey", "恒星系勘测", List.of("structure"), new Cost(16,12,4)),
-        new Node("interstellar_flight", "星际航行", List.of("precision", "orbital_survey"), new Cost(24,16,12)),
+        new Node("interstellar_flight", "星际航行", List.of("lithography", "orbital_survey"), new Cost(24,16,12)),
         new Node("titanium_metallurgy", "异星钛冶金", List.of("interstellar_flight"), new Cost(24,20,16)),
-        new Node("planetary_logistics", "行星内物流系统", List.of("titanium_metallurgy"), new Cost(32,24,20)),
-        new Node("interstellar_logistics", "星际物流系统", List.of("planetary_logistics"), new Cost(40,32,28)),
-        new Node("information_matrix", "信息矩阵（紫）", List.of("planetary_logistics"), new Cost(40,32,24,0,0)),
-        new Node("gravity_matrix", "引力矩阵（绿）", List.of("information_matrix", "interstellar_logistics"), new Cost(48,40,32,16,0)),
-        new Node("dyson_swarm", "戴森云与戴森球工程", List.of("gravity_matrix"), new Cost(64,48,40,24,12))
+        new Node("orbital_fabrication", "轨道制造", List.of("titanium_metallurgy"), new Cost(28,20,16)),
+        new Node("planetary_logistics", "行星物流", List.of("orbital_fabrication"), new Cost(32,24,20)),
+        new Node("information_matrix", "信息矩阵", List.of("planetary_logistics"), new Cost(40,32,24)),
+        new Node("interstellar_logistics", "星际物流", List.of("information_matrix"), new Cost(40,32,28,8,0)),
+        new Node("gravity_matrix", "引力矩阵", List.of("information_matrix", "interstellar_logistics"), new Cost(48,40,32,16,0)),
+        new Node("stellar_materials", "恒星材料", List.of("gravity_matrix"), new Cost(48,40,32,20,8)),
+        new Node("dyson_swarm", "戴森工程", List.of("stellar_materials"), new Cost(64,48,40,24,12))
     ));
 
     static Map<String,Node> validate(List<Node> nodes) {

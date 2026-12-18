@@ -1,20 +1,29 @@
 {
-  "type": "sencly:research_shaped",
+  "type": "sencly:fabrication",
+  "station": "orbital_line",
   "requires": "information_matrix",
-  "category": "misc",
-  "pattern": [
-    "GSG",
-    "TCT",
-    "GSG"
+  "ticks": 140,
+  "rate": 96,
+  "inputs": [
+    {
+      "id": "sencly:photon_film",
+      "count": 6
+    },
+    {
+      "id": "sencly:titanium_frame",
+      "count": 1
+    },
+    {
+      "id": "sencly:photonic_core",
+      "count": 1
+    },
+    {
+      "id": "sencly:silicon_wafer",
+      "count": 2
+    }
   ],
-  "key": {
-    "G": { "item": "sencly:graphite" },
-    "S": { "item": "sencly:silicon_wafer" },
-    "T": { "item": "sencly_stellaris:titanium_alloy" },
-    "C": { "item": "sencly:micro_crystal" }
-  },
   "result": {
     "id": "sencly:solar_sail",
-    "count": 8
+    "count": 24
   }
 }

@@ -1,0 +1,29 @@
+{
+  "type": "sencly:fabrication",
+  "station": "lithography_array",
+  "requires": "lithography",
+  "ticks": 120,
+  "rate": 64,
+  "inputs": [
+    {
+      "id": "sencly:silicon_wafer",
+      "count": 2
+    },
+    {
+      "id": "sencly:photoresist",
+      "count": 1
+    },
+    {
+      "id": "sencly:copper_wire",
+      "count": 2
+    },
+    {
+      "id": "sencly:micro_crystal",
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "sencly:logic_die",
+    "count": 8
+  }
+}

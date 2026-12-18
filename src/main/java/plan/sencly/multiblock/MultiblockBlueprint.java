@@ -47,7 +47,19 @@ public final class MultiblockBlueprint {
         LOGISTICS_CASING("钛合金物流结构块", 6),
         LOGISTICS_BASE("钛合金物流结构块 / 能源仓 / 物料仓", 7),
         DYSON_CASING("戴森工程结构块", 8),
-        DYSON_BASE("戴森工程结构块 / 能源仓 / 物料仓", 9);
+        DYSON_BASE("戴森工程结构块 / 能源仓 / 物料仓", 9),
+        POWER_PORT("能源仓", 10),
+        ITEM_PORT("物料仓", 11),
+        HEAT_COIL("同级感应或相位线圈", 12),
+        CLEAN_CASING("气密舱壁", 13),
+        CLEAN_BASE("气密舱壁 / 能源仓 / 物料仓", 14),
+        FILTER("层流过滤器", 15),
+        OPTICS("光路阵列", 16),
+        LINE_RAIL("精装导轨", 17),
+        ARM("精装机械臂", 18),
+        ACCELERATOR("磁加速轨段", 19),
+        MIRROR("聚光镜瓣", 20),
+        BRACE("发射井承力架", 21);
 
         public final String label;
         public final int colorCode;
@@ -95,11 +107,11 @@ public final class MultiblockBlueprint {
     public int maxTiers() { return maxTiers; }
 
     public String dimensionsLabel() {
-        return switch (id) {
-            case "sencly:planetary_tower", "sencly:rail_ejector", "sencly:ray_receiver", "sencly:vertical_silo" -> "3×3×5";
-            case "sencly:interstellar_tower" -> "5×5×7";
-            default -> "3×3×3";
-        };
+        var blocks=slotsForTiers(1);
+        var xs=blocks.stream().mapToInt(Slot::lx).summaryStatistics();
+        var ys=blocks.stream().mapToInt(Slot::ly).summaryStatistics();
+        var zs=blocks.stream().mapToInt(Slot::lz).summaryStatistics();
+        return (xs.getMax()-xs.getMin()+1)+"×"+(zs.getMax()-zs.getMin()+1)+"×"+(ys.getMax()-ys.getMin()+1);
     }
 
     /**
@@ -138,32 +150,43 @@ public final class MultiblockBlueprint {
      */
     public static final MultiblockBlueprint INTERSTELLAR_TOWER = buildInterstellarTower();
 
-    /**
-     * Mid-Game GTNH 3x3x5 EM-Rail Ejector (launches Solar Sails into the central star's Dyson Swarm):
-     *   Layer -1: 3x3 dyson_casing base (accepts energy_hatch / item_hatch)
-     *   Layer  0: rail_ejector controller + 4 corner dyson_casing + 3 research_glass walls + hollow barrel
-     *   Layers 1..2: 3x3 glass-walled electromagnetic accelerator barrel
-     *   Layer  3: 8 perimeter dyson_casing muzzle crown + open center muzzle (air)
-     */
-    public static final MultiblockBlueprint RAIL_EJECTOR = buildDysonTower("sencly:rail_ejector", false);
+    // Patterns run from the controller's left to its right, front to rear, bottom to top.
+    // Whitespace is outside the machine. A dot is a real clearance that must stay empty.
+    public static final MultiblockBlueprint INDUCTION_FURNACE = pattern("induction_furnace",
+        "EBI/BBB/BBB", "SCS/G.G/SSS", "HHH/H.H/HHH", "SGS/G.G/SGS");
+    public static final MultiblockBlueprint LITHOGRAPHY_ARRAY = pattern("lithography_array",
+        "QEQIQ/QQQQQ/QQQQQ", "KGCGK/G...G/KGGGK", "KGGGK/O...O/KGGGK", "KFFFK/KGGGK/KFFFK");
+    public static final MultiblockBlueprint ORBITAL_LINE = pattern("orbital_line",
+        "EJI/JJJ/JJJ/JJJ/JJJ/JJJ/JJJ",
+        "LCL/LRL/LRL/LRL/LRL/LRL/LRL",
+        "G.G/A.A/ . /A.A/ . /A.A/G.G",
+        "LLL/ . / . /LLL/ . / . /LLL");
 
-    /**
-     * Mid-Game GTNH 3x3x5 Ray Receiver (converts orbiting Dyson Swarm solar energy into high-output FE/t):
-     *   Layer -1: 3x3 dyson_casing base (accepts energy_hatch / item_hatch)
-     *   Layer  0: ray_receiver controller + 4 corner dyson_casing + 3 research_glass walls + hollow collector
-     *   Layers 1..2: 3x3 glass-walled photon waveguide shaft
-     *   Layer  3: 4 corner dyson_casing + 4 edge research_glass collector dish + open center sky aperture
-     */
-    public static final MultiblockBlueprint RAY_RECEIVER = buildDysonTower("sencly:ray_receiver", true);
-
-    /**
-     * Dyson Sphere 3x3x5 Vertical Launching Silo (launches Carrier Rockets to assemble 3D Dyson Sphere frame & shell plates):
-     *   Layer -1: 3x3 dyson_casing base (accepts energy_hatch / item_hatch)
-     *   Layer  0: vertical_silo controller + 4 corner dyson_casing + 3 research_glass gantry walls + hollow launch tube
-     *   Layers 1..2: 3x3 glass-walled vertical rocket gantry
-     *   Layer  3: 8 perimeter dyson_casing launch collar + open center rocket bay (air)
-     */
-    public static final MultiblockBlueprint VERTICAL_SILO = buildDysonTower("sencly:vertical_silo", false);
+    /** Seven-section inclined, twin-rail accelerator. The muzzle sits over the last segment. */
+    public static final MultiblockBlueprint RAIL_EJECTOR = pattern("rail_ejector",
+        " YYY /YYYYY/ YYY /YYYYY/ YYY /YYYYY/ YYY ",
+        " DCD /DX.XD/ X.X /DD.DD/ D.D /DD.DD/ D.D ",
+        " G.G / ... / ... / X.X / X.X / D.D / D.D ",
+        "     /     /     / ... / ... / X.X / D.D ",
+        "     /     /     /     /     / ... / X.X ");
+    /** Three stepped rings and an open optical axis, not a launch tower. */
+    public static final MultiblockBlueprint RAY_RECEIVER = pattern("ray_receiver",
+        "  YYY  /  YYY  /  YYY  /  YYY  /  YYY  /       /       ",
+        "  DCD  /  GGG  /  DGD  /  G.G  /  DGD  /       /       ",
+        "       /       /  MMM  /  M.M  /  MMM  /       /       ",
+        "       /  MMM  / M   M / M . M / M   M /  MMM  /       ",
+        "  MMM  / M   M /M     M/M  .  M/M     M/ M   M /  MMM  ");
+    /** Open launch tube and four braced towers with service galleries. */
+    public static final MultiblockBlueprint VERTICAL_SILO = pattern("vertical_silo",
+        "YYYYY/YYYYY/YYYYY/YYYYY/YYYYY",
+        "DDCDD/D...D/G...G/D...D/DDGDD",
+        "V   V/ ... / ... / ... /V   V",
+        "V   V/ ... / ... / ... /V   V",
+        "VDDDV/D...D/D...D/D...D/VDDDV",
+        "V   V/ ... / ... / ... /V   V",
+        "V   V/ ... / ... / ... /V   V",
+        "VGGGV/G...G/G...G/G...G/VGGGV",
+        " DDD /D...D/D...D/D...D/ DDD ");
 
     public static MultiblockBlueprint createSimple(String id, String controllerId,
                                                    List<Slot> baseSlots, List<Slot> ringSlots,
@@ -374,52 +397,48 @@ public final class MultiblockBlueprint {
         return new MultiblockBlueprint(id, controllerId, base, List.of(), cap, 1);
     }
 
-    private static MultiblockBlueprint buildDysonTower(String controllerId, boolean glassDishCrown) {
-        List<Slot> base = new ArrayList<>();
-        for (int lz = 0; lz <= 2; lz++) {
-            for (int lx = -1; lx <= 1; lx++) {
-                base.add(new Slot(lx, -1, lz, Role.DYSON_BASE, "sencly:dyson_casing"));
-            }
-        }
-        for (int lz = 0; lz <= 2; lz++) {
-            for (int lx = -1; lx <= 1; lx++) {
-                if (lx == 0 && lz == 0) {
-                    base.add(new Slot(lx, 0, lz, Role.CONTROLLER, controllerId));
-                } else if (lx == 0 && lz == 1) {
-                    base.add(new Slot(lx, 0, lz, Role.AIR, "minecraft:air"));
-                } else if (Math.abs(lx) == 1 && (lz == 0 || lz == 2)) {
-                    base.add(new Slot(lx, 0, lz, Role.DYSON_CASING, "sencly:dyson_casing"));
-                } else {
-                    base.add(new Slot(lx, 0, lz, Role.GLASS, "sencly:research_glass"));
+    private static MultiblockBlueprint pattern(String name,String... layers) {
+        String id="sencly:"+name;
+        List<Slot> slots=new ArrayList<>();
+        String[] base=layers[0].split("/",-1);
+        int width=base[0].length();
+        for(int y=0;y<layers.length;y++) {
+            String[] rows=layers[y].split("/",-1);
+            if(rows.length!=base.length) throw new IllegalArgumentException(name+" depth");
+            for(int z=0;z<rows.length;z++) {
+                if(rows[z].length()!=width) throw new IllegalArgumentException(name+" width "+y+"/"+z);
+                for(int col=0;col<width;col++) {
+                    int x=col-width/2;
+                    char token=rows[z].charAt(col);
+                    if(token==' ') continue;
+                    slots.add(switch(token) {
+                        case 'C' -> new Slot(x,y-1,z,Role.CONTROLLER,id);
+                        case '.' -> new Slot(x,y-1,z,Role.AIR,"minecraft:air");
+                        case 'B' -> new Slot(x,y-1,z,Role.BASE_CASING,"sencly:machine_casing");
+                        case 'S' -> new Slot(x,y-1,z,Role.CASING,"sencly:machine_casing");
+                        case 'G' -> new Slot(x,y-1,z,Role.GLASS,"sencly:research_glass");
+                        case 'J' -> new Slot(x,y-1,z,Role.LOGISTICS_BASE,"sencly:logistics_casing");
+                        case 'L' -> new Slot(x,y-1,z,Role.LOGISTICS_CASING,"sencly:logistics_casing");
+                        case 'D' -> new Slot(x,y-1,z,Role.DYSON_CASING,"sencly:dyson_casing");
+                        case 'Y' -> new Slot(x,y-1,z,Role.DYSON_BASE,"sencly:dyson_casing");
+                        case 'E' -> new Slot(x,y-1,z,Role.POWER_PORT,"sencly:energy_hatch");
+                        case 'I' -> new Slot(x,y-1,z,Role.ITEM_PORT,"sencly:item_hatch");
+                        case 'H' -> new Slot(x,y-1,z,Role.HEAT_COIL,"sencly:induction_coil");
+                        case 'K' -> new Slot(x,y-1,z,Role.CLEAN_CASING,"sencly:clean_casing");
+                        case 'Q' -> new Slot(x,y-1,z,Role.CLEAN_BASE,"sencly:clean_casing");
+                        case 'F' -> new Slot(x,y-1,z,Role.FILTER,"sencly:clean_filter");
+                        case 'O' -> new Slot(x,y-1,z,Role.OPTICS,"sencly:focus_array");
+                        case 'R' -> new Slot(x,y-1,z,Role.LINE_RAIL,"sencly:line_rail");
+                        case 'A' -> new Slot(x,y-1,z,Role.ARM,"sencly:line_arm");
+                        case 'X' -> new Slot(x,y-1,z,Role.ACCELERATOR,"sencly:ejector_rail");
+                        case 'M' -> new Slot(x,y-1,z,Role.MIRROR,"sencly:receiver_mirror");
+                        case 'V' -> new Slot(x,y-1,z,Role.BRACE,"sencly:silo_brace");
+                        default -> throw new IllegalArgumentException(name+" symbol "+token);
+                    });
                 }
             }
         }
-        for (int y = 1; y <= 2; y++) {
-            for (int lz = 0; lz <= 2; lz++) {
-                for (int lx = -1; lx <= 1; lx++) {
-                    if (lx == 0 && lz == 1) {
-                        base.add(new Slot(lx, y, lz, Role.AIR, "minecraft:air"));
-                    } else if (Math.abs(lx) == 1 && (lz == 0 || lz == 2)) {
-                        base.add(new Slot(lx, y, lz, Role.DYSON_CASING, "sencly:dyson_casing"));
-                    } else {
-                        base.add(new Slot(lx, y, lz, Role.GLASS, "sencly:research_glass"));
-                    }
-                }
-            }
-        }
-        List<Slot> cap = new ArrayList<>();
-        for (int lz = 0; lz <= 2; lz++) {
-            for (int lx = -1; lx <= 1; lx++) {
-                if (lx == 0 && lz == 1) {
-                    cap.add(new Slot(lx, 3, lz, Role.AIR, "minecraft:air"));
-                } else if (glassDishCrown && !(Math.abs(lx) == 1 && (lz == 0 || lz == 2))) {
-                    cap.add(new Slot(lx, 3, lz, Role.GLASS, "sencly:research_glass"));
-                } else {
-                    cap.add(new Slot(lx, 3, lz, Role.DYSON_CASING, "sencly:dyson_casing"));
-                }
-            }
-        }
-        return new MultiblockBlueprint(controllerId, controllerId, base, List.of(), cap, 1);
+        return createSimple(id,id,slots,List.of(),List.of(),1);
     }
 
     public static boolean matchesRole(Role role, String controllerId, String actualBlockId) {
@@ -427,6 +446,18 @@ public final class MultiblockBlueprint {
             case AIR -> actualBlockId.equals("minecraft:air") || actualBlockId.equals("minecraft:cave_air")
                     || actualBlockId.equals("minecraft:void_air");
             case CONTROLLER -> actualBlockId.equals(controllerId);
+            case POWER_PORT -> actualBlockId.equals("sencly:energy_hatch");
+            case ITEM_PORT -> actualBlockId.equals("sencly:item_hatch");
+            case HEAT_COIL -> actualBlockId.equals("sencly:induction_coil") || actualBlockId.equals("sencly:phase_coil");
+            case CLEAN_CASING -> actualBlockId.equals("sencly:clean_casing");
+            case CLEAN_BASE -> actualBlockId.equals("sencly:clean_casing") || actualBlockId.equals("sencly:energy_hatch") || actualBlockId.equals("sencly:item_hatch");
+            case FILTER -> actualBlockId.equals("sencly:clean_filter");
+            case OPTICS -> actualBlockId.equals("sencly:focus_array");
+            case LINE_RAIL -> actualBlockId.equals("sencly:line_rail");
+            case ARM -> actualBlockId.equals("sencly:line_arm");
+            case ACCELERATOR -> actualBlockId.equals("sencly:ejector_rail");
+            case MIRROR -> actualBlockId.equals("sencly:receiver_mirror");
+            case BRACE -> actualBlockId.equals("sencly:silo_brace");
             case CASING -> actualBlockId.equals("sencly:machine_casing");
             case CHEM_CASING -> actualBlockId.equals("sencly:chem_casing");
             case LOGISTICS_CASING -> actualBlockId.equals("sencly:logistics_casing");
@@ -464,11 +495,20 @@ public final class MultiblockBlueprint {
         List<Pos> energy = new ArrayList<>();
         List<Pos> items = new ArrayList<>();
         List<Mismatch> bad = new ArrayList<>();
+        String heat=null;
         for (Slot s : slotsForTiers(tiers)) {
             Pos wp = facing.toWorld(origin, s.lx, s.ly, s.lz);
             String actual = probe.blockAt(wp);
+            if (s.role == Role.HEAT_COIL && matchesRole(s.role,controllerId,actual)) {
+                if (heat == null) heat=actual;
+                else if (!actual.equals(heat)) {
+                    bad.add(new Mismatch(wp,s.role,heat,true));
+                    continue;
+                }
+            }
             if (matchesRole(s.role, controllerId, actual)) {
-                if (s.role == Role.BASE_CASING || s.role == Role.LOGISTICS_BASE || s.role == Role.DYSON_BASE) {
+                if (s.role == Role.BASE_CASING || s.role == Role.LOGISTICS_BASE || s.role == Role.DYSON_BASE
+                        || s.role == Role.CLEAN_BASE || s.role == Role.POWER_PORT || s.role == Role.ITEM_PORT) {
                     if (actual.equals("sencly:energy_hatch")) energy.add(wp);
                     else if (actual.equals("sencly:item_hatch")) items.add(wp);
                 }

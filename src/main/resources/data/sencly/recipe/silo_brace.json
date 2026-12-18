@@ -1,0 +1,25 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "dyson_swarm",
+  "category": "misc",
+  "pattern": [
+    "S S",
+    "TFT",
+    "S S"
+  ],
+  "key": {
+    "S": {
+      "item": "sencly:stellar_alloy"
+    },
+    "T": {
+      "item": "sencly:titanium_frame"
+    },
+    "F": {
+      "item": "sencly:stellar_frame"
+    }
+  },
+  "result": {
+    "id": "sencly:silo_brace",
+    "count": 12
+  }
+}

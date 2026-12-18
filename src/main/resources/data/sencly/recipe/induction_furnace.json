@@ -1,0 +1,31 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "metallurgy",
+  "category": "misc",
+  "pattern": [
+    " G ",
+    "RBR",
+    "SFS"
+  ],
+  "key": {
+    "G": {
+      "item": "sencly:steel_gear"
+    },
+    "R": {
+      "item": "sencly:relay_board"
+    },
+    "B": {
+      "item": "minecraft:blast_furnace"
+    },
+    "S": {
+      "item": "sencly:servo_motor"
+    },
+    "F": {
+      "item": "sencly:reinforced_frame"
+    }
+  },
+  "result": {
+    "id": "sencly:induction_furnace",
+    "count": 1
+  }
+}

@@ -18,6 +18,9 @@ public final class SenclyHooks {
         boolean isCutsceneActive();
     }
 
+    /** Optional route terminals can also be ordinary logistics containers. */
+    public interface Station {}
+
     public interface Outpost {
         void interact(ServerPlayer player, BlockPos pos, boolean shift, Route route);
         void tick(ServerLevel level, Route route);

@@ -1,0 +1,25 @@
+{
+  "type": "sencly:fabrication",
+  "station": "lithography_array",
+  "requires": "lithography",
+  "ticks": 100,
+  "rate": 64,
+  "inputs": [
+    {
+      "id": "sencly:logic_die",
+      "count": 2
+    },
+    {
+      "id": "sencly:circuit",
+      "count": 2
+    },
+    {
+      "id": "sencly:plastic_sheet",
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "sencly:processor",
+    "count": 6
+  }
+}

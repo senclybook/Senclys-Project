@@ -1,0 +1,31 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "dyson_swarm",
+  "category": "misc",
+  "pattern": [
+    "PPP",
+    "GLG",
+    "STS"
+  ],
+  "key": {
+    "P": {
+      "item": "sencly:photon_film"
+    },
+    "G": {
+      "item": "sencly:research_glass"
+    },
+    "L": {
+      "item": "sencly:focus_lens"
+    },
+    "S": {
+      "item": "sencly:stellar_alloy"
+    },
+    "T": {
+      "item": "sencly:titanium_frame"
+    }
+  },
+  "result": {
+    "id": "sencly:receiver_mirror",
+    "count": 12
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "orbital_fabrication",
+  "category": "misc",
+  "pattern": [
+    " G ",
+    "MLM",
+    " F "
+  ],
+  "key": {
+    "G": {
+      "item": "sencly:titanium_frame"
+    },
+    "M": {
+      "item": "sencly:maglev_motor"
+    },
+    "L": {
+      "item": "sencly:logic_die"
+    },
+    "F": {
+      "item": "sencly:sealed_frame"
+    }
+  },
+  "result": {
+    "id": "sencly:line_arm",
+    "count": 4
+  }
+}

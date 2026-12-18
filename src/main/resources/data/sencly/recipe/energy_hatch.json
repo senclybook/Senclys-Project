@@ -17,7 +17,7 @@
       "item": "sencly:machine_casing"
     },
     "M": {
-      "item": "minecraft:redstone"
+      "item": "sencly:relay_board"
     }
   },
   "result": {

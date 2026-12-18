@@ -1,0 +1,29 @@
+{
+  "type": "sencly:fabrication",
+  "station": "lithography_array",
+  "requires": "orbital_fabrication",
+  "ticks": 160,
+  "rate": 96,
+  "inputs": [
+    {
+      "id": "sencly:logic_die",
+      "count": 4
+    },
+    {
+      "id": "sencly:focus_lens",
+      "count": 2
+    },
+    {
+      "id": "sencly:titanium_frame",
+      "count": 1
+    },
+    {
+      "id": "sencly:photoresist",
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "sencly:photonic_core",
+    "count": 4
+  }
+}

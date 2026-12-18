@@ -3,16 +3,29 @@
   "requires": "dyson_swarm",
   "category": "misc",
   "pattern": [
-    "TLT",
-    "PEP",
-    "TDT"
+    "MLM",
+    "QFQ",
+    "CEC"
   ],
   "key": {
-    "T": { "item": "sencly_stellaris:titanium_alloy" },
-    "L": { "item": "sencly:graviton_lens" },
-    "P": { "item": "sencly:processor" },
-    "E": { "item": "sencly:energy_exchanger" },
-    "D": { "item": "sencly:dyson_casing" }
+    "M": {
+      "item": "sencly:receiver_mirror"
+    },
+    "L": {
+      "item": "sencly:graviton_lens"
+    },
+    "Q": {
+      "item": "sencly:quantum_core"
+    },
+    "F": {
+      "item": "sencly:stellar_frame"
+    },
+    "C": {
+      "item": "sencly:dyson_casing"
+    },
+    "E": {
+      "item": "sencly:energy_exchanger"
+    }
   },
   "result": {
     "id": "sencly:ray_receiver",

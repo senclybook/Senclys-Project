@@ -1,0 +1,28 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "metallurgy",
+  "category": "misc",
+  "pattern": [
+    "CWC",
+    "ESE",
+    "CWC"
+  ],
+  "key": {
+    "C": {
+      "item": "sencly:coil"
+    },
+    "W": {
+      "item": "sencly:copper_wire"
+    },
+    "E": {
+      "item": "oritech:electrum_ingot"
+    },
+    "S": {
+      "item": "oritech:steel_ingot"
+    }
+  },
+  "result": {
+    "id": "sencly:induction_coil",
+    "count": 8
+  }
+}

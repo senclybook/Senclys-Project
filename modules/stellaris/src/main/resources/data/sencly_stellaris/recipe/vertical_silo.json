@@ -3,16 +3,29 @@
   "requires": "dyson_swarm",
   "category": "misc",
   "pattern": [
-    "TRT",
-    "PCP",
-    "TDT"
+    "BRB",
+    "QFQ",
+    "CWC"
   ],
   "key": {
-    "T": { "item": "sencly_stellaris:titanium_alloy" },
-    "R": { "item": "sencly:carrier_rocket" },
-    "P": { "item": "sencly:processor" },
-    "C": { "item": "sencly:particle_container" },
-    "D": { "item": "sencly:dyson_casing" }
+    "B": {
+      "item": "sencly:silo_brace"
+    },
+    "R": {
+      "item": "sencly:carrier_rocket"
+    },
+    "Q": {
+      "item": "sencly:quantum_core"
+    },
+    "F": {
+      "item": "sencly:stellar_frame"
+    },
+    "C": {
+      "item": "sencly:dyson_casing"
+    },
+    "W": {
+      "item": "sencly:warp_drive"
+    }
   },
   "result": {
     "id": "sencly:vertical_silo",

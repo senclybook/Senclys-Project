@@ -161,7 +161,7 @@ public class QuestAudit {
   item(602,"sencly:circuit",8);
   item(603,"sencly:copper_wire",32);
   item(604,"sencly:processor",4);
-  must(chapters==8&&mainChapters==4&&topicChapters==4&&deps.size()==100&&tasks==100,"counts: ch="+chapters+" main="+mainChapters+" topic="+topicChapters+" q="+deps.size());
+  must(chapters==8&&mainChapters==4&&topicChapters==4&&deps.size()==103&&tasks==103,"counts: ch="+chapters+" main="+mainChapters+" topic="+topicChapters+" q="+deps.size());
   must(deps.get(id(1)).isEmpty()&&tasksById.get(taskId(1)).getString("advancement").equals("sencly:salvage"),"entry gate");
 
   // Linear matrix-to-matrix mainline up to Chapter 4 fork (814), plus dual-branch convergence to Interstellar Flight (816).
@@ -223,6 +223,14 @@ public class QuestAudit {
   item(906,"sencly:warehouse",1);
   item(907,"sencly:fluid_tank",1);
   item(908,"sencly:jetpack",1);
+  item(911,"sencly_outpost:coil_round",16);
+  item(912,"sencly_outpost:arc_sentry",1);
+  must(tasksById.get(taskId(913)).getString("type").equals("advancement")
+     && tasksById.get(taskId(913)).getString("advancement").equals("sencly_outpost:stormbreak"),"surge proof");
+  for (int n=911;n<=913;n++) {
+   must(deps.get(id(n)).equals(Set.of(id(n==911?6:n-1))) && !homeRequired.contains(id(n)), "optional defense "+n);
+   must(owners.get(taskId(n)).equals(id(n)) && owners.get("5400000000000"+n).equals(id(n)), "defense IDs "+n);
+  }
 
   for(int[] edge:new int[][]{{105,1},{101,105},{19,3},{404,403},{601,403},{602,601},{603,602},{604,603},{205,201},{305,302},{405,402},{508,507},{606,604},{901,4},{902,901},{903,902}}) {
    var qid="5200000000000"+String.format("%03d",edge[0]);
@@ -232,7 +240,7 @@ public class QuestAudit {
   must(deps.get("6200000000000017").equals(Set.of("6200000000000016","6200000000000004","6200000000000001")),"container deps");
   must(deps.get(id(201)).equals(Set.of(id(204))),"era1 gate");
   noFreeGoals();
-  must(gifts.size()==76,"reward coverage");
+  must(gifts.size()==79,"reward coverage");
 
   // Verify T-key tech tree & 2-group localization quality
   String intro=lang.getString("chapter.5100000000000008.chapter_subtitle");

@@ -1,16 +1,17 @@
 {
   "type": "sencly:research_shaped",
-  "category": "redstone",
+  "requires": "structure",
+  "category": "misc",
   "pattern": [
-    " E ",
+    " P ",
     "SLS"
   ],
   "key": {
-    "E": {
-      "item": "oritech:electrum_ingot"
-    },
     "S": {
-      "item": "oritech:steel_ingot"
+      "item": "sencly:alloy_steel"
+    },
+    "P": {
+      "item": "sencly:plastic_sheet"
     },
     "L": {
       "item": "sencly:crystal_lattice"
@@ -19,12 +20,5 @@
   "result": {
     "id": "sencly:structure_substrate",
     "count": 4
-  },
-  "requires": "structure",
-  "neoforge:conditions": [
-    {
-      "type": "neoforge:mod_loaded",
-      "modid": "oritech"
-    }
-  ]
+  }
 }

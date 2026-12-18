@@ -138,6 +138,19 @@ class Check(unittest.TestCase):
             pf.check(self.root)
         self.jar("star", "sencly_stellaris", "0.1.0", [pf.OUTCROP])
         self.assertEqual("100 任务 · 异星采运版", pf.check(self.root))
+        self.quests(pf.DEFENSE)
+        with self.assertRaisesRegex(ValueError, "缺少模组：sencly_outpost"):
+            pf.check(self.root)
+        self.jar("tower", "sencly_outpost")
+        with self.assertRaisesRegex(ValueError, "支持航路基站"):
+            pf.check(self.root)
+        self.jar("a", "sencly", classes=base + [pf.RECEIPT, pf.STATION])
+        for subset in ([], [pf.SENTRY], [pf.SENTRY, pf.RELAY]):
+            self.jar("tower", "sencly_outpost", classes=subset)
+            with self.assertRaisesRegex(ValueError, "星潮防线版 sencly_outpost"):
+                pf.check(self.root)
+        self.jar("tower", "sencly_outpost", classes=[pf.SENTRY, pf.RELAY, pf.CONSOLE])
+        self.assertEqual("103 任务 · 星潮防线版", pf.check(self.root))
         self.script.write_text("changed", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "不要混装"):
             pf.check(self.root)

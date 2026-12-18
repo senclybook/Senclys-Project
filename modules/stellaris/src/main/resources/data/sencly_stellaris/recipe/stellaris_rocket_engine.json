@@ -1,30 +1,27 @@
 {
-  "neoforge:conditions": [
-    {
-      "type": "neoforge:mod_loaded",
-      "modid": "stellaris"
-    }
-  ],
   "type": "sencly:research_shaped",
   "requires": "interstellar_flight",
   "category": "misc",
   "pattern": [
-    "HSH",
-    "TKT",
-    "S S"
+    "HMH",
+    "SKS",
+    "V V"
   ],
   "key": {
     "H": {
       "tag": "c:ingots/heavy_metal"
     },
-    "S": {
-      "tag": "c:ingots/steel"
+    "M": {
+      "item": "sencly:sealed_frame"
     },
-    "T": {
-      "item": "sencly:turbine"
+    "S": {
+      "item": "sencly:alloy_steel"
     },
     "K": {
       "item": "sencly_stellaris:orbital_thruster"
+    },
+    "V": {
+      "item": "sencly:vector_motor"
     }
   },
   "result": {

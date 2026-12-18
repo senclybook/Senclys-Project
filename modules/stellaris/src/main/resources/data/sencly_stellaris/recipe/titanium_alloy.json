@@ -1,29 +1,25 @@
 {
-  "type": "sencly:research_shaped",
+  "type": "sencly:fabrication",
+  "station": "induction_furnace",
   "requires": "titanium_metallurgy",
-  "group": "sencly_stellaris:titanium_alloy",
-  "category": "misc",
-  "pattern": [
-    "TCT",
-    "IFI",
-    "TCT"
-  ],
-  "key": {
-    "T": {
-      "item": "sencly_stellaris:titanium_ingot"
+  "ticks": 140,
+  "rate": 72,
+  "inputs": [
+    {
+      "id": "sencly_stellaris:titanium_ingot",
+      "count": 3
     },
-    "C": {
-      "item": "sencly:coil"
+    {
+      "id": "sencly:alloy_steel",
+      "count": 1
     },
-    "I": {
-      "item": "minecraft:iron_ingot"
-    },
-    "F": {
-      "item": "sencly:machine_frame"
+    {
+      "id": "sencly:graphite",
+      "count": 1
     }
-  },
+  ],
   "result": {
     "id": "sencly_stellaris:titanium_alloy",
-    "count": 2
+    "count": 6
   }
 }

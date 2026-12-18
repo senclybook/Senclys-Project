@@ -74,10 +74,10 @@ public final class TeamTechScreen extends Screen {
 
     @Override protected void init(){
         w=Math.min(548,width-8);
-        h=Math.min(340,height-8);
+        h=Math.min(400,height-8);
         x=(width-w)/2;
         y=(height-h)/2;
-        rowHeight=(h-94)/3;
+        rowHeight=(h-94)/4;
     }
 
     private int cols(){ return personal ? 3 : 4; }
@@ -140,10 +140,11 @@ public final class TeamTechScreen extends Screen {
 
     private int left(Node n){return x+6+colStep()*n.col();}
     private int top(Node n){
-        if(personal) return y+44+rowHeight*n.row();
+        if(personal) return y+44+((h-94)/3)*n.row();
+        if(rowHeight<50) return y+44+rowHeight*n.row();
         return y+54+rowHeight*n.row();
     }
-    private int boxHeight(){return personal?Math.max(36,rowHeight-6):Math.max(36,rowHeight-20);}
+    private int boxHeight(){return personal?(h-94)/3-6:rowHeight-(rowHeight<50?6:18);}
     private boolean in(double mx,double my,int a,int b,int width,int height){
         return mx>=a && mx<a+width && my>=b && my<b+height;
     }
@@ -316,10 +317,11 @@ public final class TeamTechScreen extends Screen {
                 if(parent!=null) drawConnector(g,parent,n,parent.done()?ACTIVE:LINE);
             }
         }
-        if(!personal){
-            sectionLabel(g,"第一阶 · 母星科研与钛前化工（蓝 → 红 → 化工 → 黄）",x+8,y+43,w-16,DIM);
-            sectionLabel(g,"第二阶 · 星际航行、异星钛冶金与行星物流（星舰 → 粗钛酸浸 → 3×3×5 PLS）",x+8,y+43+rowHeight,w-16,GOLD);
-            sectionLabel(g,"第三阶 · 星际物流、空间翘曲与戴森球工程（5×5×7 ILS → 紫/绿矩阵 → 3D 戴森球）",x+8,y+43+rowHeight*2,w-16,ACTIVE);
+        if(!personal && rowHeight>=50){
+            sectionLabel(g,"01   母星材料   /   冶金与化工并行",x+8,y+43,w-16,DIM);
+            sectionLabel(g,"02   精密制造   /   飞控与首航",x+8,y+43+rowHeight,w-16,GOLD);
+            sectionLabel(g,"03   异星工业   /   钛合金与信息矩阵",x+8,y+43+rowHeight*2,w-16,0xffd1a6fb);
+            sectionLabel(g,"04   恒星工程   /   星际运输与戴森系统",x+8,y+43+rowHeight*3,w-16,ACTIVE);
         }
 
         // Render node cards with crisp GTNH 32x32 item icons & animated researchable pulse

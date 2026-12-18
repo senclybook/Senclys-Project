@@ -15,16 +15,16 @@
       "item": "sencly:crystal_lattice"
     },
     "W": {
-      "item": "sencly:copper_wire"
+      "item": "sencly:relay_board"
     },
     "P": {
       "item": "sencly:processor"
     },
     "I": {
-      "item": "minecraft:iron_ingot"
+      "item": "sencly:alloy_steel"
     },
     "F": {
-      "item": "sencly:machine_frame"
+      "item": "sencly:reinforced_frame"
     }
   },
   "result": {

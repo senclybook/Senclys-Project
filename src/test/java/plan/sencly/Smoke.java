@@ -38,7 +38,7 @@ import plan.sencly.outpost.Raid;
 
 @EventBusSubscriber(modid="sencly")
 public final class Smoke {
-    private static final int QUEST_CHAPTERS=8, QUEST_COUNT=100;
+    private static final int QUEST_CHAPTERS=8, QUEST_COUNT=103;
     static boolean launched;
     static volatile boolean done;
     static volatile int tick, arrivalTicks;
@@ -203,6 +203,11 @@ public final class Smoke {
                 }
                 if(arrived>330) throw new AssertionError("intro never started");
             } catch(Throwable error) { error.printStackTrace(); done=true; }
+        }
+        if(Boolean.getBoolean("sencly.defenseTrial") && !SentryTrial.done()) {
+            try { SentryTrial.client(mc); }
+            catch(Throwable err) { err.printStackTrace(); done=true; }
+            return;
         }
         if(Boolean.getBoolean("sencly.fastFrameworkSmoke") && Boolean.getBoolean("sencly.capture") && mc.level!=null && mc.player!=null) {
             if(!clientInGame && mc.screen==null && MatrixJei.runtime!=null) clientInGame=true;
@@ -431,6 +436,11 @@ public final class Smoke {
             var players=e.getServer().getPlayerList().getPlayers();
             if(players.isEmpty()) return;
             ServerPlayer sp=players.getFirst();
+            if(Boolean.getBoolean("sencly.defenseTrial") && !SentryTrial.done()) {
+                try { SentryTrial.server(l,sp); }
+                catch(Throwable err) { err.printStackTrace(); done=true; }
+                return;
+            }
             if(Boolean.getBoolean("sencly.capture") && fastLaserTicks<190) {
                 if(!clientInGame) return;
                 fastLaserTicks++;

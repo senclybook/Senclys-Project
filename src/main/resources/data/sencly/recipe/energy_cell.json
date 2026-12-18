@@ -9,10 +9,10 @@
   ],
   "key": {
     "W": {
-      "item": "sencly:copper_wire"
+      "item": "sencly:relay_board"
     },
     "I": {
-      "item": "minecraft:iron_ingot"
+      "item": "sencly:alloy_steel"
     },
     "E": {
       "item": "sencly:energy_substrate"

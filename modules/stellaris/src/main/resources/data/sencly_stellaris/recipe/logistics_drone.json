@@ -1,20 +1,29 @@
 {
-  "type": "sencly:research_shaped",
+  "type": "sencly:fabrication",
+  "station": "orbital_line",
   "requires": "planetary_logistics",
-  "category": "misc",
-  "pattern": [
-    "M M",
-    "TPT",
-    " E "
+  "ticks": 120,
+  "rate": 96,
+  "inputs": [
+    {
+      "id": "sencly:maglev_motor",
+      "count": 2
+    },
+    {
+      "id": "sencly:titanium_frame",
+      "count": 2
+    },
+    {
+      "id": "sencly:photonic_core",
+      "count": 1
+    },
+    {
+      "id": "sencly:energy_cell",
+      "count": 1
+    }
   ],
-  "key": {
-    "M": { "item": "sencly:turbine" },
-    "T": { "item": "sencly_stellaris:titanium_alloy" },
-    "P": { "item": "sencly:processor" },
-    "E": { "item": "sencly:energy_cell" }
-  },
   "result": {
     "id": "sencly:logistics_drone",
-    "count": 2
+    "count": 4
   }
 }

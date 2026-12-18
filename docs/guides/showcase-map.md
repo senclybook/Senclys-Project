@@ -23,6 +23,12 @@
 - 方块展台 46 个、物品博物馆 157 组（6 箱）覆盖两个自制命名空间的全部注册物品。
 - 生成过程真实启动过 1.21.1 NeoForge 客户端（`-Dsencly.showcase=true`），创建世界、放置方块、保存并正常退出。
 
+## 星舰操作（修复后）
+
+- 快捷栏第 10 格是加满燃料的远辰星际飞船物品：拿着它对地面右键，飞船会部署在你**正前方**的空地上（不会卡在你身上）。
+- 走近后**空手右键**飞船登舱；HUD 顶部会显示座舱状态与操作提示：**W/S 水平巡航、鼠标转向、Space 拉升、Ctrl 下降、G 脉冲引擎（太空里）、B 跃迁（需翘曲器/绿矩阵）、左键采矿、Shift 下船**。
+- 载具现在是服务端权威物理，客户端只发送驾驶输入；不要用旧版的「站到船上」方式。
+
 ## 修复记录
 
 第一次生成时客户端启动崩溃：`GtnhParts` 与 `MatrixContent` 重复注册了 `matrix_white`（`Duplicate registration matrix_white`）。离线单测抓不到这类注册表重复，已从 `tools/gtnh_ladder.py`/`GtnhParts.java` 移除重复项（`matrix_white` 归 `MatrixContent` 的六色矩阵注册），并在 `tools/test_gtnh_ladder.py` 加断言防回归；随后重新构建、更新 PCL 实例并重新生成测试场成功。

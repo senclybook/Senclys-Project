@@ -56,7 +56,8 @@ import plan.sencly.research.Research;
  * high-speed Pulse Drive between rendered 3D planets, physical asteroid belts, and atmospheric re-entry landing.
  */
 public final class StarshipEntity extends Entity {
-    private static final double SEAT_Y = 0.35;
+    private static final double SEAT_Y = 1.22;
+    private static final double SEAT_FORWARD = 0.32;
     public static final int MAX_FUEL = 10_000;
     public static final int DEFAULT_START_FUEL = 3_000;
     private static final int FE_PER_FUEL_UNIT = 50; // Full 200,000 FE cell gives the existing 4,000 fuel.
@@ -68,7 +69,7 @@ public final class StarshipEntity extends Entity {
 
     public static final Supplier<EntityType<StarshipEntity>> TYPE = ENTITIES.register("starship",
         () -> EntityType.Builder.<StarshipEntity>of(StarshipEntity::new, MobCategory.MISC)
-            .sized(2.6f, 1.55f)
+            .sized(5.2f, 2.35f)
             .clientTrackingRange(12)
             .updateInterval(1)
             .fireImmune()
@@ -186,6 +187,14 @@ public final class StarshipEntity extends Entity {
     @Override public boolean canBeCollidedWith() { return true; }
     @Override public boolean isPushable() { return false; }
 
+    /**
+     * Flight is server-authoritative (pilot inputs arrive through StarshipNet.ControlInput, then tick() moves the ship).
+     * If the local client were treated as the vehicle's controller, vanilla LocalPlayer would keep sending
+     * ServerboundMoveVehiclePacket with its un-simulated interpolated position and snap the server ship back every tick,
+     * which made the starship appear stuck. Return false so the vanilla vehicle snapshot path stays disabled.
+     */
+    @Override public boolean isControlledByLocalInstance() { return false; }
+
     @Override
     public LivingEntity getControllingPassenger() {
         return getFirstPassenger() instanceof LivingEntity living ? living : null;
@@ -205,7 +214,7 @@ public final class StarshipEntity extends Entity {
                 var standing = passenger.getDimensions(net.minecraft.world.entity.Pose.STANDING);
                 int[] heights = {0,-1,1};
                 // Start near the hull; consider only ordinary one-block changes in grade.
-                for (int ring = 1; ring <= 3; ring++) {
+                for (int ring = 1; ring <= 6; ring++) {
                     for (int dy : heights) {
                         for (int dx = -ring; dx <= ring; dx++) for (int dz = -ring; dz <= ring; dz++) {
                             if (Math.max(Math.abs(dx), Math.abs(dz)) != ring) continue;
@@ -241,7 +250,10 @@ public final class StarshipEntity extends Entity {
     @Override
     protected void positionRider(Entity passenger, MoveFunction move) {
         if (!hasPassenger(passenger)) return;
-        move.accept(passenger, getX(), getY() + SEAT_Y, getZ());
+        float rad = (float) Math.toRadians(getYRot());
+        float fx = -Mth.sin(rad) * (float) SEAT_FORWARD;
+        float fz = Mth.cos(rad) * (float) SEAT_FORWARD;
+        move.accept(passenger, getX() + fx, getY() + SEAT_Y, getZ() + fz);
     }
 
     @Override
@@ -454,17 +466,20 @@ public final class StarshipEntity extends Entity {
             if (getY() < StarspaceMath.MIN_SPACE_Y && vel.y < 0) vel = new Vec3(vel.x, 0.2, vel.z);
             if (getY() > StarspaceMath.MAX_SPACE_Y && vel.y > 0) vel = new Vec3(vel.x, -0.2, vel.z);
         } else {
-            // Planetary VTOL & atmospheric flight
+            // Planetary VTOL & atmospheric flight: W/S drive along the horizon, Space/Ctrl control altitude.
+            // (Using the 3D look vector here made W dive into the floor when the camera aimed slightly down.)
+            float yawRad = (float) Math.toRadians(getYRot());
+            Vec3 flatForward = new Vec3(-Mth.sin(yawRad), 0, Mth.cos(yawRad));
             Vec3 accel = Vec3.ZERO;
             if (hasFuel) {
-                accel = accel.add(look.scale(inputForward * 0.15));
-                accel = accel.add(right.scale(inputStrafe * 0.11));
-                accel = accel.add(0, inputVertical * 0.14, 0);
+                accel = accel.add(flatForward.scale(inputForward * 0.12));
+                accel = accel.add(right.scale(inputStrafe * 0.10));
+                accel = accel.add(0, inputVertical * 0.085, 0);
             } else {
                 // Keep the low-thrust glide, and allow controlled loss of altitude without fuel.
                 // The player's advertised descent key must remain usable after re-entry effects end.
-                accel = accel.add(look.scale(inputForward * 0.05));
-                if (inputVertical < 0) accel = accel.add(0, -0.06, 0);
+                accel = accel.add(flatForward.scale(inputForward * 0.04));
+                if (inputVertical < 0) accel = accel.add(0, -0.05, 0);
             }
             // Hover stabilization when airborne with no vertical input; gentle descent if grounded/descending
             double drag = onGround() && inputForward == 0 && inputVertical <= 0 ? 0.72 : 0.88;
@@ -478,6 +493,7 @@ public final class StarshipEntity extends Entity {
             if (vel.length() > StarspaceMath.PLANET_MAX_SPEED) {
                 vel = vel.normalize().scale(StarspaceMath.PLANET_MAX_SPEED);
             }
+            if (vel.y > 0.58) vel = new Vec3(vel.x, 0.58, vel.z);
             if (!pilot.isCreative() && accel.lengthSqr() > 1e-4 && tickCount % 12 == 0) {
                 setFuel(getFuel() - 1);
             }

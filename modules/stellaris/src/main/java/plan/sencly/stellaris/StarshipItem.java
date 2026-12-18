@@ -17,6 +17,7 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import plan.sencly.Sencly;
 
 /** Deployable NMS-style personal starship item (preserves stored fuel when packed/deployed). */
@@ -64,18 +65,44 @@ public final class StarshipItem extends Item {
         ship.restoreAnvilData(ctx.getItemInHand());
         CustomData packed = ctx.getItemInHand().get(DataComponents.CUSTOM_DATA);
         if (packed != null) ship.restoreReturnCoords(packed.copyTag().getCompound("ReturnCoords"));
-        if (!canDeploy(serverLevel, ship)) {
+        // Never deploy inside the player (clicking the block under your feet used to spawn the hull around you and
+        // push you on top of it). If the clicked spot overlaps a player, slide the ship forward along the look/facing
+        // direction until the whole enlarged hull has clearance.
+        var look = ctx.getPlayer() != null ? ctx.getPlayer().getLookAngle() : new Vec3(0, 0, 1);
+        var flat = new Vec3(look.x, 0, look.z);
+        if (flat.lengthSqr() < 0.09) {
+            double rad = Math.toRadians(yaw);
+            flat = new Vec3(-Math.sin(rad), 0, Math.cos(rad));
+        } else {
+            flat = flat.normalize();
+        }
+        boolean placed = false;
+        for (double offset : new double[]{0.0, 3.2, 4.4, 5.6, 6.8, 8.0}) {
+            ship.setPos(placePos.getX() + 0.5 + flat.x * offset, placePos.getY() + 0.05,
+                placePos.getZ() + 0.5 + flat.z * offset);
+            ship.setYRot(yaw);
+            if (!canDeploy(serverLevel, ship)) continue;
+            boolean overlapsPlayer = false;
+            for (ServerPlayer other : serverLevel.players()) {
+                if (other.getBoundingBox().inflate(0.25).intersects(ship.getBoundingBox())) {
+                    overlapsPlayer = true;
+                    break;
+                }
+            }
+            if (!overlapsPlayer) { placed = true; break; }
+        }
+        if (!placed) {
             if (ctx.getPlayer() instanceof ServerPlayer sp) {
-                Sencly.tell(sp, "舰体周围空间不足，换到开阔处再部署。");
+                Sencly.tell(sp, "舰体周围空间不足，请面对开阔处、离墙远一点再部署。");
             }
             return InteractionResult.FAIL;
         }
         if (!serverLevel.addFreshEntity(ship)) return InteractionResult.FAIL;
-        serverLevel.playSound(null, placePos, SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.65f, 1.35f);
+        serverLevel.playSound(null, ship.blockPosition(), SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.65f, 1.35f);
         if (ctx.getPlayer() instanceof ServerPlayer sp) {
             if (!sp.isCreative()) ctx.getItemInHand().shrink(1);
-            Sencly.tell(sp, "星际飞船已部署（燃料 " + (fuel * 100 / StarshipEntity.MAX_FUEL)
-                + "%）：右键登舱；持燃油或有电的工业蓄电池右键补给。潜行可确认超量加油；空手潜行右键收纳。");
+            Sencly.tell(sp, "星际飞船已部署在正前方（燃料 " + (fuel * 100 / StarshipEntity.MAX_FUEL)
+                + "%）：走近后空手右键登舱；W/S 推进、Space 爬升、Ctrl 下降、G 脉冲、左键采矿；潜行右键收纳。");
         }
         return InteractionResult.CONSUME;
     }

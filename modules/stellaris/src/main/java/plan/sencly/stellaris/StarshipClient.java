@@ -137,86 +137,131 @@ public final class StarshipClient {
         }
     }
 
-    /** Sleek 3D multi-part starfighter mesh rendered from crisp metallic/glass/emissive block primitives. */
+    /** Larger, smoother sci-fi starfighter mesh: flat-colour hull, swept layered wings, open cockpit and glowing twin engines. */
     private static final class StarshipRenderer extends EntityRenderer<StarshipEntity> {
-        private static final Block HULL = Blocks.QUARTZ_BLOCK;
-        private static final Block ARMOR = Blocks.POLISHED_DEEPSLATE;
-        private static final Block TRIM = Blocks.CUT_COPPER;
-        private static final Block WING = Blocks.IRON_BLOCK;
+        private static final Block HULL = Blocks.WHITE_CONCRETE;
+        private static final Block ARMOR = Blocks.LIGHT_GRAY_CONCRETE;
+        private static final Block DARK = Blocks.BLACK_CONCRETE;
+        private static final Block TRIM = Blocks.ORANGE_CONCRETE;
+        private static final Block ACCENT = Blocks.CYAN_CONCRETE;
         private static final Block CANOPY = Blocks.LIGHT_BLUE_STAINED_GLASS;
         private static final Block ENGINE = Blocks.SEA_LANTERN;
-        private static final Block PULSE_GLOW = Blocks.DIAMOND_BLOCK;
+        private static final Block PULSE_GLOW = Blocks.LIGHT_BLUE_CONCRETE;
+        private static final Block NAV_RED = Blocks.RED_CONCRETE;
+        private static final Block NAV_GREEN = Blocks.LIME_CONCRETE;
+        private static final float SCALE = 1.15f;
 
         StarshipRenderer(EntityRendererProvider.Context ctx) {
             super(ctx);
-            this.shadowRadius = 1.2f;
+            this.shadowRadius = 2.6f;
         }
 
         @Override
         public ResourceLocation getTextureLocation(StarshipEntity entity) {
-            return ResourceLocation.parse("minecraft:textures/block/iron_block.png");
+            return ResourceLocation.parse("minecraft:textures/block/white_concrete.png");
         }
 
         @Override
         public void render(StarshipEntity ship, float yaw, float partialTick, PoseStack pose,
                            MultiBufferSource buf, int packedLight) {
-            super.render(ship, yaw, partialTick, pose, buf, packedLight);
             var mc = Minecraft.getInstance();
-            // Hide bulky nose hull only if local player is seated in first-person so view stays crystal clear
             boolean localFirstPerson = mc.player != null && mc.player.getVehicle() == ship
                 && mc.options.getCameraType().isFirstPerson();
-
             float smoothYaw = Mth.lerp(partialTick, ship.yRotO, ship.getYRot());
             float smoothPitch = Mth.lerp(partialTick, ship.xRotO, ship.getXRot());
             float roll = ship.getRollDegrees();
             int light = ship.isInStarSpace() ? LightTexture.FULL_BRIGHT : packedLight;
 
+            if (localFirstPerson) {
+                // Camera-space cockpit frame: anchored to the pilot's view (not the rolling hull), so it stays a slim
+                // lower-screen coaming and can never swing a huge dark plate across the centre of the screen.
+                pose.pushPose();
+                float shipRad = (float) Math.toRadians(smoothYaw);
+                pose.translate(-Mth.sin(shipRad) * 0.32, 2.84, Mth.cos(shipRad) * 0.32);
+                pose.mulPose(Axis.YP.rotationDegrees(-mc.player.getYRot()));
+                pose.mulPose(Axis.XP.rotationDegrees(mc.player.getXRot()));
+                part(mc, pose, buf, DARK, 0.0f, -0.46f, 1.10f, 0.95f, 0.09f, 0.34f, light);
+                part(mc, pose, buf, TRIM, 0.0f, -0.44f, 1.28f, 0.46f, 0.06f, 0.13f, ACCENT_LIGHT);
+                for (int s : new int[]{-1, 1}) {
+                    partRot(mc, pose, buf, DARK, s * 0.55f, -0.30f, 0.82f, 0.07f, 0.15f, 1.05f, light, 0, 0, 0);
+                    part(mc, pose, buf, ACCENT, s * 0.54f, -0.21f, 1.02f, 0.05f, 0.04f, 0.28f, ACCENT_LIGHT);
+                    partRot(mc, pose, buf, HULL, s * 1.12f, -0.70f, 1.02f, 0.92f, 0.075f, 0.52f, light, s * 14f, 0, 0);
+                    part(mc, pose, buf, ACCENT, s * 0.90f, -0.65f, 1.22f, 0.11f, 0.045f, 0.36f, ACCENT_LIGHT);
+                    partRot(mc, pose, buf, TRIM, s * 1.55f, -0.71f, 0.92f, 0.30f, 0.06f, 0.28f, light, s * 14f, 0, 0);
+                }
+                partRot(mc, pose, buf, ARMOR, 0.0f, -1.06f, 2.75f, 0.58f, 0.13f, 0.88f, light, 0, 0, 0);
+                partRot(mc, pose, buf, TRIM, 0.0f, -1.08f, 3.28f, 0.30f, 0.09f, 0.42f, light, 0, 0, 0);
+                pose.popPose();
+                super.render(ship, yaw, partialTick, pose, buf, packedLight);
+                return;
+            }
             pose.pushPose();
-            pose.translate(0.0, 0.72, 0.0);
+            pose.translate(0.0, 0.55, 0.0);
             pose.mulPose(Axis.YP.rotationDegrees(-smoothYaw));
             pose.mulPose(Axis.XP.rotationDegrees(smoothPitch));
             pose.mulPose(Axis.ZP.rotationDegrees(roll));
-
-            if (localFirstPerson) {
-                // Sleek cockpit dashboard + nose wingtips visible in first-person
-                part(mc, pose, buf, ARMOR, 0.0f, -0.52f, 1.35f, 1.45f, 0.14f, 0.65f, light);
-                part(mc, pose, buf, TRIM, 0.0f, -0.45f, 1.95f, 0.65f, 0.12f, 0.95f, light);
-                for (int s : new int[]{-1, 1}) {
-                    part(mc, pose, buf, ARMOR, s * 0.76f, -0.15f, 1.05f, 0.08f, 0.72f, 0.08f, light);
-                    part(mc, pose, buf, WING, s * 1.45f, -0.35f, 0.95f, 1.1f, 0.10f, 0.85f, light);
-                    part(mc, pose, buf, ENGINE, s * 1.95f, -0.32f, 1.10f, 0.16f, 0.12f, 0.35f, LightTexture.FULL_BRIGHT);
-                }
-            } else {
-                // Full external 3D starfighter body
-                // Central fuselage + pointed nose
-                part(mc, pose, buf, HULL, 0.0f, 0.0f, 0.25f, 1.15f, 0.58f, 2.35f, light);
-                part(mc, pose, buf, ARMOR, 0.0f, -0.12f, 1.85f, 0.78f, 0.38f, 1.25f, light);
-                part(mc, pose, buf, TRIM, 0.0f, -0.16f, 2.70f, 0.38f, 0.22f, 0.75f, light);
-                // Pressurized canopy
-                part(mc, pose, buf, CANOPY, 0.0f, 0.36f, 0.45f, 0.86f, 0.42f, 1.35f, LightTexture.FULL_BRIGHT);
-                // Dorsal spine + vertical tail fin
-                part(mc, pose, buf, ARMOR, 0.0f, 0.32f, -0.85f, 0.54f, 0.36f, 1.05f, light);
-                part(mc, pose, buf, TRIM, 0.0f, 0.72f, -1.05f, 0.14f, 0.62f, 0.78f, light);
-                // Twin swept delta wings + wingtip plasma stabilizers
-                for (int s : new int[]{-1, 1}) {
-                    part(mc, pose, buf, WING, s * 1.32f, -0.08f, -0.15f, 1.65f, 0.14f, 1.45f, light);
-                    part(mc, pose, buf, ARMOR, s * 2.28f, -0.02f, -0.45f, 0.55f, 0.16f, 1.15f, light);
-                    part(mc, pose, buf, TRIM, s * 2.55f, 0.10f, -0.60f, 0.12f, 0.42f, 0.85f, light);
-                    // Twin rear thruster nacelles
-                    part(mc, pose, buf, ARMOR, s * 0.68f, -0.04f, -1.20f, 0.52f, 0.46f, 1.05f, light);
-                    Block flame = ship.isPulseActive() ? PULSE_GLOW : ENGINE;
-                    float flare = ship.isPulseActive() ? 0.95f : (ship.getDisplaySpeed() > 2.0f ? 0.45f : 0.16f);
-                    part(mc, pose, buf, flame, s * 0.68f, -0.04f, -1.72f - flare * 0.45f,
-                        0.32f, 0.32f, flare, LightTexture.FULL_BRIGHT);
-                }
+            pose.scale(SCALE, SCALE, SCALE);
+            // Central fuselage: layered white/grey hull with a dark spine and orange nose trim.
+            part(mc, pose, buf, HULL, 0.0f, 0.0f, 0.15f, 1.28f, 0.62f, 3.45f, light);
+            part(mc, pose, buf, ARMOR, 0.0f, 0.30f, -0.25f, 0.94f, 0.26f, 2.55f, light);
+            part(mc, pose, buf, DARK, 0.0f, 0.44f, -0.75f, 0.52f, 0.22f, 1.85f, light);
+            part(mc, pose, buf, ACCENT, 0.0f, 0.56f, -0.10f, 0.07f, 0.045f, 1.85f, ACCENT_LIGHT);
+            // Tapered nose + orange/cyan tip
+            partRot(mc, pose, buf, ARMOR, 0.0f, -0.02f, 2.25f, 0.94f, 0.46f, 1.45f, light, 0, 0, 0);
+            partRot(mc, pose, buf, HULL, 0.0f, 0.01f, 3.05f, 0.62f, 0.32f, 0.95f, light, 0, 0, 0);
+            partRot(mc, pose, buf, TRIM, 0.0f, 0.0f, 3.62f, 0.30f, 0.20f, 0.46f, light, 0, 0, 0);
+            // Open cockpit: dark tub, side rails, orange-trimmed backrest and a swept windshield.
+            part(mc, pose, buf, DARK, 0.0f, 0.38f, 0.36f, 0.92f, 0.24f, 1.55f, light);
+            part(mc, pose, buf, DARK, 0.0f, 0.66f, -0.05f, 0.78f, 0.52f, 0.16f, light);
+            part(mc, pose, buf, TRIM, 0.0f, 0.95f, -0.05f, 0.40f, 0.12f, 0.14f, light);
+            for (int s : new int[]{-1, 1}) part(mc, pose, buf, ARMOR, s * 0.51f, 0.49f, 0.55f, 0.09f, 0.24f, 1.35f, light);
+            partRot(mc, pose, buf, CANOPY, 0.0f, 0.70f, 1.38f, 0.94f, 0.42f, 0.10f, LightTexture.FULL_BRIGHT, -24f, 0, 0);
+            partRot(mc, pose, buf, DARK, 0.0f, 0.50f, 1.24f, 0.98f, 0.12f, 0.22f, light, 0, 0, 0);
+            // Swept layered delta wings with cyan leading-edge accents and vertical winglets.
+            for (int s : new int[]{-1, 1}) {
+                partRot(mc, pose, buf, ARMOR, s * 1.38f, -0.09f, -0.10f, 1.45f, 0.16f, 2.05f, light, s * 14f, 0, 0);
+                partRot(mc, pose, buf, HULL, s * 2.52f, -0.05f, -0.62f, 1.50f, 0.15f, 1.50f, light, s * 18f, 0, s * 3f);
+                partRot(mc, pose, buf, TRIM, s * 3.42f, 0.00f, -1.12f, 0.86f, 0.14f, 0.92f, light, s * 22f, 0, 0);
+                partRot(mc, pose, buf, ACCENT, s * 3.86f, 0.00f, -1.38f, 0.48f, 0.10f, 0.42f, ACCENT_LIGHT, s * 22f, 0, 0);
+                partRot(mc, pose, buf, HULL, s * 3.86f, 0.38f, -1.30f, 0.10f, 0.68f, 0.78f, light, s * 22f, 0, s * 10f);
+                part(mc, pose, buf, s < 0 ? NAV_RED : NAV_GREEN, s * 3.88f, 0.13f, -1.42f, 0.13f, 0.12f, 0.13f, LightTexture.FULL_BRIGHT);
+                // Twin rear engine nacelles + cyan thrust nozzles / afterburner flare
+                part(mc, pose, buf, DARK, s * 0.86f, 0.02f, -1.78f, 0.62f, 0.58f, 1.70f, light);
+                part(mc, pose, buf, ARMOR, s * 0.86f, 0.02f, -0.98f, 0.70f, 0.48f, 0.30f, light);
+                part(mc, pose, buf, ACCENT, s * 0.86f, 0.02f, -0.80f, 0.46f, 0.30f, 0.12f, ACCENT_LIGHT);
+                Block flame = ship.isPulseActive() ? PULSE_GLOW : ENGINE;
+                float flare = ship.isPulseActive() ? 1.15f : (ship.getDisplaySpeed() > 2.0f ? 0.55f : 0.20f);
+                part(mc, pose, buf, ENGINE, s * 0.86f, 0.02f, -2.72f, 0.46f, 0.46f, 0.24f, LightTexture.FULL_BRIGHT);
+                part(mc, pose, buf, flame, s * 0.86f, 0.02f, -2.90f - flare * 0.42f,
+                    0.34f, 0.34f, flare, LightTexture.FULL_BRIGHT);
+                // Canted tail stabilisers
+                partRot(mc, pose, buf, ARMOR, s * 1.28f, 0.54f, -1.85f, 0.12f, 0.74f, 0.95f, light, s * 8f, 0, s * 22f);
+                partRot(mc, pose, buf, TRIM, s * 1.38f, 0.94f, -1.93f, 0.10f, 0.28f, 0.62f, light, s * 8f, 0, s * 22f);
             }
+            // Central vertical tail fin + amber beacon
+            partRot(mc, pose, buf, ARMOR, 0.0f, 0.72f, -1.62f, 0.15f, 0.95f, 1.30f, light, 0, 0, 0);
+            partRot(mc, pose, buf, TRIM, 0.0f, 1.18f, -1.78f, 0.11f, 0.35f, 0.86f, light, 0, 0, 0);
+            part(mc, pose, buf, NAV_RED, 0.0f, 1.43f, -1.55f, 0.12f, 0.12f, 0.12f, LightTexture.FULL_BRIGHT);
             pose.popPose();
+            // Name tags are drawn by super.render; call it LAST so the hull can never paint over the player's ship name.
+            super.render(ship, yaw, partialTick, pose, buf, packedLight);
         }
+
+        private static final int ACCENT_LIGHT = LightTexture.FULL_BRIGHT;
 
         private static void part(Minecraft mc, PoseStack pose, MultiBufferSource buf, Block block,
                                  float x, float y, float z, float sx, float sy, float sz, int light) {
+            partRot(mc, pose, buf, block, x, y, z, sx, sy, sz, light, 0, 0, 0);
+        }
+
+        private static void partRot(Minecraft mc, PoseStack pose, MultiBufferSource buf, Block block,
+                                    float x, float y, float z, float sx, float sy, float sz, int light,
+                                    float yawDeg, float pitchDeg, float rollDeg) {
             pose.pushPose();
             pose.translate(x, y, z);
+            if (yawDeg != 0) pose.mulPose(Axis.YP.rotationDegrees(yawDeg));
+            if (pitchDeg != 0) pose.mulPose(Axis.XP.rotationDegrees(pitchDeg));
+            if (rollDeg != 0) pose.mulPose(Axis.ZP.rotationDegrees(rollDeg));
             pose.scale(sx, sy, sz);
             pose.translate(-0.5f, -0.5f, -0.5f);
             mc.getBlockRenderer().renderSingleBlock(block.defaultBlockState(), pose, buf, light, OverlayTexture.NO_OVERLAY);
@@ -1133,9 +1178,10 @@ public final class StarshipClient {
                     ? "  |  ◎ 球 " + StarshipNet.clientDysonNodes + "/" + DysonMath.MAX_SHELL_NODES : "");
             int topW = font.width(topText) + 18;
             int topX = (w - topW) / 2;
-            gg.fill(topX, 8, topX + topW, 24, 0x990A1624);
-            gg.fill(topX, 23, topX + topW, 24, 0xCC4EE2EC);
-            gg.drawString(font, topText, topX + 9, 12, 0xFFE6FAFF, false);
+            // Keep the telemetry below Jade's top-centre tooltip so the two texts never cover each other.
+            gg.fill(topX, 44, topX + topW, 60, 0x990A1624);
+            gg.fill(topX, 59, topX + topW, 60, 0xCC4EE2EC);
+            gg.drawString(font, topText, topX + 9, 48, 0xFFE6FAFF, false);
 
             // 3. Left flight gauges (auto-fit width so Chinese/ASCII telemetry never clips at any GUI scale)
             int fuelPct = ship.getFuel() * 100 / StarshipEntity.MAX_FUEL;
@@ -1153,7 +1199,7 @@ public final class StarshipClient {
                 statusCol = ship.getReentryTicks() > 0 ? 0xFFFFA844 : 0xFFB8D4E6;
             }
             int lw = Math.max(176, Math.max(font.width(fuelLine), Math.max(font.width(cabinLine), font.width(statusLine))) + 16);
-            int lx = 10, ly = h - 76;
+            int lx = w - lw - 10, ly = h - 76; // right side keeps it clear of chat/system messages on the left
             gg.fill(lx, ly, lx + lw, ly + 64, 0x9909131F);
             gg.fill(lx, ly, lx + lw, ly + 1, 0xCC4EE2EC);
             gg.drawString(font, fuelLine, lx + 8, ly + 7, fuelPct < 15 ? 0xFFFF6655 : 0xFF9AF4E8, false);
@@ -1172,12 +1218,16 @@ public final class StarshipClient {
             gg.fill(cx, cy - 12, cx + 1, cy - 5, retCol);
             gg.fill(cx, cy + 6, cx + 1, cy + 13, retCol);
 
+            // Controls legend in its own bar under the telemetry (the old bottom hint sat behind the hotbar/waypoint HUD).
+            String hint = inSpace
+                ? "W/S 巡航 · 鼠标转向 · 长按 G 脉冲 · 左键采矿 · B 跃迁"
+                : "W/S 推力 · 鼠标转向 · Space 拉升 · Ctrl 下降 · G 脉冲 · 过 Y=380 入轨";
+            int hw = font.width(hint) + 16;
+            int hx = (w - hw) / 2;
+            gg.fill(hx, 63, hx + hw, 77, 0x7709131F);
+            gg.drawString(font, hint, hx + 8, 66, 0xFFCCE8F8, false);
             if (inSpace) {
                 renderSpacePlanetMarkers(gg, font, mc, ship, w, h, lw);
-            } else {
-                String hint = "W/S 推力 · 鼠标转向 · Space 垂直拉升 · Ctrl 下降 · 过 Y=380 直入 3D 太空";
-                int hw = font.width(hint);
-                gg.drawString(font, hint, (w - hw) / 2, h - 18, 0xCCCCE8F8, true);
             }
         }
 

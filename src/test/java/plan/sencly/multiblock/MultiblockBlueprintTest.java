@@ -100,6 +100,14 @@ public final class MultiblockBlueprintTest {
                     origin, Facing.NORTH, p -> chemWorld.getOrDefault(p, "minecraft:air"));
                 check(cr.formed() && cr.tiers() == tier && cr.energyHatches().equals(List.of(chE)),
                     "chem tower must form facing=" + f + " tier=" + tier);
+                int cMinX = 99, cMaxX = -99, cMinY = 99, cMaxY = -99, cMinZ = 99, cMaxZ = -99;
+                for (Slot s : MultiblockBlueprint.CHEMICAL_TOWER.slotsForTiers(tier)) {
+                    cMinX = Math.min(cMinX, s.lx()); cMaxX = Math.max(cMaxX, s.lx());
+                    cMinY = Math.min(cMinY, s.ly()); cMaxY = Math.max(cMaxY, s.ly());
+                    cMinZ = Math.min(cMinZ, s.lz()); cMaxZ = Math.max(cMaxZ, s.lz());
+                }
+                check(cMaxX - cMinX + 1 == 5 && cMaxZ - cMinZ + 1 == 5 && cMaxY - cMinY + 1 == tier + 2,
+                    "chem tower must be 5x5x(3..6), got " + (cMaxX - cMinX + 1) + "x" + (cMaxZ - cMinZ + 1) + "x" + (cMaxY - cMinY + 1));
             }
         }
 
@@ -177,8 +185,9 @@ public final class MultiblockBlueprintTest {
 
         // 10. Atomic Multi-Tier Auto-Upgrade Plan (Matrix Tower & Chemical Tower Tier 1 -> 2 -> 3 -> 4, all 4 facings!)
         for (MultiblockBlueprint stackBp : List.of(MultiblockBlueprint.MATRIX_TOWER, MultiblockBlueprint.CHEMICAL_TOWER)) {
-            String cornerCasing = stackBp == MultiblockBlueprint.MATRIX_TOWER
-                ? "sencly:machine_casing" : "sencly:chem_casing";
+            Map<String, Integer> expectedDelta = stackBp == MultiblockBlueprint.MATRIX_TOWER
+                ? Map.of("sencly:machine_casing", 4, "sencly:research_glass", 4)
+                : Map.of("sencly:chem_casing", 4, "sencly:research_glass", 12);
             for (Facing f : Facing.values()) {
                 Map<Pos, String> w = new HashMap<>();
                 for (Slot s : stackBp.slotsForTiers(1)) {
@@ -189,8 +198,8 @@ public final class MultiblockBlueprintTest {
                         p -> w.getOrDefault(p, "minecraft:air"));
                     check(plan.possible() && plan.targetTier() == t + 1,
                         stackBp.id() + " upgrade plan must be possible at tier " + t);
-                    check(plan.neededItems().equals(Map.of(cornerCasing, 4, "sencly:research_glass", 4)),
-                        stackBp.id() + " exact delta must be 4 casing + 4 glass, got " + plan.neededItems());
+                    check(plan.neededItems().equals(expectedDelta),
+                        stackBp.id() + " exact delta mismatch, got " + plan.neededItems());
                     // Apply plan exactly like ProjectorItem.autoUpgradeTier
                     for (Pos p : plan.liftUpByOne()) {
                         w.put(new Pos(p.x(), p.y() + 1, p.z()), w.get(p));

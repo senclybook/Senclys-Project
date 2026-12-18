@@ -397,8 +397,8 @@ public final class MatrixJei implements IModPlugin {
             extras.addText(cost, getWidth(), 12).setPosition(0, 31)
                 .setColor(0xFF353535).setTextAlignment(HorizontalAlignment.CENTER);
             String note = (!r.byproduct().isEmpty() && r.byproductCount() > 0)
-                ? "3×3×3 化工塔 · 右侧副产 · 叠层提速"
-                : "3×3×3 化工塔 · 可叠 4 层提速 2.5×";
+                ? "5×5 化工塔 · 右侧副产 · 叠层提速"
+                : "5×5 化工塔 · 可叠 4 层（3~6 高）提速 2.5×";
             extras.addText(Component.literal(note), getWidth(), 12).setPosition(0, 44)
                 .setColor(0xFF0F766E).setTextAlignment(HorizontalAlignment.CENTER);
         }

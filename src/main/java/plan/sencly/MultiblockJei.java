@@ -329,7 +329,7 @@ final class MultiblockJei {
             int hCount = ys.size();
             String dims = bp.dimensionsLabel();
             if (bp.maxTiers() > 1 && st.tiers > 1) {
-                dims = "3×3×" + hCount;
+                dims = bp.footprintLabel() + "×" + hCount;
             }
             g.drawString(font, entry.title() + " [" + dims + "]", 2, 2, 0xFF1E293B, false);
             String badge = st.layer < 0 ? "成品总览" : ("第 " + (st.layer + 1) + "/" + hCount + " 层");

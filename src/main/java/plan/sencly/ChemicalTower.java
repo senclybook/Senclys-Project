@@ -33,7 +33,7 @@ import plan.sencly.multiblock.MultiblockBlueprint;
 import plan.sencly.multiblock.MultiblockHost;
 
 /**
- * GTNH-style Pre-Titanium Chemical Reaction Tower (3x3x3 stackable up to 4 tiers for 2.5x speed).
+ * GTNH Large-Chemical-Reactor style 5x5 chemical plant (3..6 layers tall, stackable 1..4 tiers up to 2.5x speed).
  * Produces Graphite, Sulfur, Sulfuric Acid, Refined Fuel, Plastic Sheets, Silicon Wafers,
  * plus high-yield chemical circuit & micro-crystal lines.
  */

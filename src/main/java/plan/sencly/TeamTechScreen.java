@@ -124,7 +124,7 @@ public final class TeamTechScreen extends Screen {
         if(n==null) return "请选择节点";
         if(n.done()) return "已解锁";
         if(!n.ready()) return "前置未满足";
-        if(!view.canSubmit()) return "待蓝矩阵点亮";
+        if(!view.canSubmit()) return "待电磁矩阵点亮";
         if(!n.affordable(view)) return "矩阵不足";
         return "";
     }
@@ -319,8 +319,8 @@ public final class TeamTechScreen extends Screen {
         if(!personal){
             sectionLabel(g,"第一阶 · 母星科研与钛前化工（蓝 → 红 → 化工 → 黄）",x+8,y+43,w-16,DIM);
             sectionLabel(g,"第二阶 · 星际航行、异星钛冶金与行星物流（星舰 → 粗钛酸浸 → 无底座 3×3 DSP 小尖塔 PLS）",x+8,y+43+rowHeight,w-16,GOLD);
-            sectionLabel(g,"第三阶 · 星际物流、空间翘曲与戴森球工程（7×7×8 ILS → 紫/绿矩阵 → 3D 戴森球）",x+8,y+43+rowHeight*2,w-16,ACTIVE);
-            sectionLabel(g,"第四阶 · 反物质工程与宇宙矩阵（奇异物质 → 反物质燃料棒 → 白矩阵 → 人造恒星）",x+8,y+43+rowHeight*3,w-16,GOLD);
+            sectionLabel(g,"第三阶 · 星际物流、空间翘曲与戴森球工程（7×7×8 ILS → 信息矩阵/引力矩阵 → 3D 戴森球）",x+8,y+43+rowHeight*2,w-16,ACTIVE);
+            sectionLabel(g,"第四阶 · 反物质工程与宇宙矩阵（奇异物质 → 反物质燃料棒 → 宇宙矩阵 → 人造恒星）",x+8,y+43+rowHeight*3,w-16,GOLD);
         }
 
         // Render node cards with crisp GTNH 32x32 item icons & animated researchable pulse
@@ -396,7 +396,7 @@ public final class TeamTechScreen extends Screen {
         List<Component> lines=new ArrayList<>();
         String badge=n.done()?" §a[✓ 已解锁]"
             :!n.ready()?" §7[前置未满足]"
-            :!view.canSubmit()?" §e[待蓝矩阵点亮]"
+            :!view.canSubmit()?" §e[待电磁矩阵点亮]"
             :!n.affordable(view)?" §6[矩阵不足]"
             :" §b[★ 可立即研究]";
         lines.add(Component.literal("§f"+n.title()+badge));
@@ -414,7 +414,7 @@ public final class TeamTechScreen extends Screen {
         }
         int[] req={n.blue(),n.red(),n.yellow(),n.purple(),n.green()};
         int[] have={view.blue(),view.red(),view.yellow(),view.purple(),view.green()};
-        String[] names={"蓝矩阵","红矩阵","黄矩阵","紫矩阵","绿矩阵"};
+        String[] names={"电磁矩阵","能量矩阵","结构矩阵","信息矩阵","引力矩阵"};
         lines.add(Component.literal("§3研究消耗（对比背包）："));
         for(int i=0;i<5;i++){
             if(req[i]<=0) continue;
@@ -429,7 +429,7 @@ public final class TeamTechScreen extends Screen {
         if(!n.done() && n.ready() && n.affordable(view) && view.canSubmit()){
             lines.add(Component.literal("§b▶ 双击节点或按 [Enter] 提交研究"));
         } else if(!n.done() && !view.canSubmit()){
-            lines.add(Component.literal("§e先合成 1 枚蓝矩阵点亮科技树即可按 [T] 远程研究"));
+            lines.add(Component.literal("§e先合成 1 枚电磁矩阵点亮科技树即可按 [T] 远程研究"));
         }
         g.renderComponentTooltip(font,lines,mx,my);
     }

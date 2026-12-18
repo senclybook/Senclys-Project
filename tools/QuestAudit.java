@@ -278,12 +278,12 @@ public class QuestAudit {
    if(n==807)must(text.contains("精密工程")&&text.contains("制造")&&text.contains("T"),"yellow matrix guide");
    if(n==809)must(text.contains("T")&&text.contains("解锁新内容")&&text.contains("个人强化"),"tech tree unlock guide");
   }
-  must(lang.getString("chapter.5100000000000005.title").contains("第一章 · 蓝矩阵"),"ch1 title");
-  must(lang.getString("chapter.5100000000000001.title").contains("第二章 · 红矩阵"),"ch2 title");
-  must(lang.getString("chapter.6100000000000001.title").contains("第三章 · 黄矩阵"),"ch3 title");
-  must(lang.getString("chapter.5100000000000008.title").contains("第四章 · 紫矩阵"),"ch4 title");
-  must(lang.getString("chapter.5100000000000011.title").contains("第五章 · 绿矩阵"),"ch5 title");
-  must(lang.getString("chapter.5100000000000010.title").contains("第六章 · 白矩阵"),"ch6 title");
+  must(lang.getString("chapter.5100000000000005.title").contains("第一章 · 电磁矩阵"),"ch1 title");
+  must(lang.getString("chapter.5100000000000001.title").contains("第二章 · 能量矩阵"),"ch2 title");
+  must(lang.getString("chapter.6100000000000001.title").contains("第三章 · 结构矩阵"),"ch3 title");
+  must(lang.getString("chapter.5100000000000008.title").contains("第四章 · 信息矩阵"),"ch4 title");
+  must(lang.getString("chapter.5100000000000011.title").contains("第五章 · 引力矩阵"),"ch5 title");
+  must(lang.getString("chapter.5100000000000010.title").contains("第六章 · 宇宙矩阵"),"ch6 title");
   must(lang.getString("chapter.5100000000000002.title").contains("专题一 · 发电"),"topic1 title");
   must(lang.getString("quest.5200000000000105.title").equals("先来张工作台"),"workbench title");
   must(lang.getString("quest.5200000000000019.title").equals("精炼站 Mk.I"),"refiner quest title");

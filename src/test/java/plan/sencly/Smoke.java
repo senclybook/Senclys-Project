@@ -346,7 +346,7 @@ public final class Smoke {
                     check(liveMotion,"client received moving half-slot snapshots");
                     var file=ClientQuestFile.INSTANCE;
                     check(file!=null && file.getAllChapters().size()==QUEST_CHAPTERS && file.getAllTasks().size()==QUEST_COUNT,"client quest sync");
-                    for(String title:new String[]{"第一章 · 蓝矩阵","第二章 · 红矩阵"})
+                    for(String title:new String[]{"第一章 · 电磁矩阵","第二章 · 能量矩阵"})
                         check(file.getAllChapters().stream().anyMatch(c->title.equals(c.getTitle().getString())),"Chinese quest title: "+title);
                     var quests=file.getAllChapters().stream().flatMap(c->c.getQuests().stream()).toList();
                     check(quests.size()==QUEST_COUNT && quests.stream().allMatch(q->!q.getDescription().isEmpty()),"all quest descriptions");

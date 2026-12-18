@@ -224,7 +224,7 @@ public final class MatrixJei implements IModPlugin {
                 VanillaTypes.ITEM_STACK,
                 Component.literal("【飞船操作】\n"
                     + "· 解锁「星际航行」后，右键登舱抬头爬升过 Y=380 即可冲出大气层进入 3D 恒星系空域。\n"
-                    + "· 驾驶：W/S 推力 · 鼠标转向 · G 脉冲引擎 · 左键舰载激光采小行星 · 绿矩阵解锁后按 [B] 消耗空间翘曲器瞬间跃迁。\n"
+                    + "· 驾驶：W/S 推力 · 鼠标转向 · G 脉冲引擎 · 左键舰载激光采小行星 · 引力矩阵解锁后按 [B] 消耗空间翘曲器瞬间跃迁。\n"
                     + "· 补给：手持精炼燃油、燃油桶、煤块或工业蓄电池右键飞船加油；空手潜行右键可收纳回背包。")));
         registration.addIngredientInfo(
             List.of(new ItemStack(DysonSwarm.RAIL_EJECTOR.get()), new ItemStack(DysonSwarm.VERTICAL_SILO.get()),

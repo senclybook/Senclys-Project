@@ -68,9 +68,9 @@ public final class PersonalTech {
 
     public record Tier(String matrix, String label, int cost) {}
     public static final List<Tier> TIERS = List.of(
-            new Tier("matrix_blue", "蓝矩阵", 4),
-            new Tier("matrix_red", "红矩阵", 8),
-            new Tier("matrix_yellow", "黄矩阵", 8));
+            new Tier("matrix_blue", "电磁矩阵", 4),
+            new Tier("matrix_red", "能量矩阵", 8),
+            new Tier("matrix_yellow", "结构矩阵", 8));
 
     public record Node(Track track, int rank) {
         public String id() { return track.id + "_" + rank; }
@@ -120,7 +120,7 @@ public final class PersonalTech {
     }
 
     private static int show(ServerPlayer player) {
-        player.sendSystemMessage(Component.literal("个人科技 · 当前 FTB 队伍共享，换队后使用新队进度。各分支依次消耗蓝、红、黄矩阵。点击预填，回车支付。"));
+        player.sendSystemMessage(Component.literal("个人科技 · 当前 FTB 队伍共享，换队后使用新队进度。各分支依次消耗蓝、红、结构矩阵。点击预填，回车支付。"));
         for (Track track : Track.values()) {
             int level = rank(player, track);
             if (level < 0) {
@@ -145,7 +145,7 @@ public final class PersonalTech {
 
     public static int unlock(ServerPlayer player, String id) {
         if (player.isSpectator() || !player.isAlive()) return fail(player, "当前无法升级。");
-        if (!Research.prepareSubmission(player)) return fail(player, "请先获得【蓝·电磁矩阵】点亮科技树，或站在矩阵研究站 4 格内。");
+        if (!Research.prepareSubmission(player)) return fail(player, "请先获得【电磁矩阵】点亮科技树，或站在矩阵研究站 4 格内。");
         Node node = nodes().stream().filter(n -> n.id().equals(id)).findFirst().orElse(null);
         if (node == null) return fail(player, "未知个人科技，使用 /" + ROOT + " 查看。");
         CompoundTag data = Research.personal(player);

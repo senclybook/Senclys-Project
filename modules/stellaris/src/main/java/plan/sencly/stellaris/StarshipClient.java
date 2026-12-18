@@ -1347,7 +1347,7 @@ public final class StarshipClient {
             } else {
                 r1 = "扫描中 · 转动准星锁定 3D 星球";
                 c1 = 0xFFB8D4E6;
-                r2 = "G 脉冲引擎 · [B] 翘曲跃迁" + (warpers > 0 ? ("（余 " + warpers + "）") : "（绿矩阵）");
+                r2 = "G 脉冲引擎 · [B] 翘曲跃迁" + (warpers > 0 ? ("（余 " + warpers + "）") : "（引力矩阵）");
                 c2 = 0xFF66F0FF;
                 r3 = "按住 [左键] 发射舰载采矿激光采小行星";
                 c3 = 0xFFA8C8D8;

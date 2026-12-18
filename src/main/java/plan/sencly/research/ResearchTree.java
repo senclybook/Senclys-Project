@@ -32,21 +32,21 @@ public final class ResearchTree {
         }
     }
     public static final Map<String,Node> NODES = validate(List.of(
-        new Node("energy", "储能基片 → 能量矩阵（红）", List.of(), new Cost(8,0,0)),
+        new Node("energy", "储能基片 → 能量矩阵", List.of(), new Cost(8,0,0)),
         new Node("chemistry", "基础化工工程", List.of("energy"), new Cost(10,4,0)),
-        new Node("structure", "晶构基片 → 结构矩阵（黄）", List.of("energy"), new Cost(12,8,0)),
+        new Node("structure", "晶构基片 → 结构矩阵", List.of("energy"), new Cost(12,8,0)),
         new Node("precision", "精密工程", List.of("structure"), new Cost(16,12,8)),
         new Node("orbital_survey", "恒星系勘测", List.of("structure"), new Cost(16,12,4)),
         new Node("interstellar_flight", "星际航行", List.of("precision", "orbital_survey"), new Cost(24,16,12)),
         new Node("titanium_metallurgy", "异星钛冶金", List.of("interstellar_flight"), new Cost(24,20,16)),
         new Node("planetary_logistics", "行星内物流系统", List.of("titanium_metallurgy"), new Cost(32,24,20)),
         new Node("interstellar_logistics", "星际物流系统", List.of("planetary_logistics"), new Cost(40,32,28)),
-        new Node("information_matrix", "信息矩阵（紫）", List.of("planetary_logistics"), new Cost(40,32,24,0,0)),
-        new Node("gravity_matrix", "引力矩阵（绿）", List.of("information_matrix", "interstellar_logistics"), new Cost(48,40,32,16,0)),
+        new Node("information_matrix", "信息矩阵", List.of("planetary_logistics"), new Cost(40,32,24,0,0)),
+        new Node("gravity_matrix", "引力矩阵", List.of("information_matrix", "interstellar_logistics"), new Cost(48,40,32,16,0)),
         new Node("dyson_swarm", "戴森云与戴森球工程", List.of("gravity_matrix"), new Cost(64,48,40,24,12)),
         new Node("antimatter_engineering", "反物质工程", List.of("gravity_matrix", "dyson_swarm"), new Cost(72,64,56,40,32)),
         new Node("annihilation_containment", "湮灭约束与反物质燃料棒", List.of("antimatter_engineering"), new Cost(80,72,64,48,40)),
-        new Node("universe_matrix", "宇宙矩阵（白）", List.of("annihilation_containment"), new Cost(88,80,72,56,48)),
+        new Node("universe_matrix", "宇宙矩阵", List.of("annihilation_containment"), new Cost(88,80,72,56,48)),
         new Node("artificial_star", "人造恒星", List.of("universe_matrix"), new Cost(96,88,80,64,56))
     ));
 

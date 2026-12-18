@@ -770,7 +770,7 @@ public final class StarshipEntity extends Entity {
     public boolean hyperdriveWarp(ServerPlayer pilot) {
         if (!(level() instanceof ServerLevel sl) || !isInStarSpace() || warpCooldown > 0) return false;
         if (!pilot.isCreative() && !Research.isUnlocked(pilot, Stellaris.TECH_GRAVITY)) {
-            Sencly.tell(pilot, "曲速跃迁未解锁：请先在科技树 [T] 点亮「引力矩阵（绿）」！");
+            Sencly.tell(pilot, "曲速跃迁未解锁：请先在科技树 [T] 点亮「引力矩阵」！");
             return false;
         }
         Vec3 look = Vec3.directionFromRotation(pilot.getXRot(), pilot.getYRot()).normalize();

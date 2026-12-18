@@ -59,7 +59,7 @@
   "jade.sencly.lab.power": "Production · Needs 20 FE/t",
   "jade.sencly.lab.working": "Producing matrices",
   "block.sencly.matrix_lab": "Matrix Lab Controller",
-  "tip.sencly.matrix_lab": "Compact DSP-lab style multiblock for the early game: 4x4 pad with a winged 3x3 chamber (stackable up to 4 tiers for 2.5x speed). Sneak-use empty-handed to switch modes.",
+  "tip.sencly.matrix_lab": "Compact DSP-lab style multiblock for the early game: 4x4 pad, winged 3x3 chamber and a 2x2 crown; each stacked tier adds a 2x2 column plus all four outer corner posts (up to 4 tiers, 2.5x speed). Sneak-use empty-handed to switch modes.",
   "block.sencly.machine_casing": "Industrial Machine Casing",
   "tip.sencly.machine_casing": "Universal GTNH-style structural casing for Matrix Towers, Chemical Towers, and Logistics Towers.",
   "tip.sencly.machine_casing.2": "Replace base casings with energy or item hatches.",

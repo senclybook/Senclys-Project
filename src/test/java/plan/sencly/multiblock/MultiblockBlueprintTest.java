@@ -42,8 +42,8 @@ public final class MultiblockBlueprintTest {
                 mMinZ = Math.min(mMinZ, s.lz()); mMaxZ = Math.max(mMaxZ, s.lz());
                 if (s.ly() == -1) check(s.lx() >= -1 && s.lx() <= 2 && s.lz() >= -1 && s.lz() <= 2,
                     "matrix lab pad must stay inside the 4x4 footprint");
-                if (s.ly() >= 1) check(Math.abs(s.lx()) <= 1 && s.lz() >= 0 && s.lz() <= 2,
-                    "matrix lab upper tower must stay a 3x3 core");
+                if (s.ly() >= 1) check(s.lx() >= 0 && s.lx() <= 1 && s.lz() >= 0 && s.lz() <= 1,
+                    "matrix lab tier1 top must be a 2x2 crown at (lx 0..1, lz 0..1)");
                 if (s.ly() == 0 && s.lx() == 2 && s.lz() == 1) hasWing = true;
                 if (s.ly() == 0 && s.lz() == -1 && (s.lx() == -1 || s.lx() == 2)) hasPorchRail = true;
                 if (s.ly() == 0 && s.lz() == -1 && (s.lx() == 0 || s.lx() == 1)) hasAisle = true;
@@ -51,6 +51,20 @@ public final class MultiblockBlueprintTest {
             check(mMaxX - mMinX + 1 == 4 && mMaxZ - mMinZ + 1 == 4 && mMaxY - mMinY + 1 == 3,
                 "matrix lab tier1 must fit a compact 4x4x3 envelope");
             check(hasWing && hasPorchRail && hasAisle, "matrix lab must have its small DSP-style side wing and porch aisle");
+            long topTier1 = MultiblockBlueprint.MATRIX_TOWER.slotsForTiers(1).stream().filter(s -> s.ly() >= 1).count();
+            check(topTier1 == 4, "matrix lab tier1 top must be exactly four blocks (2x2), got " + topTier1);
+            // Stacked tiers must also add blocks at the four outer corners of the 4x4 pad at every added layer.
+            for (int tier = 2; tier <= 4; tier++) {
+                var stacked = MultiblockBlueprint.MATRIX_TOWER.slotsForTiers(tier);
+                for (int ly = 1; ly <= tier - 1; ly++) {
+                    for (int[] c : new int[][]{{-1,-1},{2,-1},{-1,2},{2,2}}) {
+                        int fx = c[0], fz = c[1], fy = ly;
+                        check(stacked.stream().anyMatch(s -> s.lx() == fx && s.ly() == fy && s.lz() == fz
+                                && s.role() == MultiblockBlueprint.Role.CASING),
+                            "matrix lab stacked tier " + tier + " must add a casing at outer corner (" + fx + "," + fy + "," + fz + ")");
+                    }
+                }
+            }
         }
 
         // 2. Energy & Item Hatch substitution on Layer -1 base must form and record exact hatch coordinates.
@@ -242,7 +256,7 @@ public final class MultiblockBlueprintTest {
         // 10. Atomic Multi-Tier Auto-Upgrade Plan (Matrix Tower & Chemical Tower Tier 1 -> 2 -> 3 -> 4, all 4 facings!)
         for (MultiblockBlueprint stackBp : List.of(MultiblockBlueprint.MATRIX_TOWER, MultiblockBlueprint.CHEMICAL_TOWER)) {
             Map<String, Integer> expectedDelta = stackBp == MultiblockBlueprint.MATRIX_TOWER
-                ? Map.of("sencly:machine_casing", 4, "sencly:research_glass", 4)
+                ? Map.of("sencly:machine_casing", 8)
                 : Map.of("sencly:chem_casing", 4, "sencly:research_glass", 4);
             for (Facing f : Facing.values()) {
                 Map<Pos, String> w = new HashMap<>();

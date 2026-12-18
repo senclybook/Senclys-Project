@@ -59,7 +59,7 @@
   "jade.sencly.lab.power": "制造 · 供电不足，需要 20 FE/t",
   "jade.sencly.lab.working": "制造中",
   "block.sencly.matrix_lab": "矩阵研究站",
-  "tip.sencly.matrix_lab": "DSP 实验室式多方块主控（初期紧凑版）：4×4 底板 + 带小翼/前廊的 3×3 观察室，最多加高至 4 层提速至 2.5×。空手蹲下右键切换制造/研究。",
+  "tip.sencly.matrix_lab": "DSP 实验室式多方块主控（初期紧凑版）：4×4 底板 + 带小翼/前廊的 3×3 观察室，顶部 2×2 小顶；加高时每层补 2×2 塔身和四角立柱（最高 4 层、提速 2.5×）。空手蹲下右键切换制造/研究。",
   "block.sencly.machine_casing": "标准工业机械方块",
   "tip.sencly.machine_casing": "GTNH 风格多方块大型设备通用外壳，用于矩阵研究塔与后续大型产线/物流塔。",
   "tip.sencly.machine_casing.2": "底层机壳可换成能源仓或物料仓。",

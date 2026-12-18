@@ -352,7 +352,7 @@ public final class MatrixJei implements IModPlugin {
                 extras.addText(Component.translatable("jei.sencly.matrix.requires", technology), getWidth(), 12)
                     .setPosition(0, 41).setColor(0xFF8E5318).setTextAlignment(HorizontalAlignment.CENTER);
             } else {
-                extras.addText(Component.literal("4×4底+3×3塔 DSP 实验室式矩阵塔 · 叠4层提速2.5×"), getWidth(), 12)
+                extras.addText(Component.literal("4×4底+3×3塔+2×2顶 DSP 实验室式矩阵塔 · 叠4层提速2.5×"), getWidth(), 12)
                     .setPosition(0, 41).setColor(0xFF0F766E).setTextAlignment(HorizontalAlignment.CENTER);
             }
         }

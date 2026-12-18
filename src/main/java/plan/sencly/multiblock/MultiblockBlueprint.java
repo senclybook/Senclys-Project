@@ -97,7 +97,7 @@ public final class MultiblockBlueprint {
     public String dimensionsLabel() {
         return switch (id) {
             case "sencly:chemical_tower" -> "5×5底+3×3塔";
-            case "sencly:matrix_tower" -> "4×4底+3×3塔";
+            case "sencly:matrix_tower" -> "4×4底/3×3塔/2×2顶";
             case "sencly:planetary_tower" -> "3×3塔+天线";
             case "sencly:rail_ejector" -> "5×3×5";
             case "sencly:ray_receiver" -> "5×5×4";
@@ -126,13 +126,14 @@ public final class MultiblockBlueprint {
     }
 
     /**
-     * Compact DSP-inspired Matrix Lab for the early game (4x4 footprint, not a big 5x5 pad):
+     * Compact DSP-inspired Matrix Lab for the early game (4x4 footprint, 2x2 crown):
      *   Layer -1 (pad):        4x4 machine_casing pad (lx -1..2, lz -1..2; BASE_CASING so hatches may replace any pad slot)
      *   Layer  0 (lab):        front-center matrix_lab controller, 3x3 casing/glass chamber with hollow core, plus
      *                          a two-block service wing at (2,0,1..2), front porch rails at (-1,0,-1)/(2,0,-1) and an
      *                          open two-cell entry aisle at (0..1,0,-1)
-     *   Extra tiers (2..4):    3x3 ring of 4 corner machine_casing + 4 wall research_glass + hollow center
-     *   Top cap (3x3):          8 perimeter machine_casing + 1 center research_glass skylight (total 4x4x3..6)
+     *   Extra tiers (2..4):    2x2 central machine_casing column at (lx 0..1, lz 0..1) PLUS four outer 4x4-corner
+     *                          machine_casing posts at (-1/2, y, -1/2) so stacking also adds blocks at all four corners
+     *   Top cap (2x2):          4 machine_casing blocks at (lx 0..1, lz 0..1), centred over the 4x4 base (total 4x4x3..6)
      */
     public static final MultiblockBlueprint MATRIX_TOWER = buildMatrixTower();
 
@@ -233,28 +234,23 @@ public final class MultiblockBlueprint {
         base.add(new Slot(2, 0, -1, Role.CASING, "sencly:machine_casing"));
         base.add(new Slot(0, 0, -1, Role.AIR, "minecraft:air"));
         base.add(new Slot(1, 0, -1, Role.AIR, "minecraft:air"));
-        // Stackable upper ring (relative y=1,2,3): 4 corners casing, 4 walls glass, center air
+        // Stackable upper layers (relative y=1,2,3): a 2x2 central column plus four outer-corner posts on the 4x4 pad
+        // corners, so every stacked tier also adds blocks at all four corners (no full 3x3 box above the lab).
         List<Slot> ring = new ArrayList<>();
-        for (int lz = 0; lz <= 2; lz++) {
-            for (int lx = -1; lx <= 1; lx++) {
-                if (lx == 0 && lz == 1) {
-                    ring.add(new Slot(lx, 1, lz, Role.AIR, "minecraft:air"));
-                } else if (Math.abs(lx) == 1 && (lz == 0 || lz == 2)) {
-                    ring.add(new Slot(lx, 1, lz, Role.CASING, "sencly:machine_casing"));
-                } else {
-                    ring.add(new Slot(lx, 1, lz, Role.GLASS, "sencly:research_glass"));
-                }
+        for (int lz = 0; lz <= 1; lz++) {
+            for (int lx = 0; lx <= 1; lx++) {
+                ring.add(new Slot(lx, 1, lz, Role.CASING, "sencly:machine_casing"));
             }
         }
-        // Top cap (relative to tier=1 at y=1; shifted up by tiers-1): 8 casing perimeter + center glass skylight
+        ring.add(new Slot(-1, 1, -1, Role.CASING, "sencly:machine_casing"));
+        ring.add(new Slot(2, 1, -1, Role.CASING, "sencly:machine_casing"));
+        ring.add(new Slot(-1, 1, 2, Role.CASING, "sencly:machine_casing"));
+        ring.add(new Slot(2, 1, 2, Role.CASING, "sencly:machine_casing"));
+        // Top cap: compact 2x2 crown (4 machine_casing) centred over the 4x4 base; never a full 3x3 lid.
         List<Slot> cap = new ArrayList<>();
-        for (int lz = 0; lz <= 2; lz++) {
-            for (int lx = -1; lx <= 1; lx++) {
-                if (lx == 0 && lz == 1) {
-                    cap.add(new Slot(lx, 1, lz, Role.GLASS, "sencly:research_glass"));
-                } else {
-                    cap.add(new Slot(lx, 1, lz, Role.CASING, "sencly:machine_casing"));
-                }
+        for (int lz = 0; lz <= 1; lz++) {
+            for (int lx = 0; lx <= 1; lx++) {
+                cap.add(new Slot(lx, 1, lz, Role.CASING, "sencly:machine_casing"));
             }
         }
         return new MultiblockBlueprint("sencly:matrix_tower", "sencly:matrix_lab", base, ring, cap, 4);
@@ -767,6 +763,21 @@ public final class MultiblockBlueprint {
                     placeBlocks.put(oldPos, newRing.preferredBlockId());
                     neededItems.merge(newRing.preferredBlockId(), 1, Integer::sum);
                 }
+            }
+        }
+        // New ring slots that do not overlap the old 2x2 cap footprint (e.g. the rest of the 3x3 ring and the extra
+        // outer-corner posts) also need blocks placed on upgrade. Count them so auto-upgrade is not missing corners.
+        for (var entry : newRingByXZ.entrySet()) {
+            if (oldCapByXZ.containsKey(entry.getKey())) continue;
+            Slot extra = entry.getValue();
+            Pos wp = facing.toWorld(origin, extra.lx(), extra.ly(), extra.lz());
+            String actual = probe.blockAt(wp);
+            if (matchesRole(extra.role(), controllerId, actual)) continue;
+            if (matchesRoleStrict(Role.AIR, controllerId, actual)) {
+                placeBlocks.put(wp, extra.preferredBlockId());
+                neededItems.merge(extra.preferredBlockId(), 1, Integer::sum);
+            } else {
+                blockedAbove.add(wp);
             }
         }
         boolean possible = blockedAbove.isEmpty();

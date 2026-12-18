@@ -44,6 +44,11 @@ final class CreativeTabs {
                     "research_glass", "energy_hatch", "item_hatch", "structure_projector",
                     "chem_casing", "chemical_reactor", "graphite", "sulfur_dust", "sulfuric_acid",
                     "refined_fuel", "plastic_sheet", "silicon_wafer");
+                add(output, "sencly", "steel_gear", "reinforced_frame", "servo_motor", "relay_board",
+                    "alloy_steel", "silicon_boule", "photoresist", "sealed_frame",
+                    "focus_lens", "logic_die", "flight_computer", "vector_motor",
+                    "induction_furnace", "lithography_array", "induction_coil", "clean_filter",
+                    "focus_array", "clean_casing");
             })
             .build());
         TABS.register("space", () -> CreativeModeTab.builder()
@@ -60,6 +65,10 @@ final class CreativeTabs {
                     "logistics_drone", "interstellar_tower", "logistics_vessel", "dyson_casing",
                     "rail_ejector", "solar_sail", "ray_receiver", "graviton_lens", "vertical_silo",
                     "carrier_rocket");
+                add(output, "sencly", "titanium_frame", "maglev_motor", "photonic_core", "warp_drive",
+                    "superconducting_ring", "quantum_core", "stellar_alloy", "stellar_frame",
+                    "photon_film", "orbital_line", "phase_coil", "line_rail",
+                    "line_arm", "ejector_rail", "receiver_mirror", "silo_brace");
                 if (ModList.get().isLoaded("sencly_outpost")) {
                     add(output, "sencly", "star_core");
                     add(output, "sencly_outpost", "relay", "arc_sentry", "coil_round");

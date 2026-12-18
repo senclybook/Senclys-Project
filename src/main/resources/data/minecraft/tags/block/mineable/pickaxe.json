@@ -43,6 +43,19 @@
     "sencly:rail_ejector",
     "sencly:vertical_silo",
     "sencly:ray_receiver",
-    "sencly:mute_button"
+    "sencly:mute_button",
+    "sencly:induction_furnace",
+    "sencly:lithography_array",
+    "sencly:orbital_line",
+    "sencly:induction_coil",
+    "sencly:phase_coil",
+    "sencly:clean_filter",
+    "sencly:focus_array",
+    "sencly:line_rail",
+    "sencly:line_arm",
+    "sencly:ejector_rail",
+    "sencly:receiver_mirror",
+    "sencly:silo_brace",
+    "sencly:clean_casing"
   ]
 }

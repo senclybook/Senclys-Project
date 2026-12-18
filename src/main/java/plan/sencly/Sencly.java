@@ -57,6 +57,7 @@ public final class Sencly {
         CreativeTabs.register(bus);
         plan.sencly.research.Research.initialize(bus);
         Industry.register(bus);
+        IndustrialWorks.register(bus);
         plan.sencly.multiblock.MultiblockBlocks.register(bus);
         MatrixContent.register(bus);
         ChemicalTower.register(bus);
@@ -104,20 +105,24 @@ public final class Sencly {
         var target = operator.pick(5.0, 0.0f, false);
         if (!(target instanceof net.minecraft.world.phys.BlockHitResult hit)
                 || hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK
-                || !(operator.serverLevel().getBlockEntity(hit.getBlockPos()) instanceof Assembler assembler)) {
-            tell(operator, "请在 5 格内瞄准要重新绑定的装配台。");
+                || !(operator.serverLevel().getBlockEntity(hit.getBlockPos()) instanceof Assembler
+                    || operator.serverLevel().getBlockEntity(hit.getBlockPos()) instanceof Fabricator)) {
+            tell(operator, "请在 5 格内瞄准装配台、感应炉、光刻间或轨道精装线的主控。");
             return 0;
         }
         var team = plan.sencly.research.Research.teamId(representative);
         if (team == null) {
-            tell(operator, "目标玩家的队伍尚未同步，未修改装配台。");
+            tell(operator, "目标玩家的队伍尚未同步，未修改主控。");
             return 0;
         }
-        if (!assembler.rebindResearchTeam(team)) {
-            tell(operator, "装配台已绑定该队伍，未做变更。");
+        var targetMachine=operator.serverLevel().getBlockEntity(hit.getBlockPos());
+        boolean changed=targetMachine instanceof Assembler a ? a.rebindResearchTeam(team)
+            : targetMachine instanceof Fabricator fab && fab.rebindResearchTeam(team);
+        if (!changed) {
+            tell(operator, "该设备已绑定该队伍，未做变更。");
             return 0;
         }
-        tell(operator, "装配台已绑定至 " + plan.sencly.research.Research.teamName(representative)
+        tell(operator, "该设备已绑定至 " + plan.sencly.research.Research.teamName(representative)
             + "。保留库存、配方与进度；科研配方按新队伍科技核验。");
         return 1;
     }

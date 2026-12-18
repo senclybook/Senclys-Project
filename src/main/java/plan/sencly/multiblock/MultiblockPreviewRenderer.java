@@ -30,7 +30,7 @@ public final class MultiblockPreviewRenderer {
         String actual = BuiltInRegistries.BLOCK.getKey(level.getBlockState(g.pos()).getBlock()).toString();
         if (actual.equals(g.expectedBlockId())) return true;
         return (g.kind() == 4 || g.kind() == 7 || g.kind() == 9)
-            && (actual.equals("sencly:energy_hatch") || actual.equals("sencly:item_hatch"));
+            && (MultiblockBlueprint.isEnergyHatch(actual) || actual.equals("sencly:item_hatch"));
     }
 
     @SubscribeEvent

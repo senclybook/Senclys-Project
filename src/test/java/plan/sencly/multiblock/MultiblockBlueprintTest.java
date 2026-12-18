@@ -44,6 +44,17 @@ public final class MultiblockBlueprintTest {
         check(hRes.energyHatches().equals(List.of(ePos)), "energy hatch position mismatch");
         check(hRes.itemHatches().equals(List.of(iPos)), "item hatch position mismatch");
 
+        // 2b. Every tiered energy hatch (MV/HV/EV) is accepted in base casing slots and recorded as an energy hatch.
+        for (String tierHatch : List.of("sencly:energy_hatch_mv", "sencly:energy_hatch_hv", "sencly:energy_hatch_ev")) {
+            var tw = build(origin, Facing.NORTH, 1);
+            Pos tp = Facing.NORTH.toWorld(origin, 0, -1, 1);
+            tw.put(tp, tierHatch);
+            CheckResult tr = MultiblockBlueprint.MATRIX_TOWER.validate(
+                origin, Facing.NORTH, p -> tw.getOrDefault(p, "minecraft:air"));
+            check(tr.formed() && tr.energyHatches().equals(List.of(tp)),
+                tierHatch + " must be accepted as a base energy hatch, bad=" + tr.mismatches());
+        }
+
         // 3. Hatches are NOT allowed on upper casing corners (only base accepts hatches).
         var badHatch = build(origin, Facing.SOUTH, 1);
         badHatch.put(Facing.SOUTH.toWorld(origin, 1, 0, 2), "sencly:energy_hatch");

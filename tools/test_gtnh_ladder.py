@@ -147,6 +147,30 @@ class GtnhLadderTests(unittest.TestCase):
             self.assertIn("sencly:antimatter_fuel_rod", text)
             self.assertEqual(10, text.count("optional: true"))
 
+    def test_tiered_energy_hatches_upgrade_chain(self):
+        recipes = all_recipes()
+        expected = {
+            "energy_hatch_mv": ("energy", "energy_hatch"),
+            "energy_hatch_hv": ("structure", "energy_hatch_mv"),
+            "energy_hatch_ev": ("planetary_logistics", "energy_hatch_hv"),
+        }
+        for hatch, (gate, previous) in expected.items():
+            self.assertIn(hatch, recipes, hatch)
+            data, items = recipes[hatch][1], recipes[hatch][2]
+            self.assertEqual(data.get("requires"), gate, hatch)
+            self.assertIn("sencly:" + previous, items, f"{hatch} must upgrade from {previous}")
+            tier = hatch.rsplit("_", 1)[1]
+            for prefix in ("hull_", "cable_", "circuit_"):
+                self.assertIn("sencly:" + prefix + tier, items, f"{hatch} must use {prefix}{tier}")
+        blocks = (ROOT / "src/main/java/plan/sencly/multiblock/MultiblockBlocks.java").read_text(encoding="utf-8")
+        for block in ("ENERGY_HATCH_MV", "ENERGY_HATCH_HV", "ENERGY_HATCH_EV"):
+            self.assertIn(f'registerBlock("energy_hatch_{block.split("_")[-1].lower()}"', blocks)
+            self.assertIn(f"{block}.get()", blocks)
+        self.assertIn("TIER_CAPACITY = {64_000, 256_000, 1_024_000, 4_096_000}", blocks)
+        self.assertIn("TIER_RATE = {1_000, 4_000, 16_000, 64_000}", blocks)
+        bp = (ROOT / "src/main/java/plan/sencly/multiblock/MultiblockBlueprint.java").read_text(encoding="utf-8")
+        self.assertIn('case "sencly:energy_hatch", "sencly:energy_hatch_mv", "sencly:energy_hatch_hv", "sencly:energy_hatch_ev" -> true;', bp)
+
 
 if __name__ == "__main__":
     unittest.main()

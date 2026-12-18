@@ -523,6 +523,14 @@ public final class MultiblockBlueprint {
         return new MultiblockBlueprint("sencly:vertical_silo", controllerId, base, List.of(), cap, 1);
     }
 
+    /** All energy hatch tiers share the BASE_CASING / *_BASE hatch slot role. */
+    public static boolean isEnergyHatch(String blockId) {
+        return switch (blockId) {
+            case "sencly:energy_hatch", "sencly:energy_hatch_mv", "sencly:energy_hatch_hv", "sencly:energy_hatch_ev" -> true;
+            default -> false;
+        };
+    }
+
     public static boolean matchesRole(Role role, String controllerId, String actualBlockId) {
         return switch (role) {
             case AIR -> actualBlockId.equals("minecraft:air") || actualBlockId.equals("minecraft:cave_air")
@@ -534,13 +542,13 @@ public final class MultiblockBlueprint {
             case DYSON_CASING -> actualBlockId.equals("sencly:dyson_casing");
             case GLASS -> actualBlockId.equals("sencly:research_glass");
             case BASE_CASING -> actualBlockId.equals("sencly:machine_casing")
-                    || actualBlockId.equals("sencly:energy_hatch")
+                    || isEnergyHatch(actualBlockId)
                     || actualBlockId.equals("sencly:item_hatch");
             case LOGISTICS_BASE -> actualBlockId.equals("sencly:logistics_casing")
-                    || actualBlockId.equals("sencly:energy_hatch")
+                    || isEnergyHatch(actualBlockId)
                     || actualBlockId.equals("sencly:item_hatch");
             case DYSON_BASE -> actualBlockId.equals("sencly:dyson_casing")
-                    || actualBlockId.equals("sencly:energy_hatch")
+                    || isEnergyHatch(actualBlockId)
                     || actualBlockId.equals("sencly:item_hatch");
         };
     }
@@ -570,7 +578,7 @@ public final class MultiblockBlueprint {
             String actual = probe.blockAt(wp);
             if (matchesRole(s.role, controllerId, actual)) {
                 if (s.role == Role.BASE_CASING || s.role == Role.LOGISTICS_BASE || s.role == Role.DYSON_BASE) {
-                    if (actual.equals("sencly:energy_hatch")) energy.add(wp);
+                    if (isEnergyHatch(actual)) energy.add(wp);
                     else if (actual.equals("sencly:item_hatch")) items.add(wp);
                 }
             } else {

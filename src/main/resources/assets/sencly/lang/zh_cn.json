@@ -66,9 +66,9 @@
   "block.sencly.research_glass": "科研观察玻璃",
   "tip.sencly.research_glass": "多方块大型设备的透光观察壁，用于矩阵研究塔中层立面与顶层天窗。",
   "tip.sencly.research_glass.2": "塔身每增一层，都要在四面留出观察窗。",
-  "block.sencly.energy_hatch": "多方块能源仓",
+  "block.sencly.energy_hatch": "多方块能源仓 Mk.I（LV）",
   "tip.sencly.energy_hatch": "可替换大型多方块底层的任意机械方块，接入动力电缆或架空电线杆为主控供电。",
-  "tip.sencly.energy_hatch.2": "内置 32,000 FE 缓存，单仓输入最高 400 FE/t。",
+  "tip.sencly.energy_hatch.2": "内置 64,000 FE 缓存，单仓输入最高 1,000 FE/t。进阶版可由本仓升级，不必拆塔。",
   "message.sencly.energy_hatch.status": "多方块能源仓：%1$s / %2$s FE · 绑定主控：%3$s",
   "block.sencly.item_hatch": "多方块物料仓",
   "tip.sencly.item_hatch": "可替换大型多方块底层的任意机械方块，让运输带/漏斗从任意面直接进出主控物料。",
@@ -530,5 +530,14 @@
   "tip.sencly.magnetic_coil.2": "电动机、磁选与早期电磁设备的核心。",
   "item.sencly.artificial_star_core": "人造恒星核心",
   "tip.sencly.artificial_star_core": "4 根反物质燃料棒 + 1 白矩阵 + 2 晶体电路 + 1 LuV 机壳。",
-  "tip.sencly.artificial_star_core.2": "戴森球之后的新能源核心，也是本工程的终局象征。"
+  "tip.sencly.artificial_star_core.2": "戴森球之后的新能源核心，也是本工程的终局象征。",
+  "block.sencly.energy_hatch_mv": "多方块能源仓 Mk.II（MV）",
+  "tip.sencly.energy_hatch_mv": "MV 级能源仓：MV 机壳 + 退火铜线缆 + 高级电路板 + 原 MK.I 能源仓升级。",
+  "tip.sencly.energy_hatch_mv.2": "内置 256,000 FE 缓存，单仓最高 4,000 FE/t；替换底层任意机壳即可原位换仓。",
+  "block.sencly.energy_hatch_hv": "多方块能源仓 Mk.III（HV）",
+  "tip.sencly.energy_hatch_hv": "HV 级能源仓：HV 机壳 + 金线缆 + 处理电路板 + 原 MK.II 能源仓升级。",
+  "tip.sencly.energy_hatch_hv.2": "内置 1,024,000 FE 缓存，单仓最高 16,000 FE/t；给化工厂与戴森设备准备的工业级仓室。",
+  "block.sencly.energy_hatch_ev": "多方块能源仓 Mk.IV（EV）",
+  "tip.sencly.energy_hatch_ev": "EV 级能源仓：EV 机壳 + 钛线缆 + 纳米电路 + 原 MK.III 能源仓升级。",
+  "tip.sencly.energy_hatch_ev.2": "内置 4,096,000 FE 缓存，单仓最高 64,000 FE/t；一颗就够喂饱戴森射线接收站。"
 }

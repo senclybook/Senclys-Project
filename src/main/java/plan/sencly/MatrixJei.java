@@ -91,7 +91,7 @@ public final class MatrixJei implements IModPlugin {
             "logistics_drone", "logistics_vessel", "logistics_casing");
         route(registration, "天书供电", "coal_generator", "wind_turbine", "solar_panel", "thermal_generator",
             "power_cable", "power_pole", "wire_spool", "accumulator", "power_cell", "charging_dock",
-            "energy_exchanger", "energy_cell", "energy_hatch", "ray_receiver");
+            "energy_exchanger", "energy_cell", "energy_hatch", "energy_hatch_mv", "energy_hatch_hv", "energy_hatch_ev", "ray_receiver");
         route(registration, "天书装配", "assembler", "machine_frame", "copper_wire", "coil", "motor",
             "circuit", "circuit_board", "coated_board", "micro_crystal", "processor", "turbine", "vacuum_tube");
         route(registration, "天书矩阵", "matrix_lab", "matrix_blue", "matrix_red", "matrix_yellow",
@@ -102,7 +102,7 @@ public final class MatrixJei implements IModPlugin {
             "critical_photon", "annihilation_sphere", "antimatter_fuel_rod", "matrix_white", "artificial_star_core");
         route(registration, "天书阶梯", GtnhParts.ALL);
         route(registration, "天书建塔", "structure_projector", "machine_casing", "research_glass",
-            "energy_hatch", "item_hatch", "chem_casing", "logistics_casing", "dyson_casing",
+            "energy_hatch", "energy_hatch_mv", "energy_hatch_hv", "energy_hatch_ev", "item_hatch", "chem_casing", "logistics_casing", "dyson_casing",
             "matrix_lab", "chemical_reactor", "planetary_tower", "interstellar_tower",
             "rail_ejector", "vertical_silo", "ray_receiver");
         route(registration, "天书航天", "sencly_stellaris:star_chart", "sencly_stellaris:orbital_thruster",

@@ -66,9 +66,9 @@
   "block.sencly.research_glass": "Research Glass",
   "tip.sencly.research_glass": "Translucent optical wall for multiblock chambers and skylight caps.",
   "tip.sencly.research_glass.2": "Add observation windows to each new tower layer.",
-  "block.sencly.energy_hatch": "Multiblock Energy Hatch",
+  "block.sencly.energy_hatch": "Multiblock Energy Hatch Mk.I (LV)",
   "tip.sencly.energy_hatch": "Replaces any base-layer casing on a multiblock to feed FE from cables or overhead poles.",
-  "tip.sencly.energy_hatch.2": "32,000 FE buffer, up to 400 FE/t transfer into the linked controller.",
+  "tip.sencly.energy_hatch.2": "64,000 FE buffer, up to 1,000 FE/t. Upgrade it in place instead of rebuilding the tower.",
   "message.sencly.energy_hatch.status": "Energy Hatch: %1$s / %2$s FE · Controller: %3$s",
   "block.sencly.item_hatch": "Multiblock Item Hatch",
   "tip.sencly.item_hatch": "Replaces any base-layer casing to route belts/hoppers directly into the multiblock controller.",
@@ -530,5 +530,14 @@
   "tip.sencly.magnetic_coil.2": "Core of motors and early electromagnetic devices.",
   "item.sencly.artificial_star_core": "Artificial Star Core",
   "tip.sencly.artificial_star_core": "Four antimatter fuel rods + white matrix + crystal circuits + LuV hull.",
-  "tip.sencly.artificial_star_core.2": "The endgame ignition core of the Artificial Star."
+  "tip.sencly.artificial_star_core.2": "The endgame ignition core of the Artificial Star.",
+  "block.sencly.energy_hatch_mv": "Multiblock Energy Hatch Mk.II (MV)",
+  "tip.sencly.energy_hatch_mv": "MV hatch: MV hull + annealed copper cable + advanced circuit + previous MK.I hatch.",
+  "tip.sencly.energy_hatch_mv.2": "256,000 FE buffer, up to 4,000 FE/t; swaps into any base-layer casing slot.",
+  "block.sencly.energy_hatch_hv": "Multiblock Energy Hatch Mk.III (HV)",
+  "tip.sencly.energy_hatch_hv": "HV hatch: HV hull + gold cable + processor circuit + previous MK.II hatch.",
+  "tip.sencly.energy_hatch_hv.2": "1,024,000 FE buffer, up to 16,000 FE/t for chemical works and Dyson equipment.",
+  "block.sencly.energy_hatch_ev": "Multiblock Energy Hatch Mk.IV (EV)",
+  "tip.sencly.energy_hatch_ev": "EV hatch: EV hull + titanium cable + nano circuit + previous MK.III hatch.",
+  "tip.sencly.energy_hatch_ev.2": "4,096,000 FE buffer, up to 64,000 FE/t; one hatch feeds a whole Dyson ray receiver."
 }

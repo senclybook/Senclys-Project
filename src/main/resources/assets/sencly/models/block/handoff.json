@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "side": "sencly:block/warehouse_side",
+    "top": "sencly:block/warehouse_top",
+    "bottom": "sencly:block/warehouse_bottom"
+  }
+}

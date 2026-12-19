@@ -215,6 +215,8 @@ public final class Raid {
             r.wins++;
             r.setDirty();
             var winners = nearby(level);
+            for(var player:winners)if(!player.isSpectator()&&player.isAlive())
+                plan.sencly.research.Research.record(level,plan.sencly.research.Research.teamId(player),"defense");
             if (!winners.isEmpty()) {
                 var recipient = winners.stream().filter(p -> p.getUUID().equals(commander)).findFirst().orElse(winners.getFirst());
                 Sencly.give(recipient, new ItemStack(Sencly.CORE.get(), surge ? 3 : 1));

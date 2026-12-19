@@ -30,6 +30,7 @@ public interface MultiblockHost {
         if(this instanceof BlockEntity be) MultiblockBlocks.ProjectorItem.inspect(player.serverLevel(),player,be.getBlockPos(),this);
     }
 
+    static boolean editAllowed(ServerPlayer actor,BlockPos pos){return Construction.mayEdit(actor,pos);}
     static Pos toPos(BlockPos p){return new Pos(p.getX(),p.getY(),p.getZ());}
     static BlockPos toBlockPos(Pos p){return new BlockPos(p.x(),p.y(),p.z());}
     static String blockIdAt(ServerLevel level,BlockPos at){

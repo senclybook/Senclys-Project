@@ -123,6 +123,7 @@
     "sencly:shipyard",
     "sencly:fusion_station",
     "sencly:prism_deposit",
-    "sencly:meteoric_ore"
+    "sencly:meteoric_ore",
+    "sencly:handoff"
   ]
 }

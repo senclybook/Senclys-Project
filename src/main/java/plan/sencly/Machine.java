@@ -162,7 +162,10 @@ class Machine extends BlockEntity {
         if(!cell.take(rules,time)) return false;
         if(electric) drive.draw(draw);
         else if(rules.fuel()) charge--;
-        if(level instanceof ServerLevel server) plan.sencly.research.Research.record(server,operator,"ore_produced");
+        if(level instanceof ServerLevel server){
+            plan.sencly.research.Research.record(server,operator,"ore_produced");
+            FreightOrders.mine(server,operator,worldPosition,harvested,1);
+        }
         if(cargo.isEmpty()) cargo=harvested; else cargo.grow(1);
         MachineFx.DRILL.pulse(level,worldPosition,direction(),true);
         return true;

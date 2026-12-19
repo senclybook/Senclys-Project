@@ -96,6 +96,11 @@ final class Refiner extends Machine {
                 if(progress>=time(cargo)) {
                     progress=0;
                     charge--;
+                    if(level instanceof net.minecraft.server.level.ServerLevel world){
+                        FreightOrders.smelt(world,operator,worldPosition,cargo,output);
+                        FreightOrders.consumed(world,operator,java.util.List.of(cargo));
+                        plan.sencly.research.Research.record(world,operator,"refined");
+                    }
                     cargo.shrink(1);
                     if(head.isEmpty()) head=output.copy();
                     else head.grow(output.getCount());

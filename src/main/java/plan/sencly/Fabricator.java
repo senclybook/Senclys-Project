@@ -278,6 +278,7 @@ final class Fabricator extends BaseContainerBlockEntity implements MultiblockHos
             else out.grow(count);
             Research.record(world,team,"operate_"+STATIONS.get(station));
             Research.produced(world,team,items.get(OUTPUT));
+            FreightOrders.consumed(world,team,used);
             if(batch>1)Research.record(world,team,"parallel_run");
             clearOrder();
         }

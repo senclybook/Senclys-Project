@@ -1,106 +1,71 @@
 package plan.sencly;
 
-/**
- * Pure-Java routing, energy cost, and fleet throughput math for Post-Titanium GTNH Multiblock
- * Planetary Logistics Stations (PLS, orbital compact 3x3 spire: hub + shaft + 3x3 dish deck + 1x1 mast, no pedestal) and Interstellar Logistics Stations (ILS, 7x7x8 starport).
- * Zero Minecraft/NeoForge imports for fast offline unit testing.
- */
+import java.util.*;
+
+/** Dispatch rules. Quantities for sealed media are in mB. */
 public final class LogisticsMath {
-    private LogisticsMath() {}
-
-    public static final int MAX_CHANNELS = 16;
-    public static final int PLS_CAPACITY = 200_000;
-    public static final int PLS_MAX_IN = 800;
-    public static final int ILS_CAPACITY = 600_000;
-    public static final int ILS_MAX_IN = 2_000;
-
-    public static final int DRONE_BATCH = 8;      // items per drone per dispatch
-    public static final int VESSEL_BATCH = 16;    // items per interstellar vessel per dispatch
-    public static final int MAX_DRONES = 16;
-    public static final int MAX_VESSELS = 8;
-
-    public static final int PLANETARY_BASE_FE = 500;
-    public static final int PLANETARY_FE_PER_BLOCK = 8;
-    public static final int PLANETARY_MAX_FE = 8_000;
-    public static final int INTERSTELLAR_TRIP_FE = 12_000;
-
-    public enum Mode {
-        STORAGE("仓储"),
-        SUPPLY("供应"),
-        DEMAND("需求");
-
-        public final String label;
-        Mode(String label) { this.label = label; }
-
-        public Mode next() {
-            return values()[(ordinal() + 1) % values().length];
+    private LogisticsMath(){}
+    public static final int PLS_CAPACITY=240_000,ILS_CAPACITY=1_200_000;
+    public static final int PLS_MAX_IN=4000,ILS_MAX_IN=16000;
+    public static final int DRONE_BATCH=16,VESSEL_BATCH=32,MAX_DRONES=16,MAX_VESSELS=8;
+    public static final int SHORT_RANGE=96,LOCAL_RANGE=768,EXTENDED_RANGE=2048;
+    public static final int MAX_LANE=20;
+    public enum Mode{
+        STORAGE,SUPPLY,DEMAND;
+        Mode next(){return values()[(ordinal()+1)%values().length];}
+        public static Mode byOrdinal(int n){return n==1?SUPPLY:n==2?DEMAND:STORAGE;}
+        public String key(){return "freight.sencly.mode_"+ordinal();}
+    }
+    public enum Vehicle{
+        SHUTTLE,DRONE,VESSEL,WARP;
+        boolean vessel(){return ordinal()>=2;}
+        int payload(boolean fluid,boolean autonomy){
+            if(this==SHUTTLE)return fluid?0:64;
+            return (fluid?(vessel()?4000:1000):(vessel()?VESSEL_BATCH:DRONE_BATCH))*(autonomy?2:1);
         }
-
-        public static Mode byOrdinal(int idx) {
-            Mode[] all = values();
-            return (idx >= 0 && idx < all.length) ? all[idx] : STORAGE;
+        int fuel(double distance){
+            return switch(this){
+                case SHUTTLE->0;
+                case DRONE->500+8*(int)Math.ceil(Math.clamp(distance,0.0,EXTENDED_RANGE));
+                case VESSEL->48000;
+                case WARP->192000;
+            };
+        }
+        int landing(){return switch(this){case SHUTTLE->0;case DRONE->64;case VESSEL->1000;case WARP->4000;};}
+        int duration(double distance){
+            return switch(this){
+                case SHUTTLE->64+(int)Math.ceil(1.8*distance);
+                case DRONE->80+(int)Math.ceil(.78*distance);
+                case VESSEL->440;
+                case WARP->800;
+            };
         }
     }
-
-    /** Only actual home deliveries from a team's own off-world mines count toward its receipt. */
-    static int recordTitanium(int received, int accepted, java.util.UUID source, java.util.UUID destination,
-                              String from, String to) {
-        if (accepted <= 0 || source == null || !source.equals(destination) || !"minecraft:overworld".equals(to)
-                || !("stellaris:moon".equals(from) || "stellaris:mars".equals(from))) return received;
-        return Math.clamp((long) received + accepted, 0, VESSEL_BATCH);
+    /** A service age of one minute outranks one priority step. */
+    public static long priority(int priority,long since,long now){
+        return Math.clamp(priority,0,5)*1200L+Math.max(0,now-since);
     }
-
-    public static int clampChannel(int ch) {
-        if (ch < 1) return MAX_CHANNELS;
-        if (ch > MAX_CHANNELS) return 1;
-        return ch;
+    public static int amount(int available,int reserve,int existing,int target,int space,
+                             int pending,int minimum,int payload){
+        long free=Math.min(Math.max(0L,(long)target-existing),Math.max(0,space))-Math.max(0,pending);
+        long surplus=Math.max(0L,(long)available-Math.max(0,reserve));
+        long n=Math.min(free,Math.min(payload,surplus));
+        return n<Math.max(1,minimum)?0:(int)n;
     }
-
-    /** Computes FE required for one planetary drone dispatch over a 3D Euclidean distance. */
-    public static int planetaryEnergyCost(double distanceBlocks) {
-        if (distanceBlocks <= 0.0) return PLANETARY_BASE_FE;
-        long raw = Math.round(PLANETARY_BASE_FE + distanceBlocks * PLANETARY_FE_PER_BLOCK);
-        return (int) Math.min(PLANETARY_MAX_FE, Math.max(PLANETARY_BASE_FE, raw));
+    static boolean sharesNetwork(UUID a,boolean openA,UUID b,boolean openB){
+        return a!=null&&b!=null&&(a.equals(b)||openA&&openB);
     }
-
-    /** Computes FE required for one dispatch between two towers (same-dim = drone, cross-dim = vessel). */
-    public static int dispatchEnergyCost(boolean sameDimension, double distanceBlocks) {
-        return sameDimension ? planetaryEnergyCost(distanceBlocks) : INTERSTELLAR_TRIP_FE;
+    static boolean canDispatchAt(long last,long now){
+        return last==Long.MIN_VALUE||now<last||now-last>=20;
     }
-
-    static boolean canDispatchAt(long lastDispatch, long now) {
-        return lastDispatch == Long.MIN_VALUE || now < lastDispatch || now - lastDispatch >= 20;
+    public static String lane(String text){
+        if(text==null)return "";
+        var clean=new StringBuilder();
+        text.strip().codePoints().filter(i->Character.isLetterOrDigit(i)||" _-./".indexOf(i)>=0)
+            .limit(MAX_LANE).forEach(clean::appendCodePoint);
+        return clean.toString().strip();
     }
-
-    /** Computes maximum item count moved in one dispatch based on available fleet units. */
-    public static int batchSize(boolean sameDimension, int drones, int vessels) {
-        if (sameDimension) {
-            int d = Math.clamp(drones, 0, MAX_DRONES);
-            return d * DRONE_BATCH;
-        }
-        int v = Math.clamp(vessels, 0, MAX_VESSELS);
-        return v * VESSEL_BATCH;
-    }
-
-    static boolean sharesNetwork(java.util.UUID source, boolean sourcePublic,
-                                 java.util.UUID destination, boolean destinationPublic) {
-        return source != null && destination != null
-            && (source.equals(destination) || sourcePublic && destinationPublic);
-    }
-
-    /** Checks whether a supply tower can serve a demand tower under DSP channel + scope rules. */
-    public static boolean canRoute(
-            boolean supplyFormed, Mode supplyMode, int supplyChannel, boolean supplyInterstellar, String supplyDim,
-            boolean demandFormed, Mode demandMode, int demandChannel, boolean demandInterstellar, String demandDim,
-            int availableDrones, int availableVessels) {
-        if (!supplyFormed || !demandFormed) return false;
-        if (supplyMode != Mode.SUPPLY || demandMode != Mode.DEMAND) return false;
-        if (supplyChannel != demandChannel || supplyChannel < 1 || supplyChannel > MAX_CHANNELS) return false;
-        boolean sameDim = supplyDim != null && supplyDim.equals(demandDim);
-        if (sameDim) {
-            return availableDrones > 0;
-        }
-        // Cross-dimension shipping strictly requires BOTH towers to be Interstellar Logistics Towers (ILS) + >=1 vessel!
-        return supplyInterstellar && demandInterstellar && availableVessels > 0;
+    public static double progress(long start,long finish,long now){
+        return finish<=start?1:Math.clamp((now-start)/(double)(finish-start),0,1);
     }
 }

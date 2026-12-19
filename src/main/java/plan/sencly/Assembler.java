@@ -387,8 +387,11 @@ final class Assembler extends Machine {
         }
         energy-=cost;
         cargo=out;
-        if(level instanceof net.minecraft.server.level.ServerLevel world)
+        if(level instanceof net.minecraft.server.level.ServerLevel world){
             plan.sencly.research.Research.produced(world,researchTeam,cargo);
+            plan.sencly.research.Research.record(world,researchTeam,"assembled");
+            FreightOrders.consumed(world,researchTeam,grid);
+        }
         missing=ItemStack.EMPTY;
         state=cost==0?"自动装配 · 每批 2 秒":"四格装配 · 每批 "+cost+" FE";
         MachineFx.ASSEMBLE.pulse(level,worldPosition,direction(),true);

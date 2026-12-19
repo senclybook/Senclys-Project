@@ -255,6 +255,9 @@ final class PlantWork {
         }
         String completed=running;
         plant.itemsPort.stacks=items.after();plant.fluids.commit(media);
+        if(!r.deposit().isEmpty())for(var out:r.products())
+            FreightOrders.mine(world,plant.team,plant.getBlockPos(),out,out.getCount()*batch);
+        FreightOrders.consumed(world,plant.team,items.used());
         if(!key(r).isEmpty())catalystWear.put(key(r),items.wear());
         clear();plant.setChanged();
         Research.record(world,plant.team,"operate_"+plant.station);

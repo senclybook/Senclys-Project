@@ -89,6 +89,11 @@ final class Smelter extends Machine {
                 if(progress>=20) {
                     progress=0;
                     charge--;
+                    if(level instanceof net.minecraft.server.level.ServerLevel world){
+                        if(!crusher)FreightOrders.smelt(world,operator,worldPosition,cargo,new ItemStack(output));
+                        else plan.sencly.research.Research.record(world,operator,"crushed");
+                        FreightOrders.consumed(world,operator,java.util.List.of(cargo));
+                    }
                     cargo.shrink(1);
                     int yield=crusher?2:1;
                     if(head.isEmpty()) head=new ItemStack(output,yield);

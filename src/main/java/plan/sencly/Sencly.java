@@ -162,6 +162,8 @@ public final class Sencly {
     }
 
     public static void recovered(ServerPlayer p) {
+        if(!plan.sencly.research.Research.hasEvent(p.serverLevel(),plan.sencly.research.Research.teamId(p),"black_box"))
+            FreightOrders.recover(p);
         var task=p.server.getAdvancements().get(ResourceLocation.fromNamespaceAndPath("sencly","salvage"));
         if(task!=null) p.getAdvancements().award(task,"recovered");
     }
@@ -206,6 +208,11 @@ public final class Sencly {
         }
         if (!event.getItemStack().is(TERMINAL.get())) return;
         var state=event.getLevel().getBlockState(event.getPos());
+        if(state.getBlock() instanceof Warehouse.WarehouseBlock&&event.getLevel().getBlockEntity(event.getPos()) instanceof Warehouse.Stock stock&&stock.hub()){
+            event.setCanceled(true);event.setCancellationResult(InteractionResult.SUCCESS);
+            if(event.getEntity() instanceof ServerPlayer sp)FreightOrders.connect(sp,stock,true);
+            return;
+        }
         if(!state.is(Blocks.BARREL) && !(state.getBlock() instanceof SenclyHooks.Station) &&
             !(state.getBlock() instanceof MachineBlock) &&
             !(state.getBlock() instanceof Industry.Deposit)) return;
@@ -251,7 +258,7 @@ public final class Sencly {
             if (!p.getInventory().contains(guide())) give(p, guide());
             else tell(p,"背包里已有《采运手册》。想补领，先把旧书放进箱子，再拿调度器潜行对空右键。");
         } else {
-            Industry.survey(p);
+            FreightNet.open(p,null);
             Route route=Route.get(p.server.overworld());
             var outpost = SenclyHooks.outpost;
             if (outpost != null && outpost.isHomeSet(route)) tell(p, outpost.status(route));

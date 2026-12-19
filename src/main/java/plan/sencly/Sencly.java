@@ -50,7 +50,8 @@ public final class Sencly {
         return ITEMS.registerItem(id,p->new TipItem(p,id));
     }
 
-    public Sencly(IEventBus bus) {
+    public Sencly(IEventBus bus,net.neoforged.fml.ModContainer container) {
+        OrbitalPreferences.register(container);
         Equipment.register(bus);
         FxSounds.register(bus);
         FactoryMute.register();

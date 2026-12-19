@@ -10,14 +10,14 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
-import plan.sencly.DysonSwarm;
+import plan.sencly.OrbitView;
 import plan.sencly.WorldAtlas;
 import plan.sencly.SectorAtlas;
 import java.util.*;
 import net.minecraft.server.MinecraftServer;
 
 /**
- * Network channel for NMS-style starship flight/laser/warp controls (C2S) and 3D star-system + Dyson Ring sync (S2C).
+ * Flight control input and the persistent navigation chart.
  */
 @EventBusSubscriber(modid = "sencly_stellaris")
 public final class StarshipNet {
@@ -28,16 +28,13 @@ public final class StarshipNet {
 
     static volatile long clientSeed = 0L;
     static volatile String clientFirstLabel = "";
-    static volatile int clientDysonSails = 0;
-    static volatile int clientDysonNodes = 0;
     static volatile List<StarspaceMath.Body> clientBodies = List.of();
 
     static void resetClient() {
         clientSeed = 0L;
         WorldAtlas.resetClient();
         clientFirstLabel = "";
-        clientDysonSails = 0;
-        clientDysonNodes = 0;
+        OrbitView.clear();
         clientBodies = List.of();
     }
 
@@ -84,32 +81,26 @@ public final class StarshipNet {
         @Override public Type<StarshipAction> type() { return TYPE; }
     }
 
-    public record SystemSync(long seed, String firstLabel, int dysonSails, int dysonNodes) implements CustomPacketPayload {
+    public record SystemSync(long seed, String firstLabel) implements CustomPacketPayload {
         public static final Type<SystemSync> TYPE = new Type<>(ResourceLocation.parse("sencly_stellaris:star_system_sync"));
         public static final StreamCodec<RegistryFriendlyByteBuf, SystemSync> CODEC =
             StreamCodec.ofMember(SystemSync::write, SystemSync::read);
-
-        public SystemSync(long seed, String firstLabel, int dysonSails) {
-            this(seed, firstLabel, dysonSails, 0);
-        }
 
         @Override public Type<SystemSync> type() { return TYPE; }
 
         private void write(RegistryFriendlyByteBuf b) {
             b.writeLong(seed);
             b.writeUtf(firstLabel, 48);
-            b.writeVarInt(dysonSails);
-            b.writeVarInt(dysonNodes);
         }
 
         private static SystemSync read(RegistryFriendlyByteBuf b) {
-            return new SystemSync(b.readLong(), b.readUtf(48), b.readVarInt(), b.readVarInt());
+            return new SystemSync(b.readLong(), b.readUtf(48));
         }
     }
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        var reg = event.registrar("4");
+        var reg = event.registrar("5");
         FlightChart.register(reg);
         reg.playToServer(ControlInput.TYPE, ControlInput.CODEC, (msg, ctx) -> ctx.enqueueWork(() -> {
             if (!(ctx.player() instanceof ServerPlayer sp)) return;
@@ -127,8 +118,6 @@ public final class StarshipNet {
         reg.playToClient(SystemSync.TYPE, SystemSync.CODEC, (msg, ctx) -> {
             clientSeed = msg.seed();
             clientFirstLabel = msg.firstLabel();
-            clientDysonSails = Math.max(0, msg.dysonSails());
-            clientDysonNodes = Math.max(0, msg.dysonNodes());
             if(msg.firstLabel().isEmpty())WorldAtlas.resetClient();
             else WorldAtlas.syncClient(msg.seed());
             clientBodies = bodiesFromSync(msg);
@@ -139,13 +128,11 @@ public final class StarshipNet {
         var seed = GalaxyData.usableFlightSeed(player.server);
         if (seed.isEmpty()) {
             // Empty label is never emitted for a real body.
-            PacketDistributor.sendToPlayer(player, new SystemSync(0L, "", 0, 0));
+            PacketDistributor.sendToPlayer(player, new SystemSync(0L, ""));
             return;
         }
         String firstLabel=WorldAtlas.bind(player.server,seed.getAsLong()).slot(1).code();
-        int sails = DysonSwarm.getActiveSails(player.server);
-        int nodes = DysonSwarm.getActiveNodes(player.server);
-        PacketDistributor.sendToPlayer(player, new SystemSync(seed.getAsLong(), firstLabel, sails, nodes));
+        PacketDistributor.sendToPlayer(player, new SystemSync(seed.getAsLong(), firstLabel));
     }
 
     static List<StarspaceMath.Body> bodiesFromSync(SystemSync sync) {

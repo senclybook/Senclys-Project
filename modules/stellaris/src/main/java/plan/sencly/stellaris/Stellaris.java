@@ -117,8 +117,6 @@ public final class Stellaris {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         if(player.tickCount%20==0)PlanetWeather.apply(player);
         if (!player.serverLevel().dimension().equals(StarshipEntity.STAR_SPACE_KEY)) return;
-        // Periodically sync active Dyson Swarm sails & Dyson Sphere nodes so 3D megastructure grows live!
-        if (player.tickCount % 40 == 0) StarshipNet.syncPlayer(player);
         // Materialize the physical Solar Orbital Observation Deck once a player approaches it in star_space
         if (player.tickCount % 20 == 0 && player.distanceToSqr(StarspaceMath.DECK_X, StarspaceMath.DECK_Y, StarspaceMath.DECK_Z) <= 320.0 * 320.0) {
             StarshipEntity.ensureObservationDeck(player.serverLevel());

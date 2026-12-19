@@ -6,7 +6,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.extensions.common.*;
 
-@EventBusSubscriber(modid="sencly",value=Dist.CLIENT,bus=EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber(modid="sencly",value=Dist.CLIENT)
 public final class FluidAppearance {
     private FluidAppearance(){}
     @SubscribeEvent public static void setup(RegisterClientExtensionsEvent event){

@@ -15,6 +15,7 @@ public final class SenclyJade implements IWailaPlugin {
         registry.registerBlockDataProvider(LogisticsReadout.INSTANCE, LogisticsTower.TowerBE.class);
         registry.registerBlockDataProvider(DysonReadout.INSTANCE, DysonSwarm.EjectorBE.class);
         registry.registerBlockDataProvider(DysonReadout.INSTANCE, DysonSwarm.ReceiverBE.class);
+        registry.registerBlockDataProvider(DysonReadout.INSTANCE, DysonSwarm.SiloBE.class);
         registry.registerBlockDataProvider(PowerReadout.INSTANCE, TieredPower.GeneratorBE.class);
         registry.registerBlockDataProvider(PowerReadout.INSTANCE, TieredPower.ExchangerBE.class);
         registry.registerBlockDataProvider(CoalGenReadout.INSTANCE, CoalGenerator.Engine.class);
@@ -179,46 +180,17 @@ public final class SenclyJade implements IWailaPlugin {
         }
         @Override public void appendTooltip(ITooltip tip, BlockAccessor target, IPluginConfig config) {
             var info = target.getServerData().getCompound("SenclyDyson");
-            String kind = info.getString("Kind");
-            if (kind.isBlank()) return;
-            boolean formed = info.getBoolean("Formed");
-            String title = kind.equals("ejector") ? "电磁轨道弹射器（5×7×5）"
-                : kind.equals("silo") ? "垂直发射井（5×5×9）" : "射线接收站（7×7×5）";
-            if (!formed) {
-                tip.add(Component.literal(title + " 未成型 · 缺 " + info.getInt("Missing") + " 处（右键投影蓝图）")
-                    .withStyle(ChatFormatting.GOLD));
+            if(info.isEmpty())return;
+            if(!info.getBoolean("Formed")){
+                tip.add(Component.translatable("orbit.sencly.offline",info.getInt("Missing")).withStyle(ChatFormatting.GOLD));
                 return;
             }
-            boolean sky = info.getBoolean("Sky");
-            int swarm = info.getInt("Swarm");
-            int nodes = info.getInt("Nodes");
-            if (!sky) {
-                tip.add(Component.literal("⚠ 顶部发射/接收口被遮挡，需保持露天！").withStyle(ChatFormatting.RED));
-            }
-            if (kind.equals("ejector")) {
-                tip.add(Component.literal("戴森云在轨太阳帆：" + swarm + " / " + DysonMath.MAX_SWARM_SAILS
-                    + "（" + DysonMath.swarmProgressPercent(swarm) + "%）").withStyle(ChatFormatting.GOLD));
-                tip.add(Component.literal("装弹 " + info.getInt("Sails") + " 帆 · 充能 "
-                    + info.getInt("FE") + "/" + info.getInt("Cap") + " FE · 发射 " + info.getInt("Progress") + "%")
-                    .withStyle(ChatFormatting.AQUA));
-            } else if (kind.equals("silo")) {
-                tip.add(Component.literal("戴森球结构节点：" + nodes + " / " + DysonMath.MAX_SHELL_NODES
-                    + "（" + DysonMath.shellProgressPercent(nodes) + "%）").withStyle(ChatFormatting.GOLD));
-                tip.add(Component.literal("装填 " + info.getInt("Rockets") + " 枚火箭 · 充能 "
-                    + info.getInt("FE") + "/" + info.getInt("Cap") + " FE · 发射 " + info.getInt("Progress") + "%")
-                    .withStyle(ChatFormatting.AQUA));
-            } else {
-                int out = info.getInt("Out");
-                int lensTicks = info.getInt("LensTicks");
-                tip.add(Component.literal("恒星射线出力：" + out + " FE/t" + (lensTicks > 0 ? "（引力透镜 1.5x）" : ""))
-                    .withStyle(out > 0 ? ChatFormatting.GOLD : ChatFormatting.GRAY));
-                tip.add(Component.literal("太阳帆 " + swarm + "/" + DysonMath.MAX_SWARM_SAILS
-                    + " · 球体结构 " + nodes + "/" + DysonMath.MAX_SHELL_NODES
-                    + " · 存电 " + info.getInt("FE") + "/" + info.getInt("Cap") + " FE")
-                    .withStyle(ChatFormatting.AQUA));
-                tip.add(Component.literal("引力透镜余量 " + info.getInt("LensReserve")
-                    + "（手持透镜右键装入，潜行空手取出）"));
-            }
+            if(!info.getBoolean("Sky"))tip.add(Component.translatable("orbit.sencly.blocked").withStyle(ChatFormatting.RED));
+            tip.add(Component.translatable("orbit.sencly.readout",info.getInt("Ring")+1,info.getInt("Sails"),
+                info.getInt("Nodes")).withStyle(ChatFormatting.GOLD));
+            tip.add(Component.translatable("orbit.sencly.stock",info.getInt("Fuel"),info.getInt("FE"),info.getInt("Progress")));
+            if(info.getInt("Kind")==2)tip.add(Component.translatable("orbit.sencly.output",info.getInt("Output"),
+                info.getInt("Lens")/20).withStyle(ChatFormatting.AQUA));
         }
     }
 

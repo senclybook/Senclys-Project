@@ -36,7 +36,7 @@ import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredItem;
 
 /**
- * Self-contained tiered power generation & DSP-style Energy Exchanger suite.
+ * Self-contained tiered power generation & orbital Energy Exchanger suite.
  * All generators push natively through PowerGrid.distribute (cables + overhead poles + accumulators).
  */
 public final class TieredPower {

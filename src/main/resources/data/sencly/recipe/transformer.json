@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "grid_engineering",
+  "ticks": 96,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:magnetic_coil"
+    },
+    "B": {
+      "item": "sencly:copper_bus"
+    },
+    "C": {
+      "item": "sencly:relay_board"
+    },
+    "D": {
+      "item": "sencly:reinforced_frame"
+    }
+  },
+  "result": {
+    "id": "sencly:transformer",
+    "count": 1
+  }
+}

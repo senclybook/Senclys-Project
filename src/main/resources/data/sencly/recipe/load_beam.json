@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "energy",
+  "ticks": 36,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "oritech:steel_ingot"
+    },
+    "B": {
+      "item": "create:shaft"
+    },
+    "C": {
+      "item": "sencly:machine_casing"
+    },
+    "D": {
+      "item": "minecraft:iron_ingot"
+    }
+  },
+  "result": {
+    "id": "sencly:load_beam",
+    "count": 24
+  }
+}

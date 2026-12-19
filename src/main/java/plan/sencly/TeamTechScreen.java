@@ -30,6 +30,22 @@ public final class TeamTechScreen extends Screen {
     private final Map<String,ItemStack> iconCache = new HashMap<>();
     private Snapshot view;
     private boolean personal;
+    private int page;
+    private boolean queue(){
+        return !personal && hasShiftDown() && view.nodes().stream().anyMatch(n->n.id().equals("parallel_lab") && n.done());
+    }
+    private int pages(){
+        return Math.max(1,((int)view.nodes().stream().filter(n->!n.personal()).count()+19)/20);
+    }
+    private void page(int offset){
+        page=Math.floorMod(page+offset,pages());
+        selectNext();
+        noticeTicks=0;
+    }
+    @Override public boolean mouseScrolled(double mx,double my,double dx,double dy){
+        if(!personal && dy!=0){ page(dy>0?-1:1); return true; }
+        return super.mouseScrolled(mx,my,dx,dy);
+    }
     private String selection;
     private String lastClickId;
     private long lastClickAt;
@@ -64,7 +80,7 @@ public final class TeamTechScreen extends Screen {
             screen.age=0;
             if(!s.message().isEmpty()){
                 screen.waiting=0;
-                screen.notice=s.message();
+                screen.notice=Component.translatable(s.message()).getString();
                 screen.noticeTicks=60;
             }
         }
@@ -97,13 +113,13 @@ public final class TeamTechScreen extends Screen {
         return iconCache.computeIfAbsent(id, key -> {
             var rl = ResourceLocation.tryParse(key);
             var item = rl == null ? Items.AIR : BuiltInRegistries.ITEM.getOptional(rl).orElse(Items.AIR);
-            if(item == Items.AIR) item = BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse("sencly:matrix_blue")).orElse(Items.NETHER_STAR);
+            if(item == Items.AIR) item = BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse("sencly:power_data")).orElse(Items.NETHER_STAR);
             return new ItemStack(item);
         });
     }
 
     private List<Node> visible(){
-        return view.nodes().stream().filter(n->n.personal()==personal).toList();
+        return view.nodes().stream().filter(n->n.personal()==personal && (personal || n.row()/5==page)).toList();
     }
 
     private void selectNext(){
@@ -124,15 +140,15 @@ public final class TeamTechScreen extends Screen {
         if(n==null) return "请选择节点";
         if(n.done()) return "已解锁";
         if(!n.ready()) return "前置未满足";
-        if(!view.canSubmit()) return "待电磁矩阵点亮";
-        if(!n.affordable(view)) return "矩阵不足";
+        if(!view.canSubmit()) return "待动力样本点亮";
+        if(!(queue()?n.queueCost(view):n.affordable(view))) return "矩阵不足";
         return "";
     }
 
     private void submitSelected(){
         var n=selected();
         if(n!=null && reason(n).isEmpty()){
-            send(n.id());
+            send((queue()?"+":"")+n.id());
             waiting=80;
             noticeTicks=0;
         }
@@ -141,8 +157,8 @@ public final class TeamTechScreen extends Screen {
     private int left(Node n){return x+6+colStep()*n.col();}
     private int top(Node n){
         if(personal) return y+44+((h-94)/3)*n.row();
-        if(rowHeight<47) return y+44+rowHeight*n.row();
-        return y+54+rowHeight*n.row();
+        if(rowHeight<47) return y+44+rowHeight*(n.row()%5);
+        return y+54+rowHeight*(n.row()%5);
     }
     private int boxHeight(){return personal?(h-94)/3-6:rowHeight-(rowHeight<47?6:18);}
     private boolean in(double mx,double my,int a,int b,int width,int height){
@@ -151,6 +167,9 @@ public final class TeamTechScreen extends Screen {
 
     @Override public boolean keyPressed(int keyCode,int scanCode,int modifiers){
         if(OPEN.matches(keyCode, scanCode)){ onClose(); return true; }
+        if(!personal && (keyCode==GLFW.GLFW_KEY_PAGE_UP || keyCode==GLFW.GLFW_KEY_PAGE_DOWN)) {
+            page(keyCode==GLFW.GLFW_KEY_PAGE_UP?-1:1);return true;
+        }
         if(keyCode==GLFW.GLFW_KEY_TAB){
             personal=!personal;
             selectNext();
@@ -193,6 +212,7 @@ public final class TeamTechScreen extends Screen {
     @Override public boolean mouseClicked(double mx,double my,int key){
         if(key!=0) return false;
         if(in(mx,my,x+w-20,y,20,20)){onClose();return true;}
+        if(!personal && in(mx,my,x+145,y,68,20)) { page(mx<x+166?-1:1);return true; }
         if(in(mx,my,x,y,144,20)){
             personal=mx>=x+72;
             selectNext();
@@ -240,8 +260,8 @@ public final class TeamTechScreen extends Screen {
     }
 
     private static String cost(Node n){
-        return ((n.blue()>0?"电磁"+n.blue()+" ":"")+(n.red()>0?"能量"+n.red()+" ":"")+(n.yellow()>0?"结构"+n.yellow()+" ":"")
-            +(n.purple()>0?"信息"+n.purple()+" ":"")+(n.green()>0?"引力"+n.green():"")).stripTrailing();
+        return ((n.power()>0?"动力"+n.power()+" ":"")+(n.material()>0?"材料"+n.material()+" ":"")+(n.fabrication()>0?"制造"+n.fabrication()+" ":"")
+            +(n.routing()>0?"调度"+n.routing()+" ":"")+(n.orbital()>0?"轨道"+n.orbital()+" ":"")+(n.deepSpace()>0?"深空"+n.deepSpace():"")).stripTrailing();
     }
 
     private void drawConnector(GuiGraphics g, Node parent, Node child, int color){
@@ -268,9 +288,9 @@ public final class TeamTechScreen extends Screen {
         }
     }
 
-    private static final String[] WALLET_ITEMS={"sencly:matrix_blue","sencly:matrix_red","sencly:matrix_yellow","sencly:matrix_purple","sencly:matrix_green"};
-    private static final String[] WALLET_LABELS={"电磁","能量","结构","信息","引力"};
-    private static final int[] WALLET_COLORS={0xff75cfff,0xffff8886,GOLD,0xffd78cff,0xff62f7a0};
+    private static final String[] WALLET_ITEMS={"sencly:power_data","sencly:material_data","sencly:fabrication_data","sencly:routing_data","sencly:orbital_data","sencly:deep_space_data"};
+    private static final String[] WALLET_LABELS={"动力","材料","制造","调度","轨道","深空"};
+    private static final int[] WALLET_COLORS={0xff75cfff,0xffff8886,GOLD,0xffd78cff,0xff62f7a0,0xffdeeeee};
 
     @Override public void render(GuiGraphics g,int mx,int my,float delta){
         g.fill(0,0,width,height,0xa4000712);
@@ -283,19 +303,23 @@ public final class TeamTechScreen extends Screen {
         label(g,"解锁新内容",x+8,y+6,60,personal?DIM:ACTIVE);
         label(g,"个人强化",x+86,y+6,56,personal?ACTIVE:DIM);
         String teamBadge=view.team().isEmpty()?"队伍不可用":"队伍共享 · "+view.name()+(view.unlocked()?" · [T] 远程科研":" · 研究站预览");
-        label(g,teamBadge,x+152,y+6,w-176,view.team().isEmpty()?GOLD:view.unlocked()?TEXT:DIM);
+        if(!personal) {
+            g.fill(x+145,y+2,x+213,y+18,LINE);
+            g.drawCenteredString(font,"‹  "+(page+1)+" / "+pages()+"  ›",x+179,y+6,ACTIVE);
+        }
+        label(g,teamBadge,x+218,y+6,Math.max(0,w-243),view.team().isEmpty()?GOLD:view.unlocked()?TEXT:DIM);
         label(g,"×",x+w-13,y+6,12,TEXT);
 
         // Matrix wallet bar with live matrix icons & tab completion bar
         g.fill(x,y+20,x+w,y+40,0xff0d1d2d);
         g.fill(x,y+39,x+w,y+40,0xff1e384e);
-        int[] balances={view.blue(),view.red(),view.yellow(),view.purple(),view.green()};
+        int[] balances={view.power(),view.material(),view.fabrication(),view.routing(),view.orbital(),view.deepSpace()};
         boolean wide=w>=420;
-        int cell=(w-(wide?104:12))/5;
-        for(int i=0;i<5;i++){
+        int cell=(w-(wide?104:12))/6;
+        for(int i=0;i<6;i++){
             int left=x+6+i*cell;
             g.renderItem(iconStack(WALLET_ITEMS[i]),left,y+22);
-            label(g,WALLET_LABELS[i]+" "+balances[i],left+18,y+26,cell-20,WALLET_COLORS[i]);
+            label(g,(cell<65?"":WALLET_LABELS[i]+" ")+balances[i],left+18,y+26,cell-20,WALLET_COLORS[i]);
         }
         var list=visible();
         if(wide){
@@ -318,11 +342,8 @@ public final class TeamTechScreen extends Screen {
             }
         }
         if(!personal && rowHeight>=47){
-            sectionLabel(g,"01   母星材料   /   冶金与化工并行",x+8,y+43,w-16,DIM);
-            sectionLabel(g,"02   精密制造   /   飞控与首航",x+8,y+43+rowHeight,w-16,GOLD);
-            sectionLabel(g,"03   异星工业   /   钛合金与信息矩阵",x+8,y+43+rowHeight*2,w-16,0xffd1a6fb);
-            sectionLabel(g,"04   恒星工程   /   星际运输与戴森系统",x+8,y+43+rowHeight*3,w-16,ACTIVE);
-            sectionLabel(g,"05   深空能源   /   反物质与宇宙矩阵",x+8,y+43+rowHeight*4,w-16,DIM);
+            for(int i=0;i<5;i++) sectionLabel(g,Component.translatable("tech.sencly.group."+(5*page+i)).getString(),
+                x+8,y+43+rowHeight*i,w-16,i%2==0?DIM:ACTIVE);
         }
 
         // Render node cards with crisp item icons & animated researchable pulse
@@ -347,11 +368,11 @@ public final class TeamTechScreen extends Screen {
             g.renderItem(iconStack(n.icon()), a+7, iconY);
             int tx=a+28, tw=r-tx-5;
             if (bh<25) {
-                fitLabel(g,n.title(),tx,b+(bh-9)/2,tw,state);
+                fitLabel(g,n.localTitle(),tx,b+(bh-9)/2,tw,state);
                 continue;
             }
-            fitLabel(g,n.title(),tx,b+4,tw,TEXT);
-            String status=n.done()?"✓已解锁":!n.ready()?"未开放":!n.affordable(view)?"缺矩阵":researchable?"★可研究":"待点亮";
+            fitLabel(g,n.localTitle(),tx,b+4,tw,TEXT);
+            String status=!n.personal() && n.detail().startsWith("#")?"研究中":n.done()?"✓已解锁":!n.ready()?"未开放":!n.affordable(view)?"缺矩阵":researchable?"★可研究":"待点亮";
             label(g,status,tx,d-13,38,state);
             String price=cost(n);
             if(font.width(price)>tw-40 && bh>=40)
@@ -366,23 +387,23 @@ public final class TeamTechScreen extends Screen {
         Node n=selected();
         if(n!=null){
             String parent=n.parents().isEmpty()?"无":n.parents().stream()
-                .map(pid->list.stream().filter(p->p.id().equals(pid)).map(Node::title).findFirst().orElse(pid))
+                .map(pid->view.nodes().stream().filter(p->p.id().equals(pid)).map(Node::localTitle).findFirst().orElse(pid))
                 .collect(Collectors.joining(" + "));
             String price="消耗："+cost(n);
             int priceWidth=font.width(price);
-            label(g,n.title()+"   /   前置："+parent,x+8,f+5,w-24-priceWidth,ACTIVE);
+            label(g,n.localTitle()+"   /   前置："+parent,x+8,f+5,w-24-priceWidth,ACTIVE);
             label(g,price,x+w-8-priceWidth,f+5,priceWidth,ACTIVE);
-            label(g,n.detail(),x+8,f+18,w-110,TEXT);
+            label(g,n.localDetail(),x+8,f+18,w-110,TEXT);
         }
         String hint=noticeTicks>0?notice:personal
-            ?"同队共享强化，按 电磁 → 能量 → 结构 依次升级 · 方向键/Tab 切页 · [T] 关闭"
-            :"悬停节点看完整说明与矩阵缺口 · 双击或 [Enter] 提交 · 方向键导航 · [T] 关闭";
+            ?"同队共享强化，按 动力 → 材料 → 制造 依次升级 · 方向键/Tab 切页 · [T] 关闭"
+            :"滚轮翻页 · 回车研究 · 解锁多层研究后按 Shift + 回车排入实验室";
         label(g,hint,x+8,f+34,w-110,noticeTicks>0?GOLD:DIM);
         String why=reason(n);
         boolean readyBtn=why.isEmpty();
         boolean btnHover=in(mx,my,x+w-95,f+25,88,20);
         g.fill(x+w-95,f+25,x+w-7,f+45,readyBtn?(btnHover?0xff8bf8ea:ACTIVE):LINE);
-        g.drawCenteredString(font,readyBtn?"提交研究":why,x+w-51,f+31,readyBtn?INK:TEXT);
+        g.drawCenteredString(font,readyBtn?(queue()?"实验室排队":"提交研究"):why,x+w-51,f+31,readyBtn?INK:TEXT);
 
         if(hovered!=null){
             renderNodeTooltip(g,hovered,list,mx,my);
@@ -402,27 +423,28 @@ public final class TeamTechScreen extends Screen {
         List<Component> lines=new ArrayList<>();
         String badge=n.done()?" §a[✓ 已解锁]"
             :!n.ready()?" §7[前置未满足]"
-            :!view.canSubmit()?" §e[待电磁矩阵点亮]"
+            :!view.canSubmit()?" §e[待动力样本点亮]"
             :!n.affordable(view)?" §6[矩阵不足]"
             :" §b[★ 可立即研究]";
-        lines.add(Component.literal("§f"+n.title()+badge));
-        for(var line:font.getSplitter().splitLines(n.detail(),220,net.minecraft.network.chat.Style.EMPTY)){
+        lines.add(Component.literal("§f"+n.localTitle()+badge));
+        for(var line:font.getSplitter().splitLines(n.localDetail(),220,net.minecraft.network.chat.Style.EMPTY)){
             lines.add(Component.literal("§7"+line.getString()));
         }
         if(!n.parents().isEmpty()){
             lines.add(Component.literal("§3前置科技："));
             for(String pid:n.parents()){
-                Node p=list.stream().filter(x->x.id().equals(pid)).findFirst().orElse(null);
+                Node p=view.nodes().stream().filter(x->x.id().equals(pid)).findFirst().orElse(null);
                 boolean ok=p!=null && p.done();
-                String pname=p!=null?p.title():pid;
+                String pname=p!=null?p.localTitle():pid;
                 lines.add(Component.literal((ok?"  §a✓ ":"  §c✗ ")+pname));
             }
         }
-        int[] req={n.blue(),n.red(),n.yellow(),n.purple(),n.green()};
-        int[] have={view.blue(),view.red(),view.yellow(),view.purple(),view.green()};
-        String[] names={"电磁矩阵","能量矩阵","结构矩阵","信息矩阵","引力矩阵"};
+        int[] req={n.power(),n.material(),n.fabrication(),n.routing(),n.orbital(),n.deepSpace()};
+        if(queue()&&!n.personal()) req=plan.sencly.research.ResearchTree.NODES.get(n.id()).cost().labCost().quantities();
+        int[] have={view.power(),view.material(),view.fabrication(),view.routing(),view.orbital(),view.deepSpace()};
+        String[] names={"动力样本","材料样本","制造样本","调度样本","轨道样本","深空样本"};
         lines.add(Component.literal("§3研究消耗（对比背包）："));
-        for(int i=0;i<5;i++){
+        for(int i=0;i<6;i++){
             if(req[i]<=0) continue;
             if(n.done()){
                 lines.add(Component.literal("  §7· "+names[i]+" ×"+req[i]+"（已投入）"));
@@ -435,7 +457,7 @@ public final class TeamTechScreen extends Screen {
         if(!n.done() && n.ready() && n.affordable(view) && view.canSubmit()){
             lines.add(Component.literal("§b▶ 双击节点或按 [Enter] 提交研究"));
         } else if(!n.done() && !view.canSubmit()){
-            lines.add(Component.literal("§e先合成 1 枚电磁矩阵点亮科技树即可按 [T] 远程研究"));
+            lines.add(Component.literal("§e先合成 1 枚动力样本点亮科技树即可按 [T] 远程研究"));
         }
         g.renderComponentTooltip(font,lines,mx,my);
     }

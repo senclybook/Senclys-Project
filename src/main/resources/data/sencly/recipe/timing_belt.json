@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "mechanization",
+  "ticks": 90,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:belt"
+    },
+    "B": {
+      "item": "sencly:belt"
+    },
+    "C": {
+      "item": "sencly:timing_tensioner"
+    },
+    "D": {
+      "item": "sencly:roller_set"
+    }
+  },
+  "result": {
+    "id": "sencly:timing_belt",
+    "count": 12
+  }
+}

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Generate formed-state controller textures, models and blockstates (GTNH-style formed visual change)."""
+"""Generate formed-state controller textures, models and blockstates (modular formed visual change)."""
 import json
 from pathlib import Path
 from PIL import Image

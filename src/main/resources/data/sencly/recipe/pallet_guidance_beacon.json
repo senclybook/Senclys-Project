@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "AAA",
+    "AAA",
+    "AAA"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:guidance_beacon"
+    }
+  },
+  "result": {
+    "id": "sencly:pallet_guidance_beacon",
+    "count": 1
+  }
+}

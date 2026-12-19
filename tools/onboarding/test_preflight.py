@@ -165,11 +165,11 @@ class Check(unittest.TestCase):
         self.jar("star", "sencly_stellaris", "0.1.0", [pf.OUTCROP])
         self.jar("tower", "sencly_outpost", classes=[pf.SENTRY, pf.RELAY, pf.CONSOLE])
         base = [pf.RESEARCH, pf.GUIDE, pf.ASSEMBLY, pf.RECEIPT, pf.STATION]
-        for name in ["Fabricator", "GtnhParts"]:
+        for name in ["Fabricator", "ProductionParts"]:
             self.jar("a", "sencly", classes=base + [f"plan/sencly/{name}.class"])
             with self.assertRaisesRegex(ValueError, "150 任务"):
                 pf.check(self.root)
-        self.jar("a", "sencly", classes=base + ["plan/sencly/Fabricator.class", "plan/sencly/GtnhParts.class"])
+        self.jar("a", "sencly", classes=base + ["plan/sencly/Fabricator.class", "plan/sencly/ProductionParts.class"])
         self.assertEqual("150 任务 · 六阶工业与星潮防线", pf.check(self.root))
 
     def test_missing_duplicate(self):

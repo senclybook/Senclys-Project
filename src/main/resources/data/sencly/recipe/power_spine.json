@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "energy",
+  "ticks": 36,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:load_beam"
+    },
+    "B": {
+      "item": "sencly:copper_bus"
+    },
+    "C": {
+      "item": "sencly:power_cable"
+    },
+    "D": {
+      "item": "sencly:machine_casing"
+    }
+  },
+  "result": {
+    "id": "sencly:power_spine",
+    "count": 24
+  }
+}

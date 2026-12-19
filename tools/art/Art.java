@@ -3,7 +3,7 @@ import java.io.File;
 import javax.imageio.ImageIO;
 
 // Core procedural block textures, animated belt track, and PCL logo.
-// All item sprites use authored GTNH 32x32 assets (see tools/art/gtnh/, JetpackArt, PowerArt, StellarisArt).
+// Additional component and equipment sprites live alongside their recipes.
 public class Art {
     static final String KEY = ".#bdgctlwaoh";
     static final int[] RGB = {0, 0x091326, 0x122342, 0x204469, 0x6394a5, 0x08a8b2,
@@ -92,6 +92,21 @@ public class Art {
             strip.setRGB(x,y+32*f,c);
         }
         ImageIO.write(strip,"png",new File(path+"track.png"));
+        // Periods of 5 and 2.5 ticks per block. A second repeat keeps the magnetic cycle integral.
+        for(int tier=1;tier<=2;tier++) {
+            BufferedImage track=new BufferedImage(32,160,BufferedImage.TYPE_INT_RGB);
+            int accent=tier==1?0xfda849:0xaaabff, rim=tier==1?0x9d5122:0x5953b3;
+            for(int frame=0;frame<5;frame++)for(int y=0;y<32;y++)for(int x=0;x<32;x++) {
+                int d=Math.min(x,31-x),v=(y+Math.round(frame*6.4f*tier))%32;
+                int slot=Math.floorMod(v-(15-d)*2/3,32);
+                int c=(v%8==0?0x121b2c:v%8==1?0x495f76:0x233345);
+                if(d<=2)c=d==0?0x122132:(v%8<3?accent:rim);
+                else if(d>=5 && (slot<5||tier==2&&slot>=8&&slot<10))
+                    c=slot==0?0xfff8e5:slot==4?rim:accent;
+                track.setRGB(x,y+32*frame,c);
+            }
+            ImageIO.write(track,"png",new File(path+(tier==1?"timed_track.png":"magnetic_track.png")));
+        }
     }
     public static void main(String[] args) throws Exception {
         String root = args[0];

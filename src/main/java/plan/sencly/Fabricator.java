@@ -74,6 +74,7 @@ final class Fabricator extends BaseContainerBlockEntity implements MultiblockHos
         return true;
     }
 
+    @Override public UUID factoryTeam() { return team; }
     @Override public MultiblockBlueprint blueprint() { return pattern; }
     @Override public Facing preferredFacing() { return front; }
 
@@ -137,7 +138,7 @@ final class Fabricator extends BaseContainerBlockEntity implements MultiblockHos
     }
 
     private boolean eligible(ServerLevel level,FabricationRecipe r) {
-        return (!r.hot() || phase) && Research.isTeamUnlocked(level,team,r.requires());
+        return (!r.hot() || phase) && plan.sencly.research.ProcessAccess.allowed(level,team,r.result(),r.requires());
     }
     private void select(ServerLevel world) {
         shown=-1;
@@ -181,7 +182,7 @@ final class Fabricator extends BaseContainerBlockEntity implements MultiblockHos
         }
         if (order==null) return locked.isEmpty() && running.isEmpty() ? Status.READY : Status.REMOVED;
         var recipe=order.value();
-        if (!Research.isTeamUnlocked(world,team,recipe.requires())) return Status.RESEARCH;
+        if (!plan.sencly.research.ProcessAccess.allowed(world,team,recipe.result(),recipe.requires())) return Status.RESEARCH;
         if (recipe.hot() && !phase) return Status.HEAT;
         if (running.isEmpty()) {
             batch=paired && lanes>=2 && supplied(recipe,2) && fits(recipe,2) ? 2 : 1;
@@ -221,6 +222,7 @@ final class Fabricator extends BaseContainerBlockEntity implements MultiblockHos
             int count=recipe.result().getCount()*batch;
             if (out.isEmpty()) items.set(OUTPUT,recipe.result().copyWithCount(count));
             else out.grow(count);
+            Research.produced(world,team,items.get(OUTPUT));
             clearOrder();
         }
         super.setChanged();

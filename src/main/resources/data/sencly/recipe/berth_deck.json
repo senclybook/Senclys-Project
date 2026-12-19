@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "shipbuilding",
+  "ticks": 64,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:load_beam"
+    },
+    "B": {
+      "item": "sencly:alloy_steel"
+    },
+    "C": {
+      "item": "sencly:plastic_sheet"
+    },
+    "D": {
+      "item": "sencly:press_ram"
+    }
+  },
+  "result": {
+    "id": "sencly:berth_deck",
+    "count": 32
+  }
+}

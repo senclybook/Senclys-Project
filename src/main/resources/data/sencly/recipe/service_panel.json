@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "energy",
+  "ticks": 36,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:relay_board"
+    },
+    "B": {
+      "item": "sencly:machine_casing"
+    },
+    "C": {
+      "item": "sencly:research_glass"
+    },
+    "D": {
+      "item": "sencly:copper_wire"
+    }
+  },
+  "result": {
+    "id": "sencly:service_panel",
+    "count": 4
+  }
+}

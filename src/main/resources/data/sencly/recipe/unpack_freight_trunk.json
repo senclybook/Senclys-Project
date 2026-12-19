@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "A"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:pallet_freight_trunk"
+    }
+  },
+  "result": {
+    "id": "sencly:freight_trunk",
+    "count": 9
+  }
+}

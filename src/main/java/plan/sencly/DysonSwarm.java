@@ -40,7 +40,7 @@ import plan.sencly.multiblock.MultiblockBlueprint;
 import plan.sencly.multiblock.MultiblockHost;
 
 /**
- * GTNH-style Multiblock Dyson Swarm & Sphere megastructure:
+ * modular Multiblock Dyson Swarm & Sphere megastructure:
  *   - sencly:dyson_casing   (structural frame for Ejector 5x7x5, Receiver 7x7x5 & Silo 5x5x9)
  *   - sencly:rail_ejector   (EM-Rail Ejector: consumes Solar Sails + 12,000 FE to launch sails into star orbit)
  *   - sencly:ray_receiver   (Ray Receiver: converts orbiting Dyson Swarm energy into 176..6,400 FE/t, or 9,600 FE/t with Graviton Lens)
@@ -334,7 +334,8 @@ public final class DysonSwarm {
 
         public EjectorBE(BlockPos pos, BlockState state) { super(EJECTOR_TYPE.get(), pos, state); }
 
-        @Override public MultiblockBlueprint blueprint() { return MultiblockBlueprint.RAIL_EJECTOR; }
+        @Override public UUID factoryTeam() { return ownerTeam; }
+    @Override public MultiblockBlueprint blueprint() { return MultiblockBlueprint.RAIL_EJECTOR; }
         @Override public MultiblockBlueprint.Facing preferredFacing() { return lastFacing; }
         @Override public IItemHandler multiblockItems() { return !isRemoved() && formed ? port : null; }
         @Override public int receiveMultiblockEnergy(int maxReceive, boolean simulate) { return receiveEnergy(maxReceive, simulate); }
@@ -639,7 +640,8 @@ public final class DysonSwarm {
 
         public ReceiverBE(BlockPos pos, BlockState state) { super(RECEIVER_TYPE.get(), pos, state); }
 
-        @Override public MultiblockBlueprint blueprint() { return MultiblockBlueprint.RAY_RECEIVER; }
+        @Override public UUID factoryTeam() { return ownerTeam; }
+    @Override public MultiblockBlueprint blueprint() { return MultiblockBlueprint.RAY_RECEIVER; }
         @Override public MultiblockBlueprint.Facing preferredFacing() { return lastFacing; }
         @Override public IItemHandler multiblockItems() { return !isRemoved() && formed ? port : null; }
         @Override public int receiveMultiblockEnergy(int maxReceive, boolean simulate) { return 0; }
@@ -895,7 +897,8 @@ public final class DysonSwarm {
 
         public SiloBE(BlockPos pos, BlockState state) { super(SILO_TYPE.get(), pos, state); }
 
-        @Override public MultiblockBlueprint blueprint() { return MultiblockBlueprint.VERTICAL_SILO; }
+        @Override public UUID factoryTeam() { return ownerTeam; }
+    @Override public MultiblockBlueprint blueprint() { return MultiblockBlueprint.VERTICAL_SILO; }
         @Override public MultiblockBlueprint.Facing preferredFacing() { return lastFacing; }
         @Override public IItemHandler multiblockItems() { return !isRemoved() && formed ? port : null; }
         @Override public int receiveMultiblockEnergy(int maxReceive, boolean simulate) { return receiveEnergy(maxReceive, simulate); }

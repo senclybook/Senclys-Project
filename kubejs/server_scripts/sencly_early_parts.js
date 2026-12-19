@@ -1,7 +1,7 @@
 // 天书工程：开局零部件制作与通电提效脚本（独立文件，不修改 preflight 锁定的 sencly_industry.js）。
 // 目标：
 //   1. 消除地表/地形软锁（地表铜块保底琥珀金、木浆造纸、泥沙和泥，均不破坏既有开荒工艺）；
-//   2. 落实 GTNH 风格「手搓保底 → 铸造器低耗高产」阶梯体验。
+//   2. 落实 早期「手搓保底 → 铸造器低耗高产」阶梯体验。
 ServerEvents.recipes(event => {
   const mc = id => 'minecraft:' + id
   const s = id => 'sencly:' + id

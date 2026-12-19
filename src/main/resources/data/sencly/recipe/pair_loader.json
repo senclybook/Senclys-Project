@@ -1,0 +1,29 @@
+{
+  "type": "sencly:fabrication",
+  "requires": "throughput",
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:titanium_frame",
+      "count": 2
+    },
+    {
+      "id": "sencly:alignment_stage",
+      "count": 2
+    },
+    {
+      "id": "sencly:routing_chip",
+      "count": 1
+    },
+    {
+      "id": "sencly:hydraulic_clamp",
+      "count": 2
+    }
+  ],
+  "ticks": 140,
+  "rate": 650,
+  "result": {
+    "id": "sencly:pair_loader",
+    "count": 2
+  }
+}

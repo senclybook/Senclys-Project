@@ -1,6 +1,7 @@
 package plan.sencly;
 
 import java.util.*;
+import net.minecraft.world.level.block.entity.*;
 import net.minecraft.core.*;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.*;
@@ -34,7 +35,16 @@ import net.neoforged.neoforge.registries.*;
 
 /** Persistent undirected graph. Only the server selects terminals, bills wire and edits edges. */
 final class PowerLinks extends SavedData {
-    private static final class Pole extends Block {
+    private static final class PoleNode extends BlockEntity {
+        PoleNode(BlockPos p,BlockState state){super(POLE_TYPE.get(),p,state);}
+    }
+    private static final class Pole extends Block implements EntityBlock {
+        @Override public BlockEntity newBlockEntity(BlockPos pos,BlockState state){return new PoleNode(pos,state);}
+        @Override protected InteractionResult useWithoutItem(BlockState state,Level level,BlockPos p,Player player,net.minecraft.world.phys.BlockHitResult hit){
+            if(level instanceof ServerLevel server)player.displayClientMessage(Component.translatable("grid.sencly.pole",
+                nearby(server,p,false).size()),true);
+            return InteractionResult.sidedSuccess(level.isClientSide);
+        }
         private static final VoxelShape SHAPE=Shapes.or(
             box(4,0,4,12,3,12),box(6,3,6,10,10.5,10),box(5,10.5,5,11,13,11),box(6,13,6,10,14.5,10));
         Pole(Properties properties) { super(properties); }
@@ -44,6 +54,8 @@ final class PowerLinks extends SavedData {
     }
     static final DeferredBlock<Block> POLE = Industry.BLOCKS.registerBlock("power_pole", Pole::new,
         BlockBehaviour.Properties.of().strength(2,5).sound(SoundType.METAL).noOcclusion().pushReaction(PushReaction.BLOCK));
+    private static final java.util.function.Supplier<BlockEntityType<PoleNode>> POLE_TYPE=Industry.TYPES.register("power_pole",
+        ()->BlockEntityType.Builder.of(PoleNode::new,POLE.get()).build(null));
     static final DeferredItem<BlockItem> POLE_ITEM = Sencly.ITEMS.registerItem("power_pole",
         p -> ItemHints.block(POLE.get(),p,"power_pole"));
     static final DeferredItem<Item> SPOOL = Sencly.ITEMS.registerItem("wire_spool", p -> new Item(p.stacksTo(1)) {
@@ -181,13 +193,13 @@ final class PowerLinks extends SavedData {
     private static boolean terminal(ServerLevel l,BlockPos p) {
         if (!l.hasChunkAt(p)) return false;
         if (l.getBlockState(p).is(POLE.get())) return true;
-        if (id(l,p).equals("sencly:power_cable")) return false;
+        if (l.getBlockState(p).getBlock() instanceof PowerGrid.Cable) return false;
         if (l.getCapability(Capabilities.EnergyStorage.BLOCK,p,null)!=null) return true;
         for (Direction side:Direction.values()) if (l.getCapability(Capabilities.EnergyStorage.BLOCK,p,side)!=null) return true;
         return false;
     }
     private boolean stale(ServerLevel l,BlockPos p) {
-        return l.hasChunkAt(p) && !id(l,p).equals(ids.get(p));
+        return l.hasChunkAt(p) && !id(l,p).equals(LegacyNames.canonical(ids.getOrDefault(p,"")));
     }
     private void prune(ServerLevel l,BlockPos p) {
         if (sockets.containsKey(p)) for (Wire w:List.copyOf(sockets.get(p)))
@@ -259,27 +271,46 @@ final class PowerLinks extends SavedData {
         l.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK,
             p.getX()+.5,p.getY()+1.03,p.getZ()+.5,2,.05,.02,.05,.02);
     }
-    static List<BlockPos> reachable(ServerLevel l, BlockPos source) {
-        var g=get(l);
-        if (!g.sockets.containsKey(source)||!l.hasChunkAt(source)) return List.of();
-        List<BlockPos> result=new ArrayList<>();
-        Set<BlockPos> seen=new HashSet<>();
-        Queue<BlockPos> queue=new ArrayDeque<>();
-        seen.add(source); queue.add(source);
-        while (!queue.isEmpty() && seen.size()<32) {
-            var p=queue.remove();
-            g.prune(l,p);
-            var links=g.sockets.get(p);
-            if (links==null) continue;
-            for (Wire wire:links) {
-                var next=wire.other(p);
-                if (!l.hasChunkAt(next)||!seen.add(next)) continue;
-                if (l.getBlockState(next).is(POLE.get())) queue.add(next);
-                else result.add(next);
-                if (seen.size()>=32) break;
+    private static List<BlockPos> nearby(ServerLevel l,BlockPos at,boolean poles) {
+        var result=new ArrayList<BlockPos>();
+        for(int x=(at.getX()-5)>>4;x<=((at.getX()+5)>>4);x++)for(int z=(at.getZ()-5)>>4;z<=((at.getZ()+5)>>4);z++){
+            var chunk=l.getChunkSource().getChunkNow(x,z);
+            if(chunk==null) continue;
+            for(var entry:chunk.getBlockEntities().entrySet()){
+                var target=entry.getKey();
+                if((entry.getValue() instanceof PoleNode)!=poles || at.equals(target) || at.distSqr(target)>25 || entry.getValue().isRemoved()) continue;
+                if(!poles && !BuiltInRegistries.BLOCK.getKey(entry.getValue().getBlockState().getBlock()).getNamespace().equals("sencly"))continue;
+                result.add(target);
             }
         }
         return result;
+    }
+
+    /** A local transformer-free pole serves a radius of five. Spans between poles still cost wire. */
+    static List<BlockPos> reachable(ServerLevel l, BlockPos source) {
+        var g=get(l);
+        if(!l.hasChunkAt(source))return List.of();
+        var result=new LinkedHashSet<BlockPos>();
+        Set<BlockPos> seen=new HashSet<>();
+        Queue<BlockPos> queue=new ArrayDeque<>();
+        seen.add(source); queue.add(source);
+        boolean local=GridRouter.outputTier(l.getBlockEntity(source))<=0;
+        if(local) for(var pole:nearby(l,source,true))if(seen.add(pole)) queue.add(pole);
+        while(!queue.isEmpty()){
+            var p=queue.remove();
+            if(local&&l.getBlockState(p).is(POLE.get()))result.addAll(nearby(l,p,false));
+            g.prune(l,p);
+            var links=g.sockets.get(p);
+            if(links==null)continue;
+            for(Wire wire:links){
+                var next=wire.other(p);
+                if(!l.hasChunkAt(next)||!seen.add(next))continue;
+                if(l.getBlockState(next).is(POLE.get()))queue.add(next);
+                else result.add(next);
+            }
+        }
+        result.remove(source);
+        return List.copyOf(result);
     }
     static volatile Snapshot latest;
     private static final int MAX_VISIBLE=128;

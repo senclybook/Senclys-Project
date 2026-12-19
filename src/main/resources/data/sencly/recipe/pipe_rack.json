@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "chemistry",
+  "ticks": 40,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:load_beam"
+    },
+    "B": {
+      "item": "sencly:fluid_pipe"
+    },
+    "C": {
+      "item": "sencly:feed_pump"
+    },
+    "D": {
+      "item": "sencly:fluid_pipe"
+    }
+  },
+  "result": {
+    "id": "sencly:pipe_rack",
+    "count": 16
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "energy",
+  "ticks": 44,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:roller_set"
+    },
+    "B": {
+      "item": "sencly:pick_head"
+    },
+    "C": {
+      "item": "sencly:machine_casing"
+    },
+    "D": {
+      "item": "sencly:belt"
+    }
+  },
+  "result": {
+    "id": "sencly:input_bus",
+    "count": 3
+  }
+}

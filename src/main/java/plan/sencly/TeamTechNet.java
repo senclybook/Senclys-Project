@@ -40,18 +40,32 @@ public final class TeamTechNet {
     }
 
     record Node(String id,String title,List<String> parents,String detail,String icon,boolean personal,int row,int col,
-                int blue,int red,int yellow,int purple,int green,boolean done,boolean ready) {
-        boolean affordable(Snapshot s){return s.blue>=blue && s.red>=red && s.yellow>=yellow && s.purple>=purple && s.green>=green;}
+                int power,int material,int fabrication,int routing,int orbital,int deepSpace,boolean done,boolean ready) {
+        boolean affordable(Snapshot s){return s.power>=power && s.material>=material && s.fabrication>=fabrication && s.routing>=routing && s.orbital>=orbital && s.deepSpace>=deepSpace;}
+        String localTitle(){ return personal ? title : net.minecraft.network.chat.Component.translatable(title).getString(); }
+        String localDetail(){
+            if(personal) return detail;
+            String text=net.minecraft.network.chat.Component.translatable(title+".detail").getString();
+            if(detail.isEmpty()) return text;
+            String wait=detail.startsWith("#") ?
+                net.minecraft.network.chat.Component.translatable("proof.sencly.queue",detail.substring(1)).getString():
+                net.minecraft.network.chat.Component.translatable("proof.sencly."+detail).getString();
+            return wait+"  /  "+text;
+        }
+        boolean queueCost(Snapshot s){
+            var c=ResearchTree.NODES.get(id);
+            return c!=null && new ResearchTree.Cost(s.power,s.material,s.fabrication,s.routing,s.orbital,s.deepSpace).covers(c.cost().labCost());
+        }
     }
 
-    record Snapshot(UUID session,boolean open,String team,String name,int blue,int red,int yellow,int purple,int green,
+    record Snapshot(UUID session,boolean open,String team,String name,int power,int material,int fabrication,int routing,int orbital,int deepSpace,
                     boolean canSubmit,boolean unlocked,List<Node> nodes,String message) implements CustomPacketPayload {
         static final Type<Snapshot> TYPE=new Type<>(ResourceLocation.parse("sencly:team_tech_view"));
         static final StreamCodec<RegistryFriendlyByteBuf,Snapshot> CODEC=StreamCodec.ofMember(Snapshot::write,Snapshot::read);
         @Override public Type<Snapshot> type(){return TYPE;}
         private void write(RegistryFriendlyByteBuf b){
             b.writeUUID(session); b.writeBoolean(open); b.writeUtf(team,36); b.writeUtf(name);
-            b.writeVarInt(blue); b.writeVarInt(red); b.writeVarInt(yellow); b.writeVarInt(purple); b.writeVarInt(green);
+            b.writeVarInt(power); b.writeVarInt(material); b.writeVarInt(fabrication); b.writeVarInt(routing); b.writeVarInt(orbital); b.writeVarInt(deepSpace);
             b.writeBoolean(canSubmit); b.writeBoolean(unlocked);
             b.writeByte(nodes.size());
             for(var n:nodes){
@@ -60,7 +74,7 @@ public final class TeamTechNet {
                 for(String parent:n.parents) b.writeUtf(parent);
                 b.writeUtf(n.detail); b.writeUtf(n.icon); b.writeBoolean(n.personal);
                 b.writeByte(n.row); b.writeByte(n.col);
-                b.writeVarInt(n.blue); b.writeVarInt(n.red); b.writeVarInt(n.yellow); b.writeVarInt(n.purple); b.writeVarInt(n.green);
+                b.writeVarInt(n.power); b.writeVarInt(n.material); b.writeVarInt(n.fabrication); b.writeVarInt(n.routing); b.writeVarInt(n.orbital); b.writeVarInt(n.deepSpace);
                 b.writeBoolean(n.done); b.writeBoolean(n.ready);
             }
             b.writeUtf(message);
@@ -68,7 +82,7 @@ public final class TeamTechNet {
         private static Snapshot read(RegistryFriendlyByteBuf b){
             UUID session=b.readUUID(); boolean open=b.readBoolean();
             String team=b.readUtf(36),name=b.readUtf();
-            int blue=b.readVarInt(),red=b.readVarInt(),yellow=b.readVarInt(),purple=b.readVarInt(),green=b.readVarInt();
+            int power=b.readVarInt(),material=b.readVarInt(),fabrication=b.readVarInt(),routing=b.readVarInt(),orbital=b.readVarInt(),deepSpace=b.readVarInt();
             boolean canSubmit=b.readBoolean(), unlocked=b.readBoolean();
             List<Node> nodes=new ArrayList<>();
             for(int i=b.readUnsignedByte();i>0;i--) {
@@ -78,14 +92,14 @@ public final class TeamTechNet {
                 for(int j=0;j<pCount;j++) parents.add(b.readUtf());
                 nodes.add(new Node(id,title,List.copyOf(parents),b.readUtf(),b.readUtf(),b.readBoolean(),
                     b.readUnsignedByte(),b.readUnsignedByte(),b.readVarInt(),b.readVarInt(),b.readVarInt(),
-                    b.readVarInt(),b.readVarInt(),b.readBoolean(),b.readBoolean()));
+                    b.readVarInt(),b.readVarInt(),b.readVarInt(),b.readBoolean(),b.readBoolean()));
             }
-            return new Snapshot(session,open,team,name,blue,red,yellow,purple,green,canSubmit,unlocked,List.copyOf(nodes),b.readUtf());
+            return new Snapshot(session,open,team,name,power,material,fabrication,routing,orbital,deepSpace,canSubmit,unlocked,List.copyOf(nodes),b.readUtf());
         }
     }
 
     @SubscribeEvent public static void register(RegisterPayloadHandlersEvent event){
-        var registrar=event.registrar("5");
+        var registrar=event.registrar("6");
         registrar.playToClient(Snapshot.TYPE,Snapshot.CODEC,(view,ctx)->latest=view);
         registrar.playToServer(OpenRequest.TYPE,OpenRequest.CODEC,(r,ctx)->{
             if(!(ctx.player() instanceof ServerPlayer p) || !p.isAlive() || p.isSpectator()) return;
@@ -94,7 +108,7 @@ public final class TeamTechNet {
             lastOpen.put(p,now);
             if(!Research.isTreeUnlocked(p) && Research.hasBlueMatrix(p)) Research.unlockTree(p,true);
             if(Research.isTreeUnlocked(p) || Research.nearLab(p)) open(p);
-            else p.displayClientMessage(Component.literal("§e科技树尚未点亮：请先在矩阵研究站制造【电磁矩阵】解锁"), true);
+            else p.displayClientMessage(Component.literal("§e科技树尚未点亮：请先在矩阵研究站制造【动力样本】解锁"), true);
         });
         registrar.playToServer(Request.TYPE,Request.CODEC,(r,ctx)->{
             if(!(ctx.player() instanceof ServerPlayer p) || !r.session.equals(sessions.get(p))) return;
@@ -106,11 +120,13 @@ public final class TeamTechNet {
             UUID team=Research.teamId(p);
             if(!r.id.isEmpty()){
                 if(team==null || !team.toString().equals(r.team)) msg="队伍已变，请重新确认";
-                else if(!Research.canSubmit(p)) msg="请先制造电磁矩阵点亮科技树";
+                else if(!Research.canSubmit(p)) msg="请先制造动力样本点亮科技树";
                 else {
-                    boolean success=ResearchTree.NODES.containsKey(r.id) ? Research.research(p,r.id) :
+                    boolean queued=r.id.startsWith("+");
+                    String target=queued?r.id.substring(1):r.id;
+                    boolean success=ResearchTree.NODES.containsKey(target) ? Research.research(p,target,queued) :
                         PersonalTech.nodes().stream().anyMatch(n->n.id().equals(r.id)) && PersonalTech.unlock(p,r.id)==1;
-                    msg=success?"全队已解锁":"未提交，请核对前置或矩阵";
+                    msg=success?(queued?"message.sencly.queue":"tech.sencly.unlocked"):"tech.sencly.pending";
                 }
             }
             send(p,r.session,false,msg);
@@ -127,32 +143,6 @@ public final class TeamTechNet {
 
     private static int[] layout(String id, int index) {
         return new int[]{index / 4, index % 4};
-    }
-
-    private static String iconForTech(String id) {
-        return switch(id) {
-            case "energy" -> "sencly:matrix_red";
-            case "metallurgy" -> "sencly:induction_furnace";
-            case "chemistry" -> "sencly:chemical_reactor";
-            case "structure" -> "sencly:matrix_yellow";
-            case "precision" -> "sencly:vector_motor";
-            case "lithography" -> "sencly:lithography_array";
-            case "orbital_survey" -> "sencly_stellaris:star_chart";
-            case "interstellar_flight" -> "sencly_stellaris:starship";
-            case "titanium_metallurgy" -> "sencly_stellaris:titanium_alloy";
-            case "orbital_fabrication" -> "sencly:orbital_line";
-            case "planetary_logistics" -> "sencly:planetary_tower";
-            case "information_matrix" -> "sencly:matrix_purple";
-            case "interstellar_logistics" -> "sencly:interstellar_tower";
-            case "gravity_matrix" -> "sencly:matrix_green";
-            case "stellar_materials" -> "sencly:phase_coil";
-            case "dyson_swarm" -> "sencly:carrier_rocket";
-            case "antimatter_engineering" -> "sencly:antimatter";
-            case "annihilation_containment" -> "sencly:antimatter_fuel_rod";
-            case "universe_matrix" -> "sencly:matrix_white";
-            case "artificial_star" -> "sencly:artificial_star_core";
-            default -> "sencly:matrix_blue";
-        };
     }
 
     private static String iconForPersonal(PersonalTech.Track track) {
@@ -172,35 +162,13 @@ public final class TeamTechNet {
         var nodes=new ArrayList<Node>();
         int idx=0;
         for(var n:ResearchTree.NODES.values()){
-            String title=n.label();
-            String detail=switch(n.id()){
-                case "energy"->"把储能基片送进矩阵塔。先留出电力做能量矩阵，再并行准备化工和冶金。";
-                case "metallurgy"->"用八个感应线圈围出炉膛，炼合金钢与硅晶棒。第二个能源仓允许双批并行。";
-                case "chemistry"->"焦化供石墨，分硫制酸。先制塑料和硅晶圆，再把晶棒交给化工塔批量切片。";
-                case "structure"->"让合金钢、塑料和光晶格在晶构基片上汇合。结构矩阵是精密加工与勘测的共同门槛。";
-                case "precision"->"密封机架承压，矢量电机控制推力。用这两类部件改造母星工厂。";
-                case "lithography"->"为光刻间接电，等洁净度达到 100%。把晶圆与光刻胶做成逻辑芯粒，再封装飞控计算机。";
-                case "orbital_survey"->"用星图选定第一站。登月前检查燃料、氧气和返程空间，钛留到出发之后。";
-                case "interstellar_flight"->"用矢量驱动和飞控装配轨道推进器。远辰星舰和传统火箭都能完成首航。";
-                case "titanium_metallurgy"->"粗钛可直炼或酸浸增产。先拿到钛合金板，再回到母星炉旁搭下一代机架。";
-                case "orbital_fabrication"->"从钛骨架、磁悬浮电机与光子核心起步。把制造设备接成长线，批量装配无人机和舰船。";
-                case "planetary_logistics"->"先组装一对行星物流塔，装入运输机，跑通本地供需。保持旧产线供料。";
-                case "information_matrix"->"以光子核心制造紫矩阵。解锁引力透镜与太阳帆，开始准备星际运输船。";
-                case "interstellar_logistics"->"升级行星塔，在线上装配运输船。用供需两端把异星钛和满电电池送回母港。";
-                case "gravity_matrix"->"用引力透镜生产绿矩阵。量产空间翘曲器后，星舰按 B 跃迁。";
-                case "stellar_materials"->"将感应炉的八个线圈全部换成相位线圈。高温合金、量子核心和超导环用于建造恒星级设备。";
-                case "dyson_swarm"->"架设电磁轨道、聚光碟与垂直发射井。帆供短期发电，火箭建造永久节点，在轨道观测站检查成形进度。";
-                case "antimatter_engineering"->"终局第一阶：解锁反物质工程。化工厂用奇异物质与引力矩阵制反物质，再以引力透镜与信息矩阵采集临界光子。";
-                case "annihilation_containment"->"终局第二阶：解锁湮灭约束球与反物质燃料棒，把反物质稳定封装成可用能源。";
-                case "universe_matrix"->"终局第三阶：解锁宇宙矩阵。矩阵研究站制造模式消耗五色矩阵 + 反物质 + 临界光子合成宇宙矩阵。";
-                case "artificial_star"->"终局第四阶：解锁人造恒星核心装配，集齐宇宙矩阵、反物质燃料棒、晶体电路与宇宙阶机壳，完成天书工程的最终目标。";
-                default->n.label();
-            };
+            String title="research.sencly."+n.id();
+            String detail=Research.evidence(p,n);
             int[] pos=layout(n.id(), idx++);
-            nodes.add(new Node(n.id(),title,n.parents(),detail,iconForTech(n.id()),false,pos[0],pos[1],
-                n.cost().blue(),n.cost().red(),n.cost().yellow(),n.cost().purple(),n.cost().green(),
+            nodes.add(new Node(n.id(),title,n.parents(),detail,n.icon(),false,pos[0],pos[1],
+                n.cost().power(),n.cost().material(),n.cost().fabrication(),n.cost().routing(),n.cost().orbital(),n.cost().deepSpace(),
                 team!=null && Research.isUnlocked(p,n.id()),
-                team!=null && n.parents().stream().allMatch(id->Research.isUnlocked(p,id))));
+                team!=null && detail.isEmpty() && n.parents().stream().allMatch(id->Research.isUnlocked(p,id))));
         }
         // One team lookup and legacy migration check per snapshot, not per upgrade.
         var personal=team==null?null:Research.personal(p);
@@ -211,11 +179,11 @@ public final class TeamTechNet {
             List<String> parents=n.rank()==1?List.of():List.of(t.id+"_"+(n.rank()-1));
             nodes.add(new Node(n.id(),t.title+" "+n.rank(),parents,
                 t.effect(n.rank()),iconForPersonal(t),true,t.ordinal(),n.rank()-1,
-                n.tier().matrix().equals("matrix_blue")?cost:0,n.tier().matrix().equals("matrix_red")?cost:0,
-                n.tier().matrix().equals("matrix_yellow")?cost:0,0,0,current>=n.rank(),current+1==n.rank()));
+                n.tier().matrix().equals("power_data")?cost:0,n.tier().matrix().equals("material_data")?cost:0,
+                n.tier().matrix().equals("fabrication_data")?cost:0,0,0,0,current>=n.rank(),current+1==n.rank()));
         }
         PacketDistributor.sendToPlayer(p,new Snapshot(token,open,team==null?"":team.toString(),
-            team==null?"队伍不可用":Research.teamName(p),wallet.blue(),wallet.red(),wallet.yellow(),wallet.purple(),wallet.green(),
+            team==null?"队伍不可用":Research.teamName(p),wallet.power(),wallet.material(),wallet.fabrication(),wallet.routing(),wallet.orbital(),wallet.deepSpace(),
             canSubmit,unlocked,List.copyOf(nodes),msg));
     }
 }

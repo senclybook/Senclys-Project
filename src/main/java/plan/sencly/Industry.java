@@ -51,24 +51,30 @@ final class Industry {
     static final DeferredBlock<MachineBlock> CRUSHER=machine("crusher",false);
     static final DeferredBlock<MachineBlock> MINER=machine("miner",false);
     static final DeferredBlock<MachineBlock> BELT=machine("belt",true);
+    static final DeferredBlock<MachineBlock> TIMING=machine("timing_belt",true);
+    static final DeferredBlock<MachineBlock> MAGLEV=machine("maglev_belt",true);
+    static final DeferredBlock<MachineBlock> PACKER=machine("pair_loader",false);
+    static final DeferredBlock<MachineBlock> UNPACKER=machine("pair_unloader",false);
+    static final DeferredBlock<MachineBlock> MINER3=machine("miner_mk3",false);
     static final DeferredBlock<MachineBlock> SMELTER=machine("smelter",false);
     static final DeferredBlock<MachineBlock> DOCK=machine("charging_dock",false);
     static final DeferredBlock<MachineBlock> SORTER=machine("sorter",false);
     static final DeferredBlock<MachineBlock> SPLITTER=machine("splitter",false);
     static final DeferredBlock<MachineBlock> REFINER=machine("refiner",false);
     static final Supplier<BlockEntityType<Machine>> MACHINE=TYPES.register("machine",
-        ()->BlockEntityType.Builder.of(Machine::create,MINER.get(),BELT.get(),SMELTER.get(),SPLITTER.get(),SORTER.get(),CRUSHER.get(),MINER2.get(),ASSEMBLER.get(),DOCK.get(),REFINER.get()).build(null));
+        ()->BlockEntityType.Builder.of(Machine::create,MINER.get(),BELT.get(),TIMING.get(),MAGLEV.get(),PACKER.get(),UNPACKER.get(),MINER3.get(),SMELTER.get(),SPLITTER.get(),SORTER.get(),CRUSHER.get(),MINER2.get(),ASSEMBLER.get(),DOCK.get(),REFINER.get()).build(null));
 
     static final Supplier<BlockEntityType<OreCell>> CELL=TYPES.register("deposit",
         ()->BlockEntityType.Builder.of(OreCell::new,IRON.get(),COPPER.get(),COAL.get(),REDSTONE.get(),TITANIUM.get()).build(null));
 
     static void register(IEventBus bus) {
+        BundleStation.init();
         FEATURES.register("outcrop",Outcrop::new);
         BLOCKS.register(bus);
         TYPES.register(bus);
         bus.addListener((net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent e) ->
             e.registerBlockEntity(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.BLOCK,
-                MACHINE.get(), (machine, side) -> machine instanceof Assembler a ? a.power : null));
+                MACHINE.get(), (machine, side) -> machine instanceof Assembler a ? a.power : machine.drive));
         FEATURES.register(bus);
     }
 

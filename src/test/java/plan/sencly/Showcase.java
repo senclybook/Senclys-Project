@@ -226,7 +226,7 @@ public final class Showcase {
         for (var node:plan.sencly.research.ResearchTree.NODES.values()) {
             if (plan.sencly.research.Research.isUnlocked(sp,node.id())) continue;
             var cost=node.cost();
-            int[] amounts={cost.blue(),cost.red(),cost.yellow(),cost.purple(),cost.green()};
+            int[] amounts={cost.power(),cost.material(),cost.fabrication(),cost.routing(),cost.orbital()};
             String[] colors={"blue","red","yellow","purple","green"};
             for(int i=0;i<colors.length;i++) for(int left=amounts[i];left>0;left-=64)
                 sp.getInventory().add(new ItemStack(MatrixManufacturer.item("sencly:matrix_"+colors[i]),Math.min(left,64)));
@@ -239,7 +239,7 @@ public final class Showcase {
         if(refits!=25) throw new AssertionError("refits="+refits);
         note("refit_recipes="+refits);
         String[] kit = {"sencly:terminal", "sencly:structure_projector", "sencly:extractor", "sencly:visor",
-            "sencly:jetpack", "sencly:solar_sail", "sencly:graviton_lens", "sencly:carrier_rocket", "sencly:matrix_white"};
+            "sencly:jetpack", "sencly:solar_sail", "sencly:graviton_lens", "sencly:carrier_rocket", "sencly:deep_space_data"};
         for (int i = 0; i < kit.length; i++) {
             Item it = BuiltInRegistries.ITEM.get(ResourceLocation.parse(kit[i]));
             if (it != Items.AIR) sp.getInventory().setItem(i, new ItemStack(it, it.getDefaultInstance().getMaxStackSize() > 1 ? 64 : 1));
@@ -253,7 +253,7 @@ public final class Showcase {
             }
         }
         // Put a spare energy cell and matrices in the hotbar for quick testing.
-        String[] extras = {"sencly:energy_cell", "sencly:matrix_blue", "sencly:matrix_red", "sencly:matrix_yellow", "sencly:matrix_purple", "sencly:matrix_green", "sencly:antimatter"};
+        String[] extras = {"sencly:energy_cell", "sencly:power_data", "sencly:material_data", "sencly:fabrication_data", "sencly:routing_data", "sencly:orbital_data", "sencly:antimatter"};
         int slot = 10;
         for (String id : extras) {
             Item it = BuiltInRegistries.ITEM.get(ResourceLocation.parse(id));
@@ -285,7 +285,7 @@ public final class Showcase {
             String id = s.preferredBlockId();
             if (withHatches && hatchSlots.size() == 2) {
                 if (s.lx() == hatchSlots.get(0).lx() && s.ly() == hatchSlots.get(0).ly() && s.lz() == hatchSlots.get(0).lz())
-                    id = "sencly:energy_hatch_ev";
+                    id = "sencly:transit_power_inlet";
                 else if (s.lx() == hatchSlots.get(1).lx() && s.ly() == hatchSlots.get(1).ly() && s.lz() == hatchSlots.get(1).lz())
                     id = "sencly:item_hatch";
             }

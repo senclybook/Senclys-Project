@@ -33,11 +33,12 @@ import static plan.sencly.research.ResearchTree.*;
 public final class Research extends SavedData {
     private static final String KEY = "sencly_research";
     private static final List<ResourceLocation> MATRICES = List.of(
-        ResourceLocation.parse("sencly:matrix_blue"),
-        ResourceLocation.parse("sencly:matrix_red"),
-        ResourceLocation.parse("sencly:matrix_yellow"),
-        ResourceLocation.parse("sencly:matrix_purple"),
-        ResourceLocation.parse("sencly:matrix_green"));
+        ResourceLocation.parse("sencly:power_data"),
+        ResourceLocation.parse("sencly:material_data"),
+        ResourceLocation.parse("sencly:fabrication_data"),
+        ResourceLocation.parse("sencly:routing_data"),
+        ResourceLocation.parse("sencly:orbital_data"),
+        ResourceLocation.parse("sencly:deep_space_data"));
     private final Set<String> known = new TreeSet<>();
     private boolean valid = true;
     private Research() {}
@@ -55,6 +56,7 @@ public final class Research extends SavedData {
         machines.register(bus);
         NeoForge.EVENT_BUS.addListener(Research::commands);
         NeoForge.EVENT_BUS.addListener(Research::onPlayerTick);
+        NeoForge.EVENT_BUS.addListener(ProcessAccess::onPlace);
         TeamScope.init();
     }
 
@@ -90,7 +92,7 @@ public final class Research extends SavedData {
         state.setDirty();
         if (announce) {
             var server = p.serverLevel().getServer();
-            var banner = Component.literal("§b★ 科技树已点亮！§f已掌握【电磁矩阵】，按 §e[T] §f可随时打开全队科技树与个人强化面板。");
+            var banner = Component.literal("§b★ 科技树已点亮！§f已掌握【动力样本】，按 §e[T] §f可随时打开全队科技树与个人强化面板。");
             for (var member : server.getPlayerList().getPlayers()) {
                 if (key.equals(teamId(member))) {
                     member.sendSystemMessage(banner);
@@ -158,6 +160,7 @@ public final class Research extends SavedData {
             if (!(id instanceof StringTag)) { data.valid = false; break; }
             data.known.add(id.getAsString());
         }
+        if (data.valid) importPrerequisites(data.known);
         for (var node : NODES.values())
             if (data.known.contains(node.id()) && !data.known.containsAll(node.parents())) data.valid = false;
         return data;
@@ -256,8 +259,8 @@ public final class Research extends SavedData {
     public static boolean canAutomate(Level level, net.minecraft.world.item.crafting.CraftingRecipe recipe, UUID team) {
         String key=recipe instanceof ResearchShaped gated ? gated.requiredResearch()
             : recipe instanceof plan.sencly.AssemblyRecipe job ? job.requiredResearch() : "";
-        return key.isEmpty() || (level instanceof ServerLevel world && world.getServer().isSameThread()
-                && isTeamUnlocked(world, team, key));
+        return level instanceof ServerLevel world && world.getServer().isSameThread()
+            && ProcessAccess.allowed(world,team,recipe.getResultItem(world.registryAccess()),key);
     }
 
     public static boolean matchesAutomation(Level level, net.minecraft.world.item.crafting.CraftingRecipe recipe,
@@ -296,10 +299,10 @@ public final class Research extends SavedData {
 
     private static final class Wallet {
         final List<List<ItemStack>> stacks = List.of(
-            new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+            new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
         final Cost available;
         Wallet(ServerPlayer p) {
-            int[] counts = new int[5];
+            int[] counts = new int[MATRICES.size()];
             var inv = p.getInventory();
             for (var section : List.of(inv.items, inv.offhand)) for (var stack : section) {
                 if (stack.isEmpty()) continue;
@@ -309,12 +312,12 @@ public final class Research extends SavedData {
                     counts[index] += stack.getCount();
                 }
             }
-            available = new Cost(counts[0], counts[1], counts[2], counts[3], counts[4]);
+            available = new Cost(counts[0], counts[1], counts[2], counts[3], counts[4], counts[5]);
         }
         // No events or async tasks between counting and shrinking these same live slots.
         void pay(Cost c) {
-            int[] left = { c.blue(), c.red(), c.yellow(), c.purple(), c.green() };
-            for (int i=0; i<5; i++) for (var stack : stacks.get(i)) {
+            int[] left = c.quantities();
+            for (int i=0; i<left.length; i++) for (var stack : stacks.get(i)) {
                 if (left[i] == 0) break;
                 int n = Math.min(stack.getCount(), left[i]);
                 stack.shrink(n);
@@ -333,7 +336,7 @@ public final class Research extends SavedData {
         UUID key = teamId(p);
         if (data == null || key == null) { tell(p, "队伍科研数据不可用，未扣除矩阵。"); return 0; }
         tell(p, "队伍科技树 | 背包与副手：" + new Wallet(p).available.label()
-            + (data.entry(key).treeUnlocked ? " | 科技树已点亮 [T]" : " | 待点亮（制作电磁矩阵解锁）"));
+            + (data.entry(key).treeUnlocked ? " | 科技树已点亮 [T]" : " | 待点亮（制作动力样本解锁）"));
         tell(p, "点亮科技树后按 [T] 可随时打开面板并提交研究，或在矩阵研究站旁输入命令研究。");
         for (var node : NODES.values()) {
             boolean done = data.entry(key).known.contains(node.id());
@@ -349,18 +352,104 @@ public final class Research extends SavedData {
     }
 
     public static boolean research(ServerPlayer p, String id) {
+        return research(p,id,false);
+    }
+
+    /** Idempotent evidence comes exclusively from server-side completions. */
+    public static void record(ServerLevel level, UUID team, String event) {
+        if (team==null || !level.getServer().isSameThread()) return;
+        var db=ledger(level.getServer());
+        if (db==null) return;
+        if (db.entry(team).facts.add(event)) db.setDirty();
+    }
+
+    public static void produced(ServerLevel level, UUID team, ItemStack stack) {
+        if (stack.isEmpty() || team==null) return;
+        var item=BuiltInRegistries.ITEM.getKey(stack.getItem());
+        if (item.getNamespace().startsWith("sencly")) record(level,team,item.getPath());
+    }
+
+    public static boolean hasEvent(ServerLevel level, UUID team, String event) {
+        var db=ledger(level.getServer());
+        var record=db==null ? null : db.teams.get(team);
+        return record!=null && record.facts.contains(event);
+    }
+
+    public static String evidence(ServerPlayer p, Node node) {
+        var db=ledger(p);
+        UUID key=teamId(p);
+        if (db==null || key==null) return "";
+        var e=db.entry(key);
+        if(e.known.contains(node.id())) return "";
+        if(e.work.containsKey(node.id())) return "#"+((e.work.get(node.id())+19)/20);
+        return node.missing(e.facts,e.known);
+    }
+
+    /** One lab tier services one paid job per tick. Multiple labs cannot accelerate the same job twice. */
+    public static int labTick(ServerLevel world, UUID team, int lanes) {
+        if(team==null || lanes<=0) return 0;
+        var db=ledger(world.getServer());
+        if(db==null) return 0;
+        var e=db.teams.get(team);
+        if(e==null || e.work.isEmpty() || !e.known.contains("parallel_lab")) return 0;
+        long now=world.getServer().overworld().getGameTime();
+        int ran=0;
+        for(var it=e.work.entrySet().iterator();it.hasNext()&&ran<lanes;){
+            var job=it.next();
+            String id=job.getKey();
+            Node node=NODES.get(id);
+            if(node==null || !e.known.containsAll(node.parents()) || Objects.equals(e.advanced.get(id),now)) continue;
+            e.advanced.put(id,now);
+            ran++;
+            int left=job.getValue()-1;
+            if(left>0) { job.setValue(left); continue; }
+            it.remove();
+            e.advanced.remove(id);
+            e.known.add(id);
+            var server=world.getServer();
+            refreshTeamCrafting(server,team);
+            for(var p:server.getPlayerList().getPlayers()) if(team.equals(teamId(p)))
+                p.sendSystemMessage(Component.translatable("message.sencly.queued_done",Component.translatable("research.sencly."+id)));
+        }
+        if(ran>0) db.setDirty();
+        return ran;
+    }
+
+    public static boolean research(ServerPlayer p, String id, boolean queue) {
         var server = p.serverLevel().getServer();
         if (!server.isSameThread()) return false;
         var data = ledger(p);
         UUID key = teamId(p);
         if (data == null || key == null) { tell(p, "队伍科研数据不可用，未扣除矩阵。"); return false; }
         if (!prepareSubmission(p)) {
-            tell(p, "请先获得【电磁矩阵】点亮科技树，或站在科研模式矩阵研究站 4 格内提交。");
+            tell(p, "请先获得【动力样本】点亮科技树，或站在科研模式矩阵研究站 4 格内提交。");
             return false;
         }
         var wallet = new Wallet(p);
         var node = NODES.get(id);
-        switch (unlock(data.entry(key).known, id, wallet.available, wallet::pay)) {
+        var entry = data.entry(key);
+        if (node == null || entry.known.contains(id) || entry.work.containsKey(id)) return false;
+        if (!entry.known.containsAll(node.parents())) {
+            tell(p, "需要先研究 " + String.join("、",node.parents()));
+            return false;
+        }
+        String missing = node.missing(entry.facts,entry.known);
+        if (!missing.isEmpty()) {
+            p.sendSystemMessage(Component.translatable("message.sencly.evidence",Component.translatable("proof.sencly."+missing)));
+            return false;
+        }
+        if (queue) {
+            Cost quote=node.cost().labCost();
+            if(!entry.known.contains("parallel_lab") || entry.work.size()>=8 || !wallet.available.covers(quote)) return false;
+            wallet.pay(quote);
+            entry.work.put(id,100+Arrays.stream(quote.quantities()).sum()*2);
+            data.setDirty();
+            p.getInventory().setChanged();
+            p.containerMenu.broadcastChanges();
+            p.sendSystemMessage(Component.translatable("message.sencly.queue"));
+            return true;
+        }
+        switch (unlock(entry.known, id, wallet.available, wallet::pay)) {
             case UNKNOWN -> tell(p, "没有此科技。输入 /sencly research 查看。");
             case DONE -> tell(p, "已研究，未重复扣费。");
             case LOCKED -> tell(p, "需要先研究：" + String.join("、", node.parents()));

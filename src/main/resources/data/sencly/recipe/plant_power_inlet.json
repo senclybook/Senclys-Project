@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "grid_engineering",
+  "ticks": 80,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:reinforced_frame"
+    },
+    "B": {
+      "item": "sencly:plant_cable"
+    },
+    "C": {
+      "item": "sencly:relay_board"
+    },
+    "D": {
+      "item": "sencly:energy_hatch"
+    }
+  },
+  "result": {
+    "id": "sencly:plant_power_inlet",
+    "count": 2
+  }
+}

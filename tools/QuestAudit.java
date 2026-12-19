@@ -199,13 +199,13 @@ public class QuestAudit {
   must(deps.get(dysonId(1125)).equals(Set.of(dysonId(1102))),"white chapter must open with green matrix");
   must(deps.get(dysonId(1104)).equals(Set.of(dysonId(1125))),"solar sail must follow green matrix checkpoint");
   for(int n=1105;n<=1111;n++)must(deps.get(dysonId(n)).equals(Set.of(dysonId(n-1))),"white chapter mainline broken "+n);
-  item(dysonTaskId(1121),"sencly:matrix_blue",1);
-  item(dysonTaskId(1122),"sencly:matrix_red",1);
-  item(dysonTaskId(1123),"sencly:matrix_yellow",1);
-  item(dysonTaskId(1124),"sencly:matrix_purple",1);
-  item(dysonTaskId(1125),"sencly:matrix_green",1);
-  item(dysonTaskId(1101),"sencly:matrix_purple",4);
-  item(dysonTaskId(1102),"sencly:matrix_green",4);
+  item(dysonTaskId(1121),"sencly:power_data",1);
+  item(dysonTaskId(1122),"sencly:material_data",1);
+  item(dysonTaskId(1123),"sencly:fabrication_data",1);
+  item(dysonTaskId(1124),"sencly:routing_data",1);
+  item(dysonTaskId(1125),"sencly:orbital_data",1);
+  item(dysonTaskId(1101),"sencly:routing_data",4);
+  item(dysonTaskId(1102),"sencly:orbital_data",4);
   item(dysonTaskId(1103),"sencly:graviton_lens",2);
   item(dysonTaskId(1104),"sencly:solar_sail",8);
   item(dysonTaskId(1105),"sencly:rail_ejector",1);
@@ -213,7 +213,7 @@ public class QuestAudit {
   item(dysonTaskId(1107),"sencly:vertical_silo",1);
   item(dysonTaskId(1108),"sencly:antimatter",1);
   item(dysonTaskId(1109),"sencly:antimatter_fuel_rod",1);
-  item(dysonTaskId(1110),"sencly:matrix_white",1);
+  item(dysonTaskId(1110),"sencly:deep_space_data",1);
   item(dysonTaskId(1111),"sencly:artificial_star_core",1);
 
   var motor=tasksById.get("6300000000000005");
@@ -227,12 +227,12 @@ public class QuestAudit {
   item(802,"sencly:assembler",1);
   item("6300000000000010","sencly:terminal",1);
   item(803,"sencly:matrix_lab",1);
-  item(804,"sencly:matrix_blue",8);
+  item(804,"sencly:power_data",8);
   item(811,"sencly:energy_substrate",1);
-  item(805,"sencly:matrix_red",8);
+  item(805,"sencly:material_data",8);
   item(806,"sencly:crystal_lattice",1);
   item(813,"sencly:structure_substrate",1);
-  item(807,"sencly:matrix_yellow",8);
+  item(807,"sencly:fabrication_data",8);
   item(808,"sencly:jam_alarm",1);
   item(815,"sencly_stellaris:star_chart",1);
   item(816,"sencly_stellaris:orbital_thruster",1);
@@ -278,20 +278,20 @@ public class QuestAudit {
   for(int n:new int[]{803,804,805,806,807,808,809,810,812}){
    String key="quest."+id(n)+".";
    String text=lang.getString(key+"quest_subtitle")+lang.getList(key+"quest_desc",8).getAsString();
-   for(String stale:List.of("按回车","工作台一次出 4 个","装配器每批出 4 个","装配器做 8 个结构矩阵","世界研究","全服"))
+   for(String stale:List.of("按回车","工作台一次出 4 个","装配器每批出 4 个","装配器做 8 个制造样本","世界研究","全服"))
     must(!text.contains(stale),"obsolete research instruction "+id(n)+": "+stale);
    if(n==803)must(text.contains("潜行右键")&&text.contains("制造")&&text.contains("研究"),"lab guide switch");
-   if(n==810)must(text.contains("提交研究")&&text.contains("能量矩阵")&&text.contains("T"),"energy research guide");
-   if(n==812)must(text.contains("结构矩阵")&&text.contains("T"),"structure research guide");
+   if(n==810)must(text.contains("提交研究")&&text.contains("材料样本")&&text.contains("T"),"energy research guide");
+   if(n==812)must(text.contains("制造样本")&&text.contains("T"),"structure research guide");
    if(n==807)must(text.contains("精密机电")&&text.contains("制造")&&text.contains("T"),"yellow matrix guide");
    if(n==809)must(text.contains("T")&&text.contains("解锁新内容")&&text.contains("个人强化"),"tech tree unlock guide");
   }
-  must(lang.getString("chapter.5100000000000005.title").contains("第一章 · 电磁矩阵"),"ch1 title");
-  must(lang.getString("chapter.5100000000000001.title").contains("第二章 · 能量矩阵"),"ch2 title");
-  must(lang.getString("chapter.6100000000000001.title").contains("第三章 · 结构矩阵"),"ch3 title");
-  must(lang.getString("chapter.5100000000000008.title").contains("第四章 · 信息矩阵"),"ch4 title");
-  must(lang.getString("chapter.5100000000000011.title").contains("第五章 · 引力矩阵"),"ch5 title");
-  must(lang.getString("chapter.5100000000000010.title").contains("第六章 · 宇宙矩阵"),"ch6 title");
+  must(lang.getString("chapter.5100000000000005.title").contains("第一章 · 动力样本"),"ch1 title");
+  must(lang.getString("chapter.5100000000000001.title").contains("第二章 · 材料样本"),"ch2 title");
+  must(lang.getString("chapter.6100000000000001.title").contains("第三章 · 制造样本"),"ch3 title");
+  must(lang.getString("chapter.5100000000000008.title").contains("第四章 · 调度样本"),"ch4 title");
+  must(lang.getString("chapter.5100000000000011.title").contains("第五章 · 轨道样本"),"ch5 title");
+  must(lang.getString("chapter.5100000000000010.title").contains("第六章 · 深空样本"),"ch6 title");
   must(lang.getString("chapter.5100000000000002.title").contains("专题一 · 发电"),"topic1 title");
   must(lang.getString("quest.5200000000000105.title").equals("先来张工作台"),"workbench title");
   must(lang.getString("quest.5200000000000019.title").equals("精炼站 Mk.I"),"refiner quest title");

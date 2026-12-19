@@ -1,0 +1,27 @@
+{
+  "type": "sencly:assembly",
+  "ticks": 80,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:roller_set"
+    },
+    "B": {
+      "item": "sencly:copper_wire"
+    },
+    "C": {
+      "item": "create:shaft"
+    },
+    "D": {
+      "item": "minecraft:copper_ingot"
+    }
+  },
+  "result": {
+    "id": "sencly:belt",
+    "count": 32
+  }
+}

@@ -1,16 +1,27 @@
 {
-  "type": "minecraft:crafting_shapeless",
+  "type": "sencly:assembly",
+  "ticks": 80,
   "category": "redstone",
-  "ingredients": [
-    {
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
       "item": "sencly:splitter"
     },
-    {
-      "item": "sencly:servo_motor"
+    "B": {
+      "item": "sencly:pick_head"
+    },
+    "C": {
+      "item": "sencly:relay_board"
+    },
+    "D": {
+      "item": "sencly:roller_set"
     }
-  ],
+  },
   "result": {
     "id": "sencly:sorter",
-    "count": 1
+    "count": 2
   }
 }

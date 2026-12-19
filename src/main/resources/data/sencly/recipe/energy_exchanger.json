@@ -8,10 +8,10 @@
   ],
   "key": {
     "C": {
-      "item": "sencly:cable_hv"
+      "item": "sencly:plant_cable"
     },
     "P": {
-      "item": "sencly:circuit_hv"
+      "item": "sencly:process_board"
     },
     "A": {
       "item": "sencly:energy_cell"
@@ -23,7 +23,7 @@
       "item": "sencly:structure_substrate"
     },
     "H": {
-      "item": "sencly:hull_hv"
+      "item": "sencly:sealed_frame"
     }
   },
   "result": {

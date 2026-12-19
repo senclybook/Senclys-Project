@@ -74,7 +74,7 @@ public final class ResearchTreeTest {
             var cost = node.cost();
             int before = spent.size();
             for (int i = 0; i < 5; i++) {
-                int[] stock = {cost.blue(), cost.red(), cost.yellow(), cost.purple(), cost.green()};
+                int[] stock = {cost.power(), cost.material(), cost.fabrication(), cost.routing(), cost.orbital()};
                 if (--stock[i] < 0) continue;
                 check(unlock(known, node.id(), new Cost(stock[0], stock[1], stock[2], stock[3], stock[4]), spent::add) == Result.SHORT);
                 check(!known.contains(node.id()) && spent.size() == before);
@@ -106,7 +106,7 @@ public final class ResearchTreeTest {
             var cost = node.cost();
             int before = spent.size();
             for (int i = 0; i < 5; i++) {
-                int[] stock = {cost.blue(), cost.red(), cost.yellow(), cost.purple(), cost.green()};
+                int[] stock = {cost.power(), cost.material(), cost.fabrication(), cost.routing(), cost.orbital()};
                 if (--stock[i] < 0) continue;
                 check(unlock(known, node.id(), new Cost(stock[0], stock[1], stock[2], stock[3], stock[4]), spent::add) == Result.SHORT);
                 check(!known.contains(node.id()) && spent.size() == before);
@@ -122,7 +122,7 @@ public final class ResearchTreeTest {
             var cost = node.cost();
             int before = spent.size();
             for (int i = 0; i < 5; i++) {
-                int[] stock = {cost.blue(), cost.red(), cost.yellow(), cost.purple(), cost.green()};
+                int[] stock = {cost.power(), cost.material(), cost.fabrication(), cost.routing(), cost.orbital()};
                 if (--stock[i] < 0) continue;
                 check(unlock(known, node.id(), new Cost(stock[0], stock[1], stock[2], stock[3], stock[4]), spent::add) == Result.SHORT);
                 check(!known.contains(node.id()) && spent.size() == before);

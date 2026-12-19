@@ -15,10 +15,10 @@
       "item": "sencly:casimir_crystal"
     },
     "M": {
-      "item": "sencly:circuit_ev"
+      "item": "sencly:nav_module"
     },
     "P": {
-      "item": "sencly:matrix_purple"
+      "item": "sencly:routing_data"
     }
   },
   "result": {

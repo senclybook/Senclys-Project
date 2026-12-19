@@ -73,6 +73,16 @@ public final class BeltRenderer implements BlockEntityRenderer<Machine> {
     private void draw(Machine m,ItemStack item,Direction dir,float distance,PoseStack pose,
                       MultiBufferSource buffer,int light,int overlay) {
         if(item.isEmpty()) return;
+        if(item.is(BundleStation.PAIR.get())){
+            var goods=BundleStation.contents(item);
+            if(goods.isEmpty())return;
+            draw(m,goods,dir,distance,pose,buffer,light,overlay);
+            pose.pushPose();
+            pose.translate(0,.14,0);
+            draw(m,goods,dir,distance,pose,buffer,light,overlay);
+            pose.popPose();
+            return;
+        }
         pose.pushPose();
         pose.translate(0.5+dir.getStepX()*distance,0.355,0.5+dir.getStepZ()*distance);
         pose.mulPose(Axis.XP.rotationDegrees(-90));

@@ -7,7 +7,7 @@ import javax.imageio.ImageIO;
 /**
  * Canonical GTNH 32x32 textures for Mid-Game Purple/Green Matrices & Dyson Swarm Multiblocks:
  * 4 block faces (dyson_casing, rail_ejector_front, ray_receiver_front, dyson_top)
- * + 4 GTNH 32x32 item sprites (matrix_purple, matrix_green, solar_sail, graviton_lens)
+ * + 4 GTNH 32x32 item sprites (routing_data, orbital_data, solar_sail, graviton_lens)
  * with strict binary alpha & >=2px margin.
  */
 public class DysonArt {
@@ -191,19 +191,19 @@ public class DysonArt {
 
         // 5. Unified 5-Color DSP/GTNH Matrix Cubes (all matching canonical Green Matrix style!)
         drawMatrixCube(B0, B1, B2, B3, B4);
-        saveItem("matrix_blue");
+        saveItem("power_data");
 
         drawMatrixCube(R0, R1, R2, R3, R4);
-        saveItem("matrix_red");
+        saveItem("material_data");
 
         drawMatrixCube(Y0, Y1, Y2, Y3, Y4);
-        saveItem("matrix_yellow");
+        saveItem("fabrication_data");
 
         drawMatrixCube(P0, P1, P2, P3, P4);
-        saveItem("matrix_purple");
+        saveItem("routing_data");
 
         drawMatrixCube(E0, E1, E2, E3, E4);
-        saveItem("matrix_green");
+        saveItem("orbital_data");
 
         // 7. Solar Sail (32x32 GTNH hexagonal golden gossamer photovoltaic sail)
         start(true);

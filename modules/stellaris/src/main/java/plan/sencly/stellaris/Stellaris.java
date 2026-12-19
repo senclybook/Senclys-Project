@@ -107,14 +107,14 @@ public final class Stellaris {
             }
             // Mid-game Purple Information Matrix & Green Gravity Matrix synthesis in the GTNH Matrix Tower.
             MatrixManufacturer.registerBatch(
-                "sencly:matrix_purple", 180,
-                Map.of("sencly_stellaris:titanium_alloy", 1, "sencly:circuit_ev", 1,
+                "sencly:routing_data", 180,
+                Map.of("sencly_stellaris:titanium_alloy", 1, "sencly:nav_module", 1,
                     "sencly:silicon_wafer", 2, "sencly:plastic_sheet", 2)
             );
             MatrixManufacturer.registerBatch(
-                "sencly:matrix_green", 220,
-                Map.of("sencly:matrix_purple", 1, "sencly:graviton_lens", 1,
-                    "sencly:casimir_crystal", 1, "sencly:circuit_ev", 1)
+                "sencly:orbital_data", 220,
+                Map.of("sencly:routing_data", 1, "sencly:graviton_lens", 1,
+                    "sencly:casimir_crystal", 1, "sencly:nav_module", 1)
             );
         });
     }
@@ -296,7 +296,7 @@ public final class Stellaris {
 
     static void showPlayerChart(ServerPlayer player) {
         if (!canSurvey(player)) {
-            Sencly.tell(player, "尚未解锁「恒星系勘测」科技。请先按 T 在科技树提交研究（电磁矩阵×16、能量矩阵×12、结构矩阵×4）。");
+            Sencly.tell(player, "尚未解锁「恒星系勘测」科技。请先按 T 在科技树提交研究（动力样本×16、材料样本×12、制造样本×4）。");
             return;
         }
         StarterGalaxy.SystemPlan plan;
@@ -343,7 +343,7 @@ public final class Stellaris {
 
     static void showFlightReadiness(ServerPlayer player) {
         if (!canDepart(player)) {
-            Sencly.tell(player, "尚未解锁「星际航行」科技，禁止离开母星。请先完成「精密工程」与「恒星系勘测」，再按 T 提交「星际航行」（电磁矩阵×24、能量矩阵×16、结构矩阵×12）。");
+            Sencly.tell(player, "尚未解锁「星际航行」科技，禁止离开母星。请先完成「精密工程」与「恒星系勘测」，再按 T 提交「星际航行」（动力样本×24、材料样本×16、制造样本×12）。");
             return;
         }
         StarterGalaxy.SystemPlan plan;

@@ -11,13 +11,13 @@
       "item": "sencly:antimatter_fuel_rod"
     },
     "W": {
-      "item": "sencly:matrix_white"
+      "item": "sencly:deep_space_data"
     },
     "C": {
-      "item": "sencly:circuit_luv"
+      "item": "sencly:stellar_chip"
     },
     "H": {
-      "item": "sencly:hull_luv"
+      "item": "sencly:stellar_frame"
     }
   },
   "result": {

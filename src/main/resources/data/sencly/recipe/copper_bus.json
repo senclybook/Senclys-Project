@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "energy",
+  "ticks": 64,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:copper_wire"
+    },
+    "B": {
+      "item": "sencly:copper_wire"
+    },
+    "C": {
+      "item": "minecraft:copper_ingot"
+    },
+    "D": {
+      "item": "oritech:electrum_ingot"
+    }
+  },
+  "result": {
+    "id": "sencly:copper_bus",
+    "count": 6
+  }
+}

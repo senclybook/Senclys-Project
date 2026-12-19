@@ -74,7 +74,7 @@ public final class ChemicalTower {
         new Reaction("slice_boule", 160,
             Map.of("sencly:silicon_boule", 1, "sencly:sulfuric_acid", 1, "minecraft:glass", 1),
             "sencly:silicon_wafer", 8, "", 0),
-        // GTNH-style DSP material chain (v0.4): carbon -> crystals -> strange matter -> antimatter.
+        // modular DSP material chain (v0.4): carbon -> crystals -> strange matter -> antimatter.
         new Reaction("antimatter_fuel_rod", 400,
             Map.of("sencly:antimatter", 2, "sencly:annihilation_sphere", 1, "sencly:crystal_lattice", 2),
             "sencly:antimatter_fuel_rod", 1, "", 0),
@@ -82,10 +82,10 @@ public final class ChemicalTower {
             Map.of("sencly:strange_matter", 2, "sencly:carbon_nanotube", 2, "sencly_stellaris:titanium_alloy", 2),
             "sencly:annihilation_sphere", 2, "", 0),
         new Reaction("critical_photon", 360,
-            Map.of("sencly:antimatter", 1, "sencly:graviton_lens", 1, "sencly:matrix_purple", 1),
+            Map.of("sencly:antimatter", 1, "sencly:graviton_lens", 1, "sencly:routing_data", 1),
             "sencly:critical_photon", 2, "", 0),
         new Reaction("antimatter", 400,
-            Map.of("sencly:strange_matter", 1, "sencly:particle_container", 1, "sencly:matrix_green", 1, "sencly:sulfuric_acid", 1),
+            Map.of("sencly:strange_matter", 1, "sencly:particle_container", 1, "sencly:orbital_data", 1, "sencly:sulfuric_acid", 1),
             "sencly:antimatter", 1, "", 0),
         new Reaction("strange_matter", 320,
             Map.of("sencly:particle_container", 2, "sencly:casimir_crystal", 1, "sencly_stellaris:titanium_alloy", 2, "sencly:sulfuric_acid", 1),
@@ -234,7 +234,8 @@ public final class ChemicalTower {
 
         ReactorBE(BlockPos pos, BlockState state) { super(TYPE.get(), pos, state); }
 
-        @Override public MultiblockBlueprint blueprint() { return MultiblockBlueprint.CHEMICAL_TOWER; }
+        @Override public UUID factoryTeam() { return team; }
+    @Override public MultiblockBlueprint blueprint() { return MultiblockBlueprint.CHEMICAL_TOWER; }
         @Override public MultiblockBlueprint.Facing preferredFacing() { return lastFacing; }
         @Override public IItemHandler multiblockItems() { return !isRemoved() && formed ? port : null; }
         @Override public int receiveMultiblockEnergy(int maxReceive, boolean simulate) { return receiveEnergy(maxReceive, simulate); }

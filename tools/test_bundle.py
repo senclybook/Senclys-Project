@@ -198,7 +198,7 @@ class ReleaseTests(unittest.TestCase):
         if (bundle.ROOT / lang).exists():
             self.assertEqual(text, (bundle.ROOT / lang).read_text(encoding="utf8"))
 
-    def test_gtnh_item_textures_32x(self):
+    def test_component_item_textures_32x(self):
         """All authored item textures across core and satellite modules follow GTNH 32x32 default style."""
         roots = [bundle.ROOT / "src/main/resources/assets"]
         roots.extend((bundle.ROOT / "modules").glob("*/src/main/resources/assets"))

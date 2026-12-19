@@ -1,30 +1,24 @@
 {
-  "type": "sencly:research_shaped",
+  "type": "sencly:assembly",
   "requires": "lithography",
-  "category": "misc",
+  "ticks": 216,
+  "category": "redstone",
   "pattern": [
-    "GLG",
-    "VFV",
-    "PRP"
+    "AB",
+    "CD"
   ],
   "key": {
-    "G": {
-      "item": "sencly:research_glass"
-    },
-    "L": {
-      "item": "sencly:focus_lens"
-    },
-    "V": {
-      "item": "sencly:vector_motor"
-    },
-    "F": {
+    "A": {
       "item": "sencly:sealed_frame"
     },
-    "P": {
-      "item": "sencly:processor"
+    "B": {
+      "item": "sencly:alignment_stage"
     },
-    "R": {
-      "item": "sencly:circuit_hv"
+    "C": {
+      "item": "sencly:focus_lens"
+    },
+    "D": {
+      "item": "sencly:process_board"
     }
   },
   "result": {

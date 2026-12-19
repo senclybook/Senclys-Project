@@ -245,7 +245,7 @@ def check(root, lock=None):
         warn_tech_key(root)
     if count == 150:
         with ZipFile(core) as jar:
-            if not {"plan/sencly/Fabricator.class", "plan/sencly/GtnhParts.class"}.issubset(jar.namelist()):
+            if not {"plan/sencly/Fabricator.class", "plan/sencly/ProductionParts.class"}.issubset(jar.namelist()):
                 raise ValueError("150 任务需要配套的六阶工业核心")
         return "150 任务 · 六阶工业与星潮防线"
     if count == 103:

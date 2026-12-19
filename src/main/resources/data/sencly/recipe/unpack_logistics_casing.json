@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "A"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:pallet_logistics_casing"
+    }
+  },
+  "result": {
+    "id": "sencly:logistics_casing",
+    "count": 9
+  }
+}

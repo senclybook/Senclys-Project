@@ -1,0 +1,29 @@
+{
+  "type": "sencly:fabrication",
+  "requires": "rapid_haul",
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:timing_belt",
+      "count": 12
+    },
+    {
+      "id": "sencly:guide_rail",
+      "count": 4
+    },
+    {
+      "id": "sencly:maglev_motor",
+      "count": 1
+    },
+    {
+      "id": "sencly:magnetic_coil",
+      "count": 8
+    }
+  ],
+  "ticks": 128,
+  "rate": 340,
+  "result": {
+    "id": "sencly:maglev_belt",
+    "count": 20
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "type": "sencly:assembly",
+  "ticks": 60,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:motor"
+    },
+    "B": {
+      "item": "sencly:fluid_pipe"
+    },
+    "C": {
+      "item": "sencly:copper_wire"
+    },
+    "D": {
+      "item": "sencly:steel_gear"
+    }
+  },
+  "result": {
+    "id": "sencly:feed_pump",
+    "count": 2
+  }
+}

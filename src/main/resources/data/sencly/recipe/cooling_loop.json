@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "energy",
+  "ticks": 44,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:feed_pump"
+    },
+    "B": {
+      "item": "sencly:fluid_pipe"
+    },
+    "C": {
+      "item": "sencly:load_beam"
+    },
+    "D": {
+      "item": "sencly:copper_bus"
+    }
+  },
+  "result": {
+    "id": "sencly:cooling_loop",
+    "count": 12
+  }
+}

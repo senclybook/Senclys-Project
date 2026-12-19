@@ -59,7 +59,7 @@ import plan.sencly.multiblock.MultiblockHost;
 
 /**
  * Post-Titanium GTNH Multiblock Logistics Towers:
- * - Planetary Logistics Tower (PLS, DSP-style compact 3x3 spire: no pedestal, hub + shaft + 3x3 dish deck + 1x1 mast): intra-planet drone shipping across 16 channels (requires planetary_logistics)
+ * - Planetary Logistics Tower (PLS, orbital compact 3x3 spire: no pedestal, hub + shaft + 3x3 dish deck + 1x1 mast): intra-planet drone shipping across 16 channels (requires planetary_logistics)
  * - Interstellar Logistics Tower (ILS, 7x7x8 starport): cross-dimension orbital vessel shipping (Overworld <-> Moon <-> Mars)
  *   including charged sencly:energy_cell transport with full component/NBT preservation (requires interstellar_logistics).
  */
@@ -342,7 +342,8 @@ public final class LogisticsTower {
             return st.is(VESSEL.get()) ? Math.min(LogisticsMath.MAX_VESSELS, st.getCount()) : 0;
         }
 
-        @Override public MultiblockBlueprint blueprint() {
+        @Override public UUID factoryTeam() { return team; }
+    @Override public MultiblockBlueprint blueprint() {
             return isInterstellar() ? MultiblockBlueprint.INTERSTELLAR_TOWER : MultiblockBlueprint.PLANETARY_TOWER;
         }
         @Override public MultiblockBlueprint.Facing preferredFacing() { return lastFacing; }

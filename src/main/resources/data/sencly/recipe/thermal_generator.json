@@ -8,16 +8,16 @@
   ],
   "key": {
     "C": {
-      "item": "sencly:circuit_mv"
+      "item": "sencly:relay_board"
     },
     "T": {
       "item": "sencly:turbine"
     },
     "G": {
-      "item": "sencly:cable_mv"
+      "item": "sencly:copper_bus"
     },
     "H": {
-      "item": "sencly:hull_mv"
+      "item": "sencly:reinforced_frame"
     },
     "E": {
       "item": "sencly:energy_substrate"

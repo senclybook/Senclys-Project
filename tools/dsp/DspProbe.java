@@ -25,7 +25,7 @@ import plan.sencly.personal.PersonalTech;
 /** Compile ONLY into an isolated test jar. Writes to a disposable world called dsp-probe. */
 @EventBusSubscriber(modid = "sencly")
 public final class DspProbe {
-    static final String[] COLORS = {"matrix_blue","matrix_red","matrix_yellow"};
+    static final String[] COLORS = {"power_data","material_data","fabrication_data"};
     static void check(boolean ok, String why) {
         if (!ok) throw new AssertionError(why);
     }
@@ -135,7 +135,7 @@ public final class DspProbe {
             check(port.insertItem(i, new ItemStack(parts.get(i), i==2 || i==5 ? 2 : 1), false).isEmpty(), "lab feed " + i);
         }
         lab.tick();
-        check(fe.getEnergyStored()==0 && lab.getItem(8).is(item("matrix_red")) && lab.getItem(8).getCount()==4, "red job preempted by blue");
+        check(fe.getEnergyStored()==0 && lab.getItem(8).is(item("material_data")) && lab.getItem(8).getCount()==4, "red job preempted by blue");
         var beltPos=pos.north();
         check(level.isEmptyBlock(beltPos),"occupied belt position");
         level.setBlockAndUpdate(beltPos,Industry.BELT.get().defaultBlockState().setValue(MachineBlock.FACING,Direction.NORTH));
@@ -148,7 +148,7 @@ public final class DspProbe {
         check(belt.cargo.isEmpty() && lab.getItem(8).getCount()==4,"belt pulled during research");
         lab.toggle();
         pull.invoke(belt);
-        check(belt.cargo.is(item("matrix_red")) && belt.cargo.getCount()==1 && lab.getItem(8).getCount()==3, "belt output");
+        check(belt.cargo.is(item("material_data")) && belt.cargo.getCount()==1 && lab.getItem(8).getCount()==3, "belt output");
         check(lab.getItem(2).getCount()==1 && lab.getItem(4).getCount()==1 && lab.getItem(5).getCount()==2,"inputs corrupted");
         belt.cargo=ItemStack.EMPTY;
         level.removeBlock(beltPos,false);

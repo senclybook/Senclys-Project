@@ -351,7 +351,7 @@ public final class Smoke {
                     check(liveMotion,"client received moving half-slot snapshots");
                     var file=ClientQuestFile.INSTANCE;
                     check(file!=null && file.getAllChapters().size()==QUEST_CHAPTERS && file.getAllTasks().size()==QUEST_COUNT,"client quest sync");
-                    for(String title:new String[]{"第一章 · 电磁矩阵","第二章 · 能量矩阵"})
+                    for(String title:new String[]{"第一章 · 动力样本","第二章 · 材料样本"})
                         check(file.getAllChapters().stream().anyMatch(c->title.equals(c.getTitle().getString())),"Chinese quest title: "+title);
                     var quests=file.getAllChapters().stream().flatMap(c->c.getQuests().stream()).toList();
                     check(quests.size()==QUEST_COUNT && quests.stream().allMatch(q->!q.getDescription().isEmpty()),"all quest descriptions");
@@ -461,8 +461,8 @@ public final class Smoke {
                     sp.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(FieldKit.LASER2.get()));
                 }
                 if(fastLaserTicks==100) {
-                    sp.getInventory().add(new ItemStack(MatrixManufacturer.item("sencly:matrix_blue"), 16));
-                    sp.getInventory().add(new ItemStack(MatrixManufacturer.item("sencly:matrix_red"), 12));
+                    sp.getInventory().add(new ItemStack(MatrixManufacturer.item("sencly:power_data"), 16));
+                    sp.getInventory().add(new ItemStack(MatrixManufacturer.item("sencly:material_data"), 12));
                     plan.sencly.research.Research.unlockTree(sp, false);
                 }
                 if(fastLaserTicks==118) {
@@ -1662,18 +1662,18 @@ public final class Smoke {
         chem.tickServer(l);
         check(chem.getItem(0).getCount()==1 && chem.getEnergyStored()==30_000,"locked chemistry retains both stock and power");
         // 6b. Live Mid-Game Team-Gated Purple & Green Matrix synthesis + WorkshopVisual WORKING state + 3x3 WrenchGrid!
-        var purpleItem = MatrixManufacturer.item("sencly:matrix_purple");
-        var greenItem = MatrixManufacturer.item("sencly:matrix_green");
+        var purpleItem = MatrixManufacturer.item("sencly:routing_data");
+        var greenItem = MatrixManufacturer.item("sencly:orbital_data");
         // Unlock team tech nodes up through gravity_matrix so audit-round15 team tech gate is live-verified!
         plan.sencly.research.Research.unlockTree(p, false);
         for (String nodeId : plan.sencly.research.ResearchTree.NODES.keySet()) {
             if (nodeId.equals("antimatter_engineering")) break;
             var cost = plan.sencly.research.ResearchTree.NODES.get(nodeId).cost();
-            if (cost.blue() > 0) p.getInventory().add(new ItemStack(MatrixManufacturer.item("sencly:matrix_blue"), cost.blue()));
-            if (cost.red() > 0) p.getInventory().add(new ItemStack(MatrixManufacturer.item("sencly:matrix_red"), cost.red()));
-            if (cost.yellow() > 0) p.getInventory().add(new ItemStack(MatrixManufacturer.item("sencly:matrix_yellow"), cost.yellow()));
-            if (cost.purple() > 0) p.getInventory().add(new ItemStack(purpleItem, cost.purple()));
-            if (cost.green() > 0) p.getInventory().add(new ItemStack(greenItem, cost.green()));
+            if (cost.power() > 0) p.getInventory().add(new ItemStack(MatrixManufacturer.item("sencly:power_data"), cost.power()));
+            if (cost.material() > 0) p.getInventory().add(new ItemStack(MatrixManufacturer.item("sencly:material_data"), cost.material()));
+            if (cost.fabrication() > 0) p.getInventory().add(new ItemStack(MatrixManufacturer.item("sencly:fabrication_data"), cost.fabrication()));
+            if (cost.routing() > 0) p.getInventory().add(new ItemStack(purpleItem, cost.routing()));
+            if (cost.orbital() > 0) p.getInventory().add(new ItemStack(greenItem, cost.orbital()));
             check(plan.sencly.research.Research.research(p, nodeId), "team tech unlocked live: " + nodeId);
         }
         for (int t = 0; t < 125; t++) chem.tickServer(l);
@@ -1691,7 +1691,7 @@ public final class Smoke {
         lab.manufacturing = true;
         lab.receiveEnergy(30_000, false);
         lab.setItem(0, new ItemStack(plan.sencly.stellaris.StellarisItems.TITANIUM_ALLOY.get(), 1));
-        lab.setItem(1, new ItemStack(MatrixManufacturer.item("sencly:circuit_ev"), 1));
+        lab.setItem(1, new ItemStack(MatrixManufacturer.item("sencly:nav_module"), 1));
         lab.setItem(2, new ItemStack(ChemicalTower.SILICON_WAFER.get(), 2));
         lab.setItem(3, new ItemStack(ChemicalTower.PLASTIC_SHEET.get(), 2));
         lab.tick();
@@ -1703,7 +1703,7 @@ public final class Smoke {
         lab.setItem(0, new ItemStack(purpleItem, 1));
         lab.setItem(1, new ItemStack(DysonSwarm.GRAVITON_LENS.get(), 1));
         lab.setItem(2, new ItemStack(MatrixManufacturer.item("sencly:casimir_crystal"), 1));
-        lab.setItem(3, new ItemStack(MatrixManufacturer.item("sencly:circuit_ev"), 1));
+        lab.setItem(3, new ItemStack(MatrixManufacturer.item("sencly:nav_module"), 1));
         for (int t = 0; t < 225; t++) lab.tick();
         check(lab.getItem(8).is(greenItem) && lab.getItem(8).getCount() == 4,
             "Matrix Tower produced 4x Green Gravity Matrix live");

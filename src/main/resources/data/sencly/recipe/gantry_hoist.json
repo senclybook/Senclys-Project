@@ -1,0 +1,29 @@
+{
+  "type": "sencly:fabrication",
+  "requires": "interstellar_logistics",
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:hydraulic_clamp",
+      "count": 2
+    },
+    {
+      "id": "sencly:alignment_stage",
+      "count": 2
+    },
+    {
+      "id": "sencly:maglev_motor",
+      "count": 1
+    },
+    {
+      "id": "sencly:routing_chip",
+      "count": 1
+    }
+  ],
+  "ticks": 148,
+  "rate": 660,
+  "result": {
+    "id": "sencly:gantry_hoist",
+    "count": 2
+  }
+}

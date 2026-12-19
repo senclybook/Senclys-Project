@@ -38,7 +38,7 @@ public class SaveProbe {
    ck(key!=null&&key.equals(Research.teamId(b))&&!key.equals(Research.teamId(c))&&Research.teamId(c)!=null,"teams");
    var d=f.getOrCreateTeamData(key);var other=f.getOrCreateTeamData(Research.teamId(c));
    var root=f.getTask(0x5300000000000001L);var t=f.getTask(0x5300000000000105L);var r=f.getReward(0x5400000000000105L);
-   var blue=BuiltInRegistries.ITEM.get(ResourceLocation.parse("sencly:matrix_blue"));
+   var blue=BuiltInRegistries.ITEM.get(ResourceLocation.parse("sencly:power_data"));
    var inv=a.getInventory();var check=Path.of("save-check.txt");
    if(!read){
     ck(!Research.isTreeUnlocked(a)&&!d.isCompleted(root),"fresh");

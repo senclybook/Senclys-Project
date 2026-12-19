@@ -18,7 +18,7 @@
       "item": "sencly:quantum_core"
     },
     "F": {
-      "item": "sencly:hull_luv"
+      "item": "sencly:stellar_frame"
     },
     "C": {
       "item": "sencly:dyson_casing"
@@ -27,7 +27,7 @@
       "item": "sencly:warp_drive"
     },
     "A": {
-      "item": "sencly:robot_arm_luv"
+      "item": "sencly:gantry_hoist"
     }
   },
   "result": {

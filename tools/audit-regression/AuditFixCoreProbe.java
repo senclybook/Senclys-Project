@@ -152,7 +152,7 @@ public final class AuditFixCoreProbe {
         data.putUUID("ResearchTeam",owner);
         lab.loadWithComponents(data,l.registryAccess());
         grant(l,other,"information_matrix");
-        var purple=MatrixManufacturer.RECIPES.stream().filter(x->x.product().equals("sencly:matrix_purple")).findFirst().orElseThrow();
+        var purple=MatrixManufacturer.RECIPES.stream().filter(x->x.product().equals("sencly:routing_data")).findFirst().orElseThrow();
         int i=0;
         for(var input:purple.inputs().entrySet()) lab.setItem(i++,new ItemStack(MatrixManufacturer.item(input.getKey()),input.getValue()));
         int power=lab.receiveEnergy(20*purple.ticks(),false);

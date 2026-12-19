@@ -45,7 +45,7 @@ public final class R30Progress {
             String science = "sencly research unlock energy";
             String personal = "sencly_personal unlock stride_1";
             check(execute(a,science)==0 && execute(b,personal)==0, "empty wallet");
-            var blue = BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse("sencly:matrix_blue")).orElseThrow();
+            var blue = BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse("sencly:power_data")).orElseThrow();
             a.getInventory().items.set(0,new ItemStack(blue,5));
             a.getInventory().offhand.set(0,new ItemStack(blue,4));
             b.getInventory().offhand.set(0,new ItemStack(blue,5));
@@ -57,21 +57,21 @@ public final class R30Progress {
             manager.playerLoggedIn(spectator,spectator.getUUID(),spectator.getGameProfile().getName());
             spectator.getInventory().items.set(0,new ItemStack(blue,10));
             check(Research.teamId(spectator)!=null && execute(spectator,science)==0 && execute(spectator,personal)==0
-                    && !Research.isTreeUnlocked(spectator) && Research.available(spectator).blue()==10, "spectator");
+                    && !Research.isTreeUnlocked(spectator) && Research.available(spectator).power()==10, "spectator");
             int x=execute(a,science), y=execute(b,personal);
             boolean stock=Boolean.getBoolean("sencly.r30Stock");
             if (stock) {
-                check(x==0 && y==0 && Research.available(a).blue()==9 && Research.available(b).blue()==5,"expected both refused");
+                check(x==0 && y==0 && Research.available(a).power()==9 && Research.available(b).power()==5,"expected both refused");
                 check(Research.unlockTree(a,false) && Research.unlockTree(b,false),"simulate normal polling");
                 x=execute(a,science); y=execute(b,personal);
             }
             check(x==1 && y==1 && Research.isTreeUnlocked(a) && Research.isTreeUnlocked(b),"submission");
             check(Research.isUnlocked(a,"energy") && !Research.isUnlocked(b,"energy"),"wrong team science");
             check(PersonalTech.rank(a,PersonalTech.Track.STRIDE)==0 && PersonalTech.rank(b,PersonalTech.Track.STRIDE)==1,"wrong team personal");
-            check(Research.available(a).blue()==1 && Research.available(b).blue()==1,"wrong charge");
+            check(Research.available(a).power()==1 && Research.available(b).power()==1,"wrong charge");
             a.getInventory().items.set(0,new ItemStack(blue,10));
             b.getInventory().items.set(0,new ItemStack(blue,10));
-            check(execute(a,science)==0 && execute(b,personal)==0 && Research.available(a).blue()==11 && Research.available(b).blue()==11,"repeat payment");
+            check(execute(a,science)==0 && execute(b,personal)==0 && Research.available(a).power()==11 && Research.available(b).power()==11,"repeat payment");
             var data=world.getDataStorage().get(new net.minecraft.world.level.saveddata.SavedData.Factory<>(TeamProgress::new,TeamProgress::read),"sencly_team_tech");
             var decoded=TeamProgress.read(data.save(new net.minecraft.nbt.CompoundTag(),world.registryAccess()),world.registryAccess());
             check(decoded.valid && decoded.entry(Research.teamId(a)).treeUnlocked && decoded.entry(Research.teamId(b)).treeUnlocked

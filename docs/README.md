@@ -12,7 +12,7 @@
 | [data/](data/) | 整合包任务奖励数值表（由 `tools/reward_overlay.py` 校验渲染） | [quest-rewards.csv](data/quest-rewards.csv) |
 | [images/](images/) | `README.md` 实机演示、1920×1080 客户端主界面与 3D 戴森球观测站截图（共 15 张） | `title_dyson.png`、`dyson_sphere_live.png`、`arrival-*.png`、`factory.png`、`quests.png`、`technology.png` 等 |
 
-> 说明：GTNH 32×32 风格已升格为全项目默认内置物品贴图规范（覆盖 `sencly` 与 `sencly_stellaris` 全部物品），原外部资源包与历史补丁已清理，可复用的 GTNH 贴图生成脚本归档至 [`tools/art/gtnh/`](../tools/art/gtnh/) 与 [`tools/art/StellarisArt.java`](../tools/art/StellarisArt.java)。
+> 说明：GTNH 32×32 风格已升格为全项目默认内置物品贴图规范（覆盖 `sencly` 与 `sencly_stellaris` 全部物品），原外部资源包与历史补丁已清理，可复用的 GTNH 贴图生成脚本归档至 [`tools/art/industrial/`](../tools/art/industrial/) 与 [`tools/art/StellarisArt.java`](../tools/art/StellarisArt.java)。
 
 ## 仓库顶层结构总览
 

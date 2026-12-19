@@ -40,8 +40,11 @@ public final class Warehouse {
     static final DeferredBlock<WarehouseBlock> BLOCK = Industry.BLOCKS.registerBlock(ID,
         WarehouseBlock::new, Properties.of().strength(2.5F, 6).sound(SoundType.METAL).pushReaction(PushReaction.BLOCK));
     static final DeferredItem<BlockItem> ITEM = Sencly.ITEMS.registerItem(ID, p -> ItemHints.block(BLOCK.get(), p, ID));
+    public static final DeferredBlock<WarehouseBlock> CRATE=Industry.BLOCKS.registerBlock("construction_crate",
+        WarehouseBlock::new,Properties.of().strength(3.5F,8).sound(SoundType.METAL).pushReaction(PushReaction.BLOCK));
+    static final DeferredItem<BlockItem> CRATE_ITEM=Sencly.ITEMS.registerItem("construction_crate",p->ItemHints.block(CRATE.get(),p,"construction_crate"));
     static final Supplier<BlockEntityType<Stock>> TYPE = Industry.TYPES.register(ID,
-        () -> BlockEntityType.Builder.of(Stock::new, BLOCK.get()).build(null));
+        () -> BlockEntityType.Builder.of(Stock::new, BLOCK.get(),CRATE.get()).build(null));
 
     static void register(IEventBus bus) {
         bus.addListener(Warehouse::capabilities);
@@ -56,6 +59,13 @@ public final class Warehouse {
 
         @Override public Stock newBlockEntity(BlockPos pos, BlockState state) {
             return new Stock(pos, state);
+        }
+
+        @Override public void setPlacedBy(Level level,BlockPos pos,BlockState state,net.minecraft.world.entity.LivingEntity owner,ItemStack stack){
+            if(state.is(CRATE.get())&&owner instanceof net.minecraft.server.level.ServerPlayer player&&level.getBlockEntity(pos) instanceof Stock stock){
+                var id=plan.sencly.research.Research.teamId(player);
+                if(id!=null){stock.getPersistentData().putUUID("BuilderTeam",id);stock.setChanged();}
+            }
         }
 
         @Override protected MenuProvider getMenuProvider(BlockState state, Level level, BlockPos pos) {
@@ -126,7 +136,7 @@ public final class Warehouse {
         @Override public int getContainerSize() { return capacity; }
         @Override protected NonNullList<ItemStack> getItems() { return items; }
         @Override protected void setItems(NonNullList<ItemStack> items) { this.items = items; }
-        @Override protected Component getDefaultName() { return Component.translatable("container.sencly.warehouse"); }
+        @Override protected Component getDefaultName() { return getBlockState().is(CRATE.get())?CRATE.get().getName():Component.translatable("container.sencly.warehouse"); }
 
         @Override protected AbstractContainerMenu createMenu(int id, Inventory inventory) {
             return ChestMenu.sixRows(id, inventory, this);

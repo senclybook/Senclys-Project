@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "A"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:pallet_reaction_tray"
+    }
+  },
+  "result": {
+    "id": "sencly:reaction_tray",
+    "count": 9
+  }
+}

@@ -36,7 +36,7 @@ import plan.sencly.multiblock.MultiblockBlocks;
  *  1. Matrix Research Station production (all 5 matrices in tier order Blue->Red->Yellow->Purple->Green)
  *  2. Chemical Reaction Tower (all 11 core + Stellaris dual-output reactions)
  *  3. Roller Crusher and Auto Smelter (shared in-game metal recipes)
- *  4. GTNH-style Multiblock Structure Preview (interactive 3D + Layer-by-Layer + Total BOM for all 7 multiblocks)
+ *  4. modular Multiblock Structure Preview (interactive 3D + Layer-by-Layer + Total BOM for all 7 multiblocks)
  *  5. Dedicated assembly jobs and the vanilla smelting link for Refiner Mk.I
  *  6. JEI Ingredient Information pages for off-world Raw Titanium, Dyson Swarm, Energy Exchanger & Structure Projector
  */
@@ -91,23 +91,24 @@ public final class MatrixJei implements IModPlugin {
             "iron_deposit", "copper_deposit", "redstone_deposit", "coal_deposit", "titanium_deposit");
         route(registration, "天书前哨", "terminal", "star_core", "sencly_outpost:relay", "sencly_outpost:arc_sentry",
             "sencly_outpost:coil_round", "power_cable", "belt", "splitter");
-        route(registration, "天书物流", "belt", "splitter", "sorter", "warehouse", "line_probe", "jam_alarm",
+        route(registration, "天书物流", "belt", "timing_belt", "maglev_belt", "pair_loader", "pair_unloader", "splitter", "sorter", "warehouse", "line_probe", "jam_alarm",
             "fluid_tank", "fluid_pipe", "fluid_pump", "planetary_tower", "interstellar_tower",
             "logistics_drone", "logistics_vessel", "logistics_casing");
         route(registration, "天书供电", "coal_generator", "wind_turbine", "solar_panel", "thermal_generator",
             "power_cable", "power_pole", "wire_spool", "accumulator", "power_cell", "charging_dock",
-            "energy_exchanger", "energy_cell", "energy_hatch", "energy_hatch_mv", "energy_hatch_hv", "energy_hatch_ev", "ray_receiver");
+            "transformer", "gas_turbine", "combined_cycle", "plant_cable", "grid_cable", "transit_cable", "superconducting_link",
+            "plant_cell", "grid_cell", "transit_cell", "energy_exchanger", "energy_cell", "energy_hatch", "plant_power_inlet", "grid_power_inlet", "transit_power_inlet", "ray_receiver");
         route(registration, "天书装配", "assembler", "machine_frame", "copper_wire", "coil", "motor",
             "circuit", "circuit_board", "coated_board", "micro_crystal", "processor", "turbine", "vacuum_tube");
-        route(registration, "天书矩阵", "matrix_lab", "matrix_blue", "matrix_red", "matrix_yellow",
-            "matrix_purple", "matrix_green", "matrix_white", "energy_substrate", "structure_substrate");
+        route(registration, "天书矩阵", "matrix_lab", "power_data", "material_data", "fabrication_data",
+            "routing_data", "orbital_data", "deep_space_data", "energy_substrate", "structure_substrate");
         route(registration, "天书化工", "chemical_reactor", "chem_casing", "graphite", "sulfur_dust",
             "sulfuric_acid", "refined_fuel", "plastic_sheet", "silicon_wafer", "graphene", "carbon_nanotube",
             "organic_crystal", "titanium_crystal", "casimir_crystal", "strange_matter", "antimatter",
-            "critical_photon", "annihilation_sphere", "antimatter_fuel_rod", "matrix_white", "artificial_star_core");
-        route(registration, "天书阶梯", GtnhParts.ALL);
+            "critical_photon", "annihilation_sphere", "antimatter_fuel_rod", "deep_space_data", "artificial_star_core");
+        route(registration, "工业零部件", ProductionParts.ALL);
         route(registration, "天书建塔", "structure_projector", "machine_casing", "research_glass",
-            "energy_hatch", "energy_hatch_mv", "energy_hatch_hv", "energy_hatch_ev", "item_hatch", "chem_casing", "logistics_casing", "dyson_casing",
+            "energy_hatch", "plant_power_inlet", "grid_power_inlet", "transit_power_inlet", "item_hatch", "chem_casing", "logistics_casing", "dyson_casing",
             "matrix_lab", "chemical_reactor", "planetary_tower", "interstellar_tower",
             "rail_ejector", "vertical_silo", "ray_receiver");
         route(registration, "天书航天", "sencly_stellaris:star_chart", "sencly_stellaris:orbital_thruster",
@@ -144,8 +145,8 @@ public final class MatrixJei implements IModPlugin {
             registration.addRecipes(worksType(i),Fabricator.recipes(level,i).stream().map(h->h.value()).toList());
         // 1. Matrix production sorted cleanly in progression order (Blue -> Red -> Yellow -> Purple -> Green)
         List<String> matrixOrder = List.of(
-            "sencly:matrix_blue", "sencly:matrix_red", "sencly:matrix_yellow",
-            "sencly:matrix_purple", "sencly:matrix_green", "sencly:matrix_white");
+            "sencly:power_data", "sencly:material_data", "sencly:fabrication_data",
+            "sencly:routing_data", "sencly:orbital_data", "sencly:deep_space_data");
         List<Batch> orderedMatrices = new ArrayList<>(MatrixManufacturer.RECIPES);
         // Optional modules can be absent. Never show a machine card with missing inputs.
         orderedMatrices.removeIf(b -> MatrixManufacturer.item(b.product()) == Items.AIR
@@ -233,7 +234,7 @@ public final class MatrixJei implements IModPlugin {
                 VanillaTypes.ITEM_STACK,
                 Component.literal("【飞船操作】\n"
                     + "· 解锁「星际航行」后，右键登舱抬头爬升过 Y=380 即可冲出大气层进入 3D 恒星系空域。\n"
-                    + "· 驾驶：W/S 推力 · 鼠标转向 · G 脉冲引擎 · 左键舰载激光采小行星 · 引力矩阵解锁后按 [B] 消耗空间翘曲器瞬间跃迁。\n"
+                    + "· 驾驶：W/S 推力 · 鼠标转向 · G 脉冲引擎 · 左键舰载激光采小行星 · 轨道样本解锁后按 [B] 消耗空间翘曲器瞬间跃迁。\n"
                     + "· 补给：手持精炼燃油、燃油桶、煤块或工业蓄电池右键飞船加油；空手潜行右键可收纳回背包。")));
         registration.addIngredientInfo(
             List.of(new ItemStack(DysonSwarm.RAIL_EJECTOR.get()), new ItemStack(DysonSwarm.VERTICAL_SILO.get()),
@@ -252,16 +253,9 @@ public final class MatrixJei implements IModPlugin {
         registration.addRecipeCatalysts(CHEM_TYPE, ChemicalTower.REACTOR.get());
         registerMetalCatalysts(registration);
 
-        // Multiblock Structure Preview catalysts: Projector + all 7 controllers!
-        registration.addRecipeCatalysts(MultiblockJei.TYPE,
-            MultiblockBlocks.PROJECTOR.get(),
-            MatrixContent.LAB.get(),
-            ChemicalTower.REACTOR.get(),
-            LogisticsTower.PLANETARY.get(),
-            LogisticsTower.INTERSTELLAR.get(),
-            DysonSwarm.RAIL_EJECTOR.get(),
-            DysonSwarm.VERTICAL_SILO.get(),
-            DysonSwarm.RAY_RECEIVER.get());
+        registration.addRecipeCatalysts(MultiblockJei.TYPE,MultiblockBlocks.PROJECTOR.get());
+        for(var bp:plan.sencly.multiblock.MultiblockBlueprint.ALL)
+            registration.addRecipeCatalyst(MultiblockJei.blockOf(bp.controllerId()),MultiblockJei.TYPE);
 
         // The Mk.I accepts only a subset of workbench recipes, not the entire CRAFTING tab.
         registration.addRecipeCatalysts(ASSEMBLY_TYPE, Industry.ASSEMBLER.get());

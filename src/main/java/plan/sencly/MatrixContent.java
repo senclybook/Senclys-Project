@@ -67,7 +67,7 @@ public final class MatrixContent {
                 ItemHints.append(lines, "matrix_lab");
             }
         });
-        List.of("matrix_blue", "matrix_red", "matrix_yellow", "matrix_purple", "matrix_green", "matrix_white",
+        List.of("power_data", "material_data", "fabrication_data", "routing_data", "orbital_data", "deep_space_data",
                 "energy_substrate", "structure_substrate")
             .forEach(id -> Sencly.ITEMS.registerItem(id, props -> new Item(props) {
                 @Override public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> lines, TooltipFlag flag) {

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "A"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:pallet_research_glass"
+    }
+  },
+  "result": {
+    "id": "sencly:research_glass",
+    "count": 9
+  }
+}

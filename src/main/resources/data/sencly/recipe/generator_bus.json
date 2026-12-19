@@ -1,0 +1,29 @@
+{
+  "type": "sencly:fabrication",
+  "requires": "gravity_matrix",
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:transit_power_inlet",
+      "count": 2
+    },
+    {
+      "id": "sencly:transit_cable",
+      "count": 8
+    },
+    {
+      "id": "sencly:routing_chip",
+      "count": 1
+    },
+    {
+      "id": "sencly:pressure_frame",
+      "count": 1
+    }
+  ],
+  "ticks": 120,
+  "rate": 3200,
+  "result": {
+    "id": "sencly:generator_bus",
+    "count": 2
+  }
+}

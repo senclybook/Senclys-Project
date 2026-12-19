@@ -38,9 +38,9 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredItem;
 
-/** Stateless cable mesh. Each feed explores up to LIMIT loaded segments, not one tick per cable. */
+/** Four distribution bands. Generators run first, storage makes up the shortfall at level tick end. */
 final class PowerGrid {
-    static final int RATE = 120, LIMIT = 32, CAPACITY = 64_000;
+    static final int RATE = 1_000, CAPACITY = 64_000;
     static final DeferredBlock<Cable> CABLE = Industry.BLOCKS.registerBlock("power_cable", Cable::new,
         Properties.of().strength(1.5F, 4).noOcclusion().sound(SoundType.METAL));
     static final DeferredBlock<Accumulator> ACCUMULATOR = Industry.BLOCKS.registerBlock("accumulator", Accumulator::new,
@@ -49,23 +49,54 @@ final class PowerGrid {
         p -> ItemHints.block(CABLE.get(), p, "power_cable"));
     static final DeferredItem<BlockItem> ACCUMULATOR_ITEM = Sencly.ITEMS.registerItem("accumulator",
         p -> ItemHints.block(ACCUMULATOR.get(), p, "accumulator"));
+    static DeferredBlock<Cable> cable(String name, int tier) {
+        var value=Industry.BLOCKS.registerBlock(name,p->new Cable(p,tier),
+            Properties.of().strength(2,4).noOcclusion().sound(SoundType.METAL));
+        Sencly.ITEMS.registerItem(name,p->ItemHints.block(value.get(),p,name));
+        return value;
+    }
+    static DeferredBlock<Accumulator> bank(String name,int tier) {
+        var value=Industry.BLOCKS.registerBlock(name,p->new Accumulator(p,tier),
+            Properties.of().strength(3,6).sound(SoundType.METAL).pushReaction(PushReaction.BLOCK));
+        Sencly.ITEMS.registerItem(name,p->ItemHints.block(value.get(),p,name));
+        return value;
+    }
+    static final DeferredBlock<Cable> PLANT=cable("plant_cable",1),GRID=cable("grid_cable",2),
+        TRANSIT=cable("transit_cable",3),SUPER=cable("superconducting_link",3);
+    static final DeferredBlock<Accumulator> PLANT_CELL=bank("plant_cell",1),GRID_CELL=bank("grid_cell",2),
+        TRANSIT_CELL=bank("transit_cell",3);
+
     static final Supplier<BlockEntityType<Bank>> TYPE = Industry.TYPES.register("accumulator",
-        () -> BlockEntityType.Builder.of(Bank::new, ACCUMULATOR.get()).build(null));
+        () -> BlockEntityType.Builder.of(Bank::new, ACCUMULATOR.get(),PLANT_CELL.get(),GRID_CELL.get(),TRANSIT_CELL.get()).build(null));
 
     static void register(IEventBus bus) {
         bus.addListener(PowerGrid::capabilities);
+        Substation.register(bus);
+        var game=net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
+        game.addListener(PowerGrid::dispatch);
+        game.addListener((net.neoforged.neoforge.event.level.ChunkEvent.Load e)->GridRouter.changed(e));
+        game.addListener((net.neoforged.neoforge.event.level.ChunkEvent.Unload e)->GridRouter.changed(e));
+        game.addListener((net.neoforged.neoforge.event.level.BlockEvent.BreakEvent e)->{
+            if(!e.isCanceled() && e.getLevel() instanceof ServerLevel w) {
+                if(e.getState().getBlock() instanceof Cable)GridRouter.invalidate(w,e.getPos());
+                if(e.getState().hasBlockEntity())GridSettings.get(w).forget(e.getPos());
+            }
+        });
     }
 
     private static void capabilities(RegisterCapabilitiesEvent event) {
         event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, TYPE.get(), (bank, side) -> bank);
         event.registerBlock(Capabilities.EnergyStorage.BLOCK, (level, pos, state, be, side) ->
-            side == null ? null : new Feed(level, pos.immutable(), side), CABLE.get());
+            side == null ? null : new Feed(level, pos.immutable(), side), CABLE.get(),PLANT.get(),GRID.get(),TRANSIT.get(),SUPER.get());
     }
 
     static final class Cable extends Block {
         private final Map<BlockState, VoxelShape> shapes;
-        Cable(Properties properties) {
+        final int tier;
+        Cable(Properties properties) {this(properties,0);}
+        Cable(Properties properties,int tier) {
             super(properties);
+            this.tier=tier;
             BlockState state = defaultBlockState();
             for (var property : PipeBlock.PROPERTY_BY_DIRECTION.values()) state = state.setValue(property, false);
             registerDefaultState(state);
@@ -93,8 +124,8 @@ final class PowerGrid {
         private BlockState connect(BlockState state, Level level, Direction d, BlockPos neighbor) {
             if (!level.hasChunkAt(neighbor)) return state;
             BlockState n = level.getBlockState(neighbor);
-            boolean connected = n.is(this)
-                || level.getCapability(Capabilities.EnergyStorage.BLOCK, neighbor, d.getOpposite()) != null;
+            boolean connected = n.getBlock() instanceof Cable other?other.tier==tier:
+                level.getCapability(Capabilities.EnergyStorage.BLOCK, neighbor, d.getOpposite()) != null;
             return state.setValue(PipeBlock.PROPERTY_BY_DIRECTION.get(d), connected);
         }
 
@@ -105,8 +136,29 @@ final class PowerGrid {
             return state;
         }
 
+        @Override protected void onPlace(BlockState state,Level level,BlockPos pos,BlockState old,boolean moved){
+            super.onPlace(state,level,pos,old,moved);
+            if(level instanceof ServerLevel world && !old.is(this))GridRouter.invalidate(world,pos);
+        }
+        @Override protected void onRemove(BlockState state,Level level,BlockPos pos,BlockState next,boolean moved){
+            if(level instanceof ServerLevel world && !next.is(this)){
+                GridRouter.invalidate(world,pos);
+                GridSettings.get(world).forget(pos);
+            }
+            super.onRemove(state,level,pos,next,moved);
+        }
+        @Override protected InteractionResult useWithoutItem(BlockState state,Level level,BlockPos pos,Player player,BlockHitResult hit) {
+            if(level instanceof ServerLevel world && player instanceof net.minecraft.server.level.ServerPlayer p)
+                GridPanel.show(world,pos,p);
+            return InteractionResult.sidedSuccess(level.isClientSide);
+        }
         @Override protected BlockState updateShape(BlockState state, Direction d, BlockState n,
                                                     LevelAccessor world, BlockPos pos, BlockPos neighbor) {
+            if(world instanceof ServerLevel server && server.hasChunkAt(neighbor)){
+                boolean active=n.getBlock() instanceof Cable cable ? cable.tier==tier :
+                    server.getCapability(Capabilities.EnergyStorage.BLOCK,neighbor,d.getOpposite())!=null;
+                if(active!=state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(d)))GridRouter.invalidate(server,pos);
+            }
             return world instanceof Level level ? connect(state, level, d, neighbor) : state;
         }
     }
@@ -115,8 +167,8 @@ final class PowerGrid {
     private record Feed(Level level, BlockPos cable, Direction side) implements IEnergyStorage {
         @Override public int receiveEnergy(int amount, boolean simulate) {
             if (!(level instanceof ServerLevel server) || amount <= 0 || !server.hasChunkAt(cable)
-                    || !server.getBlockState(cable).is(CABLE.get())) return 0;
-            return route(server, cable.relative(side), cable, amount, simulate, false);
+                    || !(server.getBlockState(cable).getBlock() instanceof Cable)) return 0;
+            return GridRouter.distribute(server, cable.relative(side), cable, amount, simulate, false);
         }
         @Override public int extractEnergy(int amount, boolean simulate) { return 0; }
         @Override public int getEnergyStored() { return 0; }
@@ -125,81 +177,26 @@ final class PowerGrid {
         @Override public boolean canExtract() { return false; }
     }
 
-    // External FE routers can call back into a different cable; never re-enter a transfer.
-    private static final ThreadLocal<Boolean> ROUTING = new ThreadLocal<>();
-
-    static int distribute(ServerLevel level, BlockPos source, int available) {
-        return route(level, source, null, available, false, false);
+    static int distribute(ServerLevel level,BlockPos source,int available) {
+        return GridRouter.distribute(level,source,null,available,false,false);
     }
 
-    private static int route(ServerLevel level, BlockPos source, BlockPos feeder, int amount,
-                             boolean simulate, boolean fromBank) {
-        if (amount <= 0 || ROUTING.get() != null) return 0;
-        ROUTING.set(true);
-        try {
-            Set<BlockPos> wires = new HashSet<>();
-            Queue<BlockPos> pending = new ArrayDeque<>();
-            pending.add(feeder == null ? source : feeder);
-            if (feeder != null) wires.add(feeder);
-            Map<BlockPos, IEnergyStorage> ports = new LinkedHashMap<>();
-            while (!pending.isEmpty()) {
-                BlockPos current = pending.remove();
-                for (Direction d : Direction.values()) {
-                    BlockPos next = current.relative(d);
-                    if (next.equals(source) || wires.contains(next) || ports.containsKey(next)
-                            || !level.hasChunkAt(next)) continue;
-                    BlockState state = level.getBlockState(next);
-                    if (state.is(CABLE.get())) {
-                        if (wires.size() < LIMIT && wires.add(next)) pending.add(next);
-                        continue;
-                    }
-                    if (state.isAir() || (fromBank && state.is(ACCUMULATOR.get()))) continue;
-                    IEnergyStorage sink = level.getCapability(Capabilities.EnergyStorage.BLOCK, next, d.getOpposite());
-                    if (sink != null && sink.canReceive() && sink.receiveEnergy(amount, true) > 0)
-                        ports.put(next, sink);
-                }
-            }
-            // Airborne user-bound links share the source's budget with adjacent cables.
-            for (BlockPos next : PowerLinks.reachable(level, source)) {
-                if (next.equals(source) || ports.containsKey(next) || !level.hasChunkAt(next)) continue;
-                BlockState state = level.getBlockState(next);
-                if (state.isAir() || state.is(CABLE.get()) || (fromBank && state.is(ACCUMULATOR.get()))) continue;
-                IEnergyStorage sink = level.getCapability(Capabilities.EnergyStorage.BLOCK, next, null);
-                if (sink == null || !sink.canReceive() || sink.receiveEnergy(amount, true) <= 0) {
-                    sink = null;
-                    for (Direction side : Direction.values()) {
-                        IEnergyStorage candidate = level.getCapability(Capabilities.EnergyStorage.BLOCK, next, side);
-                        if (candidate != null && candidate.canReceive() && candidate.receiveEnergy(amount, true) > 0) {
-                            sink = candidate;
-                            break;
-                        }
-                    }
-                }
-                if (sink != null) ports.put(next, sink);
-            }
-            if (ports.isEmpty()) return 0;
-            List<IEnergyStorage> sinks = new ArrayList<>(ports.values());
-            Collections.rotate(sinks, Math.floorMod(level.getGameTime(), sinks.size()));
-            int[] caps = new int[sinks.size()];
-            for (int i = 0; i < caps.length; i++) caps[i] = Math.clamp(sinks.get(i).receiveEnergy(amount, true), 0, amount);
-            int[] allocations = PowerMath.allocateEnergy(amount, caps);
-            int moved = 0;
-            for (int i = 0; i < allocations.length; i++) {
-                int share = allocations[i];
-                if (share > 0) moved += Math.clamp(sinks.get(i).receiveEnergy(share, simulate), 0, share);
-            }
-            return moved;
-        } finally {
-            ROUTING.remove();
-        }
+    static final Map<ServerLevel,Set<BlockPos>> PENDING=new WeakHashMap<>();
+    private static void dispatch(net.neoforged.neoforge.event.tick.LevelTickEvent.Post event) {
+        if(!(event.getLevel() instanceof ServerLevel w))return;
+        Set<BlockPos> banks=PENDING.remove(w);
+        if(banks!=null) for(BlockPos pos:banks)
+            if(w.hasChunkAt(pos) && w.getBlockEntity(pos) instanceof Bank bank)bank.push(w);
     }
 
     static final class Accumulator extends Block implements EntityBlock {
-        Accumulator(Properties p) { super(p); }
+        final int tier;
+        Accumulator(Properties p) { this(p,0); }
+        Accumulator(Properties p,int tier) { super(p);this.tier=tier; }
         @Override public Bank newBlockEntity(BlockPos pos, BlockState state) { return new Bank(pos, state); }
         @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState s, BlockEntityType<T> type) {
             if (level.isClientSide || type != TYPE.get()) return null;
-            return (world, pos, state, be) -> ((Bank) be).push((ServerLevel) world);
+            return (world,pos,state,be)->{if(((Bank)be).energy>0)PENDING.computeIfAbsent((ServerLevel)world,k->new LinkedHashSet<>()).add(pos.immutable());};
         }
         @Override protected boolean hasAnalogOutputSignal(BlockState state) { return true; }
         @Override protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
@@ -207,18 +204,29 @@ final class PowerGrid {
         }
         @Override protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                               Player player, BlockHitResult hit) {
-            if (!level.isClientSide && level.getBlockEntity(pos) instanceof Bank bank)
-                player.displayClientMessage(Component.translatable("message.sencly.accumulator.status", bank.energy, CAPACITY), true);
+            if (level instanceof ServerLevel world && player instanceof net.minecraft.server.level.ServerPlayer p
+                    && level.getBlockEntity(pos) instanceof Bank bank){
+                if(player.isShiftKeyDown() && player.mayBuild() && !player.isSpectator() && world.mayInteract(p,pos)) {
+                    bank.reserve=(bank.reserve+10)%100;bank.setChanged();
+                }
+                player.displayClientMessage(Component.translatable("grid.sencly.bank",bank.energy,bank.capacity,bank.rate,bank.reserve),true);
+            }
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
     }
 
     /** All faces share the same input budget and the same output budget, including automatic push. */
     static final class Bank extends BlockEntity implements IEnergyStorage {
-        private int energy, received, sent;
+        final int tier,capacity,rate;
+        private int reserve,energy, received, sent;
         private long tick = Long.MIN_VALUE;
         private boolean pushing;
-        Bank(BlockPos pos, BlockState state) { super(TYPE.get(), pos, state); }
+        Bank(BlockPos pos, BlockState state) {
+            super(TYPE.get(),pos,state);
+            tier=((Accumulator)state.getBlock()).tier;
+            rate=GridPhysics.rating(tier);
+            capacity=tier==0?CAPACITY:rate*120;
+        }
 
         private boolean ready() {
             return !isRemoved() && level instanceof ServerLevel && !pushing;
@@ -233,20 +241,21 @@ final class PowerGrid {
             energy += delta;
             setChanged();
         }
-        int signal() { return energy == 0 ? 0 : 1 + energy * 14 / CAPACITY; }
+        int signal() { return energy == 0 ? 0 : 1 + energy * 14 / capacity; }
 
         void writeJade(CompoundTag out) {
             out.putInt("FE", energy);
-            out.putInt("Cap", CAPACITY);
-            out.putInt("Rate", RATE);
+            out.putInt("Cap", capacity);
+            out.putInt("Rate", rate);
         }
 
         void push(ServerLevel server) {
-            int offered = extractEnergy(RATE, true);
+            if(tick==server.getGameTime()&&received>0)return;
+            int offered = extractEnergy(rate, true);
             if (offered <= 0) return;
             pushing = true;
             try {
-                int moved = route(server, worldPosition, null, offered, false, true);
+                int moved = GridRouter.distribute(server, worldPosition, null, offered, false, true);
                 if (moved > 0) change(-moved);
             } finally {
                 pushing = false;
@@ -255,36 +264,38 @@ final class PowerGrid {
 
         @Override public int receiveEnergy(int amount, boolean simulate) {
             if (amount <= 0 || !ready()) return 0;
-            int budget = tick == level.getGameTime() ? RATE - received : RATE;
-            int accepted = Math.min(amount, Math.min(CAPACITY - energy, budget));
+            int budget = tick == level.getGameTime() ? rate - received : rate;
+            int accepted = Math.min(amount, Math.min(capacity - energy, budget));
             if (accepted > 0 && !simulate) change(accepted);
             return accepted;
         }
         @Override public int extractEnergy(int amount, boolean simulate) {
             if (amount <= 0 || !ready()) return 0;
-            int budget = tick == level.getGameTime() ? RATE - sent : RATE;
-            int taken = Math.min(amount, Math.min(energy, budget));
+            int budget = tick == level.getGameTime() ? rate - sent : rate;
+            int taken = Math.min(amount, Math.min(Math.max(0,energy-capacity/100*reserve),budget));
             if (taken > 0 && !simulate) change(-taken);
             return taken;
         }
         @Override public boolean canReceive() { return true; }
         @Override public boolean canExtract() { return true; }
         @Override public int getEnergyStored() { return energy; }
-        @Override public int getMaxEnergyStored() { return CAPACITY; }
+        @Override public int getMaxEnergyStored() { return capacity; }
 
         @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.saveAdditional(tag, registries);
-            tag.putInt("Energy", energy);
+            tag.putInt("Energy",energy);
+            tag.putInt("Reserve",reserve);
             tag.putLong("TransferTick", tick);
             tag.putInt("Received", received);
             tag.putInt("Sent", sent);
         }
         @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.loadAdditional(tag, registries);
-            energy = Math.clamp(tag.getInt("Energy"), 0, CAPACITY);
+            reserve=Math.clamp(tag.getInt("Reserve"),0,90);
+            energy = Math.clamp(tag.getInt("Energy"), 0, capacity);
             tick = tag.getLong("TransferTick");
-            received = Math.clamp(tag.getInt("Received"), 0, RATE);
-            sent = Math.clamp(tag.getInt("Sent"), 0, RATE);
+            received = Math.clamp(tag.getInt("Received"), 0, rate);
+            sent = Math.clamp(tag.getInt("Sent"), 0, rate);
         }
     }
 }

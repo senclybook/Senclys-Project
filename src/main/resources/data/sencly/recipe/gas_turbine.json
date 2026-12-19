@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "grid_engineering",
+  "ticks": 136,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:turbine"
+    },
+    "B": {
+      "item": "sencly:reinforced_frame"
+    },
+    "C": {
+      "item": "sencly:feed_pump"
+    },
+    "D": {
+      "item": "sencly:plant_cable"
+    }
+  },
+  "result": {
+    "id": "sencly:gas_turbine",
+    "count": 1
+  }
+}

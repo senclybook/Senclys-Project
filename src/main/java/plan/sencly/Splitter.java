@@ -45,7 +45,7 @@ final class Splitter extends Machine {
             BlockPos pos=worldPosition.relative(side);
             if(level.hasChunkAt(pos) && ((ServerLevel)level).shouldTickBlocksAt(ChunkPos.asLong(pos))
                 && level.getBlockEntity(pos) instanceof Machine m && m.belt
-                && m.direction()==side.getOpposite() && !m.head.isEmpty()) return false;
+                && m.direction()==side.getOpposite() && TransportClock.due(level.getGameTime(),m.rate) && m.authorized() && !m.head.isEmpty()) return false;
         }
         return false;
     }

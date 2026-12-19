@@ -1,0 +1,27 @@
+{
+  "type": "sencly:assembly",
+  "ticks": 80,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:steel_gear"
+    },
+    "B": {
+      "item": "oritech:steel_ingot"
+    },
+    "C": {
+      "item": "create:shaft"
+    },
+    "D": {
+      "item": "oritech:steel_ingot"
+    }
+  },
+  "result": {
+    "id": "sencly:press_ram",
+    "count": 4
+  }
+}

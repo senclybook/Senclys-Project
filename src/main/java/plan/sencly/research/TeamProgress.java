@@ -14,6 +14,9 @@ final class TeamProgress extends SavedData {
     boolean valid = true;
     static final class Entry {
         final Set<String> known = new TreeSet<>();
+        final Set<String> facts = new TreeSet<>();
+        final Map<String, Integer> work = new LinkedHashMap<>();
+        final Map<String, Long> advanced = new HashMap<>();
         CompoundTag personal = new CompoundTag();
         boolean treeUnlocked;
     }
@@ -30,6 +33,7 @@ final class TeamProgress extends SavedData {
         if (old.isEmpty() || legacyOwner != null) return false;
         var e = entry(key);
         e.known.addAll(old);
+        ResearchTree.importPrerequisites(e.known);
         e.treeUnlocked = true;
         legacyOwner = key;
         setDirty();
@@ -58,13 +62,24 @@ final class TeamProgress extends SavedData {
 
     @Override public CompoundTag save(CompoundTag tag, HolderLookup.Provider lookup) {
         if (!valid) throw new IllegalStateException("Invalid team research file");
-        tag.putInt("Version", 1);
+        tag.putInt("Version", 2);
         var records = new CompoundTag();
         teams.forEach((id, entry) -> {
             var record = new CompoundTag();
             var ids = new ListTag();
             for (String node : entry.known) ids.add(StringTag.valueOf(node));
             record.put("Known", ids);
+            var facts = new ListTag();
+            entry.facts.forEach(k -> facts.add(StringTag.valueOf(k)));
+            record.put("FactoryEvents", facts);
+            var jobs = new ListTag();
+            entry.work.forEach((name,time) -> {
+                var job = new CompoundTag();
+                job.putString("Key",name);
+                job.putInt("Ticks",time);
+                jobs.add(job);
+            });
+            record.put("ResearchJobs",jobs);
             record.put("Personal", entry.personal.copy());
             record.putBoolean("TreeUnlocked", entry.treeUnlocked);
             records.put(id.toString(), record);
@@ -81,7 +96,7 @@ final class TeamProgress extends SavedData {
         var result = new TeamProgress();
         result.valid = false;
         try {
-            if (tag.getInt("Version") != 1 || !tag.contains("Teams",Tag.TAG_COMPOUND)
+            if ((tag.getInt("Version") != 1 && tag.getInt("Version") != 2) || !tag.contains("Teams",Tag.TAG_COMPOUND)
                     || !tag.contains("Imported",Tag.TAG_COMPOUND)) return result;
             var records = tag.getCompound("Teams");
             for (String id : records.getAllKeys()) {
@@ -93,6 +108,18 @@ final class TeamProgress extends SavedData {
                 for (Tag node : ids) {
                     if (!(node instanceof StringTag)) return result;
                     entry.known.add(node.getAsString());
+                }
+                if (tag.getInt("Version") == 1) {
+                    ResearchTree.importPrerequisites(entry.known);
+                } else {
+                    for (var fact : record.getList("FactoryEvents", Tag.TAG_STRING)) entry.facts.add(fact.getAsString());
+                    for (var tagJob : record.getList("ResearchJobs",Tag.TAG_COMPOUND)) {
+                        CompoundTag job = (CompoundTag)tagJob;
+                        String name = job.getString("Key");
+                        int ticks = job.getInt("Ticks");
+                        if (ticks < 1 || ticks > 72000 || entry.known.contains(name) ||
+                                entry.work.putIfAbsent(name,ticks)!=null) return result;
+                    }
                 }
                 for (var node : ResearchTree.NODES.values())
                     if (entry.known.contains(node.id()) && !entry.known.containsAll(node.parents())) return result;

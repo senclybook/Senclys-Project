@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "energy",
+  "ticks": 32,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:fluid_pipe"
+    },
+    "B": {
+      "item": "sencly:load_beam"
+    },
+    "C": {
+      "item": "sencly:copper_wire"
+    },
+    "D": {
+      "item": "sencly:fluid_pipe"
+    }
+  },
+  "result": {
+    "id": "sencly:exhaust_duct",
+    "count": 12
+  }
+}

@@ -212,7 +212,7 @@ def compile_mod(p, dest, test=False, extra_jars=()):
         classpath.append(dest.parent / MOD)
     classpath.extend(extra_jars)
     sources = list((root / "src/main/java").rglob("*.java"))
-    classpath += [dest.parent / LOCK[k]["file"] for k in ("jade", "ftbteams", "ftblibrary", "architectury", "jei")]
+    classpath += [dest.parent / LOCK[k]["file"] for k in ("jade", "ftbteams", "ftblibrary", "ftbchunks", "architectury", "jei")]
     if spec.rel_root == ".":
         classpath.append(dest.parent / LOCK["ftbquests"]["file"])
     if test:

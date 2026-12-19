@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "AAA",
+    "AAA",
+    "AAA"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:pipe_rack"
+    }
+  },
+  "result": {
+    "id": "sencly:pallet_pipe_rack",
+    "count": 1
+  }
+}

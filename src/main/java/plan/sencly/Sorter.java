@@ -39,7 +39,7 @@ final class Sorter extends Machine {
             cargo=ItemStack.EMPTY;
             sync();
         }
-        boolean right=filter!=Items.AIR && head.is(filter);
+        boolean right=filter!=Items.AIR && (head.is(filter) || (head.is(BundleStation.PAIR.get()) && BundleStation.contents(head).is(filter)));
         boolean sent=push(head,time,right?direction().getClockWise():direction());
         if(sent) {
             head=cargo;
@@ -66,7 +66,7 @@ final class Sorter extends Machine {
     }
     @Override protected void loadAdditional(CompoundTag tag,HolderLookup.Provider lookup) {
         super.loadAdditional(tag,lookup);
-        var key=ResourceLocation.tryParse(tag.getString("filter"));
+        var key=ResourceLocation.tryParse(LegacyNames.canonical(tag.getString("filter")));
         filter=key==null?Items.AIR:BuiltInRegistries.ITEM.get(key);
     }
 }

@@ -19,7 +19,12 @@ final class ResearchShaped extends ShapedRecipe {
 
     @Override public boolean matches(CraftingInput input, Level level) {
         // Client recipe viewers may preview recipes. Only the server provides output slots.
-        return super.matches(input, level) && (level.isClientSide || Research.matchesOwner(level, input, requires));
+        if(!super.matches(input,level)) return false;
+        if(level.isClientSide) return true;
+        String gate=ProcessAccess.minimum(net.minecraft.core.registries.BuiltInRegistries.ITEM
+            .getKey(getResultItem(level.registryAccess()).getItem()).toString());
+        return Research.matchesOwner(level,input,requires)
+            && (gate.isEmpty() || gate.equals(requires) || Research.matchesOwner(level,input,gate));
     }
     String requiredResearch() { return requires; }
 

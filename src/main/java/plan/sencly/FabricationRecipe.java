@@ -26,9 +26,9 @@ public record FabricationRecipe(String station,String requires,List<ItemStack> i
     };
     public FabricationRecipe {
         if (!List.of("induction_furnace","lithography_array","orbital_line").contains(station)
-            || !ResearchTree.NODES.containsKey(requires) || inputs.isEmpty() || inputs.size()>6
+            || !ResearchTree.NODES.containsKey(requires) || inputs.isEmpty() || inputs.size()>8
             || result.isEmpty() || result.getCount()>result.getMaxStackSize()
-            || ticks<1 || ticks>2400 || rate<1 || rate>512 || hot && !station.equals("induction_furnace"))
+            || ticks<1 || ticks>2400 || rate<1 || rate>64000 || hot && !station.equals("induction_furnace"))
             throw new IllegalArgumentException("Invalid fabrication spec: "+station+" / "+requires);
         var seen=new HashSet<net.minecraft.world.item.Item>();
         for (var in:inputs) {
@@ -45,7 +45,7 @@ public record FabricationRecipe(String station,String requires,List<ItemStack> i
             ItemStack.CODEC.listOf().fieldOf("inputs").forGetter(FabricationRecipe::inputs),
             ItemStack.CODEC.fieldOf("result").forGetter(FabricationRecipe::result),
             Codec.intRange(1,2400).fieldOf("ticks").forGetter(FabricationRecipe::ticks),
-            Codec.intRange(1,512).fieldOf("rate").forGetter(FabricationRecipe::rate),
+            Codec.intRange(1,64000).fieldOf("rate").forGetter(FabricationRecipe::rate),
             Codec.BOOL.optionalFieldOf("hot",false).forGetter(FabricationRecipe::hot)
         ).apply(i,FabricationRecipe::new));
         private final StreamCodec<RegistryFriendlyByteBuf,FabricationRecipe> stream=StreamCodec.of(
@@ -59,7 +59,7 @@ public record FabricationRecipe(String station,String requires,List<ItemStack> i
                 var machine=b.readUtf(64);
                 var gate=b.readUtf(64);
                 int n=b.readUnsignedByte();
-                if (n<1 || n>6) throw new IllegalArgumentException("Input count "+n);
+                if (n<1 || n>8) throw new IllegalArgumentException("Input count "+n);
                 var inputs=new java.util.ArrayList<ItemStack>(n);
                 for (int i=0;i<n;i++) inputs.add(ItemStack.STREAM_CODEC.decode(b));
                 return new FabricationRecipe(machine,gate,inputs,ItemStack.STREAM_CODEC.decode(b),b.readVarInt(),b.readVarInt(),b.readBoolean());

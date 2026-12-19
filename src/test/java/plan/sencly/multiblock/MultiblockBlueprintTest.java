@@ -3,7 +3,7 @@ package plan.sencly.multiblock;
 import java.util.*;
 import plan.sencly.multiblock.MultiblockBlueprint.*;
 
-/** Standalone offline unit test for GTNH-style MultiblockBlueprint validation, rotation, hatches & stacking. */
+/** Standalone offline unit test for modular MultiblockBlueprint validation, rotation, hatches & stacking. */
 public final class MultiblockBlueprintTest {
     private static void check(boolean ok, String msg) {
         if (!ok) throw new AssertionError(msg);
@@ -32,7 +32,7 @@ public final class MultiblockBlueprintTest {
             }
         }
 
-        // 1b. Compact DSP-inspired Matrix Lab for early game: 4x4 pad + 3x3 glass lab tower with small side wing & porch.
+        // 1b. Compact modular Matrix Lab for early game: 4x4 pad + 3x3 glass lab tower with small side wing & porch.
         {
             int mMinX = 99, mMaxX = -99, mMinY = 99, mMaxY = -99, mMinZ = 99, mMaxZ = -99;
             boolean hasWing = false, hasPorchRail = false, hasAisle = false;
@@ -50,7 +50,7 @@ public final class MultiblockBlueprintTest {
             }
             check(mMaxX - mMinX + 1 == 4 && mMaxZ - mMinZ + 1 == 4 && mMaxY - mMinY + 1 == 3,
                 "matrix lab tier1 must fit a compact 4x4x3 envelope");
-            check(hasWing && hasPorchRail && hasAisle, "matrix lab must have its small DSP-style side wing and porch aisle");
+            check(hasWing && hasPorchRail && hasAisle, "matrix lab must have its small orbital side wing and porch aisle");
             long topTier1 = MultiblockBlueprint.MATRIX_TOWER.slotsForTiers(1).stream().filter(s -> s.ly() >= 1).count();
             check(topTier1 == 4, "matrix lab tier1 top must be exactly four blocks (2x2), got " + topTier1);
             // Stacked tiers must also add blocks at the four outer corners of the 4x4 pad at every added layer.
@@ -80,7 +80,7 @@ public final class MultiblockBlueprintTest {
         check(hRes.itemHatches().equals(List.of(iPos)), "item hatch position mismatch");
 
         // 2b. Every tiered energy hatch (MV/HV/EV) is accepted in base casing slots and recorded as an energy hatch.
-        for (String tierHatch : List.of("sencly:energy_hatch_mv", "sencly:energy_hatch_hv", "sencly:energy_hatch_ev")) {
+        for (String tierHatch : List.of("sencly:plant_power_inlet", "sencly:grid_power_inlet", "sencly:transit_power_inlet")) {
             var tw = build(origin, Facing.NORTH, 1);
             Pos tp = Facing.NORTH.toWorld(origin, 0, -1, 1);
             tw.put(tp, tierHatch);
@@ -90,7 +90,7 @@ public final class MultiblockBlueprintTest {
                 tierHatch + " must be accepted as a base energy hatch, bad=" + tr.mismatches());
         }
 
-        // 3. GTNH-style flexible shell: hatches may replace ANY casing or observation-window slot (upper corners too).
+        // 3. modular flexible shell: hatches may replace ANY casing or observation-window slot (upper corners too).
         var upperHatch = build(origin, Facing.SOUTH, 1);
         Pos upPos = Facing.SOUTH.toWorld(origin, 1, 0, 2);
         upperHatch.put(upPos, "sencly:energy_hatch");
@@ -108,11 +108,11 @@ public final class MultiblockBlueprintTest {
         check(glassPos != null && capPos != null, "matrix tower must have glass and cap casing slots");
         var solidShell = build(origin, Facing.NORTH, 1);
         solidShell.put(glassPos, "sencly:machine_casing");
-        solidShell.put(capPos, "sencly:energy_hatch_hv");
+        solidShell.put(capPos, "sencly:grid_power_inlet");
         CheckResult ssRes = MultiblockBlueprint.MATRIX_TOWER.validate(
             origin, Facing.NORTH, p -> solidShell.getOrDefault(p, "minecraft:air"));
         check(ssRes.formed() && ssRes.energyHatches().equals(List.of(capPos)),
-            "solid casing windows and roof hatch must form GTNH-style, bad=" + ssRes.mismatches());
+            "solid casing windows and roof hatch must form modular, bad=" + ssRes.mismatches());
         // 3c. Wrong-family casing is still rejected; flexibility is bounded to the controller family + hatches.
         var wrongShell = build(origin, Facing.NORTH, 1);
         wrongShell.put(glassPos, "sencly:chem_casing");
@@ -176,7 +176,7 @@ public final class MultiblockBlueprintTest {
             }
         }
 
-        // 8. DSP-inspired compact 3x3 PLS spire (no pedestal, 3x3 footprint) & 7x7x8 Starport ILS (envelope bounds, 4-way rotation + shell hatches)
+        // 8. modular compact 3x3 PLS spire (no pedestal, 3x3 footprint) & 7x7x8 Starport ILS (envelope bounds, 4-way rotation + shell hatches)
         for (Facing f : Facing.values()) {
             Map<Pos, String> plsWorld = new HashMap<>();
             int minX = 99, maxX = -99, minY = 99, maxY = -99, minZ = 99, maxZ = -99;
@@ -233,7 +233,7 @@ public final class MultiblockBlueprintTest {
                 var port=built.energyHatches().getFirst();
                 cells.remove(port);
                 check(!hall.validate(origin,f,probe).formed(),"no power "+hall.id());
-                cells.put(port,"sencly:energy_hatch_ev");
+                cells.put(port,"sencly:transit_power_inlet");
                 check(hall.validate(origin,f,probe).formed(),"energy upgrade "+hall.id());
                 if (hall==MultiblockBlueprint.INDUCTION_FURNACE) {
                     cells.put(f.toWorld(origin,-1,1,0),"sencly:phase_coil");

@@ -14,8 +14,8 @@ ServerEvents.recipes(event => {
   const foundry = (id, out, count, a, b) => powered(id, 'foundry', out, count, 80, [a,b])
   // Move Oritech-exclusive parts to the same powered station. Keep tags and quantities.
   const research = {
-    focus_lens: 'chemistry', sealed_frame: 'precision', vector_motor: 'precision',
-    maglev_motor: 'orbital_fabrication'
+    particle_container: 'precision', focus_lens: 'chemistry', sealed_frame: 'precision', vector_motor: 'precision',
+    miner_mk2: 'mechanization', maglev_motor: 'orbital_fabrication'
   }
   const station = (id, ingredients, result, ticks) => {
     event.custom({ type: 'sencly:assembly', pattern: ['AB','CD'],
@@ -90,22 +90,20 @@ ServerEvents.recipes(event => {
 
   make('visor', 1, ['CCC','GRG'], {C:copper, G:mc('glass'), R:redstone})
   make('extractor', 1, [' G ','CRC',' I '], {G:mc('glass'), C:copper, R:redstone, I:iron})
-  make('visor_mk2', 1, ['SCS','GVG'], {S:steel, C:circuit, G:mc('amethyst_shard'), V:s('visor')})
-  make('extractor_mk2', 1, [' D ','CEC',' M '], {D:mc('diamond'), C:coil, E:s('extractor'), M:motor})
+  // Personal equipment upgrades use the service bench and preserve charge.
   make('power_cell', 1, [' W ','RGR',' W '], {W:wire, R:redstone, G:mc('glass')})
   make('charging_dock', 1, [' W ','CFC','IRI'],
     {W:coil, C:copper, F:mc('furnace'), I:iron, R:redstone})
   make('crusher', 1, ['I I', 'SFS', ' M '], {I:s('steel_gear'), S:steel, F:s('reinforced_frame'), M:motor})
-  make('miner_mk2', 1, [' C ', 'MDM', 'IFI'], {C:s('relay_board'), M:s('servo_motor'), D:s('miner'), I:steel, F:s('reinforced_frame')})
+  assemble('miner_mk2', 'miner_mk2', 1, 136, s('miner'), s('servo_motor'), s('press_ram'), s('reinforced_frame'))
   make('electric_miner', 1, ['ICI', ' F ', ' I '], {C:copper,I:iron,F:frame}, s('miner'))
   make('electric_smelter', 1, [' C ', 'IFI', ' C '], {C:copper,I:iron,F:mc('blast_furnace')}, s('smelter'))
   make('belt_roll', 48, ['NNN','CWC','PPP'], {N:mc('iron_nugget'), C:copper, W:wire, P:'#minecraft:planks'}, s('belt'))
   make('splitter_batch', 4, [' B ','BCB',' B '], {B:s('belt'), C:circuit}, s('splitter'))
-  // MV 级电磁涡轮：用磁线圈与 MV 电动机，不再用 LV 线圈/电机。
-  make('turbine', 1, [' I ','CMC',' I '], {I:steel,C:s('magnetic_coil'),M:s('motor_mv')})
-  // 粒子容器是化工晶体/反物质/戴森线的关键中间件：必须用 HV 机壳与处理电路板，不再用早期机架+铜。
-  make('particle_container', 1, [' T ','TFH',' C '], {T:s('turbine'), F:s('hull_hv'), H:s('circuit_hv'), C:s('cable_hv')})
+  // 有科技前置的工序由服务器端装配配方处理。
+  make('turbine', 1, [' I ','CMC',' I '], {I:steel,C:s('magnetic_coil'),M:s('servo_motor')})
+  assemble('particle_container', 'particle_container', 2, 168, s('turbine'), s('sealed_frame'), s('process_board'), s('plant_cable'))
 
-  // 旧翘曲器物品仍注册，保留存档；当前不提供工作台或机器配方。
+  // 只保留轨道工程的高阶跃迁工艺。
   event.remove({ id: s('space_warper') })
 })

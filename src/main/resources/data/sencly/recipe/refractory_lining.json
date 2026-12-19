@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "metallurgy",
+  "ticks": 44,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "minecraft:brick"
+    },
+    "B": {
+      "item": "minecraft:clay_ball"
+    },
+    "C": {
+      "item": "oritech:steel_ingot"
+    },
+    "D": {
+      "item": "sencly:machine_casing"
+    }
+  },
+  "result": {
+    "id": "sencly:refractory_lining",
+    "count": 24
+  }
+}

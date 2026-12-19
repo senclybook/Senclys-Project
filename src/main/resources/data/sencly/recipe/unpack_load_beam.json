@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "A"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:pallet_load_beam"
+    }
+  },
+  "result": {
+    "id": "sencly:load_beam",
+    "count": 9
+  }
+}

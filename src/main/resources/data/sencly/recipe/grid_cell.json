@@ -1,0 +1,29 @@
+{
+  "type": "sencly:fabrication",
+  "requires": "planetary_logistics",
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:energy_cell",
+      "count": 8
+    },
+    {
+      "id": "sencly:grid_cable",
+      "count": 4
+    },
+    {
+      "id": "sencly:titanium_frame",
+      "count": 2
+    },
+    {
+      "id": "sencly:photonic_core",
+      "count": 2
+    }
+  ],
+  "ticks": 200,
+  "rate": 900,
+  "result": {
+    "id": "sencly:grid_cell",
+    "count": 1
+  }
+}

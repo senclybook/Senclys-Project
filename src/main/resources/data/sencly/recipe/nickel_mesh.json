@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "wet_separation",
+  "ticks": 60,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:nickel_ingot"
+    },
+    "B": {
+      "item": "sencly:copper_wire"
+    },
+    "C": {
+      "item": "sencly:nickel_ingot"
+    },
+    "D": {
+      "item": "create:shaft"
+    }
+  },
+  "result": {
+    "id": "sencly:nickel_mesh",
+    "count": 6
+  }
+}

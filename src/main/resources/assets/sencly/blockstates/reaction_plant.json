@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "sencly:block/reaction_plant",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "sencly:block/reaction_plant",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "sencly:block/reaction_plant",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "sencly:block/reaction_plant",
+      "y": 270
+    }
+  }
+}

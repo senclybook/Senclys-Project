@@ -1,0 +1,48 @@
+{
+  "type": "sencly:process",
+  "station": "processing_array",
+  "ticks": 220,
+  "rate": 3500,
+  "requires": "stellar_materials",
+  "stages": 2,
+  "inputs": [
+    {
+      "id": "sencly:induction_coil",
+      "count": 4
+    },
+    {
+      "id": "sencly:superconducting_ring",
+      "count": 2
+    },
+    {
+      "id": "sencly:graviton_lens",
+      "count": 1
+    },
+    {
+      "id": "sencly:photonic_core",
+      "count": 2
+    },
+    {
+      "id": "sencly:pressure_frame",
+      "count": 1
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:phase_coil",
+      "count": 8
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:coolant",
+      "amount": 250
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:hot_coolant",
+      "amount": 250
+    }
+  ]
+}

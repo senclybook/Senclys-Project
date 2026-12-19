@@ -37,7 +37,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.Vec3;
-import plan.sencly.ChemicalTower;
+
 import plan.sencly.MatrixManufacturer;
 import plan.sencly.Sencly;
 import plan.sencly.research.Research;
@@ -85,27 +85,7 @@ public final class Stellaris {
 
     private void setup(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {
-            // GTNH sulfuric-acid leaching in the notched-vessel Chemical Tower: 3x titanium dust + sulfur recovery.
-            ChemicalTower.registerReaction(
-                "titanium_acid_leach", 120,
-                Map.of("sencly_stellaris:raw_titanium", 1, "sencly:sulfuric_acid", 1),
-                "sencly_stellaris:titanium_dust", 3, "sencly:sulfur_dust", 1
-            );
-            if (hasExternalStellaris()) {
-                // Co-process Moon Desh raw ore with sulfuric acid into refined titanium dust + Desh ingot.
-                ChemicalTower.registerReaction(
-                    "desh_titanium_leach", 120,
-                    Map.of("stellaris:raw_desh_ingot", 2, "sencly:sulfuric_acid", 1),
-                    "sencly_stellaris:titanium_dust", 2, "stellaris:desh_ingot", 1
-                );
-                // Automated rocket/starship fuel synthesis from the Pre-Titanium Chemical Reaction Tower.
-                ChemicalTower.registerReaction(
-                    "rocket_fuel_synthesis", 100,
-                    Map.of("sencly:refined_fuel", 4, "minecraft:bucket", 1),
-                    "stellaris:fuel_bucket", 1, "", 0
-                );
-            }
-            // Mid-game Purple Information Matrix & Green Gravity Matrix synthesis in the GTNH Matrix Tower.
+            // Imported feedstock is processed in the core pressure and metallurgy stations.
             MatrixManufacturer.registerBatch(
                 "sencly:routing_data", 180,
                 Map.of("sencly_stellaris:titanium_alloy", 1, "sencly:nav_module", 1,

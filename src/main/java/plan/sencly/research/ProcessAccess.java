@@ -23,6 +23,17 @@ public final class ProcessAccess {
         }
     }
     static {
+        bind("energy","vacuum_furnace liquid_drum");
+        bind("flight_gear","thermal_jacket regulator sealed_liner magnetic_sole");
+        bind("titanium_metallurgy","extractor_mk3 pulse_head");
+        bind("precision","sensor_head radiator_panel thermal_tile flight_cell heat_exchanger sealed_manifold valve_bank clean_casing");
+        bind("structure","insulating_tape process_seal energy_cell energy_exchanger");
+        bind("shipbuilding","launch_cradle structural_rib fuel_injector magnetic_nozzle vacuum_joint");
+        bind("information_matrix","control_rack graviton_lens casimir_crystal");
+        bind("gravity_matrix","strange_matter");
+        bind("chemistry","oil_derrick gas_pipe gas_pump gas_holder gas_cylinder");
+        bind("mechanization","mineral_separator");
+        bind("precision","equipment_bench");
         bind("energy","material_data energy_substrate accumulator thermal_generator copper_bus matrix_tower load_beam lift_shaft guidance_beacon power_spine cooling_loop exhaust_duct service_panel input_bus output_bus silencer");
         bind("mechanization","timing_tensioner timing_belt miner_mk2 sequencer");
         bind("metallurgy","induction_furnace induction_coil alloy_steel silicon_boule refractory_lining");

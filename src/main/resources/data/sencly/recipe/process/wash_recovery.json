@@ -1,0 +1,25 @@
+{
+  "type": "sencly:process",
+  "station": "chemical_reactor",
+  "ticks": 60,
+  "rate": 90,
+  "requires": "chemistry",
+  "products": [
+    {
+      "id": "sencly:mixed_tailings",
+      "count": 1
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:spent_wash",
+      "amount": 500
+    }
+  ],
+  "discharges": [
+    {
+      "id": "minecraft:water",
+      "amount": 450
+    }
+  ]
+}

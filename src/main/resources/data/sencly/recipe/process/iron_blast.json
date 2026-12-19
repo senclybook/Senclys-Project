@@ -1,0 +1,45 @@
+{
+  "type": "sencly:process",
+  "station": "blast_stack",
+  "ticks": 112,
+  "rate": 3500,
+  "requires": "industrial_furnace",
+  "inputs": [
+    {
+      "id": "sencly:iron_concentrate",
+      "count": 12
+    },
+    {
+      "id": "sencly:coke",
+      "count": 3
+    }
+  ],
+  "products": [
+    {
+      "id": "minecraft:iron_ingot",
+      "count": 21
+    },
+    {
+      "id": "sencly:recovery_pellet",
+      "count": 2
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:oxygen",
+      "amount": 750
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:synthesis_gas",
+      "amount": 500
+    }
+  ],
+  "window": {
+    "min_k": 1600,
+    "max_k": 2100,
+    "min_bar": 2,
+    "max_bar": 12
+  }
+}

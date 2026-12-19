@@ -103,7 +103,4 @@ ServerEvents.recipes(event => {
   // 有科技前置的工序由服务器端装配配方处理。
   make('turbine', 1, [' I ','CMC',' I '], {I:steel,C:s('magnetic_coil'),M:s('servo_motor')})
   assemble('particle_container', 'particle_container', 2, 168, s('turbine'), s('sealed_frame'), s('process_board'), s('plant_cable'))
-
-  // 只保留轨道工程的高阶跃迁工艺。
-  event.remove({ id: s('space_warper') })
 })

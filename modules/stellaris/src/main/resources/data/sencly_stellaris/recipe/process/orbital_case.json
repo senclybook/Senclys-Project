@@ -1,0 +1,31 @@
+{
+  "type": "sencly:process",
+  "station": "servo_press",
+  "ticks": 140,
+  "rate": 420,
+  "requires": "orbital_fabrication",
+  "inputs": [
+    {
+      "id": "sencly_stellaris:titanium_alloy",
+      "count": 2
+    },
+    {
+      "id": "sencly:titanium_frame",
+      "count": 2
+    },
+    {
+      "id": "sencly:insulating_tape",
+      "count": 3
+    },
+    {
+      "id": "sencly:plastic_sheet",
+      "count": 4
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:logistics_casing",
+      "count": 24
+    }
+  ]
+}

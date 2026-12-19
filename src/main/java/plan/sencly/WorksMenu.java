@@ -11,7 +11,7 @@ import net.minecraft.world.item.crafting.RecipeHolder;
 /** A menu only sends small numbers. Both sides derive the preview from the synchronized recipe table. */
 final class WorksMenu extends AbstractContainerMenu {
     static final int WIDTH=226, HEIGHT=222, INPUT_X=11, INPUT_Y=69, RESULT_X=193, RESULT_Y=78;
-    private static final int FIELDS=13;
+    private static final int FIELDS=19;
     private final Container stock;
     private final ContainerData data;
     private final Inventory owner;
@@ -38,6 +38,12 @@ final class WorksMenu extends AbstractContainerMenu {
                     case 10 -> machine.shown;
                     case 11 -> machine.auto()?1:0;
                     case 12 -> machine.energy>>>15;
+                    case 13 -> machine.actual&32767;
+                    case 14 -> machine.actual>>>15;
+                    case 15 -> machine.limit&32767;
+                    case 16 -> machine.limit>>>15;
+                    case 17 -> machine.sections;
+                    case 18 -> machine.maxPort/1000;
                     default -> 0;
                 };
             }
@@ -81,6 +87,10 @@ final class WorksMenu extends AbstractContainerMenu {
     int station() { return data.get(0); }
     Fabricator.Status state() { return Fabricator.Status.values()[data.get(1)]; }
     int energy() { return (data.get(2)&32767) | (data.get(12)<<15); }
+    int actual(){return (data.get(13)&32767)|(data.get(14)<<15);}
+    int capacity(){return (data.get(15)&32767)|(data.get(16)<<15);}
+    int sections(){return data.get(17);}
+    int maxPort(){return data.get(18)*1000;}
     int progress() { return data.get(3); }
     int purity() { return data.get(4); }
     boolean phase() { return data.get(5)>0; }

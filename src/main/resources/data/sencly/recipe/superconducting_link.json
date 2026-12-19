@@ -21,7 +21,7 @@
     }
   ],
   "ticks": 200,
-  "rate": 2200,
+  "rate": 5300,
   "result": {
     "id": "sencly:superconducting_link",
     "count": 12

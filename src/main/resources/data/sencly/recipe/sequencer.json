@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "mechanization",
+  "ticks": 96,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:assembler"
+    },
+    "B": {
+      "item": "sencly:servo_motor"
+    },
+    "C": {
+      "item": "sencly:pick_head"
+    },
+    "D": {
+      "item": "sencly:relay_board"
+    }
+  },
+  "result": {
+    "id": "sencly:sequencer",
+    "count": 1
+  }
+}

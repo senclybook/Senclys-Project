@@ -1,0 +1,19 @@
+{
+  "type": "sencly:process",
+  "station": "chemical_reactor",
+  "ticks": 40,
+  "rate": 75,
+  "requires": "chemistry",
+  "products": [
+    {
+      "id": "sencly:refined_fuel",
+      "count": 2
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:distillate",
+      "amount": 500
+    }
+  ]
+}

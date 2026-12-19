@@ -1,0 +1,38 @@
+{
+  "type": "sencly:process",
+  "station": "reaction_plant",
+  "ticks": 94,
+  "rate": 2400,
+  "requires": "continuous_chemistry",
+  "feeds": [
+    {
+      "id": "sencly:light_fraction",
+      "amount": 750
+    },
+    {
+      "id": "sencly:distillate",
+      "amount": 750
+    },
+    {
+      "id": "sencly:hydrogen",
+      "amount": 1000
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:propellant",
+      "amount": 2000
+    }
+  ],
+  "catalyst": {
+    "id": "sencly:nickel_mesh",
+    "count": 1
+  },
+  "life": 48,
+  "window": {
+    "min_k": 190,
+    "max_k": 325,
+    "min_bar": 18,
+    "max_bar": 45
+  }
+}

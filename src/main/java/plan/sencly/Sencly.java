@@ -56,6 +56,7 @@ public final class Sencly {
         FactoryMute.register();
         CreativeTabs.register(bus);
         plan.sencly.research.Research.initialize(bus);
+        ProcessFluids.register(bus);
         Industry.register(bus);
         IndustrialWorks.register(bus);
         plan.sencly.multiblock.MultiblockBlocks.register(bus);
@@ -71,6 +72,7 @@ public final class Sencly {
         PowerGrid.register(bus);
         PowerLinks.register(bus);
         FieldKit.register(bus);
+        WorkshopGear.register(bus);
         Jetpack.register(bus);
         JetpackFlight.register(bus);
         bus.addListener(Production::register);
@@ -107,7 +109,8 @@ public final class Sencly {
         if (!(target instanceof net.minecraft.world.phys.BlockHitResult hit)
                 || hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK
                 || !(operator.serverLevel().getBlockEntity(hit.getBlockPos()) instanceof Assembler
-                    || operator.serverLevel().getBlockEntity(hit.getBlockPos()) instanceof Fabricator)) {
+                    || operator.serverLevel().getBlockEntity(hit.getBlockPos()) instanceof Fabricator
+                    || operator.serverLevel().getBlockEntity(hit.getBlockPos()) instanceof ProcessPlant)) {
             tell(operator, "请在 5 格内瞄准装配台、感应炉、光刻间或轨道精装线的主控。");
             return 0;
         }
@@ -118,7 +121,8 @@ public final class Sencly {
         }
         var targetMachine=operator.serverLevel().getBlockEntity(hit.getBlockPos());
         boolean changed=targetMachine instanceof Assembler a ? a.rebindResearchTeam(team)
-            : targetMachine instanceof Fabricator fab && fab.rebindResearchTeam(team);
+            : targetMachine instanceof ProcessPlant plant?plant.rebind(team)
+                    : targetMachine instanceof Fabricator fab && fab.rebindResearchTeam(team);
         if (!changed) {
             tell(operator, "该设备已绑定该队伍，未做变更。");
             return 0;
@@ -182,8 +186,10 @@ public final class Sencly {
         give(p, new ItemStack(TERMINAL.get()));
         give(p, guide());
         FieldKit.issue(p);
-        give(p, new ItemStack(Jetpack.ITEM.get()));
-        tell(p,"补给已回收。拿《采运手册》右键翻到第 1 页。先用一根原木做工作台，按 J 领完木板再放下。喷气背包在你包里，用法看手册第 41 页。");
+        var reserve=new ItemStack(FieldKit.CELL.get());
+        new FieldKit.Battery(reserve).receiveEnergy(2000,false);
+        give(p,reserve);
+        p.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.sencly.recovered"),false);
     }
 
     private void useBlock(PlayerInteractEvent.RightClickBlock event) {

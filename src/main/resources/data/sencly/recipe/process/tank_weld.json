@@ -1,0 +1,47 @@
+{
+  "type": "sencly:process",
+  "station": "servo_press",
+  "ticks": 200,
+  "rate": 240,
+  "requires": "shipbuilding",
+  "inputs": [
+    {
+      "id": "sencly:alloy_steel",
+      "count": 6
+    },
+    {
+      "id": "sencly:structural_rib",
+      "count": 2
+    },
+    {
+      "id": "sencly:process_seal",
+      "count": 6
+    },
+    {
+      "id": "sencly:sealed_manifold",
+      "count": 2
+    },
+    {
+      "id": "sencly:vacuum_joint",
+      "count": 2
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:propellant_tank",
+      "count": 2
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:hydrogen",
+      "amount": 200
+    }
+  ],
+  "window": {
+    "min_k": 270,
+    "max_k": 345,
+    "min_bar": 10,
+    "max_bar": 20
+  }
+}

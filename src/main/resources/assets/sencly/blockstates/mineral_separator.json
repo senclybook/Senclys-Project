@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "sencly:block/mineral_separator",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "sencly:block/mineral_separator",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "sencly:block/mineral_separator",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "sencly:block/mineral_separator",
+      "y": 270
+    }
+  }
+}

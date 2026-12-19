@@ -1,0 +1,49 @@
+{
+  "type": "sencly:process",
+  "station": "blast_stack",
+  "ticks": 155,
+  "rate": 5100,
+  "requires": "industrial_furnace",
+  "inputs": [
+    {
+      "id": "sencly:titanium_concentrate",
+      "count": 5
+    },
+    {
+      "id": "sencly:alloy_steel",
+      "count": 4
+    },
+    {
+      "id": "sencly:coke",
+      "count": 2
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly_stellaris:titanium_alloy",
+      "count": 18
+    },
+    {
+      "id": "sencly:recovery_pellet",
+      "count": 3
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:hydrogen",
+      "amount": 750
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:spent_wash",
+      "amount": 500
+    }
+  ],
+  "window": {
+    "min_k": 1650,
+    "max_k": 2100,
+    "min_bar": 4,
+    "max_bar": 18
+  }
+}

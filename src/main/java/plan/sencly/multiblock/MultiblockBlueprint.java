@@ -261,6 +261,20 @@ public final class MultiblockBlueprint {
         };
     }
 
+    /** A single mismatched material rules out the entire variant. No missing-list allocation. */
+    boolean possible(Pos origin,Facing facing,int tiers,BlockProbe probe){
+        for(Slot s:slotsForTiers(tiers)){
+            if(!accepts(s,probe.blockAt(s.place(origin,facing))))return false;
+        }
+        return true;
+    }
+    boolean possible(Pos origin,BlockProbe probe){
+        for(var facing:Facing.values())for(int t=1;t<=maxTiers;t++){
+            if(possible(origin,facing,t,probe))return true;
+        }
+        return false;
+    }
+
     /** Evaluates one specific facing & tier count. */
     public CheckResult checkOrientation(Pos origin, Facing facing, int tiers, BlockProbe probe) {
         List<Pos> energy = new ArrayList<>(), fluids=new ArrayList<>();
@@ -299,18 +313,17 @@ public final class MultiblockBlueprint {
         if (preferredFacing != null) order.add(preferredFacing);
         for (Facing f : Facing.values()) if (!order.contains(f)) order.add(f);
 
-        // First look for any formed structure, preferring tallest valid stack!
-        for (Facing f : order) {
-            for (int tier = maxTiers; tier >= 1; tier--) {
-                CheckResult res = checkOrientation(origin, f, tier, probe);
-                if (res.formed) return res;
-            }
+        // Prefer the longest complete line. Equal variants retain the controller's facing.
+        for(int tier=maxTiers;tier>1;tier--)for(Facing f:order){
+            if(!possible(origin,f,tier,probe))continue;
+            var result=checkOrientation(origin,f,tier,probe);
+            if(result.formed)return result;
         }
-        // Otherwise pick the tier-1 orientation with the fewest mismatches for clean hologram guidance.
-        CheckResult best = null;
-        for (Facing f : order) {
-            CheckResult res = checkOrientation(origin, f, 1, probe);
-            if (best == null || res.mismatches.size() < best.mismatches.size()) best = res;
+        CheckResult best=null;
+        for(Facing f:order){
+            CheckResult result=checkOrientation(origin,f,1,probe);
+            if(result.formed)return result;
+            if(best==null||result.mismatches.size()<best.mismatches.size())best=result;
         }
         return best;
     }

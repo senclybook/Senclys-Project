@@ -1,0 +1,29 @@
+{
+  "type": "sencly:process",
+  "station": "reaction_plant",
+  "ticks": 100,
+  "rate": 1800,
+  "requires": "cold_chain",
+  "feeds": [
+    {
+      "id": "sencly:hot_coolant",
+      "amount": 4000
+    },
+    {
+      "id": "sencly:helium",
+      "amount": 125
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:coolant",
+      "amount": 4000
+    }
+  ],
+  "window": {
+    "min_k": 60,
+    "max_k": 145,
+    "min_bar": 10,
+    "max_bar": 60
+  }
+}

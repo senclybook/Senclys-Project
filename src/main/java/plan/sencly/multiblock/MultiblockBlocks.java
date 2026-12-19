@@ -125,7 +125,7 @@ public final class MultiblockBlocks {
 
     private static void capabilities(RegisterCapabilitiesEvent e) {
         e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, ENERGY_HATCH_TYPE.get(), (be, side) -> be);
-        e.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ITEM_HATCH_TYPE.get(), (be, side) -> be.access(side) && be.item() ? be.proxy():null);
+        e.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ITEM_HATCH_TYPE.get(), (be, side) -> be.access(side) && (be.item()||be.wired==Role.SERVICE&&be.delegate()!=null) ? be.proxy():null);
         e.registerBlockEntity(Capabilities.FluidHandler.BLOCK, ITEM_HATCH_TYPE.get(),
             (be,side)->be.access(side)&&be.wired.pipe()?be.fluids:null);
     }
@@ -289,7 +289,10 @@ public final class MultiblockBlocks {
             if(!(level.getBlockEntity(pos) instanceof ItemHatchBE bus))return ItemInteractionResult.FAIL;
             if(player instanceof ServerPlayer p&&bus.editable(p)){
                 if(bus.wired.pipe())net.neoforged.neoforge.fluids.FluidUtil.interactWithFluidHandler(p,hand,bus.fluids);
-                else if(bus.item())bus.filter=stack.copyWithCount(1);
+                else if(bus.wired==Role.SERVICE&&bus.delegate()!=null){
+                    ItemStack left=bus.proxy().insertItem(0,stack,false);
+                    if(!p.isCreative()&&left.getCount()<stack.getCount())p.setItemInHand(hand,left);
+                }else if(bus.item())bus.filter=stack.copyWithCount(1);
                 bus.setChanged();bus.report(p);
             }
             return ItemInteractionResult.sidedSuccess(level.isClientSide);
@@ -371,7 +374,11 @@ public final class MultiblockBlocks {
         boolean item(){return wired==Role.ITEM_PORT||wired==Role.INLET||wired==Role.OUTLET;}
         boolean access(Direction face){return (side==null||face==null||face==side)&&linked()!=null;}
         boolean accepts(ItemStack s){return filter.isEmpty()||ItemStack.isSameItemSameComponents(filter,s);}
-        private IItemHandler delegate(){var h=linked();return h==null||!item()?null:h.multiblockItems();}
+        private IItemHandler delegate(){
+            var h=linked();
+            if(h==null)return null;
+            return wired==Role.SERVICE?h.serviceIntake():item()?h.multiblockItems():null;
+        }
         private final IItemHandler forwarding=new IItemHandler(){
             private boolean valid(IItemHandler h,int slot){return h!=null&&slot>=0&&slot<h.getSlots();}
             @Override public int getSlots(){var h=delegate();return h==null?0:h.getSlots();}

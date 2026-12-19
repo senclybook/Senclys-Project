@@ -18,6 +18,13 @@ final class GridPanel {
     static void register(){
         NeoForge.EVENT_BUS.addListener(GridPanel::interact);
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent event)->event.getDispatcher().register(
+            Commands.literal("sencly").then(Commands.literal("factory").requires(s->s.hasPermission(2))
+            .then(Commands.literal("service").then(Commands.argument("enabled",BoolArgumentType.bool()).executes(ctx->{
+                var s=GridSettings.get(ctx.getSource().getLevel());s.service=BoolArgumentType.getBool(ctx,"enabled");s.setDirty();
+                ctx.getSource().sendSuccess(()->Component.translatable("plant.sencly.service",s.service),true);
+                return 1;
+            }))))));
+        NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent event)->event.getDispatcher().register(
             Commands.literal("sencly").then(Commands.literal("grid").requires(s->s.hasPermission(2))
             .then(Commands.literal("severe").then(Commands.argument("enabled",BoolArgumentType.bool()).executes(ctx->{
                 var s=GridSettings.get(ctx.getSource().getLevel());s.severe=BoolArgumentType.getBool(ctx,"enabled");s.setDirty();

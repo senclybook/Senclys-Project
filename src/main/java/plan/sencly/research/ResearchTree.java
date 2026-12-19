@@ -85,7 +85,7 @@ public final class ResearchTree {
             new Cost(22,18,12,0,0,0), "photonic_core", "sencly:planetary_tower"),
         new Node("rapid_haul", "磁轨运输", List.of("planetary_logistics"),
             new Cost(20,18,12,0,0,0), "", "sencly:maglev_belt"),
-        new Node("extraction", "矿区开发", List.of("titanium_metallurgy", "wet_separation"),
+        new Node("extraction", "矿区开发", List.of("planetary_logistics", "wet_separation"),
             new Cost(16,16,10,0,0,0), "", "sencly:mining_field"),
         new Node("information_matrix", "货运调度", List.of("planetary_logistics"),
             new Cost(26,18,14,0,0,0), "delivery", "sencly:routing_data"),

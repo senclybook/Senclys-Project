@@ -1,0 +1,35 @@
+{
+  "type": "sencly:process",
+  "station": "sequencer",
+  "ticks": 160,
+  "rate": 580,
+  "requires": "information_matrix",
+  "inputs": [
+    {
+      "id": "sencly:routing_chip",
+      "count": 3
+    },
+    {
+      "id": "sencly:logic_die",
+      "count": 4
+    },
+    {
+      "id": "sencly:titanium_frame",
+      "count": 2
+    },
+    {
+      "id": "sencly:nav_module",
+      "count": 2
+    },
+    {
+      "id": "sencly:photonic_core",
+      "count": 2
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:control_rack",
+      "count": 3
+    }
+  ]
+}

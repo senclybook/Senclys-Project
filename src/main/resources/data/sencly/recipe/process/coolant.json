@@ -1,0 +1,29 @@
+{
+  "type": "sencly:process",
+  "station": "chemical_reactor",
+  "ticks": 80,
+  "rate": 230,
+  "requires": "structure",
+  "inputs": [
+    {
+      "id": "sencly:graphite",
+      "count": 1
+    }
+  ],
+  "feeds": [
+    {
+      "id": "minecraft:water",
+      "amount": 1000
+    },
+    {
+      "id": "sencly:distillate",
+      "amount": 250
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:coolant",
+      "amount": 1200
+    }
+  ]
+}

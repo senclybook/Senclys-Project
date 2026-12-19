@@ -1,0 +1,127 @@
+{
+  "type": "sencly:process",
+  "station": "shipyard",
+  "ticks": 2400,
+  "rate": 860,
+  "requires": "interstellar_flight",
+  "inputs": [
+    {
+      "id": "sencly:keel_section",
+      "count": 2
+    },
+    {
+      "id": "sencly:structural_rib",
+      "count": 12
+    },
+    {
+      "id": "sencly:hydraulic_clamp",
+      "count": 4
+    },
+    {
+      "id": "sencly:alloy_steel",
+      "count": 14
+    },
+    {
+      "id": "sencly:propellant_tank",
+      "count": 2
+    },
+    {
+      "id": "sencly:process_seal",
+      "count": 10
+    },
+    {
+      "id": "sencly:valve_bank",
+      "count": 4
+    },
+    {
+      "id": "sencly:vacuum_joint",
+      "count": 6
+    },
+    {
+      "id": "sencly:avionics_bay",
+      "count": 1
+    },
+    {
+      "id": "sencly:flight_computer",
+      "count": 2
+    },
+    {
+      "id": "sencly:sensor_head",
+      "count": 4
+    },
+    {
+      "id": "sencly:process_board",
+      "count": 6
+    },
+    {
+      "id": "sencly:thruster_pair",
+      "count": 1
+    },
+    {
+      "id": "sencly:magnetic_nozzle",
+      "count": 2
+    },
+    {
+      "id": "sencly:fuel_injector",
+      "count": 6
+    },
+    {
+      "id": "sencly:vector_motor",
+      "count": 4
+    },
+    {
+      "id": "sencly:attitude_pack",
+      "count": 1
+    },
+    {
+      "id": "sencly:turbine",
+      "count": 4
+    },
+    {
+      "id": "sencly:flight_cell",
+      "count": 4
+    },
+    {
+      "id": "sencly:alignment_stage",
+      "count": 2
+    },
+    {
+      "id": "sencly:heat_shield",
+      "count": 2
+    },
+    {
+      "id": "sencly:thermal_tile",
+      "count": 12
+    },
+    {
+      "id": "sencly:radiator_panel",
+      "count": 4
+    },
+    {
+      "id": "sencly:sealed_frame",
+      "count": 8
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly_stellaris:starship",
+      "count": 1
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:propellant",
+      "amount": 4000
+    },
+    {
+      "id": "sencly:hydrogen",
+      "amount": 1000
+    }
+  ],
+  "window": {
+    "min_k": 288,
+    "max_k": 330,
+    "min_bar": 4,
+    "max_bar": 10
+  }
+}

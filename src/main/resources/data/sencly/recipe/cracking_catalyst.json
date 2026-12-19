@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "distillation",
+  "ticks": 100,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:nickel_mesh"
+    },
+    "B": {
+      "item": "sencly:washed_sand"
+    },
+    "C": {
+      "item": "sencly:graphite"
+    },
+    "D": {
+      "item": "sencly:nickel_oxide"
+    }
+  },
+  "result": {
+    "id": "sencly:cracking_catalyst",
+    "count": 3
+  }
+}

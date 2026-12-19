@@ -1,0 +1,107 @@
+package plan.sencly;
+
+import java.util.*;
+import com.mojang.serialization.*;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.*;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.*;
+import net.minecraft.world.item.*;
+import net.minecraft.world.item.crafting.*;
+import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.fluids.FluidStack;
+import plan.sencly.research.ResearchTree;
+
+/** Data-pack production order. Pressure and temperature are game controls in whole bar and kelvin. */
+public record ProcessRecipe(String station,String requires,List<ItemStack> inputs,List<ItemStack> products,
+        List<FluidStack> feeds,List<FluidStack> discharges,ItemStack catalyst,int life,int stages,
+        int ticks,int rate,Window window,String deposit) implements Recipe<RecipeInput> {
+    public record Window(int minK,int maxK,int minBar,int maxBar) {
+        static final Window AMBIENT=new Window(273,350,1,4);
+        static final Codec<Window> CODEC=RecordCodecBuilder.create(i->i.group(
+            Codec.intRange(1,20000).fieldOf("min_k").forGetter(Window::minK),
+            Codec.intRange(1,20000).fieldOf("max_k").forGetter(Window::maxK),
+            Codec.intRange(1,500).fieldOf("min_bar").forGetter(Window::minBar),
+            Codec.intRange(1,500).fieldOf("max_bar").forGetter(Window::maxBar)).apply(i,Window::new));
+        public Window{
+            if(minK>maxK||minBar>maxBar)throw new IllegalArgumentException("Inverted operating range");
+        }
+        public boolean heat(int k){return k>=minK&&k<=maxK;}
+        public boolean pressure(int bar){return bar>=minBar&&bar<=maxBar;}
+        public int aimK(){return Math.clamp(298,minK,maxK);}
+        public int aimBar(){return minBar;}
+    }
+    public static final RecipeType<ProcessRecipe> TYPE=new RecipeType<>(){
+        @Override public String toString(){return "sencly:process";}
+    };
+    public static final RecipeSerializer<ProcessRecipe> SERIALIZER=new RecipeSerializer<>(){
+        private final MapCodec<ProcessRecipe> codec=RecordCodecBuilder.mapCodec(i->i.group(
+            Codec.STRING.fieldOf("station").forGetter(ProcessRecipe::station),
+            Codec.STRING.optionalFieldOf("requires","").forGetter(ProcessRecipe::requires),
+            ItemStack.CODEC.listOf().optionalFieldOf("inputs",List.of()).forGetter(ProcessRecipe::inputs),
+            ItemStack.CODEC.listOf().optionalFieldOf("products",List.of()).forGetter(ProcessRecipe::products),
+            FluidStack.CODEC.listOf().optionalFieldOf("feeds",List.of()).forGetter(ProcessRecipe::feeds),
+            FluidStack.CODEC.listOf().optionalFieldOf("discharges",List.of()).forGetter(ProcessRecipe::discharges),
+            ItemStack.CODEC.optionalFieldOf("catalyst",ItemStack.EMPTY).forGetter(ProcessRecipe::catalyst),
+            Codec.intRange(0,10000).optionalFieldOf("life",0).forGetter(ProcessRecipe::life),
+            Codec.intRange(1,4).optionalFieldOf("stages",1).forGetter(ProcessRecipe::stages),
+            Codec.intRange(1,24000).fieldOf("ticks").forGetter(ProcessRecipe::ticks),
+            Codec.intRange(1,64000).fieldOf("rate").forGetter(ProcessRecipe::rate),
+            Window.CODEC.optionalFieldOf("window",Window.AMBIENT).forGetter(ProcessRecipe::window),
+            Codec.STRING.optionalFieldOf("deposit","").forGetter(ProcessRecipe::deposit)
+        ).apply(i,ProcessRecipe::new));
+        private final StreamCodec<RegistryFriendlyByteBuf,ProcessRecipe> stream=ByteBufCodecs.fromCodecWithRegistries(codec.codec());
+        @Override public MapCodec<ProcessRecipe> codec(){return codec;}
+        @Override public StreamCodec<RegistryFriendlyByteBuf,ProcessRecipe> streamCodec(){return stream;}
+    };
+    public ProcessRecipe{
+        if(!requires.isEmpty()&&!ResearchTree.NODES.containsKey(requires)
+                ||!ProcessMachines.NAMES.contains(station)||feeds.size()>4||discharges.size()>4
+                ||inputs.size()>(station.equals("shipyard")?24:8)||products.size()>4
+                ||inputs.isEmpty()&&feeds.isEmpty()&&deposit.isEmpty()
+                ||products.isEmpty()&&discharges.isEmpty()&&!station.equals("fusion_station")
+                ||life>0&&catalyst.isEmpty()||!catalyst.isEmpty()&&catalyst.getCount()!=1)
+            throw new IllegalArgumentException("Invalid process "+station+" / "+requires);
+        HashSet<Item> used=new HashSet<>();
+        for(ItemStack item:inputs)if(item.isEmpty()||item.getCount()>item.getMaxStackSize()
+                ||!used.add(item.getItem())||item.is(catalyst.getItem()))throw new IllegalArgumentException("Invalid allocation for "+item);
+        for(ItemStack item:products)if(item.isEmpty()||item.getCount()>item.getMaxStackSize())
+            throw new IllegalArgumentException("Invalid product "+item);
+        for(var fluids:List.of(feeds,discharges)){
+            var distinct=new HashSet<net.minecraft.world.level.material.Fluid>();
+            for(var f:fluids)if(f.isEmpty()||f.getAmount()>16000||!distinct.add(f.getFluid()))
+                throw new IllegalArgumentException("Invalid fluid "+f);
+        }
+        inputs=inputs.stream().map(ItemStack::copy).toList();products=products.stream().map(ItemStack::copy).toList();
+        feeds=feeds.stream().map(FluidStack::copy).toList();discharges=discharges.stream().map(FluidStack::copy).toList();
+        catalyst=catalyst.copy();
+    }
+    public boolean accepts(ItemStack stack){
+        if(stack.isEmpty())return false;
+        if(!catalyst.isEmpty()&&stack.is(catalyst.getItem()))return true;
+        for(var in:inputs)if(stack.is(in.getItem()))return true;
+        return false;
+    }
+    public boolean accepts(FluidStack stack){
+        for(var f:feeds)if(FluidStack.isSameFluidSameComponents(f,stack))return true;
+        return false;
+    }
+    public boolean generator(){return station.equals("fusion_station");}
+    @Override public NonNullList<Ingredient> getIngredients(){
+        var list=NonNullList.<Ingredient>create();
+        for(var stack:inputs)list.add(Ingredient.of(stack));
+        if(!catalyst.isEmpty())list.add(Ingredient.of(catalyst));
+        return list;
+    }
+    @Override public boolean isIncomplete(){return false;}
+    @Override public boolean matches(RecipeInput i,Level l){return false;}
+    @Override public boolean canCraftInDimensions(int w,int h){return false;}
+    @Override public boolean isSpecial(){return true;}
+    @Override public ItemStack assemble(RecipeInput i,HolderLookup.Provider ctx){return getResultItem(ctx);}
+    @Override public ItemStack getResultItem(HolderLookup.Provider ctx){
+        return !products.isEmpty()?products.getFirst().copy():discharges.isEmpty()?ItemStack.EMPTY:
+            ProcessFluids.container(discharges.getFirst().copyWithAmount(Math.min(4000,discharges.getFirst().getAmount())));
+    }
+    @Override public RecipeSerializer<?> getSerializer(){return SERIALIZER;}
+    @Override public RecipeType<?> getType(){return TYPE;}
+}

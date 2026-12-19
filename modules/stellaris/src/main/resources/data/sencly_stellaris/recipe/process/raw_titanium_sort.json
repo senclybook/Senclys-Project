@@ -1,0 +1,23 @@
+{
+  "type": "sencly:process",
+  "station": "mineral_separator",
+  "ticks": 85,
+  "rate": 96,
+  "requires": "titanium_metallurgy",
+  "inputs": [
+    {
+      "id": "sencly_stellaris:raw_titanium",
+      "count": 2
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:titanium_concentrate",
+      "count": 2
+    },
+    {
+      "id": "sencly:mixed_tailings",
+      "count": 1
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "type": "sencly:process",
+  "station": "chemical_reactor",
+  "ticks": 100,
+  "rate": 170,
+  "requires": "chemistry",
+  "inputs": [
+    {
+      "id": "sencly:coke",
+      "count": 2
+    }
+  ],
+  "feeds": [
+    {
+      "id": "minecraft:water",
+      "amount": 1000
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:synthesis_gas",
+      "amount": 1200
+    }
+  ],
+  "window": {
+    "min_k": 910,
+    "max_k": 1200,
+    "min_bar": 2,
+    "max_bar": 8
+  }
+}

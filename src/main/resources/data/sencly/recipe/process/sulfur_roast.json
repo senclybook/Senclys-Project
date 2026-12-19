@@ -1,0 +1,31 @@
+{
+  "type": "sencly:process",
+  "station": "vacuum_furnace",
+  "ticks": 75,
+  "rate": 185,
+  "requires": "wet_separation",
+  "inputs": [
+    {
+      "id": "sencly:sulfur_dust",
+      "count": 2
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:oxygen",
+      "amount": 500
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:sulfur_dioxide",
+      "amount": 500
+    }
+  ],
+  "window": {
+    "min_k": 590,
+    "max_k": 870,
+    "min_bar": 1,
+    "max_bar": 4
+  }
+}

@@ -21,6 +21,7 @@ public interface MultiblockHost {
     UUID factoryTeam();
     CheckResult checkAndUpdate(ServerLevel level);
     IItemHandler multiblockItems();
+    default IItemHandler serviceIntake(){return null;}
     int receiveMultiblockEnergy(int maxReceive,boolean simulate);
     default boolean isEnergyProducer(){return false;}
     default int extractMultiblockEnergy(int maxExtract,boolean simulate){return 0;}
@@ -115,6 +116,7 @@ public interface MultiblockHost {
             if(check.formed()&&previous.tiers()<bp.maxTiers()){
                 // Upper modules can be completed by hand, too.
                 for(int t=bp.maxTiers();t>previous.tiers();t--){
+                    if(!bp.possible(at,previous.facing(),t,probe))continue;
                     var candidate=bp.checkOrientation(at,previous.facing(),t,probe);
                     if(candidate.formed()&&permitted(world,host,bp,t)){check=candidate;break;}
                 }
@@ -122,7 +124,8 @@ public interface MultiblockHost {
         }
         if(check==null||!check.formed()){
             // Repeatedly polling an empty terminal must not scan all four 35-block footprints.
-            if(old!=null&&!old.check().formed()&&world.getGameTime()-old.refreshed()<10)return old.check();
+            if(old!=null&&old.design()==bp&&!old.check().formed()&&version!=0
+                    &&world.getGameTime()-old.refreshed()<100&&!bp.possible(at,probe))return old.check();
             check=bp.validate(at,facing,probe);
         }
         if(version==0&&current.historic()!=null&&!check.formed()){
@@ -172,6 +175,10 @@ public interface MultiblockHost {
         }
         if(check.formed()&&version(host)==0)stamp(host,bp.version());
         Active.SITES.put(host,new Active.Site(bp,check,world.getGameTime(),Map.copyOf(ports)));
+        // Send capability invalidations only after ownership is visible to adjacent automation.
+        if(!ports.isEmpty()&&(old==null||!ports.equals(old.ports()))){
+            for(var p:ports.keySet())world.invalidateCapabilities(p);
+        }
         return check;
     }
 }

@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "chemistry",
+  "ticks": 64,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:chem_casing"
+    },
+    "B": {
+      "item": "sencly:gas_pipe"
+    },
+    "C": {
+      "item": "sencly:circulation_pump"
+    },
+    "D": {
+      "item": "sencly:research_glass"
+    }
+  },
+  "result": {
+    "id": "sencly:gas_cylinder",
+    "count": 1
+  }
+}

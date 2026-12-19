@@ -114,7 +114,7 @@ final class Substation {
             if(s.isEmpty())return 0;
             return switch(BuiltInRegistries.ITEM.getKey(s.getItem()).toString()){
                 case "sencly:refined_fuel"->100;
-                case "sencly:heavy_fraction"->160;
+                
                 case "sencly:fuel_pellet"->260;
                 default->0;
             };

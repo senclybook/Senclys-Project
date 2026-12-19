@@ -23,7 +23,7 @@ final class Jetpack extends Item implements Equipable {
     static final int COST = 100;
     static final DeferredItem<Jetpack> ITEM = Sencly.ITEMS.registerItem("jetpack", Jetpack::new);
 
-    private Jetpack(Properties props) { super(props.stacksTo(1)); }
+    private Jetpack(Properties props) { super(props.durability(1601)); }
 
     static void register(IEventBus bus) {
         bus.addListener(Jetpack::capabilities);
@@ -36,7 +36,7 @@ final class Jetpack extends Item implements Equipable {
 
     static ItemStack equipped(Player player) {
         ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
-        return chest.is(ITEM.get()) ? chest : ItemStack.EMPTY;
+        return chest.is(ITEM.get()) || chest.is(WorkshopGear.CHEST.get()) ? chest : ItemStack.EMPTY;
     }
 
     @Override public EquipmentSlot getEquipmentSlot() { return EquipmentSlot.CHEST; }
@@ -61,6 +61,7 @@ final class Jetpack extends Item implements Equipable {
         String seconds = String.format(Locale.ROOT, "%.2f", ticks / 20.0);
         out.add(Component.literal(energy + " / " + CAPACITY + " FE · " + seconds + " s")
             .withStyle(ticks == 0 ? ChatFormatting.GOLD : ChatFormatting.AQUA));
+        WorkshopGear.condition(stack,out);
         ItemHints.append(out, "jetpack");
     }
 }

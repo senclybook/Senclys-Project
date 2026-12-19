@@ -1,0 +1,29 @@
+{
+  "type": "sencly:process",
+  "station": "servo_press",
+  "ticks": 80,
+  "rate": 310,
+  "requires": "precision",
+  "inputs": [
+    {
+      "id": "sencly:polyethylene",
+      "count": 4
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:plastic_sheet",
+      "count": 10
+    },
+    {
+      "id": "sencly:insulating_tape",
+      "count": 2
+    }
+  ],
+  "window": {
+    "min_k": 360,
+    "max_k": 470,
+    "min_bar": 8,
+    "max_bar": 20
+  }
+}

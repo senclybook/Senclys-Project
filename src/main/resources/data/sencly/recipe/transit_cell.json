@@ -25,7 +25,7 @@
     }
   ],
   "ticks": 240,
-  "rate": 3600,
+  "rate": 8900,
   "result": {
     "id": "sencly:transit_cell",
     "count": 1

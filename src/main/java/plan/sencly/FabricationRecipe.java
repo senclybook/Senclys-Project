@@ -38,6 +38,11 @@ public record FabricationRecipe(String station,String requires,List<ItemStack> i
         inputs=inputs.stream().map(ItemStack::copy).toList();
         result=result.copy();
     }
+    /** Heavy frames must pass through several actual gantries, even when running a single batch. */
+    public int sections(){
+        if(!station.equals("orbital_line"))return 1;
+        return rate>=32000?4:rate>=16000?3:rate>8000?2:1;
+    }
     public static final RecipeSerializer<FabricationRecipe> SERIALIZER=new RecipeSerializer<>() {
         private final MapCodec<FabricationRecipe> codec=RecordCodecBuilder.mapCodec(i->i.group(
             Codec.STRING.fieldOf("station").forGetter(FabricationRecipe::station),

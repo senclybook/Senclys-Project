@@ -1,0 +1,27 @@
+{
+  "type": "sencly:process",
+  "station": "servo_press",
+  "ticks": 80,
+  "rate": 420,
+  "requires": "continuous_chemistry",
+  "inputs": [
+    {
+      "id": "sencly:polyethylene",
+      "count": 3
+    },
+    {
+      "id": "sencly:carbon_nanotube",
+      "count": 1
+    },
+    {
+      "id": "sencly:pitch",
+      "count": 1
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:process_seal",
+      "count": 18
+    }
+  ]
+}

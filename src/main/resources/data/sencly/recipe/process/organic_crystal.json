@@ -1,0 +1,35 @@
+{
+  "type": "sencly:process",
+  "station": "chemical_reactor",
+  "ticks": 135,
+  "rate": 400,
+  "requires": "structure",
+  "inputs": [
+    {
+      "id": "sencly:plastic_sheet",
+      "count": 3
+    },
+    {
+      "id": "sencly:pitch",
+      "count": 1
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:organic_crystal",
+      "count": 3
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:distillate",
+      "amount": 250
+    }
+  ],
+  "window": {
+    "min_k": 300,
+    "max_k": 350,
+    "min_bar": 4,
+    "max_bar": 16
+  }
+}

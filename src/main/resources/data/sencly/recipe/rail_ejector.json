@@ -1,0 +1,45 @@
+{
+  "type": "sencly:fabrication",
+  "requires": "dyson_swarm",
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:ejector_rail",
+      "count": 8
+    },
+    {
+      "id": "sencly:solar_sail",
+      "count": 6
+    },
+    {
+      "id": "sencly:quantum_core",
+      "count": 3
+    },
+    {
+      "id": "sencly:stellar_frame",
+      "count": 4
+    },
+    {
+      "id": "sencly:dyson_casing",
+      "count": 8
+    },
+    {
+      "id": "sencly:superconducting_ring",
+      "count": 6
+    },
+    {
+      "id": "sencly:stellar_chip",
+      "count": 4
+    },
+    {
+      "id": "sencly:guide_rail",
+      "count": 8
+    }
+  ],
+  "ticks": 380,
+  "rate": 10000,
+  "result": {
+    "id": "sencly:rail_ejector",
+    "count": 1
+  }
+}

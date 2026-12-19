@@ -1,0 +1,49 @@
+{
+  "type": "sencly:process",
+  "station": "equipment_bench",
+  "ticks": 250,
+  "rate": 270,
+  "requires": "flight_gear",
+  "inputs": [
+    {
+      "id": "sencly:jetpack",
+      "count": 1
+    },
+    {
+      "id": "sencly:thermal_jacket",
+      "count": 2
+    },
+    {
+      "id": "sencly:sealed_frame",
+      "count": 2
+    },
+    {
+      "id": "sencly:sealed_liner",
+      "count": 3
+    },
+    {
+      "id": "sencly:flight_cell",
+      "count": 4
+    },
+    {
+      "id": "sencly:regulator",
+      "count": 2
+    },
+    {
+      "id": "sencly:process_board",
+      "count": 2
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:eva_chest",
+      "count": 1
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:hydrogen",
+      "amount": 500
+    }
+  ]
+}

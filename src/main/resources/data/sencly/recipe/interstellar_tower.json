@@ -1,0 +1,45 @@
+{
+  "type": "sencly:fabrication",
+  "requires": "interstellar_logistics",
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:titanium_frame",
+      "count": 16
+    },
+    {
+      "id": "sencly:control_rack",
+      "count": 4
+    },
+    {
+      "id": "sencly:planetary_tower",
+      "count": 2
+    },
+    {
+      "id": "sencly:warp_drive",
+      "count": 2
+    },
+    {
+      "id": "sencly:maglev_motor",
+      "count": 8
+    },
+    {
+      "id": "sencly:gantry_hoist",
+      "count": 6
+    },
+    {
+      "id": "sencly:routing_chip",
+      "count": 8
+    },
+    {
+      "id": "sencly:propellant_tank",
+      "count": 4
+    }
+  ],
+  "ticks": 560,
+  "rate": 6900,
+  "result": {
+    "id": "sencly:interstellar_tower",
+    "count": 1
+  }
+}

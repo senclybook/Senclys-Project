@@ -1,28 +1,45 @@
 {
-  "type": "sencly:research_shaped",
-  "category": "redstone",
-  "pattern": [
-    "RWR",
-    "CHC",
-    "RWR"
-  ],
-  "key": {
-    "R": {
-      "item": "sencly:antimatter_fuel_rod"
+  "type": "sencly:fabrication",
+  "requires": "artificial_star",
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:antimatter_fuel_rod",
+      "count": 4
     },
-    "W": {
-      "item": "sencly:deep_space_data"
+    {
+      "id": "sencly:deep_space_data",
+      "count": 8
     },
-    "C": {
-      "item": "sencly:stellar_chip"
+    {
+      "id": "sencly:stellar_chip",
+      "count": 8
     },
-    "H": {
-      "item": "sencly:stellar_frame"
+    {
+      "id": "sencly:stellar_frame",
+      "count": 12
+    },
+    {
+      "id": "sencly:field_coil",
+      "count": 12
+    },
+    {
+      "id": "sencly:superconducting_link",
+      "count": 24
+    },
+    {
+      "id": "sencly:annihilation_sphere",
+      "count": 4
+    },
+    {
+      "id": "sencly:control_rack",
+      "count": 6
     }
-  },
+  ],
+  "ticks": 880,
+  "rate": 32000,
   "result": {
     "id": "sencly:artificial_star_core",
     "count": 1
-  },
-  "requires": "artificial_star"
+  }
 }

@@ -1,0 +1,27 @@
+{
+  "type": "sencly:process",
+  "station": "servo_press",
+  "ticks": 160,
+  "rate": 240,
+  "requires": "shipbuilding",
+  "inputs": [
+    {
+      "id": "sencly:alloy_steel",
+      "count": 4
+    },
+    {
+      "id": "sencly:sealed_frame",
+      "count": 2
+    },
+    {
+      "id": "sencly:load_beam",
+      "count": 6
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:structural_rib",
+      "count": 6
+    }
+  ]
+}

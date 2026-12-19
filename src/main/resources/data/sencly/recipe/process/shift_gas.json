@@ -1,0 +1,29 @@
+{
+  "type": "sencly:process",
+  "station": "chemical_reactor",
+  "ticks": 90,
+  "rate": 140,
+  "requires": "chemistry",
+  "feeds": [
+    {
+      "id": "sencly:synthesis_gas",
+      "amount": 800
+    },
+    {
+      "id": "minecraft:water",
+      "amount": 500
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:hydrogen",
+      "amount": 800
+    }
+  ],
+  "window": {
+    "min_k": 570,
+    "max_k": 750,
+    "min_bar": 3,
+    "max_bar": 10
+  }
+}

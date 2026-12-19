@@ -1,0 +1,29 @@
+{
+  "type": "sencly:process",
+  "station": "chemical_reactor",
+  "ticks": 120,
+  "rate": 520,
+  "requires": "shipbuilding",
+  "feeds": [
+    {
+      "id": "sencly:distillate",
+      "amount": 1000
+    },
+    {
+      "id": "sencly:hydrogen",
+      "amount": 500
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:propellant",
+      "amount": 1000
+    }
+  ],
+  "window": {
+    "min_k": 280,
+    "max_k": 320,
+    "min_bar": 6,
+    "max_bar": 12
+  }
+}

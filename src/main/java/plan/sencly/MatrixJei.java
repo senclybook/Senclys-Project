@@ -26,7 +26,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
-import plan.sencly.ChemicalTower.Reaction;
 import plan.sencly.MatrixManufacturer.Batch;
 import plan.sencly.multiblock.MultiblockBlocks;
 
@@ -43,7 +42,6 @@ import plan.sencly.multiblock.MultiblockBlocks;
 @JeiPlugin
 public final class MatrixJei implements IModPlugin {
     static final RecipeType<Batch> MATRIX_TYPE = RecipeType.create("sencly", "matrix_production", Batch.class);
-    static final RecipeType<Reaction> CHEM_TYPE = RecipeType.create("sencly", "chemical_reaction", Reaction.class);
     static final RecipeType<MetalRecipe> CRUSH_TYPE = RecipeType.create("sencly", "crushing", MetalRecipe.class);
     static final RecipeType<MetalRecipe> METAL_SMELTING_TYPE = RecipeType.create("sencly", "metal_smelting", MetalRecipe.class);
     static final RecipeType<AssemblyJob> ASSEMBLY_TYPE = RecipeType.create("sencly", "assembly", AssemblyJob.class);
@@ -126,12 +124,12 @@ public final class MatrixJei implements IModPlugin {
     }
 
     @Override public void registerCategories(IRecipeCategoryRegistration registration) {
+        ProcessJei.categories(registration);
         IGuiHelper gui = registration.getJeiHelpers().getGuiHelper();
         registration.addRecipeCategories(
             new AssemblyCategory(gui, ASSEMBLY_TYPE),
             new AssemblyCategory(gui, COMPAT_TYPE),
             new MatrixCategory(gui),
-            new ChemicalCategory(gui),
             new MetalCategory(gui, true),
             new MetalCategory(gui, false),
             new WorksCategory(gui,0), new WorksCategory(gui,1), new WorksCategory(gui,2),
@@ -157,23 +155,7 @@ public final class MatrixJei implements IModPlugin {
         }));
         registration.addRecipes(MATRIX_TYPE, orderedMatrices);
 
-        // 2. Chemical Reaction Tower (all core + Stellaris reactions in natural progression order!)
-        List<String> chemOrder = List.of(
-            "coal_coking", "sulfur_extraction", "sulfuric_acid", "refined_fuel",
-            "plastic_sheet", "silicon_wafer", "chem_circuit", "chem_micro_crystal",
-            "graphene_exfoliation", "carbon_nanotube", "organic_crystal", "titanium_crystal",
-            "casimir_crystal", "strange_matter", "antimatter", "critical_photon", "annihilation_sphere",
-            "antimatter_fuel_rod", "rocket_fuel_synthesis", "titanium_acid_leach", "desh_titanium_leach");
-        List<Reaction> orderedChem = new ArrayList<>(ChemicalTower.REACTIONS);
-        orderedChem.removeIf(r -> ChemicalTower.item(r.primary()) == Items.AIR
-            || (r.byproductCount() > 0 && ChemicalTower.item(r.byproduct()) == Items.AIR)
-            || r.inputs().keySet().stream().anyMatch(k -> ChemicalTower.item(k) == Items.AIR));
-        orderedChem.sort(Comparator.comparingInt(r -> {
-            int idx = chemOrder.indexOf(r.id());
-            return idx < 0 ? 99 : idx;
-        }));
-        registration.addRecipes(CHEM_TYPE, orderedChem);
-
+        ProcessJei.orders(registration);
         registerMetalRecipes(registration);
         registerAssembly(registration);
 
@@ -250,7 +232,7 @@ public final class MatrixJei implements IModPlugin {
     @Override public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
         for (int i=0;i<3;i++) registration.addRecipeCatalyst(worksIcon(i),worksType(i));
         registration.addRecipeCatalysts(MATRIX_TYPE, MatrixContent.LAB.get());
-        registration.addRecipeCatalysts(CHEM_TYPE, ChemicalTower.REACTOR.get());
+        ProcessJei.machines(registration);
         registerMetalCatalysts(registration);
 
         registration.addRecipeCatalysts(MultiblockJei.TYPE,MultiblockBlocks.PROJECTOR.get());
@@ -364,53 +346,6 @@ public final class MatrixJei implements IModPlugin {
         }
     }
 
-    private record ChemicalCategory(IDrawable icon) implements IRecipeCategory<Reaction> {
-        ChemicalCategory(IGuiHelper gui) { this(gui.createDrawableItemLike(ChemicalTower.REACTOR.get())); }
-        @Override public RecipeType<Reaction> getRecipeType() { return CHEM_TYPE; }
-        @Override public Component getTitle() { return Component.translatable("jei.sencly.chemical.title"); }
-        @Override public IDrawable getIcon() { return icon; }
-        @Override public int getWidth() { return 158; }
-        @Override public int getHeight() { return 58; }
-
-        @Override public void setRecipe(IRecipeLayoutBuilder builder, Reaction r, IFocusGroup focus) {
-            List<String> keys = r.inputs().keySet().stream().sorted().toList();
-            int startX = 4 + Math.max(0, 3 - keys.size()) * 9;
-            int x = startX;
-            for (String key : keys) {
-                Item item = ChemicalTower.item(key);
-                if (item != Items.AIR) {
-                    builder.addInputSlot(x, 6).setStandardSlotBackground()
-                        .addItemStack(new ItemStack(item, r.inputs().get(key)));
-                }
-                x += 20;
-            }
-            Item primary = ChemicalTower.item(r.primary());
-            if (primary != Items.AIR && r.primaryCount() > 0) {
-                builder.addOutputSlot(102, 6).setOutputSlotBackground()
-                    .addItemStack(new ItemStack(primary, r.primaryCount()));
-            }
-            Item byp = ChemicalTower.item(r.byproduct());
-            if (byp != Items.AIR && r.byproductCount() > 0) {
-                builder.addOutputSlot(128, 6).setStandardSlotBackground()
-                    .addItemStack(new ItemStack(byp, r.byproductCount()));
-            }
-        }
-
-        @Override public void createRecipeExtras(IRecipeExtrasBuilder extras, Reaction r, IFocusGroup focus) {
-            extras.addRecipeArrow().setPosition(70, 7);
-            int rate = ChemicalTower.RATE;
-            var cost = Component.literal(rate + " FE/t  ·  " + (r.ticks() / 20.0) + " s  ·  " + (rate * r.ticks()) + " FE");
-            extras.addText(cost, getWidth(), 12).setPosition(0, 31)
-                .setColor(0xFF353535).setTextAlignment(HorizontalAlignment.CENTER);
-            String note = (!r.byproduct().isEmpty() && r.byproductCount() > 0)
-                ? "5×5底+3×3塔 化工塔 · 右侧副产 · 叠层提速"
-                : "5×5 缺角底座 + 3×3 细高分馏塔（高 3~6，叠 4 层提速 2.5×）";
-            if (!ChemicalTower.gate(r).isEmpty()) note="科研 · "+plan.sencly.research.ResearchTree.NODES.get(ChemicalTower.gate(r)).label();
-            extras.addText(Component.literal(note), getWidth(), 12).setPosition(0, 44)
-                .setColor(0xFF0F766E).setTextAlignment(HorizontalAlignment.CENTER);
-        }
-    }
-
     private record MetalCategory(IDrawable icon, boolean crusher) implements IRecipeCategory<MetalRecipe> {
         MetalCategory(IGuiHelper gui, boolean crusher) {
             this(gui.createDrawableItemLike(crusher ? Industry.CRUSHER.get() : Industry.SMELTER.get()), crusher);
@@ -446,16 +381,16 @@ public final class MatrixJei implements IModPlugin {
         @Override public int getWidth(){return 156;}
         @Override public int getHeight(){return 83;}
         @Override public void setRecipe(IRecipeLayoutBuilder b,FabricationRecipe r,IFocusGroup focus) {
-            for(int i=0;i<r.inputs().size();i++) b.addInputSlot(10+20*(i%3),4+20*(i/3))
+            for(int i=0;i<r.inputs().size();i++) b.addInputSlot(5+19*(i%4),4+20*(i/4))
                 .setStandardSlotBackground().addItemStack(r.inputs().get(i));
             b.addOutputSlot(120,14).setOutputSlotBackground().addItemStack(r.result());
         }
         @Override public void createRecipeExtras(IRecipeExtrasBuilder b,FabricationRecipe r,IFocusGroup focus) {
-            b.addRecipeArrow().setPosition(78,14);
-            String gate=plan.sencly.research.ResearchTree.NODES.get(r.requires()).label();
-            String[] lines={r.rate()+" FE/t   "+r.ticks()/20.0+" s   "+r.rate()*r.ticks()+" FE","科研 · "+gate,
-                r.hot()?"全炉更换相位线圈":station==1?"通电净化十秒后曝光":"第二能源仓可并行两批"};
-            for(int i=0;i<lines.length;i++) b.addText(Component.literal(lines[i]),getWidth(),12)
+            b.addRecipeArrow().setPosition(86,14);
+            Component[] lines={Component.literal(r.rate()+" FE/t   "+r.ticks()/20.0+" s   "+r.rate()*r.ticks()+" FE"),
+                Component.translatable("research.sencly."+r.requires()),
+                Component.translatable("works.sencly."+(r.hot()?"jei_phase":station==1?"jei_clean":station==2?"jei_line":"jei_heat"),r.sections())};
+            for(int i=0;i<lines.length;i++) b.addText(lines[i],getWidth(),12)
                 .setPosition(0,45+12*i).setTextAlignment(HorizontalAlignment.CENTER).setColor(i==0?0xFF0F766E:0xFF374861);
         }
     }

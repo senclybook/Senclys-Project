@@ -1,0 +1,39 @@
+{
+  "type": "sencly:process",
+  "station": "sequencer",
+  "ticks": 240,
+  "rate": 660,
+  "requires": "orbital_fabrication",
+  "inputs": [
+    {
+      "id": "sencly:photonic_core",
+      "count": 2
+    },
+    {
+      "id": "sencly:flight_computer",
+      "count": 2
+    },
+    {
+      "id": "sencly:maglev_motor",
+      "count": 3
+    },
+    {
+      "id": "sencly:titanium_frame",
+      "count": 6
+    },
+    {
+      "id": "sencly:work_cell",
+      "count": 2
+    },
+    {
+      "id": "sencly:assembler",
+      "count": 1
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:orbital_line",
+      "count": 1
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "type": "sencly:process",
+  "station": "mining_field",
+  "ticks": 5,
+  "rate": 1400,
+  "requires": "extraction",
+  "products": [
+    {
+      "id": "minecraft:redstone",
+      "count": 1
+    }
+  ],
+  "deposit": "sencly:redstone_deposit"
+}

@@ -24,7 +24,7 @@ final class EquipmentQuests {
         var chest = player.getItemBySlot(EquipmentSlot.CHEST);
         var offhand = player.getOffhandItem();
         boolean visor = head.is(FieldKit.VISOR2.get());
-        boolean jetpack = chest.is(Jetpack.ITEM.get());
+        boolean jetpack = !Jetpack.equipped(player).isEmpty();
         boolean cell = offhand.is(FieldKit.CELL.get());
         if (!visor && !jetpack && !cell) return;
 

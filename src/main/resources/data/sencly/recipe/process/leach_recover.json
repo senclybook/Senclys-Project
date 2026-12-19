@@ -1,0 +1,35 @@
+{
+  "type": "sencly:process",
+  "station": "wash_plant",
+  "ticks": 70,
+  "rate": 320,
+  "requires": "recovery",
+  "inputs": [
+    {
+      "id": "sencly:leach_residue",
+      "count": 6
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:nickel_concentrate",
+      "count": 1
+    },
+    {
+      "id": "sencly:copper_concentrate",
+      "count": 1
+    }
+  ],
+  "feeds": [
+    {
+      "id": "minecraft:water",
+      "amount": 500
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:spent_wash",
+      "amount": 300
+    }
+  ]
+}

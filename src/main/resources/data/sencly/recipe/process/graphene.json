@@ -1,0 +1,37 @@
+{
+  "type": "sencly:process",
+  "station": "chemical_reactor",
+  "ticks": 125,
+  "rate": 385,
+  "requires": "structure",
+  "inputs": [
+    {
+      "id": "sencly:graphite",
+      "count": 4
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:graphene",
+      "count": 4
+    }
+  ],
+  "feeds": [
+    {
+      "id": "minecraft:water",
+      "amount": 250
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:spent_wash",
+      "amount": 200
+    }
+  ],
+  "window": {
+    "min_k": 330,
+    "max_k": 430,
+    "min_bar": 4,
+    "max_bar": 10
+  }
+}

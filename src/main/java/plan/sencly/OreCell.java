@@ -28,11 +28,13 @@ final class OreCell extends BlockEntity {
         if(units==0 && p.renew()) return "恢复中 "+Math.max(0,(RECOVERY-(now-lastUse)+19)/20)+" 秒";
         return units==0?"已枯竭":Production.number(units)+" / "+p.amount();
     }
-    boolean take(Production p,long now) {
+    boolean take(Production p,long now){return take(p,now,1);}
+    boolean take(Production p,long now,int amount) {
+        if(amount<1)return false;
         if(p.infinite()) return true;
         int before=left(p,now);
-        if(before==0) return false;
-        mined=p.capacity()-before+1;
+        if(before<amount) return false;
+        mined=p.capacity()-before+amount;
         lastUse=now;
         setChanged();
         if(level!=null) level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),Block.UPDATE_CLIENTS);

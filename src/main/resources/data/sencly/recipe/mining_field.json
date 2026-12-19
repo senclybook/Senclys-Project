@@ -1,0 +1,33 @@
+{
+  "type": "sencly:fabrication",
+  "requires": "extraction",
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:miner_mk3",
+      "count": 3
+    },
+    {
+      "id": "sencly:work_cell",
+      "count": 4
+    },
+    {
+      "id": "sencly:titanium_frame",
+      "count": 6
+    },
+    {
+      "id": "sencly:photonic_core",
+      "count": 2
+    },
+    {
+      "id": "sencly:line_rail",
+      "count": 4
+    }
+  ],
+  "ticks": 260,
+  "rate": 1950,
+  "result": {
+    "id": "sencly:mining_field",
+    "count": 1
+  }
+}

@@ -24,23 +24,12 @@ public final class WorksScreen extends AbstractContainerScreen<WorksMenu> {
         imageWidth=WorksMenu.WIDTH;
         imageHeight=WorksMenu.HEIGHT;
     }
+    private static String msg(String suffix,Object... args){
+        return Component.translatable("works.sencly."+suffix,args).getString();
+    }
     private String status() {
-        return switch(menu.state()) {
-            case STRUCTURE -> "缺件或占位 "+menu.missing();
-            case PORT -> "检查两仓归属";
-            case SECOND_PORT -> "补第二能源仓";
-            case PAUSED -> "红石暂停";
-            case POWER -> "供电不足";
-            case TEAM -> "请重新绑定";
-            case PURGING -> "净化 "+menu.purity()/2+"%";
-            case RESEARCH -> "科研未解锁";
-            case HEAT -> "需相位线圈";
-            case READY -> "等待投料";
-            case INPUT -> "原料不足";
-            case OUTPUT -> "清空产物槽";
-            case RUNNING -> "生产中 ×"+menu.batch();
-            case REMOVED -> "重选工单";
-        };
+        return msg("state."+menu.state().name().toLowerCase(java.util.Locale.ROOT),menu.missing(),menu.batch(),
+            menu.purity()/2,menu.preview()==null?0:menu.preview().sections());
     }
     private void text(GuiGraphics g,String label,int x,int y,int width,int color) {
         g.drawString(font,font.plainSubstrByWidth(label,width),x,y,color,false);
@@ -66,7 +55,7 @@ public final class WorksScreen extends AbstractContainerScreen<WorksMenu> {
         g.fill(2,2,224,21,0xff1c3344);
         g.fill(2,2,5,21,AQUA);
         text(g,title.getString(),10,7,95,ICE);
-        String charge=menu.energy()+" / 64000 FE";
+        String charge=menu.energy()+" FE";
         text(g,charge,217-font.width(charge),7,110,AQUA);
         g.fill(2,21,2+222*menu.energy()/Fabricator.CAPACITY,23,AQUA);
         hover=ItemStack.EMPTY;
@@ -83,11 +72,13 @@ public final class WorksScreen extends AbstractContainerScreen<WorksMenu> {
                 g.renderItemDecorations(font,cost,x,28,""+qty);
                 if(mx>=x && mx<x+17 && my>=27 && my<46) hover=cost;
             }
-            g.renderItem(recipe.result(),129,28);
-            text(g,recipe.result().getHoverName().getString()+" ×"+recipe.result().getCount()*n,148,33,70,ICE);
-            if(mx>=128 && mx<218 && my>=26 && my<46) hover=recipe.result();
-            text(g,(menu.shown()+1)+"/"+menu.count()+"  "+ResearchTree.NODES.get(recipe.requires()).label(),10,51,117,STEEL);
-            text(g,(recipe.rate()*n)+" FE/t  "+recipe.ticks()/(menu.phase()&&!recipe.hot()?40.0:20.0)+"s",129,51,90,STEEL);
+            text(g,"➜",171,32,15,AQUA);
+            g.fill(190,26,213,47,0xff214956);
+            g.renderItem(recipe.result(),193,28);
+            g.renderItemDecorations(font,recipe.result(),193,28,""+recipe.result().getCount()*n);
+            if(mx>=188 && mx<218 && my>=26 && my<47) hover=recipe.result();
+            text(g,(menu.shown()+1)+"/"+menu.count()+"  "+Component.translatable("research.sencly."+recipe.requires()).getString(),10,51,117,STEEL);
+            text(g,menu.actual()+" / "+(recipe.rate()*n)+" FE/t",129,51,90,STEEL);
         }
         for(var slot:menu.slots) {
             int x=slot.x,y=slot.y;
@@ -98,15 +89,15 @@ public final class WorksScreen extends AbstractContainerScreen<WorksMenu> {
         g.fill(89,83,181,87,0xff304757);
         if(recipe!=null) g.fill(89,83,89+Math.min(92,menu.progress()*92/recipe.ticks()),87,AQUA);
         String mode=switch(menu.station()) {
-            case 0 -> menu.phase()?"相位":"感应";
-            case 1 -> "洁净 "+menu.purity()/2+"%";
-            default -> "精装";
+            case 0 -> msg(menu.phase()?"phase":"induction");
+            case 1 -> msg("purity",menu.purity()/2);
+            default -> msg("line",menu.sections());
         };
-        text(g,mode+" · "+menu.lanes()+" 路",89,94,101,STEEL);
-        String[] labels={menu.auto()?"自动":"解除锁定","<",">",menu.paired()?"允许双批":"单批","撤销工单"};
+        text(g,mode+"  ×"+menu.lanes(),89,94,101,STEEL);
+        String[] labels={msg(menu.auto()?"auto":"unlock"),"<",">",msg(menu.paired()?"parallel":"single"),msg("cancel")};
         for(int i=0;i<X.length;i++) {
             g.fill(X[i],111,X[i]+W[i],128,button(mx,my)==i ? 0xff365773 : 0xff1a3447);
-            text(g,labels[i],X[i]+(W[i]-font.width(labels[i]))/2,115,W[i],i==4?AMBER:ICE);
+            text(g,labels[i],X[i]+Math.max(1,(W[i]-font.width(labels[i]))/2),115,W[i],i==4?AMBER:ICE);
         }
         g.fill(10,132,216,133,0xff294456);
         g.pose().popPose();
@@ -116,10 +107,17 @@ public final class WorksScreen extends AbstractContainerScreen<WorksMenu> {
         renderTooltip(g,mx,my);
         if(!hover.isEmpty()) g.renderTooltip(font,hover,mx,my);
         int id=button(mx-leftPos,my-topPos);
-        if(id>=0) g.renderTooltip(font,Component.literal(switch(id) {
-            case 4 -> "Shift + 单击撤销进度，材料保留";
-            case 3 -> "两座能源仓可并行，下一批生效";
-            default -> menu.progress()!=0?"先完成或撤销当前工单":id==0?"按库存自动选配方":"锁定预览，再次点击切换配方";
+        if(id>=0)g.renderTooltip(font,Component.translatable("works.sencly.hint_"+switch(id) {
+            case 4 -> "cancel";
+            case 3 -> "parallel";
+            default -> menu.progress()!=0?"busy":id==0?"auto":"lock";
         }),mx,my);
+        if(mx-leftPos>87&&my-topPos>=49&&my-topPos<105&&mx-leftPos<187&&menu.preview()!=null){
+            var job=menu.preview();
+            g.renderTooltip(font,java.util.List.of(
+                Component.literal(status()).getVisualOrderText(),
+                Component.translatable("works.sencly.ports",menu.maxPort(),menu.capacity()).getVisualOrderText(),
+                Component.translatable("works.sencly.load",job.rate(),job.sections(),job.ticks()/20.0).getVisualOrderText()),mx,my);
+        }
     }
 }

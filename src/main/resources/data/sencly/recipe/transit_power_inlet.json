@@ -21,7 +21,7 @@
     }
   ],
   "ticks": 150,
-  "rate": 900,
+  "rate": 4500,
   "result": {
     "id": "sencly:transit_power_inlet",
     "count": 2

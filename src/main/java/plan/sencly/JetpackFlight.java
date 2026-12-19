@@ -105,10 +105,16 @@ final class JetpackFlight {
         // First input only arms the pack. A tap never sends the confirmation.
         if (!h.confirmed || p.tickCount-h.start < HOLD_TICKS-1) return;
         if (p.onGround() && h.launched) return;
-        if (!new FieldKit.Battery(h.pack).spend(Jetpack.COST)) {
+        if (WorkshopGear.wornOut(h.pack)) {
+            p.displayClientMessage(net.minecraft.network.chat.Component.translatable("gear.sencly.worn"),true);
             end(p,h);
             return;
         }
+        if (!new FieldKit.Battery(h.pack).spend(h.pack.is(WorkshopGear.CHEST.get())?WorkshopGear.RIG_COST:Jetpack.COST)) {
+            end(p,h);
+            return;
+        }
+        if(!h.launched||Math.floorMod(p.tickCount-h.start,20)==0)WorkshopGear.wear(h.pack,p);
         if (!h.launched)
             held.put(p,new Hold(h.press,h.start,h.tick,h.dimension,h.pack,true,true));
         // ServerPlayer travel velocity alone does not represent a remote player's fall.

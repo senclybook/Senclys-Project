@@ -164,7 +164,7 @@ final class FactoryShapes {
                 }
             }
             p.box(-2,1,0,2,1,0,BEAM);p.face(1);
-            p.at(1,1,2,CONVEYOR);p.at(0,1,last,OUTLET);
+            p.at(1,1,2,LINE_RAIL);p.at(0,1,last,OUTLET);
             p.at(0,0,last,POWER_PORT);
         });
     }
@@ -249,7 +249,8 @@ final class FactoryShapes {
                     p.disc(2*s,3,z,1,1,CHILLER,DUCT);
                 }
             }
-            p.face(2);p.at(0,1,end,OUTLET);
+            p.valves(3,1);p.face(2);p.at(0,1,end,OUTLET);
+            p.at(0,0,end,POWER_PORT);
         });
     }
     static MultiblockBlueprint shipyard(){
@@ -286,14 +287,14 @@ final class FactoryShapes {
             }
             for(int s:new int[]{-1,1}){
                 p.box(s*3,1,2,s*3,1,8,PIPE_RACK);
-                p.at(s*3,1,2,LIQUID_IN);p.at(s*3,1,8,LIQUID_OUT);
-                p.at(4*s,1,5,GAS_IN);
+                p.at(s*3,1,1,LIQUID_IN);p.at(s*3,1,9,LIQUID_OUT);
+                p.at(4*s,1,5,PIPE_RACK);
                 p.at(5*s,1,5,GAS_IN);
             }
             p.box(-2,1,0,2,1,0,BEAM);
             p.face(3);
             p.at(0,0,0,GENERATOR);
-            p.at(0,1,9,GAS_OUT);p.at(0,1,10,GAS_OUT);
+            p.at(0,1,9,PIPE_RACK);p.at(0,1,10,GAS_OUT);
             p.at(0,0,10,GENERATOR);
             p.disc(0,6,5,2,1,FIELD,CHILLER);
         });

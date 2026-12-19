@@ -1,0 +1,19 @@
+{
+  "type": "sencly:process",
+  "station": "chemical_reactor",
+  "ticks": 40,
+  "rate": 60,
+  "requires": "wet_separation",
+  "inputs": [
+    {
+      "id": "sencly:sulfuric_acid",
+      "count": 1
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:sulfuric_solution",
+      "amount": 500
+    }
+  ]
+}

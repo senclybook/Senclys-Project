@@ -1,0 +1,37 @@
+{
+  "type": "sencly:process",
+  "station": "equipment_bench",
+  "ticks": 185,
+  "rate": 190,
+  "requires": "flight_gear",
+  "inputs": [
+    {
+      "id": "sencly:thermal_jacket",
+      "count": 2
+    },
+    {
+      "id": "sencly:sealed_liner",
+      "count": 2
+    },
+    {
+      "id": "sencly:alloy_steel",
+      "count": 4
+    },
+    {
+      "id": "sencly:sealed_bearing",
+      "count": 2
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:eva_legs",
+      "count": 1
+    }
+  ],
+  "window": {
+    "min_k": 500,
+    "max_k": 650,
+    "min_bar": 1,
+    "max_bar": 2
+  }
+}

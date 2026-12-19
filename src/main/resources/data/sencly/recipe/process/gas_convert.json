@@ -1,0 +1,34 @@
+{
+  "type": "sencly:process",
+  "station": "chemical_reactor",
+  "ticks": 98,
+  "rate": 235,
+  "requires": "wet_separation",
+  "feeds": [
+    {
+      "id": "sencly:sulfur_dioxide",
+      "amount": 500
+    },
+    {
+      "id": "sencly:oxygen",
+      "amount": 250
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:sulfur_trioxide",
+      "amount": 500
+    }
+  ],
+  "catalyst": {
+    "id": "sencly:contact_bed",
+    "count": 1
+  },
+  "life": 32,
+  "window": {
+    "min_k": 640,
+    "max_k": 780,
+    "min_bar": 2,
+    "max_bar": 6
+  }
+}

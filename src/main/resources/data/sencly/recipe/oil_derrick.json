@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "chemistry",
+  "ticks": 88,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:feed_pump"
+    },
+    "B": {
+      "item": "sencly:fluid_pipe"
+    },
+    "C": {
+      "item": "sencly:press_ram"
+    },
+    "D": {
+      "item": "sencly:miner"
+    }
+  },
+  "result": {
+    "id": "sencly:oil_derrick",
+    "count": 1
+  }
+}

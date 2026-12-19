@@ -4,8 +4,8 @@
   "station": "orbital_line",
   "inputs": [
     {
-      "id": "sencly:energy_cell",
-      "count": 8
+      "id": "sencly:plant_cell",
+      "count": 4
     },
     {
       "id": "sencly:grid_cable",
@@ -18,10 +18,14 @@
     {
       "id": "sencly:photonic_core",
       "count": 2
+    },
+    {
+      "id": "sencly:heat_exchanger",
+      "count": 2
     }
   ],
   "ticks": 200,
-  "rate": 900,
+  "rate": 1900,
   "result": {
     "id": "sencly:grid_cell",
     "count": 1

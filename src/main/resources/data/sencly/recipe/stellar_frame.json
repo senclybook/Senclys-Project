@@ -3,7 +3,7 @@
   "station": "orbital_line",
   "requires": "stellar_materials",
   "ticks": 160,
-  "rate": 160,
+  "rate": 3850,
   "inputs": [
     {
       "id": "sencly:titanium_frame",

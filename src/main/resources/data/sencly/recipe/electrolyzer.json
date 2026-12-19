@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "wet_separation",
+  "ticks": 90,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:power_spine"
+    },
+    "B": {
+      "item": "sencly:graphite"
+    },
+    "C": {
+      "item": "sencly:chem_casing"
+    },
+    "D": {
+      "item": "sencly:feed_pump"
+    }
+  },
+  "result": {
+    "id": "sencly:electrolyzer",
+    "count": 1
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "type": "sencly:process",
+  "station": "sequencer",
+  "ticks": 130,
+  "rate": 136,
+  "requires": "shipbuilding",
+  "inputs": [
+    {
+      "id": "sencly:reduction_nozzle",
+      "count": 3
+    },
+    {
+      "id": "sencly:sealed_manifold",
+      "count": 1
+    },
+    {
+      "id": "sencly:valve_bank",
+      "count": 1
+    },
+    {
+      "id": "sencly:sealed_bearing",
+      "count": 3
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:fuel_injector",
+      "count": 6
+    }
+  ]
+}

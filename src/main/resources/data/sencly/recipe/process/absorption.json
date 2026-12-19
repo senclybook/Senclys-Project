@@ -1,0 +1,29 @@
+{
+  "type": "sencly:process",
+  "station": "chemical_reactor",
+  "ticks": 86,
+  "rate": 180,
+  "requires": "wet_separation",
+  "feeds": [
+    {
+      "id": "sencly:sulfur_trioxide",
+      "amount": 500
+    },
+    {
+      "id": "minecraft:water",
+      "amount": 500
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:sulfuric_solution",
+      "amount": 1000
+    }
+  ],
+  "window": {
+    "min_k": 295,
+    "max_k": 360,
+    "min_bar": 1,
+    "max_bar": 5
+  }
+}

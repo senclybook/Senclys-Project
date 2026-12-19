@@ -1,0 +1,35 @@
+{
+  "type": "sencly:process",
+  "station": "sequencer",
+  "ticks": 80,
+  "rate": 155,
+  "requires": "chemistry",
+  "inputs": [
+    {
+      "id": "sencly:silicon_boule",
+      "count": 1
+    },
+    {
+      "id": "sencly:washed_sand",
+      "count": 1
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:silicon_wafer",
+      "count": 8
+    }
+  ],
+  "feeds": [
+    {
+      "id": "minecraft:water",
+      "amount": 250
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:spent_wash",
+      "amount": 100
+    }
+  ]
+}

@@ -3,7 +3,7 @@
   "station": "orbital_line",
   "requires": "gravity_matrix",
   "ticks": 160,
-  "rate": 120,
+  "rate": 4400,
   "inputs": [
     {
       "id": "sencly:particle_container",

@@ -1,0 +1,14 @@
+{
+  "type": "sencly:process",
+  "station": "mining_field",
+  "ticks": 5,
+  "rate": 1400,
+  "requires": "extraction",
+  "products": [
+    {
+      "id": "sencly:oil_shale",
+      "count": 1
+    }
+  ],
+  "deposit": "sencly:oil_deposit"
+}

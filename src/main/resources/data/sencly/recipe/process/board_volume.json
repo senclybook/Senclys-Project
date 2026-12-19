@@ -1,0 +1,31 @@
+{
+  "type": "sencly:process",
+  "station": "processing_array",
+  "ticks": 120,
+  "rate": 1260,
+  "requires": "parallel_fabrication",
+  "inputs": [
+    {
+      "id": "sencly:relay_board",
+      "count": 2
+    },
+    {
+      "id": "sencly:processor",
+      "count": 2
+    },
+    {
+      "id": "sencly:logic_die",
+      "count": 2
+    },
+    {
+      "id": "sencly:insulating_tape",
+      "count": 1
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:process_board",
+      "count": 6
+    }
+  ]
+}

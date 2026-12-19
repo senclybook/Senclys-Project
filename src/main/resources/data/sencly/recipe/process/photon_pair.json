@@ -1,0 +1,46 @@
+{
+  "type": "sencly:process",
+  "station": "processing_array",
+  "ticks": 360,
+  "rate": 7200,
+  "requires": "antimatter_engineering",
+  "stages": 3,
+  "inputs": [
+    {
+      "id": "sencly:critical_photon",
+      "count": 4
+    },
+    {
+      "id": "sencly:superconducting_ring",
+      "count": 1
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:antimatter",
+      "count": 2
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:coolant",
+      "amount": 600
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:hot_coolant",
+      "amount": 600
+    },
+    {
+      "id": "sencly:hydrogen",
+      "amount": 250
+    }
+  ],
+  "window": {
+    "min_k": 60,
+    "max_k": 110,
+    "min_bar": 1,
+    "max_bar": 2
+  }
+}

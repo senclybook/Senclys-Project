@@ -46,6 +46,11 @@ final class Industry {
     // Resolve the optional companion's item only after item registration. No satellite classes in core.
     static final ResourceLocation RAW_TITANIUM=ResourceLocation.parse("sencly_stellaris:raw_titanium");
     static final DeferredBlock<Deposit> TITANIUM=ore("titanium",()->BuiltInRegistries.ITEM.get(RAW_TITANIUM));
+    static final DeferredBlock<Deposit> BAND=ore("banded",()->ProductionParts.item("banded_ore"));
+    static final DeferredBlock<Deposit> NICKEL=ore("sulfide",()->ProductionParts.item("nickel_sulfide"));
+    static final DeferredBlock<Deposit> IRONSAND=ore("ironsand",()->ProductionParts.item("titaniferous_sand"));
+    static final DeferredBlock<Deposit> GOLD=ore("auriferous",()->ProductionParts.item("gold_gravel"));
+    static final DeferredBlock<Deposit> OIL=ore("oil",()->ProductionParts.item("oil_shale"));
     static final DeferredBlock<MachineBlock> MINER2=machine("miner_mk2",false);
     static final DeferredBlock<MachineBlock> ASSEMBLER=machine("assembler",false);
     static final DeferredBlock<MachineBlock> CRUSHER=machine("crusher",false);
@@ -65,7 +70,7 @@ final class Industry {
         ()->BlockEntityType.Builder.of(Machine::create,MINER.get(),BELT.get(),TIMING.get(),MAGLEV.get(),PACKER.get(),UNPACKER.get(),MINER3.get(),SMELTER.get(),SPLITTER.get(),SORTER.get(),CRUSHER.get(),MINER2.get(),ASSEMBLER.get(),DOCK.get(),REFINER.get()).build(null));
 
     static final Supplier<BlockEntityType<OreCell>> CELL=TYPES.register("deposit",
-        ()->BlockEntityType.Builder.of(OreCell::new,IRON.get(),COPPER.get(),COAL.get(),REDSTONE.get(),TITANIUM.get()).build(null));
+        ()->BlockEntityType.Builder.of(OreCell::new,IRON.get(),COPPER.get(),COAL.get(),REDSTONE.get(),TITANIUM.get(),BAND.get(),NICKEL.get(),IRONSAND.get(),GOLD.get(),OIL.get()).build(null));
 
     static void register(IEventBus bus) {
         BundleStation.init();
@@ -127,9 +132,9 @@ final class Industry {
                 int z=(ctx.origin().getZ() & ~15)+3+rng.nextInt(10);
                 int y=level.getHeight(Heightmap.Types.WORLD_SURFACE_WG,x,z)-1;
                 if(!ground(level.getBlockState(new BlockPos(x,y,z)))) continue;
-                int roll=rng.nextInt(5);
-                // Thin out metal patches for redstone without reducing the chance of coal.
-                Deposit ore=(roll!=4 && ((x*31+z*7+y)&7)==0?REDSTONE:roll<2?COPPER:roll<4?IRON:COAL).get();
+                int roll=rng.nextInt(32);
+                Deposit ore=(roll<8?COPPER:roll<16?IRON:roll<21?COAL:roll<24?REDSTONE:
+                    roll<27?BAND:roll<29?NICKEL:roll<30?GOLD:OIL).get();
                 int placed=0;
                 for(int dx=-2;dx<=2;dx++) for(int dz=-2;dz<=2;dz++) {
                     if(dx*dx+dz*dz>1+rng.nextInt(5)) continue;

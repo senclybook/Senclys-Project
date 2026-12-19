@@ -26,7 +26,7 @@ import net.neoforged.neoforge.items.wrapper.InvWrapper;
 import plan.sencly.multiblock.MultiblockBlueprint;
 import plan.sencly.multiblock.MultiblockHost;
 
-/** The manufacturing & GTNH-multiblock side of a matrix lab tower. Research never reads this inventory. */
+/** The production side of a matrix lab tower. Research never reads this inventory. */
 public final class MatrixManufacturer extends BaseContainerBlockEntity implements IEnergyStorage, WorldlyContainer, MultiblockHost {
     static final Supplier<BlockEntityType<MatrixManufacturer>> TYPE = Industry.TYPES.register("matrix_lab",
         () -> BlockEntityType.Builder.of(MatrixManufacturer::new, MatrixContent.LAB.get()).build(null));

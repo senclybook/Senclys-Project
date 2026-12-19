@@ -1,0 +1,39 @@
+{
+  "type": "sencly:process",
+  "station": "processing_array",
+  "ticks": 168,
+  "rate": 2100,
+  "requires": "parallel_fabrication",
+  "inputs": [
+    {
+      "id": "sencly_stellaris:titanium_alloy",
+      "count": 4
+    },
+    {
+      "id": "sencly:alloy_steel",
+      "count": 4
+    },
+    {
+      "id": "sencly:process_seal",
+      "count": 6
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:titanium_frame",
+      "count": 16
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:coolant",
+      "amount": 100
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:hot_coolant",
+      "amount": 100
+    }
+  ]
+}

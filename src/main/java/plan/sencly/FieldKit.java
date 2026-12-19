@@ -34,11 +34,13 @@ final class FieldKit {
     static final DeferredItem<Extractor> LASER=Sencly.ITEMS.registerItem("extractor",p->new Extractor(p,16,20,4000,100));
     static final DeferredItem<Extractor> LASER2=Sencly.ITEMS.registerItem("extractor_mk2",p->new Extractor(p,32,10,12000,80));
 
+    static final DeferredItem<Extractor> LASER3=Sencly.ITEMS.registerItem("extractor_mk3",p->new Extractor(p,48,5,32000,60));
+
     static void register(IEventBus bus) {
         bus.addListener(FieldKit::capabilities);
     }
     private static void capabilities(RegisterCapabilitiesEvent event) {
-        event.registerItem(Capabilities.EnergyStorage.ITEM,(stack,ctx)->new Battery(stack),LASER.get(),LASER2.get(),CELL.get());
+        event.registerItem(Capabilities.EnergyStorage.ITEM,(stack,ctx)->new Battery(stack),LASER.get(),LASER2.get(),LASER3.get(),CELL.get());
         event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK,Industry.MACHINE.get(),
             (machine,side)->machine instanceof Dock dock?dock:null);
     }
@@ -98,19 +100,20 @@ final class FieldKit {
 
     // The same stack data drives the FE capability, hotbar and extraction checks.
     record Battery(ItemStack stack) implements IEnergyStorage {
-        @Override public int getMaxEnergyStored() { return stack.getItem() instanceof Extractor tool ? tool.capacity : stack.getItem() instanceof Jetpack ? Jetpack.CAPACITY : Cell.CAPACITY; }
+        @Override public int getMaxEnergyStored() { return stack.getItem() instanceof Extractor tool ? tool.capacity : stack.getItem() instanceof Jetpack ? Jetpack.CAPACITY : stack.is(WorkshopGear.CHEST.get()) ? WorkshopGear.RIG_CAPACITY : Cell.CAPACITY; }
         @Override public int getEnergyStored() {
             var data=stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY);
             if(stack.getItem() instanceof Cell) return Math.clamp(data.copyTag().getInt("stored"),0,Cell.CAPACITY);
             return getMaxEnergyStored()-Math.clamp(data.copyTag().getInt("spent"),0,getMaxEnergyStored());
         }
-        private void set(int value) {
+        void set(int value) {
+            final int clamped=Math.clamp(value,0,getMaxEnergyStored());
             CustomData.update(DataComponents.CUSTOM_DATA,stack,n->{
                 if(stack.getItem() instanceof Cell) {
-                    if(value==0) n.remove("stored"); else n.putInt("stored",value);
+                    if(clamped==0) n.remove("stored"); else n.putInt("stored",clamped);
                     return;
                 }
-                int spent=getMaxEnergyStored()-value;
+                int spent=getMaxEnergyStored()-clamped;
                 if(spent==0) n.remove("spent"); else n.putInt("spent",spent);
             });
         }
@@ -137,15 +140,16 @@ final class FieldKit {
     static final class Extractor extends Item {
         final int range,period,capacity,cost;
         Extractor(Properties props,int range,int period,int capacity,int cost) {
-            super(props.stacksTo(1));
+            super(props.durability(range*40+1));
             this.range=range; this.period=period; this.capacity=capacity; this.cost=cost;
         }
         @Override public boolean isBarVisible(ItemStack s) { return true; }
         @Override public int getBarWidth(ItemStack s) { return Math.round(13f*new Battery(s).getEnergyStored()/capacity); }
         @Override public int getBarColor(ItemStack s) { return new Battery(s).getEnergyStored()<cost?0xff6834:0x20e2db; }
         @Override public void appendHoverText(ItemStack s,TooltipContext ctx,List<Component> out,TooltipFlag f) {
-            out.add(Component.literal(new Battery(s).getEnergyStored()+" / "+capacity+" FE · 每次 "+cost+" FE").withStyle(ChatFormatting.AQUA));
-            ItemHints.append(out, range > 16 ? "extractor_mk2" : "extractor", range, 20 / period);
+            out.add(Component.translatable("gear.sencly.charge",new Battery(s).getEnergyStored(),capacity,cost).withStyle(ChatFormatting.AQUA));
+            WorkshopGear.condition(s,out);
+            ItemHints.append(out, range > 32 ? "extractor_mk3" : range > 16 ? "extractor_mk2" : "extractor", range, 20 / period);
         }
         @Override public int getUseDuration(ItemStack stack,LivingEntity user) { return 72000; }
         @Override public InteractionResult useOn(UseOnContext c) {
@@ -180,6 +184,10 @@ final class FieldKit {
                 }
                 return InteractionResultHolder.sidedSuccess(stack,l.isClientSide);
             }
+            if(WorkshopGear.wornOut(stack)) {
+                if(!l.isClientSide)p.displayClientMessage(Component.translatable("gear.sencly.worn"),true);
+                return InteractionResultHolder.fail(stack);
+            }
             if(!p.mayBuild() || power.getEnergyStored()<cost) {
                 if(!l.isClientSide) note(p,p.mayBuild()?"电量不足 · 潜行右键用红石充电":"当前模式无法开采");
                 return InteractionResultHolder.fail(stack);
@@ -211,7 +219,7 @@ final class FieldKit {
             }
             if(elapsed%period!=0 || !(p instanceof ServerPlayer server)) return;
             var battery=new Battery(stack);
-            if(battery.getEnergyStored()<cost || !level.mayInteract(p,at) ||
+            if(WorkshopGear.wornOut(stack)||battery.getEnergyStored()<cost || !level.mayInteract(p,at) ||
                     !level.getWorldBorder().isWithinBounds(at)) { p.stopUsingItem(); return; }
             if(state.getBlock() instanceof Industry.Deposit deposit) {
                 Item material=deposit.material();
@@ -228,6 +236,7 @@ final class FieldKit {
                 p.stopUsingItem(); return;
             }
             battery.spend(cost);
+            WorkshopGear.wear(stack,p);
             // Single ore blocks may be gone by the time the client renders the first tick.
             // Keep the confirmed hit on the original face, not the next block behind it.
             if (!(state.getBlock() instanceof Industry.Deposit) && !block.isInside()) {
@@ -238,7 +247,7 @@ final class FieldKit {
             }
             level.playSound(null,at,SoundEvents.AMETHYST_BLOCK_HIT,SoundSource.BLOCKS,.5f,1.55f);
             note(p,"采集完成 · "+battery.getEnergyStored()+" / "+capacity+" FE");
-            if(battery.getEnergyStored()<cost) p.stopUsingItem();
+            if(battery.getEnergyStored()<cost||WorkshopGear.wornOut(stack)) p.stopUsingItem();
         }
     }
 }

@@ -1,0 +1,35 @@
+{
+  "type": "sencly:process",
+  "station": "sequencer",
+  "ticks": 230,
+  "rate": 260,
+  "requires": "shipbuilding",
+  "inputs": [
+    {
+      "id": "sencly:vector_motor",
+      "count": 2
+    },
+    {
+      "id": "sencly:fuel_injector",
+      "count": 4
+    },
+    {
+      "id": "sencly:sensor_head",
+      "count": 2
+    },
+    {
+      "id": "sencly:valve_bank",
+      "count": 2
+    },
+    {
+      "id": "sencly:flight_cell",
+      "count": 2
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:attitude_pack",
+      "count": 1
+    }
+  ]
+}

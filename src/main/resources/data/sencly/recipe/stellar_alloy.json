@@ -3,24 +3,24 @@
   "station": "induction_furnace",
   "requires": "stellar_materials",
   "ticks": 200,
-  "rate": 128,
+  "rate": 3200,
   "hot": true,
   "inputs": [
     {
-      "id": "sencly:titanium_frame",
+      "id": "sencly:pressure_frame",
       "count": 1
     },
     {
       "id": "sencly:alloy_steel",
+      "count": 6
+    },
+    {
+      "id": "sencly:carbon_nanotube",
       "count": 4
     },
     {
-      "id": "sencly:graphite",
+      "id": "sencly:titanium_crystal",
       "count": 2
-    },
-    {
-      "id": "sencly:crystal_lattice",
-      "count": 1
     }
   ],
   "result": {

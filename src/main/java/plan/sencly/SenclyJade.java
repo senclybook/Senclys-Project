@@ -11,7 +11,7 @@ import snownee.jade.api.config.IPluginConfig;
 public final class SenclyJade implements IWailaPlugin {
     @Override public void register(IWailaCommonRegistration registry) {
         registry.registerBlockDataProvider(LabReadout.INSTANCE, MatrixManufacturer.class);
-        registry.registerBlockDataProvider(ChemReadout.INSTANCE, ChemicalTower.ReactorBE.class);
+        registry.registerBlockDataProvider(ChemReadout.INSTANCE, ProcessPlant.class);
         registry.registerBlockDataProvider(LogisticsReadout.INSTANCE, LogisticsTower.TowerBE.class);
         registry.registerBlockDataProvider(DysonReadout.INSTANCE, DysonSwarm.EjectorBE.class);
         registry.registerBlockDataProvider(DysonReadout.INSTANCE, DysonSwarm.ReceiverBE.class);
@@ -124,7 +124,7 @@ public final class SenclyJade implements IWailaPlugin {
             return ResourceLocation.fromNamespaceAndPath("sencly", "chemical_reactor");
         }
         @Override public void appendServerData(net.minecraft.nbt.CompoundTag data, BlockAccessor target) {
-            if (target.getBlockEntity() instanceof ChemicalTower.ReactorBE be) {
+            if (target.getBlockEntity() instanceof ProcessPlant be) {
                 var status = new net.minecraft.nbt.CompoundTag();
                 be.writeJade(status);
                 data.put("SenclyChem", status);
@@ -132,28 +132,10 @@ public final class SenclyJade implements IWailaPlugin {
         }
         @Override public void appendTooltip(ITooltip tip, BlockAccessor target, IPluginConfig config) {
             var status = target.getServerData().getCompound("SenclyChem");
-            String mode = status.getString("Mode");
-            if (mode.isBlank()) return;
-            boolean formed = status.getBoolean("Formed");
-            if (formed) {
-                int tiers = status.getInt("Tiers");
-                double speed = plan.sencly.multiblock.MultiblockBlueprint.speedNumerator(tiers) / 2.0;
-                tip.add(Component.literal(String.format("化工塔已成型 · %d 层（速度 %.1fx）", tiers, speed))
-                    .withStyle(ChatFormatting.GREEN));
-            } else {
-                tip.add(Component.literal("化工塔未成型 · 缺 " + status.getInt("Missing") + " 处（右键投影蓝图）")
-                    .withStyle(ChatFormatting.GOLD));
-            }
-            tip.add(Component.translatable("jade.sencly.chem." + mode)
-                .withStyle(mode.equals("working") ? ChatFormatting.AQUA : ChatFormatting.GOLD));
-            if (formed) {
-                var line = Component.literal(status.getInt("FE") + " FE");
-                if (status.contains("Product")) {
-                    line.append(" · ").append(ChemicalTower.item(status.getString("Product")).getDescription())
-                        .append(" " + status.getInt("Progress") + "%");
-                }
-                tip.add(line);
-            }
+            if(!status.contains("Mode"))return;
+            tip.add(Component.translatable("plant.sencly.state."+status.getString("Mode")));
+            tip.add(Component.translatable("plant.sencly.live",status.getInt("FE"),status.getInt("Heat"),
+                status.getInt("Pressure"),status.getInt("Channels")));
         }
     }
 
@@ -409,7 +391,7 @@ public final class SenclyJade implements IWailaPlugin {
 
     @Override public void registerClient(IWailaClientRegistration registry) {
         registry.registerBlockComponent(LabReadout.INSTANCE, MatrixContent.Lab.class);
-        registry.registerBlockComponent(ChemReadout.INSTANCE, ChemicalTower.ReactorBlock.class);
+        registry.registerBlockComponent(ChemReadout.INSTANCE, ProcessMachines.Controller.class);
         registry.registerBlockComponent(LogisticsReadout.INSTANCE, LogisticsTower.TowerBlock.class);
         registry.registerBlockComponent(DysonReadout.INSTANCE, DysonSwarm.EjectorBlock.class);
         registry.registerBlockComponent(DysonReadout.INSTANCE, DysonSwarm.ReceiverBlock.class);

@@ -1,0 +1,36 @@
+{
+  "type": "sencly:process",
+  "station": "chemical_reactor",
+  "ticks": 170,
+  "rate": 765,
+  "requires": "orbital_fabrication",
+  "inputs": [
+    {
+      "id": "sencly:graphene",
+      "count": 4
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:carbon_nanotube",
+      "count": 4
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:synthesis_gas",
+      "amount": 500
+    }
+  ],
+  "catalyst": {
+    "id": "sencly:nickel_mesh",
+    "count": 1
+  },
+  "life": 24,
+  "window": {
+    "min_k": 860,
+    "max_k": 1060,
+    "min_bar": 4,
+    "max_bar": 10
+  }
+}

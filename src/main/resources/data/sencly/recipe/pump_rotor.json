@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "wet_separation",
+  "ticks": 86,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:sealed_bearing"
+    },
+    "B": {
+      "item": "sencly:servo_motor"
+    },
+    "C": {
+      "item": "oritech:steel_ingot"
+    },
+    "D": {
+      "item": "sencly:feed_pump"
+    }
+  },
+  "result": {
+    "id": "sencly:pump_rotor",
+    "count": 2
+  }
+}

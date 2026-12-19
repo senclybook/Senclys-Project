@@ -1,0 +1,27 @@
+{
+  "type": "sencly:process",
+  "station": "processing_array",
+  "ticks": 68,
+  "rate": 730,
+  "requires": "throughput",
+  "inputs": [
+    {
+      "id": "minecraft:copper_ingot",
+      "count": 4
+    },
+    {
+      "id": "sencly:nickel_mesh",
+      "count": 1
+    },
+    {
+      "id": "sencly:insulating_tape",
+      "count": 1
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:copper_bus",
+      "count": 16
+    }
+  ]
+}

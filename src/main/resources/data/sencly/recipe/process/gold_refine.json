@@ -1,0 +1,35 @@
+{
+  "type": "sencly:process",
+  "station": "wash_plant",
+  "ticks": 115,
+  "rate": 220,
+  "requires": "wet_separation",
+  "inputs": [
+    {
+      "id": "minecraft:raw_gold",
+      "count": 4
+    }
+  ],
+  "products": [
+    {
+      "id": "minecraft:gold_ingot",
+      "count": 6
+    },
+    {
+      "id": "sencly:copper_concentrate",
+      "count": 1
+    }
+  ],
+  "feeds": [
+    {
+      "id": "minecraft:water",
+      "amount": 750
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:spent_wash",
+      "amount": 600
+    }
+  ]
+}

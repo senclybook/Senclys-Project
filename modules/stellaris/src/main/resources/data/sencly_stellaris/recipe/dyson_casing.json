@@ -3,7 +3,7 @@
   "station": "orbital_line",
   "requires": "dyson_swarm",
   "ticks": 160,
-  "rate": 160,
+  "rate": 4200,
   "inputs": [
     {
       "id": "sencly:stellar_frame",

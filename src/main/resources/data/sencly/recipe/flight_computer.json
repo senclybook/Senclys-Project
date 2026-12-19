@@ -3,7 +3,7 @@
   "station": "lithography_array",
   "requires": "lithography",
   "ticks": 140,
-  "rate": 80,
+  "rate": 640,
   "inputs": [
     {
       "id": "sencly:logic_die",

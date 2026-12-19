@@ -1,0 +1,31 @@
+{
+  "type": "sencly:process",
+  "station": "chemical_reactor",
+  "ticks": 80,
+  "rate": 130,
+  "requires": "chemistry",
+  "inputs": [
+    {
+      "id": "sencly:coke",
+      "count": 2
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:fuel_pellet",
+      "count": 3
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:heavy_oil",
+      "amount": 500
+    }
+  ],
+  "window": {
+    "min_k": 360,
+    "max_k": 450,
+    "min_bar": 2,
+    "max_bar": 8
+  }
+}

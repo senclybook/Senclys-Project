@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "chemistry",
+  "ticks": 48,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:fluid_pipe"
+    },
+    "B": {
+      "item": "oritech:steel_ingot"
+    },
+    "C": {
+      "item": "oritech:electrum_ingot"
+    },
+    "D": {
+      "item": "sencly:fluid_pipe"
+    }
+  },
+  "result": {
+    "id": "sencly:gas_pipe",
+    "count": 16
+  }
+}

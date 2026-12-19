@@ -1,0 +1,305 @@
+package plan.sencly;
+
+import java.util.*;
+import net.minecraft.core.*;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.*;
+import net.minecraft.world.*;
+import net.minecraft.world.entity.player.*;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.*;
+import net.minecraft.world.item.crafting.*;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.fluids.*;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.items.IItemHandler;
+import plan.sencly.multiblock.*;
+import plan.sencly.multiblock.MultiblockBlueprint.*;
+import plan.sencly.research.*;
+
+/** Persistent factory inventory. A running job never owns a second copy of its ingredients. */
+class ProcessPlant extends BaseContainerBlockEntity implements IEnergyStorage,WorldlyContainer {
+    static final int CAP=1_536_000;
+    private static final int[] SLOTS=java.util.stream.IntStream.range(0,PlantStock.SIZE).toArray();
+    final PlantStock itemsPort=new PlantStock(this);
+    final ProcessTanks fluids=new ProcessTanks(this);
+    final PlantWork work=new PlantWork(this);
+    final String station;
+    final MultiblockBlueprint design;
+    UUID team;
+    Facing front;
+    boolean formed,access,quiet,cooling;
+    int tiers=1,energy,missing,checkTimer,channels=1,gridLimit;
+    private long inputTick=Long.MIN_VALUE;
+    private int received;
+    int yardSignal;
+    private void publishYard(ServerLevel world){
+        if(!station.equals("shipyard")||world.getGameTime()%5!=0)return;
+        int next=0;
+        if(formed){
+            var order=primary();
+            if(order!=null){
+                int missing=0;
+                for(int i=0;i<order.inputs().size();i++){
+                    var need=order.inputs().get(i);
+                    var have=itemsPort.stacks.get(i);
+                    if(!have.is(need.getItem())||have.getCount()<need.getCount())missing|=1<<(i/4);
+                }
+                int step=work.progress<=0?0:Math.clamp(work.progress*120L/(order.ticks()*1000L),1,119);
+                for(int i=PlantStock.OUTPUT;i<PlantStock.SIZE;i++){
+                    if(!itemsPort.stacks.get(i).isEmpty()){step=120;break;}
+                }
+                next=step|missing<<8|(fluids.supplied(order,1)?0:1<<14)|(work.active()?1<<15:0)|1<<16;
+            }
+        }
+        if(next!=yardSignal){
+            yardSignal=next;
+            world.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),Block.UPDATE_CLIENTS);
+        }
+    }
+    @Override public CompoundTag getUpdateTag(HolderLookup.Provider lookup){
+        CompoundTag tag=new CompoundTag();
+        if(station.equals("shipyard"))tag.putInt("Yard",yardSignal);
+        return tag;
+    }
+    @Override public net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket getUpdatePacket(){
+        return station.equals("shipyard")?net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this):null;
+    }
+    @Override public void handleUpdateTag(CompoundTag tag,HolderLookup.Provider lookup){yardSignal=tag.getInt("Yard");}
+    @Override public void onDataPacket(net.minecraft.network.Connection connection,
+            net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket packet,HolderLookup.Provider lookup){
+        handleUpdateTag(packet.getTag(),lookup);
+    }
+    private static final Map<RecipeManager,Map<String,List<RecipeHolder<ProcessRecipe>>>> INDEX=
+        Collections.synchronizedMap(new WeakHashMap<>());
+
+    ProcessPlant(BlockPos pos,BlockState state){
+        super(ProcessMachines.TYPE.get(),pos,state);
+        var type=(ProcessMachines.Controller)state.getBlock();
+        station=type.name;design=type.design;
+        front=Facing.valueOf(state.getValue(ProcessMachines.Controller.FACING).name());
+        formed=design==null;gridLimit=design==null?4000:0;
+    }
+    static void invalidateRecipes(){INDEX.clear();}
+    static List<RecipeHolder<ProcessRecipe>> recipes(Level level,String machine){
+        if(level==null)return List.of();
+        return INDEX.computeIfAbsent(level.getRecipeManager(),manager->{
+            Map<String,List<RecipeHolder<ProcessRecipe>>> map=new HashMap<>();
+            for(var holder:manager.getAllRecipesFor(ProcessRecipe.TYPE))
+                map.computeIfAbsent(holder.value().station(),k->new ArrayList<>()).add(holder);
+            map.replaceAll((id,l)->l.stream().sorted(Comparator.comparing(x->x.id().toString())).toList());
+            return Map.copyOf(map);
+        }).getOrDefault(machine,List.of());
+    }
+    List<RecipeHolder<ProcessRecipe>> jobs(){return recipes(level,station);}
+    int workSlots(){return station.equals("shipyard")?24:8;}
+    ProcessRecipe primary(){
+        var jobs=jobs();if(jobs.isEmpty())return null;
+        for(var h:jobs)if(work.selected.equals(h.id().toString()))return h.value();
+        return jobs.getFirst().value();
+    }
+    final boolean direct(){
+        return design==null||this instanceof Structure s&&MultiblockHost.version(s)==1;
+    }
+    boolean generating(){return work.burn>0;}
+    boolean readyForIO(){return formed&&access&&!isRemoved();}
+    boolean rebind(UUID newTeam){
+        if(newTeam==null||newTeam.equals(team)||work.progress>0||generating())return false;
+        team=newTeam;access=false;checkTimer=0;setChanged();return true;
+    }
+    boolean claim(ServerPlayer player){
+        if(player.isSpectator()||!player.mayBuild()||!player.serverLevel().mayInteract(player,worldPosition))return false;
+        UUID key=Research.teamId(player);
+        if(key==null)return false;
+        if(team==null)rebind(key);
+        return player.isCreative()||Objects.equals(team,key);
+    }
+    boolean allowed(ServerLevel world,ProcessRecipe r){
+        if(!access||!station.equals(r.station())||!ProcessAccess.allowed(world,team,station,r.requires()))return false;
+        for(ItemStack out:r.products())if(!ProcessAccess.allowed(world,team,out,r.requires()))return false;
+        return true;
+    }
+    private boolean listed(RecipeHolder<ProcessRecipe> entry){
+        return work.selected.isEmpty()||work.selected.equals(entry.id().toString());
+    }
+    boolean accepts(ItemStack stack){
+        for(var h:jobs())if(listed(h)&&h.value().accepts(stack))return true;
+        return false;
+    }
+    boolean catalyst(ItemStack stack){
+        for(var h:jobs())if(listed(h)&&!h.value().catalyst().isEmpty()&&stack.is(h.value().catalyst().getItem()))return true;
+        return false;
+    }
+    boolean catalystOnly(ItemStack stack){
+        if(!catalyst(stack))return false;
+        for(var h:jobs())if(listed(h))for(var item:h.value().inputs())if(stack.is(item.getItem()))return false;
+        return true;
+    }
+    boolean accepts(FluidStack stack){
+        if(cooling&&BuiltInRegistries.FLUID.getKey(stack.getFluid()).toString().equals("sencly:coolant"))return true;
+        for(var h:jobs())if(listed(h)&&h.value().accepts(stack))return true;
+        return false;
+    }
+    IFluidHandler port(Direction side){
+        if(side==null)return null;
+        Direction f=Direction.valueOf(front.name());
+        if(side==Direction.UP||side==f.getOpposite())return fluids.face(Role.LIQUID_IN);
+        if(side==Direction.DOWN||side==f)return fluids.face(Role.LIQUID_OUT);
+        return fluids.face(side==f.getClockWise()?Role.GAS_OUT:Role.GAS_IN);
+    }
+    void transfer(ServerPlayer p,InteractionHand hand,ItemStack stack){
+        var fluid=FluidUtil.getFluidContained(stack).orElse(FluidStack.EMPTY);
+        boolean filled=false;
+        if(!fluid.isEmpty()&&readyForIO())filled=FluidUtil.interactWithFluidHandler(p,hand,fluids.intake);
+        if(!filled)filled=FluidUtil.interactWithFluidHandler(p,hand,fluids.export);
+        if(!filled&&work.progress==0&&!generating())filled=FluidUtil.interactWithFluidHandler(p,hand,fluids.recover);
+        if(!filled)p.displayClientMessage(Component.translatable("plant.sencly.port_refused"),true);
+    }
+    @Override public int getContainerSize(){return PlantStock.SIZE;}
+    @Override protected NonNullList<ItemStack> getItems(){return itemsPort.stacks;}
+    @Override protected void setItems(NonNullList<ItemStack> items){itemsPort.stacks=items;}
+    @Override public boolean canPlaceItem(int slot,ItemStack s){return itemsPort.isItemValid(slot,s);}
+    @Override public int[] getSlotsForFace(Direction side){return direct()?SLOTS:new int[0];}
+    @Override public boolean canPlaceItemThroughFace(int i,ItemStack s,Direction side){
+        return direct()&&readyForIO()&&itemsPort.insertItem(i,s,true).getCount()<s.getCount();
+    }
+    @Override public boolean canTakeItemThroughFace(int slot,ItemStack s,Direction side){
+        return direct()&&readyForIO()&&slot>=PlantStock.OUTPUT;
+    }
+    @Override protected Component getDefaultName(){return getBlockState().getBlock().getName();}
+    @Override protected AbstractContainerMenu createMenu(int id,Inventory inv){
+        return new PlantMenu(id,inv,this);
+    }
+    @Override public int receiveEnergy(int amount,boolean simulate){
+        if(!canReceive()||amount<=0||level==null)return 0;
+        long now=level.getGameTime();int remaining=gridLimit-(inputTick==now?received:0);
+        int take=Math.clamp(Math.min(remaining,amount),0,CAP-energy);
+        if(!simulate&&take>0){
+            if(inputTick!=now){inputTick=now;received=0;}
+            received+=take;energy+=take;setChanged();
+        }
+        return take;
+    }
+    @Override public boolean canReceive(){return readyForIO()&&!station.equals("fusion_station");}
+    @Override public boolean canExtract(){return readyForIO()&&station.equals("fusion_station");}
+    @Override public int extractEnergy(int n,boolean simulate){
+        int amount=canExtract()?Math.clamp(n,0,energy):0;
+        if(!simulate&&amount>0){energy-=amount;setChanged();}
+        return amount;
+    }
+    @Override public int getEnergyStored(){return energy;}
+    @Override public int getMaxEnergyStored(){return CAP;}
+    boolean verify(ServerLevel world){
+        access=ProcessAccess.allowed(world,team,station,"");
+        if(this instanceof Structure multi)return access&&multi.checkAndUpdate(world).formed();
+        return access;
+    }
+    void tick(ServerLevel world){
+        if(checkTimer--<=0){
+            verify(world);checkTimer=19;
+        }
+        PlantWork.Status old=work.state;
+        work.state=work.advance(world);
+        publishYard(world);
+        if(old!=work.state){
+            WorkshopVisual.set(world,worldPosition,work.active());
+            if(work.active()&&!quiet&&old!=PlantWork.Status.WORKING&&old!=PlantWork.Status.BROWNOUT)FactoryMute.sound(world,worldPosition,net.minecraft.sounds.SoundEvents.COPPER_BULB_TURN_ON,.23F,.6F);
+        }
+        if(this instanceof Structure multi&&multi.isEnergyProducer()&&canExtract()&&energy>0)
+            for(var p:MultiblockHost.boundEnergyHatches(multi)){
+                if(!world.hasChunkAt(p)||!(world.getBlockEntity(p) instanceof MultiblockBlocks.EnergyHatchBE e))continue;
+                int budget=e.extractEnergy(Math.min(64000,energy),true);
+                if(budget<=0)continue;
+                int used=PowerGrid.distribute(world,p,budget);
+                if(used>0)e.extractEnergy(used,false);
+            }
+    }
+    void writeJade(CompoundTag tag){
+        tag.putString("Mode",work.state.key());tag.putInt("FE",energy);tag.putInt("Heat",work.kelvin);
+        tag.putInt("Pressure",work.bar);tag.putInt("Channels",channels);
+    }
+    @Override protected void loadAdditional(CompoundTag tag,HolderLookup.Provider lookup){
+        super.loadAdditional(tag,lookup);
+        team=tag.hasUUID("ResearchTeam")?tag.getUUID("ResearchTeam"):null;
+        energy=Math.clamp(tag.getInt("Energy"),0,CAP);
+        itemsPort.stacks=NonNullList.withSize(PlantStock.SIZE,ItemStack.EMPTY);
+        ContainerHelper.loadAllItems(tag,itemsPort.stacks,lookup);
+        if(!tag.contains("ProcessVersion")){
+            for(int i=0;i<2;i++){
+                itemsPort.stacks.set(PlantStock.OUTPUT+i,itemsPort.stacks.get(7+i));
+                itemsPort.stacks.set(7+i,ItemStack.EMPTY);
+            }
+        }
+        try{front=Facing.valueOf(tag.getString("Front"));}catch(IllegalArgumentException ignored){}
+        fluids.load(tag,lookup);work.load(tag);
+        access=false;checkTimer=0;
+    }
+    @Override protected void saveAdditional(CompoundTag tag,HolderLookup.Provider lookup){
+        super.saveAdditional(tag,lookup);tag.putInt("ProcessVersion",2);
+        if(team!=null)tag.putUUID("ResearchTeam",team);tag.putString("Front",front.name());
+        tag.putInt("Energy",energy);
+        ContainerHelper.saveAllItems(tag,itemsPort.stacks,lookup);
+        fluids.save(tag,lookup);work.save(tag);
+    }
+
+    static final class Structure extends ProcessPlant implements MultiblockHost {
+        Structure(BlockPos p,BlockState s){super(p,s);}
+        @Override public UUID factoryTeam(){return team;}
+        @Override public MultiblockBlueprint blueprint(){return design;}
+        @Override public Facing preferredFacing(){return front;}
+        @Override public IItemHandler multiblockItems(){return readyForIO()?itemsPort:null;}
+        @Override public IItemHandler serviceIntake(){return readyForIO()?work.serviceIntake:null;}
+        @Override public IFluidHandler multiblockFluids(Role role){return readyForIO()?fluids.face(role):null;}
+        @Override public int receiveMultiblockEnergy(int amount,boolean simulate){return receiveEnergy(amount,simulate);}
+        @Override public boolean isEnergyProducer(){return design==MultiblockBlueprint.FUSION_STATION;}
+        @Override public int extractMultiblockEnergy(int amount,boolean simulate){return extractEnergy(amount,simulate);}
+        @Override public void service(ServerPlayer p){
+            if(!claim(p))return;
+            if(p.isShiftKeyDown())work.control(p,3);
+            else p.openMenu(this);
+        }
+        @Override public CheckResult checkAndUpdate(ServerLevel world){
+            var result=MultiblockHost.validateAndBind(world,worldPosition,design,front);
+            boolean before=formed;
+            formed=result.formed();missing=result.mismatches().size();
+            tiers=formed?result.tiers():0;channels=1;quiet=false;cooling=false;gridLimit=0;
+            if(formed){
+                front=result.facing();
+                var current=MultiblockHost.activeDesign(this);
+                for(var slot:current.slotsForTiers(tiers)){
+                    switch(slot.role()){
+                        case CHILLER -> cooling=true;
+                        case DUCT -> {
+                            var pos=MultiblockHost.toBlockPos(slot.place(MultiblockHost.toPos(worldPosition),front));
+                            if(world.getBlockState(pos).is(MultiblockBlocks.KIT.get(Role.MUFFLER).get()))quiet=true;
+                        }
+                        default -> {}
+                    }
+                }
+                for(var pos:result.energyHatches())
+                    if(world.getBlockEntity(MultiblockHost.toBlockPos(pos)) instanceof MultiblockBlocks.EnergyHatchBE e)
+                        gridLimit+=GridPhysics.rating(e.powerTier());
+                if(current.version()==1)gridLimit=Math.max(1000,gridLimit);
+                channels=switch(station){
+                    case "processing_array" -> 2*tiers;
+                    case "chemical_reactor" -> tiers>=3?2:1;
+                    case "reaction_plant","wash_plant" -> 2;
+                    case "mining_field" -> 3;
+                    default -> 1;
+                };
+            }
+            if(before!=formed){invalidateCapabilities();setChanged();}
+            var state=getBlockState();
+            var next=state.setValue(WorkshopVisual.FORMED,formed).setValue(ProcessMachines.Controller.FACING,Direction.valueOf(front.name()));
+            if(state!=next)world.setBlock(worldPosition,next,Block.UPDATE_CLIENTS);
+            return result;
+        }
+    }
+}

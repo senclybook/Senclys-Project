@@ -1,0 +1,49 @@
+{
+  "type": "sencly:process",
+  "station": "servo_press",
+  "ticks": 120,
+  "rate": 150,
+  "requires": "precision",
+  "inputs": [
+    {
+      "id": "sencly:pipe_rack",
+      "count": 2
+    },
+    {
+      "id": "sencly:circulation_pump",
+      "count": 1
+    },
+    {
+      "id": "sencly:process_seal",
+      "count": 4
+    },
+    {
+      "id": "sencly:sealed_bearing",
+      "count": 1
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:sealed_manifold",
+      "count": 4
+    }
+  ],
+  "feeds": [
+    {
+      "id": "minecraft:water",
+      "amount": 100
+    }
+  ],
+  "discharges": [
+    {
+      "id": "minecraft:water",
+      "amount": 100
+    }
+  ],
+  "window": {
+    "min_k": 288,
+    "max_k": 350,
+    "min_bar": 4,
+    "max_bar": 8
+  }
+}

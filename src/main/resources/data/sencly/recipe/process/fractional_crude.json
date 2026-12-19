@@ -1,0 +1,33 @@
+{
+  "type": "sencly:process",
+  "station": "fractionator",
+  "ticks": 110,
+  "rate": 2800,
+  "requires": "distillation",
+  "feeds": [
+    {
+      "id": "sencly:crude_oil",
+      "amount": 2000
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:heavy_oil",
+      "amount": 600
+    },
+    {
+      "id": "sencly:distillate",
+      "amount": 900
+    },
+    {
+      "id": "sencly:light_fraction",
+      "amount": 500
+    }
+  ],
+  "window": {
+    "min_k": 570,
+    "max_k": 720,
+    "min_bar": 1,
+    "max_bar": 6
+  }
+}

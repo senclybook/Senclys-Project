@@ -234,7 +234,7 @@ class Machine extends BlockEntity {
             && !(be instanceof net.minecraft.world.level.block.entity.ChestBlockEntity)
             && !(be instanceof net.minecraft.world.level.block.entity.BarrelBlockEntity)
             && !(be instanceof LogisticsTower.TowerBE)
-            && !(be instanceof ChemicalTower.ReactorBE)
+            && !(be instanceof ProcessPlant)
             && !(be instanceof TieredPower.ExchangerBE)
             && !(be instanceof plan.sencly.multiblock.MultiblockBlocks.ItemHatchBE)
             && !(be instanceof Warehouse.Stock)) return;

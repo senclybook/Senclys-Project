@@ -1,0 +1,37 @@
+{
+  "type": "sencly:fabrication",
+  "requires": "parallel_fabrication",
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:work_cell",
+      "count": 8
+    },
+    {
+      "id": "sencly:control_rack",
+      "count": 2
+    },
+    {
+      "id": "sencly:line_arm",
+      "count": 4
+    },
+    {
+      "id": "sencly:routing_chip",
+      "count": 4
+    },
+    {
+      "id": "sencly:valve_bank",
+      "count": 4
+    },
+    {
+      "id": "sencly:titanium_frame",
+      "count": 6
+    }
+  ],
+  "ticks": 290,
+  "rate": 3400,
+  "result": {
+    "id": "sencly:processing_array",
+    "count": 1
+  }
+}

@@ -24,7 +24,7 @@ final class CreativeTabs {
             .displayItems((parameters, output) -> {
                 // Get equipped and set up a mine.
                 add(output, "sencly", "terminal", "wrench", "power_cell", "visor", "extractor",
-                    "jetpack", "charging_dock", "visor_mk2", "extractor_mk2", "miner", "miner_mk2", "miner_mk3",
+                    "jetpack", "charging_dock", "visor_mk2", "extractor_mk2", "extractor_mk3", "eva_helmet", "eva_chest", "eva_legs", "eva_boots", "miner", "miner_mk2", "miner_mk3",
                     "copper_deposit", "iron_deposit", "coal_deposit", "redstone_deposit");
                 if (BuiltInRegistries.ITEM.containsKey(Industry.RAW_TITANIUM))
                     add(output, "sencly", "titanium_deposit");
@@ -54,6 +54,9 @@ final class CreativeTabs {
                     "plant_cable","grid_cable","transit_cable","superconducting_link","transformer","construction_crate");
                 for(var role:plan.sencly.multiblock.MultiblockBlocks.KIT.keySet())
                     add(output,"sencly",role.material.substring(7));
+                add(output,"sencly","gas_holder","gas_pipe","gas_pump","liquid_drum","gas_cylinder",
+                    "banded_deposit","sulfide_deposit","ironsand_deposit","oil_deposit","auriferous_deposit");
+                for(var machine:ProcessMachines.NAMES)if(!machine.equals("chemical_reactor"))add(output,"sencly",machine);
                 // Manufacturing components and feedstock.
                 add(output, "sencly", ProductionParts.ALL);
             })

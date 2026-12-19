@@ -1,0 +1,25 @@
+{
+  "type": "sencly:process",
+  "station": "chemical_reactor",
+  "ticks": 80,
+  "rate": 140,
+  "requires": "structure",
+  "feeds": [
+    {
+      "id": "sencly:hot_coolant",
+      "amount": 1000
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:coolant",
+      "amount": 1000
+    }
+  ],
+  "window": {
+    "min_k": 270,
+    "max_k": 310,
+    "min_bar": 1,
+    "max_bar": 5
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "type": "sencly:process",
+  "station": "equipment_bench",
+  "ticks": 60,
+  "rate": 70,
+  "requires": "precision",
+  "inputs": [
+    {
+      "id": "sencly:extractor",
+      "count": 1
+    },
+    {
+      "id": "sencly:service_kit",
+      "count": 1
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:extractor",
+      "count": 1
+    }
+  ]
+}

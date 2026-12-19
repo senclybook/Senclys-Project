@@ -1,0 +1,33 @@
+{
+  "type": "sencly:process",
+  "station": "vacuum_furnace",
+  "ticks": 160,
+  "rate": 480,
+  "requires": "titanium_metallurgy",
+  "inputs": [
+    {
+      "id": "sencly:titanium_concentrate",
+      "count": 2
+    },
+    {
+      "id": "sencly:coke",
+      "count": 2
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly_stellaris:titanium_dust",
+      "count": 4
+    },
+    {
+      "id": "sencly:iron_concentrate",
+      "count": 1
+    }
+  ],
+  "window": {
+    "min_k": 1450,
+    "max_k": 1870,
+    "min_bar": 2,
+    "max_bar": 8
+  }
+}

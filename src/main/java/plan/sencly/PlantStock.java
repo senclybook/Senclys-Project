@@ -103,7 +103,11 @@ final class PlantStock implements IItemHandler {
                 if(!store(copy,new ItemStack(ProductionParts.item("spent_catalyst")),spent))return null;
             }
         }
-        for(var product:recipe.products())if(!store(copy,WorkshopGear.upgrade(recipe,product,used),batch))return null;
+        for(var product:recipe.products()){
+            var result=WorkshopGear.upgrade(recipe,product,used);
+            result=SampleOrigin.process(plant,recipe,result,used,batch);
+            if(!store(copy,result,batch))return null;
+        }
         return new Change(copy,List.copyOf(used),newWear);
     }
 }

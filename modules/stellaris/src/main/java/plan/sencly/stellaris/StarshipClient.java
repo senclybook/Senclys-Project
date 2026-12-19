@@ -48,6 +48,8 @@ import plan.sencly.DysonMath;
 public final class StarshipClient {
     private StarshipClient() {}
 
+    static final KeyMapping KEY_CHART=new KeyMapping("key.sencly_stellaris.chart",InputConstants.Type.KEYSYM,
+        InputConstants.KEY_N,"key.categories.sencly");
     static final KeyMapping KEY_PULSE = new KeyMapping(
         "key.sencly_stellaris.pulse_drive",
         InputConstants.Type.KEYSYM,
@@ -107,6 +109,7 @@ public final class StarshipClient {
         public static void registerKeys(RegisterKeyMappingsEvent event) {
             event.register(KEY_PULSE);
             event.register(KEY_WARP);
+            event.register(KEY_CHART);
         }
 
         @SubscribeEvent
@@ -117,6 +120,7 @@ public final class StarshipClient {
         @SubscribeEvent
         public static void registerDimEffects(RegisterDimensionSpecialEffectsEvent event) {
             event.register(ResourceLocation.parse(StarspaceMath.STAR_SPACE_ID), new StarSpaceEffects());
+            event.register(ResourceLocation.parse("sencly_stellaris:planet"),new PlanetSky());
         }
     }
 
@@ -175,6 +179,10 @@ public final class StarshipClient {
         @SubscribeEvent
         public static void onClientTick(ClientTickEvent.Post event) {
             var mc = Minecraft.getInstance();
+            boolean open=false;
+            while(KEY_CHART.consumeClick())open=true;
+            if(open&&mc.player!=null&&mc.player.getVehicle() instanceof StarshipEntity&&mc.screen==null)
+                PacketDistributor.sendToServer(new FlightChart.Select(-1));
             boolean warp = pollWarp(mc.player != null && mc.level != null && mc.screen == null
                 && mc.player.getVehicle() instanceof StarshipEntity current && current.isInStarSpace() ? current : null);
             if (mc.player == null || mc.level == null) return;
@@ -1203,7 +1211,7 @@ public final class StarshipClient {
                 c1 = t.hasTitanium() ? 0xFFE6D4FF : 0xFF88F5FF;
                 r2 = "距离：" + Math.round(dist) + " m  ·  预计 " + eta + " 秒";
                 c2 = 0xFFFFFFFF;
-                r3 = t.resourceNote();
+                r3 = net.minecraft.network.chat.Component.translatable(t.resourceNote()).getString();
                 c3 = 0xFFAAD8E8;
                 if (t.landable()) {
                     r4 = warpers > 0 ? ("飞入光晕着陆 · [B] 翘曲跃迁（余 " + warpers + "）") : "飞入光晕着陆 · [B] 翘曲（缺翘曲器）";

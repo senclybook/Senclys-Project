@@ -230,7 +230,9 @@ final class FieldKit {
                         !cell.take(Production.get(level),level.getGameTime())) {
                     note(p,"矿点已枯竭"); p.stopUsingItem(); return;
                 }
-                Sencly.give(server,new ItemStack(material));
+                var result=SampleOrigin.harvest(server.serverLevel(),cell,new ItemStack(material));
+                Sencly.give(server,result);
+                plan.sencly.research.Research.record(server.serverLevel(),plan.sencly.research.Research.teamId(server),"laser_mining");
             } else if(level.getBlockEntity(at)!=null || state.getDestroySpeed(level,at)<0 ||
                     !server.gameMode.destroyBlock(at)) {
                 p.stopUsingItem(); return;

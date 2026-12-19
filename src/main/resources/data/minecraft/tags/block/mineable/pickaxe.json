@@ -121,6 +121,8 @@
     "sencly:processing_array",
     "sencly:mining_field",
     "sencly:shipyard",
-    "sencly:fusion_station"
+    "sencly:fusion_station",
+    "sencly:prism_deposit",
+    "sencly:meteoric_ore"
   ]
 }

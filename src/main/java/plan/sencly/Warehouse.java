@@ -62,7 +62,7 @@ public final class Warehouse {
         }
 
         @Override public void setPlacedBy(Level level,BlockPos pos,BlockState state,net.minecraft.world.entity.LivingEntity owner,ItemStack stack){
-            if(state.is(CRATE.get())&&owner instanceof net.minecraft.server.level.ServerPlayer player&&level.getBlockEntity(pos) instanceof Stock stock){
+            if(owner instanceof net.minecraft.server.level.ServerPlayer player&&level.getBlockEntity(pos) instanceof Stock stock){
                 var id=plan.sencly.research.Research.teamId(player);
                 if(id!=null){stock.getPersistentData().putUUID("BuilderTeam",id);stock.setChanged();}
             }
@@ -92,6 +92,11 @@ public final class Warehouse {
     }
 
     public static class Stock extends BaseContainerBlockEntity {
+        public boolean flightDock(java.util.UUID team){
+            var tag=getPersistentData();
+            return !isRemoved()&&getBlockState().is(BLOCK.get())&&team!=null&&tag.hasUUID("BuilderTeam")
+                &&team.equals(tag.getUUID("BuilderTeam"));
+        }
         private final int capacity;
         private NonNullList<ItemStack> items;
         // Neighbours may still hold this capability after the warehouse has been removed.

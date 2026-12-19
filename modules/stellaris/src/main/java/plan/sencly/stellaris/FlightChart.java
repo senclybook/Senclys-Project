@@ -1,0 +1,109 @@
+package plan.sencly.stellaris;
+
+import java.util.*;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.*;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+import plan.sencly.*;
+import plan.sencly.research.Research;
+
+/** Only a server-side observation of an available body counts for the survey objective. */
+final class FlightChart {
+    private static final String CHOICE="SenclyCourse";
+    private static final Map<ServerPlayer,Long> OPEN=new WeakHashMap<>();
+    private FlightChart(){}
+    record View(long seed,int origin,int pick,int fuel,int available,int visited,boolean warp) implements CustomPacketPayload {
+        static final Type<View> TYPE=new Type<>(ResourceLocation.parse("sencly_stellaris:flight_chart"));
+        static final StreamCodec<RegistryFriendlyByteBuf,View> CODEC=StreamCodec.of((b,m)->{
+            b.writeLong(m.seed);b.writeByte(m.origin);b.writeByte(m.pick);b.writeVarInt(m.fuel);
+            b.writeVarInt(m.available);b.writeVarInt(m.visited);b.writeBoolean(m.warp);
+        },b->new View(b.readLong(),b.readByte(),b.readByte(),b.readVarInt(),b.readVarInt(),b.readVarInt(),b.readBoolean()));
+        @Override public Type<View> type(){return TYPE;}
+    }
+    record Select(int slot) implements CustomPacketPayload {
+        static final Type<Select> TYPE=new Type<>(ResourceLocation.parse("sencly_stellaris:plot_course"));
+        static final StreamCodec<RegistryFriendlyByteBuf,Select> CODEC=
+            StreamCodec.of((b,m)->b.writeByte(m.slot),b->new Select(b.readByte()));
+        @Override public Type<Select> type(){return TYPE;}
+    }
+    static void register(PayloadRegistrar registrar){
+        registrar.playToClient(View.TYPE,View.CODEC,(m,c)->c.enqueueWork(()->ChartScreen.open(m)));
+        registrar.playToServer(Select.TYPE,Select.CODEC,(m,c)->{
+            if(c.player() instanceof ServerPlayer p)c.enqueueWork(()->select(p,m.slot));
+        });
+    }
+    static boolean exists(ServerPlayer p,SectorAtlas.Planet body){
+        return p.server.getLevel(ResourceKey.create(Registries.DIMENSION,ResourceLocation.parse(body.dimension())))!=null;
+    }
+    static void active(ServerPlayer p,int slot){p.getPersistentData().putInt(CHOICE,slot);}
+    static int target(ServerPlayer p,SectorAtlas atlas){
+        String origin=p.level().dimension().location().toString();
+        int slot=p.getPersistentData().contains(CHOICE)?p.getPersistentData().getInt(CHOICE):-1;
+        if(!atlas.active(slot)||origin.equals(SectorAtlas.dimension(slot)))
+            return p.level().dimension()==Level.OVERWORLD?1:0;
+        return slot;
+    }
+    private static int origin(ServerPlayer p,SectorAtlas atlas){
+        var here=atlas.find(p.level().dimension().location().toString());
+        if(here.isPresent())return here.get().slot();
+        if(p.level().dimension().equals(StarshipEntity.STAR_SPACE_KEY)){
+            return atlas.planets().stream().min(Comparator.comparingDouble(body->p.distanceToSqr(body.x(),body.y(),body.z())))
+                .orElseThrow().slot();
+        }
+        return 0;
+    }
+    static void tell(ServerPlayer p,String key,Object... args){
+        p.sendSystemMessage(Component.translatable("flight.sencly."+key,args));
+    }
+    private static boolean hasChart(ServerPlayer p){
+        return p.isCreative()||p.getVehicle() instanceof StarshipEntity||
+            p.getInventory().countItem(StellarisItems.STAR_CHART.get())>0;
+    }
+    static void open(ServerPlayer p){
+        if(p.isSpectator())return;
+        if(!p.isCreative()&&!Stellaris.canSurvey(p)){tell(p,"need_survey");return;}
+        if(!hasChart(p)){tell(p,"need_chart");return;}
+        var atlas=WorldAtlas.get(p.server);
+        if(atlas==null){tell(p,"invalid");return;}
+        int fuel=-1;
+        if(p.getVehicle() instanceof StarshipEntity ship)fuel=ship.getFuel();
+        else for(var stack:p.getInventory().items)
+            if(stack.is(StellarisItems.STARSHIP.get()))fuel=Math.max(fuel,StarshipItem.readFuel(stack));
+        int available=0,visited=1;
+        var team=Research.teamId(p);
+        for(var body:atlas.planets()){
+            if(exists(p,body))available|=1<<body.slot();
+            if(Research.hasEvent(p.serverLevel(),team,"touchdown_"+body.slot()))visited|=1<<body.slot();
+        }
+        OPEN.put(p,p.serverLevel().getGameTime());
+        PacketDistributor.sendToPlayer(p,new View(atlas.seed(),origin(p,atlas),target(p,atlas),fuel,available,visited,
+            p.isCreative()||Research.isUnlocked(p,Stellaris.TECH_GRAVITY)));
+    }
+    private static void select(ServerPlayer p,int id){
+        if(id==-1&&p.getVehicle() instanceof StarshipEntity){
+            if(OPEN.containsKey(p)&&p.serverLevel().getGameTime()-OPEN.get(p)<5)return;
+            open(p);return;
+        }
+        var opened=OPEN.remove(p);
+        var atlas=WorldAtlas.get(p.server);
+        if(opened==null||p.serverLevel().getGameTime()-opened>6000||p.isSpectator()
+            ||atlas==null||!atlas.active(id)||!hasChart(p)||!p.isCreative()&&!Stellaris.canSurvey(p))return;
+        var body=atlas.slot(id);
+        if(!exists(p,body)){tell(p,"unavailable");return;}
+        if(body.system()==1&&!p.isCreative()&&!Research.isUnlocked(p,Stellaris.TECH_GRAVITY)){
+            tell(p,"warp_locked");return;
+        }
+        p.getPersistentData().putInt(CHOICE,id);
+        if(id!=0&&body.system()==0&&body.titanium()){
+            Research.record(p.serverLevel(),Research.teamId(p),"survey");
+        }
+        tell(p,"plotted",body.code(),Component.translatable(body.landscape().key()));
+    }
+}

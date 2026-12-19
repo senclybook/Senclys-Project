@@ -255,7 +255,9 @@ public final class TieredPower {
         @Override int produce(ServerLevel world) {
             if (stored >= WIND_CAP) return 0;
             boolean open = world.canSeeSky(worldPosition.above()) && world.isEmptyBlock(worldPosition.above());
-            return windOutput(worldPosition.getY(), open, world.isRaining(), world.isThundering());
+            int output=windOutput(worldPosition.getY(),open,world.isRaining(),world.isThundering());
+            var planet=WorldAtlas.planet(world).orElse(null);
+            return planet==null||planet.home()?output:Math.round(output*planet.wind()/1000f);
         }
         @Override void writeJade(CompoundTag tag) {
             super.writeJade(tag);
@@ -287,7 +289,9 @@ public final class TieredPower {
         @Override int produce(ServerLevel world) {
             if (stored >= SOLAR_CAP) return 0;
             boolean sky = world.dimensionType().hasSkyLight() && world.canSeeSky(worldPosition.above());
-            return solarOutput(sky, world.isDay(), world.isRaining(), world.isThundering());
+            int output=solarOutput(sky,world.isDay(),world.isRaining(),world.isThundering());
+            var planet=WorldAtlas.planet(world).orElse(null);
+            return planet==null||planet.home()?output:Math.round(output*planet.surfaceLight()/1000f);
         }
         @Override void writeJade(CompoundTag tag) {
             super.writeJade(tag);

@@ -3,7 +3,7 @@
   "station": "mineral_separator",
   "ticks": 85,
   "rate": 96,
-  "requires": "titanium_metallurgy",
+  "requires": "interstellar_flight",
   "inputs": [
     {
       "id": "sencly_stellaris:raw_titanium",

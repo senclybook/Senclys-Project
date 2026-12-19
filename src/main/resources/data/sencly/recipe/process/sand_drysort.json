@@ -3,7 +3,7 @@
   "station": "mineral_separator",
   "ticks": 56,
   "rate": 88,
-  "requires": "titanium_metallurgy",
+  "requires": "interstellar_flight",
   "inputs": [
     {
       "id": "sencly:titaniferous_sand",

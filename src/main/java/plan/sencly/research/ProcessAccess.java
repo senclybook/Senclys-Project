@@ -25,7 +25,8 @@ public final class ProcessAccess {
     static {
         bind("energy","vacuum_furnace liquid_drum");
         bind("flight_gear","thermal_jacket regulator sealed_liner magnetic_sole");
-        bind("titanium_metallurgy","extractor_mk3 pulse_head");
+        bind("titanium_metallurgy","extractor_mk3 pulse_head cargo_brace");
+        bind("interstellar_logistics","cargo_carousel");
         bind("precision","sensor_head radiator_panel thermal_tile flight_cell heat_exchanger sealed_manifold valve_bank clean_casing");
         bind("structure","insulating_tape process_seal energy_cell energy_exchanger");
         bind("shipbuilding","launch_cradle structural_rib fuel_injector magnetic_nozzle vacuum_joint");

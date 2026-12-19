@@ -50,6 +50,11 @@ final class Industry {
     static final DeferredBlock<Deposit> NICKEL=ore("sulfide",()->ProductionParts.item("nickel_sulfide"));
     static final DeferredBlock<Deposit> IRONSAND=ore("ironsand",()->ProductionParts.item("titaniferous_sand"));
     static final DeferredBlock<Deposit> GOLD=ore("auriferous",()->ProductionParts.item("gold_gravel"));
+    static final DeferredBlock<Deposit> PRISM=ore("prism",()->ProductionParts.item("prism_schist"));
+    static final DeferredBlock<Block> METEORIC=BLOCKS.registerBlock("meteoric_ore",Block::new,
+        Properties.of().strength(3.2f,5).sound(SoundType.DEEPSLATE).requiresCorrectToolForDrops());
+    private static final java.util.function.Supplier<net.minecraft.world.item.BlockItem> ROCK=
+        Sencly.ITEMS.registerItem("meteoric_ore",p->ItemHints.block(METEORIC.get(),p,"meteoric_ore"));
     static final DeferredBlock<Deposit> OIL=ore("oil",()->ProductionParts.item("oil_shale"));
     static final DeferredBlock<MachineBlock> MINER2=machine("miner_mk2",false);
     static final DeferredBlock<MachineBlock> ASSEMBLER=machine("assembler",false);
@@ -70,7 +75,7 @@ final class Industry {
         ()->BlockEntityType.Builder.of(Machine::create,MINER.get(),BELT.get(),TIMING.get(),MAGLEV.get(),PACKER.get(),UNPACKER.get(),MINER3.get(),SMELTER.get(),SPLITTER.get(),SORTER.get(),CRUSHER.get(),MINER2.get(),ASSEMBLER.get(),DOCK.get(),REFINER.get()).build(null));
 
     static final Supplier<BlockEntityType<OreCell>> CELL=TYPES.register("deposit",
-        ()->BlockEntityType.Builder.of(OreCell::new,IRON.get(),COPPER.get(),COAL.get(),REDSTONE.get(),TITANIUM.get(),BAND.get(),NICKEL.get(),IRONSAND.get(),GOLD.get(),OIL.get()).build(null));
+        ()->BlockEntityType.Builder.of(OreCell::new,IRON.get(),COPPER.get(),COAL.get(),REDSTONE.get(),TITANIUM.get(),BAND.get(),NICKEL.get(),IRONSAND.get(),GOLD.get(),OIL.get(),PRISM.get()).build(null));
 
     static void register(IEventBus bus) {
         BundleStation.init();
@@ -113,8 +118,10 @@ final class Industry {
         @Override protected List<ItemStack> getDrops(BlockState state,LootParams.Builder context) {
             // Breaking a depleted cell must not create a final extra unit after extraction.
             var world=context.getLevel();
-            if(context.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof OreCell cell
-                    && cell.left(Production.get(world),world.getGameTime())==0) return List.of();
+            if(context.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof OreCell cell){
+                if(cell.left(Production.get(world),world.getGameTime())==0)return List.of();
+                return super.getDrops(state,context).stream().map(s->SampleOrigin.harvest(world,cell,s)).toList();
+            }
             return super.getDrops(state,context);
         }
         @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) { b.add(LEGACY_RESERVE); }

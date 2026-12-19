@@ -1,0 +1,35 @@
+{
+  "type": "sencly:process",
+  "station": "wash_plant",
+  "ticks": 150,
+  "rate": 820,
+  "requires": "gravity_matrix",
+  "inputs": [
+    {
+      "id": "sencly:prism_schist",
+      "count": 4
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:birefringent_grain",
+      "count": 4
+    },
+    {
+      "id": "sencly:washed_sand",
+      "count": 2
+    }
+  ],
+  "feeds": [
+    {
+      "id": "minecraft:water",
+      "amount": 500
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:spent_wash",
+      "amount": 450
+    }
+  ]
+}

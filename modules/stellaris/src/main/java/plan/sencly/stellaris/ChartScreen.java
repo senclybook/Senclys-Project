@@ -1,0 +1,136 @@
+package plan.sencly.stellaris;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.neoforged.neoforge.network.PacketDistributor;
+import plan.sencly.*;
+import plan.sencly.SectorAtlas.Planet;
+
+/** Top-down orbital plot. Only the server can approve and record a flight plan. */
+final class ChartScreen extends Screen {
+    private static final int W=312,H=222,CX=87,CY=106,BLUE=0xff73caf1,ICE=0xffe0eff6,
+        FAINT=0xff81a0bd,AMBER=0xffffbb65,GREEN=0xff68e0c2;
+    private final FlightChart.View view;
+    private final SectorAtlas atlas;
+    private Planet planet;
+    private int left,top;
+    private static Component tr(String label,Object... args){return Component.translatable("chart.sencly."+label,args);}
+    private ChartScreen(FlightChart.View view){
+        super(tr("title"));this.view=view;atlas=new SectorAtlas(view.seed());
+        planet=atlas.slot(atlas.active(view.pick())?view.pick():1);
+    }
+    static void open(FlightChart.View view){
+        WorldAtlas.syncClient(view.seed());Minecraft.getInstance().setScreen(new ChartScreen(view));
+    }
+    @Override protected void init(){left=(width-W)/2;top=(height-H)/2;}
+    @Override public boolean isPauseScreen(){return false;}
+    private int px(Planet p){return CX+(int)Math.round((p.x()-p.star().x())*.022);}
+    private int py(Planet p){return CY+(int)Math.round((p.z()-p.star().z())*.022);}
+    private static void disc(GuiGraphics g,int x,int y,int radius,int c){
+        for(int dy=-radius;dy<=radius;dy++){
+            int w=(int)Math.sqrt(radius*radius-dy*dy);g.fill(x-w,y+dy,x+w+1,y+dy+1,c);
+        }
+    }
+    private Planet detect(int x,int y){
+        for(var p:atlas.planets())if(p.system()==planet.system()&&Math.hypot(px(p)-x,py(p)-y)<8)return p;
+        return null;
+    }
+    private static void ring(GuiGraphics g,int radius,int color){
+        for(int point=0;point<radius*3;point++){
+            double a=Math.PI*2*point/(radius*3.0);
+            int x=CX+(int)Math.round(radius*Math.cos(a)),y=CY+(int)Math.round(radius*Math.sin(a));
+            g.fill(x,y,x+1,y+1,color);
+        }
+    }
+    private void label(GuiGraphics g,Component text,int x,int y,int width,int color){
+        String s=text.getString();int length=font.width(s);
+        float zoom=Math.min(1f,width/(float)Math.max(1,length));
+        g.pose().pushPose();g.pose().translate(x,y,0);g.pose().scale(zoom,zoom,1);g.drawString(font,s,0,0,color,false);g.pose().popPose();
+    }
+    private boolean enabled(){
+        return (view.available()&(1<<planet.slot()))!=0&&(view.warp()||planet.system()==0);
+    }
+    @Override public void render(GuiGraphics g,int mouseX,int mouseY,float dt){
+        int mx=mouseX-left,my=mouseY-top;
+        g.pose().pushPose();g.pose().translate(left,top,0);
+        g.fill(0,0,W,H,0xff081724);g.renderOutline(0,0,W,H,0xff406784);
+        g.fill(6,6,9,18,GREEN);label(g,title,14,8,140,ICE);
+        for(int i=0;i<2;i++){
+            int x=169+i*70;
+            g.fill(x,5,x+66,20,i==planet.system()?0xff1d5269:0xff152b3c);
+            g.drawCenteredString(font,atlas.stars().get(i).code(),x+33,9,i==planet.system()?ICE:FAINT);
+        }
+        g.fill(7,26,166,186,0xff05101b);
+        for(int j=0;j<8;j++){
+            g.fill(16+20*j,26,17+20*j,186,0xff122334);g.fill(7,36+20*j,166,37+20*j,0xff122334);
+        }
+        var hover=detect(mx,my);
+        var star=planet.star();
+        for(var p:atlas.planets())if(p.system()==planet.system())
+            ring(g,(int)Math.round(p.orbit()*.022),p==planet?0xff437590:0xff273e51);
+        disc(g,CX,CY,8,0x454d4031);disc(g,CX,CY,5,0xff000000|star.color());
+        var from=atlas.slot(view.origin());
+        if(from.system()==planet.system()){
+            for(int n=0;n<32;n++){
+                int x=px(from)+(px(planet)-px(from))*n/32,y=py(from)+(py(planet)-py(from))*n/32;
+                g.fill(x,y,x+1,y+1,n%2==0?GREEN:0xff398096);
+            }
+        }
+        for(var p:atlas.planets()){
+            if(p.system()!=planet.system())continue;
+            int x=px(p),y=py(p);
+            disc(g,x,y,4,0xff000000|p.landscape().ground);
+            disc(g,x-1,y-1,2,0xff000000|p.landscape().sky);
+            int frame=p==planet?GREEN:p==hover?ICE:0;
+            if(frame!=0)g.renderOutline(x-6,y-6,13,13,frame);
+            g.drawString(font,p.code().substring(p.code().length()-1),x+6,y-8,p==from?AMBER:ICE,false);
+        }
+        label(g,Component.literal(planet.code()),174,28,70,ICE);
+        label(g,tr((view.visited()&(1<<planet.slot()))!=0?"visited":"new"),248,28,55,GREEN);
+        label(g,Component.translatable(planet.landscape().key()),174,41,105,0xff000000|planet.landscape().sky);
+        label(g,Component.literal(planet.kelvin()+" K    "+planet.gravity()/1000.0+" g"),174,54,128,ICE);
+        label(g,tr("atmo",planet.atmosphere()/10,planet.wind()/10),174,66,128,FAINT);
+        label(g,tr("light",planet.surfaceLight()/10),174,78,128,FAINT);
+        g.fill(173,90,304,91,0xff263f53);
+        label(g,tr(planet.home()?"home":"minerals"),174,96,127,BLUE);
+        int row=0;
+        for(var vein:planet.minerals()){
+            if(row>=5)break;
+            int y=110+row*11;
+            label(g,Component.translatable(vein.key()),174,y,planet.home()?128:75,ICE);
+            if(!planet.home()){
+                var site=PlanetSurface.near(planet,row);
+                label(g,Component.literal(site.x()+" / "+site.z()),252,y,52,FAINT);
+            }
+            row++;
+        }
+        var cost=SectorAtlas.cruiseCost(from,planet)*2;
+        label(g,tr("reserve",cost,view.fuel()<0?"—":Integer.toString(view.fuel())),174,170,130,
+            view.fuel()<cost&&view.fuel()>=0?AMBER:GREEN);
+        label(g,tr("origin",from.code()),10,191,149,AMBER);
+        label(g,tr("hint"),10,205,149,FAINT);
+        boolean over=mx>=173&&mx<305&&my>=191&&my<214;
+        g.fill(173,191,305,214,enabled()?(over?0xff286975:0xff184658):0xff192a3b);
+        label(g,tr(enabled()?"choose":planet.system()!=0&&!view.warp()?"locked":"offline"),181,198,116,enabled()?ICE:AMBER);
+        g.pose().popPose();
+        if(hover!=null)g.renderTooltip(font,Component.literal(hover.code()+" · ").append(Component.translatable(hover.landscape().key())),mouseX,mouseY);
+        else if(my>=166&&my<=185&&mx>=170)g.renderTooltip(font,tr("estimate"),mouseX,mouseY);
+    }
+    @Override public boolean mouseClicked(double x,double y,int button){
+        if(button!=0)return super.mouseClicked(x,y,button);
+        int mx=(int)x-left,my=(int)y-top;
+        if(my>=5&&my<21&&mx>=169&&mx<307){
+            int i=(mx-169)/70;
+            for(var p:atlas.planets())if(p.system()==i){planet=p;break;}
+            return true;
+        }
+        var hit=detect(mx,my);
+        if(hit!=null){planet=hit;return true;}
+        if(mx>=173&&mx<305&&my>=191&&my<214&&enabled()){
+            PacketDistributor.sendToServer(new FlightChart.Select(planet.slot()));onClose();return true;
+        }
+        return super.mouseClicked(x,y,button);
+    }
+}

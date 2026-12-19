@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "titanium_metallurgy",
+  "ticks": 184,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:titanium_frame"
+    },
+    "B": {
+      "item": "sencly:structural_rib"
+    },
+    "C": {
+      "item": "sencly:hydraulic_clamp"
+    },
+    "D": {
+      "item": "sencly:alignment_stage"
+    }
+  },
+  "result": {
+    "id": "sencly:cargo_brace",
+    "count": 1
+  }
+}

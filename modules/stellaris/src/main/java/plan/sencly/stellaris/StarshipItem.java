@@ -58,13 +58,20 @@ public final class StarshipItem extends Item {
             Sencly.tell(sp, "此区域受保护，无法部署星际飞船。");
             return InteractionResult.FAIL;
         }
+        if(!(ctx.getPlayer() instanceof ServerPlayer operator))return InteractionResult.FAIL;
+        if(!operator.isCreative()&&!Stellaris.canDepart(operator)&&serverLevel.dimension()==Level.OVERWORLD){
+            FlightChart.tell(operator,"need_flight");return InteractionResult.FAIL;
+        }
         int fuel = readFuel(ctx.getItemInHand());
         float yaw = ctx.getPlayer() != null ? ctx.getPlayer().getYRot() : 0.0f;
         StarshipEntity ship = new StarshipEntity(
             serverLevel, placePos.getX() + 0.5, placePos.getY() + 0.05, placePos.getZ() + 0.5, yaw, fuel);
         ship.restoreAnvilData(ctx.getItemInHand());
         CustomData packed = ctx.getItemInHand().get(DataComponents.CUSTOM_DATA);
-        if (packed != null) ship.restoreReturnCoords(packed.copyTag().getCompound("ReturnCoords"));
+        if(packed!=null){
+            var data=packed.copyTag();ship.restoreReturnCoords(data.getCompound("ReturnCoords"));ship.hold.load(data);
+        }
+        if(!ship.hold.claim(operator)){FlightChart.tell(operator,"other");return InteractionResult.FAIL;}
         // Never deploy inside the player (clicking the block under your feet used to spawn the hull around you and
         // push you on top of it). If the clicked spot overlaps a player, slide the ship forward along the look/facing
         // direction until the whole enlarged hull has clearance.

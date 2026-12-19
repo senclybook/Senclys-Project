@@ -4,6 +4,10 @@ package plan.sencly;
 final class ProductionParts {
     private ProductionParts() {}
     static final String[] ALL = {
+        "birefringent_grain",
+        "prism_schist",
+        "cargo_carousel",
+        "cargo_brace",
         "pulse_head",
         "magnetic_sole",
         "sealed_liner",

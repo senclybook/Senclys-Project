@@ -23,6 +23,9 @@ public final class GalaxyData extends SavedData {
     }
 
     static GalaxyData decode(CompoundTag tag, long seed) {
+        if(tag.contains("AtlasVersion") && (!tag.contains("AtlasVersion",Tag.TAG_INT)
+                || tag.getInt("AtlasVersion")!=plan.sencly.SectorAtlas.VERSION))
+            return new GalaxyData(null,seed);
         byte[] bytes = tag.getByteArray("Identity");
         try (var in = new DataInputStream(new ByteArrayInputStream(bytes))) {
             var id = StarterGalaxy.Identity.load(in, seed);
@@ -47,6 +50,7 @@ public final class GalaxyData extends SavedData {
         }
         tag.putByteArray("Identity", bytes.toByteArray());
         tag.putLong("FlightSeed", flightSeed);
+        tag.putInt("AtlasVersion",plan.sencly.SectorAtlas.VERSION);
         return tag;
     }
 

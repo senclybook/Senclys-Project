@@ -148,7 +148,9 @@ class Machine extends BlockEntity {
         if(cell==null || cell.left(rules,time)==0) return false;
         var material=((Industry.Deposit)cell.getBlockState().getBlock()).material();
         if(material==Items.AIR) return false;
-        if(!cargo.isEmpty()&&!cargo.is(material)) return false;
+        ItemStack harvested=new ItemStack(material);
+        if(level instanceof ServerLevel server)harvested=SampleOrigin.harvest(server,cell,harvested);
+        if(!cargo.isEmpty()&&!ItemStack.isSameItemSameComponents(cargo,harvested)) return false;
         boolean starter=getBlockState().is(Industry.MINER.get());
         int draw=starter?120:getBlockState().is(Industry.MINER2.get())?160:240;
         boolean electric=drive!=null && drive.getEnergyStored()>=draw && (!starter||rules.fuel());
@@ -161,7 +163,7 @@ class Machine extends BlockEntity {
         if(electric) drive.draw(draw);
         else if(rules.fuel()) charge--;
         if(level instanceof ServerLevel server) plan.sencly.research.Research.record(server,operator,"ore_produced");
-        if(cargo.isEmpty()) cargo=new ItemStack(material); else cargo.grow(1);
+        if(cargo.isEmpty()) cargo=harvested; else cargo.grow(1);
         MachineFx.DRILL.pulse(level,worldPosition,direction(),true);
         return true;
     }

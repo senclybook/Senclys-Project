@@ -81,7 +81,7 @@ final class PlantWork {
         }
         plant.setChanged();return true;
     }
-    private OreCell deposit(ServerLevel world,ProcessRecipe recipe,int n){
+    OreCell deposit(ServerLevel world,ProcessRecipe recipe,int n){
         if(recipe.deposit().isEmpty())return null;
         var rules=Production.get(world);long now=world.getGameTime();
         BlockPos here=plant.getBlockPos();

@@ -4,12 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Random;
+import plan.sencly.SectorAtlas;
 
-/**
- * Pure-Java 3D Star System orbital coordinates, atmospheric transition math, reticle target locking,
- * and deterministic asteroid-belt placement for No Man's Sky-style free-flight space travel.
- * Zero Minecraft/NeoForge imports so it can be unit-tested standalone on Java 21.
- */
+/** Server and client share the same positions, transition shells and asteroid fields. */
 public final class StarspaceMath {
     private StarspaceMath() {}
 
@@ -20,11 +17,7 @@ public final class StarspaceMath {
     public static final double MIN_SPACE_Y = -200.0;
     public static final double MAX_SPACE_Y = 460.0;
 
-    /**
-     * Deterministic coordinates for the Solar Orbital Observation Deck (恒星轨道观测站) in star_space.
-     * Positioned at R=613m from the central Sun (safely outside Sun atmoRadius=165 and cleanly between
-     * Mercury orbit=470±78 and Venus orbit=780±102 for every save seed), facing +Z toward the Dyson Sphere.
-     */
+    /** Legacy observation platform remains outside every approach shell. */
     public static final double DECK_X = 0.0;
     public static final double DECK_Y = 114.0;
     public static final double DECK_Z = -613.0;
@@ -69,71 +62,27 @@ public final class StarspaceMath {
 
     public record AsteroidCluster(int index, double x, double y, double z, int radius, boolean titaniumRich) {}
 
-    /**
-     * Generates a deterministic 3D star-system layout anchored to the save seed.
-     * The first neighboring planet ("first" -> stellaris:moon) is always placed within comfortable
-     * direct-flight / Pulse Drive reach (1,350-2,050 blocks from Homeworld) and carries titanium reserves.
-     */
-    public static List<Body> layout(long seed, String firstLabel) {
-        Random rng = new Random(seed ^ 0x5E4C1A927B3D0F21L);
-        String moonTitle = (firstLabel == null || firstLabel.isBlank()) ? "绯砂星 · 月球" : firstLabel + "（月球）";
-
-        double homeAngle = rng.nextDouble() * Math.PI * 2.0;
-        double homeOrbit = 1220.0;
-        double hx = Math.cos(homeAngle) * homeOrbit;
-        double hz = Math.sin(homeAngle) * homeOrbit;
-
-        // Place first titanium world ~42-58 degrees ahead of Homeworld on the next orbit so players spot it in space!
-        double firstDelta = Math.toRadians(42.0 + rng.nextDouble() * 16.0);
-        double firstAngle = homeAngle + firstDelta;
-        double firstOrbit = 1920.0;
-        double fx = Math.cos(firstAngle) * firstOrbit;
-        double fy = 165.0 + (rng.nextDouble() - 0.5) * 40.0;
-        double fz = Math.sin(firstAngle) * firstOrbit;
-
-        double marsAngle = firstAngle + Math.toRadians(55.0 + rng.nextDouble() * 45.0);
-        double marsOrbit = 2780.0;
-
-        double venusAngle = homeAngle - Math.toRadians(80.0 + rng.nextDouble() * 40.0);
-        double venusOrbit = 780.0;
-
-        double mercuryAngle = homeAngle + Math.toRadians(165.0 + rng.nextDouble() * 50.0);
-        double mercuryOrbit = 470.0;
-
-        List<Body> list = new ArrayList<>(6);
-        list.add(new Body(
-            "sun", "远辰恒星", "", "恒星辐射区 · 禁止靠近",
-            0.0, 140.0, 0.0, 108.0, 165.0,
-            0xFFF3B0, 0xFFAE34, 0xFF7B1C, true, false
-        ));
-        list.add(new Body(
-            "home", "母星 · 主世界", "minecraft:overworld", "富氧生态 · 铁/铜/煤/红石",
-            hx, 130.0, hz, 68.0, 118.0,
-            0x2E74B5, 0x45A863, 0x62C8FF, false, false
-        ));
-        list.add(new Body(
-            "first", moonTitle, "stellaris:moon", "无氧低重力 · 露天钛矿 / 戴斯矿",
-            fx, fy, fz, 54.0, 98.0,
-            0xB8B5C8, 0x8F84AA, 0xA9C6FF, false, true
-        ));
-        list.add(new Body(
-            "mars", "赤锈星 · 火星", "stellaris:mars", "稀薄大气 · 密集露天钛矿 / 紫金 / 铊石",
-            Math.cos(marsAngle) * marsOrbit, 115.0, Math.sin(marsAngle) * marsOrbit, 62.0, 110.0,
-            0xC95B34, 0x993E23, 0xFF9C5B, false, true
-        ));
-        list.add(new Body(
-            "venus", "硫云星 · 金星", "stellaris:venus", "高温高压 · 金矿 / 钻石 / 镎矿",
-            Math.cos(venusAngle) * venusOrbit, 155.0, Math.sin(venusAngle) * venusOrbit, 56.0, 102.0,
-            0xE0B85A, 0xB88632, 0xFFE28A, false, false
-        ));
-        list.add(new Body(
-            "mercury", "灼铁星 · 水星", "stellaris:mercury", "近恒星轨道 · 铀矿 / 日耀矿",
-            Math.cos(mercuryAngle) * mercuryOrbit, 135.0, Math.sin(mercuryAngle) * mercuryOrbit, 42.0, 78.0,
-            0x7D7B82, 0x57545C, 0xD2A078, false, false
-        ));
-        return List.copyOf(list);
+    public static List<Body> layout(long seed,String legacyLabel){
+        return layout(new SectorAtlas(seed));
     }
-
+    public static List<Body> layout(SectorAtlas atlas){
+        var result=new ArrayList<Body>();
+        for(var star:atlas.stars()){
+            result.add(new Body("star_"+star.index(),star.code(),"","planet.sencly.star",star.x(),135,star.z(),
+                118,188,star.color(),star.corona(),star.color(),true,false));
+            for(var planet:atlas.planets()){
+                if(planet.system()!=star.index())continue;
+                var climate=planet.landscape();
+                result.add(new Body(planet.key(),planet.code(),planet.dimension(),
+                    planet.minerals().getFirst().key(),planet.x(),planet.y(),planet.z(),planet.radius(),
+                    planet.entryRadius(),climate.ground,climate.strata,climate.sky,false,planet.titanium()));
+            }
+        }
+        return List.copyOf(result);
+    }
+    static List<Body> visible(List<Body> all,int system){
+        return all.stream().filter(b->(b.x()>SectorAtlas.SYSTEM_GAP/2?1:0)==system).toList();
+    }
     public static Optional<Body> findByDimension(List<Body> bodies, String dimensionId) {
         for (Body b : bodies) {
             if (b.landable() && b.dimensionId.equals(dimensionId)) return Optional.of(b);
@@ -144,7 +93,15 @@ public final class StarspaceMath {
     /** Computes a safe outer-orbit departure point outside the planet's atmosphere, facing toward the neighboring world. */
     public static SpawnPose exitSpawnPos(List<Body> bodies, String fromDimensionId) {
         Body origin = findByDimension(bodies, fromDimensionId).orElse(bodies.get(1));
-        Body lookTarget = origin.id.equals("first") ? bodies.get(1) : bodies.get(2);
+        Body lookTarget = origin.id.equals("home") ? bodies.get(2) : bodies.get(1);
+        if(origin.x()>SectorAtlas.SYSTEM_GAP/2)for(var next:bodies){
+            if(!next.star&&next!=origin&&next.x()>SectorAtlas.SYSTEM_GAP/2){lookTarget=next;break;}
+        }
+        return exitSpawnPos(bodies,fromDimensionId,lookTarget.dimensionId);
+    }
+    public static SpawnPose exitSpawnPos(List<Body> bodies,String fromDimensionId,String targetDimension){
+        Body origin=findByDimension(bodies,fromDimensionId).orElse(bodies.get(1));
+        Body lookTarget=findByDimension(bodies,targetDimension).orElse(bodies.get(1));
         double dx = lookTarget.x - origin.x;
         double dz = lookTarget.z - origin.z;
         double horiz = Math.hypot(dx, dz);
@@ -155,7 +112,8 @@ public final class StarspaceMath {
         double sy = origin.y + 28.0;
         double sz = origin.z + nz * clearance;
         float yaw = (float) Math.toDegrees(Math.atan2(-nx, nz));
-        return new SpawnPose(sx, sy, sz, yaw, -4.0f);
+        float pitch=(float)-Math.toDegrees(Math.atan2(lookTarget.y-sy,Math.max(1,horiz-clearance)));
+        return new SpawnPose(sx,sy,sz,yaw,pitch);
     }
 
     /** Returns the landable body whose atmospheric entry shell contains (px, py, pz), if any. */
@@ -207,14 +165,14 @@ public final class StarspaceMath {
 
     /**
      * Generates 24 deterministic physical asteroid clusters along the orbital flight belt between
-     * Homeworld, Moon, and Mars while staying safely clear of every planet's atmosphere shell.
+     * the first two charted neighbors while staying safely clear of every planet's atmosphere shell.
      */
     public static List<AsteroidCluster> asteroidClusters(long seed, List<Body> bodies) {
         Random rng = new Random(seed ^ 0xA57E201D4491L);
         List<AsteroidCluster> clusters = new ArrayList<>(24);
         Body home = bodies.get(1);
         Body first = bodies.get(2);
-        // 8 clusters along the scenic Homeworld <-> Moon flight corridor + 16 around the outer belt
+        // 8 clusters along the scenic homeworld to first colony flight corridor + 16 around the outer belt
         for (int i = 0; i < 24; i++) {
             double x, y, z;
             boolean rich;

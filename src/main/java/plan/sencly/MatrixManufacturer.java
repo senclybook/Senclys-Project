@@ -103,7 +103,7 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
         new Batch("sencly:deep_space_data", 360, Map.of("sencly:routing_data",1,"sencly:orbital_data",1,
             "sencly:antimatter",2,"sencly:critical_photon",2))));
 
-    /** Extension hook for satellite modules (e.g. Purple Information & Green Gravity Matrices using off-world titanium). */
+    /** Satellite modules can add studies using their own registered materials. */
     public static void registerBatch(String product, int ticks, Map<String,Integer> inputs) {
         if (product == null || product.isBlank() || ticks <= 0 || inputs == null || inputs.isEmpty()) return;
         for (Batch existing : RECIPES) {

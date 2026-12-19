@@ -25,7 +25,7 @@ final class CreativeTabs {
                 // Get equipped and set up a mine.
                 add(output, "sencly", "terminal", "wrench", "power_cell", "visor", "extractor",
                     "jetpack", "charging_dock", "visor_mk2", "extractor_mk2", "extractor_mk3", "eva_helmet", "eva_chest", "eva_legs", "eva_boots", "miner", "miner_mk2", "miner_mk3",
-                    "copper_deposit", "iron_deposit", "coal_deposit", "redstone_deposit");
+                    "prism_deposit","meteoric_ore","copper_deposit", "iron_deposit", "coal_deposit", "redstone_deposit");
                 if (BuiltInRegistries.ITEM.containsKey(Industry.RAW_TITANIUM))
                     add(output, "sencly", "titanium_deposit");
                 // Generate power, distribute it, then run a processing line.

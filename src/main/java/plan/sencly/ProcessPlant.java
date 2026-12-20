@@ -134,7 +134,8 @@ class ProcessPlant extends BaseContainerBlockEntity implements IEnergyStorage,Wo
         return work.selected.isEmpty()||work.selected.equals(entry.id().toString());
     }
     boolean accepts(ItemStack stack){
-        for(var h:jobs())if(listed(h)&&h.value().accepts(stack))return true;
+        String target=level instanceof ServerLevel world?FreightOrders.requested(world,team,stack):"";
+        for(var h:jobs())if(listed(h)&&h.value().accepts(stack)&&(target.isEmpty()||h.id().toString().equals(target)))return true;
         return false;
     }
     boolean catalyst(ItemStack stack){

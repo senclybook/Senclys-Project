@@ -57,6 +57,10 @@ final class Smelter extends Machine {
     }
 
     @Override boolean accept(ItemStack stack) {
+        if(level instanceof net.minecraft.server.level.ServerLevel world){
+            String job=FreightOrders.requested(world,operator,stack);
+            if(!job.isEmpty()&&(crusher||!job.equals("smelt")))return false;
+        }
         if(isFuel(stack)) {
             if(charge!=0) return false;
             charge=PER_COAL;

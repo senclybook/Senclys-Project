@@ -44,7 +44,7 @@ final class FreightNet{
             s.putInt("Mode",mode);s.putInt("Priority",weight);s.putInt("Target",target);s.putInt("Reserve",keep);
             s.putInt("Batch",batch);s.putString("Lane",lane);s.putInt("Sample",flags&3);
             s.putBoolean("Open",(flags&4)!=0);s.putBoolean("Consent",(flags&8)!=0);
-            s.putInt("Quantity",target);s.putBoolean("Remote",(flags&16)!=0);s.putInt("Material",mode);
+            s.putInt("Quantity",target);s.putBoolean("Remote",(flags&16)!=0);s.putInt("Material",mode);s.putBoolean("Loop",(flags&32)!=0);
             if(!from.equals(ZERO))s.putUUID("Origin",from);
             if(!to.equals(ZERO))s.putUUID("Target",to);
             return s;
@@ -56,13 +56,13 @@ final class FreightNet{
         var m=new Control(window,action,index,flight,uuid(s,"Session"),uuid(s,"Key"),uuid(s,"Origin"),uuid(s,"Target"),
             window<0?s.getInt("Material"):s.getInt("Mode"),s.getInt("Priority"),
             window<0?s.getInt("Quantity"):s.getInt("Target"),s.getInt("Reserve"),s.getInt("Batch"),
-            s.getInt("Sample")|(s.getBoolean("Open")?4:0)|(s.getBoolean("Consent")?8:0)|(s.getBoolean("Remote")?16:0),
+            s.getInt("Sample")|(s.getBoolean("Open")?4:0)|(s.getBoolean("Consent")?8:0)|(s.getBoolean("Remote")?16:0)|(s.getBoolean("Loop")?32:0),
             LogisticsMath.lane(s.getString("Lane")));
         PacketDistributor.sendToServer(m);
     }
     static void register(IEventBus bus){
         bus.addListener((RegisterPayloadHandlersEvent event)->{
-            var r=event.registrar("6");
+            var r=event.registrar("7");
             r.playToClient(Panel.TYPE,Panel.CODEC,(m,c)->c.enqueueWork(()->FreightScreen.receive(m)));
             r.playToServer(Control.TYPE,Control.CODEC,(m,c)->{
                 if(c.player() instanceof ServerPlayer p)c.enqueueWork(()->handle(p,m));
@@ -126,7 +126,7 @@ final class FreightNet{
             var order=db.orders.find(desk.owner,m.key);
             int size=db.orders.forTeam(desk.owner).size();
             boolean paused=order!=null&&order.paused;
-            db.orders.action(desk.owner,m.key,m.action,m.fields());
+            db.orders.action(p.serverLevel(),desk.owner,m.key,m.action,m.fields());
             if(order!=null&&m.action==2&&db.orders.forTeam(desk.owner).size()>size)
                 Research.record(p.serverLevel(),desk.owner,"order_copy");
             if(order!=null&&m.action==3&&paused!=order.paused)

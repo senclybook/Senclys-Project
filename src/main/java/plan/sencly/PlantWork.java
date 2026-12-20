@@ -257,6 +257,10 @@ final class PlantWork {
         plant.itemsPort.stacks=items.after();plant.fluids.commit(media);
         if(!r.deposit().isEmpty())for(var out:r.products())
             FreightOrders.mine(world,plant.team,plant.getBlockPos(),out,out.getCount()*batch);
+        if(!r.products().isEmpty()&&r.inputs().size()==1){
+            for(var feed:items.used())FreightOrders.processed(world,plant.team,plant.getBlockPos(),
+                completed,feed,feed.getCount(),r.products().getFirst());
+        }
         FreightOrders.consumed(world,plant.team,items.used());
         if(!key(r).isEmpty())catalystWear.put(key(r),items.wear());
         clear();plant.setChanged();

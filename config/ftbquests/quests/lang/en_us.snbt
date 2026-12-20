@@ -723,6 +723,16 @@
   quest.5200000000000015.quest_desc: [
     "Close an order processed on arrival. Ship raw ore and run the marked lot through a smelter near the warehouse."
   ]
+  quest.5200000000001390.title: "Rock or concentrate"
+  quest.5200000000001390.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001390.quest_desc: [
+    "Sign a processing order for a mixed deposit. Sorting at the mine keeps coproducts there. Shipping ore lets you share water and machinery at the main works. Check the principal product before routing the outlet."
+  ]
+  quest.5200000000001391.title: "Keep the dock busy"
+  quest.5200000000001391.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001391.quest_desc: [
+    "Complete three repeating shipments on one route. Keep the dispatch dock fuelled and reserve supplies for local use. Pausing repeat orders lets the current delivery finish."
+  ]
   quest.5200000000000907.title: "Liquid cargo"
   quest.5200000000000907.quest_subtitle: "Team record · Click for recipes"
   quest.5200000000000907.quest_desc: [

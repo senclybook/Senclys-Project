@@ -89,7 +89,19 @@ final class FreightScreen extends Screen{
         int current=valid.indexOf(key(draft,type));
         draft.putUUID(type,valid.get(Math.floorMod(current+dir,valid.size())));edited=true;
     }
-    private boolean mutable(){return draft.getLong("Ticket")==0&&!draft.getBoolean("Arrived");}
+    private boolean mutable(){
+        if(orders().isEmpty())return false;
+        var o=orders().getCompound(orderIndex);
+        return o.getLong("Ticket")==0&&!o.getBoolean("Arrived");
+    }
+    private ShuttleSpec plan(){
+        var p=ShuttleSpec.read(draft);return p==null?ShuttleSpec.IRON:p;
+    }
+    private void choose(ShuttleSpec next){
+        next.write(draft);
+        draft.putInt("Quantity",Math.clamp(draft.getInt("Quantity"),1,next.maximum(draft.getBoolean("Remote"))));
+        edited=true;
+    }
     @Override public boolean mouseClicked(double x,double y,int button){
         int id=ui.hit(x-left,y-top);
         if(id<0)return super.mouseClicked(x,y,button);
@@ -103,17 +115,18 @@ final class FreightScreen extends Screen{
             case 11->{tab=1;update(state);}
             case 12->select(orderIndex-1);
             case 13->select(orderIndex+1);
-            case 14->{draft.putInt("Material",1-draft.getInt("Material"));edited=true;}
-            case 15->{draft.putBoolean("Remote",!draft.getBoolean("Remote"));edited=true;}
+            case 14->choose(ShuttleSpec.next(minecraft.level,plan(),dir));
+            case 15->{draft.putBoolean("Remote",!draft.getBoolean("Remote"));choose(plan());}
             case 16->cycle("Origin",dir);
             case 17->cycle("Target",dir);
             case 18,19,20,21->{
                 var k=id<20?"Quantity":"Reserve";
                 int step=(hasShiftDown()?8:1)*(id%2==0?-1:1);
-                draft.putInt(k,Math.clamp(draft.getInt(k)+step,id<20?1:0,id<20?64:4096));edited=true;
+                draft.putInt(k,Math.clamp(draft.getInt(k)+step,id<20?1:0,id<20?plan().maximum(draft.getBoolean("Remote")):4096));edited=true;
             }
             case 22->send(0,Math.max(0,page-1));
             case 23->send(0,page+1);
+            case 24->{draft.putBoolean("Loop",!draft.getBoolean("Loop"));edited=true;}
             default->{
                 if(id>=30&&id<38&&id-30<flights().size()){
                     tripIndex=id-30;selection=flights().getCompound(tripIndex).getLong("ID");
@@ -135,20 +148,24 @@ final class FreightScreen extends Screen{
         boolean mutable=mutable();
         button(2,168,27,47,"copy",BLUE);
         boolean signed=actual.getBoolean("Arrived");
-        if(mutable)button(3,218,27,43,draft.getBoolean("Paused")?"resume":"pause",AMBER);
+        if(mutable||actual.getBoolean("Loop"))button(3,218,27,43,actual.getBoolean("Paused")?"resume":"pause",AMBER);
         if(mutable||signed)button(4,264,27,40,"archive",FAINT);
-        ui.text(f("first"),9,49,132,ICE);
+        long receipts=actual.getLong("Completed");
+        ui.text(receipts>0?f("totals",receipts,actual.getLong("Units")):f("first"),9,49,132,ICE);
         ui.text(edited?f("dirty"):f("state_"+actual.getInt("Status")),144,49,160,edited?AMBER:TEAL);
         boolean remote=draft.getBoolean("Remote");
-        var metal=ShuttleOrder.Material.get(draft.getInt("Material"));
-        g.renderItem(metal.raw.getDefaultInstance(),9,64);
-        g.renderItem(metal.product.getDefaultInstance(),121,64);
+        var route=plan();
+        g.renderItem(route.raw().getDefaultInstance(),9,64);
+        g.renderItem(route.product().getDefaultInstance(),147,64);
         Component mode=f(remote?"remote":"local");
+        Component name=route.mill()?Component.translatable("process.sencly."+route.recipe().split(":")[1].replace('/','_')):route.raw().getDescription();
+        Component help=f("conversion",route.input(),route.raw().getDescription(),route.output(),route.product().getDescription(),
+            item("sencly:"+route.station(),false));
         if(mutable){
-            ui.key(14,29,65,85,metal.raw.getDescription(),BLUE);
-            ui.key(15,141,65,163,mode,TEAL);
+            ui.key(14,28,65,115,14,name,BLUE,help);
+            ui.key(15,168,65,136,14,mode,TEAL,f(remote?"remote_help":"local_help",FreightOrders.RADIUS,LogisticsMath.SHORT_RANGE));
         }else{
-            ui.text(metal.raw.getDescription(),29,68,85,ICE);ui.text(mode,141,68,163,FAINT);
+            ui.text(name,28,68,115,ICE);ui.text(mode,168,68,136,FAINT);
         }
         for(int i=0;i<2;i++){
             int y=85+18*i;
@@ -160,28 +177,35 @@ final class FreightScreen extends Screen{
         int count=draft.getInt("Quantity");
         for(int i=0;i<2;i++){
             int x=9+151*i;
-            ui.text(f(i==0?"quantity":"reserve"),x,126,64,ICE);
+            ui.text(f(i==0?(route.mill()?"cycles":"quantity"):"reserve"),x,126,64,ICE);
             if(mutable){
                 ui.key(18+2*i,x+65,123,18,num("−"),FAINT);ui.key(19+2*i,x+120,123,18,num("+"),FAINT);
             }
             ui.text(num(i==0?count:draft.getInt("Reserve")),x+88,126,32,BLUE);
         }
+        int goal=count*route.input(),goods=count*route.output(),load=remote?goal:goods;
         ui.line(9,142,294);
         for(int i=0;i<4;i++){
             int step=remote&&i==1?2:remote&&i==2?1:i;
-            int n=switch(step){
-                case 0->actual.getInt("Mined");case 1->actual.getInt("Made");
-                case 2->actual.getLong("Ticket")==0?0:count;
-                default->signed&&actual.getInt("Made")>=actual.getInt("Quantity")?count:0;
+            int full=step==0?goal:step==1?goods:load;
+            int n=edited?0:switch(step){
+                case 0->actual.getInt("Mined");case 1->actual.getInt("Made")*route.output()/route.input();
+                case 2->actual.getLong("Ticket")==0?0:load;
+                default->signed&&actual.getInt("Made")>=goal?load:0;
             };
-            int x=9+75*i;int color=n>=count?TEAL:n==0?FAINT:AMBER;
+            int x=9+75*i;int color=n>=full?TEAL:n==0?FAINT:AMBER;
             ui.text(f("milestone_"+step),x,149,68,color);
-            ui.text(num(Math.min(n,count)+" / "+count),x,160,66,ICE);
-            ui.bar(x,172,68,n,count,color);
+            ui.text(num(Math.min(n,full)+" / "+full),x,160,66,ICE);
+            ui.bar(x,172,68,n,full,color);
         }
-        ui.text(f(remote?"remote_help":"local_help",FreightOrders.RADIUS,LogisticsMath.SHORT_RANGE),9,182,295,FAINT);
+        ui.text(route.mill()?f("loading",load,(remote?route.raw():route.product()).getDescription(),
+            item("sencly:"+route.station(),false),FreightOrders.RADIUS):
+            f(remote?"remote_help":"local_help",FreightOrders.RADIUS,LogisticsMath.SHORT_RANGE),9,182,295,FAINT);
         if(mutable)button(5,8,198,88,edited?"commit":"apply",edited?AMBER:TEAL);
-        ui.text(f("fuel"),103,201,201,BLUE);
+        boolean loop=draft.getBoolean("Loop");
+        if(mutable)ui.key(24,99,198,62,14,f(loop?"repeat":"once"),loop?AMBER:BLUE,f("repeat_help"));
+        else ui.text(f(loop?"repeat":"once"),99,201,62,loop?AMBER:BLUE);
+        ui.text(f("fuel"),166,201,138,BLUE);
     }
     private void flights(GuiGraphics g){
         int page=state.getInt("Page"),total=state.getInt("Total");

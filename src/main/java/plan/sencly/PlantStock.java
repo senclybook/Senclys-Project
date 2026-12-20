@@ -60,12 +60,17 @@ final class PlantStock implements IItemHandler {
         boolean repair=WorkshopGear.service(recipe);
         for(var in:recipe.inputs()){
             int left=in.getCount()*batch;
-            for(int i=0;i<plant.workSlots()&&left>0;i++)if(matches(stacks.get(i),in)&&(!repair||in!=recipe.inputs().getFirst()||stacks.get(i).isDamaged()))left-=stacks.get(i).getCount();
+            for(int i=0;i<plant.workSlots()&&left>0;i++)if(matches(stacks.get(i),in,recipe)&&(!repair||in!=recipe.inputs().getFirst()||stacks.get(i).isDamaged()))left-=stacks.get(i).getCount();
             if(left>0)return false;
         }
         return true;
     }
-    private static boolean matches(ItemStack have,ItemStack request){
+    private boolean matches(ItemStack have,ItemStack request,ProcessRecipe recipe){
+        if(have.isEmpty()||!have.is(request.getItem()))return false;
+        if(have.has(net.minecraft.core.component.DataComponents.CUSTOM_DATA)&&plant.getLevel() instanceof net.minecraft.server.level.ServerLevel world){
+            String target=FreightOrders.requested(world,plant.team,have);
+            if(!target.isEmpty()&&plant.jobs().stream().noneMatch(h->h.value()==recipe&&h.id().toString().equals(target)))return false;
+        }
         return have.is(request.getItem())&&(request.getComponentsPatch().isEmpty()||ItemStack.isSameItemSameComponents(have,request));
     }
     private static boolean store(NonNullList<ItemStack> inventory,ItemStack result,int n){
@@ -88,7 +93,7 @@ final class PlantStock implements IItemHandler {
             int left=need.getCount()*batch;
             for(int i=0;i<plant.workSlots()&&left>0;i++){
                 var s=copy.get(i);
-                if(!matches(s,need)||need==recipe.inputs().getFirst()&&WorkshopGear.service(recipe)&&!s.isDamaged())continue;
+                if(!matches(s,need,recipe)||need==recipe.inputs().getFirst()&&WorkshopGear.service(recipe)&&!s.isDamaged())continue;
                 var take=s.split(left);used.add(take);left-=take.getCount();
             }
             if(left>0)return null;

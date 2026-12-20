@@ -178,6 +178,9 @@ w3 coil -|绕组备件|A spare winding|备一只线圈。做研究样本和配�
 >9
 906 warehouse process_at_mine|矿区先炼|Smelt at the mine|完成一票在矿区加工的短驳单。让自动冶炼炉靠近发货台，把冶炼后的金属送进货台。|Complete a short haul processed at the mine. Put the smelter near the shipping dock and load finished metal.
 15 smelter process_on_arrival|到厂再炼|Smelt on arrival|再签收一票到厂加工的短驳单。原矿先运到收货仓，让附近的自动冶炼炉吃掉带单号的料。|Close an order processed on arrival. Ship raw ore and run the marked lot through a smelter near the warehouse.
+>9
+1390 mineral_separator plant_haul|运石头还是运精矿|Rock or concentrate|为共生矿签一票加工单。矿区先处理可以让副产留在当地，整船送回则能共用母厂的水和设备。看清货单上的主产物再布置出口。|Sign a processing order for a mixed deposit. Sorting at the mine keeps coproducts there. Shipping ore lets you share water and machinery at the main works. Check the principal product before routing the outlet.
+1391 handoff standing_order|让它自己跑下去|Keep the dock busy|同一条线路连续签收三批货。给发货台留出燃料，也给本地生产留一份库存。暂停续单后，已经飞出去的货仍会送到。|Complete three repeating shipments on one route. Keep the dispatch dock fuelled and reserve supplies for local use. Pausing repeat orders lets the current delivery finish.
 >1322
 907 fluid_tank liquid_delivery|一趟液货|Liquid cargo|用专用货罐完成液体签收。核对两端过滤条件，给收货罐留出能容纳一票货的余量。|Complete a liquid delivery through tank bays. Match the filters and leave room for a whole shipment.
 1352 gas_holder gas_delivery|不要接错口|Keep the gas separate|给两端的气仓设置同一种介质，完成一票气体运输。排查时先看接的是气路还是液路。|Deliver a gas between matching gas bays. When troubleshooting, check for a liquid connection on the gas side first.

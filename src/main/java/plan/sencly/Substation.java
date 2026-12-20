@@ -40,6 +40,7 @@ final class Substation {
     }
     static void register(IEventBus bus) {
         GridPanel.register();
+        GridConsole.register(bus);
         bus.addListener((RegisterCapabilitiesEvent e)->{
             e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK,TYPE.get(),(u,face)->
                 !u.transformer()||face==u.out().getOpposite()?u:null);
@@ -120,7 +121,7 @@ final class Substation {
             };
         }
         private boolean claim(ServerPlayer p){
-            if(p.isSpectator()||!p.mayBuild()||!p.serverLevel().mayInteract(p,worldPosition))return false;
+            if(!plan.sencly.multiblock.MultiblockHost.editAllowed(p,worldPosition))return false;
             UUID key=Research.teamId(p);
             if(key==null)return false;
             if(team==null){team=key;setChanged();}

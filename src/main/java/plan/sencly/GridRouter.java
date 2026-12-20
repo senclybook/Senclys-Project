@@ -44,7 +44,7 @@ final class GridRouter {
         Set<Circuit> touched=ix.chunks.get(event.getChunk().getPos().toLong());
         if(touched!=null)List.copyOf(touched).forEach(ix::discard);
     }
-    private record Socket(BlockPos point,Direction face,int length){}
+    record Socket(BlockPos point,Direction face,int length){}
     static final class Circuit {
         final Set<BlockPos> nodes=new HashSet<>();
         final Set<Long> chunks=new HashSet<>();
@@ -114,10 +114,13 @@ final class GridRouter {
         if(entity instanceof PowerGrid.Bank b)return b.tier;
         if(entity instanceof Substation.Unit m)return m.outputTier();
         if(entity instanceof EnergyHatchBE h)return h.powerTier();
+        if(entity instanceof OrbitalUnit receiver&&receiver.isEnergyProducer()
+                ||entity instanceof ProcessPlant.Structure plant&&plant.isEnergyProducer())return 3;
+        if(entity instanceof TieredPower.ExchangerBE)return 0;
         if(entity instanceof TieredPower.GeneratorBE||entity instanceof CoalGenerator.Engine)return 0;
         return -1;
     }
-    private static int priority(BlockEntity be) {
+    static int priority(BlockEntity be) {
         if(be instanceof PowerGrid.Bank)return 3;
         if(be instanceof Substation.Unit)return 1;
         if(be instanceof MatrixManufacturer || be instanceof Dock)return 0;
@@ -127,6 +130,13 @@ final class GridRouter {
             if(name.endsWith("_tower")||name.contains("inlet"))return 1;
         }
         return 2;
+    }
+    static int inputTier(BlockEntity be){
+        if(be instanceof EnergyHatchBE h)return h.powerTier();
+        if(be instanceof PowerGrid.Bank b)return b.tier;
+        if(be instanceof Substation.Unit m)return m.inputTier();
+        if(be instanceof TieredPower.ExchangerBE)return 0;
+        return -1;
     }
     private record Consumer(IEnergyStorage handler,Circuit network,int efficiency,int priority,int demand){}
     private static void endpoint(ServerLevel w,BlockPos source,Map<BlockPos,Consumer> found,Socket link,Circuit c,
@@ -139,19 +149,17 @@ final class GridRouter {
         if(bank && be instanceof PowerGrid.Bank)return;
         // Keep storage from feeding a transformer loop or another storage cell.
         if(bank && be instanceof Substation.Unit)return;
-        int rated=be instanceof EnergyHatchBE h?h.powerTier():
-            be instanceof PowerGrid.Bank b?b.tier:
-            be instanceof Substation.Unit m?m.inputTier():-1;
-        if(band>=0&&rated>=0&&band!=rated){
-            if(c!=null&&!simulate)c.meter.mismatch=true;
-            return;
-        }
         IEnergyStorage port=w.getCapability(Capabilities.EnergyStorage.BLOCK,pos,link.face);
         if(port==null&&link.face==null)for(var dir:Direction.values()){
             port=w.getCapability(Capabilities.EnergyStorage.BLOCK,pos,dir);
             if(port!=null&&port.canReceive())break;
         }
         if(port==null||!port.canReceive())return;
+        int rated=inputTier(be);
+        if(band>=0&&rated>=0&&band!=rated){
+            if(c!=null&&!simulate)c.meter.mismatch=true;
+            return;
+        }
         int efficiency=GridPhysics.efficiency(link.length,Math.max(0,band),c!=null&&c.insulated);
         int possible=GridPhysics.deliver(available,efficiency);
         if(possible<=0)return;
@@ -175,7 +183,7 @@ final class GridRouter {
                 if(feeder!=null&&!next.equals(feeder)||!w.hasChunkAt(next))continue;
                 if(unit instanceof Substation.Unit m&&m.transformer()&&d!=m.out())continue;
                 if(!(w.getBlockState(next).getBlock() instanceof PowerGrid.Cable)){
-                    if(feeder==null)endpoint(w,source,found,new Socket(next,d.getOpposite(),0),null,sourceBand,bank,amount,cfg,simulate);
+                    if(feeder==null)endpoint(w,source,found,new Socket(next,d.getOpposite(),0),null,sourceBand,bank,Math.max(amount,128000),cfg,simulate);
                     continue;
                 }
                 Circuit c=network(w,next);
@@ -192,7 +200,7 @@ final class GridRouter {
                 if(limit<=0)continue;
                 // Heat tracks sustained load at the sinks. Spinning reserve and spare inlets create no overload.
                 boolean survey=!simulate&&!bank&&!c.meter.surveyed;
-                int quote=survey?c.meter.rating*2:limit;
+                int quote=c.meter.rating*2;
                 for(var socket:c.paths(w,next))endpoint(w,source,found,socket,c,c.tier,bank,quote,cfg,simulate);
                 if(survey){
                     c.meter.surveyed=true;
@@ -202,7 +210,7 @@ final class GridRouter {
             if(feeder==null && !(unit instanceof Substation.Unit m&&m.transformer())){
                 for(BlockPos pos:PowerLinks.reachable(w,source)) {
                     int span=(int)Math.ceil(Math.sqrt(source.distSqr(pos)));
-                    endpoint(w,source,found,new Socket(pos,null,span),null,sourceBand,bank,amount,cfg,simulate);
+                    endpoint(w,source,found,new Socket(pos,null,span),null,sourceBand,bank,Math.max(amount,128000),cfg,simulate);
                 }
             }
             if(found.isEmpty())return 0;
@@ -215,6 +223,21 @@ final class GridRouter {
                 Collections.rotate(sinks,Math.floorMod(tick,sinks.size()));
                 int[] demand=new int[sinks.size()];
                 for(int i=0;i<demand.length;i++)demand[i]=sinks.get(i).demand();
+                // First split each constrained bus among its own loads. Then share the
+                // source between buses, so a saturated spur cannot take an unused share.
+                var byBus=new LinkedHashMap<Circuit,List<Integer>>();
+                for(int i=0;i<sinks.size();i++){
+                    var circuit=sinks.get(i).network;
+                    if(circuit!=null)byBus.computeIfAbsent(circuit,k->new ArrayList<>()).add(i);
+                }
+                for(var entry:byBus.entrySet()){
+                    var c=entry.getKey();var indices=entry.getValue();
+                    int free=Math.max(0,c.meter.remaining(tick)-quoted.getOrDefault(c,0));
+                    int[] ask=new int[indices.size()];
+                    for(int i=0;i<ask.length;i++)ask[i]=demand[indices.get(i)];
+                    int[] quota=PowerMath.allocateEnergy(free,ask);
+                    for(int i=0;i<ask.length;i++)demand[indices.get(i)]=quota[i];
+                }
                 int[] budget=PowerMath.allocateEnergy(amount-paid,demand);
                 for(int i=0;i<budget.length;i++){
                     var target=sinks.get(i);
@@ -230,7 +253,10 @@ final class GridRouter {
                     int debit=GridPhysics.required(moved,target.efficiency);
                     if(c!=null&&debit>0) {
                         if(simulate)quoted.merge(c,debit,Integer::sum);
-                        else c.meter.record(tick,debit,moved);
+                        else {
+                            c.meter.record(tick,debit,moved);
+                            c.meter.trace(bank,target.priority==3,unit instanceof TieredPower.SolarBE,debit,moved);
+                        }
                     }
                     paid+=debit;
                 }

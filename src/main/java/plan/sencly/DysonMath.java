@@ -53,19 +53,7 @@ public final class DysonMath{
     }
     /** Proportional allocation with a rotating remainder. No receiver can overdraw, even at 1 FE/t. */
     public static int[] split(int budget,int[] ask,long epoch){
-        int[] share=new int[ask.length];
-        long total=0;
-        for(int n:ask)total+=Math.max(0,n);
-        if(total==0||budget<=0)return share;
-        int left=(int)Math.min(total,budget);
-        int start=Math.floorMod(epoch,ask.length);
-        for(int i=0;i<ask.length&&left>0;i++){
-            int slot=(i+start)%ask.length;
-            if(ask[slot]<=0)continue;
-            share[slot]=(int)(ask[slot]*(long)left/total);
-            total-=ask[slot];left-=share[slot];
-        }
-        return share;
+        return PowerMath.allocateEnergy(budget,ask,epoch);
     }
     /** A ring uses one inclination and one longitude. Advance is a function of game time only. */
     public record Point(double x,double y,double z){}

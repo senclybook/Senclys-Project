@@ -10,21 +10,23 @@ public final class PowerMath {
     public static final int CELL_CAP = 200_000, CELL_TRANSFER = 400;
     public static final int EXCHANGER_CAP = 200_000, EXCHANGER_RATE = 400;
 
-    // Reassign unused shares before touching capability state; one real call per sink.
+    /** Split an integer budget proportionally. The caller rotates the order each tick. */
     static int[] allocateEnergy(int offered, int[] caps) {
-        int remaining = Math.max(0, offered);
-        int[] amounts = new int[caps.length];
-        for (int i = 0; i < caps.length; i++) {
-            int cap = Math.max(0, caps[i]);
-            amounts[i] = Math.min(cap, Math.ceilDiv(remaining, caps.length - i));
-            remaining -= amounts[i];
+        return allocateEnergy(offered,caps,0);
+    }
+    static int[] allocateEnergy(int offered,int[] caps,long epoch){
+        int[] out=new int[caps.length];
+        long total=0;
+        for(int cap:caps)total+=Math.max(cap,0);
+        if(total==0||offered<=0)return out;
+        int left=(int)Math.min(total,offered),start=Math.floorMod(epoch,caps.length);
+        for(int i=0;i<caps.length&&left>0;i++){
+            int k=(start+i)%caps.length;
+            if(caps[k]<=0)continue;
+            out[k]=(int)((long)caps[k]*left/total);
+            total-=caps[k];left-=out[k];
         }
-        for (int i = 0; i < caps.length && remaining > 0; i++) {
-            int extra = Math.min(remaining, Math.max(0, caps[i] - amounts[i]));
-            amounts[i] += extra;
-            remaining -= extra;
-        }
-        return amounts;
+        return out;
     }
 
     static int exchangerBudget(long tick, long now, int used) {

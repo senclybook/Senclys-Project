@@ -171,11 +171,15 @@ abstract class OrbitalUnit extends BaseContainerBlockEntity implements IEnergySt
         int available=Math.min(energy,remaining(RECEIVER_RATE));
         if(available<=0)return;
         int sent=PowerGrid.distribute(world,worldPosition,available);
-        for(BlockPos hatch:MultiblockHost.boundEnergyHatches(this)){
-            if(sent>=available)break;
-            sent+=PowerGrid.distribute(world,hatch,available-sent);
-        }
         if(sent>0){use(sent);energy-=sent;setChanged();Research.record(world,ownerTeam,"orbital_grid");}
+        for(BlockPos hatch:MultiblockHost.boundEnergyHatches(this)){
+            if(remaining(RECEIVER_RATE)<=0||energy<=0)break;
+            if(!world.hasChunkAt(hatch)||!(world.getBlockEntity(hatch) instanceof
+                    plan.sencly.multiblock.MultiblockBlocks.EnergyHatchBE port))continue;
+            int offer=port.extractEnergy(remaining(RECEIVER_RATE),true);
+            int used=PowerGrid.distribute(world,hatch,offer);
+            if(used>0){port.extractEnergy(used,false);Research.record(world,ownerTeam,"orbital_grid");}
+        }
     }
     private int remaining(int rate){
         return level!=null&&transferTick==level.getGameTime()?Math.max(0,rate-transferred):rate;

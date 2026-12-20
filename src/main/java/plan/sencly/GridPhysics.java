@@ -29,7 +29,13 @@ public final class GridPhysics {
     static final class Meter {
         final int rating;
         long tick=Long.MIN_VALUE, tripUntil=Long.MIN_VALUE;
-        int used,loss,heat,offered;
+        int used,loss,heat,offered,charged,discharged,solar;
+        // Keep the history only on circuits that have been inspected.
+        History history;
+        History watch(){
+            if(history==null)history=new History();
+            return history;
+        }
         boolean mismatch,surveyed;
         Meter(int band){rating=rating(band);}
         int remaining(long gameTick){
@@ -40,7 +46,11 @@ public final class GridPhysics {
             if(tick==now)return;
             if(tick==now-1 && offered>rating+rating/4 && used>=rating*9/10)heat++;
             else heat=Math.max(0,heat-2);
-            used=loss=offered=0;
+            if(history!=null&&tick!=Long.MIN_VALUE){
+                if(history.until<now)history=null;
+                else history.append(tick,used,loss,charged,discharged,solar);
+            }
+            used=loss=offered=charged=discharged=solar=0;
             mismatch=surveyed=false;
             tick=now;
             if(heat>=60){tripUntil=now+100;heat=0;}
@@ -53,6 +63,36 @@ public final class GridPhysics {
             advance(now);
             if(debit<credit||credit<0||debit>remaining(now)) throw new IllegalArgumentException("invalid grid transfer");
             used+=debit;loss+=debit-credit;
+        }
+        void trace(boolean fromBank,boolean toBank,boolean daylight,int debit,int credit){
+            if(fromBank)discharged+=debit;
+            if(toBank)charged+=credit;
+            if(daylight)solar+=debit;
+        }
+    }
+
+    static final class History{
+        static final int LENGTH=60;
+        long until;
+        private final long[] stamp=new long[LENGTH];
+        private final int[] input=new int[LENGTH],loss=new int[LENGTH],charge=new int[LENGTH],
+            bank=new int[LENGTH],solar=new int[LENGTH];
+        History(){java.util.Arrays.fill(stamp,Long.MIN_VALUE);}
+        void append(long tick,int used,int lost,int charged,int discharged,int daylight){
+            int i=Math.floorMod(tick,LENGTH);
+            stamp[i]=tick;input[i]=used;loss[i]=lost;charge[i]=charged;bank[i]=discharged;solar[i]=daylight;
+        }
+        /** Exclude the tick currently being routed. Empty ticks remain zero, including after a disconnection. */
+        int[] snapshot(long now){
+            until=now+100;
+            int[] out=new int[LENGTH*3+2];
+            for(int i=0;i<LENGTH;i++){
+                long time=now-LENGTH+i;int k=Math.floorMod(time,LENGTH);
+                if(stamp[k]!=time)continue;
+                out[i]=input[k];out[i+LENGTH]=loss[k];out[i+2*LENGTH]=bank[k];
+                out[LENGTH*3]+=input[k]-charge[k];out[LENGTH*3+1]+=input[k]-bank[k]-solar[k];
+            }
+            return out;
         }
     }
 }

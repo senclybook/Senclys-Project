@@ -206,7 +206,7 @@ final class PowerGrid {
                                                               Player player, BlockHitResult hit) {
             if (level instanceof ServerLevel world && player instanceof net.minecraft.server.level.ServerPlayer p
                     && level.getBlockEntity(pos) instanceof Bank bank){
-                if(player.isShiftKeyDown() && player.mayBuild() && !player.isSpectator() && world.mayInteract(p,pos)) {
+                if(player.isShiftKeyDown() && plan.sencly.multiblock.MultiblockHost.editAllowed(p,pos)) {
                     bank.reserve=(bank.reserve+10)%100;bank.setChanged();
                 }
                 player.displayClientMessage(Component.translatable("grid.sencly.bank",bank.energy,bank.capacity,bank.rate,bank.reserve),true);

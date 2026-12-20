@@ -207,8 +207,7 @@ final class PowerLinks extends SavedData {
     }
     private static boolean allowed(ServerPlayer sp,BlockPos p) {
         var l=sp.serverLevel();
-        return sp.isAlive() && !sp.isSpectator() && sp.mayBuild() && l.hasChunkAt(p)
-            && l.getWorldBorder().isWithinBounds(p) && l.mayInteract(sp,p);
+        return sp.isAlive() && plan.sencly.multiblock.MultiblockHost.editAllowed(sp,p);
     }
     private static void say(ServerPlayer sp,String key,Object... args) {
         sp.displayClientMessage(Component.translatable("message.sencly.link."+key,args),true);

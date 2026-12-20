@@ -412,6 +412,7 @@ final class Assembler extends Machine {
         researchTeam=tag.hasUUID("ResearchTeam")?tag.getUUID("ResearchTeam"):null;
         recipeId=tag.getString("recipe");
         if(recipeId.isEmpty() && tag.contains("plan")) recipeId="sencly:"+tag.getString("plan");
+        recipeId=LegacyNames.canonical(recipeId);
         state=tag.getString("readout");
         if(!state.matches("[a-z]{1,14}"))state=recipeId.isEmpty()?"select":"changed";
         missing=ItemStack.parseOptional(lookup,tag.getCompound("missing"));

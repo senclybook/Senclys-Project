@@ -34,7 +34,7 @@ final class FreightSlots {
             if(lane.isBlank())lane="1";
             publicLane=open;
             filter="";
-            var key=ResourceLocation.tryParse(id);
+            var key=ResourceLocation.tryParse(tank?id:LegacyNames.canonical(id));
             if(key!=null&&!id.isBlank()&&(tank?BuiltInRegistries.FLUID.containsKey(key):
                     BuiltInRegistries.ITEM.containsKey(key)))filter=key.toString();
         }

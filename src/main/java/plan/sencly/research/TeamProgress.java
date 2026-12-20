@@ -111,12 +111,17 @@ final class TeamProgress extends SavedData {
                     entry.known.add(node.getAsString());
                 }
                 if (schema>=2) {
-                    for (var fact : record.getList("FactoryEvents", Tag.TAG_STRING)) entry.facts.add(fact.getAsString());
-                    for (var tagJob : record.getList("ResearchJobs",Tag.TAG_COMPOUND)) {
-                        CompoundTag job = (CompoundTag)tagJob;
+                    if(!(record.get("FactoryEvents") instanceof ListTag facts)
+                            ||!(record.get("ResearchJobs") instanceof ListTag jobs))return result;
+                    for(var fact:facts){
+                        if(!(fact instanceof StringTag))return result;
+                        entry.facts.add(fact.getAsString());
+                    }
+                    for(var tagJob:jobs) {
+                        if(!(tagJob instanceof CompoundTag job))return result;
                         String name = job.getString("Key");
                         int ticks = job.getInt("Ticks");
-                        if (ticks < 1 || ticks > 72000 || entry.known.contains(name) ||
+                        if (name.isBlank() || ticks < 1 || ticks > 72000 || entry.known.contains(name) ||
                                 entry.work.putIfAbsent(name,ticks)!=null) return result;
                     }
                 }
@@ -124,7 +129,6 @@ final class TeamProgress extends SavedData {
                     ResearchTree.importPrerequisites(entry.known);
                     // An ancestor granted by the migration must never complete a second time.
                     entry.work.keySet().removeAll(entry.known);
-                    result.setDirty();
                 }
                 for (var node : ResearchTree.NODES.values())
                     if (entry.known.contains(node.id()) && !entry.known.containsAll(node.parents())) return result;
@@ -134,15 +138,18 @@ final class TeamProgress extends SavedData {
             }
             var imports = tag.getCompound("Imported");
             for (String id : imports.getAllKeys()) {
+                if(!imports.hasUUID(id))return result;
                 UUID owner = imports.getUUID(id);
                 if (!result.teams.containsKey(owner)) return result;
                 result.migrated.put(UUID.fromString(id),owner);
             }
             if (tag.contains("LegacyOwner")) {
+                if(!tag.hasUUID("LegacyOwner"))return result;
                 result.legacyOwner = tag.getUUID("LegacyOwner");
                 if (!result.teams.containsKey(result.legacyOwner)) return result;
             }
             result.valid = true;
+            if(schema<3)result.setDirty();
         } catch (IllegalArgumentException invalid) { result.valid = false; }
         return result;
     }

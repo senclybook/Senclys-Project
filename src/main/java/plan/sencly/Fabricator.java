@@ -435,6 +435,11 @@ final class Fabricator extends BaseContainerBlockEntity implements MultiblockHos
         unit=Math.clamp(tag.getInt("Cost"),0,64000);credit=Math.clamp(tag.getInt("Credit"),0,Math.max(0,unit-1));
         purity=Math.clamp(tag.getInt("Purity"),0,PURGE_TICKS);
         progress=running.isEmpty()?0:Math.clamp(tag.getInt("Progress"),0,2399);
+        if(!tag.contains("Cost")&&!running.isEmpty()){
+            int returned=WorkshopUpgrade.fabrication(running,progress,batch);
+            energy=Math.min(CAPACITY,energy+returned);
+            clearOrder();
+        }
         checkIn=0;
         dirty=true;
         formed=false;

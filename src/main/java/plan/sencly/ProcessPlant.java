@@ -243,14 +243,17 @@ class ProcessPlant extends BaseContainerBlockEntity implements IEnergyStorage,Wo
         energy=Math.clamp(tag.getInt("Energy"),0,CAP);
         itemsPort.stacks=NonNullList.withSize(PlantStock.SIZE,ItemStack.EMPTY);
         ContainerHelper.loadAllItems(tag,itemsPort.stacks,lookup);
-        if(!tag.contains("ProcessVersion")){
+        boolean old=!tag.contains("ProcessVersion")&&station.equals("chemical_reactor");
+        if(old){
+            int returned=WorkshopUpgrade.chemistry(tag.getString("Running"),tag.getInt("Progress"),tag.getInt("ProgressCarry"));
+            energy=Math.min(CAP,energy+returned);
             for(int i=0;i<2;i++){
                 itemsPort.stacks.set(PlantStock.OUTPUT+i,itemsPort.stacks.get(7+i));
                 itemsPort.stacks.set(7+i,ItemStack.EMPTY);
             }
         }
         try{front=Facing.valueOf(tag.getString("Front"));}catch(IllegalArgumentException ignored){}
-        fluids.load(tag,lookup);work.load(tag);
+        fluids.load(tag,lookup);work.load(old?new CompoundTag():tag);
         access=false;checkTimer=0;
     }
     @Override protected void saveAdditional(CompoundTag tag,HolderLookup.Provider lookup){

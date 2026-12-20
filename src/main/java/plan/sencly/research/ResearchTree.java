@@ -127,11 +127,13 @@ public final class ResearchTree {
 
     /** Expand prerequisites only when importing an older schema. Unknown keys stay intact. */
     static void importPrerequisites(Set<String> known) {
-        if(known.contains("parallel_fabrication")&&!known.contains("throughput")) known.add("recovery");
         var pending=new ArrayDeque<>(known);
         while(!pending.isEmpty()) {
             var n=NODES.get(pending.removeFirst());
-            if(n!=null) for(String parent:n.parents()) if(known.add(parent)) pending.add(parent);
+            if(n==null)continue;
+            if(n.id().equals("parallel_fabrication")&&!known.contains("throughput")&&known.add("recovery"))
+                pending.add("recovery");
+            for(String parent:n.parents()) if(known.add(parent)) pending.add(parent);
         }
     }
 

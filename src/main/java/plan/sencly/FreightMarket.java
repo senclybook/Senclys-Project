@@ -157,7 +157,7 @@ final class FreightMarket{
         if(!a.bays.take(book.i,book.cargo))return;
         a.removeItem(slot,1);
         if(book.vehicle==Vehicle.WARP)a.removeItem(SLOT_WARP,2);
-        a.energy-=book.vehicle.fuel(book.a.distance(book.b));a.dispatch=now;
+        job.orbital=a.debit(book.vehicle.fuel(book.a.distance(book.b)),book.vehicle==Vehicle.WARP);a.dispatch=now;
         a.bays.rules[book.i].served=now;b.bays.rules[book.j].served=now;
         a.setChanged();b.setChanged();db.launch(job);
     }
@@ -169,7 +169,7 @@ final class FreightMarket{
         if(b==null||!t.base.equals(b.address()))return false;
         var m=best(a,b,now);
         if(m==null||m.vehicle!=t.vehicle||!a.bays.take(m.i,m.lot))return false;
-        a.energy-=m.vehicle.landing();a.dispatch=now;a.bays.rules[m.i].served=now;b.bays.rules[m.j].served=now;
+        a.debit(m.vehicle.landing(),false);a.dispatch=now;a.bays.rules[m.i].served=now;b.bays.rules[m.j].served=now;
         a.setChanged();b.setChanged();t.lane=a.bays.rules[m.i].lane;
         t.route(FreightTicket.Leg.BACKHAUL,a.address(),m.i,t.destination,b.address(),m.j,t.home,m.lot,now);
         db.reserve(t.to,t.targetSlot,t.load.amount());

@@ -42,6 +42,7 @@ final class Sorter extends Machine {
         boolean right=filter!=Items.AIR && (head.is(filter) || (head.is(BundleStation.PAIR.get()) && BundleStation.contents(head).is(filter)));
         boolean sent=push(head,time,right?direction().getClockWise():direction());
         if(sent) {
+            if(right)milestone("filtered");
             head=cargo;
             cargo=ItemStack.EMPTY;
         }

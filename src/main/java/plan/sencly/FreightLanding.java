@@ -78,12 +78,17 @@ final class FreightLanding {
         var inbound=db.orders.marked(world,t);
         if(!bays.put(i,inbound))return waitFor(db,t,now,CAPACITY);
         db.reserve(t.to,i,-t.load.amount());
-        tower.energy-=cost;tower.tripsTotal++;rule.served=now;tower.setChanged();
+        tower.debit(cost,false);tower.tripsTotal++;rule.served=now;tower.setChanged();
         if(!t.external){
             UUID team=t.to.team();
             Research.record(world,team,"delivery");
             if(t.leg==BACKHAUL)Research.record(world,team,"return_load");
-            if(t.vehicle==LogisticsMath.Vehicle.WARP)Research.record(world,team,"stellar_delivery");
+            if(t.vehicle==LogisticsMath.Vehicle.WARP){
+                Research.record(world,team,"stellar_delivery");
+                if(t.orbital&&t.leg==OUTBOUND&&t.from.world().equals(Level.OVERWORLD.location().toString())
+                        &&WorldAtlas.system(world,tower.getBlockPos().getX())==1)
+                    Research.record(world,team,"solar_trade");
+            }
             if(t.vehicle==LogisticsMath.Vehicle.DRONE)Research.record(world,team,"drone_handover");
             if(inbound.liquid())Research.record(world,team,inbound.gas()?"gas_delivery":"liquid_delivery");
             if(t.sample(world)){

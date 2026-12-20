@@ -45,7 +45,7 @@ final class Equipment {
 
     private static void inspect(PlayerInteractEvent.RightClickBlock event) {
         if (event.isCanceled() || !event.getItemStack().is(PROBE.get())
-                || !event.getLevel().getBlockState(event.getPos()).is(Industry.BELT.get())) return;
+                || !(event.getLevel().getBlockEntity(event.getPos()) instanceof Machine target) || !target.belt) return;
         // Consume the click before the normal empty-hand belt collection action.
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.SUCCESS);
@@ -57,6 +57,7 @@ final class Equipment {
                 return new BeltSurvey.Segment<>(pos.relative(belt.direction()), belt.blocked);
             return new BeltSurvey.Segment<>(null, false);
         });
+        plan.sencly.research.Research.record(level,plan.sencly.research.Research.teamId(player),"belt_probe");
         String end = switch (scan.end()) {
             case TERMINAL -> "到达带末";
             case LOOP -> "发现环路";

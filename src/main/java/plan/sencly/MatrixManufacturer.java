@@ -60,6 +60,7 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
     @Override public MultiblockBlueprint.CheckResult checkAndUpdate(ServerLevel server) {
         var res = MultiblockHost.validateAndBind(server, worldPosition, MultiblockBlueprint.MATRIX_TOWER, lastFacing);
         boolean changed = formed != res.formed() || tiers != res.tiers() || missingCount != res.mismatches().size();
+        if(!formed&&res.formed())Research.record(server,researchTeam,"research_tower");
         formed = res.formed();
         tiers = res.formed() ? res.tiers() : 0;
         missingCount = res.mismatches().size();
@@ -273,12 +274,12 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
     @Override protected NonNullList<ItemStack> getItems() { return items; }
     @Override protected void setItems(NonNullList<ItemStack> contents) { items = contents; }
     @Override protected Component getDefaultName() {
-        return Component.literal("矩阵塔 " + Math.max(1, tiers) + "层 · 1-8料 9成品");
+        return Component.translatable(formed?"lab.sencly.tower":"lab.sencly.bench",tiers);
     }
     @Override public boolean canPlaceItem(int slot, ItemStack stack) {
         if (isRemoved() || !manufacturing || slot < 0 || slot >= OUT || stack.isEmpty()) return false;
         String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
-        for (Batch batch : RECIPES) if (batch.inputs.containsKey(id)) return true;
+        for (Batch batch : RECIPES) if (batch.inputs.containsKey(id) && technologyAllows(batch)) return true;
         return false;
     }
 
@@ -323,7 +324,8 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
     @Override protected AbstractContainerMenu createMenu(int id, Inventory inventory) {
         return new AbstractContainerMenu(MenuType.GENERIC_9x1, id) {
             @Override public boolean stillValid(Player player) {
-                return manufacturing && formed && MatrixManufacturer.this.stillValid(player);
+                return manufacturing && MatrixManufacturer.this.stillValid(player)
+                    && player instanceof ServerPlayer sp && researchTeam!=null && researchTeam.equals(Research.teamId(sp));
             }
             @Override public ItemStack quickMoveStack(Player player, int index) {
                 if (!stillValid(player) || index < 0 || index >= slots.size()) return ItemStack.EMPTY;

@@ -3,89 +3,223 @@
   id: "5100000000000001"
   group: "5900000000000002"
   order_index: 1
-  icon: { id: "sencly:material_data" }
+  icon: { id: "sencly:induction_furnace" }
   default_quest_shape: "circle"
   quests: [
     {
       id: "5200000000001121"
-      x: -7.0d
-      y: 0.0d
+      x: -4.10d
+      y: -2.10d
       shape: "hexagon"
-      size: 1.0d
-      icon: { id: "sencly:power_data" }
+      size: 1.15d
       dependencies: ["5200000000000804"]
+      icon: { id: "sencly:matrix_lab" }
       tasks: [{
         id: "5300000000001121"
-        type: "item"
-        item: { count: 1, id: "sencly:power_data" }
-        count: 1L
-        consume_items: false
+        type: "sencly:dispatch"
+        proof: "tech.energy"
+        focus: "sencly:matrix_lab"
       }]
     }
     {
       id: "5200000000000810"
-      x: -4.5d
-      y: 0.0d
+      x: -2.05d
+      y: -2.10d
       shape: "hexagon"
-      size: 1.25d
+      size: 1.15d
       dependencies: ["5200000000001121"]
-      icon: { id: "sencly:power_data" }
+      icon: { id: "sencly:matrix_lab" }
       tasks: [{
         id: "5300000000000810"
-        type: "checkmark"
+        type: "sencly:dispatch"
+        proof: "research_tower"
+        focus: "sencly:matrix_lab"
       }]
     }
     {
-      id: "6200000000000007"
-      x: -1.5d
-      y: 0.0d
+      id: "5200000000000805"
+      x: 0.00d
+      y: -2.10d
       shape: "hexagon"
-      size: 1.25d
+      size: 1.15d
       dependencies: ["5200000000000810"]
-      icon: { id: "sencly:circuit" }
+      icon: { id: "sencly:material_data" }
       tasks: [{
-        id: "6300000000000007"
-        type: "item"
-        item: { count: 1, id: "sencly:circuit" }
-        consume_items: false
+        id: "5300000000000805"
+        type: "sencly:dispatch"
+        proof: "material_data"
+        focus: "sencly:material_data"
       }]
       rewards: [
-        { id: "6400000000000007", type: "item", item: { count: 1, id: "minecraft:glass" }, count: 4 }
+        { id: "5400000000000805", type: "item", item: { count: 1, id: "minecraft:glass" }, count: 6 }
       ]
     }
     {
-      id: "5200000000000811"
-      x: 1.5d
-      y: 0.0d
+      id: "5200000000001202"
+      x: 2.05d
+      y: -2.10d
       shape: "hexagon"
-      size: 1.25d
-      dependencies: ["6200000000000007"]
+      size: 1.15d
+      dependencies: ["5200000000000805"]
+      icon: { id: "sencly:servo_motor" }
+      tasks: [{
+        id: "5300000000001202"
+        type: "sencly:dispatch"
+        proof: "servo_motor"
+        focus: "sencly:servo_motor"
+      }]
+    }
+    {
+      id: "5200000000001301"
+      x: 4.10d
+      y: -2.10d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001202"]
+      icon: { id: "sencly:timing_belt" }
+      tasks: [{
+        id: "5300000000001301"
+        type: "sencly:dispatch"
+        proof: "tech.mechanization"
+        focus: "sencly:timing_belt"
+      }]
+    }
+    {
+      id: "5200000000001302"
+      x: 6.15d
+      y: -2.10d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001301"]
+      icon: { id: "sencly:vacuum_furnace" }
+      tasks: [{
+        id: "5300000000001302"
+        type: "sencly:dispatch"
+        proof: "operate_vacuum_furnace"
+        focus: "sencly:vacuum_furnace"
+      }]
+    }
+    {
+      id: "5200000000001204"
+      x: 6.15d
+      y: 0.00d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001302"]
+      icon: { id: "sencly:induction_furnace" }
+      tasks: [{
+        id: "5300000000001204"
+        type: "sencly:dispatch"
+        proof: "operate_induction_furnace"
+        focus: "sencly:induction_furnace"
+      }]
+    }
+    {
+      id: "5200000000001206"
+      x: 4.10d
+      y: 0.00d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001204"]
+      icon: { id: "sencly:alloy_steel" }
+      tasks: [{
+        id: "5300000000001206"
+        type: "sencly:dispatch"
+        proof: "alloy_steel"
+        focus: "sencly:alloy_steel"
+      }]
+    }
+    {
+      id: "5200000000001004"
+      x: 2.05d
+      y: 0.00d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001206"]
+      icon: { id: "sencly:chemical_reactor" }
+      tasks: [{
+        id: "5300000000001004"
+        type: "sencly:dispatch"
+        proof: "operate_chemical_reactor"
+        focus: "sencly:chemical_reactor"
+      }]
+    }
+    {
+      id: "5200000000001303"
+      x: 0.00d
+      y: 0.00d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001004"]
+      icon: { id: "sencly:plastic_sheet" }
+      tasks: [{
+        id: "5300000000001303"
+        type: "sencly:dispatch"
+        proof: "plastic_sheet"
+        focus: "sencly:plastic_sheet"
+      }]
+    }
+    {
+      id: "5200000000000812"
+      x: -2.05d
+      y: 0.00d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001303"]
+      icon: { id: "sencly:structure_substrate" }
+      tasks: [{
+        id: "5300000000000812"
+        type: "sencly:dispatch"
+        proof: "tech.structure"
+        focus: "sencly:structure_substrate"
+      }]
+    }
+    {
+      id: "5200000000000811"
+      x: -2.05d
+      y: 2.10d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000000810"]
       icon: { id: "sencly:energy_substrate" }
       tasks: [{
         id: "5300000000000811"
         type: "item"
         item: { count: 1, id: "sencly:energy_substrate" }
+        count: 1L
         consume_items: false
       }]
     }
     {
-      id: "5200000000000805"
-      x: 4.5d
-      y: 0.0d
-      shape: "hexagon"
-      size: 1.5d
+      id: "5200000000000809"
+      x: -4.10d
+      y: 2.10d
+      shape: "circle"
+      optional: true
       dependencies: ["5200000000000811"]
-      icon: { id: "sencly:material_data" }
+      icon: { id: "sencly:matrix_lab" }
       tasks: [{
-        id: "5300000000000805"
+        id: "5300000000000809"
+        type: "sencly:dispatch"
+        proof: "lab_run"
+        focus: "sencly:matrix_lab"
+      }]
+    }
+    {
+      id: "5200000000001205"
+      x: -6.15d
+      y: 2.10d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000000809"]
+      icon: { id: "sencly:induction_coil" }
+      tasks: [{
+        id: "5300000000001205"
         type: "item"
-        item: { count: 1, id: "sencly:material_data" }
-        count: 8L
+        item: { count: 1, id: "sencly:induction_coil" }
+        count: 1L
         consume_items: false
       }]
-      rewards: [
-        { id: "5400000000000805", type: "item", item: { count: 1, id: "minecraft:glass" }, count: 6 }
-      ]
     }
   ]
 }

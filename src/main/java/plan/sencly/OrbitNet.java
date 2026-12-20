@@ -175,6 +175,12 @@ final class OrbitNet{
                 refund(p,DysonSwarm.CARRIER_ROCKET.get(),count);
             }
             case 8->refund(p,DysonSwarm.SOLAR_SAIL.get(),ring.recoverSails());
+            case 10->{
+                if(be.kind!=OrbitalUnit.Kind.RECEIVER||be.ring!=m.ring)return "bind_first";
+                if(m.first!=0&&!Research.isUnlocked(p,"antimatter_engineering"))return "need_photons";
+                be.photons=m.first!=0;
+                be.setChanged();return "saved";
+            }
             case 9->{ring.selected=ring.support=-1;ring.extend=false;ring.touch();}
             default->{return "invalid";}
         }

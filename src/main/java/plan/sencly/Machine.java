@@ -26,6 +26,20 @@ class Machine extends BlockEntity {
     final MotorBuffer drive;
     java.util.UUID operator;
     private boolean legacyDrive;
+    private java.util.Set<String> logged;
+    void milestone(String key){
+        if(operator==null||!(level instanceof ServerLevel w))return;
+        if(logged==null)logged=new java.util.HashSet<>();
+        if(!logged.contains(key)&&plan.sencly.research.Research.record(w,operator,key))logged.add(key);
+    }
+    private boolean delivered(boolean moved){
+        if(moved&&belt){
+            milestone("belt_delivery");
+            if(rate==8)milestone("timed_delivery");
+            if(rate==16)milestone("maglev_delivery");
+        }
+        return moved;
+    }
     private final String product;
     private boolean permitted=true;
     private long lastCheck=Long.MIN_VALUE;
@@ -163,7 +177,10 @@ class Machine extends BlockEntity {
         if(electric) drive.draw(draw);
         else if(rules.fuel()) charge--;
         if(level instanceof ServerLevel server){
-            plan.sencly.research.Research.record(server,operator,"ore_produced");
+            milestone("ore_produced");
+            if(material==Items.RAW_IRON)milestone("mine_iron");
+            if(material==Items.RAW_COPPER)milestone("mine_copper");
+            if(electric)milestone(getBlockState().is(Industry.MINER3.get())?"field_drill":"electric_drill");
             FreightOrders.mine(server,operator,worldPosition,harvested,1);
         }
         if(cargo.isEmpty()) cargo=harvested; else cargo.grow(1);
@@ -215,7 +232,7 @@ class Machine extends BlockEntity {
             if(next instanceof Splitter junction) return junction.receive(this,out.getOpposite(),item);
             if(next.direction()==out.getOpposite()) return false;
             if(next instanceof Sorter && next.direction().getClockWise()==out.getOpposite()) return false;
-            if(!next.belt) return next.accept(item);
+            if(!next.belt) return delivered(next.accept(item));
             next.advance(time);
             if(!next.cargo.isEmpty()) return false;
             next.cargo=item.copyWithCount(1);
@@ -225,7 +242,7 @@ class Machine extends BlockEntity {
         }
         Direction side=target instanceof AbstractFurnaceBlockEntity ? Direction.UP : out.getOpposite();
         var inventory=level.getCapability(Capabilities.ItemHandler.BLOCK,to,side);
-        return inventory!=null && ItemHandlerHelper.insertItemStacked(inventory,item.copyWithCount(1),false).isEmpty();
+        return delivered(inventory!=null && ItemHandlerHelper.insertItemStacked(inventory,item.copyWithCount(1),false).isEmpty());
     }
 
     boolean accept(ItemStack stack) { return false; }
@@ -240,6 +257,7 @@ class Machine extends BlockEntity {
             && !(be instanceof net.minecraft.world.level.block.entity.BarrelBlockEntity)
             && !(be instanceof LogisticsTower.TowerBE)
             && !(be instanceof ProcessPlant)
+            && !(be instanceof OrbitalUnit)
             && !(be instanceof TieredPower.ExchangerBE)
             && !(be instanceof plan.sencly.multiblock.MultiblockBlocks.ItemHatchBE)
             && !(be instanceof Warehouse.Stock)) return;
@@ -249,6 +267,7 @@ class Machine extends BlockEntity {
             var item=source.extractItem(i,1,false);
             if(item.isEmpty()) continue;
             cargo=item;
+            milestone("belt_pull");
             entry=direction();
             sync();
             return;
@@ -304,6 +323,7 @@ class Machine extends BlockEntity {
     }
     @Override protected void loadAdditional(CompoundTag tag,HolderLookup.Provider lookup) {
         super.loadAdditional(tag,lookup);
+        logged=null;
         operator=tag.hasUUID("operator")?tag.getUUID("operator"):null;
         lastCheck=Long.MIN_VALUE;
         if(drive!=null) {

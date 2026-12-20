@@ -2,146 +2,248 @@
   filename: "dyson"
   id: "5100000000000010"
   group: "5900000000000002"
-  order_index: 5
-  icon: { id: "sencly:deep_space_data" }
+  order_index: 6
+  icon: { id: "sencly:ray_receiver" }
   default_quest_shape: "circle"
   quests: [
     {
       id: "5200000000001125"
-      x: 0.0d
-      y: 0.0d
+      x: -5.12d
+      y: -4.20d
       shape: "hexagon"
-      size: 1.0d
-      dependencies: ["5200000000001102"]
-      icon: { id: "sencly:orbital_data" }
+      size: 1.15d
+      dependencies: ["5200000000001336"]
+      icon: { id: "sencly:rail_ejector" }
       tasks: [{
         id: "5300000000001125"
-        type: "item"
-        item: { count: 1, id: "sencly:orbital_data" }
-        count: 1L
-        consume_items: false
+        type: "sencly:dispatch"
+        proof: "tech.dyson_swarm"
+        focus: "sencly:rail_ejector"
       }]
     }
     {
       id: "5200000000001104"
-      x: 2.5d
-      y: 0.0d
+      x: -3.07d
+      y: -4.20d
       shape: "hexagon"
+      size: 1.15d
       dependencies: ["5200000000001125"]
       icon: { id: "sencly:solar_sail" }
       tasks: [{
         id: "5300000000001104"
-        type: "item"
-        item: { count: 1, id: "sencly:solar_sail" }
-        count: 8L
-        consume_items: false
+        type: "sencly:dispatch"
+        proof: "solar_sail"
+        focus: "sencly:solar_sail"
+      }]
+    }
+    {
+      id: "5200000000001340"
+      x: -1.02d
+      y: -4.20d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001104"]
+      icon: { id: "sencly:rail_ejector" }
+      tasks: [{
+        id: "5300000000001340"
+        type: "sencly:dispatch"
+        proof: "orbit_design"
+        focus: "sencly:rail_ejector"
       }]
     }
     {
       id: "5200000000001105"
-      x: 5.0d
-      y: 0.0d
+      x: 1.02d
+      y: -4.20d
       shape: "hexagon"
-      dependencies: ["5200000000001104"]
+      size: 1.15d
+      dependencies: ["5200000000001340"]
       icon: { id: "sencly:rail_ejector" }
       tasks: [{
         id: "5300000000001105"
-        type: "item"
-        item: { count: 1, id: "sencly:rail_ejector" }
-        count: 1L
-        consume_items: false
-      }]
-    }
-    {
-      id: "5200000000001106"
-      x: 7.5d
-      y: 0.0d
-      shape: "hexagon"
-      dependencies: ["5200000000001105"]
-      icon: { id: "sencly:ray_receiver" }
-      tasks: [{
-        id: "5300000000001106"
-        type: "item"
-        item: { count: 1, id: "sencly:ray_receiver" }
-        count: 1L
-        consume_items: false
+        type: "sencly:dispatch"
+        proof: "sail_launched"
+        focus: "sencly:rail_ejector"
       }]
     }
     {
       id: "5200000000001107"
-      x: 10.0d
-      y: 0.0d
+      x: 3.07d
+      y: -4.20d
       shape: "hexagon"
-      dependencies: ["5200000000001106"]
+      size: 1.15d
+      dependencies: ["5200000000001105"]
       icon: { id: "sencly:vertical_silo" }
       tasks: [{
         id: "5300000000001107"
-        type: "item"
-        item: { count: 1, id: "sencly:vertical_silo" }
-        count: 1L
-        consume_items: false
+        type: "sencly:dispatch"
+        proof: "node_online"
+        focus: "sencly:vertical_silo"
+      }]
+    }
+    {
+      id: "5200000000001106"
+      x: 5.12d
+      y: -4.20d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001107"]
+      icon: { id: "sencly:ray_receiver" }
+      tasks: [{
+        id: "5300000000001106"
+        type: "sencly:dispatch"
+        proof: "orbital_power"
+        focus: "sencly:ray_receiver"
+      }]
+    }
+    {
+      id: "5200000000001341"
+      x: 5.12d
+      y: -2.10d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001106"]
+      icon: { id: "sencly:transit_cable" }
+      tasks: [{
+        id: "5300000000001341"
+        type: "sencly:dispatch"
+        proof: "orbital_grid"
+        focus: "sencly:transit_cable"
+      }]
+    }
+    {
+      id: "5200000000001342"
+      x: 3.07d
+      y: -2.10d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001341"]
+      icon: { id: "sencly:critical_photon" }
+      tasks: [{
+        id: "5300000000001342"
+        type: "sencly:dispatch"
+        proof: "critical_photon"
+        focus: "sencly:critical_photon"
       }]
     }
     {
       id: "5200000000001108"
-      x: 12.5d
-      y: 0.0d
+      x: 1.02d
+      y: -2.10d
       shape: "hexagon"
-      dependencies: ["5200000000001107"]
+      size: 1.15d
+      dependencies: ["5200000000001342"]
       icon: { id: "sencly:antimatter" }
       tasks: [{
         id: "5300000000001108"
-        type: "item"
-        item: { count: 1, id: "sencly:antimatter" }
-        count: 1L
-        consume_items: false
+        type: "sencly:dispatch"
+        proof: "antimatter"
+        focus: "sencly:antimatter"
       }]
     }
     {
       id: "5200000000001109"
-      x: 15.0d
-      y: 0.0d
+      x: -1.02d
+      y: -2.10d
       shape: "hexagon"
+      size: 1.15d
       dependencies: ["5200000000001108"]
       icon: { id: "sencly:antimatter_fuel_rod" }
       tasks: [{
         id: "5300000000001109"
-        type: "item"
-        item: { count: 1, id: "sencly:antimatter_fuel_rod" }
-        count: 1L
-        consume_items: false
+        type: "sencly:dispatch"
+        proof: "antimatter_fuel_rod"
+        focus: "sencly:antimatter_fuel_rod"
       }]
     }
     {
       id: "5200000000001110"
-      x: 17.5d
-      y: 0.0d
+      x: -3.07d
+      y: -2.10d
       shape: "hexagon"
-      size: 1.50d
+      size: 1.15d
       dependencies: ["5200000000001109"]
       icon: { id: "sencly:deep_space_data" }
       tasks: [{
         id: "5300000000001110"
-        type: "item"
-        item: { count: 1, id: "sencly:deep_space_data" }
-        count: 1L
-        consume_items: false
+        type: "sencly:dispatch"
+        proof: "deep_space_data"
+        focus: "sencly:deep_space_data"
+      }]
+    }
+    {
+      id: "5200000000001343"
+      x: -5.12d
+      y: -2.10d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001110"]
+      icon: { id: "sencly:ray_receiver" }
+      tasks: [{
+        id: "5300000000001343"
+        type: "sencly:dispatch"
+        proof: "tech.remote_power"
+        focus: "sencly:ray_receiver"
+      }]
+    }
+    {
+      id: "5200000000001344"
+      x: -5.12d
+      y: 0.00d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001343"]
+      icon: { id: "sencly:interstellar_tower" }
+      tasks: [{
+        id: "5300000000001344"
+        type: "sencly:dispatch"
+        proof: "solar_trade"
+        focus: "sencly:interstellar_tower"
       }]
     }
     {
       id: "5200000000001111"
-      x: 20.0d
-      y: 0.0d
-      shape: "hexagon"
-      size: 1.50d
+      x: -3.07d
+      y: 2.10d
+      shape: "circle"
+      optional: true
       dependencies: ["5200000000001110"]
       icon: { id: "sencly:artificial_star_core" }
       tasks: [{
         id: "5300000000001111"
-        type: "item"
-        item: { count: 1, id: "sencly:artificial_star_core" }
-        count: 1L
-        consume_items: false
+        type: "sencly:dispatch"
+        proof: "artificial_star_core"
+        focus: "sencly:artificial_star_core"
+      }]
+    }
+    {
+      id: "5200000000001345"
+      x: -1.02d
+      y: 2.10d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000001111"]
+      icon: { id: "sencly:stellar_generator" }
+      tasks: [{
+        id: "5300000000001345"
+        type: "sencly:dispatch"
+        proof: "star_power"
+        focus: "sencly:stellar_generator"
+      }]
+    }
+    {
+      id: "5200000000001346"
+      x: 3.07d
+      y: 4.20d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000001107"]
+      icon: { id: "sencly:service_kit" }
+      tasks: [{
+        id: "5300000000001346"
+        type: "sencly:dispatch"
+        proof: "node_repaired"
+        focus: "sencly:service_kit"
       }]
     }
   ]

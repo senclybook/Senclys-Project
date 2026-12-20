@@ -124,6 +124,7 @@
     "sencly:fusion_station",
     "sencly:prism_deposit",
     "sencly:meteoric_ore",
-    "sencly:handoff"
+    "sencly:handoff",
+    "sencly:stellar_generator"
   ]
 }

@@ -1,0 +1,45 @@
+{
+  "type": "sencly:fabrication",
+  "requires": "artificial_star",
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:artificial_star_core",
+      "count": 1
+    },
+    {
+      "id": "sencly:stellar_frame",
+      "count": 8
+    },
+    {
+      "id": "sencly:control_rack",
+      "count": 4
+    },
+    {
+      "id": "sencly:cryopump",
+      "count": 4
+    },
+    {
+      "id": "sencly:field_coil",
+      "count": 6
+    },
+    {
+      "id": "sencly:superconducting_link",
+      "count": 8
+    },
+    {
+      "id": "sencly:heat_exchanger",
+      "count": 12
+    },
+    {
+      "id": "sencly:radiator_panel",
+      "count": 12
+    }
+  ],
+  "ticks": 900,
+  "rate": 24000,
+  "result": {
+    "id": "sencly:stellar_generator",
+    "count": 1
+  }
+}

@@ -87,10 +87,11 @@ final class BundleStation extends Machine {
             if(cargo.getCount()!=2||!combinable(cargo))return;
             var parcel=new ItemStack(PAIR.get());
             parcel.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(cargo.copy())));
-            if(push(parcel,tick)){cargo=ItemStack.EMPTY;sync();}
+            if(push(parcel,tick)){milestone("paired");cargo=ItemStack.EMPTY;sync();}
         } else {
             for(int i=0;i<2&&!cargo.isEmpty();i++) {
                 if(!push(cargo,tick))break;
+                milestone("unpaired");
                 cargo.shrink(1);sync();
             }
         }

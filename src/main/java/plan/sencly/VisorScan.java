@@ -140,6 +140,8 @@ final class VisorScan {
                 }
             }
         }
+        plan.sencly.research.Research.record(level,plan.sencly.research.Research.teamId(player),"visor_scan");
+        if(!best.isEmpty())plan.sencly.research.Research.record(level,plan.sencly.research.Research.teamId(player),"mineral_scan");
         return new Result(sequence,level.dimension().location(),origin,radius,
             best.values().stream().sorted(nearest).toList());
     }

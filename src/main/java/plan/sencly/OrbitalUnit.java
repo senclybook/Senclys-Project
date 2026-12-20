@@ -31,6 +31,8 @@ abstract class OrbitalUnit extends BaseContainerBlockEntity implements IEnergySt
     private List<Witness> witnesses=List.of();
     UUID ownerTeam;
     boolean formed,skyClear;
+    boolean photons;
+    int focused;
     int ring,missingCount,progress,energy,continuity,lensTicks,lastOutput,lastDraw,ports;
     DysonMath.Path path=new DysonMath.Path(0,0,0,0,0,false);
     private long nextCheck,transferTick=Long.MIN_VALUE;
@@ -107,7 +109,7 @@ abstract class OrbitalUnit extends BaseContainerBlockEntity implements IEnergySt
         boolean powered=project!=null&&project.enabled&&skyClear;
         boolean active=false;
         if(kind==Kind.RECEIVER){
-            if(powered&&energy<RECEIVER_CAPACITY){
+            if(powered&&receiverRoom(world)>0){
                 data.dispatch.submit(world,project,this);
                 active=lastOutput>0;
             }else stopped();
@@ -150,17 +152,37 @@ abstract class OrbitalUnit extends BaseContainerBlockEntity implements IEnergySt
                     SoundSource.BLOCKS,.55f,rocket?.8f:1.4f);
     }
     boolean lens(){return lensTicks>0||countFuel()>0;}
+    private static final int OUTPUT=8;
+    private boolean roomForPhoton(){
+        var result=stock.get(OUTPUT);
+        return result.isEmpty()||result.is(ProductionParts.item("critical_photon"))&&result.getCount()<result.getMaxStackSize();
+    }
+    int receiverRoom(ServerLevel world){
+        if(!photons)return RECEIVER_CAPACITY-energy;
+        if(!lens()||!roomForPhoton()||!Research.isTeamUnlocked(world,ownerTeam,"antimatter_engineering"))return 0;
+        return PHOTON_FE-focused;
+    }
+    private void capture(ServerLevel world,int gain){
+        focused+=gain;
+        if(focused<PHOTON_FE)return;
+        var result=stock.get(OUTPUT);
+        if(result.isEmpty())stock.set(OUTPUT,new ItemStack(ProductionParts.item("critical_photon")));
+        else result.grow(1);
+        focused-=PHOTON_FE;
+        Research.produced(world,ownerTeam,stock.get(OUTPUT));
+    }
     void stopped(){
         lastDraw=lastOutput=ports=0;
         if(continuity!=0){continuity=Math.max(0,continuity-4);setChanged();}
     }
     int credit(ServerLevel world,DysonLedger.Ring project,DysonMath.Path given,int watts,int peers){
         if(isRemoved()||level!=world||!formed||!sky(world)||!project.enabled||!intact(world)){stopped();return 0;}
-        int gain=Math.min(RECEIVER_CAPACITY-energy,given.delivered(watts));
+        int gain=Math.min(receiverRoom(world),given.delivered(watts));
         if(gain<=0){stopped();return 0;}
         if(lensTicks<=0&&countFuel()>0){consume();lensTicks=LENS_DURATION_TICKS;}
         if(lensTicks>0)lensTicks--;
-        ports=peers;lastDraw=watts;lastOutput=gain;energy+=gain;
+        ports=peers;lastDraw=watts;lastOutput=gain;
+        if(photons)capture(world,gain);else energy+=gain;
         continuity=Math.min(CONTINUITY,continuity+1);setChanged();
         if(continuity==1||world.getGameTime()%100==0)Research.record(world,ownerTeam,"orbital_power");
         if(world.getGameTime()%12==0)world.sendParticles(ParticleTypes.END_ROD,aperture.getX()+.5,
@@ -188,6 +210,7 @@ abstract class OrbitalUnit extends BaseContainerBlockEntity implements IEnergySt
         if(transferTick!=level.getGameTime()){transferred=0;transferTick=level.getGameTime();}
         transferred+=n;
     }
+    @Override public UUID collectorTeam(){return isEnergyProducer()?ownerTeam:null;}
     @Override public int receiveEnergy(int amount,boolean simulate){
         if(!canReceive()||amount<=0)return 0;
         int n=Math.min(amount,Math.min(getMaxEnergyStored()-energy,remaining(rate()*4)));
@@ -218,10 +241,12 @@ abstract class OrbitalUnit extends BaseContainerBlockEntity implements IEnergySt
     @Override protected NonNullList<ItemStack> getItems(){return stock;}
     @Override protected void setItems(NonNullList<ItemStack> items){stock=items;}
     @Override protected Component getDefaultName(){return getBlockState().getBlock().getName();}
-    @Override public boolean canPlaceItem(int slot,ItemStack stack){return !isRemoved()&&slot>=0&&slot<9&&stack.is(fuel());}
+    @Override public boolean canPlaceItem(int slot,ItemStack stack){return !isRemoved()&&slot>=0&&slot<(kind==Kind.RECEIVER?OUTPUT:9)&&stack.is(fuel());}
     @Override public int[] getSlotsForFace(Direction d){return new int[]{0,1,2,3,4,5,6,7,8};}
     @Override public boolean canPlaceItemThroughFace(int i,ItemStack s,Direction d){return formed&&canPlaceItem(i,s);}
-    @Override public boolean canTakeItemThroughFace(int i,ItemStack s,Direction d){return false;}
+    @Override public boolean canTakeItemThroughFace(int i,ItemStack s,Direction d){
+        return !isRemoved()&&kind==Kind.RECEIVER&&i==OUTPUT&&s.is(ProductionParts.item("critical_photon"));
+    }
     private final IItemHandler service=new IItemHandler(){
         @Override public int getSlots(){return 1;}
         @Override public int getSlotLimit(int i){return 1;}
@@ -250,7 +275,9 @@ abstract class OrbitalUnit extends BaseContainerBlockEntity implements IEnergySt
         @Override public ItemStack insertItem(int i,ItemStack stack,boolean sim){
             return formed&&canPlaceItem(i,stack)?super.insertItem(i,stack,sim):stack;
         }
-        @Override public ItemStack extractItem(int i,int n,boolean sim){return ItemStack.EMPTY;}
+        @Override public ItemStack extractItem(int i,int n,boolean sim){
+            return n>0&&i==OUTPUT&&canTakeItemThroughFace(i,stock.get(i),null)?super.extractItem(i,n,sim):ItemStack.EMPTY;
+        }
     };
     @Override protected AbstractContainerMenu createMenu(int id,Inventory inv){
         return new AbstractContainerMenu(MenuType.GENERIC_9x1,id){
@@ -259,13 +286,15 @@ abstract class OrbitalUnit extends BaseContainerBlockEntity implements IEnergySt
                 if(!stillValid(p)||i<0||i>=slots.size())return ItemStack.EMPTY;
                 var src=slots.get(i);if(!src.hasItem())return ItemStack.EMPTY;
                 var stack=src.getItem();var copy=stack.copy();
-                if(i<9?!moveItemStackTo(stack,9,slots.size(),true):!canPlaceItem(0,stack)||!moveItemStackTo(stack,0,9,false))
+                if(i<9?!moveItemStackTo(stack,9,slots.size(),true):!canPlaceItem(0,stack)||!moveItemStackTo(stack,0,kind==Kind.RECEIVER?OUTPUT:9,false))
                     return ItemStack.EMPTY;
                 if(stack.isEmpty())src.setByPlayer(ItemStack.EMPTY);else src.setChanged();
                 src.onTake(p,stack);return copy;
             }
             {
-                for(int i=0;i<9;i++)addSlot(new Slot(OrbitalUnit.this,i,8+i*18,18));
+                for(int i=0;i<9;i++)addSlot(new Slot(OrbitalUnit.this,i,8+i*18,18){
+                    @Override public boolean mayPlace(ItemStack stack){return canPlaceItem(getContainerSlot(),stack);}
+                });
                 for(int i=0;i<27;i++)addSlot(new Slot(inv,9+i,8+18*(i%9),49+18*(i/9)));
                 for(int i=0;i<9;i++)addSlot(new Slot(inv,i,8+18*i,107));
             }
@@ -275,7 +304,10 @@ abstract class OrbitalUnit extends BaseContainerBlockEntity implements IEnergySt
         t.putInt("Kind",kind.ordinal());t.putInt("Ring",ring);t.putInt("Missing",missingCount);
         t.putBoolean("Formed",formed);t.putBoolean("Sky",skyClear);
         t.putInt("FE",energy);t.putInt("Cap",getMaxEnergyStored());t.putInt("Fuel",countFuel());
-        t.putInt("Progress",progress*100/cycle());t.putInt("Input",lastDraw);t.putInt("Output",lastOutput);
+        t.putBoolean("Photons",photons);
+        t.putBoolean("Full",kind==Kind.RECEIVER&&!roomForPhoton());
+        t.putInt("FocusFE",focused);
+        t.putInt("Progress",photons?focused*100/PHOTON_FE:progress*100/cycle());t.putInt("Input",lastDraw);t.putInt("Output",lastOutput);
         t.putInt("Lens",lensTicks);t.putInt("Peers",ports);
         if(level instanceof ServerLevel world){
             var r=project(world,OrbitData.get(world.getServer()),false);
@@ -287,6 +319,8 @@ abstract class OrbitalUnit extends BaseContainerBlockEntity implements IEnergySt
         stock=NonNullList.withSize(9,ItemStack.EMPTY);
         ContainerHelper.loadAllItems(t,stock,reg);
         energy=Math.clamp(t.getInt("Energy"),0,getMaxEnergyStored());
+        photons=kind==Kind.RECEIVER&&t.getBoolean("Photons");
+        focused=Math.clamp(t.getInt("FocusFE"),0,PHOTON_FE-1);
         progress=Math.clamp(t.getInt("Progress"),0,cycle()-1);
         lensTicks=Math.clamp(t.getInt("LensTicks"),0,LENS_DURATION_TICKS);
         continuity=Math.clamp(t.getInt("Continuity"),0,CONTINUITY);
@@ -296,6 +330,7 @@ abstract class OrbitalUnit extends BaseContainerBlockEntity implements IEnergySt
     @Override protected void saveAdditional(CompoundTag t,HolderLookup.Provider reg){
         super.saveAdditional(t,reg);
         ContainerHelper.saveAllItems(t,stock,reg);
+        t.putBoolean("Photons",photons);t.putInt("FocusFE",focused);
         t.putInt("Energy",energy);t.putInt("Progress",progress);t.putInt("LensTicks",lensTicks);
         t.putInt("Continuity",continuity);t.putInt("Orbit",ring);
         if(ownerTeam!=null)t.putUUID("OwnerTeam",ownerTeam);

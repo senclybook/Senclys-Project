@@ -28,9 +28,10 @@ import plan.sencly.research.*;
 
 final class Substation {
     static final DeferredBlock<Plant> TRANSFORMER=plant("transformer",0),
-        TURBINE=plant("gas_turbine",2_400), CYCLE=plant("combined_cycle",9_600);
+        TURBINE=plant("gas_turbine",2_400), CYCLE=plant("combined_cycle",9_600),
+        STAR=plant("stellar_generator",48_000);
     static final Supplier<BlockEntityType<Unit>> TYPE=Industry.TYPES.register("substation",()->
-        BlockEntityType.Builder.of(Unit::new,TRANSFORMER.get(),TURBINE.get(),CYCLE.get()).build(null));
+        BlockEntityType.Builder.of(Unit::new,TRANSFORMER.get(),TURBINE.get(),CYCLE.get(),STAR.get()).build(null));
 
     static DeferredBlock<Plant> plant(String id,int generation) {
         var value=Industry.BLOCKS.registerBlock(id,p->new Plant(p,generation),
@@ -49,6 +50,7 @@ final class Substation {
     }
     static final class Plant extends Block implements EntityBlock {
         final int generation;
+        int band(){return generation==2400?1:generation==9600?2:3;}
         Plant(Properties p,int generation) {
             super(p);
             this.generation=generation;
@@ -69,7 +71,7 @@ final class Substation {
             return !l.isClientSide && type==TYPE.get()?(w,p,s,b)->((Unit)b).tick((ServerLevel)w):null;
         }
         @Override protected ItemInteractionResult useItemOn(ItemStack stack,BlockState state,Level l,BlockPos pos,Player player,InteractionHand hand,BlockHitResult hit){
-            if(generation==0||Unit.burnTime(stack)==0)return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            if(generation==0||Unit.burnTime(stack,generation)==0)return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
             if(player instanceof ServerPlayer p && l.getBlockEntity(pos) instanceof Unit unit&&unit.claim(p)) {
                 int used=stack.getCount()-unit.fuel.insertItem(0,stack.copy(),false).getCount();
                 if(!p.isCreative())stack.shrink(used);
@@ -105,14 +107,15 @@ final class Substation {
         private UUID team;
         private boolean dispatch;
         final ItemStackHandler fuel=new ItemStackHandler(1){
-            @Override public boolean isItemValid(int slot,ItemStack stack){return !transformer() && burnTime(stack)>0;}
+            @Override public boolean isItemValid(int slot,ItemStack stack){return !transformer() && burnTime(stack,generation)>0;}
             @Override protected void onContentsChanged(int slot){setChanged();}
         };
         Unit(BlockPos pos,BlockState state){
             super(TYPE.get(),pos,state);generation=((Plant)state.getBlock()).generation;
         }
-        static int burnTime(ItemStack s){
-            if(s.isEmpty())return 0;
+        static int burnTime(ItemStack s,int generation){
+            if(s.isEmpty()||generation==0)return 0;
+            if(generation==48000)return s.is(ProductionParts.item("antimatter_fuel_rod"))?1200:0;
             return switch(BuiltInRegistries.ITEM.getKey(s.getItem()).toString()){
                 case "sencly:refined_fuel"->100;
                 
@@ -135,7 +138,7 @@ final class Substation {
         boolean transformer(){return generation==0;}
         Direction out(){return getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING);}
         int inputTier(){return transformer()?mode/2+mode%2:-1;}
-        int outputTier(){return transformer()?mode/2+1-mode%2:generation==2400?1:2;}
+        int outputTier(){return transformer()?mode/2+1-mode%2:((Plant)getBlockState().getBlock()).band();}
         private void refresh(){
             if(level!=null&&tick!=level.getGameTime()){tick=level.getGameTime();sent=received=0;}
         }
@@ -147,7 +150,7 @@ final class Substation {
             boolean producing=false;
             if(!transformer()&&energy<=CAP-generation&&!server.hasNeighborSignal(worldPosition)){
                 if(burn==0) {
-                    burn=burnTime(fuel.getStackInSlot(0));
+                    burn=burnTime(fuel.getStackInSlot(0),generation);
                     if(burn>0)fuel.extractItem(0,1,false);
                 }
                 if(burn>0){energy+=generation;burn--;producing=true;setChanged();}
@@ -158,7 +161,10 @@ final class Substation {
                 dispatch=true;
                 try{ lastSent=PowerGrid.distribute(server,worldPosition,available); }
                 finally{dispatch=false;}
-                if(lastSent>0){sent+=lastSent;energy-=lastSent;setChanged();}
+                if(lastSent>0){
+                    sent+=lastSent;energy-=lastSent;setChanged();
+                    Research.record(server,team,transformer()?"transformed":generation==2400?"gas_power":generation==9600?"cycle_power":"star_power");
+                }
             }
             WorkshopVisual.set(server,worldPosition,producing||lastSent>0);
         }
@@ -195,7 +201,7 @@ final class Substation {
             super.loadAdditional(tag,p);
             team=tag.hasUUID("team")?tag.getUUID("team"):null;
             if(tag.contains("Fuel"))fuel.deserializeNBT(p,tag.getCompound("Fuel"));
-            energy=Math.clamp(tag.getInt("FE"),0,CAP);burn=Math.clamp(tag.getInt("Burn"),0,260);
+            energy=Math.clamp(tag.getInt("FE"),0,CAP);burn=Math.clamp(tag.getInt("Burn"),0,generation==48000?1200:260);
             mode=Math.clamp(tag.getInt("Mode"),0,5);remainder=Math.clamp(tag.getInt("Residue"),0,9999);
         }
     }

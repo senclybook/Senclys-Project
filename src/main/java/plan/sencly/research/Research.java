@@ -358,17 +358,24 @@ public final class Research extends SavedData {
     }
 
     /** Idempotent evidence comes exclusively from server-side completions. */
-    public static void record(ServerLevel level, UUID team, String event) {
-        if (team==null || !level.getServer().isSameThread()) return;
+    public static boolean record(ServerLevel level, UUID team, String event) {
+        if (team==null || !level.getServer().isSameThread()) return false;
         var db=ledger(level.getServer());
-        if (db==null) return;
+        if (db==null) return false;
         if (db.entry(team).facts.add(event)) db.setDirty();
+        return true;
     }
 
     public static void produced(ServerLevel level, UUID team, ItemStack stack) {
         if (stack.isEmpty() || team==null) return;
         var item=BuiltInRegistries.ITEM.getKey(stack.getItem());
         if (item.getNamespace().startsWith("sencly")) record(level,team,item.getPath());
+    }
+
+    public static boolean proves(ServerLevel level,UUID team,plan.sencly.DispatchProof condition){
+        var db=ledger(level.getServer());
+        var row=db==null?null:db.teams.get(team);
+        return row!=null&&condition.complete(row.facts::contains,row.known::contains);
     }
 
     public static boolean hasEvent(ServerLevel level, UUID team, String event) {
@@ -408,6 +415,7 @@ public final class Research extends SavedData {
             it.remove();
             e.advanced.remove(id);
             e.known.add(id);
+            e.facts.add("lab_run");
             var server=world.getServer();
             refreshTeamCrafting(server,team);
             for(var p:server.getPlayerList().getPlayers()) if(team.equals(teamId(p)))

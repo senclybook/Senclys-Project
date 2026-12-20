@@ -30,7 +30,7 @@ final class CreativeTabs {
                     add(output, "sencly", "titanium_deposit");
                 // Generate power, distribute it, then run a processing line.
                 add(output, "sencly", "coal_generator", "power_pole", "wire_spool", "power_cable", "plant_cable", "grid_cable", "transit_cable", "superconducting_link",
-                    "plant_cell","grid_cell","transit_cell","transformer","gas_turbine","combined_cycle",
+                    "plant_cell","grid_cell","transit_cell","transformer","gas_turbine","combined_cycle","stellar_generator",
                     "accumulator", "line_probe", "wind_turbine", "solar_panel", "thermal_generator",
                     "energy_cell", "energy_exchanger", "smelter", "crusher", "refiner", "assembler", "mute_button");
                 // Solid and liquid transport.
@@ -50,7 +50,7 @@ final class CreativeTabs {
                     "focus_lens", "logic_die", "flight_computer", "vector_motor",
                     "induction_furnace", "lithography_array", "induction_coil", "clean_filter",
                     "focus_array", "clean_casing");
-                add(output,"sencly","gas_turbine","combined_cycle","plant_cell","grid_cell","transit_cell",
+                add(output,"sencly","gas_turbine","combined_cycle","stellar_generator","plant_cell","grid_cell","transit_cell",
                     "plant_cable","grid_cable","transit_cable","superconducting_link","transformer","construction_crate");
                 for(var role:plan.sencly.multiblock.MultiblockBlocks.KIT.keySet())
                     add(output,"sencly",role.material.substring(7));

@@ -39,6 +39,7 @@ final class Dock extends Machine implements IEnergyStorage {
             }
             int received=item.receiveEnergy(Math.min(charge,RATE),false);
             charge-=received;
+            if(received>0)milestone("charged");
             if(received>0) MachineFx.CHARGE.pulse(level,worldPosition,direction(),
                 item.getEnergyStored()==item.getMaxEnergyStored());
             changed=true;

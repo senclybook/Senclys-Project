@@ -68,7 +68,7 @@ public final class ProcessAccess {
         bind("antimatter_engineering","critical_photon antimatter");
         bind("annihilation_containment","annihilation_sphere antimatter_fuel_rod");
         bind("universe_matrix","deep_space_data");
-        bind("artificial_star","artificial_star_core");
+        bind("artificial_star","artificial_star_core stellar_generator");
     }
 
     public static String minimum(String target) {

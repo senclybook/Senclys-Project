@@ -114,6 +114,11 @@ final class JetpackFlight {
             end(p,h);
             return;
         }
+        if(!h.launched){
+            var team=plan.sencly.research.Research.teamId(p);
+            plan.sencly.research.Research.record(p.serverLevel(),team,"powered_lift");
+            if(WorkshopGear.sealed(p))plan.sencly.research.Research.record(p.serverLevel(),team,"eva_test");
+        }
         if(!h.launched||Math.floorMod(p.tickCount-h.start,20)==0)WorkshopGear.wear(h.pack,p);
         if (!h.launched)
             held.put(p,new Hold(h.press,h.start,h.tick,h.dimension,h.pack,true,true));

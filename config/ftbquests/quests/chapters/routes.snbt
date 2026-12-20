@@ -1,0 +1,259 @@
+{
+  filename: "routes"
+  id: "5100000000000012"
+  group: "5900000000000002"
+  order_index: 4
+  icon: { id: "sencly:interstellar_tower" }
+  default_quest_shape: "circle"
+  quests: [
+    {
+      id: "5200000000000818"
+      x: -5.12d
+      y: -2.10d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000000819"]
+      icon: { id: "sencly_stellaris:titanium_alloy" }
+      tasks: [{
+        id: "5300000000000818"
+        type: "sencly:dispatch"
+        proof: "titanium_alloy"
+        focus: "sencly_stellaris:titanium_alloy"
+      }]
+    }
+    {
+      id: "5200000000001214"
+      x: -3.07d
+      y: -2.10d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000000818"]
+      icon: { id: "sencly:titanium_frame" }
+      tasks: [{
+        id: "5300000000001214"
+        type: "sencly:dispatch"
+        proof: "titanium_frame"
+        focus: "sencly:titanium_frame"
+      }]
+    }
+    {
+      id: "5200000000001215"
+      x: -1.02d
+      y: -2.10d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001214"]
+      icon: { id: "sencly:photonic_core" }
+      tasks: [{
+        id: "5300000000001215"
+        type: "sencly:dispatch"
+        proof: "photonic_core"
+        focus: "sencly:photonic_core"
+      }]
+    }
+    {
+      id: "5200000000001216"
+      x: 1.02d
+      y: -2.10d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001215"]
+      icon: { id: "sencly:maglev_motor" }
+      tasks: [{
+        id: "5300000000001216"
+        type: "sencly:dispatch"
+        proof: "maglev_motor"
+        focus: "sencly:maglev_motor"
+      }]
+    }
+    {
+      id: "5200000000001217"
+      x: 3.07d
+      y: -2.10d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001216"]
+      icon: { id: "sencly:orbital_line" }
+      tasks: [{
+        id: "5300000000001217"
+        type: "sencly:dispatch"
+        proof: "orbital_line"
+        focus: "sencly:orbital_line"
+      }]
+    }
+    {
+      id: "5200000000000820"
+      x: 5.12d
+      y: -2.10d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001217"]
+      icon: { id: "sencly:planetary_tower" }
+      tasks: [{
+        id: "5300000000000820"
+        type: "sencly:dispatch"
+        proof: "operate_orbital_line+planetary_tower"
+        focus: "sencly:planetary_tower"
+      }]
+      rewards: [
+        { id: "5400000000000820", type: "item", item: { count: 1, id: "sencly:logistics_casing" }, count: 4 }
+      ]
+    }
+    {
+      id: "5200000000001321"
+      x: 5.12d
+      y: 0.00d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000000820"]
+      icon: { id: "sencly:logistics_drone" }
+      tasks: [{
+        id: "5300000000001321"
+        type: "sencly:dispatch"
+        proof: "logistics_drone"
+        focus: "sencly:logistics_drone"
+      }]
+    }
+    {
+      id: "5200000000001322"
+      x: 3.07d
+      y: 0.00d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001321"]
+      icon: { id: "sencly:planetary_tower" }
+      tasks: [{
+        id: "5300000000001322"
+        type: "sencly:dispatch"
+        proof: "drone_handover"
+        focus: "sencly:planetary_tower"
+      }]
+    }
+    {
+      id: "5200000000001101"
+      x: 1.02d
+      y: 0.00d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001322"]
+      icon: { id: "sencly:routing_data" }
+      tasks: [{
+        id: "5300000000001101"
+        type: "sencly:dispatch"
+        proof: "routing_data"
+        focus: "sencly:routing_data"
+      }]
+    }
+    {
+      id: "5200000000001124"
+      x: -1.02d
+      y: 0.00d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001101"]
+      icon: { id: "sencly:processing_array" }
+      tasks: [{
+        id: "5300000000001124"
+        type: "sencly:dispatch"
+        proof: "tech.recovery|tech.throughput"
+        focus: "sencly:processing_array"
+      }]
+    }
+    {
+      id: "5200000000001323"
+      x: -3.07d
+      y: 0.00d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001124"]
+      icon: { id: "sencly:processing_array" }
+      tasks: [{
+        id: "5300000000001323"
+        type: "sencly:dispatch"
+        proof: "operate_processing_array"
+        focus: "sencly:processing_array"
+      }]
+    }
+    {
+      id: "5200000000001218"
+      x: -5.12d
+      y: 0.00d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001323"]
+      icon: { id: "sencly:warp_drive" }
+      tasks: [{
+        id: "5300000000001218"
+        type: "sencly:dispatch"
+        proof: "warp_drive"
+        focus: "sencly:warp_drive"
+      }]
+    }
+    {
+      id: "5200000000001324"
+      x: -5.12d
+      y: 2.10d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001218"]
+      icon: { id: "sencly:interstellar_tower" }
+      tasks: [{
+        id: "5300000000001324"
+        type: "sencly:dispatch"
+        proof: "interstellar_tower"
+        focus: "sencly:interstellar_tower"
+      }]
+    }
+    {
+      id: "5200000000000821"
+      x: -3.07d
+      y: 2.10d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001324"]
+      icon: { id: "sencly:logistics_vessel" }
+      tasks: [{
+        id: "5300000000000821"
+        type: "sencly:dispatch"
+        proof: "logistics_vessel"
+        focus: "sencly:logistics_vessel"
+      }]
+      rewards: [
+        { id: "5400000000000821", type: "item", item: { count: 1, id: "sencly:logistics_casing" }, count: 8 }
+      ]
+    }
+    {
+      id: "5200000000000822"
+      x: -1.02d
+      y: 2.10d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000000821"]
+      icon: { id: "sencly:interstellar_tower" }
+      tasks: [{
+        id: "5300000000000822"
+        type: "sencly:dispatch"
+        proof: "freight_return"
+        focus: "sencly:interstellar_tower"
+      }]
+      rewards: [
+        { id: "5400000000000822", type: "item", item: { count: 1, id: "sencly:plastic_sheet" }, count: 8 }
+      ]
+    }
+    {
+      id: "5200000000001325"
+      x: 1.02d
+      y: 2.10d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000000822"]
+      icon: { id: "sencly:mineral_separator" }
+      tasks: [{
+        id: "5300000000001325"
+        type: "sencly:dispatch"
+        proof: "freight_processed"
+        focus: "sencly:mineral_separator"
+      }]
+    }
+  ]
+}

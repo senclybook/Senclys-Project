@@ -147,6 +147,19 @@ public final class Warehouse {
 
         public final InvWrapper inventory() { return handler; }
 
+        @Override public void setItem(int index,ItemStack stack){
+            super.setItem(index,stack);
+            if(stack.isEmpty()||!stack.has(net.minecraft.core.component.DataComponents.CUSTOM_DATA)
+                    ||!(level instanceof net.minecraft.server.level.ServerLevel world)
+                    ||world.dimension()!=net.minecraft.world.level.Level.OVERWORLD||!flightDock(owner()))return;
+            var team=owner();var body=SampleOrigin.code(stack);
+            if(body.isBlank()||!plan.sencly.research.Research.hasEvent(world,team,"sample_return"))return;
+            var atlas=WorldAtlas.get(world.getServer());
+            if(atlas!=null&&atlas.planets().stream().anyMatch(p->!p.home()&&p.code().equals(body)
+                    &&plan.sencly.research.Research.hasEvent(world,team,"touchdown_"+p.slot())))
+                plan.sencly.research.Research.record(world,team,"sample_stored");
+        }
+
         void writeJade(CompoundTag out) {
             int used = 0, total = 0;
             for (ItemStack s : items) {

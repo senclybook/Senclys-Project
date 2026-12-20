@@ -95,6 +95,7 @@ final class OrbitScreen extends Screen{
                 else command(id,chosen,0,0);
             }
             case 4->command(4,target,auto?1:0,0);
+            case 29->command(10,data.getCompound("Machine").getBoolean("Photons")?0:1,0,0);
             case 28->OrbitalPreferences.cycle();
             case 10,11,12->tab=id-10;
             case 13,14->send(0,Math.floorMod(track.id()+(id==13?-1:1),data.getInt("Choices")),0,0,0);
@@ -226,7 +227,11 @@ final class OrbitScreen extends Screen{
         var unit=data.getCompound("Machine");
         ui.text(tr("split",unit.getInt("Peers"),unit.getInt("Input")),159,151,146,AMBER);
         ui.text(tr("output",unit.getInt("Output"),unit.getInt("Lens")/20),159,164,146,TEAL);
-        ui.text(tr(data.getBoolean("Relay")?"relay":"no_relay"),159,177,146,BLUE);
+        if(data.getInt("Kind")==2){
+            boolean focused=unit.getBoolean("Photons");
+            ui.key(29,159,175,146,13,tr(focused?"mode_beam":"mode_power",unit.getInt("Progress")),
+                    focused?VIOLET:TEAL,tr("mode_hint",DysonMath.PHOTON_FE));
+        }else ui.text(tr(data.getBoolean("Relay")?"relay":"no_relay"),159,177,146,BLUE);
     }
     @Override public void render(GuiGraphics g,int x,int y,float delta){
         renderTransparentBackground(g);
@@ -246,7 +251,9 @@ final class OrbitScreen extends Screen{
         ui.text(tr("stock",unit.getInt("Fuel"),unit.getInt("FE"),unit.getInt("Progress")),8,198,229,ICE);
         ui.key(28,239,196,67,tr("detail_"+OrbitalPreferences.detail()),BLUE);
         var status=expire>ticks?tr(message):data.getBoolean("Old")?tr("legacy"):
-            !unit.getBoolean("Sky")?tr("blocked"):!linked?tr("bind_first"):tr("cargo");
+            !unit.getBoolean("Sky")?tr("blocked"):!linked?tr("bind_first"):unit.getBoolean("Photons")?
+            tr(unit.getBoolean("Full")?"beam_full":unit.getInt("Lens")==0&&unit.getInt("Fuel")==0?"beam_lens":"beam_collect"):
+            tr("cargo");
         ui.text(status,8,211,298,expire>ticks?AMBER:FAINT);
         ui.finish();if(ui.hover!=null)g.renderTooltip(font,ui.hover,x,y);
     }

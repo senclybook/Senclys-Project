@@ -174,6 +174,8 @@ final class GridRouter {
         try {
             var unit=w.getBlockEntity(source);
             int sourceBand=outputTier(unit);
+            UUID collector=unit instanceof OrbitalUnit o?o.collectorTeam():
+                    unit instanceof EnergyHatchBE e?e.collectorTeam():null;
             var found=new LinkedHashMap<BlockPos,Consumer>();
             var networks=new HashSet<Circuit>();
             var cfg=GridSettings.get(w);
@@ -251,6 +253,10 @@ final class GridRouter {
                     if(send<=0)continue;
                     int moved=Math.clamp(target.handler.receiveEnergy(send,simulate),0,send);
                     int debit=GridPhysics.required(moved,target.efficiency);
+                    if(!simulate&&moved>0&&collector!=null){
+                        if(target.handler instanceof EnergyHatchBE e)e.fromOrbit(collector,moved);
+                        else if(target.handler instanceof LogisticsTower.TowerBE tower)tower.fromOrbit(collector,moved);
+                    }
                     if(c!=null&&debit>0) {
                         if(simulate)quoted.merge(c,debit,Integer::sum);
                         else {

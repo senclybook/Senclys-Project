@@ -221,6 +221,8 @@ public final class Raid {
                 var recipient = winners.stream().filter(p -> p.getUUID().equals(commander)).findFirst().orElse(winners.getFirst());
                 Sencly.give(recipient, new ItemStack(Sencly.CORE.get(), surge ? 3 : 1));
                 if (surge) {
+                    for(var player:winners)if(!player.isSpectator()&&player.isAlive())
+                        plan.sencly.research.Research.record(level,plan.sencly.research.Research.teamId(player),"stormbreak");
                     var proof = level.getServer().getAdvancements().get(ResourceLocation.parse("sencly_outpost:stormbreak"));
                     if (proof != null) for (var player : winners) player.getAdvancements().award(proof,"held");
                 }

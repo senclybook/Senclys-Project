@@ -65,7 +65,9 @@ final class FieldKit {
             var choice=WrenchGrid.target(face,WrenchGrid.cell(face,pos,ctx.getClickLocation(),WrenchGrid.height(state)));
             if(choice==null) return InteractionResult.FAIL;
             if(!level.isClientSide && choice!=state.getValue(MachineBlock.FACING)) {
-                level.setBlockAndUpdate(pos,state.setValue(MachineBlock.FACING,choice));
+                if(!(player instanceof ServerPlayer p)||!plan.sencly.multiblock.MultiblockHost.editAllowed(p,pos)
+                        ||!level.setBlockAndUpdate(pos,state.setValue(MachineBlock.FACING,choice)))return InteractionResult.FAIL;
+                plan.sencly.research.Research.record(p.serverLevel(),plan.sencly.research.Research.teamId(p),"rerouted");
                 level.playSound(null,pos,SoundEvents.COPPER_BULB_TURN_ON,SoundSource.BLOCKS,.55f,1.4f);
             }
             return InteractionResult.sidedSuccess(level.isClientSide);
@@ -170,6 +172,8 @@ final class FieldKit {
                         if(moved==0) note(p,"副手电池已耗尽 · 放入充电台补电");
                         else {
                             power.receiveEnergy(moved,false);
+                            if(p instanceof ServerPlayer sp)
+                                plan.sencly.research.Research.record(sp.serverLevel(),plan.sencly.research.Research.teamId(sp),"field_charge");
                             note(p,"转入 "+moved+" FE · 电池剩余 "+source.getEnergyStored()+" FE");
                             p.getCooldowns().addCooldown(this,10);
                         }

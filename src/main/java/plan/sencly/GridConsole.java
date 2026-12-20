@@ -76,6 +76,7 @@ final class GridConsole{
         }
         var line=GridRouter.network(w,scope.pos);
         if(line==null){scopes.remove(p);return;}
+        if(open&&!p.isSpectator())plan.sencly.research.Research.record(w,plan.sencly.research.Research.teamId(p),"scope");
         var m=line.meter;
         // Observe without advancing the fuse or changing a simulated capability.
         var history=m.watch();

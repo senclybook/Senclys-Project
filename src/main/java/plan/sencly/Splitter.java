@@ -76,6 +76,7 @@ final class Splitter extends Machine {
                 if(!level.hasChunkAt(pos) || !(level.getBlockEntity(pos) instanceof Machine m && m.belt)) continue;
             }
             if(!push(head,time,out)) continue;
+            milestone("diverted");
             outputNext=(index+1)&3;
             head=cargo;
             cargo=ItemStack.EMPTY;

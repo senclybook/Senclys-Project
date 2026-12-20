@@ -24,6 +24,9 @@ public interface MultiblockHost {
     default IItemHandler serviceIntake(){return null;}
     int receiveMultiblockEnergy(int maxReceive,boolean simulate);
     default boolean isEnergyProducer(){return false;}
+    /** Origin metadata follows the part of an already paid transfer used for route commissioning. */
+    default UUID collectorTeam(){return null;}
+    default void fromOrbit(UUID owner,int accepted){}
     default int extractMultiblockEnergy(int maxExtract,boolean simulate){return 0;}
     default IFluidHandler multiblockFluids(Role role){return null;}
     default void service(ServerPlayer player){

@@ -60,6 +60,7 @@ final class FreightOrders{
         var db=FreightNetwork.get(p.server);
         if(!db.writable()){FreightNet.notice(p,"readonly");return;}
         var book=db.orders;
+        Research.record(p.serverLevel(),team,stock.shuttle()?"short_dock":"warehouse_bound");
         var address=FreightAddress.of(stock,team);
         book.docks.put(address.seal(),address);
         if(stock.shuttle())book.loaders.add(address.seal());

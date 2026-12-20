@@ -9,6 +9,7 @@ public final class DysonMath{
     static final int SILO_CAPACITY=512000,SILO_RATE=4000,SILO_CYCLE_TICKS=100;
     static final int RECEIVER_CAPACITY=2048000,RECEIVER_RATE=64000,LENS_DURATION_TICKS=12000;
     static final int CONTINUITY=400;
+    static final int PHOTON_FE=4_096_000;
     static final long SERVICE_INTERVAL=72000L;
     public static int nominalRadius(int orbit){return 118+orbit*38;}
     static int sockets(int radius){return Math.clamp((int)Math.round(radius/2.5),36,128);}

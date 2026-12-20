@@ -252,7 +252,20 @@ public final class LogisticsTower {
             if(level instanceof ServerLevel server&&portId!=null)FreightNetwork.disconnect(server.getServer(),portId,this);
             Arrays.fill(bays.outbound,0);
         }
-        int energy;
+        int energy,orbital;
+        @Override public void fromOrbit(UUID owner,int accepted){
+            if(isInterstellar()&&formed&&owner!=null&&owner.equals(team)&&accepted>0){
+                orbital=Math.min(energy,orbital+accepted);setChanged();
+            }
+        }
+        boolean debit(int cost,boolean interstellar){
+            if(cost<0||cost>energy)throw new IllegalArgumentException("invalid dispatch debit");
+            boolean certified=interstellar&&cost>0&&orbital>=cost;
+            energy-=cost;
+            orbital=certified?orbital-cost:Math.min(energy,orbital);
+            setChanged();
+            return certified;
+        }
         int tripsTotal;
         private MultiblockBlueprint.Facing lastFacing = MultiblockBlueprint.Facing.NORTH;
         private int tickCounter;
@@ -402,6 +415,7 @@ public final class LogisticsTower {
             ContainerHelper.loadAllItems(tag,items,reg);
             team=tag.hasUUID("Team")?tag.getUUID("Team"):null;portId=null;
             energy=Math.clamp(tag.getInt("Energy"),0,maxEnergy());
+            orbital=Math.clamp(tag.getInt("OrbitalFE"),0,energy);
             tripsTotal=Math.max(0,tag.getInt("Trips"));
             oldReceipt=Math.clamp(tag.getInt("TitaniumReceived"),0,16);
             dispatch=tag.contains("LastDispatchTick")?tag.getLong("LastDispatchTick"):Long.MIN_VALUE;
@@ -417,7 +431,7 @@ public final class LogisticsTower {
             ContainerHelper.saveAllItems(tag,items,reg);
             tag.putInt("FreightSchema",2);
             if(team!=null)tag.putUUID("Team",team);
-            tag.putInt("Energy",energy);tag.putInt("Trips",tripsTotal);
+            tag.putInt("Energy",energy);tag.putInt("OrbitalFE",orbital);tag.putInt("Trips",tripsTotal);
             if(oldReceipt>0)tag.putInt("TitaniumReceived",oldReceipt);
             if(dispatch!=Long.MIN_VALUE)tag.putLong("LastDispatchTick",dispatch);
             bays.save(tag,reg);

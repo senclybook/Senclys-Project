@@ -17,7 +17,7 @@ final class OrbitDispatch{
         var path=DysonMath.optics(unit.skyClear,sun,body==null?900:body.orbit(),body==null?0:body.atmosphere(),
                 unit.continuity,unit.lens(),relay,world.isRaining(),world.isThundering());
         unit.path=path;
-        int request=path.request(DysonMath.RECEIVER_CAPACITY-unit.energy);
+        int request=path.request(unit.receiverRoom(world));
         if(request<=0){unit.stopped();return;}
         incoming.computeIfAbsent(ring,k->new LinkedHashMap<>()).put(unit,new Intake(world,unit,path,request));
     }

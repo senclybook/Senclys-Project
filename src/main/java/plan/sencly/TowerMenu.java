@@ -81,7 +81,7 @@ final class TowerMenu extends AbstractContainerMenu{
     void sync(ServerPlayer p,boolean force){
         var t=new CompoundTag();
         var db=FreightNetwork.get(p.server);
-        t.putBoolean("Large",tower.isInterstellar());t.putInt("Energy",tower.energy);t.putInt("Trips",tower.tripsTotal);
+        t.putBoolean("Large",tower.isInterstellar());t.putInt("Energy",tower.energy);t.putInt("OrbitalFE",tower.orbital);t.putInt("Trips",tower.tripsTotal);
         t.putInt("Active",db.activeAt(tower.address()));
         for(int i=0;i<FreightSlots.SLOTS;i++)if(tower.bays.enabled(i)){
             var r=tower.bays.rules[i].save();

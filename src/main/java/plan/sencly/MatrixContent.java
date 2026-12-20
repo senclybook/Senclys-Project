@@ -113,24 +113,20 @@ public final class MatrixContent {
             // Pre-upgrade labs had no block entity. Never replace an existing inventory.
             if (level.getBlockEntity(pos) == null) level.setBlockEntity(newBlockEntity(pos, level.getBlockState(pos)));
             if (!(level.getBlockEntity(pos) instanceof MatrixManufacturer lab)) return;
-            if (lab.manufacturing || (player.isShiftKeyDown() && player.getMainHandItem().isEmpty()))
-                lab.bindResearchTeam(server);
+            if(!plan.sencly.multiblock.MultiblockHost.editAllowed(server,pos))return;
+            lab.bindResearchTeam(server);
+            if(lab.factoryTeam()==null||!lab.factoryTeam().equals(Research.teamId(server))){
+                server.displayClientMessage(Component.translatable("lab.sencly.team"),true);
+                return;
+            }
             if (player.isShiftKeyDown() && player.getMainHandItem().isEmpty()) {
                 lab.toggle();
                 server.displayClientMessage(Component.translatable("message.sencly.matrix_lab."
                     + (lab.manufacturing ? "manufacture" : "research")), true);
             } else if (lab.manufacturing) {
-                var res = lab.checkAndUpdate((ServerLevel) level);
-                if (!res.formed()) {
-                    MultiblockBlocks.ProjectorItem.inspect((ServerLevel) level, server, pos, lab);
-                } else {
-                    server.openMenu(lab);
-                }
+                lab.checkAndUpdate(server.serverLevel());
+                server.openMenu(lab);
             } else {
-                if (level instanceof ServerLevel sl) {
-                    var res = lab.checkAndUpdate(sl);
-                    if (!res.formed()) MultiblockBlocks.ProjectorItem.inspect(sl, server, pos, lab);
-                }
                 Research.interact(server, server.getMainHandItem());
             }
         }

@@ -161,7 +161,19 @@ public final class MultiblockBlocks {
     public static final class EnergyHatchBE extends BlockEntity implements IEnergyStorage {
         static final int[] TIER_CAPACITY = {64_000, 256_000, 1_024_000, 4_096_000};
         static final int[] TIER_RATE = {1_000, 4_000, 16_000, 64_000};
-        private int stored;
+        private int stored,orbital;
+        private UUID collector;
+        public UUID collectorTeam(){
+            var owner=linkedHost();
+            return owner==null?null:owner.collectorTeam();
+        }
+        public void fromOrbit(UUID owner,int accepted){
+            var machine=linkedHost();
+            if(owner==null||machine==null||accepted<=0||!owner.equals(machine.factoryTeam()))return;
+            if(!owner.equals(collector)){collector=owner;orbital=0;}
+            orbital=Math.min(stored,orbital+accepted);
+            setChanged();
+        }
         BlockPos controllerPos;
         final int tier, capacity, rate;
         public int powerTier(){return tier;}
@@ -219,6 +231,9 @@ public final class MultiblockBlocks {
                 int offer = Math.min(rate, stored);
                 int moved = host.receiveMultiblockEnergy(offer, false);
                 if (moved > 0) {
+                    int marked=Math.min(moved,orbital);
+                    if(marked>0)host.fromOrbit(collector,marked);
+                    orbital-=marked;
                     stored -= moved;
                     setChanged();
                 }
@@ -270,11 +285,14 @@ public final class MultiblockBlocks {
         @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider reg) {
             super.saveAdditional(tag, reg);
             tag.putInt("Energy", stored);
+            if(collector!=null&&orbital>0){tag.putUUID("Collector",collector);tag.putInt("OrbitalFE",orbital);}
             if (controllerPos != null) tag.putLong("Controller", controllerPos.asLong());
         }
         @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider reg) {
             super.loadAdditional(tag, reg);
             stored = Math.clamp(tag.getInt("Energy"), 0, capacity);
+            collector=tag.hasUUID("Collector")?tag.getUUID("Collector"):null;
+            orbital=collector==null?0:Math.clamp(tag.getInt("OrbitalFE"),0,stored);
             controllerPos = tag.contains("Controller") ? BlockPos.of(tag.getLong("Controller")) : null;
         }
     }

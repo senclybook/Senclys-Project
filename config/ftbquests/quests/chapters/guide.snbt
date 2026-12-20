@@ -3,103 +3,51 @@
   id: "5100000000000005"
   group: "5900000000000002"
   order_index: 0
-  icon: { id: "sencly:power_data" }
+  icon: { id: "sencly:terminal" }
   default_quest_shape: "circle"
   quests: [
     {
       id: "5200000000000001"
-      x: -6.0d
-      y: -1.5d
+      x: -1.02d
+      y: -2.10d
       shape: "hexagon"
-      size: 1.5d
-      icon: { id: "minecraft:barrel" }
+      size: 1.15d
+      icon: { id: "sencly:terminal" }
       tasks: [{
         id: "5300000000000001"
-        type: "advancement"
-        advancement: "sencly:salvage"
+        type: "sencly:dispatch"
+        proof: "black_box"
+        focus: "sencly:terminal"
       }]
-    }
-    {
-      id: "5200000000000105"
-      x: -4.0d
-      y: -1.5d
-      shape: "hexagon"
-      size: 1.25d
-      dependencies: ["5200000000000001"]
-      icon: { id: "minecraft:crafting_table" }
-      tasks: [{
-        id: "5300000000000105"
-        type: "item"
-        item: { count: 1, id: "minecraft:crafting_table" }
-        consume_items: false
-      }]
-      rewards: [
-        { id: "5400000000000105", type: "item", item: { count: 1, id: "minecraft:oak_planks" }, count: 4 }
-      ]
-    }
-    {
-      id: "5200000000000101"
-      x: -2.0d
-      y: -1.5d
-      shape: "hexagon"
-      size: 1.25d
-      dependencies: ["5200000000000105"]
-      icon: { id: "minecraft:torch" }
-      tasks: [{
-        id: "5300000000000101"
-        type: "item"
-        item: { count: 1, id: "minecraft:torch" }
-        consume_items: false
-      }]
-      rewards: [
-        { id: "5400000000000104", type: "item", item: { count: 1, id: "minecraft:furnace" }, count: 1 }
-      ]
-    }
-    {
-      id: "5200000000000103"
-      x: 0.0d
-      y: -1.5d
-      shape: "hexagon"
-      size: 1.25d
-      dependencies: ["5200000000000101"]
-      icon: { id: "minecraft:barrel" }
-      tasks: [{
-        id: "5300000000000103"
-        type: "item"
-        item: { count: 1, id: "minecraft:barrel" }
-        consume_items: false
-      }]
-      rewards: [
-        { id: "5400000000000102", type: "item", item: { count: 1, id: "sencly:miner" }, count: 1 }
-        { id: "5401000000000102", type: "item", item: { count: 1, id: "sencly:belt" }, count: 8 }
-      ]
     }
     {
       id: "5200000000000002"
-      x: 2.0d
-      y: -1.5d
+      x: 1.02d
+      y: -2.10d
       shape: "hexagon"
-      size: 1.25d
-      dependencies: ["5200000000000103"]
-      icon: { id: "minecraft:spyglass" }
+      size: 1.15d
+      dependencies: ["5200000000000001"]
+      icon: { id: "sencly:terminal" }
       tasks: [{
         id: "5300000000000002"
-        type: "checkmark"
+        type: "sencly:dispatch"
+        proof: "mineral_scan|ore_produced"
+        focus: "sencly:terminal"
       }]
     }
     {
       id: "5200000000000003"
-      x: 4.0d
-      y: -1.5d
+      x: 3.07d
+      y: -2.10d
       shape: "hexagon"
-      size: 1.25d
+      size: 1.15d
       dependencies: ["5200000000000002"]
-      icon: { id: "minecraft:raw_copper" }
+      icon: { id: "sencly:miner" }
       tasks: [{
         id: "5300000000000003"
-        type: "item"
-        item: { count: 1, id: "minecraft:raw_copper" }
-        consume_items: false
+        type: "sencly:dispatch"
+        proof: "mine_copper"
+        focus: "sencly:miner"
       }]
       rewards: [
         { id: "5400000000000003", type: "item", item: { count: 1, id: "create:mechanical_press" }, count: 1 }
@@ -108,235 +56,153 @@
       ]
     }
     {
-      id: "5200000000000010"
-      x: 6.0d
-      y: -1.5d
+      id: "5200000000000013"
+      x: 5.12d
+      y: -2.10d
       shape: "hexagon"
-      size: 1.25d
+      size: 1.15d
       dependencies: ["5200000000000003"]
-      icon: { id: "minecraft:raw_iron" }
+      icon: { id: "sencly:belt" }
+      tasks: [{
+        id: "5300000000000013"
+        type: "sencly:dispatch"
+        proof: "belt_delivery"
+        focus: "sencly:belt"
+      }]
+      rewards: [
+        { id: "5400000000000013", type: "item", item: { count: 1, id: "minecraft:oak_planks" }, count: 6 }
+      ]
+    }
+    {
+      id: "5200000000000010"
+      x: 7.17d
+      y: -2.10d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000000013"]
+      icon: { id: "sencly:miner" }
       tasks: [{
         id: "5300000000000010"
-        type: "item"
-        item: { count: 1, id: "minecraft:raw_iron" }
-        consume_items: false
+        type: "sencly:dispatch"
+        proof: "mine_iron"
+        focus: "sencly:miner"
       }]
       rewards: [
         { id: "5400000000000010", type: "item", item: { count: 1, id: "minecraft:iron_nugget" }, count: 9 }
       ]
     }
     {
-      id: "5200000000000004"
-      x: 6.0d
-      y: 1.0d
+      id: "5200000000000014"
+      x: 9.22d
+      y: -2.10d
       shape: "hexagon"
-      size: 1.25d
+      size: 1.15d
       dependencies: ["5200000000000010"]
-      icon: { id: "create:copper_sheet" }
+      icon: { id: "sencly:smelter" }
       tasks: [{
-        id: "5300000000000004"
-        type: "item"
-        item: { count: 1, id: "create:copper_sheet" }
-        consume_items: false
+        id: "5300000000000014"
+        type: "sencly:dispatch"
+        proof: "smelted"
+        focus: "sencly:smelter"
       }]
       rewards: [
-        { id: "5400000000000004", type: "item", item: { count: 1, id: "minecraft:iron_ingot" }, count: 2 }
+        { id: "5400000000000014", type: "item", item: { count: 1, id: "minecraft:coal" }, count: 4 }
       ]
     }
     {
-      id: "6200000000000001"
-      x: 4.0d
-      y: 1.0d
+      id: "5200000000000007"
+      x: 9.22d
+      y: 0.00d
       shape: "hexagon"
-      size: 1.25d
-      dependencies: ["5200000000000004"]
-      icon: { id: "create:iron_sheet" }
+      size: 1.15d
+      dependencies: ["5200000000000014"]
+      icon: { id: "sencly:handoff" }
       tasks: [{
-        id: "6300000000000001"
-        type: "item"
-        item: { count: 1, id: "create:iron_sheet" }
-        consume_items: false
+        id: "5300000000000007"
+        type: "sencly:dispatch"
+        proof: "short_dock+warehouse_bound"
+        focus: "sencly:handoff"
       }]
-      rewards: [
-        { id: "6400000000000001", type: "item", item: { count: 1, id: "minecraft:copper_ingot" }, count: 2 }
-      ]
     }
     {
-      id: "6200000000000002"
-      x: 2.0d
-      y: 1.0d
+      id: "5200000000000008"
+      x: 7.17d
+      y: 0.00d
       shape: "hexagon"
-      size: 1.25d
-      dependencies: ["6200000000000001"]
-      icon: { id: "sencly:copper_wire" }
+      size: 1.15d
+      dependencies: ["5200000000000007"]
+      icon: { id: "sencly:handoff" }
       tasks: [{
-        id: "6300000000000002"
-        type: "item"
-        item: { count: 1, id: "sencly:copper_wire" }
-        consume_items: false
+        id: "5300000000000008"
+        type: "sencly:dispatch"
+        proof: "shuttle_launch"
+        focus: "sencly:handoff"
       }]
-      rewards: [
-        { id: "6400000000000002", type: "item", item: { count: 1, id: "create:shaft" }, count: 9 }
-      ]
     }
     {
-      id: "6200000000000003"
-      x: 0.0d
-      y: 1.0d
+      id: "5200000000000009"
+      x: 5.12d
+      y: 0.00d
       shape: "hexagon"
-      size: 1.25d
-      dependencies: ["6200000000000002"]
-      icon: { id: "sencly:coil" }
+      size: 1.15d
+      dependencies: ["5200000000000008"]
+      icon: { id: "sencly:warehouse" }
       tasks: [{
-        id: "6300000000000003"
-        type: "item"
-        item: { count: 1, id: "sencly:coil" }
-        consume_items: false
+        id: "5300000000000009"
+        type: "sencly:dispatch"
+        proof: "short_haul"
+        focus: "sencly:warehouse"
       }]
-      rewards: [
-        { id: "6400000000000003", type: "item", item: { count: 1, id: "minecraft:iron_ingot" }, count: 2 }
-      ]
-    }
-    {
-      id: "6200000000000005"
-      x: -2.0d
-      y: 1.0d
-      shape: "hexagon"
-      size: 1.25d
-      dependencies: ["6200000000000003"]
-      icon: { id: "sencly:motor" }
-      tasks: [{
-        id: "6300000000000005"
-        type: "item"
-        item: { count: 1, id: "sencly:motor" }
-        count: 3L
-        consume_items: false
-      }]
-      rewards: [
-        { id: "6400000000000005", type: "item", item: { count: 1, id: "minecraft:cobblestone" }, count: 8 }
-      ]
-    }
-    {
-      id: "5200000000000204"
-      x: -4.0d
-      y: 1.0d
-      shape: "hexagon"
-      size: 1.25d
-      dependencies: ["6200000000000005"]
-      icon: { id: "oritech:basic_generator_block" }
-      tasks: [{
-        id: "5300000000000204"
-        type: "item"
-        item: { count: 1, id: "oritech:basic_generator_block" }
-        count: 1L
-        consume_items: false
-      }]
-      rewards: [
-        { id: "5400000000000204", type: "item", item: { count: 1, id: "minecraft:coal" }, count: 6 }
-      ]
-    }
-    {
-      id: "5200000000000801"
-      x: -6.0d
-      y: 1.0d
-      shape: "hexagon"
-      size: 1.25d
-      dependencies: ["5200000000000204"]
-      icon: { id: "oritech:foundry_block" }
-      tasks: [{
-        id: "5300000000000801"
-        type: "item"
-        item: { count: 1, id: "oritech:foundry_block" }
-        count: 1L
-        consume_items: false
-      }]
-      rewards: [
-        { id: "5400000000000801", type: "item", item: { count: 1, id: "minecraft:iron_ingot" }, count: 4 }
-      ]
-    }
-    {
-      id: "6200000000000004"
-      x: -6.0d
-      y: 3.5d
-      shape: "hexagon"
-      size: 1.25d
-      dependencies: ["5200000000000801"]
-      icon: { id: "sencly:machine_frame" }
-      tasks: [{
-        id: "6300000000000004"
-        type: "item"
-        item: { count: 1, id: "sencly:machine_frame" }
-        consume_items: false
-      }]
-      rewards: [
-        { id: "6400000000000004", type: "item", item: { count: 1, id: "minecraft:smooth_stone" }, count: 3 }
-      ]
     }
     {
       id: "5200000000000802"
-      x: -3.0d
-      y: 3.5d
+      x: 3.07d
+      y: 0.00d
       shape: "hexagon"
-      size: 1.25d
-      dependencies: ["6200000000000004"]
+      size: 1.15d
+      dependencies: ["5200000000000009"]
       icon: { id: "sencly:assembler" }
       tasks: [{
         id: "5300000000000802"
-        type: "item"
-        item: { count: 1, id: "sencly:assembler" }
-        count: 1L
-        consume_items: false
+        type: "sencly:dispatch"
+        proof: "assembled"
+        focus: "sencly:assembler"
       }]
       rewards: [
         { id: "5400000000000802", type: "item", item: { count: 1, id: "minecraft:glass" }, count: 6 }
       ]
     }
     {
-      id: "5200000000000803"
-      x: 0.0d
-      y: 3.5d
+      id: "6200000000000007"
+      x: 1.02d
+      y: 0.00d
       shape: "hexagon"
-      size: 1.25d
+      size: 1.15d
       dependencies: ["5200000000000802"]
-      icon: { id: "sencly:matrix_lab" }
+      icon: { id: "sencly:circuit" }
       tasks: [{
-        id: "5300000000000803"
-        type: "item"
-        item: { count: 1, id: "sencly:matrix_lab" }
-        count: 1L
-        consume_items: false
+        id: "6300000000000007"
+        type: "sencly:dispatch"
+        proof: "circuit"
+        focus: "sencly:circuit"
       }]
       rewards: [
-        { id: "5400000000000803", type: "item", item: { count: 1, id: "minecraft:glass" }, count: 8 }
+        { id: "6400000000000007", type: "item", item: { count: 1, id: "minecraft:glass" }, count: 4 }
       ]
     }
     {
-      id: "5200000000000809"
-      x: 3.0d
-      y: 3.5d
-      shape: "hexagon"
-      size: 1.5d
-      dependencies: ["5200000000000803"]
-      icon: { id: "sencly:matrix_lab" }
-      tasks: [{
-        id: "5300000000000809"
-        type: "checkmark"
-      }]
-    }
-    {
       id: "5200000000000804"
-      x: 6.0d
-      y: 3.5d
+      x: -1.02d
+      y: 0.00d
       shape: "hexagon"
-      size: 1.5d
-      dependencies: ["5200000000000809"]
+      size: 1.15d
+      dependencies: ["6200000000000007"]
       icon: { id: "sencly:power_data" }
       tasks: [{
         id: "5300000000000804"
-        type: "item"
-        item: { count: 1, id: "sencly:power_data" }
-        count: 8L
-        consume_items: false
+        type: "sencly:dispatch"
+        proof: "power_data"
+        focus: "sencly:power_data"
       }]
       rewards: [
         { id: "5400000000000804", type: "item", item: { count: 1, id: "minecraft:paper" }, count: 4 }
@@ -344,56 +210,76 @@
       ]
     }
     {
-      id: "5200000000000007"
+      id: "5200000000000103"
+      x: -1.02d
+      y: 2.10d
+      shape: "circle"
       optional: true
-      x: -5.0d
-      y: -3.5d
-      size: 0.875d
+      dependencies: ["5200000000000001"]
+      icon: { id: "minecraft:barrel" }
+      tasks: [{
+        id: "5300000000000103"
+        type: "item"
+        item: { count: 1, id: "minecraft:barrel" }
+        count: 1L
+        consume_items: false
+      }]
+      rewards: [
+        { id: "5400000000000102", type: "item", item: { count: 1, id: "sencly:miner" }, count: 1 }
+        { id: "5401000000000102", type: "item", item: { count: 1, id: "sencly:belt" }, count: 8 }
+      ]
+    }
+    {
+      id: "5200000000000105"
+      x: -3.07d
+      y: 2.10d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000000103"]
+      icon: { id: "minecraft:crafting_table" }
+      tasks: [{
+        id: "5300000000000105"
+        type: "item"
+        item: { count: 1, id: "minecraft:crafting_table" }
+        count: 1L
+        consume_items: false
+      }]
+      rewards: [
+        { id: "5400000000000105", type: "item", item: { count: 1, id: "minecraft:oak_planks" }, count: 4 }
+      ]
+    }
+    {
+      id: "5200000000000101"
+      x: -5.12d
+      y: 2.10d
+      shape: "circle"
+      optional: true
       dependencies: ["5200000000000105"]
-      icon: { id: "minecraft:book" }
-      tasks: [{
-        id: "5300000000000007"
-        type: "checkmark"
-      }]
-    }
-    {
-      id: "5200000000000008"
-      optional: true
-      x: -3.0d
-      y: -3.5d
-      size: 0.875d
-      icon: { id: "minecraft:chest" }
-      dependencies: ["5200000000000007"]
-      tasks: [{
-        id: "5300000000000008"
-        type: "checkmark"
-      }]
-    }
-    {
-      id: "5200000000000009"
-      optional: true
-      x: -1.0d
-      y: -3.5d
-      size: 0.875d
-      dependencies: ["5200000000000101"]
       icon: { id: "minecraft:torch" }
       tasks: [{
-        id: "5300000000000009"
-        type: "checkmark"
+        id: "5300000000000101"
+        type: "item"
+        item: { count: 1, id: "minecraft:torch" }
+        count: 1L
+        consume_items: false
       }]
+      rewards: [
+        { id: "5400000000000104", type: "item", item: { count: 1, id: "minecraft:furnace" }, count: 1 }
+      ]
     }
     {
       id: "5200000000000102"
+      x: -7.17d
+      y: 2.10d
+      shape: "circle"
       optional: true
-      x: 1.0d
-      y: -3.5d
-      size: 0.875d
       dependencies: ["5200000000000101"]
       icon: { id: "minecraft:chest" }
       tasks: [{
         id: "5300000000000102"
         type: "item"
         item: { count: 1, id: "minecraft:chest" }
+        count: 1L
         consume_items: false
       }]
       rewards: [
@@ -402,15 +288,17 @@
     }
     {
       id: "5200000000000104"
+      x: -9.22d
+      y: 2.10d
+      shape: "circle"
       optional: true
-      x: 3.0d
-      y: -3.5d
-      size: 0.875d
-      icon: { id: "sencly:terminal" }
-      dependencies: ["5200000000000103"]
+      dependencies: ["5200000000000102"]
+      icon: { id: "sencly:line_probe" }
       tasks: [{
         id: "5300000000000104"
-        type: "checkmark"
+        type: "sencly:dispatch"
+        proof: "belt_probe"
+        focus: "sencly:line_probe"
       }]
       rewards: [
         { id: "5400000000000103", type: "item", item: { count: 1, id: "minecraft:baked_potato" }, count: 4 }

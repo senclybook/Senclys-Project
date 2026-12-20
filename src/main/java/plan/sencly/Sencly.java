@@ -84,8 +84,16 @@ public final class Sencly {
         events.addListener(this::login);
         events.addListener(this::useBlock);
         events.addListener(this::useAir);
+        events.addListener((PlayerInteractEvent.RightClickBlock e)->{
+            if(e.isCanceled()||e.getHand()!=net.minecraft.world.InteractionHand.MAIN_HAND||
+                    !(e.getEntity() instanceof ServerPlayer p)||p.isSpectator()||!e.getItemStack().isEmpty())return;
+            var id=net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(e.getLevel().getBlockState(e.getPos()).getBlock());
+            if(id.getNamespace().equals("create")&&id.getPath().equals("hand_crank")
+                    &&plan.sencly.multiblock.MultiblockHost.editAllowed(p,e.getPos()))
+                plan.sencly.research.Research.record(p.serverLevel(),plan.sencly.research.Research.teamId(p),"crank_visit");
+        });
         events.addListener(this::tick);
-        if (net.neoforged.fml.ModList.get().isLoaded("ftbquests")) EquipmentQuests.register();
+        if (net.neoforged.fml.ModList.get().isLoaded("ftbquests")) DispatchTask.register(bus);
     }
 
     private static class TipItem extends Item {

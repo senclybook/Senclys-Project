@@ -94,6 +94,11 @@ public final class TowerScreen extends AbstractContainerScreen<TowerMenu>{
         ui.start(g,leftPos,topPos,imageWidth,imageHeight,mx,my);
         ui.text(title,13,6,104,ICE);
         ui.text(num(menu.view.getInt("Energy")+" FE"),119,6,72,BLUE);
+        if(menu.large()){
+            int fee=LogisticsMath.Vehicle.WARP.fuel(0),stored=menu.view.getInt("OrbitalFE");
+            ui.bar(119,16,72,stored,fee,stored>=fee?TEAL:AMBER);
+            if(mx>=leftPos+119&&mx<leftPos+191&&my>=topPos&&my<=topPos+20)ui.hover=f("orbit_fee",stored,fee);
+        }
         ui.text(f("live",menu.view.getInt("Active"),menu.view.getInt("Trips")),194,6,113,TEAL);
         g.fill(171,20,172,222,EDGE);
         for(int i=0;i<16;i++){

@@ -27,7 +27,7 @@ final class FreightTicket{
     Delay delay=Delay.NONE;
     String lane;
     long start,finish;
-    boolean external;
+    boolean external,orbital;
     CourierEntity visual;
 
     private FreightTicket(long number,UUID order,Vehicle v,FreightAddress owner,ItemStack carrier){
@@ -75,7 +75,7 @@ final class FreightTicket{
         t.putLong("ID",id);if(order!=null)t.putUUID("Order",order);
         t.putString("Leg",leg.name());t.putString("Delay",delay.name());t.putString("Vehicle",vehicle.name());
         t.put("Base",base.save());t.put("From",from.save());t.put("To",to.save());
-        t.putInt("Withdraw",sourceSlot);t.putInt("Unload",targetSlot);t.putBoolean("External",external);
+        t.putInt("Withdraw",sourceSlot);t.putInt("Unload",targetSlot);t.putBoolean("External",external);t.putBoolean("OrbitalFE",orbital);
         t.putLong("Pad",home.asLong());t.putLong("Departure",origin.asLong());t.putLong("Arrival",destination.asLong());
         t.putString("Lane",lane);t.putLong("Start",start);t.putLong("Finish",finish);
         if(!carrier.isEmpty())t.put("Carrier",carrier.save(lookup));
@@ -91,7 +91,7 @@ final class FreightTicket{
             row.from=FreightAddress.load(tag.getCompound("From"));row.to=FreightAddress.load(tag.getCompound("To"));
             if(row.id<=0||row.base==null||row.from==null||row.to==null)return null;
             row.sourceSlot=tag.getInt("Withdraw");row.targetSlot=tag.getInt("Unload");
-            row.external=tag.getBoolean("External");row.lane=tag.getString("Lane");
+            row.external=tag.getBoolean("External");row.orbital=tag.getBoolean("OrbitalFE");row.lane=tag.getString("Lane");
             row.home=BlockPos.of(tag.getLong("Pad"));row.origin=BlockPos.of(tag.getLong("Departure"));
             row.destination=BlockPos.of(tag.getLong("Arrival"));
             row.start=tag.getLong("Start");row.finish=tag.getLong("Finish");

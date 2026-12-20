@@ -87,6 +87,7 @@ final class FreightNet{
         if(team==null||anchor!=null&&!anchor.team().equals(team))return;
         var desk=new Desk(UUID.randomUUID(),team,anchor,slot,p.level().getGameTime());
         open.put(p,desk);snapshot(p,desk,0,true);
+        if(!p.isSpectator())Research.record(p.serverLevel(),desk.owner,"waybill_desk");
     }
     private static void handle(ServerPlayer p,Control m){
         if(p.isSpectator()||!p.isAlive())return;
@@ -122,7 +123,14 @@ final class FreightNet{
         }else if(m.action==8&&terminal){
             open.remove(p);Industry.survey(p);return;
         }else if(m.action>=1&&m.action<=5&&terminal&&p.mayBuild()){
+            var order=db.orders.find(desk.owner,m.key);
+            int size=db.orders.forTeam(desk.owner).size();
+            boolean paused=order!=null&&order.paused;
             db.orders.action(desk.owner,m.key,m.action,m.fields());
+            if(order!=null&&m.action==2&&db.orders.forTeam(desk.owner).size()>size)
+                Research.record(p.serverLevel(),desk.owner,"order_copy");
+            if(order!=null&&m.action==3&&paused!=order.paused)
+                Research.record(p.serverLevel(),desk.owner,"order_pause");
         }
         snapshot(p,desk,m.index,false);
     }

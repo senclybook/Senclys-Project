@@ -129,7 +129,7 @@ public final class MatrixJei implements IModPlugin {
         registration.addRecipeCategories(
             new AssemblyCategory(gui, ASSEMBLY_TYPE),
             new AssemblyCategory(gui, COMPAT_TYPE),
-            new MatrixCategory(gui),
+            new MatrixCategory(gui),new GenerationJei(gui),
             new MetalCategory(gui, true),
             new MetalCategory(gui, false),
             new WorksCategory(gui,0), new WorksCategory(gui,1), new WorksCategory(gui,2),
@@ -156,6 +156,7 @@ public final class MatrixJei implements IModPlugin {
         registration.addRecipes(MATRIX_TYPE, orderedMatrices);
 
         ProcessJei.orders(registration);
+        GenerationJei.orders(registration);
         registerMetalRecipes(registration);
         registerAssembly(registration);
 
@@ -233,6 +234,7 @@ public final class MatrixJei implements IModPlugin {
         for (int i=0;i<3;i++) registration.addRecipeCatalyst(worksIcon(i),worksType(i));
         registration.addRecipeCatalysts(MATRIX_TYPE, MatrixContent.LAB.get());
         ProcessJei.machines(registration);
+        GenerationJei.plants().forEach(b->registration.addRecipeCatalyst(b,GenerationJei.TYPE));
         registerMetalCatalysts(registration);
 
         registration.addRecipeCatalysts(MultiblockJei.TYPE,MultiblockBlocks.PROJECTOR.get());

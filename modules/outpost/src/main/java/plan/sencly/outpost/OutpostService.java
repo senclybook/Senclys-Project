@@ -67,6 +67,7 @@ public final class OutpostService {
             double d = Math.hypot(pos.getX() - r.home.getX(), pos.getZ() - r.home.getZ());
             if (d < 48 || d > 80) { tell(p, "水平距离需为 48～80 格，当前约 " + Math.round(d) + " 格。"); return; }
             r.front = pos;
+            plan.sencly.research.Research.record(level,plan.sencly.research.Research.teamId(p),"front_online");
             Relay.refresh(level,r,pos);
             r.setDirty();
             tell(p, level.getBlockEntity(pos) instanceof Relay.Station

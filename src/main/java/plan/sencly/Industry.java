@@ -215,6 +215,7 @@ final class Industry {
                     ? "试着前往新平原或沙漠。" : "请前往未探索的地表再试。"));
             return;
         }
+        plan.sencly.research.Research.record(level,plan.sencly.research.Research.teamId(p),"mineral_scan");
         long now=level.getGameTime();
         found.entrySet().stream()
             .sorted(java.util.Comparator.comparingDouble(e->e.getValue().distSqr(origin)))

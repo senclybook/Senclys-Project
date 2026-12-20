@@ -63,7 +63,8 @@ public final class MultiblockPreviewRenderer {
             else {
                 String id=BuiltInRegistries.BLOCK.getKey(mc.level.getBlockState(p).getBlock()).toString();
                 var slot=positions.get(p);
-                if(state!=State.ORIENTATION&&(ghost.expected().equals(id)||slot!=null&&h.design().accepts(slot,id)
+                if(state!=State.ORIENTATION&&(ghost.expected().equals(id)||slot!=null&&h.choices().pinned(slot)==null
+                        &&h.design().accepts(slot,id)
                         &&!(ghost.role()==Role.HEAT_COIL&&state==State.OCCUPIED)))state=State.PRESENT;
                 else if(!id.equals(ghost.old())||state==State.PRESENT)
                     state=MultiblockBlueprint.isAir(id)?State.MISSING:State.OCCUPIED;
@@ -89,7 +90,7 @@ public final class MultiblockPreviewRenderer {
         return h;
     }
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event){
-        MultiblockNet.clearPreview();positions.clear();visible.clear();first=null;
+        MultiblockNet.clearPreview();AssemblyView.forget();positions.clear();visible.clear();first=null;
     }
     @SubscribeEvent public static void render(RenderLevelStageEvent event){
         if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES)return;

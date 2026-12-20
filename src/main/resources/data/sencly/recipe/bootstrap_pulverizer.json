@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "SIS",
+    "BCB",
+    "SMS"
+  ],
+  "key": {
+    "S": {
+      "item": "oritech:steel_ingot"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "B": {
+      "item": "minecraft:copper_block"
+    },
+    "C": {
+      "item": "minecraft:piston"
+    },
+    "M": {
+      "item": "sencly:motor"
+    }
+  },
+  "result": {
+    "id": "oritech:pulverizer_block",
+    "count": 1
+  }
+}

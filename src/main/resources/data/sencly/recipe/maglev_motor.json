@@ -1,0 +1,27 @@
+{
+  "type": "sencly:assembly",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:vector_motor"
+    },
+    "B": {
+      "item": "sencly:titanium_frame"
+    },
+    "C": {
+      "item": "sencly:logic_die"
+    },
+    "D": {
+      "item": "sencly:particle_container"
+    }
+  },
+  "result": {
+    "id": "sencly:maglev_motor",
+    "count": 2
+  },
+  "ticks": 200,
+  "requires": "orbital_fabrication"
+}

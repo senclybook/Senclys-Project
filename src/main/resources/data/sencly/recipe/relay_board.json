@@ -1,0 +1,26 @@
+{
+  "type": "sencly:assembly",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:vacuum_tube"
+    },
+    "B": {
+      "item": "sencly:circuit"
+    },
+    "C": {
+      "item": "sencly:coil"
+    },
+    "D": {
+      "item": "minecraft:redstone"
+    }
+  },
+  "result": {
+    "id": "sencly:relay_board",
+    "count": 2
+  },
+  "ticks": 100
+}

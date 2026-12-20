@@ -50,10 +50,7 @@ public interface MultiblockHost {
         Active.SITES.remove(host);
     }
     static String required(MultiblockBlueprint bp,int tiers){
-        if(bp==MultiblockBlueprint.MATRIX_TOWER)return tiers>1?"parallel_lab":"energy";
-        if(bp==MultiblockBlueprint.CHEMICAL_TOWER&&tiers>1)return "wet_separation";
-        if(bp==MultiblockBlueprint.ORBITAL_LINE&&tiers>1)return "parallel_fabrication";
-        return ProcessAccess.minimum(bp.controllerId());
+        return plan.sencly.research.ProductionPolicy.formation(bp,tiers);
     }
     static boolean permitted(ServerLevel world,MultiblockHost host,MultiblockBlueprint bp,int tiers){
         if(bp.version()==1&&version(host)==1)return true;
@@ -148,7 +145,16 @@ public interface MultiblockHost {
             final var layout=bp.slotsForTiers(check.tiers());
             Set<BlockPos> body=new HashSet<>();
             for(Slot s:layout)if(s.solid())body.add(toBlockPos(s.place(at,direction)));
-            for(Slot slot:bp.slotsForTiers(check.tiers())){
+            var checkedMaterials=new HashMap<String,Boolean>();
+            for(Slot slot:layout){
+                if(bp.version()!=1&&(slot.role()==Role.HEAT_COIL||slot.role()==Role.POWER_PORT)){
+                    var where=slot.place(at,direction);
+                    String installed=probe.blockAt(where);
+                    // A higher fitting must be unlocked by the controller owner as well as the installer.
+                    if(!checkedMaterials.computeIfAbsent(installed,id->ProcessAccess.allowed(world,host.factoryTeam(),id,""))){
+                        check=check.reject(where,slot.role(),slot.preferredBlockId());break;
+                    }
+                }
                 if(!slot.role().port()&&bp.version()!=1)continue;
                 var p=toBlockPos(slot.place(at,check.facing()));
                 var entity=world.getBlockEntity(p);

@@ -78,8 +78,7 @@ final class StockGuide {
         for(var job:MatrixManufacturer.RECIPES){
             Item out=resolve(job.product());
             if(out==Items.AIR)continue;
-            String gate=MatrixManufacturer.requiredTech(job.product());
-            routes(out).produces(MatrixContent.LAB.get().asItem(),gate==null?"":gate);
+            routes(out).produces(MatrixContent.LAB.get().asItem(),job.gate());
             for(var part:job.inputs().keySet())ingredient(resolve(part),out);
         }
         for(var holder:recipes.getRecipes().stream()

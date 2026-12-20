@@ -1,0 +1,326 @@
+gate	sencly:vacuum_furnace	energy
+gate	sencly:liquid_drum	energy
+gate	sencly:line_probe	energy
+gate	sencly:coke	energy
+gate	sencly:service_kit	energy
+gate	sencly:coal_tar	energy
+gate	sencly:mixed_tailings	energy
+gate	sencly:sealed_bearing	mechanization
+gate	sencly:iron_concentrate	mechanization
+gate	sencly:nickel_concentrate	mechanization
+gate	sencly:recovery_pellet	mechanization
+gate	sencly:reduction_nozzle	metallurgy
+gate	sencly:graphite	metallurgy
+gate	sencly:pure_silicon	metallurgy
+gate	sencly:sponge_silicon	metallurgy
+gate	sencly:washed_sand	metallurgy
+gate	sencly:pitch	chemistry
+gate	sencly:fuel_pellet	chemistry
+gate	sencly:solar_panel	chemistry
+gate	sencly:crude_oil	chemistry
+gate	sencly:synthesis_gas	chemistry
+gate	sencly:hydrogen	chemistry
+gate	sencly:silica_slurry	chemistry
+gate	sencly:distillate	chemistry
+gate	sencly:heavy_oil	chemistry
+gate	sencly:spent_wash	chemistry
+gate	sencly:contact_bed	wet_separation
+gate	sencly:nickel_mesh	wet_separation
+gate	sencly:pump_rotor	wet_separation
+gate	sencly:leach_residue	wet_separation
+gate	sencly:nickel_oxide	wet_separation
+gate	sencly:nickel_ingot	wet_separation
+gate	sencly:sulfur_dust	wet_separation
+gate	sencly:copper_concentrate	wet_separation
+gate	sencly:spent_catalyst	wet_separation
+gate	sencly:oxygen	wet_separation
+gate	sencly:sulfur_dioxide	wet_separation
+gate	sencly:sulfur_trioxide	wet_separation
+gate	sencly:sulfuric_solution	wet_separation
+gate	sencly:nickel_solution	wet_separation
+gate	sencly:copper_solution	wet_separation
+gate	sencly:organic_crystal	structure
+gate	sencly:graphene	structure
+gate	sencly:coolant	structure
+gate	sencly:jam_alarm	precision
+gate	sencly:photoresist	precision
+gate	sencly:propellant	shipbuilding
+gate	sencly:titanium_concentrate	interstellar_flight
+gate	sencly_stellaris:titanium_dust	titanium_metallurgy
+gate	sencly:titanium_crystal	titanium_metallurgy
+gate	sencly:carbon_nanotube	orbital_fabrication
+gate	sencly:cracking_catalyst	distillation
+gate	sencly:light_fraction	distillation
+gate	sencly:polymer_catalyst	continuous_chemistry
+gate	sencly:polyethylene	continuous_chemistry
+gate	sencly:ethylene	continuous_chemistry
+gate	sencly:deuterium	cold_chain
+gate	sencly:birefringent_grain	gravity_matrix
+gate	sencly:fusion_pellet	fusion
+gate	sencly:helium	fusion
+gate	sencly_outpost:arc_sentry	energy
+gate	sencly:thermal_jacket	flight_gear
+gate	sencly:regulator	flight_gear
+gate	sencly:sealed_liner	flight_gear
+gate	sencly:magnetic_sole	flight_gear
+gate	sencly:extractor_mk3	titanium_metallurgy
+gate	sencly:pulse_head	titanium_metallurgy
+gate	sencly:cargo_brace	titanium_metallurgy
+gate	sencly:cargo_carousel	interstellar_logistics
+gate	sencly:sensor_head	precision
+gate	sencly:radiator_panel	precision
+gate	sencly:thermal_tile	precision
+gate	sencly:flight_cell	precision
+gate	sencly:heat_exchanger	precision
+gate	sencly:sealed_manifold	precision
+gate	sencly:valve_bank	precision
+gate	sencly:clean_casing	precision
+gate	sencly:insulating_tape	structure
+gate	sencly:process_seal	structure
+gate	sencly:energy_cell	structure
+gate	sencly:energy_exchanger	structure
+gate	sencly:launch_cradle	shipbuilding
+gate	sencly:structural_rib	shipbuilding
+gate	sencly:fuel_injector	shipbuilding
+gate	sencly:magnetic_nozzle	shipbuilding
+gate	sencly:vacuum_joint	shipbuilding
+gate	sencly:control_rack	information_matrix
+gate	sencly:graviton_lens	information_matrix
+gate	sencly:casimir_crystal	information_matrix
+gate	sencly:strange_matter	gravity_matrix
+gate	sencly:oil_derrick	chemistry
+gate	sencly:gas_pipe	chemistry
+gate	sencly:gas_pump	chemistry
+gate	sencly:gas_holder	chemistry
+gate	sencly:gas_cylinder	chemistry
+gate	sencly:mineral_separator	mechanization
+gate	sencly:equipment_bench	precision
+gate	sencly:material_data	energy
+gate	sencly:energy_substrate	energy
+gate	sencly:accumulator	energy
+gate	sencly:thermal_generator	energy
+gate	sencly:copper_bus	energy
+gate	sencly:load_beam	energy
+gate	sencly:lift_shaft	energy
+gate	sencly:guidance_beacon	energy
+gate	sencly:power_spine	energy
+gate	sencly:cooling_loop	energy
+gate	sencly:exhaust_duct	energy
+gate	sencly:service_panel	energy
+gate	sencly:input_bus	energy
+gate	sencly:output_bus	energy
+gate	sencly:silencer	energy
+gate	sencly:timing_tensioner	mechanization
+gate	sencly:timing_belt	mechanization
+gate	sencly:miner_mk2	mechanization
+gate	sencly:sequencer	mechanization
+gate	sencly:induction_furnace	metallurgy
+gate	sencly:induction_coil	metallurgy
+gate	sencly:alloy_steel	metallurgy
+gate	sencly:silicon_boule	metallurgy
+gate	sencly:refractory_lining	metallurgy
+gate	sencly:chemical_reactor	chemistry
+gate	sencly:chem_casing	chemistry
+gate	sencly:liquid_inlet	chemistry
+gate	sencly:liquid_outlet	chemistry
+gate	sencly:gas_inlet	chemistry
+gate	sencly:gas_outlet	chemistry
+gate	sencly:pipe_rack	chemistry
+gate	sencly:reaction_tray	chemistry
+gate	sencly:circulation_pump	chemistry
+gate	sencly:focus_lens	chemistry
+gate	sencly:plastic_sheet	chemistry
+gate	sencly:silicon_wafer	chemistry
+gate	sencly:refined_fuel	chemistry
+gate	sencly:process_board	structure
+gate	sencly:structure_substrate	structure
+gate	sencly:fabrication_data	structure
+gate	sencly:crystal_lattice	structure
+gate	sencly:plant_cable	grid_engineering
+gate	sencly:plant_power_inlet	grid_engineering
+gate	sencly:transformer	grid_engineering
+gate	sencly:plant_cell	grid_engineering
+gate	sencly:gas_turbine	grid_engineering
+gate	sencly:wash_plant	wet_separation
+gate	sencly:electrolyzer	wet_separation
+gate	sencly:alignment_stage	precision
+gate	sencly:sealed_frame	precision
+gate	sencly:vector_motor	precision
+gate	sencly:particle_container	precision
+gate	sencly:servo_press	precision
+gate	sencly:lithography_array	lithography
+gate	sencly:logic_die	lithography
+gate	sencly:flight_computer	lithography
+gate	sencly:clean_filter	lithography
+gate	sencly:focus_array	lithography
+gate	sencly_stellaris:star_chart	orbital_survey
+gate	sencly:jetpack	flight_gear
+gate	sencly:visor_mk2	flight_gear
+gate	sencly:extractor_mk2	flight_gear
+gate	sencly:eva_helmet	flight_gear
+gate	sencly:eva_chest	flight_gear
+gate	sencly:eva_legs	flight_gear
+gate	sencly:eva_boots	flight_gear
+gate	sencly:shipyard	shipbuilding
+gate	sencly:keel_section	shipbuilding
+gate	sencly:propellant_tank	shipbuilding
+gate	sencly:avionics_bay	shipbuilding
+gate	sencly:thruster_pair	shipbuilding
+gate	sencly:attitude_pack	shipbuilding
+gate	sencly:heat_shield	shipbuilding
+gate	sencly:keel_clamp	shipbuilding
+gate	sencly:berth_deck	shipbuilding
+gate	sencly:hydraulic_clamp	shipbuilding
+gate	sencly_stellaris:orbital_thruster	shipbuilding
+gate	sencly_stellaris:starship	interstellar_flight
+gate	sencly_stellaris:titanium_alloy	titanium_metallurgy
+gate	sencly:titanium_frame	titanium_metallurgy
+gate	sencly:miner_mk3	titanium_metallurgy
+gate	sencly:maglev_motor	orbital_fabrication
+gate	sencly:photonic_core	orbital_fabrication
+gate	sencly:ducted_fan	orbital_fabrication
+gate	sencly:line_arm	orbital_fabrication
+gate	sencly:line_rail	orbital_fabrication
+gate	sencly:orbital_line	orbital_fabrication
+gate	sencly:logistics_casing	orbital_fabrication
+gate	sencly:work_cell	orbital_fabrication
+gate	sencly:planetary_tower	planetary_logistics
+gate	sencly:logistics_drone	planetary_logistics
+gate	sencly:grid_cable	planetary_logistics
+gate	sencly:grid_power_inlet	planetary_logistics
+gate	sencly:grid_cell	planetary_logistics
+gate	sencly:combined_cycle	planetary_logistics
+gate	sencly:nav_module	planetary_logistics
+gate	sencly:freight_trunk	planetary_logistics
+gate	sencly:maglev_belt	rapid_haul
+gate	sencly:guide_rail	rapid_haul
+gate	sencly:mining_field	extraction
+gate	sencly:routing_data	information_matrix
+gate	sencly:routing_chip	information_matrix
+gate	sencly:photon_film	information_matrix
+gate	sencly:solar_sail	information_matrix
+gate	sencly:fractionator	distillation
+gate	sencly:blast_stack	industrial_furnace
+gate	sencly:reaction_plant	continuous_chemistry
+gate	sencly:processing_array	parallel_fabrication
+gate	sencly:interstellar_tower	interstellar_logistics
+gate	sencly:logistics_vessel	interstellar_logistics
+gate	sencly:warp_drive	interstellar_logistics
+gate	sencly:gantry_hoist	interstellar_logistics
+gate	sencly:cryopump	cold_chain
+gate	sencly:orbital_data	gravity_matrix
+gate	sencly:superconducting_ring	gravity_matrix
+gate	sencly:space_warper	gravity_matrix
+gate	sencly:pressure_frame	gravity_matrix
+gate	sencly:transit_cable	gravity_matrix
+gate	sencly:transit_cell	gravity_matrix
+gate	sencly:transit_power_inlet	gravity_matrix
+gate	sencly:generator_bus	gravity_matrix
+gate	sencly:fusion_station	fusion
+gate	sencly:field_coil	fusion
+gate	sencly:pair_loader	throughput
+gate	sencly:pair_unloader	throughput
+gate	sencly:stellar_frame	stellar_materials
+gate	sencly:stellar_alloy	stellar_materials
+gate	sencly:phase_coil	stellar_materials
+gate	sencly:quantum_core	stellar_materials
+gate	sencly:rail_ejector	dyson_swarm
+gate	sencly:ray_receiver	dyson_swarm
+gate	sencly:vertical_silo	dyson_swarm
+gate	sencly:stellar_chip	dyson_swarm
+gate	sencly:ejector_rail	dyson_swarm
+gate	sencly:silo_brace	dyson_swarm
+gate	sencly:receiver_mirror	dyson_swarm
+gate	sencly:carrier_rocket	dyson_swarm
+gate	sencly:dyson_casing	dyson_swarm
+gate	sencly:superconducting_link	dyson_swarm
+gate	sencly:critical_photon	antimatter_engineering
+gate	sencly:antimatter	antimatter_engineering
+gate	sencly:annihilation_sphere	annihilation_containment
+gate	sencly:antimatter_fuel_rod	annihilation_containment
+gate	sencly:deep_space_data	universe_matrix
+gate	sencly:artificial_star_core	artificial_star
+gate	sencly:stellar_generator	artificial_star
+tech	energy		4 0 0 0 0 0	power_data	sencly:material_data
+tech	mechanization	energy	5 2 0 0 0 0	servo_motor	sencly:timing_belt
+tech	metallurgy	energy	8 3 0 0 0 0		sencly:induction_furnace
+tech	chemistry	energy	8 3 0 0 0 0		sencly:chemical_reactor
+tech	grid_engineering	mechanization	10 4 0 0 0 0		sencly:transformer
+tech	wet_separation	chemistry mechanization metallurgy	8 6 0 0 0 0		sencly:wash_plant
+tech	structure	metallurgy chemistry mechanization	12 8 0 0 0 0	alloy_steel plastic_sheet	sencly:fabrication_data
+tech	precision	structure grid_engineering	12 8 6 0 0 0		sencly:vector_motor
+tech	parallel_lab	structure	8 8 4 0 0 0		sencly:matrix_lab
+tech	lithography	precision	14 10 6 0 0 0	silicon_wafer	sencly:lithography_array
+tech	orbital_survey	structure	10 8 4 0 0 0		sencly_stellaris:star_chart
+tech	flight_gear	precision	10 8 4 0 0 0		sencly:jetpack
+tech	shipbuilding	lithography orbital_survey	14 10 8 0 0 0	flight_computer survey	sencly:shipyard
+tech	interstellar_flight	shipbuilding	18 14 10 0 0 0	orbital_thruster	sencly_stellaris:starship
+tech	titanium_metallurgy	interstellar_flight	20 14 10 0 0 0	sample_return	sencly_stellaris:titanium_alloy
+tech	orbital_fabrication	titanium_metallurgy	22 16 12 0 0 0	titanium_alloy	sencly:orbital_line
+tech	planetary_logistics	orbital_fabrication	22 18 12 0 0 0	photonic_core	sencly:planetary_tower
+tech	rapid_haul	planetary_logistics wet_separation	20 18 12 0 0 0		sencly:maglev_belt
+tech	extraction	planetary_logistics wet_separation	16 16 10 0 0 0		sencly:mining_field
+tech	information_matrix	planetary_logistics	26 18 14 0 0 0	delivery	sencly:routing_data
+tech	recovery	wet_separation information_matrix	18 12 10 4 0 0		sencly:wash_plant
+tech	throughput	information_matrix	18 12 10 4 0 0		sencly:pair_loader
+tech	distillation	information_matrix chemistry	22 16 12 5 0 0		sencly:fractionator
+tech	industrial_furnace	information_matrix metallurgy	22 16 12 5 0 0		sencly:blast_stack
+tech	continuous_chemistry	distillation	24 18 12 6 0 0		sencly:reaction_plant
+tech	parallel_fabrication	information_matrix	22 18 14 6 0 0		sencly:processing_array
+tech	interstellar_logistics	information_matrix parallel_fabrication	28 24 18 8 0 0	logistics_drone	sencly:interstellar_tower
+tech	cold_chain	continuous_chemistry	26 18 14 8 0 0		sencly:cryopump
+tech	gravity_matrix	interstellar_logistics wet_separation	30 24 18 10 0 0	freight_return	sencly:orbital_data
+tech	fusion	gravity_matrix cold_chain	32 24 20 14 6 0		sencly:fusion_station
+tech	stellar_materials	gravity_matrix industrial_furnace	34 26 20 14 6 0	superconducting_ring	sencly:phase_coil
+tech	dyson_swarm	stellar_materials fusion rapid_haul	36 28 22 18 8 0	stellar_alloy	sencly:rail_ejector
+tech	antimatter_engineering	dyson_swarm	40 32 24 20 10 0	orbital_power	sencly:critical_photon
+tech	annihilation_containment	antimatter_engineering	44 34 26 20 12 0	antimatter	sencly:annihilation_sphere
+tech	universe_matrix	annihilation_containment	48 36 28 24 14 0	antimatter_fuel_rod	sencly:deep_space_data
+tech	automated_sails	universe_matrix	0 0 20 18 12 4		sencly:solar_sail
+tech	logistics_autonomy	universe_matrix	0 0 20 18 12 4		sencly:logistics_vessel
+tech	remote_power	universe_matrix	0 0 24 20 14 6		sencly:ray_receiver
+tech	artificial_star	universe_matrix	52 40 32 28 16 8		sencly:artificial_star_core
+tech	expedition	planetary_logistics	14 12 8 0 0 0	defense/field_supply	sencly:logistics_drone
+study	sencly:power_data		60	4	minecraft:glass*2 minecraft:redstone*1 sencly:coil*1
+study	sencly:material_data	energy	100	4	sencly:circuit*1 sencly:coil*1 sencly:energy_substrate*1 sencly:vacuum_tube*1
+study	sencly:fabrication_data	structure	140	4	sencly:micro_crystal*1 sencly:process_board*1 sencly:processor*1 sencly:structure_substrate*1
+study	sencly:routing_data	information_matrix	180	4	sencly:nav_module*1 sencly:plastic_sheet*2 sencly:silicon_wafer*2 sencly_stellaris:titanium_alloy*1
+study	sencly:orbital_data	gravity_matrix	220	4	sencly:casimir_crystal*1 sencly:graviton_lens*1 sencly:nav_module*1 sencly:routing_data*1
+study	sencly:deep_space_data	universe_matrix	360	4	sencly:antimatter*2 sencly:critical_photon*2 sencly:orbital_data*1 sencly:routing_data*1
+bus	sencly:energy_hatch	1000
+bus	sencly:plant_power_inlet	4000
+bus	sencly:grid_power_inlet	16000
+bus	sencly:transit_power_inlet	64000
+site	matrix_tower	sencly:matrix_lab	1	energy	5×5×6	94	sencly:energy_hatch*1 sencly:guidance_beacon*1 sencly:input_bus*1 sencly:lift_shaft*3 sencly:load_beam*22 sencly:machine_casing*51 sencly:output_bus*1 sencly:power_spine*3 sencly:research_glass*9 sencly:service_panel*1
+site	matrix_tower	sencly:matrix_lab	2	parallel_lab	5×5×8	136	sencly:energy_hatch*1 sencly:guidance_beacon*1 sencly:input_bus*1 sencly:lift_shaft*5 sencly:load_beam*35 sencly:machine_casing*67 sencly:output_bus*1 sencly:power_spine*5 sencly:research_glass*18 sencly:service_panel*1
+site	matrix_tower	sencly:matrix_lab	3	parallel_lab	5×5×10	178	sencly:energy_hatch*1 sencly:guidance_beacon*1 sencly:input_bus*1 sencly:lift_shaft*7 sencly:load_beam*48 sencly:machine_casing*83 sencly:output_bus*1 sencly:power_spine*7 sencly:research_glass*27 sencly:service_panel*1
+site	matrix_tower	sencly:matrix_lab	4	parallel_lab	5×5×12	220	sencly:energy_hatch*1 sencly:guidance_beacon*1 sencly:input_bus*1 sencly:lift_shaft*9 sencly:load_beam*61 sencly:machine_casing*99 sencly:output_bus*1 sencly:power_spine*9 sencly:research_glass*36 sencly:service_panel*1
+site	chemical_tower	sencly:chemical_reactor	1	chemistry	5×5×8	108	sencly:chem_casing*27 sencly:cooling_loop*8 sencly:energy_hatch*1 sencly:exhaust_duct*2 sencly:gas_inlet*1 sencly:gas_outlet*1 sencly:input_bus*1 sencly:liquid_inlet*1 sencly:liquid_outlet*1 sencly:load_beam*23 sencly:machine_casing*9 sencly:output_bus*1 sencly:pipe_rack*15 sencly:power_spine*1 sencly:reaction_tray*11 sencly:research_glass*3 sencly:service_panel*1
+site	chemical_tower	sencly:chemical_reactor	2	wet_separation	5×5×10	130	sencly:chem_casing*34 sencly:cooling_loop*8 sencly:energy_hatch*1 sencly:exhaust_duct*2 sencly:gas_inlet*1 sencly:gas_outlet*1 sencly:input_bus*1 sencly:liquid_inlet*1 sencly:liquid_outlet*1 sencly:load_beam*31 sencly:machine_casing*9 sencly:output_bus*1 sencly:pipe_rack*19 sencly:power_spine*1 sencly:reaction_tray*13 sencly:research_glass*4 sencly:service_panel*1
+site	chemical_tower	sencly:chemical_reactor	3	wet_separation	5×5×12	152	sencly:chem_casing*41 sencly:cooling_loop*8 sencly:energy_hatch*1 sencly:exhaust_duct*2 sencly:gas_inlet*1 sencly:gas_outlet*1 sencly:input_bus*1 sencly:liquid_inlet*1 sencly:liquid_outlet*1 sencly:load_beam*39 sencly:machine_casing*9 sencly:output_bus*1 sencly:pipe_rack*23 sencly:power_spine*1 sencly:reaction_tray*15 sencly:research_glass*5 sencly:service_panel*1
+site	chemical_tower	sencly:chemical_reactor	4	wet_separation	5×5×14	174	sencly:chem_casing*48 sencly:cooling_loop*8 sencly:energy_hatch*1 sencly:exhaust_duct*2 sencly:gas_inlet*1 sencly:gas_outlet*1 sencly:input_bus*1 sencly:liquid_inlet*1 sencly:liquid_outlet*1 sencly:load_beam*47 sencly:machine_casing*9 sencly:output_bus*1 sencly:pipe_rack*27 sencly:power_spine*1 sencly:reaction_tray*17 sencly:research_glass*6 sencly:service_panel*1
+site	induction_furnace	sencly:induction_furnace	1	metallurgy	5×5×5	67	sencly:cooling_loop*4 sencly:energy_hatch*1 sencly:exhaust_duct*2 sencly:induction_coil*8 sencly:input_bus*1 sencly:load_beam*9 sencly:machine_casing*18 sencly:output_bus*1 sencly:power_spine*5 sencly:refractory_lining*15 sencly:research_glass*1 sencly:service_panel*1
+site	wash_plant	sencly:wash_plant	1	wet_separation	7×5×5	97	sencly:chem_casing*12 sencly:energy_hatch*1 sencly:exhaust_duct*2 sencly:gas_inlet*1 sencly:gas_outlet*1 sencly:input_bus*1 sencly:liquid_inlet*1 sencly:liquid_outlet*1 sencly:load_beam*14 sencly:machine_casing*32 sencly:output_bus*1 sencly:pipe_rack*11 sencly:power_spine*1 sencly:reaction_tray*4 sencly:research_glass*12 sencly:service_panel*1
+site	lithography_array	sencly:lithography_array	1	lithography	5×5×5	79	sencly:clean_casing*43 sencly:clean_filter*9 sencly:cooling_loop*3 sencly:focus_array*4 sencly:input_bus*1 sencly:output_bus*1 sencly:plant_power_inlet*1 sencly:power_spine*4 sencly:research_glass*10 sencly:service_panel*2
+site	shipyard	sencly:shipyard	1	shipbuilding	13×15×7	288	sencly:berth_deck*136 sencly:gas_inlet*1 sencly:guidance_beacon*34 sencly:input_bus*4 sencly:keel_clamp*6 sencly:lift_shaft*24 sencly:liquid_inlet*1 sencly:liquid_outlet*1 sencly:load_beam*44 sencly:output_bus*4 sencly:plant_power_inlet*2 sencly:power_spine*29 sencly:service_panel*1
+site	mining_field	sencly:mining_field	1	extraction	9×9×6	116	sencly:berth_deck*24 sencly:freight_trunk*17 sencly:grid_power_inlet*1 sencly:guidance_beacon*4 sencly:input_bus*1 sencly:lift_shaft*6 sencly:line_rail*12 sencly:load_beam*40 sencly:logistics_casing*2 sencly:output_bus*3 sencly:power_spine*1 sencly:service_panel*1 sencly:work_cell*3
+site	orbital_line	sencly:orbital_line	1	orbital_fabrication	5×8×5	110	sencly:cooling_loop*2 sencly:input_bus*1 sencly:line_arm*4 sencly:line_rail*7 sencly:load_beam*24 sencly:logistics_casing*49 sencly:output_bus*2 sencly:plant_power_inlet*2 sencly:power_spine*5 sencly:research_glass*8 sencly:service_panel*1 sencly:work_cell*4
+site	orbital_line	sencly:orbital_line	2	parallel_fabrication	5×11×5	155	sencly:cooling_loop*3 sencly:input_bus*1 sencly:line_arm*6 sencly:line_rail*10 sencly:load_beam*34 sencly:logistics_casing*70 sencly:output_bus*2 sencly:plant_power_inlet*2 sencly:power_spine*7 sencly:research_glass*12 sencly:service_panel*1 sencly:work_cell*6
+site	orbital_line	sencly:orbital_line	3	parallel_fabrication	5×14×5	200	sencly:cooling_loop*4 sencly:input_bus*1 sencly:line_arm*8 sencly:line_rail*13 sencly:load_beam*44 sencly:logistics_casing*91 sencly:output_bus*2 sencly:plant_power_inlet*2 sencly:power_spine*9 sencly:research_glass*16 sencly:service_panel*1 sencly:work_cell*8
+site	orbital_line	sencly:orbital_line	4	parallel_fabrication	5×17×5	245	sencly:cooling_loop*5 sencly:input_bus*1 sencly:line_arm*10 sencly:line_rail*16 sencly:load_beam*54 sencly:logistics_casing*112 sencly:output_bus*2 sencly:plant_power_inlet*2 sencly:power_spine*11 sencly:research_glass*20 sencly:service_panel*1 sencly:work_cell*10
+site	planetary_tower	sencly:planetary_tower	1	planetary_logistics	9×9×13	489	sencly:berth_deck*97 sencly:freight_trunk*46 sencly:gas_inlet*1 sencly:gas_outlet*1 sencly:grid_power_inlet*2 sencly:guidance_beacon*9 sencly:input_bus*2 sencly:lift_shaft*21 sencly:liquid_inlet*1 sencly:liquid_outlet*1 sencly:load_beam*150 sencly:logistics_casing*78 sencly:output_bus*2 sencly:pipe_rack*20 sencly:power_spine*20 sencly:research_glass*36 sencly:service_panel*1
+site	blast_stack	sencly:blast_stack	1	industrial_furnace	7×7×11	283	sencly:cooling_loop*4 sencly:exhaust_duct*4 sencly:gas_inlet*1 sencly:gas_outlet*1 sencly:grid_power_inlet*1 sencly:induction_coil*12 sencly:input_bus*1 sencly:liquid_inlet*1 sencly:liquid_outlet*1 sencly:load_beam*45 sencly:output_bus*1 sencly:pipe_rack*16 sencly:power_spine*1 sencly:refractory_lining*190 sencly:research_glass*2 sencly:service_panel*1
+site	fractionator	sencly:fractionator	1	distillation	7×7×10	270	sencly:chem_casing*78 sencly:cooling_loop*8 sencly:exhaust_duct*5 sencly:gas_inlet*1 sencly:gas_outlet*1 sencly:grid_power_inlet*1 sencly:input_bus*1 sencly:liquid_inlet*1 sencly:liquid_outlet*4 sencly:load_beam*51 sencly:output_bus*1 sencly:pipe_rack*6 sencly:power_spine*1 sencly:reaction_tray*108 sencly:research_glass*1 sencly:service_panel*1
+site	fractionator	sencly:fractionator	2	distillation	7×7×13	339	sencly:chem_casing*101 sencly:cooling_loop*8 sencly:exhaust_duct*8 sencly:gas_inlet*1 sencly:gas_outlet*1 sencly:grid_power_inlet*1 sencly:input_bus*1 sencly:liquid_inlet*1 sencly:liquid_outlet*4 sencly:load_beam*63 sencly:output_bus*1 sencly:pipe_rack*9 sencly:power_spine*1 sencly:reaction_tray*135 sencly:research_glass*2 sencly:service_panel*1
+site	fractionator	sencly:fractionator	3	distillation	7×7×16	408	sencly:chem_casing*124 sencly:cooling_loop*8 sencly:exhaust_duct*11 sencly:gas_inlet*1 sencly:gas_outlet*1 sencly:grid_power_inlet*1 sencly:input_bus*1 sencly:liquid_inlet*1 sencly:liquid_outlet*4 sencly:load_beam*75 sencly:output_bus*1 sencly:pipe_rack*12 sencly:power_spine*1 sencly:reaction_tray*162 sencly:research_glass*3 sencly:service_panel*1
+site	fractionator	sencly:fractionator	4	distillation	7×7×19	477	sencly:chem_casing*147 sencly:cooling_loop*8 sencly:exhaust_duct*14 sencly:gas_inlet*1 sencly:gas_outlet*1 sencly:grid_power_inlet*1 sencly:input_bus*1 sencly:liquid_inlet*1 sencly:liquid_outlet*4 sencly:load_beam*87 sencly:output_bus*1 sencly:pipe_rack*15 sencly:power_spine*1 sencly:reaction_tray*189 sencly:research_glass*4 sencly:service_panel*1
+site	reaction_plant	sencly:reaction_plant	1	continuous_chemistry	9×7×9	325	sencly:chem_casing*135 sencly:cooling_loop*15 sencly:exhaust_duct*5 sencly:gas_inlet*1 sencly:gas_outlet*1 sencly:grid_power_inlet*1 sencly:input_bus*1 sencly:liquid_inlet*2 sencly:liquid_outlet*2 sencly:load_beam*33 sencly:output_bus*1 sencly:pipe_rack*17 sencly:power_spine*1 sencly:reaction_tray*106 sencly:research_glass*2 sencly:service_panel*1
+site	processing_array	sencly:processing_array	1	parallel_fabrication	7×5×4	94	sencly:cooling_loop*8 sencly:exhaust_duct*2 sencly:freight_trunk*3 sencly:gas_inlet*1 sencly:gas_outlet*1 sencly:grid_power_inlet*2 sencly:input_bus*1 sencly:liquid_inlet*1 sencly:liquid_outlet*1 sencly:load_beam*31 sencly:logistics_casing*16 sencly:output_bus*2 sencly:power_spine*3 sencly:research_glass*16 sencly:service_panel*1 sencly:work_cell*4
+site	processing_array	sencly:processing_array	2	parallel_fabrication	7×8×4	164	sencly:cooling_loop*16 sencly:exhaust_duct*4 sencly:freight_trunk*6 sencly:gas_inlet*1 sencly:gas_outlet*1 sencly:grid_power_inlet*2 sencly:input_bus*1 sencly:liquid_inlet*1 sencly:liquid_outlet*1 sencly:load_beam*52 sencly:logistics_casing*32 sencly:output_bus*2 sencly:power_spine*3 sencly:research_glass*32 sencly:service_panel*1 sencly:work_cell*8
+site	processing_array	sencly:processing_array	3	parallel_fabrication	7×11×4	234	sencly:cooling_loop*24 sencly:exhaust_duct*6 sencly:freight_trunk*9 sencly:gas_inlet*1 sencly:gas_outlet*1 sencly:grid_power_inlet*2 sencly:input_bus*1 sencly:liquid_inlet*1 sencly:liquid_outlet*1 sencly:load_beam*73 sencly:logistics_casing*48 sencly:output_bus*2 sencly:power_spine*3 sencly:research_glass*48 sencly:service_panel*1 sencly:work_cell*12
+site	processing_array	sencly:processing_array	4	parallel_fabrication	7×14×4	304	sencly:cooling_loop*32 sencly:exhaust_duct*8 sencly:freight_trunk*12 sencly:gas_inlet*1 sencly:gas_outlet*1 sencly:grid_power_inlet*2 sencly:input_bus*1 sencly:liquid_inlet*1 sencly:liquid_outlet*1 sencly:load_beam*94 sencly:logistics_casing*64 sencly:output_bus*2 sencly:power_spine*3 sencly:research_glass*64 sencly:service_panel*1 sencly:work_cell*16
+site	interstellar_tower	sencly:interstellar_tower	1	interstellar_logistics	35×15×23	2827	sencly:berth_deck*617 sencly:freight_trunk*262 sencly:gas_inlet*2 sencly:gas_outlet*2 sencly:grid_power_inlet*2 sencly:guidance_beacon*25 sencly:input_bus*2 sencly:lift_shaft*51 sencly:liquid_inlet*2 sencly:liquid_outlet*2 sencly:load_beam*786 sencly:logistics_casing*712 sencly:output_bus*2 sencly:pipe_rack*119 sencly:power_spine*119 sencly:research_glass*120 sencly:service_panel*1
+site	fusion_station	sencly:fusion_station	1	fusion	11×11×7	499	sencly:berth_deck*69 sencly:cooling_loop*179 sencly:field_coil*133 sencly:gas_inlet*2 sencly:gas_outlet*1 sencly:generator_bus*2 sencly:input_bus*1 sencly:liquid_inlet*2 sencly:liquid_outlet*2 sencly:load_beam*82 sencly:output_bus*1 sencly:pipe_rack*17 sencly:power_spine*6 sencly:service_panel*1
+site	rail_ejector	sencly:rail_ejector	1	dyson_swarm	5×11×9	185	sencly:dyson_casing*47 sencly:ejector_rail*20 sencly:input_bus*1 sencly:load_beam*112 sencly:output_bus*1 sencly:power_spine*1 sencly:service_panel*1 sencly:transit_power_inlet*1
+site	ray_receiver	sencly:ray_receiver	1	dyson_swarm	9×9×8	194	sencly:cooling_loop*9 sencly:dyson_casing*37 sencly:focus_array*1 sencly:generator_bus*1 sencly:input_bus*1 sencly:load_beam*56 sencly:output_bus*1 sencly:power_spine*26 sencly:receiver_mirror*60 sencly:service_panel*1
+site	vertical_silo	sencly:vertical_silo	1	dyson_swarm	7×7×14	257	sencly:dyson_casing*89 sencly:guidance_beacon*4 sencly:input_bus*1 sencly:load_beam*94 sencly:output_bus*1 sencly:power_spine*33 sencly:service_panel*1 sencly:silo_brace*32 sencly:transit_power_inlet*1

@@ -19,6 +19,13 @@ import plan.sencly.multiblock.MultiblockBlueprint.*;
 /** Orthographic model viewer shared by the survey console and recipe browser. */
 public final class AssemblyView {
     public static final int WHOLE=0, SLICE=1, CUT=2;
+    public record Drawing(int tiers,int layer,int mode,SitePalette choices,float yaw,float pitch,float zoom,String focus) {}
+    private static final Map<String,Drawing> BOOKMARKS=new HashMap<>();
+    static void forget(){BOOKMARKS.clear();}
+    public static Drawing saved(MultiblockBlueprint bp){return BOOKMARKS.get(bp.id());}
+    public void save(MultiblockBlueprint bp,int tiers,Map<Role,String> choices){
+        BOOKMARKS.put(bp.id(),new Drawing(tiers,layer,mode,SitePalette.pin(bp,tiers,choices),yaw,pitch,zoom,focus));
+    }
     public int mode,layer;
     public float yaw=147,pitch=27,zoom=1;
     public String focus="";

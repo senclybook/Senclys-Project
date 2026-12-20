@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "I I",
+    "SFS",
+    " M "
+  ],
+  "key": {
+    "I": {
+      "item": "sencly:steel_gear"
+    },
+    "S": {
+      "item": "oritech:steel_ingot"
+    },
+    "F": {
+      "item": "sencly:reinforced_frame"
+    },
+    "M": {
+      "item": "sencly:motor"
+    }
+  },
+  "result": {
+    "id": "sencly:crusher",
+    "count": 1
+  }
+}

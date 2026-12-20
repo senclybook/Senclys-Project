@@ -1,0 +1,26 @@
+{
+  "type": "sencly:assembly",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:circuit_board"
+    },
+    "B": {
+      "item": "sencly:circuit_board"
+    },
+    "C": {
+      "item": "sencly:copper_wire"
+    },
+    "D": {
+      "item": "sencly:copper_wire"
+    }
+  },
+  "result": {
+    "id": "sencly:coated_board",
+    "count": 2
+  },
+  "ticks": 72
+}

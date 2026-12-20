@@ -1,0 +1,26 @@
+{
+  "type": "sencly:assembly",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:machine_frame"
+    },
+    "B": {
+      "item": "oritech:steel_ingot"
+    },
+    "C": {
+      "item": "oritech:steel_ingot"
+    },
+    "D": {
+      "item": "sencly:steel_gear"
+    }
+  },
+  "result": {
+    "id": "sencly:reinforced_frame",
+    "count": 2
+  },
+  "ticks": 100
+}

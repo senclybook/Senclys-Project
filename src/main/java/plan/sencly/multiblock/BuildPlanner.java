@@ -41,6 +41,11 @@ public final class BuildPlanner {
 
     /** A previous site is supplied only after the controller has verified every one of its parts. */
     public static Plan quote(Site target,Site previous,Integer layer,Survey survey,Map<String,Integer> available,boolean free){
+        return quote(target,previous,layer,survey,available,free,SitePalette.AUTO);
+    }
+    public static Plan quote(Site target,Site previous,Integer layer,Survey survey,Map<String,Integer> available,boolean free,
+            SitePalette palette){
+        if(!palette.valid(target.blueprint,target.tiers))throw new IllegalArgumentException("Selection does not fit this design");
         var slots=target.slots();
         var old=previous==null?Map.<Pos,Slot>of():previous.slots();
         var grid=new LinkedHashMap<Pos,Slot>(slots);
@@ -59,11 +64,14 @@ public final class BuildPlanner {
         for(var e:grid.entrySet()){
             Slot s=e.getValue();Pos p=e.getKey();
             if(layer!=null&&s.ly()!=layer)continue;
-            String actual=survey.blockAt(p),want=s.preferredBlockId();
+            String actual=survey.blockAt(p),pin=palette.pinned(s);
+            String want=pin==null?s.preferredBlockId():pin;
             State state;
             if(actual.equals("minecraft:barrier")&&!survey.allowed(p))state=State.UNLOADED;
-            else if(target.blueprint.accepts(s,actual)){
-                if(s.role()==Role.HEAT_COIL&&coil!=null&&!actual.equals(coil)){
+            else if(target.blueprint.accepts(s,actual)&&(pin==null||pin.equals(actual))){
+                if(s.material()&&!survey.canUse(actual)){
+                    state=State.DENIED;want=actual;
+                }else if(s.role()==Role.HEAT_COIL&&coil!=null&&!actual.equals(coil)){
                     state=State.OCCUPIED;want=coil;
                 }else if(s.role().port()&&!survey.orientable(p,body))state=State.ORIENTATION;
                 else {
@@ -96,7 +104,8 @@ public final class BuildPlanner {
         for(int index:take){
             var line=rows.get(index);Slot s=slots.get(line.pos);
             String selected=null;
-            for(String option:s.options()){
+            var pin=palette.pinned(s);
+            for(String option:pin==null?s.options():List.of(pin)){
                 if(coil!=null&&s.role()==Role.HEAT_COIL&&!coil.equals(option))continue;
                 if(!survey.canUse(option))continue;
                 if(selected==null)selected=option;

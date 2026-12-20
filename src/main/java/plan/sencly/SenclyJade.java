@@ -330,7 +330,10 @@ public final class SenclyJade implements IWailaPlugin {
             } else if (linked) {
                 tip.add(tr("info.side",Component.translatable(info.getString("Role")),
                     info.contains("Dir")?tr("dir."+info.getString("Dir")):"*").withStyle(ChatFormatting.AQUA));
+                if(info.contains("Sort"))tip.add(Component.translatable("media.sencly.filter",Component.translatable(info.getString("Sort"))));
                 if(info.contains("Slots"))tip.add(tr("info.slots",info.getInt("Used"),info.getInt("Slots")));
+                if(info.contains("Slots")||info.contains("Tanks"))
+                    tip.add(tr(info.contains("Tanks")?"info.fluid_rate":"info.goods_rate",info.getInt("Moved")));
                 for(int i=0;i<Math.min(8,info.getInt("Tanks"));i++)if(info.getInt("Amount"+i)>0)
                     tip.add(tr("info.volume",Component.translatable(info.getString("Type"+i)),info.getInt("Amount"+i)));
             }

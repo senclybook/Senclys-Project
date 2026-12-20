@@ -1,0 +1,27 @@
+{
+  "type": "sencly:assembly",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:reinforced_frame"
+    },
+    "B": {
+      "item": "sencly:alloy_steel"
+    },
+    "C": {
+      "item": "sencly:plastic_sheet"
+    },
+    "D": {
+      "item": "sencly:plastic_sheet"
+    }
+  },
+  "result": {
+    "id": "sencly:sealed_frame",
+    "count": 2
+  },
+  "ticks": 144,
+  "requires": "precision"
+}

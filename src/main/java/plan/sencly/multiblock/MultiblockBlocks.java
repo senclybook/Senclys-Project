@@ -321,7 +321,9 @@ public final class MultiblockBlocks {
                 if(bus.wired==Role.SERVICE&&bus.linked()!=null&&bus.editable(p))bus.linked().service(p);
                 else {
                     if(player.isShiftKeyDown()&&bus.editable(p)){
-                        bus.filter=ItemStack.EMPTY;bus.manual=null;bus.setChanged();bus.invalidateCapabilities();
+                        bus.filter=ItemStack.EMPTY;bus.medium=FluidStack.EMPTY;bus.manual=null;bus.side=null;
+                        var current=bus.linked();if(current!=null)current.checkAndUpdate(p.serverLevel());
+                        bus.setChanged();bus.invalidateCapabilities();
                     }
                     bus.report(p);
                 }
@@ -336,6 +338,28 @@ public final class MultiblockBlocks {
         Role wired=Role.ITEM_PORT;
         Direction side,manual;
         ItemStack filter=ItemStack.EMPTY;
+        FluidStack medium=FluidStack.EMPTY;
+        private final int[] volume=new int[20];
+        private long stamp=Long.MIN_VALUE;
+        private int total;
+        private int measure(int moved){
+            if(level==null)return 0;
+            long now=level.getGameTime();
+            if(stamp==Long.MIN_VALUE||now<stamp||now-stamp>=20){
+                Arrays.fill(volume,0);total=0;
+            }else for(long tick=stamp+1;tick<=now;tick++){
+                int index=Math.floorMod(tick,20);
+                total-=volume[index];volume[index]=0;
+            }
+            stamp=now;
+            if(moved>0){
+                int n=Math.min(Integer.MAX_VALUE-total,moved);
+                total+=n;volume[Math.floorMod(now,20)]+=n;
+            }
+            return total;
+        }
+        boolean transferable(){return filter.isEmpty()&&medium.isEmpty()&&manual==null;}
+        boolean permits(FluidStack f){return medium.isEmpty()||FluidStack.isSameFluidSameComponents(medium,f);}
 
         public ItemHatchBE(BlockPos pos,BlockState state){super(ITEM_HATCH_TYPE.get(),pos,state);}
         boolean available(BlockPos controller){
@@ -366,7 +390,7 @@ public final class MultiblockBlocks {
             setChanged();invalidateCapabilities();
         }
         boolean editable(ServerPlayer p){
-            if(!p.mayBuild()||p.isSpectator()||!p.serverLevel().mayInteract(p,worldPosition))return false;
+            if(!Construction.mayEdit(p,worldPosition))return false;
             var host=linked();
             return host==null||p.isCreative()||Objects.equals(host.factoryTeam(),Research.teamId(p));
         }
@@ -377,6 +401,7 @@ public final class MultiblockBlocks {
             String address=controllerPos.toShortString();
             if(wired.pipe()){
                 var line=Component.translatable("port.sencly.pipe",role,direction,address);
+                if(!medium.isEmpty())line.append(" · ").append(Component.translatable("media.sencly.filter",medium.getHoverName()));
                 for(int i=0;i<fluids.getTanks();i++){
                     FluidStack s=fluids.getFluidInTank(i);
                     if(!s.isEmpty())line.append(Component.translatable("port.sencly.contents",s.getHoverName(),s.getAmount()));
@@ -412,12 +437,19 @@ public final class MultiblockBlocks {
                 var h=delegate();return wired!=Role.OUTLET&&accepts(s)&&valid(h,slot)&&h.isItemValid(slot,s);
             }
             @Override public ItemStack insertItem(int slot,ItemStack s,boolean simulate){
-                var h=delegate();return wired!=Role.OUTLET&&accepts(s)&&valid(h,slot)?h.insertItem(slot,s,simulate):s;
+                var h=delegate();
+                if(wired==Role.OUTLET||!accepts(s)||!valid(h,slot))return s;
+                int before=s.getCount();
+                var remainder=h.insertItem(slot,s,simulate);
+                if(!simulate)measure(before-remainder.getCount());
+                return remainder;
             }
             @Override public ItemStack extractItem(int slot,int amount,boolean simulate){
                 var h=delegate();
                 if(wired==Role.INLET||!valid(h,slot)||amount<=0||!accepts(h.getStackInSlot(slot)))return ItemStack.EMPTY;
-                return h.extractItem(slot,amount,simulate);
+                var goods=h.extractItem(slot,amount,simulate);
+                if(!simulate)measure(goods.getCount());
+                return goods;
             }
         };
         IItemHandler proxy(){return forwarding;}
@@ -427,18 +459,29 @@ public final class MultiblockBlocks {
             private boolean feeds(){return wired==Role.LIQUID_IN||wired==Role.GAS_IN;}
             @Override public int getTanks(){var h=delegate();return h==null?0:h.getTanks();}
             @Override public int getTankCapacity(int slot){var h=delegate();return valid(h,slot)?h.getTankCapacity(slot):0;}
-            @Override public FluidStack getFluidInTank(int slot){var h=delegate();return valid(h,slot)?h.getFluidInTank(slot):FluidStack.EMPTY;}
+            @Override public FluidStack getFluidInTank(int slot){
+                var h=delegate();var fluid=valid(h,slot)?h.getFluidInTank(slot):FluidStack.EMPTY;
+                return permits(fluid)?fluid:FluidStack.EMPTY;
+            }
             @Override public boolean isFluidValid(int i,FluidStack stack){
-                var h=delegate();return feeds()&&valid(h,i)&&h.isFluidValid(i,stack);
+                var h=delegate();return feeds()&&valid(h,i)&&permits(stack)&&h.isFluidValid(i,stack);
             }
             @Override public int fill(FluidStack stack,FluidAction action){
-                var h=delegate();return h!=null&&feeds()?h.fill(stack,action):0;
+                var h=delegate();int accepted=h!=null&&feeds()&&permits(stack)?h.fill(stack,action):0;
+                if(action.execute())measure(accepted);
+                return accepted;
             }
             @Override public FluidStack drain(FluidStack stack,FluidAction action){
-                var h=delegate();return h!=null&&!feeds()?h.drain(stack,action):FluidStack.EMPTY;
+                var h=delegate();var out=h!=null&&!feeds()&&permits(stack)?h.drain(stack,action):FluidStack.EMPTY;
+                if(action.execute())measure(out.getAmount());
+                return out;
             }
             @Override public FluidStack drain(int amount,FluidAction action){
-                var h=delegate();return h!=null&&!feeds()?h.drain(amount,action):FluidStack.EMPTY;
+                if(amount<=0)return FluidStack.EMPTY;
+                if(!medium.isEmpty())return drain(medium.copyWithAmount(amount),action);
+                var h=delegate();var out=h!=null&&!feeds()?h.drain(amount,action):FluidStack.EMPTY;
+                if(action.execute())measure(out.getAmount());
+                return out;
             }
         };
         public void writeJade(CompoundTag out){
@@ -446,6 +489,9 @@ public final class MultiblockBlocks {
             var h=delegate();out.putBoolean("Linked",linked()!=null);
             if(controllerPos!=null)out.putString("Ctrl",controllerPos.toShortString());
             out.putString("Role",wired.label);
+            out.putInt("Moved",measure(0));
+            if(wired.pipe()&&!medium.isEmpty())out.putString("Sort",medium.getFluid().getFluidType().getDescriptionId(medium));
+            if(item()&&!filter.isEmpty())out.putString("Sort",filter.getDescriptionId());
             if(side!=null)out.putString("Dir",side.getName());
             if(wired.pipe()&&linked()!=null) {
                 int limit=Math.min(8,fluids.getTanks());
@@ -469,6 +515,7 @@ public final class MultiblockBlocks {
             if(side!=null)tag.putString("Side",side.getName());
             if(manual!=null)tag.putString("Manual",manual.getName());
             if(!filter.isEmpty())tag.put("Filter",filter.save(reg));
+            if(!medium.isEmpty())tag.put("Medium",medium.save(reg));
             tag.putString("Socket",wired.name());
         }
         @Override protected void loadAdditional(CompoundTag tag,HolderLookup.Provider reg){
@@ -476,6 +523,7 @@ public final class MultiblockBlocks {
             controllerPos=tag.contains("Controller")?BlockPos.of(tag.getLong("Controller")):null;
             manual=Direction.byName(tag.getString("Manual"));side=Direction.byName(tag.getString("Side"));
             filter=ItemStack.parseOptional(reg,tag.getCompound("Filter"));
+            medium=FluidStack.parseOptional(reg,tag.getCompound("Medium"));
             try{wired=Role.valueOf(tag.getString("Socket"));}catch(IllegalArgumentException invalid){wired=Role.ITEM_PORT;}
         }
     }
@@ -484,12 +532,22 @@ public final class MultiblockBlocks {
         if(event.isCanceled()||!(event.getEntity() instanceof ServerPlayer p)||event.getFace()==null
                 ||!(event.getLevel().getBlockEntity(event.getPos()) instanceof ItemHatchBE port))return;
         boolean wrench=BuiltInRegistries.ITEM.getKey(event.getItemStack().getItem()).toString().equals("sencly:wrench");
-        if(!wrench&&(!p.isShiftKeyDown()||event.getItemStack().isEmpty()||!port.item()))return;
+        if(!wrench&&(!p.isShiftKeyDown()||event.getItemStack().isEmpty()||(!port.item()&&!port.wired.pipe())))return;
+        FluidStack pick=FluidStack.EMPTY;
+        if(!wrench&&port.wired.pipe()){
+            pick=net.neoforged.neoforge.fluids.FluidUtil.getFluidContained(event.getItemStack()).orElse(FluidStack.EMPTY);
+            if(pick.isEmpty())return;
+            if(plan.sencly.ProcessFluids.gas(pick)!=(port.wired==Role.GAS_IN||port.wired==Role.GAS_OUT)){
+                p.displayClientMessage(Component.translatable("port.sencly.mismatch"),true);
+                event.setCancellationResult(InteractionResult.FAIL);event.setCanceled(true);return;
+            }
+        }
         if(port.editable(p)){
             if(wrench){
                 port.manual=p.isShiftKeyDown()?null:event.getFace();port.side=port.manual;
                 var h=port.linked();if(h!=null)h.checkAndUpdate(p.serverLevel());
-            }else port.filter=event.getItemStack().copyWithCount(1);
+            }else if(port.wired.pipe())port.medium=pick.copyWithAmount(1);
+            else port.filter=event.getItemStack().copyWithCount(1);
             port.setChanged();port.invalidateCapabilities();port.report(p);
         }
         event.setCancellationResult(InteractionResult.SUCCESS);event.setCanceled(true);

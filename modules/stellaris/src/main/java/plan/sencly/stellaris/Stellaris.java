@@ -1,6 +1,5 @@
 package plan.sencly.stellaris;
 
-import java.util.Map;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
@@ -15,7 +14,6 @@ import net.minecraft.world.damagesource.DamageTypes;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.EntityMountEvent;
@@ -29,7 +27,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.Vec3;
 
-import plan.sencly.MatrixManufacturer;
 import plan.sencly.Sencly;
 import plan.sencly.research.Research;
 
@@ -49,7 +46,6 @@ public final class Stellaris {
         TitaniumOutcrop.register(bus);
         StarshipEntity.register(bus);
         ManifestMenu.MENUS.register(bus);
-        bus.addListener(this::setup);
         NeoForge.EVENT_BUS.addListener(this::register);
         NeoForge.EVENT_BUS.addListener(this::onDimensionTravel);
         NeoForge.EVENT_BUS.addListener(this::onIncomingDamage);
@@ -73,22 +69,6 @@ public final class Stellaris {
 
     public static boolean canProcessTitanium(ServerPlayer player) {
         return Research.isUnlocked(player, TECH_TITANIUM);
-    }
-
-    private void setup(FMLCommonSetupEvent event) {
-        event.enqueueWork(() -> {
-            // Imported feedstock is processed in the core pressure and metallurgy stations.
-            MatrixManufacturer.registerBatch(
-                "sencly:routing_data", 180,
-                Map.of("sencly_stellaris:titanium_alloy", 1, "sencly:nav_module", 1,
-                    "sencly:silicon_wafer", 2, "sencly:plastic_sheet", 2)
-            );
-            MatrixManufacturer.registerBatch(
-                "sencly:orbital_data", 220,
-                Map.of("sencly:routing_data", 1, "sencly:graviton_lens", 1,
-                    "sencly:casimir_crystal", 1, "sencly:nav_module", 1)
-            );
-        });
     }
 
     private void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {

@@ -109,7 +109,7 @@ final class FactoryShapes {
                 p.at(0,3,1,GLASS);
                 for(int s:new int[]{-2,2})p.post(s,2,2,3,BUS);
                 p.disc(0,4,2,1,1,CHILLER,DUCT);
-                p.at(0,1,4,GAS_OUT);
+                p.at(0,1,4,DUCT);
                 p.face(0);
             }else{
                 p.disc(0,0,3,3,2,BEAM,LINING);

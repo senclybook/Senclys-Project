@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    " I ",
+    "CMC",
+    " I "
+  ],
+  "key": {
+    "I": {
+      "item": "oritech:steel_ingot"
+    },
+    "C": {
+      "item": "sencly:magnetic_coil"
+    },
+    "M": {
+      "item": "sencly:servo_motor"
+    }
+  },
+  "result": {
+    "id": "sencly:turbine",
+    "count": 1
+  }
+}

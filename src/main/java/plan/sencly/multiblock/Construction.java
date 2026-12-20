@@ -45,7 +45,11 @@ final class Construction {
     static boolean equipped(ServerPlayer p){
         return p.getMainHandItem().is(MultiblockBlocks.PROJECTOR.get())||p.getOffhandItem().is(MultiblockBlocks.PROJECTOR.get());
     }
-    record Options(int version,int tiers,Facing facing,int layer,boolean whole){}
+    record Options(int version,int tiers,Facing facing,int layer,boolean whole,SitePalette palette){
+        Options(int version,int tiers,Facing facing,int layer,boolean whole){
+            this(version,tiers,facing,layer,whole,SitePalette.AUTO);
+        }
+    }
     record Quote(Options options,MultiblockBlueprint bp,SiteSupply supply,Plan plan,String fault,String gate){
         boolean buildable(){return fault.isEmpty()&&plan.ready()&&plan.lines().stream().anyMatch(l->l.state().change());}
     }
@@ -59,17 +63,23 @@ final class Construction {
         Facing face=result.formed()?result.facing():selected.facing();
         List<Integer> levels=bp.layers(count);
         int layer=levels.contains(selected.layer())?selected.layer():levels.getFirst();
-        boolean switching=result.formed()&&(current!=bp||result.tiers()!=count);
+        var palette=selected.palette().valid(bp,count)?selected.palette():SitePalette.AUTO;
+        // A fitting already installed by a player is only exchangeable as part of a complete, verified structure.
+        boolean refit=result.formed()&&!palette.automatic()&&bp.slotsForTiers(count).stream()
+            .anyMatch(s->palette.pinned(s)!=null&&!palette.pinned(s).equals(blockIdAt(w,toBlockPos(s.place(toPos(origin),face)))));
+        boolean switching=result.formed()&&(current!=bp||result.tiers()!=count||refit);
         boolean whole=selected.whole()||switching;
-        var options=new Options(bp.version(),count,face,layer,whole);
+        var options=new Options(bp.version(),count,face,layer,whole,palette);
+        UUID builder=Research.teamId(p);
         String gate=required(bp,count);
         String fault="";
-        if(!mayEdit(p,origin)||!p.isCreative()&&!Objects.equals(Research.teamId(p),host.factoryTeam()))fault="claim";
+        if(!mayEdit(p,origin)||!p.isCreative()&&(builder==null||!builder.equals(host.factoryTeam())))fault="claim";
         else if(version(host)>MultiblockBlueprint.VERSION||version(host)<0)fault="version";
         else if(bp.version()==1&&version(host)==2)fault="legacy";
         else if(result.formed()&&current==bp&&count<result.tiers())fault="shrink";
         else if(!p.isCreative()&&!(bp.version()==1&&version(host)==1)
-                &&!ProcessAccess.allowed(w,Research.teamId(p),bp.controllerId(),gate))fault="locked";
+                &&!ProcessAccess.allowed(w,builder,bp.controllerId(),gate))fault="locked";
+        var permissions=new HashMap<String,Boolean>();
         var supply=new SiteSupply(p,origin);
         var target=new Site(bp,toPos(origin),face,count);
         var previous=switching?new Site(current,toPos(origin),result.facing(),result.tiers()):null;
@@ -93,12 +103,17 @@ final class Construction {
                 var be=w.getBlockEntity(toBlockPos(pos));
                 if(be==null)return true;
                 if(be instanceof MultiblockBlocks.EnergyHatchBE e)return e.emptyForMove()&&e.available(origin);
-                return be instanceof MultiblockBlocks.ItemHatchBE i&&i.available(origin)&&i.filter.isEmpty();
+                return be instanceof MultiblockBlocks.ItemHatchBE i&&i.available(origin)&&i.transferable();
             }
             @Override public boolean canUse(String id){
-                return p.isCreative()||ProcessAccess.allowed(w,Research.teamId(p),id,"");
+                return p.isCreative()||permissions.computeIfAbsent(id,m->ProcessAccess.allowed(w,builder,m,""));
             }
-        },supply.available(),p.isCreative());
+        },supply.available(),p.isCreative(),palette);
+        if(fault.isEmpty())for(var line:plan.lines()){
+            if(line.state()!=State.DENIED||!Boolean.FALSE.equals(permissions.get(line.chosen())))continue;
+            gate=ProcessAccess.minimum(line.chosen());
+            fault="locked";break;
+        }
         if(fault.isEmpty()&&plan.ready()&&!supply.reserve(plan))fault="space";
         if(fault.isEmpty()&&!plan.ready())fault="blocked";
         return new Quote(options,bp,supply,plan,fault,gate);
@@ -148,6 +163,12 @@ final class Construction {
             for(var snapshot:undo)require(!EventHooks.onBlockPlace(actor,snapshot,Direction.UP));
             if(undo.size()>1)require(!EventHooks.onMultiBlockPlace(actor,undo,Direction.UP));
             require(q.supply.current()&&equipped(actor)&&w.getBlockEntity(origin)==host&&mayEdit(actor,origin));
+            if(!actor.isCreative()){
+                var team=Research.teamId(actor);
+                require(team!=null&&team.equals(host.factoryTeam()));
+                require(permitted(w,host,q.bp,q.options.tiers));
+                for(var id:q.plan.required().keySet())require(ProcessAccess.allowed(w,team,id,""));
+            }
             for(var line:q.plan.lines())
                 require(blockIdAt(w,toBlockPos(line.pos())).equals(line.state().change()?line.chosen():line.old()));
             if(q.options.whole)require(q.bp.checkOrientation(toPos(origin),q.options.facing,q.options.tiers,

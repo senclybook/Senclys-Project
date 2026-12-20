@@ -1,5 +1,5 @@
 {
-  "type": "minecraft:crafting_shaped",
+  "type": "sencly:research_shaped",
   "category": "redstone",
   "pattern": [
     "AAA",
@@ -14,5 +14,6 @@
   "result": {
     "id": "sencly:pallet_power_spine",
     "count": 1
-  }
+  },
+  "requires": "energy"
 }

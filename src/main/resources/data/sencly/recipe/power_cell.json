@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    " W ",
+    "RGR",
+    " W "
+  ],
+  "key": {
+    "W": {
+      "item": "sencly:copper_wire"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "G": {
+      "item": "minecraft:glass"
+    }
+  },
+  "result": {
+    "id": "sencly:power_cell",
+    "count": 1
+  }
+}

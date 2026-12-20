@@ -62,7 +62,7 @@ final class TeamProgress extends SavedData {
 
     @Override public CompoundTag save(CompoundTag tag, HolderLookup.Provider lookup) {
         if (!valid) throw new IllegalStateException("Invalid team research file");
-        tag.putInt("Version", 2);
+        tag.putInt("Version", 3);
         var records = new CompoundTag();
         teams.forEach((id, entry) -> {
             var record = new CompoundTag();
@@ -96,7 +96,8 @@ final class TeamProgress extends SavedData {
         var result = new TeamProgress();
         result.valid = false;
         try {
-            if ((tag.getInt("Version") != 1 && tag.getInt("Version") != 2) || !tag.contains("Teams",Tag.TAG_COMPOUND)
+            int schema=tag.getInt("Version");
+            if (schema<1 || schema>3 || !tag.contains("Teams",Tag.TAG_COMPOUND)
                     || !tag.contains("Imported",Tag.TAG_COMPOUND)) return result;
             var records = tag.getCompound("Teams");
             for (String id : records.getAllKeys()) {
@@ -109,9 +110,7 @@ final class TeamProgress extends SavedData {
                     if (!(node instanceof StringTag)) return result;
                     entry.known.add(node.getAsString());
                 }
-                if (tag.getInt("Version") == 1) {
-                    ResearchTree.importPrerequisites(entry.known);
-                } else {
+                if (schema>=2) {
                     for (var fact : record.getList("FactoryEvents", Tag.TAG_STRING)) entry.facts.add(fact.getAsString());
                     for (var tagJob : record.getList("ResearchJobs",Tag.TAG_COMPOUND)) {
                         CompoundTag job = (CompoundTag)tagJob;
@@ -120,6 +119,12 @@ final class TeamProgress extends SavedData {
                         if (ticks < 1 || ticks > 72000 || entry.known.contains(name) ||
                                 entry.work.putIfAbsent(name,ticks)!=null) return result;
                     }
+                }
+                if (schema<3) {
+                    ResearchTree.importPrerequisites(entry.known);
+                    // An ancestor granted by the migration must never complete a second time.
+                    entry.work.keySet().removeAll(entry.known);
+                    result.setDirty();
                 }
                 for (var node : ResearchTree.NODES.values())
                     if (entry.known.contains(node.id()) && !entry.known.containsAll(node.parents())) return result;

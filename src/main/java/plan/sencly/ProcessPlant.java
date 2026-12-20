@@ -123,7 +123,11 @@ class ProcessPlant extends BaseContainerBlockEntity implements IEnergyStorage,Wo
     }
     boolean allowed(ServerLevel world,ProcessRecipe r){
         if(!access||!station.equals(r.station())||!ProcessAccess.allowed(world,team,station,r.requires()))return false;
-        for(ItemStack out:r.products())if(!ProcessAccess.allowed(world,team,out,r.requires()))return false;
+        for(ItemStack out:r.products())if(!ProcessAccess.allowed(world,team,out,""))return false;
+        for(var fluid:r.discharges()){
+            var medium=BuiltInRegistries.FLUID.getKey(fluid.getFluid()).toString();
+            if(!ProcessAccess.allowed(world,team,medium,""))return false;
+        }
         return true;
     }
     private boolean listed(RecipeHolder<ProcessRecipe> entry){

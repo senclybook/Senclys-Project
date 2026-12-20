@@ -39,17 +39,17 @@ final class MultiblockJei {
         int page;
         State(){camera.layer=-1;}
     }
-    record Entry(MultiblockBlueprint blueprint,int tiers,Map<Role,String> selections,List<Slot> slots,Map<String,Integer> counts){
+    record Entry(MultiblockBlueprint blueprint,int tiers,Map<Role,String> selections,List<Slot> slots,Map<String,Integer> counts,SitePalette palette){
         static Entry build(MultiblockBlueprint bp,int tiers,Map<Role,String> choices){
             List<Slot> slots=new ArrayList<>();
             Map<String,Integer> totals=new LinkedHashMap<>();
             for(Slot slot:bp.slotsForTiers(tiers)){
                 String id=choices.getOrDefault(slot.role(),slot.preferredBlockId());
                 if(!slot.options().contains(id))id=slot.preferredBlockId();
-                slots.add(new Slot(slot.lx(),slot.ly(),slot.lz(),slot.role(),id));
+                slots.add(SitePalette.variant(slot,id));
                 if(slot.material())totals.merge(id,1,Integer::sum);
             }
-            return new Entry(bp,tiers,Map.copyOf(choices),List.copyOf(slots),Collections.unmodifiableMap(totals));
+            return new Entry(bp,tiers,Map.copyOf(choices),List.copyOf(slots),Collections.unmodifiableMap(totals),SitePalette.pin(bp,tiers,choices));
         }
         State state(){return VIEWS.computeIfAbsent(blueprint.id()+"/"+tiers,k->new State());}
         ItemStack controllerStack(){return new ItemStack(blockOf(blueprint.controllerId()));}
@@ -117,6 +117,19 @@ final class MultiblockJei {
             if(!variants.isEmpty())builder.addInvisibleIngredients(RecipeIngredientRole.INPUT)
                 .addItemStacks(variants.stream().map(id->new ItemStack(blockOf(id))).toList());
         }
+        private int inPack(String wanted){
+            var player=Minecraft.getInstance().player;
+            if(player==null)return 0;
+            int stock=0;
+            String wrapped="sencly:pallet_"+wanted.substring(wanted.indexOf(':')+1);
+            for(var item:player.getInventory().items){
+                if(item.isEmpty()||!item.getComponentsPatch().isEmpty())continue;
+                String id=BuiltInRegistries.ITEM.getKey(item.getItem()).toString();
+                if(wanted.equals(id))stock+=item.getCount();
+                else if(wrapped.equals(id))stock+=item.getCount()*9;
+            }
+            return stock;
+        }
         private void display(Entry entry){
             if(MatrixJei.runtime!=null)MatrixJei.runtime.getRecipesGui().showRecipes(this,List.of(entry),List.of());
         }
@@ -164,6 +177,8 @@ final class MultiblockJei {
                             view.layer=layers.get(Math.floorMod(layers.indexOf(view.layer)+(x<81?-1:1),layers.size()));
                             if(view.mode==WHOLE)view.mode=SLICE;
                         }
+                    }else if(y>=134&&y<=148&&x>=222){
+                        view.save(entry.blueprint,entry.tiers,entry.selections);
                     }else if(viewport(x,y)&&button==1)view.reset();
                     return true;
                 }
@@ -205,7 +220,11 @@ final class MultiblockJei {
             tab(g,47,134,67,translatable("plan.sencly.slice",view.layer+2),PALE);
             tab(g,116,134,33,translatable("plan.sencly.reset"),PALE);
             String research=MultiblockHost.required(bp,entry.tiers);
-            text(g,translatable("research.sencly."+research),153,135,133,CYAN);
+            text(g,translatable("research.sencly."+research),153,136,65,CYAN);
+            var drawing=saved(bp);
+            boolean match=drawing!=null&&drawing.tiers()==entry.tiers&&drawing.layer()==view.layer
+                &&drawing.choices().equals(entry.palette);
+            tab(g,222,134,66,translatable(match?"plan.sencly.pinned":"plan.sencly.pin"),match?0xff82ebba:GOLD);
             var hit=view.hovered;
             text(g,hit==null?translatable("plan.sencly.controls"):translatable("plan.sencly.hover",
                 translatable(hit.role().label),hit.lx(),hit.ly(),hit.lz()),5,151,281,hit==null?PALE:color(hit.role()));
@@ -213,7 +232,12 @@ final class MultiblockJei {
         }
         @Override public void getTooltip(ITooltipBuilder tooltip,Entry entry,IRecipeSlotsView slots,double x,double y){
             var state=entry.state();var hit=state.camera.hovered;
-            if(viewport(x,y)&&hit!=null){
+            if(y>=134&&y<=148&&x>=222){
+                tooltip.add(translatable("plan.sencly.pin_help"));
+                tooltip.add(translatable("plan.sencly.pin_detail"));
+            }else if(y>=134&&y<=148&&x>=153){
+                tooltip.add(translatable("research.sencly."+MultiblockHost.required(entry.blueprint,entry.tiers)));
+            }else if(viewport(x,y)&&hit!=null){
                 tooltip.add(name(hit.preferredBlockId()));
                 tooltip.add(translatable(hit.role().label));
                 tooltip.add(translatable("tip.sencly."+hit.preferredBlockId().substring(7)));
@@ -223,7 +247,9 @@ final class MultiblockJei {
                 if(i>=entry.counts.size())return;
                 String id=new ArrayList<>(entry.counts.keySet()).get(i);
                 tooltip.add(name(id));
-                tooltip.add(translatable("plan.sencly.total",entry.counts.get(id)));
+                int total=entry.counts.get(id),held=inPack(id);
+                tooltip.add(translatable("plan.sencly.total",total));
+                tooltip.add(translatable("plan.sencly.pocket",held,Math.max(total-held,0)));
                 var alternatives=new LinkedHashSet<String>();
                 for(var s:entry.blueprint.slotsForTiers(entry.tiers))
                     if(entry.selections.getOrDefault(s.role(),s.preferredBlockId()).equals(id))alternatives.addAll(s.options());

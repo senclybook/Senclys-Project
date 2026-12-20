@@ -28,7 +28,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
-import plan.sencly.MatrixManufacturer.Batch;
+import plan.sencly.research.StudyOrders.Batch;
 import plan.sencly.multiblock.MultiblockBlocks;
 
 /**
@@ -316,8 +316,8 @@ public final class MatrixJei implements IModPlugin {
             var cost = Component.literal(rate + " FE/t  ·  " + batch.ticks() / 20 + " s  ·  " + rate * batch.ticks() + " FE");
             extras.addText(cost, getWidth(), 12).setPosition(0, 29)
                 .setColor(0xFF353535).setTextAlignment(HorizontalAlignment.CENTER);
-            if (MatrixManufacturer.requiredTech(batch.product()) != null) {
-                var technology=Component.translatable("research.sencly."+MatrixManufacturer.requiredTech(batch.product()));
+            if (batch.needsTower()) {
+                var technology=Component.translatable("research.sencly."+batch.gate());
                 extras.addText(Component.translatable("jei.sencly.matrix.requires", technology), getWidth(), 12)
                     .setPosition(0, 41).setColor(0xFF8E5318).setTextAlignment(HorizontalAlignment.CENTER);
             } else {

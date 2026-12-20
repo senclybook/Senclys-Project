@@ -1,5 +1,5 @@
 {
-  "type": "minecraft:crafting_shaped",
+  "type": "sencly:research_shaped",
   "category": "redstone",
   "pattern": [
     "A"
@@ -12,5 +12,6 @@
   "result": {
     "id": "sencly:chem_casing",
     "count": 9
-  }
+  },
+  "requires": "chemistry"
 }

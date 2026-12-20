@@ -53,11 +53,11 @@ public final class ResearchTree {
             new Cost(8,3,0,0,0,0), "", "sencly:chemical_reactor"),
         new Node("grid_engineering", List.of("mechanization"),
             new Cost(10,4,0,0,0,0), "", "sencly:transformer"),
-        new Node("wet_separation", List.of("chemistry"),
+        new Node("wet_separation", List.of("chemistry","mechanization","metallurgy"),
             new Cost(8,6,0,0,0,0), "", "sencly:wash_plant"),
-        new Node("structure", List.of("metallurgy", "chemistry"),
+        new Node("structure", List.of("metallurgy","chemistry","mechanization"),
             new Cost(12,8,0,0,0,0), "alloy_steel plastic_sheet", "sencly:fabrication_data"),
-        new Node("precision", List.of("structure", "mechanization"),
+        new Node("precision", List.of("structure","grid_engineering"),
             new Cost(12,8,6,0,0,0), "", "sencly:vector_motor"),
         new Node("parallel_lab", List.of("structure"),
             new Cost(8,8,4,0,0,0), "", "sencly:matrix_lab"),
@@ -77,7 +77,7 @@ public final class ResearchTree {
             new Cost(22,16,12,0,0,0), "titanium_alloy", "sencly:orbital_line"),
         new Node("planetary_logistics", List.of("orbital_fabrication"),
             new Cost(22,18,12,0,0,0), "photonic_core", "sencly:planetary_tower"),
-        new Node("rapid_haul", List.of("planetary_logistics"),
+        new Node("rapid_haul", List.of("planetary_logistics","wet_separation"),
             new Cost(20,18,12,0,0,0), "", "sencly:maglev_belt"),
         new Node("extraction", List.of("planetary_logistics", "wet_separation"),
             new Cost(16,16,10,0,0,0), "", "sencly:mining_field"),
@@ -86,7 +86,7 @@ public final class ResearchTree {
         new Node("recovery", List.of("wet_separation", "information_matrix"),
             new Cost(18,12,10,4,0,0), "", "sencly:wash_plant"),
         new Node("throughput", List.of("information_matrix"),
-            new Cost(18,12,10,4,0,0), "", "sencly:processing_array"),
+            new Cost(18,12,10,4,0,0), "", "sencly:pair_loader"),
         new Node("distillation", List.of("information_matrix", "chemistry"),
             new Cost(22,16,12,5,0,0), "", "sencly:fractionator"),
         new Node("industrial_furnace", List.of("information_matrix", "metallurgy"),
@@ -99,13 +99,13 @@ public final class ResearchTree {
             new Cost(28,24,18,8,0,0), "logistics_drone", "sencly:interstellar_tower"),
         new Node("cold_chain", List.of("continuous_chemistry"),
             new Cost(26,18,14,8,0,0), "", "sencly:cryopump"),
-        new Node("gravity_matrix", List.of("interstellar_logistics"),
+        new Node("gravity_matrix", List.of("interstellar_logistics","wet_separation"),
             new Cost(30,24,18,10,0,0), "freight_return", "sencly:orbital_data"),
         new Node("fusion", List.of("gravity_matrix", "cold_chain"),
             new Cost(32,24,20,14,6,0), "", "sencly:fusion_station"),
         new Node("stellar_materials", List.of("gravity_matrix", "industrial_furnace"),
             new Cost(34,26,20,14,6,0), "superconducting_ring", "sencly:phase_coil"),
-        new Node("dyson_swarm", List.of("stellar_materials"),
+        new Node("dyson_swarm", List.of("stellar_materials","fusion","rapid_haul"),
             new Cost(36,28,22,18,8,0), "stellar_alloy", "sencly:rail_ejector"),
         new Node("antimatter_engineering", List.of("dyson_swarm"),
             new Cost(40,32,24,20,10,0), "orbital_power", "sencly:critical_photon"),
@@ -119,7 +119,7 @@ public final class ResearchTree {
             new Cost(0,0,20,18,12,4), "", "sencly:logistics_vessel"),
         new Node("remote_power", List.of("universe_matrix"),
             new Cost(0,0,24,20,14,6), "", "sencly:ray_receiver"),
-        new Node("artificial_star", List.of("universe_matrix", "fusion"),
+        new Node("artificial_star", List.of("universe_matrix"),
             new Cost(52,40,32,28,16,8), "", "sencly:artificial_star_core"),
         new Node("expedition", List.of("planetary_logistics"),
             new Cost(14,12,8,0,0,0), "defense/field_supply", "sencly:logistics_drone")
@@ -127,12 +127,12 @@ public final class ResearchTree {
 
     /** Expand prerequisites only when importing an older schema. Unknown keys stay intact. */
     static void importPrerequisites(Set<String> known) {
+        if(known.contains("parallel_fabrication")&&!known.contains("throughput")) known.add("recovery");
         var pending=new ArrayDeque<>(known);
         while(!pending.isEmpty()) {
             var n=NODES.get(pending.removeFirst());
             if(n!=null) for(String parent:n.parents()) if(known.add(parent)) pending.add(parent);
         }
-        if(known.contains("parallel_fabrication")&&!known.contains("throughput")) known.add("recovery");
     }
 
     static Map<String,Node> validate(List<Node> nodes) {

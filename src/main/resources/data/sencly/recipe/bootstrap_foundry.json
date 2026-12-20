@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "CCC",
+    "CBC",
+    "EME"
+  ],
+  "key": {
+    "C": {
+      "item": "minecraft:copper_ingot"
+    },
+    "B": {
+      "item": "minecraft:cauldron"
+    },
+    "E": {
+      "item": "oritech:electrum_ingot"
+    },
+    "M": {
+      "item": "sencly:motor"
+    }
+  },
+  "result": {
+    "id": "oritech:foundry_block",
+    "count": 1
+  }
+}

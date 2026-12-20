@@ -1,7 +1,10 @@
 package plan.sencly;
 
+import plan.sencly.research.ProcessAccess;
+import plan.sencly.research.StudyOrders;
+import plan.sencly.research.StudyOrders.Batch;
+
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import net.minecraft.server.level.ServerPlayer;
 import plan.sencly.research.Research;
@@ -39,7 +42,7 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
     }
 
     private static final int OUT = 8, SIZE = 9, CAPACITY = 32000;
-    static final int RATE = 20, OUTPUT_COUNT = 4;
+    static final int RATE = StudyOrders.RATE, OUTPUT_COUNT = StudyOrders.OUTPUT_COUNT;
     private NonNullList<ItemStack> items = NonNullList.withSize(SIZE, ItemStack.EMPTY);
     boolean manufacturing;
     boolean formed;
@@ -94,48 +97,19 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
         setChanged();
     }
 
-    record Batch(String product, int ticks, Map<String,Integer> inputs) {}
-    static final List<Batch> RECIPES = new java.util.concurrent.CopyOnWriteArrayList<>(List.of(
-        new Batch("sencly:power_data", 60, Map.of("minecraft:glass",2,"minecraft:redstone",1,"sencly:coil",1)),
-        new Batch("sencly:material_data", 100, Map.of("sencly:energy_substrate",1,"sencly:circuit",1,
-            "sencly:coil",1,"sencly:vacuum_tube",1)),
-        new Batch("sencly:fabrication_data", 140, Map.of("sencly:structure_substrate",1,"sencly:processor",1,
-            "sencly:micro_crystal",1,"sencly:process_board",1)),
-        new Batch("sencly:deep_space_data", 360, Map.of("sencly:routing_data",1,"sencly:orbital_data",1,
-            "sencly:antimatter",2,"sencly:critical_photon",2))));
-
-    /** Satellite modules can add studies using their own registered materials. */
-    public static void registerBatch(String product, int ticks, Map<String,Integer> inputs) {
-        if (product == null || product.isBlank() || ticks <= 0 || inputs == null || inputs.isEmpty()) return;
-        for (Batch existing : RECIPES) {
-            if (existing.product.equals(product)) return;
-        }
-        RECIPES.add(0, new Batch(product, ticks, Map.copyOf(inputs)));
-    }
+    static final List<Batch> RECIPES = StudyOrders.ALL;
 
     static Item item(String id) { return BuiltInRegistries.ITEM.get(ResourceLocation.parse(id)); }
 
-    static String requiredTech(String product) {
-        return switch (product) {
-            case "sencly:material_data" -> "energy";
-            case "sencly:fabrication_data" -> "structure";
-            case "sencly:routing_data" -> "information_matrix";
-            case "sencly:orbital_data" -> "gravity_matrix";
-            case "sencly:deep_space_data" -> "universe_matrix";
-            default -> null;
-        };
-    }
-
     private boolean technologyAllows(Batch batch) {
-        if (batch.product.equals("sencly:power_data")) return true;
-        if (!formed || !(level instanceof ServerLevel world) || !Research.isTeamUnlocked(world,researchTeam,"energy")) return false;
-        String tech = requiredTech(batch.product);
-        return tech == null || (level instanceof ServerLevel server && Research.isTeamUnlocked(server, researchTeam, tech));
+        if (!batch.needsTower()) return true;
+        return formed && level instanceof ServerLevel world
+            && ProcessAccess.allowed(world,researchTeam,batch.product(),"energy");
     }
 
     private boolean ready(Batch batch) {
         if (!technologyAllows(batch)) return false;
-        Item product = item(batch.product);
+        Item product = item(batch.product());
         if (product == Items.AIR) return false;
         ItemStack out = items.get(OUT);
         if (!out.isEmpty() && (!ItemStack.isSameItemSameComponents(out, new ItemStack(product))
@@ -144,7 +118,7 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
     }
 
     private boolean hasInputs(Batch batch) {
-        for (var input : batch.inputs.entrySet()) {
+        for (var input : batch.inputs().entrySet()) {
             int need = input.getValue();
             Item wanted = item(input.getKey());
             if (wanted == Items.AIR) return false;
@@ -161,13 +135,13 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
         // After an explicit team handover, don't silently replace a blocked in-flight batch.
         if (progress > 0) {
             for (Batch batch : RECIPES) {
-                if (batch.product.equals(running) && hasInputs(batch) && !technologyAllows(batch)) return null;
+                if (batch.product().equals(running) && hasInputs(batch) && !technologyAllows(batch)) return null;
             }
         }
         Batch fallback = null;
         for (Batch batch : RECIPES) {
             if (!ready(batch)) continue;
-            if (progress == 0 || batch.product.equals(running)) return batch;
+            if (progress == 0 || batch.product().equals(running)) return batch;
             if (fallback == null) fallback = batch;
         }
         return fallback;
@@ -184,7 +158,7 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
             return;
         }
         data.putInt("FE", energy);
-        if (!formed && !hasInputs(RECIPES.stream().filter(b -> b.product.equals("sencly:power_data")).findFirst().orElseThrow())) {
+        if (!formed && !hasInputs(RECIPES.stream().filter(b -> !b.needsTower()).findFirst().orElseThrow())) {
             data.putString("Mode", "unformed");
             return;
         }
@@ -202,15 +176,15 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
             for (Batch candidate : RECIPES) {
                 if (technologyAllows(candidate) || !hasInputs(candidate)) continue;
                 data.putString("Mode", researchTeam == null ? "team_unbound" : "tech_locked");
-                data.putString("LockedProduct", candidate.product);
+                data.putString("LockedProduct", candidate.product());
                 return;
             }
             data.putString("Mode", "feed");
             return;
         }
         data.putString("Mode", energy < RATE ? "power" : "working");
-        data.putInt("Progress", batch.product.equals(running) ? progress * 100 / batch.ticks : 0);
-        data.putString("Product", batch.product);
+        data.putInt("Progress", batch.product().equals(running) ? progress * 100 / batch.ticks() : 0);
+        data.putString("Product", batch.product());
     }
 
     void tick() {
@@ -228,15 +202,15 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
             WorkshopVisual.set(level, worldPosition, false);
             return;
         }
-        if (!running.equals(batch.product)) {
-            running = batch.product;
+        if (!running.equals(batch.product())) {
+            running = batch.product();
             progress = 0;
             progressCarry = 0;
         }
         int mult = formed ? MultiblockBlueprint.speedNumerator(tiers) : 1; // 2=1.0x, 3=1.5x, 4=2.0x, 5=2.5x
         // A casing can be removed between the periodic checks. Never commit a batch on a broken tower.
-        if (progress + (progressCarry + mult) / 2 >= batch.ticks && level instanceof ServerLevel server) {
-            if (!checkAndUpdate(server).formed() && !batch.product.equals("sencly:power_data")) {
+        if (progress + (progressCarry + mult) / 2 >= batch.ticks() && level instanceof ServerLevel server) {
+            if (!checkAndUpdate(server).formed() && !batch.product().equals("sencly:power_data")) {
                 WorkshopVisual.set(level, worldPosition, false);
                 return;
             }
@@ -247,8 +221,8 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
         progressCarry += mult;
         progress += progressCarry / 2;
         progressCarry %= 2;
-        if (progress >= batch.ticks) {
-            for (var input : batch.inputs.entrySet()) {
+        if (progress >= batch.ticks()) {
+            for (var input : batch.inputs().entrySet()) {
                 int need = input.getValue();
                 Item wanted = item(input.getKey());
                 for (int i = 0; i < OUT && need > 0; i++) {
@@ -260,7 +234,7 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
                     if (stack.isEmpty()) items.set(i, ItemStack.EMPTY);
                 }
             }
-            if (items.get(OUT).isEmpty()) items.set(OUT, new ItemStack(item(batch.product), OUTPUT_COUNT));
+            if (items.get(OUT).isEmpty()) items.set(OUT, new ItemStack(item(batch.product()), OUTPUT_COUNT));
             else items.get(OUT).grow(OUTPUT_COUNT);
             progress = 0;
             progressCarry = 0;
@@ -279,7 +253,7 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
     @Override public boolean canPlaceItem(int slot, ItemStack stack) {
         if (isRemoved() || !manufacturing || slot < 0 || slot >= OUT || stack.isEmpty()) return false;
         String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
-        for (Batch batch : RECIPES) if (batch.inputs.containsKey(id) && technologyAllows(batch)) return true;
+        for (Batch batch : RECIPES) if (batch.inputs().containsKey(id) && technologyAllows(batch)) return true;
         return false;
     }
 
@@ -362,8 +336,8 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
         running = LegacyNames.canonical(tag.getString("Running"));
         progress = 0;
         progressCarry = 0;
-        for (Batch batch : RECIPES) if (batch.product.equals(running)) {
-            progress = Math.clamp(tag.getInt("Progress"), 0, batch.ticks-1);
+        for (Batch batch : RECIPES) if (batch.product().equals(running)) {
+            progress = Math.clamp(tag.getInt("Progress"), 0, batch.ticks()-1);
             progressCarry = Math.clamp(tag.getInt("ProgressCarry"), 0, 1);
             break;
         }

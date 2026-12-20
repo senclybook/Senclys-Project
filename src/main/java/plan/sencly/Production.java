@@ -1,5 +1,7 @@
 package plan.sencly;
 
+import static plan.sencly.Words.tr;
+
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -30,7 +32,7 @@ record Production(int capacity, int period, boolean infinite, boolean fuel, bool
         return capacity>0 && capacity<=MAX_ORE && (period==40||period==20||period==10||period==5);
     }
     String speed() { return period==40?"0.5":String.valueOf(20/period); }
-    String amount() { return infinite?"无限":number(capacity); }
+    net.minecraft.network.chat.Component amount() { return infinite?tr("ore.unlimited"):net.minecraft.network.chat.Component.literal(number(capacity)); }
     static String number(int n) { return String.format(java.util.Locale.ROOT,"%,d",n); }
 
     static Production get(Level level) {
@@ -42,7 +44,7 @@ record Production(int capacity, int period, boolean infinite, boolean fuel, bool
             if(ctx.flow()==PacketFlow.CLIENTBOUND) { client=rules; return; }
             if(!(ctx.player() instanceof ServerPlayer p)) return;
             if(!p.server.isSingleplayerOwner(p.getGameProfile())&&!p.hasPermissions(2)) {
-                Sencly.tell(p,"只有存档创建者或服务器管理员能更改采运设置。");
+                Sencly.tell(p,tr("settings.owner"));
                 PacketDistributor.sendToPlayer(p,get(p.level()));
                 return;
             }
@@ -50,8 +52,7 @@ record Production(int capacity, int period, boolean infinite, boolean fuel, bool
             session.production=rules;
             session.setDirty();
             PacketDistributor.sendToAllPlayers(rules);
-            Sencly.tell(p,"已保存 · 每格 "+rules.amount()+" · 矿机 "+rules.speed()+" 份/秒 · "+
-                (rules.fuel?"消耗煤炭":"免燃料"));
+            Sencly.tell(p,tr("settings.saved",rules.amount(),rules.speed(),tr(rules.fuel?"mine.coal":"mine.free")));
         });
     }
     void save(CompoundTag root) {

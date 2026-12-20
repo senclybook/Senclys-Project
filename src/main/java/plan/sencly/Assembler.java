@@ -1,5 +1,7 @@
 package plan.sencly;
 
+import static plan.sencly.Words.tr;
+
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -19,25 +21,14 @@ import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-// 装配台 Mk.I：对标工作台。认任意工作台配方（≤3×3、不返还容器），
-// 传送带/木桶投料进内部输入端，选定配方后持续制作，成品从朝向前方推出。
-// 调度器潜行右键切换预设，副手放样品直选（也支持任意原版配方）。
+// Small workcell. Samples select compatible grid crafts. The catalog exposes all powered plans.
 final class Assembler extends Machine {
     static final int SLOTS=9;
-    record Plan(String id,String title) {}
-    static final Plan[] PLANS={
-        new Plan("copper_wire","铜线"), new Plan("coil","铜线圈"), new Plan("machine_frame","标准机架"),
-        new Plan("motor","电动机"), new Plan("machine_casing","标准工业机械方块"), new Plan("research_glass","科研观察玻璃"),
-        new Plan("energy_hatch","多方块能源仓"), new Plan("item_hatch","多方块物料仓"),
-        new Plan("power_cable","动力电缆"), new Plan("power_pole","电线杆"),
-        new Plan("belt_roll","运输带 · 整卷"), new Plan("splitter_batch","分合器 · 批量"),
-        new Plan("miner_batch","一代矿机 · 批量"), new Plan("miner_mk2","二代矿机"),
-        new Plan("smelter","自动冶炼炉"), new Plan("refiner","精炼站 Mk.I"),
-        new Plan("crusher","辊式破碎机"), new Plan("assembler","装配台 Mk.I"),
-        new Plan("belt_batch","运输带 · 铜板"), new Plan("belt","运输带 · 铜锭"),
-        new Plan("miner","一代矿机"), new Plan("splitter","分合器"),
-        new Plan("turbine","电磁涡轮"), new Plan("particle_container","粒子容器")
-    };
+    private static final List<String> FAVORITES=List.of(
+        "mix_board","coat_board","etch_circuit","vacuum_tube","micro_crystal","processor",
+        "copper_wire","coil","machine_frame","motor","machine_casing","research_glass",
+        "energy_hatch","item_hatch","power_cable","power_pole","belt_roll","splitter_batch",
+        "miner_batch","miner_mk2","smelter","refiner","crusher","assembler","belt_batch","belt","miner","splitter");
     final NonNullList<ItemStack> input=NonNullList.withSize(SLOTS,ItemStack.EMPTY);
     private java.util.UUID researchTeam;
     private int energy;
@@ -56,7 +47,7 @@ final class Assembler extends Machine {
         public boolean canReceive() { return true; }
     };
     String recipeId="";
-    String state="请先选择配方";
+    String state="select";
     ItemStack missing=ItemStack.EMPTY;
     Assembler(BlockPos pos,BlockState block) { super(pos,block); }
 
@@ -105,14 +96,14 @@ final class Assembler extends Machine {
     }
     private List<String> candidates(ItemStack sample) {
         var ids=new ArrayList<String>();
-        for(var plan:PLANS) {
-            var key=ResourceLocation.fromNamespaceAndPath("sencly",plan.id);
+        for(String plan:FAVORITES) {
+            var key=ResourceLocation.fromNamespaceAndPath("sencly",plan);
             var recipe=byKey(key);
             if(recipe!=null && usable(recipe,sample) && runnable(recipe)) ids.add(key.toString());
         }
         level.getRecipeManager().getAllRecipesFor(AssemblyRecipe.TYPE).stream()
             .filter(h->usable(h.value(),sample) && runnable(h.value()))
-            .map(h->h.id().toString()).sorted().forEach(ids::add);
+            .map(h->h.id().toString()).sorted().filter(id->!ids.contains(id)).forEach(ids::add);
         var rest=level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING).stream()
             .filter(h->usable(h.value(),sample) && runnable(h.value()))
             .map(h->h.id().toString()).sorted().toList();
@@ -122,7 +113,7 @@ final class Assembler extends Machine {
     private void select(String id) {
         recipeId=id;
         progress=0;
-        state="配方已切换";
+        state="changed";
         missing=ItemStack.EMPTY;
         sync();
     }
@@ -145,34 +136,45 @@ final class Assembler extends Machine {
 
     void configure(net.minecraft.server.level.ServerPlayer player, ItemStack sample) {
         if(!claimFor(player)) {
-            Sencly.tell(player,"只有装配台所属队伍能切换配方。");
+            Sencly.tell(player,tr("asm.owner"));
             return;
         }
+        if(sample.isEmpty()) { AssemblyCatalog.open(player,this); return; }
         configure(sample);
-        if(recipeId.isEmpty() && !sample.isEmpty()) Sencly.tell(player,"科研配方须由装配台所属队伍先解锁。");
+        if(state.equals("none")) Sencly.tell(player,tr("asm.none"));
+    }
+
+    List<String> catalog() {
+        var ids=new java.util.LinkedHashSet<String>();
+        for(var plan:FAVORITES) {
+            var recipe=byKey(ResourceLocation.fromNamespaceAndPath("sencly",plan));
+            if(recipe!=null && runnable(recipe)) ids.add("sencly:"+plan);
+        }
+        for(RecipeType<CraftingRecipe> type:List.of(AssemblyRecipe.TYPE,RecipeType.CRAFTING)){
+            level.getRecipeManager().getAllRecipesFor(type).stream()
+                .filter(h->h.value() instanceof AssemblyRecipe || h.id().getNamespace().equals("sencly"))
+                .filter(h->runnable(h.value()))
+                .map(h->h.id().toString()).sorted().forEach(ids::add);
+        }
+        return List.copyOf(ids);
+    }
+
+    boolean choose(ResourceLocation id) {
+        CraftingRecipe next=byKey(id);
+        if(!(next instanceof AssemblyRecipe || id.getNamespace().equals("sencly")) || !runnable(next))return false;
+        if(!id.toString().equals(recipeId))select(id.toString());
+        return true;
     }
 
     void configure(ItemStack sample) {
         if(sample.isEmpty()) {
-            // First copies have no sample. Keep all machine-only recipes accessible.
-            var ids=new ArrayList<String>();
-            for(var id:List.of("mix_board","coat_board","etch_circuit","vacuum_tube","micro_crystal","processor")) {
-                var recipe=byKey(ResourceLocation.fromNamespaceAndPath("sencly",id));
-                if(recipe instanceof AssemblyRecipe && runnable(recipe)) ids.add("sencly:"+id);
-            }
-            for(var plan:PLANS) {
-                var recipe=byKey(ResourceLocation.fromNamespaceAndPath("sencly",plan.id));
-                if(recipe!=null && runnable(recipe)) ids.add("sencly:"+plan.id);
-            }
-            level.getRecipeManager().getAllRecipesFor(AssemblyRecipe.TYPE).stream()
-                .filter(h->runnable(h.value())).map(h->h.id().toString()).sorted()
-                .filter(id->!ids.contains(id)).forEach(ids::add);
+            var ids=catalog();
             if(!ids.isEmpty()) { select(ids.get((ids.indexOf(recipeId)+1)%ids.size())); return; }
-            note("没有可用配方 · 请检查脚本",ItemStack.EMPTY);
+            note("unavailable",ItemStack.EMPTY);
             return;
         }
         var picks=candidates(sample);
-        if(picks.isEmpty()) { note("没有匹配配方 · 换一件样品",ItemStack.EMPTY); return; }
+        if(picks.isEmpty()) { note("none",ItemStack.EMPTY); return; }
         int at=0;
         for(int i=0;i<picks.size();i++) if(picks.get(i).equals(recipeId)) { at=(i+1)%picks.size(); break; }
         select(picks.get(at));
@@ -251,17 +253,17 @@ final class Assembler extends Machine {
         return n;
     }
 
-    String job() {
-        if(recipeId.isEmpty()) return "装配待命";
-        for(var plan:PLANS) if(recipeId.equals("sencly:"+plan.id)) return plan.title;
+    Component job() {
+        if(recipeId.isEmpty()) return tr("asm.idle");
         var recipe=live();
-        if(recipe==null) return "旧配方已停用 · 请重选";
-        return recipe.getResultItem(level.registryAccess()).getHoverName().getString();
+        if(recipe==null) return tr("asm.retired");
+        return recipe.getResultItem(level.registryAccess()).getHoverName();
     }
     Component status() {
-        if(!cargo.isEmpty()) return Component.literal("成品 ").append(cargo.getHoverName()).append(" ×"+cargo.getCount());
-        var msg=Component.literal(state);
-        if(!missing.isEmpty()) msg.append(missing.getHoverName());
+        if(!cargo.isEmpty()) return tr("asm.product",cargo.getHoverName(),cargo.getCount());
+        int cost=live() instanceof AssemblyRecipe a?a.ticks()*20:0;
+        var msg=tr("asm."+state,cost);
+        if(!missing.isEmpty()) msg.append(" ").append(missing.getHoverName());
         return msg;
     }
     private void note(String text,ItemStack item) {
@@ -272,11 +274,7 @@ final class Assembler extends Machine {
         }
     }
     @Override void describe(Player p) {
-        // Keep the translation key intact until the receiving client renders it.
-        var recipe=live();
-        Component title=recipe instanceof AssemblyRecipe
-            ? recipe.getResultItem(level.registryAccess()).getHoverName() : Component.literal(job());
-        p.displayClientMessage(title.copy().append(" · 朝"+side()+" · ").append(status()),true);
+        p.displayClientMessage(tr("asm.status",job(),side(),status()),true);
     }
     @Override void collect(Player p) {
         if(cargo.isEmpty() && buffered()>0) {
@@ -297,25 +295,25 @@ final class Assembler extends Machine {
             return;
         }
         if(recipeId.isEmpty()) {
-            if(buffered()>0) note("请先选择配方 · 调度器潜行右键",ItemStack.EMPTY);
+            if(buffered()>0) note("select",ItemStack.EMPTY);
             return;
         }
         if(level.hasNeighborSignal(worldPosition)) {
-            note("红石暂停",ItemStack.EMPTY);
+            note("pause",ItemStack.EMPTY);
             return;
         }
         CraftingRecipe live=live();
         if(live==null || live.getIngredients().isEmpty()) {
-            note("配方不可用 · 请检查脚本",ItemStack.EMPTY);
+            note("retired",ItemStack.EMPTY);
             return;
         }
         if(!plan.sencly.research.Research.canAutomate(level,live,researchTeam)) {
-            note(researchTeam==null?"未绑定队伍 · 持调度器潜行右键":"所属队伍尚未解锁此配方",ItemStack.EMPTY);
+            note(researchTeam==null?"bind":"research",ItemStack.EMPTY);
             return;
         }
         int ticks=live instanceof AssemblyRecipe a ? a.ticks() : 40;
         int cost=live instanceof AssemblyRecipe ? ticks*20 : 0;
-        if(energy<cost) { note("等待供电 · 每批 "+cost+" FE", ItemStack.EMPTY); return; }
+        if(energy<cost) { note("energy",ItemStack.EMPTY);return; }
         progress+=STEP;
         if(progress<ticks) return;
         progress=0;
@@ -323,13 +321,13 @@ final class Assembler extends Machine {
         int barrelSize=barrel==null?0:barrel.getContainerSize();
         int total=SLOTS+barrelSize;
         if(buffered()==0 && (barrel==null || barrel.isEmpty())) {
-            note("请放入原料 · 传送带或空手右键",ItemStack.EMPTY);
+            note("feed",ItemStack.EMPTY);
             return;
         }
         var ings=live.getIngredients();
         int count=cells(live);
         int width=width(live);
-        if(count>9 || width>3 || count%width!=0) { note("配方超过 3×3",ItemStack.EMPTY); return; }
+        if(count>9 || width>3 || count%width!=0) { note("size",ItemStack.EMPTY); return; }
         // Reserve every slot first. A shortage, a reload or a blocked output cannot consume half a batch.
         var grid=new ArrayList<ItemStack>(count);
         for(int i=0;i<count;i++) grid.add(ItemStack.EMPTY);
@@ -352,7 +350,7 @@ final class Assembler extends Machine {
             }
             if(!found) {
                 var choices=need.getItems();
-                note("缺少原料 · ",choices.length>0?choices[0].copyWithCount(1):ItemStack.EMPTY);
+                note("missing",choices.length>0?choices[0].copyWithCount(1):ItemStack.EMPTY);
                 return;
             }
             ingredientCells.add(c);
@@ -360,7 +358,7 @@ final class Assembler extends Machine {
         }
         int[] selected=AssemblerMatching.reserve(counts, choicesByCell.toArray(boolean[][]::new));
         if(selected==null) {
-            note("原料数量不足（同一份不能用于多个配方格）",ItemStack.EMPTY);
+            note("amount",ItemStack.EMPTY);
             return;
         }
         int[] take=new int[total];
@@ -372,7 +370,7 @@ final class Assembler extends Machine {
         var recipeInput=CraftingInput.of(width,count/width,grid);
         if(recipeInput.isEmpty() || !plan.sencly.research.Research.matchesAutomation(level,live,recipeInput,researchTeam)
             || live.getRemainingItems(recipeInput).stream().anyMatch(s->!s.isEmpty())) {
-            note("配方不适用",ItemStack.EMPTY);
+            note("wrong",ItemStack.EMPTY);
             return;
         }
         var out=live.assemble(recipeInput,level.registryAccess());
@@ -393,7 +391,7 @@ final class Assembler extends Machine {
             FreightOrders.consumed(world,researchTeam,grid);
         }
         missing=ItemStack.EMPTY;
-        state=cost==0?"自动装配 · 每批 2 秒":"四格装配 · 每批 "+cost+" FE";
+        state=cost==0?"craft":"powered";
         MachineFx.ASSEMBLE.pulse(level,worldPosition,direction(),true);
         sync();
     }
@@ -415,6 +413,7 @@ final class Assembler extends Machine {
         recipeId=tag.getString("recipe");
         if(recipeId.isEmpty() && tag.contains("plan")) recipeId="sencly:"+tag.getString("plan");
         state=tag.getString("readout");
+        if(!state.matches("[a-z]{1,14}"))state=recipeId.isEmpty()?"select":"changed";
         missing=ItemStack.parseOptional(lookup,tag.getCompound("missing"));
         for(int i=0;i<SLOTS;i++) input.set(i,ItemStack.EMPTY);
         var list=tag.getList("input",Tag.TAG_COMPOUND);

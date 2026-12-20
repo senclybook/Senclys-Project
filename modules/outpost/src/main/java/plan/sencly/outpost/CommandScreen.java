@@ -1,5 +1,7 @@
 package plan.sencly.outpost;
 
+import static plan.sencly.Words.tr;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -31,7 +33,7 @@ public final class CommandScreen extends Screen {
     private int x0,y0;
 
     private CommandScreen(Frame f) {
-        super(Component.literal("航路基站 · 前哨指挥"));
+        super(tr("front.desk"));
         view=f;
         surge=(f.flags()&KEY)!=0;
     }
@@ -109,6 +111,13 @@ public final class CommandScreen extends Screen {
         return true;
     }
 
+    private static String label(String key,Object... args){return tr("front."+key,args).getString();}
+    static String recap(String log){
+        var p=log.split("/",-1);
+        if(p.length!=7||!"v2".equals(p[0]))return log;
+        return label("result",label("1".equals(p[1])?"surge":"defend"),label("1".equals(p[2])?"clear":"stop"),
+            p[3],p[4],p[5],p[6]);
+    }
     private static void text(GuiGraphics g,String str,int x,int y,int color) {
         g.drawString(Minecraft.getInstance().font,str,x,y,color,false);
     }
@@ -201,8 +210,8 @@ public final class CommandScreen extends Screen {
         boolean sel=surge==five;
         g.fill(x,38,x+84,70,sel?(five?0xff432e20:0xff103b40):hover?0xff1c374a:SURFACE);
         g.fill(x,38,x+84,40,sel?tint:hover?DUSK:LINE);
-        text(g,five?"强潮  /  五波":"常规  /  三波",x+7,45,sel?tint:TEXT);
-        text(g,five?"26 架含领队":"9 架入侵机",x+7,57,DUSK);
+        text(g,label(five?"storm":"routine"),x+7,45,sel?tint:TEXT);
+        text(g,label(five?"leader":"raiders"),x+7,57,DUSK);
     }
 
     private void statistic(GuiGraphics g,int y,String key,String value,int color) {
@@ -219,37 +228,37 @@ public final class CommandScreen extends Screen {
         g.fill(-1,-1,W+1,H+1,0xff3f6071); g.fill(0,0,W,H,INK);
         g.fill(0,0,W,28,SURFACE); g.fill(0,0,94,2,SEA);
         diamond(g,16,14,7,SEA); diamond(g,16,14,4,SURFACE); diamond(g,16,14,1,TEXT);
-        text(g,"前哨指挥",31,10,TEXT);
-        text(g,"/  01   航路基站",82,10,DUSK);
+        text(g,label("command"),31,10,TEXT);
+        text(g,label("relay"),90,10,DUSK);
         right(g,view.front().toShortString(),329,10,DUSK);
         center(g,"×",351,10,inside(x,y,338,4,26,23)?RED:TEXT);
         g.fill(10,36,168,192,0xff0c1e2c);
         Dot hover=radar(g,view,89,113,64,x,y);
         plan(g,179,false,inside(x,y,179,38,84,32));
         plan(g,269,true,inside(x,y,269,38,84,32));
-        text(g,surge?"每波限时 30 秒    星核保留":"守住前哨    每波最多 30 秒",181,77,surge?COPPER:SEA);
+        text(g,label(surge?"timer":"duration"),181,77,surge?COPPER:SEA);
         g.fill(179,92,354,93,LINE);
-        String home=view.homeStock()<0?"未加载":view.homeStock()+"";
-        statistic(g,100,"铜板   前哨 / 母港",view.frontStock()+"   /   "+home,(view.flags()&SUPPLY)==0?RED:TEXT);
-        statistic(g,116,"哨塔   就绪 / 已接入",view.ready()+"   /   "+view.towers(),view.ready()==0?COPPER:SEA);
-        statistic(g,132,"常规射击余量",view.budget()+" 发",view.budget()>0?TEXT:COPPER);
+        String home=view.homeStock()<0?label("offline"):Integer.toString(view.homeStock());
+        statistic(g,100,label("sheets"),view.frontStock()+" / "+home,(view.flags()&SUPPLY)==0?RED:TEXT);
+        statistic(g,116,label("ready"),view.ready()+" / "+view.towers(),view.ready()==0?COPPER:SEA);
+        statistic(g,132,label("budget"),label("rounds",view.budget()),view.budget()>0?TEXT:COPPER);
         String reason=view.reason(surge);
-        String hint=!reason.isEmpty()?reason:view.ready()==0?"尚无可用哨塔，可手动防守":"启动消耗 1 铜板，缺盾时自动补给";
+        String hint=!reason.isEmpty()?reason:label(view.ready()==0?"manual":"one");
         text(g,font.plainSubstrByWidth(hint,174),180,149,!reason.isEmpty()?RED:DUSK);
         boolean over=inside(x,y,179,166,175,26);
         int accent=surge?COPPER:SEA;
         g.fill(179,166,354,192,reason.isEmpty()?(over?TEXT:accent):SURFACE);
-        center(g,reason.isEmpty()?(surge?"启动强潮    /    星核 ×3":"启动防守    /    星核 ×1"):"等待部署条件",266,175,reason.isEmpty()?INK:DUSK);
+        center(g,label(reason.isEmpty()?(surge?"launch5":"launch3"):"wait"),266,175,reason.isEmpty()?INK:DUSK);
         g.fill(10,199,356,200,LINE);
         if (hover!=null) {
-            text(g,"哨塔  /  "+hover.ammo()+" 发    "+hover.power()+" FE",12,208,hover.kind()==READY?SEA:COPPER);
-            String state=hover.ammo()==0?"缺弹":hover.power()<ArcSentry.COST?"缺电":hover.kind()==READY?"就绪":"已停火";
+            text(g,label("stock",hover.ammo(),hover.power()),12,208,hover.kind()==READY?SEA:COPPER);
+            String state=label(hover.ammo()==0?"ammo":hover.power()<ArcSentry.COST?"power":hover.kind()==READY?"able":"halt");
             right(g,state,353,208,TEXT);
         } else {
-            diamond(g,15,212,2,COPPER); text(g,"落点",22,208,DUSK);
-            g.fill(51,210,56,215,SEA); text(g,"哨塔",60,208,DUSK);
-            diamond(g,90,212,2,PURPLE); text(g,"你",97,208,DUSK);
-            String line=view.report().isEmpty()?"悬停哨塔查看库存   /   Esc 离开":"上次  "+view.report();
+            diamond(g,15,212,2,COPPER);text(g,label("pad"),22,208,DUSK);
+            g.fill(51,210,56,215,SEA);text(g,label("gun"),60,208,DUSK);
+            diamond(g,90,212,2,PURPLE);text(g,label("you"),97,208,DUSK);
+            String line=view.report().isEmpty()?label("hover"):label("last",recap(view.report()));
             right(g,font.plainSubstrByWidth(line,233),355,208,view.report().isEmpty()?DUSK:TEXT);
         }
         g.pose().popPose();
@@ -269,14 +278,15 @@ public final class CommandScreen extends Screen {
         int x=g.guiWidth()-144,y=g.guiWidth()<538?85:9;
         if (f.mode()!=LIVE) {
             int accent=f.mode()==WON?SEA:COPPER;
-            int w=Math.max(142,mc.font.width(f.report())+16);
+            String report=mc.font.plainSubstrByWidth(recap(f.report()),Math.max(120,g.guiWidth()-36));
+            int w=Math.max(142,mc.font.width(report)+16);
             x=g.guiWidth()-w-9;
             y=Math.min(92,g.guiHeight()-90);
             g.fill(x,y,x+w,y+36,0xe708141f);
             g.fill(x,y,x+w*remaining/120,y+1,accent);
-            text(g,f.mode()==WON?"航路安全":"防守中止",x+8,y+7,accent);
+            text(g,label(f.mode()==WON?"safe":"over"),x+8,y+7,accent);
             right(g,f.spent()+" FE",x+w-8,y+7,DUSK);
-            text(g,f.report(),x+8,y+21,TEXT);
+            text(g,report,x+8,y+21,TEXT);
             return;
         }
         int enemies=f.contacts();
@@ -285,12 +295,12 @@ public final class CommandScreen extends Screen {
         g.fill(x,y,x+135,y+1,LINE);
         g.fill(x,y,x+Math.min(135,135*f.seconds()/(enemies==0?10:30)),y+1,accent);
         radar(g,f,x+32,y+35,25,-20,-20);
-        text(g,(f.waves()==5?"强潮 ":"防守 ")+f.wave()+" / "+f.waves(),x+64,y+7,TEXT);
+        text(g,label(f.waves()==5?"surge":"defend")+" "+f.wave()+"/"+f.waves(),x+64,y+7,TEXT);
         right(g,f.seconds()+"s",x+130,y+7,accent);
-        text(g,enemies==0?"落点预警":"来敌 "+enemies,x+64,y+19,accent);
-        text(g,"盾",x+64,y+31,SEA); cells(g,x+80,y+33,f.shield(),SEA);
-        text(g,"甲",x+64,y+42,COPPER); cells(g,x+80,y+44,f.hull(),COPPER);
-        String supply=(f.flags()&SHORTAGE)!=0?"缺铜板":f.towers()==0?"手动防守":f.ready()==0?"哨塔停火":"可射 "+f.budget()+" 发";
+        text(g,label(enemies==0?"alarm":"hostile",enemies),x+64,y+19,accent);
+        text(g,label("shield"),x+64,y+31,SEA); cells(g,x+80,y+33,f.shield(),SEA);
+        text(g,label("hull"),x+64,y+42,COPPER); cells(g,x+80,y+44,f.hull(),COPPER);
+        String supply=label((f.flags()&SHORTAGE)!=0?"low":f.towers()==0?"hand":f.ready()==0?"halt":"rounds",f.budget());
         text(g,supply,x+64,y+54,(f.flags()&SHORTAGE)!=0||f.towers()>0&&f.ready()==0?RED:DUSK);
     }
 }

@@ -1,5 +1,7 @@
 package plan.sencly;
 
+import static plan.sencly.Words.tr;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -53,12 +55,11 @@ final class Sorter extends Machine {
     }
 
     Component mode() {
-        return filter==Items.AIR?Component.literal("未设样品 · 全部直行"):
-            Component.literal("右转 ").append(filter.getDescription()).append(" · 其余直行");
+        return filter==Items.AIR?tr("sorter.empty"):tr("sorter.filter",filter.getDescription());
     }
 
     @Override void describe(Player p) {
-        p.displayClientMessage(Component.literal("主出口朝"+side()+" · ").append(mode()),true);
+        p.displayClientMessage(tr("sorter.out",side(),mode()),true);
     }
 
     @Override protected void saveAdditional(CompoundTag tag,HolderLookup.Provider lookup) {

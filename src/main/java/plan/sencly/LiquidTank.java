@@ -122,7 +122,7 @@ final class LiquidTank {
             FluidStack fluid = handler.getFluid();
             out.putInt("Cap", CAPACITY);
             out.putInt("Amount", fluid.getAmount());
-            if (!fluid.isEmpty()) out.putString("Fluid", fluid.getHoverName().getString());
+            if (!fluid.isEmpty()) out.putString("Fluid", fluid.getFluid().getFluidType().getDescriptionId(fluid));
         }
 
         @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {

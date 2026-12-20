@@ -279,6 +279,7 @@ public final class MultiblockBlocks {
             out.putBoolean("Output", output);
             out.putInt("FE", getEnergyStored());
             out.putInt("Cap", getMaxEnergyStored());
+            out.putInt("Rate",rate);
             if (linked && controllerPos != null) out.putString("Ctrl", controllerPos.toShortString());
         }
 
@@ -444,6 +445,18 @@ public final class MultiblockBlocks {
             out.putString("Kind","item");
             var h=delegate();out.putBoolean("Linked",linked()!=null);
             if(controllerPos!=null)out.putString("Ctrl",controllerPos.toShortString());
+            out.putString("Role",wired.label);
+            if(side!=null)out.putString("Dir",side.getName());
+            if(wired.pipe()&&linked()!=null) {
+                int limit=Math.min(8,fluids.getTanks());
+                out.putInt("Tanks",limit);
+                for(int i=0;i<limit;i++) {
+                    var stack=fluids.getFluidInTank(i);
+                    if(stack.isEmpty())continue;
+                    out.putString("Type"+i,stack.getFluid().getFluidType().getDescriptionId(stack));
+                    out.putInt("Amount"+i,stack.getAmount());
+                }
+            }
             if(h!=null){
                 int slots=h.getSlots(),used=0;
                 for(int i=0;i<slots;i++)if(!h.getStackInSlot(i).isEmpty())used++;

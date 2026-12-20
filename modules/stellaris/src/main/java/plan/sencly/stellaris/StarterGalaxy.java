@@ -92,9 +92,9 @@ public final class StarterGalaxy {
     public static SystemPlan generate(Identity identity) {return new StarterGalaxy(identity).build();}
     private SystemPlan build() {
         var planets=new ArrayList<Planet>();
-        planets.add(new Planet("home","母星",0,0,sites(HOME,draw(4),true)));
+        planets.add(new Planet("home","HOME",0,0,sites(HOME,draw(4),true)));
         int n=3+draw(4);
-        String[] prefixes={"绯砂","寒砾","青岚","霞光","赤潮","霜岭","玄岩","暮海"};
+        String[] prefixes={"RS","CR","QF","GL","RT","FR","BA","DS"};
         for(int i=1;i<n;i++) {
             boolean first=i==1;
             planets.add(new Planet(first?"first":"outer"+i,prefixes[draw(prefixes.length)]+"-"+i,

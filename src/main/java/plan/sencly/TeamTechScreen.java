@@ -1,5 +1,7 @@
 package plan.sencly;
 
+import static plan.sencly.Words.tr;
+
 import java.util.*;
 import java.util.stream.Collectors;
 import net.minecraft.client.KeyMapping;
@@ -55,7 +57,7 @@ public final class TeamTechScreen extends Screen {
     @SubscribeEvent public static void registerKeys(RegisterKeyMappingsEvent e) { e.register(OPEN); }
 
     private TeamTechScreen(Snapshot s){
-        super(Component.literal("天书工程 · 科技树"));
+        super(tr("tech.title"));
         view=s;
         selectNext();
     }
@@ -73,7 +75,7 @@ public final class TeamTechScreen extends Screen {
         else if(mc.screen instanceof TeamTechScreen screen && s.session().equals(screen.view.session())){
             if(!s.team().equals(screen.view.team())){
                 screen.selection=null;
-                screen.notice="队伍已变，请重选";
+                screen.notice=tr("tech.changed").getString();
                 screen.noticeTicks=60;
             }
             screen.view=s;
@@ -134,14 +136,16 @@ public final class TeamTechScreen extends Screen {
     }
 
     private String reason(Node n){
-        if(waiting>0) return "等待确认";
-        if(age>=100) return "正在同步";
-        if(view.team().isEmpty()) return "队伍不可用";
-        if(n==null) return "请选择节点";
-        if(n.done()) return "已解锁";
-        if(!n.ready()) return "前置未满足";
-        if(!view.canSubmit()) return "待动力样本点亮";
-        if(!(queue()?n.queueCost(view):n.affordable(view))) return "矩阵不足";
+        if(waiting>0) return local("wait");
+        if(age>=100) return local("sync");
+        if(view.team().isEmpty()) return local("no_team");
+        if(n==null) return local("pick");
+        if(n.done()) return local("done");
+        if(inLab(n))return local("running");
+        if(!n.ready()) return local("locked");
+        if(!view.canSubmit()) return local("offline");
+        if(queue() && view.nodes().stream().filter(TeamTechScreen::inLab).count()>=8)return local("limit");
+        if(!canPay(n)) return local("poor");
         return "";
     }
 
@@ -236,11 +240,13 @@ public final class TeamTechScreen extends Screen {
     }
 
     private void label(GuiGraphics g,String s,int a,int b,int max,int color){
+        if(max<=0)return;
         String clipped=font.width(s)>max?font.plainSubstrByWidth(s,Math.max(0,max-font.width("…")))+"…":s;
         g.drawString(font,clipped,a,b,color,false);
     }
 
     private void fitLabel(GuiGraphics g,String s,int a,int b,int max,int color){
+        if(max<=0)return;
         int sw=font.width(s);
         if(sw<=max){ g.drawString(font,s,a,b,color,false); return; }
         float sc=Math.max(0.66f,(float)max/sw);
@@ -248,7 +254,7 @@ public final class TeamTechScreen extends Screen {
         pose.pushPose();
         pose.translate(a,b+Math.round((1f-sc)*4f),0);
         pose.scale(sc,sc,1f);
-        g.drawString(font,s,0,0,color,false);
+        label(g,s,0,0,(int)(max/sc),color);
         pose.popPose();
     }
 
@@ -259,9 +265,22 @@ public final class TeamTechScreen extends Screen {
         label(g,s,a,b,max,color);
     }
 
-    private static String cost(Node n){
-        return ((n.power()>0?"动力"+n.power()+" ":"")+(n.material()>0?"材料"+n.material()+" ":"")+(n.fabrication()>0?"制造"+n.fabrication()+" ":"")
-            +(n.routing()>0?"调度"+n.routing()+" ":"")+(n.orbital()>0?"轨道"+n.orbital()+" ":"")+(n.deepSpace()>0?"深空"+n.deepSpace():"")).stripTrailing();
+    private static String local(String key,Object... args){return tr("tech."+key,args).getString();}
+    private static boolean inLab(Node n){return !n.personal()&&n.detail().startsWith("#");}
+    private boolean canPay(Node n){return queue()?n.queueCost(view):n.affordable(view);}
+    private int[] quote(Node n) {
+        if(!n.personal()&&(queue()||inLab(n))) {
+            var project=plan.sencly.research.ResearchTree.NODES.get(n.id());
+            if(project!=null)return project.cost().labCost().quantities();
+        }
+        return new int[]{n.power(),n.material(),n.fabrication(),n.routing(),n.orbital(),n.deepSpace()};
+    }
+    private String cost(Node n){
+        if(n.done())return "";
+        int[] amounts=quote(n);
+        var result=new java.util.StringJoiner(" ");
+        for(int i=0;i<amounts.length;i++)if(amounts[i]>0) result.add(local("currency."+i)+amounts[i]);
+        return result.toString();
     }
 
     private void drawConnector(GuiGraphics g, Node parent, Node child, int color){
@@ -289,7 +308,6 @@ public final class TeamTechScreen extends Screen {
     }
 
     private static final String[] WALLET_ITEMS={"sencly:power_data","sencly:material_data","sencly:fabrication_data","sencly:routing_data","sencly:orbital_data","sencly:deep_space_data"};
-    private static final String[] WALLET_LABELS={"动力","材料","制造","调度","轨道","深空"};
     private static final int[] WALLET_COLORS={0xff75cfff,0xffff8886,GOLD,0xffd78cff,0xff62f7a0,0xffdeeeee};
 
     @Override public void render(GuiGraphics g,int mx,int my,float delta){
@@ -300,9 +318,9 @@ public final class TeamTechScreen extends Screen {
         g.fill(x,y,x+w,y+20,PANEL);
         int tab=x+(personal?72:0);
         g.fill(tab,y+18,tab+72,y+20,ACTIVE);
-        label(g,"解锁新内容",x+8,y+6,60,personal?DIM:ACTIVE);
-        label(g,"个人强化",x+86,y+6,56,personal?ACTIVE:DIM);
-        String teamBadge=view.team().isEmpty()?"队伍不可用":"队伍共享 · "+view.name()+(view.unlocked()?" · [T] 远程科研":" · 研究站预览");
+        label(g,local("projects"),x+8,y+6,60,personal?DIM:ACTIVE);
+        label(g,local("perks"),x+80,y+6,60,personal?ACTIVE:DIM);
+        String teamBadge=view.team().isEmpty()?local("no_team"):local(view.unlocked()?"team":"preview",view.name());
         if(!personal) {
             g.fill(x+145,y+2,x+213,y+18,LINE);
             g.drawCenteredString(font,"‹  "+(page+1)+" / "+pages()+"  ›",x+179,y+6,ACTIVE);
@@ -319,13 +337,13 @@ public final class TeamTechScreen extends Screen {
         for(int i=0;i<6;i++){
             int left=x+6+i*cell;
             g.renderItem(iconStack(WALLET_ITEMS[i]),left,y+22);
-            label(g,(cell<65?"":WALLET_LABELS[i]+" ")+balances[i],left+18,y+26,cell-20,WALLET_COLORS[i]);
+            fitLabel(g,(cell<65?"":local("currency."+i)+" ")+balances[i],left+18,y+26,cell-20,WALLET_COLORS[i]);
         }
         var list=visible();
         if(wide){
             long count=list.stream().filter(Node::done).count();
             int barW=84,barX=x+w-barW-8,barY=y+33;
-            label(g,"已解锁 "+count+"/"+list.size(),barX,y+23,barW,DIM);
+            fitLabel(g,local("count",count,list.size()),barX,y+23,barW,DIM);
             g.fill(barX,barY,barX+barW,barY+3,0xff1c3244);
             int filled=list.isEmpty()?0:(int)(barW*count/list.size());
             if(filled>0) g.fill(barX,barY,barX+filled,barY+3,ACTIVE);
@@ -353,8 +371,8 @@ public final class TeamTechScreen extends Screen {
         Node hovered=null;
         for(var n:list){
             int a=left(n),b=top(n),r=a+bw,d=b+bh;
-            boolean researchable=!n.done() && n.ready() && n.affordable(view) && view.canSubmit();
-            int state=n.done()?ACTIVE:!n.ready()?DIM:!n.affordable(view)?GOLD:researchable?0xff7ffff2:TEXT;
+            boolean researchable=!n.done() && n.ready() && canPay(n) && view.canSubmit();
+            int state=n.done()?ACTIVE:inLab(n)?0xff8bceff:!n.ready()?DIM:!canPay(n)?GOLD:researchable?0xff7ffff2:TEXT;
             boolean focus=n.id().equals(selection);
             boolean hover=in(mx,my,a,b,bw,bh);
             if(hover) hovered=n;
@@ -372,12 +390,11 @@ public final class TeamTechScreen extends Screen {
                 continue;
             }
             fitLabel(g,n.localTitle(),tx,b+4,tw,TEXT);
-            String status=!n.personal() && n.detail().startsWith("#")?"研究中":n.done()?"✓已解锁":!n.ready()?"未开放":!n.affordable(view)?"缺矩阵":researchable?"★可研究":"待点亮";
-            label(g,status,tx,d-13,38,state);
+            String status=local(inLab(n)?"running":n.done()?"done":!n.ready()?"locked":!canPay(n)?"poor":researchable?"ready":"offline");
+            fitLabel(g,status,tx,d-13,Math.min(tw,48),state);
             String price=cost(n);
-            if(font.width(price)>tw-40 && bh>=40)
-                fitLabel(g,price,tx,b+(bh-8)/2,tw,DIM);
-            else label(g,price,tx+40,d-13,Math.max(10,tw-40),DIM);
+            if(!price.isEmpty()&&bh>=40)fitLabel(g,price,tx,b+(bh-8)/2,tw,DIM);
+            else if(font.width(price)<=tw-52)label(g,price,tx+52,d-13,tw-52,DIM);
         }
 
         // Footer detail & research submission bar
@@ -386,28 +403,26 @@ public final class TeamTechScreen extends Screen {
         g.fill(x,f,x+w,f+1,LINE);
         Node n=selected();
         if(n!=null){
-            String parent=n.parents().isEmpty()?"无":n.parents().stream()
+            String parent=n.parents().isEmpty()?local("none"):n.parents().stream()
                 .map(pid->view.nodes().stream().filter(p->p.id().equals(pid)).map(Node::localTitle).findFirst().orElse(pid))
                 .collect(Collectors.joining(" + "));
-            String price="消耗："+cost(n);
-            int priceWidth=font.width(price);
-            label(g,n.localTitle()+"   /   前置："+parent,x+8,f+5,w-24-priceWidth,ACTIVE);
-            label(g,price,x+w-8-priceWidth,f+5,priceWidth,ACTIVE);
-            label(g,n.localDetail(),x+8,f+18,w-110,TEXT);
+            String price=n.done()?"":local(inLab(n)?"paid_quote":queue()?"lab_quote":"price",cost(n));
+            int priceWidth=Math.min(w/2,font.width(price));
+            fitLabel(g,n.localTitle()+"  /  "+local("prereq",parent),x+8,f+5,w-24-priceWidth,ACTIVE);
+            fitLabel(g,price,x+w-8-priceWidth,f+5,priceWidth,ACTIVE);
+            fitLabel(g,n.localDetail(),x+8,f+18,w-110,TEXT);
         }
-        String hint=noticeTicks>0?notice:personal
-            ?"同队共享强化，按 动力 → 材料 → 制造 依次升级 · 方向键/Tab 切页 · [T] 关闭"
-            :"滚轮翻页 · 回车研究 · 解锁多层研究后按 Shift + 回车排入实验室";
-        label(g,hint,x+8,f+34,w-110,noticeTicks>0?GOLD:DIM);
+        String hint=noticeTicks>0?notice:local(personal?"hint_perk":queue()?"hint_lab":"hint");
+        fitLabel(g,hint,x+8,f+34,w-110,noticeTicks>0?GOLD:DIM);
         String why=reason(n);
         boolean readyBtn=why.isEmpty();
         boolean btnHover=in(mx,my,x+w-95,f+25,88,20);
         g.fill(x+w-95,f+25,x+w-7,f+45,readyBtn?(btnHover?0xff8bf8ea:ACTIVE):LINE);
-        g.drawCenteredString(font,readyBtn?(queue()?"实验室排队":"提交研究"):why,x+w-51,f+31,readyBtn?INK:TEXT);
+        g.drawCenteredString(font,readyBtn?local(queue()?"queue":"submit"):why,x+w-51,f+31,readyBtn?INK:TEXT);
 
-        if(hovered!=null){
-            renderNodeTooltip(g,hovered,list,mx,my);
-        }
+        if(hovered!=null)renderNodeTooltip(g,hovered,list,mx,my);
+        else if(n!=null&&in(mx,my,x+7,f+1,w-110,46))renderNodeTooltip(g,n,list,mx,my);
+        else if(in(mx,my,x+6,y+20,6*cell,19))g.renderTooltip(font,iconStack(WALLET_ITEMS[(mx-x-6)/cell]),mx,my);
     }
 
     private static int lerpColor(int a,int b,float t){
@@ -421,17 +436,15 @@ public final class TeamTechScreen extends Screen {
 
     private void renderNodeTooltip(GuiGraphics g,Node n,List<Node> list,int mx,int my){
         List<Component> lines=new ArrayList<>();
-        String badge=n.done()?" §a[✓ 已解锁]"
-            :!n.ready()?" §7[前置未满足]"
-            :!view.canSubmit()?" §e[待动力样本点亮]"
-            :!n.affordable(view)?" §6[矩阵不足]"
-            :" §b[★ 可立即研究]";
+        String badge="  "+(n.done()?"§a✓ "+local("done"):inLab(n)?"§b"+local("running")
+            :!n.ready()?"§7"+local("locked"):!view.canSubmit()?"§e"+local("offline")
+            :!canPay(n)?"§6"+local("poor"):"§b★ "+local("ready"));
         lines.add(Component.literal("§f"+n.localTitle()+badge));
         for(var line:font.getSplitter().splitLines(n.localDetail(),220,net.minecraft.network.chat.Style.EMPTY)){
             lines.add(Component.literal("§7"+line.getString()));
         }
         if(!n.parents().isEmpty()){
-            lines.add(Component.literal("§3前置科技："));
+            lines.add(tr("tech.parents"));
             for(String pid:n.parents()){
                 Node p=view.nodes().stream().filter(x->x.id().equals(pid)).findFirst().orElse(null);
                 boolean ok=p!=null && p.done();
@@ -439,25 +452,24 @@ public final class TeamTechScreen extends Screen {
                 lines.add(Component.literal((ok?"  §a✓ ":"  §c✗ ")+pname));
             }
         }
-        int[] req={n.power(),n.material(),n.fabrication(),n.routing(),n.orbital(),n.deepSpace()};
-        if(queue()&&!n.personal()) req=plan.sencly.research.ResearchTree.NODES.get(n.id()).cost().labCost().quantities();
+        int[] req=quote(n);
         int[] have={view.power(),view.material(),view.fabrication(),view.routing(),view.orbital(),view.deepSpace()};
-        String[] names={"动力样本","材料样本","制造样本","调度样本","轨道样本","深空样本"};
-        lines.add(Component.literal("§3研究消耗（对比背包）："));
-        for(int i=0;i<6;i++){
+        if(!n.done())lines.add(tr(inLab(n)?"tech.lab_spent":queue()?"tech.lab_cost":"tech.wallet_cost"));
+        for(int i=0;!n.done()&&i<6;i++){
+            var sample=iconStack(WALLET_ITEMS[i]).getHoverName();
             if(req[i]<=0) continue;
-            if(n.done()){
-                lines.add(Component.literal("  §7· "+names[i]+" ×"+req[i]+"（已投入）"));
+            if(inLab(n)){
+                lines.add(tr("tech.used",sample,req[i]));
             } else if(have[i]>=req[i]){
-                lines.add(Component.literal("  §a✓ "+names[i]+" ×"+req[i]+"（背包 "+have[i]+"）"));
+                lines.add(tr("tech.enough",sample,req[i],have[i]));
             } else {
-                lines.add(Component.literal("  §c✗ "+names[i]+" ×"+req[i]+"（背包 "+have[i]+"，缺 "+(req[i]-have[i])+"）"));
+                lines.add(tr("tech.shortage",sample,req[i],have[i],req[i]-have[i]));
             }
         }
-        if(!n.done() && n.ready() && n.affordable(view) && view.canSubmit()){
-            lines.add(Component.literal("§b▶ 双击节点或按 [Enter] 提交研究"));
+        if(!n.done() && n.ready() && canPay(n) && view.canSubmit()){
+            lines.add(tr(queue()?"tech.send_lab":"tech.send"));
         } else if(!n.done() && !view.canSubmit()){
-            lines.add(Component.literal("§e先合成 1 枚动力样本点亮科技树即可按 [T] 远程研究"));
+            lines.add(tr("tech.awaken",OPEN.getTranslatedKeyMessage()));
         }
         g.renderComponentTooltip(font,lines,mx,my);
     }

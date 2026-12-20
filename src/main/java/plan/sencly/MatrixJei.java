@@ -1,5 +1,7 @@
 package plan.sencly;
 
+import static plan.sencly.Words.tr;
+
 import java.util.*;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
@@ -72,51 +74,54 @@ public final class MatrixJei implements IModPlugin {
     }
 
     @Override public void registerModInfo(IModInfoRegistration registration) {
-        registration.addModAliases("sencly", "天书", "天书工程");
+        registration.addModAliases("sencly", alias("name"),alias("title"));
         if (BuiltInRegistries.ITEM.containsKey(ResourceLocation.parse("sencly_stellaris:starship"))) {
-            registration.addModAliases("sencly_stellaris", "天书", "天书工程");
+            registration.addModAliases("sencly_stellaris",alias("name"),alias("title"));
         }
-        registration.addModAliases("create", "机械动力");
+        registration.addModAliases("create",alias("create"));
     }
 
     // Plain searches narrow the catalog by job. No ingredient, recipe or upstream name is replaced.
     @Override public void registerIngredientAliases(IIngredientAliasRegistration registration) {
-        route(registration,"天书冶金","induction_furnace","induction_coil","phase_coil","alloy_steel","silicon_boule","stellar_alloy");
-        route(registration,"天书精密","lithography_array","clean_filter","clean_casing","focus_array","photoresist","logic_die","flight_computer","quantum_core");
-        route(registration,"天书轨道","orbital_line","line_arm","line_rail","titanium_frame","stellar_frame","warp_drive");
-        route(registration, "天书采矿", "terminal", "visor", "visor_mk2", "extractor", "extractor_mk2",
-            "miner", "miner_mk2", "crusher", "smelter", "refiner",
-            "iron_deposit", "copper_deposit", "redstone_deposit", "coal_deposit", "titanium_deposit");
-        route(registration, "天书前哨", "terminal", "star_core", "sencly_outpost:relay", "sencly_outpost:arc_sentry",
+        route(registration,"smelting","induction_furnace","induction_coil","phase_coil","alloy_steel","silicon_boule","stellar_alloy");
+        route(registration,"precision","lithography_array","clean_filter","clean_casing","focus_array","photoresist","logic_die","flight_computer","quantum_core");
+        route(registration,"orbit","orbital_line","line_arm","line_rail","titanium_frame","stellar_frame","warp_drive");
+        route(registration, "mining", "terminal", "visor", "visor_mk2", "extractor", "extractor_mk2",
+            "miner", "miner_mk2","miner_mk3","extractor_mk3","crusher","smelter","refiner","wash_plant","mining_field",
+            "iron_deposit","copper_deposit","redstone_deposit","coal_deposit","titanium_deposit","oil_deposit",
+            "banded_deposit","auriferous_deposit","sulfide_deposit","prism_deposit","ironsand_deposit");
+        route(registration, "defense", "terminal", "star_core", "sencly_outpost:relay", "sencly_outpost:arc_sentry",
             "sencly_outpost:coil_round", "power_cable", "belt", "splitter");
-        route(registration, "天书物流", "belt", "timing_belt", "maglev_belt", "pair_loader", "pair_unloader", "splitter", "sorter", "warehouse", "line_probe", "jam_alarm",
-            "fluid_tank", "fluid_pipe", "fluid_pump", "planetary_tower", "interstellar_tower",
+        route(registration, "cargo", "belt", "timing_belt", "maglev_belt", "pair_loader", "pair_unloader", "splitter", "sorter", "warehouse", "line_probe", "jam_alarm",
+            "fluid_tank","fluid_pipe","fluid_pump","gas_pipe","gas_holder","gas_pump","handoff","planetary_tower","interstellar_tower",
             "logistics_drone", "logistics_vessel", "logistics_casing");
-        route(registration, "天书供电", "coal_generator", "wind_turbine", "solar_panel", "thermal_generator",
+        route(registration, "power", "coal_generator", "wind_turbine", "solar_panel", "thermal_generator",
             "power_cable", "power_pole", "wire_spool", "accumulator", "power_cell", "charging_dock",
             "transformer", "gas_turbine", "combined_cycle", "plant_cable", "grid_cable", "transit_cable", "superconducting_link",
             "plant_cell", "grid_cell", "transit_cell", "energy_exchanger", "energy_cell", "energy_hatch", "plant_power_inlet", "grid_power_inlet", "transit_power_inlet", "ray_receiver");
-        route(registration, "天书装配", "assembler", "machine_frame", "copper_wire", "coil", "motor",
-            "circuit", "circuit_board", "coated_board", "micro_crystal", "processor", "turbine", "vacuum_tube");
-        route(registration, "天书矩阵", "matrix_lab", "power_data", "material_data", "fabrication_data",
+        route(registration, "craft", "assembler", "machine_frame", "copper_wire", "coil", "motor",
+            "circuit","circuit_board","coated_board","micro_crystal","processor","vacuum_tube","orbital_line","line_arm","servo_press","shipyard");
+        route(registration, "sample", "matrix_lab", "power_data", "material_data", "fabrication_data",
             "routing_data", "orbital_data", "deep_space_data", "energy_substrate", "structure_substrate");
-        route(registration, "天书化工", "chemical_reactor", "chem_casing", "graphite", "sulfur_dust",
+        route(registration, "chemical", "chemical_reactor", "chem_casing", "graphite", "sulfur_dust",
             "sulfuric_acid", "refined_fuel", "plastic_sheet", "silicon_wafer", "graphene", "carbon_nanotube",
             "organic_crystal", "titanium_crystal", "casimir_crystal", "strange_matter", "antimatter",
             "critical_photon", "annihilation_sphere", "antimatter_fuel_rod", "deep_space_data", "artificial_star_core");
-        route(registration, "工业零部件", ProductionParts.ALL);
-        route(registration, "天书建塔", "structure_projector", "machine_casing", "research_glass",
+        route(registration, "part", ProductionParts.ALL);
+        route(registration, "build", "structure_projector", "machine_casing", "research_glass",
             "energy_hatch", "plant_power_inlet", "grid_power_inlet", "transit_power_inlet", "item_hatch", "chem_casing", "logistics_casing", "dyson_casing",
             "matrix_lab", "chemical_reactor", "planetary_tower", "interstellar_tower",
-            "rail_ejector", "vertical_silo", "ray_receiver");
-        route(registration, "天书航天", "sencly_stellaris:star_chart", "sencly_stellaris:orbital_thruster",
+            "rail_ejector","vertical_silo","ray_receiver","shipyard","construction_crate","liquid_inlet","gas_inlet","liquid_outlet","gas_outlet","input_bus","output_bus");
+        route(registration, "space", "sencly_stellaris:star_chart", "sencly_stellaris:orbital_thruster",
             "sencly_stellaris:starship", "titanium_deposit", "sencly_stellaris:raw_titanium", "sencly_stellaris:titanium_dust",
             "sencly_stellaris:titanium_ingot", "sencly_stellaris:titanium_alloy", "refined_fuel",
             "space_warper", "solar_sail", "graviton_lens", "carrier_rocket", "rail_ejector",
             "vertical_silo", "ray_receiver");
     }
 
-    private static void route(IIngredientAliasRegistration registration, String alias, String... ids) {
+    private static String alias(String name){return tr("alias."+name).getString();}
+    private static void route(IIngredientAliasRegistration registration, String name, String... ids) {
+        String alias=alias(name);
         for (String id : ids) {
             ResourceLocation key = ResourceLocation.parse(id.contains(":") ? id : "sencly:" + id);
             BuiltInRegistries.ITEM.getOptional(key).ifPresent(item -> registration.addAlias(new ItemStack(item), alias));
@@ -141,7 +146,7 @@ public final class MatrixJei implements IModPlugin {
         var level=Minecraft.getInstance().level;
         if(level!=null) for(int i=0;i<3;i++)
             registration.addRecipes(worksType(i),Fabricator.recipes(level,i).stream().map(h->h.value()).toList());
-        // 1. Matrix production sorted cleanly in progression order (Blue -> Red -> Yellow -> Purple -> Green)
+        // Samples are ordered by research tier, including optional flight research.
         List<String> matrixOrder = List.of(
             "sencly:power_data", "sencly:material_data", "sencly:fabrication_data",
             "sencly:routing_data", "sencly:orbital_data", "sencly:deep_space_data");
@@ -164,70 +169,44 @@ public final class MatrixJei implements IModPlugin {
         registration.addRecipes(MultiblockJei.TYPE, MultiblockJei.entries());
 
         registration.addIngredientInfo(new ItemStack(Sencly.TERMINAL.get()), VanillaTypes.ITEM_STACK,
-            Component.literal("在搜索框输入 @天书，只看本包的设备和材料。换成 @机械动力 或 @oritech 就能单独查对应模组。\n"
-                + "找一条产线？直接搜下面的词，不加 @：\n"
-                + "天书采矿　天书供电　天书装配\n天书物流　天书化工　天书矩阵\n天书建塔　天书航天\n"
-                + "鼠标指向物品，按 R 查做法，按 U 查用途。清空搜索框可看全部。"));
+            tr("jei.find",alias("name"),alias("mining"),alias("cargo"),alias("build")));
         registration.addIngredientInfo(new ItemStack(Industry.ASSEMBLER.get()), VanillaTypes.ITEM_STACK,
-            Component.literal("第一块电路板还没做出来？主手拿星港调度器，副手留空，潜行右键装配台，切到需要的预设。\n"
-                + "有成品后，副手拿一件样品再操作，就能直接选。\n"
-                + "四格装配先通电。按 U 查配方，天书和 Oritech 零件分两页，都用这台机器。普通工作台配方也能选，但不接返还空桶等容器的活。"
-                + "有科技要求的配方，先让本队解锁。"));
+            tr("jei.assembly"));
         BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse("oritech:assembler_block")).ifPresent(old ->
             registration.addIngredientInfo(new ItemStack(old), VanillaTypes.ITEM_STACK,
-                Component.literal("这台装配器已停用。先取走机内物料，旧机器可以留着。"
-                    + "搜「天书装配」，在装配台 Mk.I 上按 R 查做法。")));
+                tr("jei.retired")));
         BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse("sencly_stellaris:raw_titanium")).ifPresent(ti ->
             registration.addIngredientInfo(new ItemStack(ti), VanillaTypes.ITEM_STACK,
-                Component.literal("【异星粗钛获取途径】\n"
-                    + "1. 月球和火星的新地形有紫色露天钛矿。戴航天头盔、背包带目镜，长按 F 扫描。用激光取样或在矿格正上方放矿机。\n"
-                    + "2. 戴斯矿伴生 1 份，火星铊石矿伴生 2 份。要挖出原矿，勿用精准采集。火星紫金矿不伴生。\n"
-                    + "3. 3D 恒星系空域：驾驶星际飞船用左键采矿激光直接开采富钛小行星。\n"
-                    + "【提纯工艺】直烧 1× 钛锭 · 磨粉 2× 钛粉 · 化工反应塔酸浸 3× 钛粉 + 回收硫粉。")));
+                tr("jei.titanium")));
         registration.addIngredientInfo(new ItemStack(MultiblockBlocks.PROJECTOR.get()), VanillaTypes.ITEM_STACK,
-            Component.literal("【看蓝图和搭建】\n"
-                + "· 右键任意多方块主控：投射 20 秒 3D 蓝图虚影，并在右上角实时显示剩余待补方块清单。\n"
-                + "· 潜行右键主控：自动消耗背包材料一键搭建；对已成型的矩阵塔/化工塔潜行右键还可自动逐层加高（最高 4 层，速度 2.5 倍）。\n· 天书 式灵活外壳：能源/物料仓可放在任意机壳或观察窗位，观察窗可用科研玻璃或同族机壳，成型后主控模型自动切换为发光面板并闪一下。\n"
-                + "· 在 JEI 中对本物品按 U 或对任意多方块主控按 R，即可查看 3D 成品、逐层切片与总材料清单。"));
+            tr("jei.projector"));
         registration.addIngredientInfo(
             List.of(new ItemStack(TieredPower.EXCHANGER_BLOCK.get()), new ItemStack(TieredPower.ENERGY_CELL.get())),
             VanillaTypes.ITEM_STACK,
-            Component.literal("【跨星运电系统（能量枢纽 + 工业蓄电池）】\n"
-                + "· 空手潜行右键能量枢纽可切换「充电模式」与「放电模式」（双向 400 FE/t）。\n"
-                + "· 单枚工业蓄电池可储电 200,000 FE；母星充满后运至隔壁星放电，即可驱动异星钛产线，并支持 ILS 星际物流塔全自动跨星调运。"));
+            tr("jei.exchange",TieredPower.EXCHANGER_RATE,Production.number(TieredPower.CELL_CAP)));
         registration.addIngredientInfo(
             List.of(new ItemStack(TieredPower.THERMAL_BLOCK.get()), new ItemStack(ChemicalTower.REFINED_FUEL.get()),
                 new ItemStack(ChemicalTower.GRAPHITE.get())),
             VanillaTypes.ITEM_STACK,
-            Component.literal("【高阶热能发电机燃料热值（180 FE/t）】\n"
-                + "· 煤炭/木炭：14,400 FE（80 刻） · 干海带块：18,000 FE（100 刻）\n"
-                + "· 高纯石墨：36,000 FE（200 刻） · 烈焰棒：54,000 FE（300 刻）\n"
-                + "· 精炼合成燃油：90,000 FE（500 刻） · 煤炭块：144,000 FE（800 刻）\n"
-                + "支持传送带与漏斗自动供料，接红石可暂停燃烧。"));
+            tr("jei.thermal",TieredPower.THERMAL_RATE,
+                Production.number(TieredPower.thermalBurnTicks(new ItemStack(Items.COAL))*TieredPower.THERMAL_RATE),
+                Production.number(TieredPower.thermalBurnTicks(new ItemStack(ChemicalTower.GRAPHITE.get()))*TieredPower.THERMAL_RATE),
+                Production.number(TieredPower.thermalBurnTicks(new ItemStack(ChemicalTower.REFINED_FUEL.get()))*TieredPower.THERMAL_RATE)));
         registration.addIngredientInfo(
             List.of(new ItemStack(LogisticsTower.PLANETARY.get()), new ItemStack(LogisticsTower.INTERSTELLAR.get()),
                 new ItemStack(LogisticsTower.DRONE.get()), new ItemStack(LogisticsTower.VESSEL.get())),
             VanillaTypes.ITEM_STACK,
-            Component.literal("【钛后多方块物流网络（PLS / ILS）】\n"
-                + "· PLS（无底座小尖塔：直接 3×3 塔身 + 3×3 发射甲板 + 1×1 天线尖塔，高 5 层）：装入无人机（上限 16）在同星球 #1~#16 频道自动调货。\n"
-                + "· ILS（7×7×8）：船放第 8 格，每艘每趟运 16 件。一端供 12,000 FE，调度器右键需求塔切换攒够 16 件再发。\n"
-                + "· 操作：空手潜行右键切仓储/供应/需求 · 扳手切频道 · 第 9 格放样品锁货 · 底座任意块可换能源/物料仓。"));
+            tr("jei.freight"));
         BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse("sencly_stellaris:starship")).ifPresent(ship ->
             registration.addIngredientInfo(List.of(new ItemStack(ship), new ItemStack(Sencly.WARPER.get())),
                 VanillaTypes.ITEM_STACK,
-                Component.literal("【飞船操作】\n"
-                    + "· 解锁「星际航行」后，右键登舱抬头爬升过 Y=380 即可冲出大气层进入 3D 恒星系空域。\n"
-                    + "· 驾驶：W/S 推力 · 鼠标转向 · G 脉冲引擎 · 左键舰载激光采小行星 · 轨道样本解锁后按 [B] 消耗空间翘曲器瞬间跃迁。\n"
-                    + "· 补给：手持精炼燃油、燃油桶、煤块或工业蓄电池右键飞船加油；空手潜行右键可收纳回背包。")));
+                tr("jei.flight")));
         registration.addIngredientInfo(
             List.of(new ItemStack(DysonSwarm.RAIL_EJECTOR.get()), new ItemStack(DysonSwarm.VERTICAL_SILO.get()),
                 new ItemStack(DysonSwarm.RAY_RECEIVER.get()), new ItemStack(DysonSwarm.SOLAR_SAIL.get()),
                 new ItemStack(DysonSwarm.CARRIER_ROCKET.get()), new ItemStack(DysonSwarm.GRAVITON_LENS.get())),
             VanillaTypes.ITEM_STACK,
-            Component.literal("【戴森云与戴森球巨构工程】\n"
-                + "· 5×7×5 电磁轨道弹射器（双轨加速通道，顶部露天）：耗 12,000 FE 发射太阳帆（上限 400），构建旋转戴森云双环。\n"
-                + "· 5×5×9 垂直发射井（高架发射管，顶部露天）：耗 48,000 FE 发射小型运载火箭（上限 120 节点），为戴森球增添节点。\n"
-                + "· 7×7×5 射线接收站（三层聚光镜阵，顶部露天）：底座能源仓直出电网，单台最高 25,600 FE/t（装引力透镜 38,400 FE/t）。"));
+            tr("jei.orbit"));
     }
 
     @Override public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
@@ -277,7 +256,7 @@ public final class MatrixJei implements IModPlugin {
         }
         @Override public RecipeType<AssemblyJob> getRecipeType() { return type; }
         @Override public Component getTitle() {
-            return Component.literal(type == ASSEMBLY_TYPE ? "装配台 Mk.I · 天书" : "装配台 Mk.I · Oritech");
+            return tr(type==ASSEMBLY_TYPE?"jei.station":"jei.station_other");
         }
         @Override public IDrawable getIcon() { return icon; }
         @Override public int getWidth() { return 144; }
@@ -294,9 +273,9 @@ public final class MatrixJei implements IModPlugin {
 
         @Override public void createRecipeExtras(IRecipeExtrasBuilder extras, AssemblyJob job, IFocusGroup focus) {
             extras.addRecipeArrow().setPosition(65, 13);
-            if (!job.gate().isBlank()) extras.addText(Component.literal(plan.sencly.research.ResearchTree.NODES.get(job.gate()).label()),getWidth(),11)
+            if (!job.gate().isBlank()) extras.addText(Component.translatable(plan.sencly.research.ResearchTree.NODES.get(job.gate()).titleKey()),getWidth(),11)
                 .setPosition(0,58).setColor(0xFF315579).setTextAlignment(HorizontalAlignment.CENTER);
-            extras.addText(Component.literal("每批 " + (job.ticks() * 20) + " FE · " + (job.ticks() / 20.0) + " s"), getWidth(), 12)
+            extras.addText(tr("jei.batch",job.ticks()*20,((job.ticks()+Machine.STEP-1)/Machine.STEP)*Machine.STEP/20.0),getWidth(),12)
                 .setPosition(0, 45).setColor(0xFF0F766E).setTextAlignment(HorizontalAlignment.CENTER);
         }
     }
@@ -338,11 +317,11 @@ public final class MatrixJei implements IModPlugin {
             extras.addText(cost, getWidth(), 12).setPosition(0, 29)
                 .setColor(0xFF353535).setTextAlignment(HorizontalAlignment.CENTER);
             if (MatrixManufacturer.requiredTech(batch.product()) != null) {
-                var technology = new ItemStack(MatrixManufacturer.item(batch.product())).getHoverName();
+                var technology=Component.translatable("research.sencly."+MatrixManufacturer.requiredTech(batch.product()));
                 extras.addText(Component.translatable("jei.sencly.matrix.requires", technology), getWidth(), 12)
                     .setPosition(0, 41).setColor(0xFF8E5318).setTextAlignment(HorizontalAlignment.CENTER);
             } else {
-                extras.addText(Component.literal("4×4底+3×3室+2×2柱+四角矩阵塔 · 叠4层提速2.5×"), getWidth(), 12)
+                extras.addText(tr("jei.bench",batch.ticks()/10.0),getWidth(),12)
                     .setPosition(0, 41).setColor(0xFF0F766E).setTextAlignment(HorizontalAlignment.CENTER);
             }
         }
@@ -365,7 +344,7 @@ public final class MatrixJei implements IModPlugin {
 
         @Override public void createRecipeExtras(IRecipeExtrasBuilder extras, MetalRecipe r, IFocusGroup focus) {
             extras.addRecipeArrow().setPosition(50, 7);
-            extras.addText(Component.literal(crusher ? "1 s · 1 煤/木炭可破 8 份粗矿" : "1 s · 1 煤/木炭可炼 8 份矿料"), getWidth(), 12).setPosition(0, 30)
+            extras.addText(tr("jei.solid",Machine.PER_COAL),getWidth(),12).setPosition(0,30)
                 .setColor(0xFF353535).setTextAlignment(HorizontalAlignment.CENTER);
         }
     }

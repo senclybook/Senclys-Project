@@ -1,5 +1,7 @@
 package plan.sencly;
 
+import static plan.sencly.Words.tr;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -47,10 +49,10 @@ public final class SenclyJade implements IWailaPlugin {
             int tiers = status.getInt("Tiers");
             if (formed) {
                 double speed = plan.sencly.multiblock.MultiblockBlueprint.speedNumerator(tiers) / 2.0;
-                tip.add(Component.literal(String.format("多方块已成型 · %d 层（速度 %.1fx）", tiers, speed))
+                tip.add(tr("info.lab",tiers,speed)
                     .withStyle(ChatFormatting.GREEN));
             } else {
-                tip.add(Component.literal("多方块未成型 · 缺 " + status.getInt("Missing") + " 处（右键投影蓝图）")
+                tip.add(tr("info.bench",status.getInt("Missing"))
                     .withStyle(ChatFormatting.GOLD));
             }
             boolean research = mode.equals("research");
@@ -90,30 +92,29 @@ public final class SenclyJade implements IWailaPlugin {
             switch (kind) {
                 case "wind" -> {
                     int out = info.getInt("Out");
-                    tip.add(Component.literal("风电出力 " + out + " FE/t · 海拔 Y=" + info.getInt("Y"))
+                    tip.add(tr("info.wind",out,info.getInt("Y"))
                         .withStyle(out > 0 ? ChatFormatting.AQUA : ChatFormatting.GOLD));
-                    tip.add(Component.literal("存电 " + fe + " / " + cap + " FE · 露天高处更高效"));
+                    tip.add(tr("info.wind_cap",fe,cap));
                 }
                 case "solar" -> {
                     int out = info.getInt("Out");
-                    tip.add(Component.literal("光伏出力 " + out + " FE/t")
+                    tip.add(tr("info.solar",out)
                         .withStyle(out > 0 ? ChatFormatting.AQUA : ChatFormatting.GOLD));
-                    tip.add(Component.literal("存电 " + fe + " / " + cap + " FE · 白天露天自动发电"));
+                    tip.add(tr("info.solar_cap",fe,cap));
                 }
                 case "thermal" -> {
                     int out = info.getInt("Out");
-                    tip.add(Component.literal("热电出力 " + out + " FE/t · 燃料 " + info.getInt("Fuel") + " · 余燃 " + info.getInt("Burn") + "t")
+                    tip.add(tr("info.thermal",out,info.getInt("Fuel"),info.getInt("Burn"))
                         .withStyle(out > 0 ? ChatFormatting.AQUA : ChatFormatting.GOLD));
-                    tip.add(Component.literal("存电 " + fe + " / " + cap + " FE · 支持煤/石墨/精炼燃油/煤块/烈焰棒"));
+                    tip.add(tr("dock.buffer",fe,cap));
                 }
                 case "exchanger" -> {
                     boolean dis = info.getBoolean("Discharge");
                     int cellFe = info.getInt("CellFE");
-                    tip.add(Component.literal(dis ? "放电模式 · 向电网输出 400 FE/t" : "充电模式 · 为蓄电池充能 400 FE/t")
+                    tip.add(tr(dis?"info.discharge":"info.charge",TieredPower.EXCHANGER_RATE)
                         .withStyle(dis ? ChatFormatting.GOLD : ChatFormatting.AQUA));
-                    tip.add(Component.literal("蓄电池：" + (cellFe < 0 ? "空槽" : cellFe + " / " + TieredPower.CELL_CAP + " FE")
-                        + " · 缓存 " + fe + " FE"));
-                    tip.add(Component.literal("空手潜行右键切换充/放电模式"));
+                    tip.add(tr("info.cell",cellFe<0?tr("dock.missing"):cellFe+" / "+TieredPower.CELL_CAP+" FE",fe));
+                    tip.add(tr("info.toggle"));
                 }
             }
         }
@@ -209,10 +210,9 @@ public final class SenclyJade implements IWailaPlugin {
             if (info.isEmpty()) return;
             boolean redstone = info.getBoolean("Redstone");
             boolean working = info.getBoolean("Working");
-            String state = redstone ? "红石暂停燃烧" : working ? "发电中 · 40 FE/t" : "待机 · 缺燃料或满电";
-            tip.add(Component.literal(state).withStyle(working ? ChatFormatting.AQUA : ChatFormatting.GOLD));
-            tip.add(Component.literal("存电 " + info.getInt("FE") + " / " + info.getInt("Cap")
-                + " FE · 煤炭 " + info.getInt("Fuel") + " · 余燃 " + info.getInt("Burn") + "t"));
+            var state=tr(redstone?"dock.pause":working?"info.generating":"info.idle",CoalGenerator.RATE);
+            tip.add(state.withStyle(working?ChatFormatting.AQUA:ChatFormatting.GOLD));
+            tip.add(tr("info.coal",info.getInt("FE"),info.getInt("Cap"),info.getInt("Fuel"),info.getInt("Burn")));
         }
     }
 
@@ -231,9 +231,9 @@ public final class SenclyJade implements IWailaPlugin {
             if (info.isEmpty()) return;
             int fe = info.getInt("FE"), cap = Math.max(1, info.getInt("Cap"));
             int pct = fe * 100 / cap;
-            tip.add(Component.literal("蓄电 " + fe + " / " + cap + " FE（" + pct + "%）")
+            tip.add(tr("info.bank",fe,cap,pct)
                 .withStyle(pct > 20 ? ChatFormatting.AQUA : ChatFormatting.GOLD));
-            tip.add(Component.literal("充/放上限 " + info.getInt("Rate") + " FE/t · 支持比较器读数"));
+            tip.add(tr("info.rate",info.getInt("Rate")));
         }
     }
 
@@ -252,9 +252,9 @@ public final class SenclyJade implements IWailaPlugin {
             if (info.isEmpty()) return;
             int amt = info.getInt("Amount"), cap = info.getInt("Cap");
             if (amt <= 0) {
-                tip.add(Component.literal("空罐 · 容量 " + cap + " mB").withStyle(ChatFormatting.GRAY));
+                tip.add(tr("info.tank",cap).withStyle(ChatFormatting.GRAY));
             } else {
-                tip.add(Component.literal(info.getString("Fluid") + " · " + amt + " / " + cap + " mB")
+                tip.add(Component.translatable(info.getString("Fluid")).append(" · " + amt + " / " + cap + " mB")
                     .withStyle(ChatFormatting.AQUA));
             }
         }
@@ -274,13 +274,11 @@ public final class SenclyJade implements IWailaPlugin {
             var info = target.getServerData().getCompound("SenclyPump");
             if (info.isEmpty()) return;
             boolean powered = info.getBoolean("Powered");
-            tip.add(Component.literal(powered
-                    ? ("红石激活 · 朝" + info.getString("Dir") + "泵送 250 mB/0.5s")
-                    : ("未通红石 · 朝" + info.getString("Dir") + "（需红石信号驱动）"))
+            tip.add(tr(powered?"info.pump":"info.signal",tr("dir."+info.getString("Dir")),LiquidPipes.RATE)
                 .withStyle(powered ? ChatFormatting.AQUA : ChatFormatting.GOLD));
             int amt = info.getInt("Amount");
             if (amt > 0) {
-                tip.add(Component.literal("泵内暂存：" + info.getString("Fluid") + " " + amt + " mB"));
+                tip.add(tr("info.volume",Component.translatable(info.getString("Fluid")),amt));
             }
         }
     }
@@ -298,8 +296,7 @@ public final class SenclyJade implements IWailaPlugin {
         @Override public void appendTooltip(ITooltip tip, BlockAccessor target, IPluginConfig config) {
             var info = target.getServerData().getCompound("SenclyWarehouse");
             if (info.isEmpty()) return;
-            tip.add(Component.literal("仓储已用 " + info.getInt("Used") + " / " + info.getInt("Cap")
-                + " 格 · 共 " + info.getInt("Total") + " 件").withStyle(ChatFormatting.AQUA));
+            tip.add(tr("info.stock",info.getInt("Used"),info.getInt("Cap"),info.getInt("Total")).withStyle(ChatFormatting.AQUA));
         }
     }
 
@@ -318,21 +315,24 @@ public final class SenclyJade implements IWailaPlugin {
             if (kind.isBlank()) return;
             boolean linked = info.getBoolean("Linked");
             if (linked) {
-                tip.add(Component.literal("✓ 已绑定主控 (" + info.getString("Ctrl") + ")").withStyle(ChatFormatting.GREEN));
+                tip.add(tr("info.bound",info.getString("Ctrl")).withStyle(ChatFormatting.GREEN));
             } else {
-                tip.add(Component.literal("未绑定主控 · 请置于多方块底层外壳位").withStyle(ChatFormatting.GOLD));
+                tip.add(tr("info.loose").withStyle(ChatFormatting.GOLD));
             }
             if (kind.equals("energy")) {
                 if (info.getBoolean("Output")) {
-                    tip.add(Component.literal("发电输出仓 · 主控存电 " + info.getInt("FE") + " / " + info.getInt("Cap") + " FE")
+                    tip.add(tr("info.generator",info.getInt("FE"),info.getInt("Cap"),Production.number(info.getInt("Rate")))
                         .withStyle(ChatFormatting.GOLD));
                 } else {
-                    tip.add(Component.literal("仓内存电 " + info.getInt("FE") + " / " + info.getInt("Cap") + " FE · 速率 1,000 FE/t")
+                    tip.add(tr("info.inlet",info.getInt("FE"),info.getInt("Cap"),Production.number(info.getInt("Rate")))
                         .withStyle(ChatFormatting.AQUA));
                 }
             } else if (linked) {
-                tip.add(Component.literal("代理主控槽位：" + info.getInt("Used") + " / " + info.getInt("Slots") + " 格已占")
-                    .withStyle(ChatFormatting.AQUA));
+                tip.add(tr("info.side",Component.translatable(info.getString("Role")),
+                    info.contains("Dir")?tr("dir."+info.getString("Dir")):"*").withStyle(ChatFormatting.AQUA));
+                if(info.contains("Slots"))tip.add(tr("info.slots",info.getInt("Used"),info.getInt("Slots")));
+                for(int i=0;i<Math.min(8,info.getInt("Tanks"));i++)if(info.getInt("Amount"+i)>0)
+                    tip.add(tr("info.volume",Component.translatable(info.getString("Type"+i)),info.getInt("Amount"+i)));
             }
         }
     }
@@ -367,52 +367,49 @@ public final class SenclyJade implements IWailaPlugin {
             var rules=Production.get(target.getLevel());
             long time=target.getLevel().getGameTime();
             if(target.getBlockEntity() instanceof OreCell cell) {
-                tip.add(Component.literal("本格储量  "+cell.display(rules,time)).withStyle(ChatFormatting.AQUA));
+                tip.add(tr("info.ore",cell.display(rules,time)).withStyle(ChatFormatting.AQUA));
                 return;
             }
             if(!(target.getBlockEntity() instanceof Machine m)) return;
             if(m instanceof Dock dock) {
-                tip.add(Component.literal(dock.status()+" · 朝"+dock.side()).withStyle(ChatFormatting.AQUA));
+                tip.add(tr("info.side",dock.status(),dock.side()).withStyle(ChatFormatting.AQUA));
                 if(!m.cargo.isEmpty()) tip.add(m.cargo.getHoverName());
-                tip.add(Component.literal(dock.energy()));
-                tip.add(Component.literal("空手取回 · 顶部供煤 · 红石暂停"));
+                tip.add(dock.energy());
+                tip.add(tr("info.dock"));
             } else if(m instanceof Assembler a) {
-                tip.add(Component.literal(a.job()+" · 出口朝"+a.side()).withStyle(ChatFormatting.AQUA));
+                tip.add(tr("info.side",a.job(),a.side()).withStyle(ChatFormatting.AQUA));
                 tip.add(a.status());
-                tip.add(Component.literal("输入 "+a.buffered()+" 件 · 传送带或机顶木桶投料"));
-                tip.add(Component.literal("调度器潜行右键切换 · 副手样品直选"));
-            } else if(m instanceof Smelter f) {
-                tip.add(Component.literal(f.status()+" · 出口朝"+m.side()).withStyle(ChatFormatting.AQUA));
-                var raw=m.cargo.isEmpty()?Component.literal("原料"):m.cargo.getHoverName().copy();
-                var product=m.head.isEmpty()?Component.literal("成品"):m.head.getHoverName().copy();
-                tip.add(raw.append(" "+m.cargo.getCount()+" → ").append(product).append(" "+m.head.getCount()+" · 余热 "+m.charge+" 次"));
-            } else if(m instanceof Refiner r) {
-                tip.add(Component.literal(r.status()+" · 出口朝"+m.side()).withStyle(ChatFormatting.AQUA));
-                var raw=m.cargo.isEmpty()?Component.literal("原料"):m.cargo.getHoverName().copy();
-                var product=m.head.isEmpty()?Component.literal("成品"):m.head.getHoverName().copy();
-                tip.add(raw.append(" "+m.cargo.getCount()+" → ").append(product).append(" "+m.head.getCount()+" · 余热 "+m.charge+" 次"));
+                tip.add(tr("info.material",a.buffered()));
+                tip.add(tr("info.plan"));
+            } else if(m instanceof Smelter || m instanceof Refiner) {
+                var mode=m instanceof Smelter smelter?smelter.status():((Refiner)m).status();
+                tip.add(tr("info.side",mode,m.side()).withStyle(ChatFormatting.AQUA));
+                var raw=m.cargo.isEmpty()?tr("info.raw"):m.cargo.getHoverName();
+                var product=m.head.isEmpty()?tr("info.result"):m.head.getHoverName();
+                tip.add(tr("info.recipe",raw,m.cargo.getCount(),product,m.head.getCount(),m.charge));
+            } else if(m instanceof BundleStation) {
+                tip.add(tr("info.pair",m.side(),m.cargo.getCount()).withStyle(ChatFormatting.AQUA));
+                if(!m.cargo.isEmpty())tip.add(m.cargo.getHoverName());
             } else if(m instanceof Sorter sorter) {
                 tip.add(sorter.mode().copy().withStyle(ChatFormatting.AQUA));
-                tip.add(Component.literal("背面和左侧进货 · 调度器潜行右键设置副手样品"));
-                if(m.blocked) tip.add(Component.literal("等待指定出口接收").withStyle(ChatFormatting.GOLD));
+                tip.add(tr("info.sort"));
+                if(m.blocked) tip.add(tr("info.outlet").withStyle(ChatFormatting.GOLD));
             } else if(m instanceof Splitter s) {
                 tip.add(s.mode().copy().withStyle(ChatFormatting.AQUA));
-                if(m.blocked) tip.add(Component.literal("等待出口接收").withStyle(ChatFormatting.GOLD));
-                tip.add(Component.literal("带箭头指向本机为入，其余为出 · 堵塞自动跳过"));
+                if(m.blocked) tip.add(tr("info.outlet").withStyle(ChatFormatting.GOLD));
+                tip.add(tr("info.split"));
             } else if(m.belt) {
-                if(m.extract) tip.add(Component.literal("后方取货已开启").withStyle(ChatFormatting.AQUA));
+                if(m.extract) tip.add(tr("belt.auto").withStyle(ChatFormatting.AQUA));
                 var item=m.head.isEmpty()?m.cargo:m.head;
-                tip.add(Component.literal("朝"+m.side()+" · 4 件/秒 · ").append(
-                    item.isEmpty()?Component.literal("空载"):item.getHoverName()));
-                if(m.blocked) tip.add(Component.literal("等待下游接收，检查方向和仓容").withStyle(ChatFormatting.GOLD));
+                tip.add(tr("info.belt",m.side(),m.rate,item.isEmpty()?tr("info.empty"):item.getHoverName()));
+                if(m.blocked) tip.add(tr("info.jam").withStyle(ChatFormatting.GOLD));
             } else {
                 OreCell cell=m.ore();
-                String ore=cell==null?"正下方没有露天矿":cell.display(rules,time);
-                tip.add(Component.literal("余量 "+ore+" · 暂存 "+m.cargo.getCount()+"/64").withStyle(ChatFormatting.AQUA));
-                tip.add(Component.literal(m.speed(rules)+" 份/秒 · 朝"+m.side()+" · "+
-                    (rules.fuel()?"燃料 "+m.charge+" 次":"免燃料")));
-                if(m.cargo.getCount()>=Machine.CAPACITY) tip.add(Component.literal("满仓暂停 · 空手右键收取").withStyle(ChatFormatting.GOLD));
-                else if(rules.fuel() && m.charge==0) tip.add(Component.literal("右键加煤或从机顶容器补给"));
+                var ore=cell==null?tr("mine.below"):cell.display(rules,time);
+                tip.add(tr("info.reserve",ore,m.cargo.getCount()).withStyle(ChatFormatting.AQUA));
+                tip.add(tr("info.miner",m.speed(rules),m.side(),m.powerStatus(rules)));
+                if(m.cargo.getCount()>=Machine.CAPACITY) tip.add(tr("info.full").withStyle(ChatFormatting.GOLD));
+                else if(rules.fuel()&&m.getBlockState().is(Industry.MINER.get())&&m.charge==0) tip.add(tr("info.refuel"));
             }
         }
     }

@@ -1,5 +1,7 @@
 package plan.sencly.arrival;
 
+import static plan.sencly.Words.tr;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -29,8 +31,7 @@ public final class SenclyArrival {
                 }
                 route.watching.remove(p.getUUID());
                 if (!route.deferred) {
-                    Sencly.tell(p, "「长明号」最后一次应答来自 " + route.wreck.toShortString()
-                        + "。循信标寻找橙白色残骸，右键舱口的补给桶。按 J 查看任务。");
+                    Sencly.tell(p, tr("wreck.start",route.wreck.toShortString()));
                 }
             }
 

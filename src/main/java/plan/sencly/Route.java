@@ -1,5 +1,7 @@
 package plan.sencly;
 
+import static plan.sencly.Words.tr;
+
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -70,9 +72,9 @@ public final class Route extends SavedData {
         return tag;
     }
 
-    public String status() {
+    public net.minecraft.network.chat.Component status() {
         var hook = SenclyHooks.outpost;
         if (hook != null) return hook.status(this);
-        return "I 采运设置 · 调度器对空右键找矿，右键机器调整出口。";
+        return tr("route.help");
     }
 }

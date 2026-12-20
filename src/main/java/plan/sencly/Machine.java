@@ -1,5 +1,7 @@
 package plan.sencly;
 
+import static plan.sencly.Words.tr;
+
 import java.util.ArrayDeque;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -101,8 +103,17 @@ class Machine extends BlockEntity {
         drive=state.is(Industry.MINER.get())||state.is(Industry.MINER2.get())||state.is(Industry.MINER3.get())?new MotorBuffer():null;
     }
     Direction direction() { return getBlockState().getValue(MachineBlock.FACING); }
-    String side() {
-        return switch(direction()) {case EAST->"东";case WEST->"西";case NORTH->"北";default->"南";};
+    Component side() {return tr("dir."+direction().getName());}
+    int drawPerItem(){
+        return getBlockState().is(Industry.MINER.get())?120:getBlockState().is(Industry.MINER2.get())?160:240;
+    }
+    Component powerStatus(Production rules) {
+        if (drive==null) return Component.empty();
+        boolean assisted=getBlockState().is(Industry.MINER.get())||legacyDrive;
+        if(assisted && !rules.fuel() && (getBlockState().is(Industry.MINER.get()) || drive.getEnergyStored()<drawPerItem()))
+            return tr("mine.free");
+        var text=tr("mine.fe",drive.getEnergyStored(),drawPerItem());
+        return assisted && rules.fuel()?text.append(" · ").append(tr("mine.fuel",charge)):text;
     }
     OreCell ore() {
         return level.getBlockEntity(worldPosition.below()) instanceof OreCell ore ? ore:null;
@@ -166,7 +177,7 @@ class Machine extends BlockEntity {
         if(level instanceof ServerLevel server)harvested=SampleOrigin.harvest(server,cell,harvested);
         if(!cargo.isEmpty()&&!ItemStack.isSameItemSameComponents(cargo,harvested)) return false;
         boolean starter=getBlockState().is(Industry.MINER.get());
-        int draw=starter?120:getBlockState().is(Industry.MINER2.get())?160:240;
+        int draw=drawPerItem();
         boolean electric=drive!=null && drive.getEnergyStored()>=draw && (!starter||rules.fuel());
         if(!electric && !starter && !legacyDrive)return false;
         if(!electric && rules.fuel()) {
@@ -292,15 +303,13 @@ class Machine extends BlockEntity {
     }
 
     void describe(Player p) {
-        String msg="出口朝"+side()+" · 调度器右键转向";
-        if(belt) msg+=" · "+rate+" 件/秒 · 后方取货"+(extract?"已开启":"已关闭");
+        var rules=Production.get(level);
+        if(belt) p.displayClientMessage(tr("belt.status",side(),rate,tr(extract?"belt.auto":"belt.manual")),true);
         else {
-            var rules=Production.get(level);
             var cell=ore();
-            msg=(cell==null?"请在矿块正上方放置":cell.display(rules,level.getGameTime()))
-                +" · 暂存 "+cargo.getCount()+"/64 · "+(rules.fuel()?"燃料 "+charge+" 次":"免燃料")+" · 出口朝"+side();
+            p.displayClientMessage(tr("mine.status",cell==null?tr("mine.below"):cell.display(rules,level.getGameTime()),
+                cargo.getCount(),powerStatus(rules),side()),true);
         }
-        p.displayClientMessage(Component.literal(msg),true);
     }
 
     void sync() {

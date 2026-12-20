@@ -38,7 +38,7 @@ final class SpaceSites {
     private static final int OBSERVATION_DECK_BIT = 62;
 
     /**
-     * Lazily materializes the physical Solar Orbital Observation Deck (恒星轨道观测站) once per save
+     * Lazily materializes the physical Solar Orbital Observation Deck once per save
      * at (DECK_X, DECK_Y, DECK_Z) overlooking the central Sun & live 3D Dyson Sphere megastructure.
      */
     static void ensureObservationDeck(ServerLevel space,int index) {

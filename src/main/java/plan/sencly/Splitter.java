@@ -1,5 +1,7 @@
 package plan.sencly;
 
+import static plan.sencly.Words.tr;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -91,7 +93,7 @@ final class Splitter extends Machine {
     }
 
     Component mode() {
-        return Component.literal("自动分合 · 直连容器或机器："+side()+"及其右侧");
+        return tr("splitter.out",side());
     }
 
     @Override void describe(Player p) {

@@ -1,5 +1,7 @@
 package plan.sencly;
 
+import static plan.sencly.Words.tr;
+
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -58,14 +60,9 @@ final class Equipment {
             return new BeltSurvey.Segment<>(null, false);
         });
         plan.sencly.research.Research.record(level,plan.sencly.research.Research.teamId(player),"belt_probe");
-        String end = switch (scan.end()) {
-            case TERMINAL -> "到达带末";
-            case LOOP -> "发现环路";
-            case UNLOADED -> "前方未加载";
-            case LIMIT -> "达到巡检上限";
-        };
-        String jam = scan.lastJam() == null ? "已查段无堵料" : "最下游堵点 " + scan.lastJam().toShortString();
-        Sencly.tell(player, "巡检 " + scan.count() + " 段 · " + jam + " · " + end);
+        var end=tr("probe."+scan.end().name().toLowerCase(java.util.Locale.ROOT));
+        var jam=scan.lastJam()==null?tr("probe.clear"):tr("probe.jam",scan.lastJam().toShortString());
+        Sencly.tell(player,tr("probe.result",scan.count(),jam,end));
     }
 
     static final class Alarm extends Block {

@@ -19,11 +19,15 @@ public final class SentryJade implements IWailaPlugin {
         INSTANCE;
         @Override public ResourceLocation getUid() { return ResourceLocation.parse("sencly_outpost:arc_sentry"); }
         @Override public void appendServerData(net.minecraft.nbt.CompoundTag data, BlockAccessor target) {
-            if (target.getBlockEntity() instanceof ArcSentry.Battery be) data.putString("SentryStatus",be.status());
+            if(target.getBlockEntity() instanceof ArcSentry.Battery be){
+                data.putString("Mode",be.stateKey());data.putBoolean("Lens",be.focused());
+                data.putInt("Rounds",be.rounds());data.putInt("Power",be.getEnergyStored());
+            }
         }
         @Override public void appendTooltip(ITooltip tip, BlockAccessor target, IPluginConfig config) {
-            String status=target.getServerData().getString("SentryStatus");
-            if (!status.isEmpty()) tip.add(Component.literal(status).withStyle(ChatFormatting.AQUA));
+            var data=target.getServerData();
+            if(data.contains("Mode"))tip.add(ArcSentry.Battery.status(data.getBoolean("Lens"),data.getString("Mode"),
+                data.getInt("Rounds"),data.getInt("Power")).copy().withStyle(ChatFormatting.AQUA));
             tip.add(Component.translatable("tip.sencly_outpost.control").withStyle(ChatFormatting.GRAY));
         }
     }

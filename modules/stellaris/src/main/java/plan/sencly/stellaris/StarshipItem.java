@@ -1,5 +1,7 @@
 package plan.sencly.stellaris;
 
+import static plan.sencly.Words.tr;
+
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -55,7 +57,7 @@ public final class StarshipItem extends Item {
         BlockPos placePos = ctx.getClickedPos().relative(ctx.getClickedFace());
         if (ctx.getPlayer() instanceof ServerPlayer sp
                 && (!sp.mayBuild() || !serverLevel.mayInteract(sp, placePos))) {
-            Sencly.tell(sp, "此区域受保护，无法部署星际飞船。");
+            Sencly.tell(sp,tr("ship.protected"));
             return InteractionResult.FAIL;
         }
         if(!(ctx.getPlayer() instanceof ServerPlayer operator))return InteractionResult.FAIL;
@@ -100,7 +102,7 @@ public final class StarshipItem extends Item {
         }
         if (!placed) {
             if (ctx.getPlayer() instanceof ServerPlayer sp) {
-                Sencly.tell(sp, "舰体周围空间不足，请面对开阔处、离墙远一点再部署。");
+                Sencly.tell(sp,tr("ship.clear"));
             }
             return InteractionResult.FAIL;
         }
@@ -108,8 +110,7 @@ public final class StarshipItem extends Item {
         serverLevel.playSound(null, ship.blockPosition(), SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.65f, 1.35f);
         if (ctx.getPlayer() instanceof ServerPlayer sp) {
             if (!sp.isCreative()) ctx.getItemInHand().shrink(1);
-            Sencly.tell(sp, "星际飞船已部署在正前方（燃料 " + (fuel * 100 / StarshipEntity.MAX_FUEL)
-                + "%）：走近后空手右键登舱；W/S 推进、Space 爬升、Ctrl 下降、G 脉冲、左键采矿；潜行右键收纳。");
+            Sencly.tell(sp,tr("ship.ready",fuel*100/StarshipEntity.MAX_FUEL));
         }
         return InteractionResult.CONSUME;
     }
@@ -133,7 +134,6 @@ public final class StarshipItem extends Item {
         int fuel = readFuel(stack);
         out.add(Component.translatable("tip.sencly_stellaris.starship").withStyle(ChatFormatting.AQUA));
         out.add(Component.translatable("tip.sencly_stellaris.starship.2").withStyle(ChatFormatting.GRAY));
-        out.add(Component.literal("燃料储量：" + (fuel * 100 / StarshipEntity.MAX_FUEL) + "%（"
-            + fuel + "/" + StarshipEntity.MAX_FUEL + "）").withStyle(ChatFormatting.GOLD));
+        out.add(tr("ship.fuel",fuel*100/StarshipEntity.MAX_FUEL,fuel,StarshipEntity.MAX_FUEL).withStyle(ChatFormatting.GOLD));
     }
 }

@@ -1,5 +1,7 @@
 package plan.sencly;
 
+import static plan.sencly.Words.tr;
+
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -111,16 +113,24 @@ public final class SurveyHud {
             for(var hit:result.hits()) {
                 if(waiting.size()>=VisorScan.MAX_HITS) break;
                 if(hit.remaining()<=0 || distance(hit.pos())>radius) continue;
-                String amount=hit.remaining()==Integer.MAX_VALUE?"无限":Production.number(hit.remaining());
-                Contact c=switch(hit.kind()) {
-                    case "iron" -> new Contact(hit.pos(),"铁矿",0xffffb25b,amount,Industry.IRON.get());
-                    case "copper" -> new Contact(hit.pos(),"铜矿",0xff56f5de,amount,Industry.COPPER.get());
-                    case "coal" -> new Contact(hit.pos(),"煤矿",0xffc1d3e9,amount,Industry.COAL.get());
-                    case "redstone" -> new Contact(hit.pos(),"红石矿",0xffff7184,amount,Industry.REDSTONE.get());
-                    case "titanium" -> new Contact(hit.pos(),"钛矿",0xffd3acff,amount,Industry.TITANIUM.get());
-                    default -> null;
+                String amount=hit.remaining()==Integer.MAX_VALUE?tr("ore.unlimited").getString():Production.number(hit.remaining());
+                var id=net.minecraft.resources.ResourceLocation.tryBuild("sencly",hit.kind()+"_deposit");
+                if(id==null || !(net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(id) instanceof Industry.Deposit deposit)) continue;
+                int color=switch(hit.kind()) {
+                    case "iron" -> 0xffffb25b;
+                    case "copper" -> 0xff56f5de;
+                    case "coal" -> 0xffc1d3e9;
+                    case "redstone" -> 0xffff7184;
+                    case "titanium" -> 0xffd3acff;
+                    case "banded" -> 0xffe17853;
+                    case "sulfide" -> 0xffb7eb70;
+                    case "auriferous" -> 0xffffdc64;
+                    case "oil" -> 0xff9cbaee;
+                    case "ironsand" -> 0xffc9a795;
+                    case "prism" -> 0xfffc8def;
+                    default -> 0xffeffffe;
                 };
-                if(c!=null) waiting.add(c);
+                waiting.add(new Contact(hit.pos(),deposit.getName().getString(),color,amount,deposit));
             }
         }
         contacts.removeIf(SurveyHud::gone);
@@ -188,9 +198,9 @@ public final class SurveyHud {
         var g=event.getGuiGraphics();
         int w=g.guiWidth(),h=g.guiHeight();
         if(age<WAVE+54) {
-            String status=age<WAVE?"扫描中  "+(age*radius/WAVE)+" / "+radius+" m":
-                    !replied?(age<65?"等待回波…":"未收到回波，请重试"):
-                    contacts.isEmpty()?"附近已加载区域未发现露天矿":"发现 "+contacts.size()+" 处矿脉";
+            var status=age<WAVE?tr("visor.scan",age*radius/WAVE,radius):
+                    !replied?tr(age<65?"visor.wait":"visor.retry"):
+                    contacts.isEmpty()?tr("visor.empty"):tr("visor.count",contacts.size());
             int y=h-64;
             g.drawCenteredString(mc.font,status,w/2,y,0xffaafcf4);
             if(age<WAVE) {
@@ -219,16 +229,19 @@ public final class SurveyHud {
         int x=Math.round(w*.5f+dx),y=Math.round(h*.5f+dy);
         int meters=(int)Math.round(c.pos.getCenter().distanceTo(mc.player.position()));
         String label=arrow+(c==pinned?"◆ ":"")+c.name+" "+meters+" m";
-        if(radius>64 && (held>=HOLD || c==pinned)) label+="  "+c.pos.toShortString()+"  余 "+c.reserve;
+        if(radius>64 && (held>=HOLD || c==pinned)) label+="  "+tr("visor.reserve",c.pos.toShortString(),c.reserve).getString();
+        if(mc.font.width(label)>w-12)label=arrow+c.name+" "+meters+" m";
         int width=mc.font.width(label)+6;
         int left=Math.clamp(x-width/2,3,Math.max(3,w-width-3)),top=y-19;
-        for(int i=0;i<8;i++) {
+        boolean placed=false;
+        for(int i=0;i<Math.min(26,Math.max(8,h/7));i++) {
             int test=top+(i%2==0?-i:i+1)*7;
             if(test<4 || test>h-46) continue;
             boolean overlap=false;
             for(var r:labels) if(left<r[1] && left+width>r[0] && Math.abs(test-r[2])<14) overlap=true;
-            if(!overlap) { top=test; break; }
+            if(!overlap) { top=test; placed=true;break; }
         }
+        if(!placed) {g.fill(x-2,y-2,x+3,y+3,c.color);return;}
         labels.add(new int[]{left,left+width,top});
         g.fill(left,top,left+width,top+12,c==pinned?0xe1284961:0xb009192b);
         g.drawString(mc.font,label,left+3,top+2,c.color);

@@ -1,5 +1,7 @@
 package plan.sencly;
 
+import static plan.sencly.Words.tr;
+
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -194,12 +196,11 @@ final class Industry {
         return found;
     }
 
-    static String compass(int dx,int dz) {
-        if(dx==0 && dz==0) return "脚下";
+    static net.minecraft.network.chat.Component compass(int dx,int dz) {
+        if(dx==0 && dz==0) return tr("ore.here");
         double angle=Math.toDegrees(Math.atan2(dz,dx));
         if(angle<0) angle+=360;
-        String[] dirs={"东","东南","南","西南","西","西北","北","东北"};
-        return dirs[(int)Math.floor((angle+22.5)/45.0)&7];
+        return tr("bearing."+(((int)Math.floor((angle+22.5)/45.0)+2)&7));
     }
 
     static void survey(ServerPlayer p) {
@@ -210,9 +211,8 @@ final class Industry {
         var rules=Production.get(level);
         var found=scan(level,origin);
         if(found.isEmpty()) {
-            Sencly.tell(p,SURVEY_RADIUS+" 格内的已加载区块未发现可采露天矿。"+
-                (level.dimension()==net.minecraft.world.level.Level.OVERWORLD
-                    ? "试着前往新平原或沙漠。" : "请前往未探索的地表再试。"));
+            Sencly.tell(p,tr("ore.absent",SURVEY_RADIUS,tr(level.dimension()==net.minecraft.world.level.Level.OVERWORLD
+                ?"ore.plains":"ore.frontier")));
             return;
         }
         plan.sencly.research.Research.record(level,plan.sencly.research.Research.teamId(p),"mineral_scan");
@@ -224,9 +224,9 @@ final class Industry {
                 var pos=entry.getValue();
                 int dx=pos.getX()-origin.getX(), dz=pos.getZ()-origin.getZ();
                 int dist=(int)Math.round(Math.hypot(dx,dz));
-                String reserve="";
-                if(level.getBlockEntity(pos) instanceof OreCell c) reserve=" · "+c.display(rules,now);
-                Sencly.tell(p,ore.getName().getString()+" · "+compass(dx,dz)+" "+dist+"m ("+pos.toShortString()+")"+reserve);
+                var line=tr("ore.locate",ore.getName(),compass(dx,dz),dist,pos.toShortString());
+                if(level.getBlockEntity(pos) instanceof OreCell c) line.append(" · ").append(c.display(rules,now));
+                Sencly.tell(p,line);
             });
     }
 }

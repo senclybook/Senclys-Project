@@ -1,5 +1,7 @@
 package plan.sencly;
 
+import static plan.sencly.Words.tr;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
@@ -50,20 +52,20 @@ final class Dock extends Machine implements IEnergyStorage {
         }
         if(changed) sync();
     }
-    String status() {
-        if(level!=null && level.hasNeighborSignal(worldPosition)) return "红石暂停";
-        if(!supports(cargo)) return "等待电池、开采器或轻型喷气背包";
+    Component status() {
+        if(level!=null && level.hasNeighborSignal(worldPosition)) return tr("dock.pause");
+        if(!supports(cargo)) return tr("dock.input");
         var item=new FieldKit.Battery(cargo);
-        if(item.getEnergyStored()==item.getMaxEnergyStored()) return "充电完成 · 空手取回或接带出货";
-        return charge==0?"等待供电 · 投煤或连接 FE":"正在充电 · 2,000 FE/秒";
+        if(item.getEnergyStored()==item.getMaxEnergyStored()) return tr("dock.ready");
+        return charge==0?tr("dock.supply"):tr("dock.active",Production.number(RATE*20/STEP));
     }
-    String energy() {
-        if(!supports(cargo)) return "储能 "+charge+" / "+LIMIT+" FE";
+    Component energy() {
+        if(!supports(cargo)) return tr("dock.buffer",charge,LIMIT);
         var item=new FieldKit.Battery(cargo);
-        return "设备 "+item.getEnergyStored()+" / "+item.getMaxEnergyStored()+" FE · 余电 "+charge+" FE";
+        return tr("dock.charge",item.getEnergyStored(),item.getMaxEnergyStored(),charge);
     }
     @Override void describe(Player p) {
-        p.displayClientMessage(Component.literal("§b"+status()+" §f"+energy()),true);
+        p.displayClientMessage(status().copy().append(" · ").append(energy()),true);
     }
 
     @Override public int receiveEnergy(int offered,boolean simulate) {

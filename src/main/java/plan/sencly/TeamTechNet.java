@@ -1,5 +1,7 @@
 package plan.sencly;
 
+import static plan.sencly.Words.tr;
+
 import java.util.*;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -42,9 +44,9 @@ public final class TeamTechNet {
     record Node(String id,String title,List<String> parents,String detail,String icon,boolean personal,int row,int col,
                 int power,int material,int fabrication,int routing,int orbital,int deepSpace,boolean done,boolean ready) {
         boolean affordable(Snapshot s){return s.power>=power && s.material>=material && s.fabrication>=fabrication && s.routing>=routing && s.orbital>=orbital && s.deepSpace>=deepSpace;}
-        String localTitle(){ return personal ? title : net.minecraft.network.chat.Component.translatable(title).getString(); }
+        String localTitle(){ return personal?tr("perk."+title,col+1).getString():Component.translatable(title).getString(); }
         String localDetail(){
-            if(personal) return detail;
+            if(personal) return tr("perk."+title+".effect",detail).getString();
             String text=net.minecraft.network.chat.Component.translatable(title+".detail").getString();
             if(detail.isEmpty()) return text;
             String wait=detail.startsWith("#") ?
@@ -99,16 +101,16 @@ public final class TeamTechNet {
     }
 
     @SubscribeEvent public static void register(RegisterPayloadHandlersEvent event){
-        var registrar=event.registrar("6");
+        var registrar=event.registrar("7");
         registrar.playToClient(Snapshot.TYPE,Snapshot.CODEC,(view,ctx)->latest=view);
         registrar.playToServer(OpenRequest.TYPE,OpenRequest.CODEC,(r,ctx)->{
             if(!(ctx.player() instanceof ServerPlayer p) || !p.isAlive() || p.isSpectator()) return;
             long now=p.serverLevel().getGameTime();
             if(Objects.equals(lastOpen.get(p),now)) return;
             lastOpen.put(p,now);
-            if(!Research.isTreeUnlocked(p) && Research.hasBlueMatrix(p)) Research.unlockTree(p,true);
+            if(!Research.isTreeUnlocked(p) && Research.hasPowerSample(p)) Research.unlockTree(p,true);
             if(Research.isTreeUnlocked(p) || Research.nearLab(p)) open(p);
-            else p.displayClientMessage(Component.literal("§e科技树尚未点亮：请先在矩阵研究站制造【动力样本】解锁"), true);
+            else p.displayClientMessage(tr("tech.awaken",Component.keybind("key.sencly.tech_tree")),true);
         });
         registrar.playToServer(Request.TYPE,Request.CODEC,(r,ctx)->{
             if(!(ctx.player() instanceof ServerPlayer p) || !r.session.equals(sessions.get(p))) return;
@@ -119,8 +121,8 @@ public final class TeamTechNet {
             String msg="";
             UUID team=Research.teamId(p);
             if(!r.id.isEmpty()){
-                if(team==null || !team.toString().equals(r.team)) msg="队伍已变，请重新确认";
-                else if(!Research.canSubmit(p)) msg="请先制造动力样本点亮科技树";
+                if(team==null || !team.toString().equals(r.team)) msg="text.sencly.tech.changed";
+                else if(!Research.canSubmit(p)) msg="text.sencly.tech.needed";
                 else {
                     boolean queued=r.id.startsWith("+");
                     String target=queued?r.id.substring(1):r.id;
@@ -155,20 +157,21 @@ public final class TeamTechNet {
 
     private static void send(ServerPlayer p,UUID token,boolean open,String msg){
         UUID team=Research.teamId(p);
-        if(!Research.isTreeUnlocked(p) && Research.hasBlueMatrix(p)) Research.unlockTree(p,true);
+        if(!Research.isTreeUnlocked(p) && Research.hasPowerSample(p)) Research.unlockTree(p,true);
         boolean unlocked=Research.isTreeUnlocked(p);
         boolean canSubmit=p.isAlive() && !p.isSpectator() && (unlocked || Research.nearLab(p));
         var wallet=Research.available(p);
         var nodes=new ArrayList<Node>();
+        var overview=Research.overview(p,team);
         int idx=0;
         for(var n:ResearchTree.NODES.values()){
-            String title="research.sencly."+n.id();
-            String detail=Research.evidence(p,n);
+            String title=n.titleKey();
+            String detail=overview.evidence(n);
             int[] pos=layout(n.id(), idx++);
             nodes.add(new Node(n.id(),title,n.parents(),detail,n.icon(),false,pos[0],pos[1],
                 n.cost().power(),n.cost().material(),n.cost().fabrication(),n.cost().routing(),n.cost().orbital(),n.cost().deepSpace(),
-                team!=null && Research.isUnlocked(p,n.id()),
-                team!=null && detail.isEmpty() && n.parents().stream().allMatch(id->Research.isUnlocked(p,id))));
+                team!=null && overview.known().contains(n.id()),
+                team!=null && detail.isEmpty() && overview.known().containsAll(n.parents())));
         }
         // One team lookup and legacy migration check per snapshot, not per upgrade.
         var personal=team==null?null:Research.personal(p);
@@ -177,13 +180,13 @@ public final class TeamTechNet {
             int current=personal==null?-1:PersonalTech.rank(personal,t);
             int cost=n.tier().cost();
             List<String> parents=n.rank()==1?List.of():List.of(t.id+"_"+(n.rank()-1));
-            nodes.add(new Node(n.id(),t.title+" "+n.rank(),parents,
-                t.effect(n.rank()),iconForPersonal(t),true,t.ordinal(),n.rank()-1,
+            nodes.add(new Node(n.id(),t.id,parents,
+                Integer.toString(t.step*n.rank()),iconForPersonal(t),true,t.ordinal(),n.rank()-1,
                 n.tier().matrix().equals("power_data")?cost:0,n.tier().matrix().equals("material_data")?cost:0,
                 n.tier().matrix().equals("fabrication_data")?cost:0,0,0,0,current>=n.rank(),current+1==n.rank()));
         }
         PacketDistributor.sendToPlayer(p,new Snapshot(token,open,team==null?"":team.toString(),
-            team==null?"队伍不可用":Research.teamName(p),wallet.power(),wallet.material(),wallet.fabrication(),wallet.routing(),wallet.orbital(),wallet.deepSpace(),
+            team==null?"":Research.teamName(p),wallet.power(),wallet.material(),wallet.fabrication(),wallet.routing(),wallet.orbital(),wallet.deepSpace(),
             canSubmit,unlocked,List.copyOf(nodes),msg));
     }
 }

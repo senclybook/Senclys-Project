@@ -23,7 +23,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 /** An equipped visor surveys loaded factory deposits, not ordinary ore blocks. */
 final class VisorScan {
-    static final int MAX_HITS = 5;
+    static final int MAX_HITS = 16;
     private static final TagKey<Item> VISOR_HOSTS = TagKey.create(Registries.ITEM,ResourceLocation.parse("sencly:visor_hosts"));
 
     /** Both sides check the actual loadout. A sealed helmet can relay a carried visor. */
@@ -87,7 +87,7 @@ final class VisorScan {
 
     static void register(RegisterPayloadHandlersEvent event) {
         // Default NeoForge handlers run on the game thread. Never touch chunks on Netty.
-        var registrar = event.registrar("2");
+        var registrar = event.registrar("3");
         registrar.playToServer(Request.TYPE,Request.CODEC,(request,ctx) -> {
             if (!(ctx.player() instanceof ServerPlayer player)) return;
             Result result = scan(player,request.sequence());
@@ -127,13 +127,9 @@ final class VisorScan {
                         || cell.isRemoved()) continue;
                     int left = cell.left(rules,now);
                     if (left <= 0) continue;
-                    String kind;
-                    if (deposit == Industry.IRON.get()) kind = "iron";
-                    else if (deposit == Industry.COPPER.get()) kind = "copper";
-                    else if (deposit == Industry.COAL.get()) kind = "coal";
-                    else if (deposit == Industry.REDSTONE.get()) kind = "redstone";
-                    else if (deposit == Industry.TITANIUM.get()) kind = "titanium";
-                    else continue;
+                    String id=net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(deposit).getPath();
+                    if (!id.endsWith("_deposit")) continue;
+                    String kind=id.substring(0,id.length()-"_deposit".length());
                     var hit = new Hit(kind,pos.immutable(),left);
                     var previous = best.get(kind);
                     if (previous == null || nearest.compare(hit,previous)<0) best.put(kind,hit);
@@ -143,6 +139,6 @@ final class VisorScan {
         plan.sencly.research.Research.record(level,plan.sencly.research.Research.teamId(player),"visor_scan");
         if(!best.isEmpty())plan.sencly.research.Research.record(level,plan.sencly.research.Research.teamId(player),"mineral_scan");
         return new Result(sequence,level.dimension().location(),origin,radius,
-            best.values().stream().sorted(nearest).toList());
+            best.values().stream().sorted(nearest).limit(MAX_HITS).toList());
     }
 }

@@ -1,5 +1,7 @@
 package plan.sencly;
 
+import static plan.sencly.Words.tr;
+
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -165,24 +167,24 @@ final class FieldKit {
             if(p.isShiftKeyDown()) {
                 if(!l.isClientSide) {
                     int slot=p.getInventory().findSlotMatchingItem(new ItemStack(Items.REDSTONE));
-                    if(power.getEnergyStored()==capacity) note(p,"电量已满");
+                    if(power.getEnergyStored()==capacity) note(p,"full");
                     else if(p.getOffhandItem().is(CELL.get())) {
                         var source=new Battery(p.getOffhandItem());
                         int moved=source.extractEnergy(capacity-power.getEnergyStored(),false);
-                        if(moved==0) note(p,"副手电池已耗尽 · 放入充电台补电");
+                        if(moved==0) note(p,"empty");
                         else {
                             power.receiveEnergy(moved,false);
                             if(p instanceof ServerPlayer sp)
                                 plan.sencly.research.Research.record(sp.serverLevel(),plan.sencly.research.Research.teamId(sp),"field_charge");
-                            note(p,"转入 "+moved+" FE · 电池剩余 "+source.getEnergyStored()+" FE");
+                            note(p,"transfer",moved,source.getEnergyStored());
                             p.getCooldowns().addCooldown(this,10);
                         }
                     }
-                    else if(slot<0 && !p.isCreative()) note(p,"背包中需要 1 份红石粉");
+                    else if(slot<0 && !p.isCreative()) note(p,"redstone");
                     else {
                         if(!p.isCreative()) p.getInventory().removeItem(slot,1);
                         int gained=power.receiveEnergy(2000,false);
-                        note(p,"充电 +"+gained+" FE · "+power.getEnergyStored()+" / "+capacity);
+                        note(p,"charge",gained,power.getEnergyStored(),capacity);
                         p.getCooldowns().addCooldown(this,10);
                     }
                 }
@@ -193,14 +195,14 @@ final class FieldKit {
                 return InteractionResultHolder.fail(stack);
             }
             if(!p.mayBuild() || power.getEnergyStored()<cost) {
-                if(!l.isClientSide) note(p,p.mayBuild()?"电量不足 · 潜行右键用红石充电":"当前模式无法开采");
+                if(!l.isClientSide) note(p,p.mayBuild()?"low":"mode");
                 return InteractionResultHolder.fail(stack);
             }
             p.startUsingItem(hand);
             return InteractionResultHolder.consume(stack);
         }
-        private static void note(Player p,String text) {
-            p.displayClientMessage(Component.literal(text).withStyle(ChatFormatting.AQUA),true);
+        private static void note(Player p,String key,Object... args) {
+            p.displayClientMessage(tr("laser."+key,args).withStyle(ChatFormatting.AQUA),true);
         }
         @Override public boolean isCorrectToolForDrops(ItemStack stack,BlockState state) {
             return state.is(Tags.Blocks.ORES) && state.is(BlockTags.MINEABLE_WITH_PICKAXE) &&
@@ -211,14 +213,14 @@ final class FieldKit {
             int elapsed=getUseDuration(stack,p)-left;
             var hit=p.pick(range,0,false);
             if(!(hit instanceof BlockHitResult block) || hit.getType()!=HitResult.Type.BLOCK) {
-                if(elapsed%20==0) note(p,"将准星对准 "+range+" 格内的矿点");
+                if(elapsed%20==0) note(p,"aim",range);
                 return;
             }
             BlockPos at=block.getBlockPos();
             if(!level.hasChunkAt(at)) return;
             var state=level.getBlockState(at);
             if(!(state.getBlock() instanceof Industry.Deposit) && !isCorrectToolForDrops(stack,state)) {
-                if(elapsed%20==0) note(p,"视线受阻 · 只能开采矿物");
+                if(elapsed%20==0) note(p,"blocked");
                 return;
             }
             if(elapsed%period!=0 || !(p instanceof ServerPlayer server)) return;
@@ -228,11 +230,11 @@ final class FieldKit {
             if(state.getBlock() instanceof Industry.Deposit deposit) {
                 Item material=deposit.material();
                 if(material==Items.AIR) {
-                    note(p,"当前未加载对应矿物"); p.stopUsingItem(); return;
+                    note(p,"unknown"); p.stopUsingItem(); return;
                 }
                 if(!(level.getBlockEntity(at) instanceof OreCell cell) ||
                         !cell.take(Production.get(level),level.getGameTime())) {
-                    note(p,"矿点已枯竭"); p.stopUsingItem(); return;
+                    note(p,"depleted"); p.stopUsingItem(); return;
                 }
                 var result=SampleOrigin.harvest(server.serverLevel(),cell,new ItemStack(material));
                 Sencly.give(server,result);
@@ -252,7 +254,7 @@ final class FieldKit {
                     false,face.x,face.y,face.z,5,.018,.018,.018,.065);
             }
             level.playSound(null,at,SoundEvents.AMETHYST_BLOCK_HIT,SoundSource.BLOCKS,.5f,1.55f);
-            note(p,"采集完成 · "+battery.getEnergyStored()+" / "+capacity+" FE");
+            note(p,"done",battery.getEnergyStored(),capacity);
             if(battery.getEnergyStored()<cost||WorkshopGear.wornOut(stack)) p.stopUsingItem();
         }
     }

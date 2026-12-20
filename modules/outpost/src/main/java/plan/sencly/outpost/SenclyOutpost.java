@@ -33,7 +33,7 @@ public final class SenclyOutpost {
             }
 
             @Override
-            public String status(Route route) {
+            public net.minecraft.network.chat.Component status(Route route) {
                 return OutpostService.status(route);
             }
 

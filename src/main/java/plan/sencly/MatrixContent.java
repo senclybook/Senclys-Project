@@ -1,5 +1,7 @@
 package plan.sencly;
 
+import static plan.sencly.Words.tr;
+
 import java.util.List;
 import net.minecraft.world.Containers;
 import net.minecraft.world.level.block.EntityBlock;
@@ -42,20 +44,19 @@ public final class MatrixContent {
         var target = operator.pick(5.0, 0.0f, false);
         if (!(target instanceof BlockHitResult hit) || hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK
                 || !(operator.serverLevel().getBlockEntity(hit.getBlockPos()) instanceof MatrixManufacturer lab)) {
-            operator.sendSystemMessage(Component.literal("请在 5 格内瞄准要重新绑定的矩阵研究站主控。"));
+            operator.sendSystemMessage(tr("bind.lab"));
             return 0;
         }
         var key = Research.teamId(representative);
         if (key == null) {
-            operator.sendSystemMessage(Component.literal("目标玩家的队伍尚未同步，未修改研究站。"));
+            operator.sendSystemMessage(tr("bind.wait"));
             return 0;
         }
         if (!lab.rebindResearchTeam(key)) {
-            operator.sendSystemMessage(Component.literal("该研究站已绑定目标队伍，未做变更。"));
+            operator.sendSystemMessage(tr("bind.same"));
             return 0;
         }
-        operator.sendSystemMessage(Component.literal("矩阵研究站已绑定至 " + Research.teamName(representative)
-            + "。保留库存、电量和制造进度，后续按新队伍科技判断。"));
+        operator.sendSystemMessage(tr("bind.change",Research.teamName(representative)));
         return 1;
     }
 

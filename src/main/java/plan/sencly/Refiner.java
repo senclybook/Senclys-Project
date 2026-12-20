@@ -1,5 +1,7 @@
 package plan.sencly;
 
+import static plan.sencly.Words.tr;
+
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -12,8 +14,7 @@ import net.minecraft.world.item.crafting.SmeltingRecipe;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
-// 精炼站 Mk.I：对标熔炉的小型自动炉。认所有熔炉配方，耗时减半（常规 5 秒 1 件），
-// 1 块煤或木炭炼 8 件。手持或传送带自动投料，机顶木桶自动续煤，成品从朝向前方推出。
+// Uses ordinary smelting recipes at twice the furnace speed, with a separate output buffer.
 final class Refiner extends Machine {
     Refiner(BlockPos pos,BlockState state) { super(pos,state); }
 
@@ -113,16 +114,15 @@ final class Refiner extends Machine {
         if(changed) sync();
     }
 
-    String status() {
+    Component status() {
         var output=product(cargo);
-        if(head.getCount()>=CAPACITY || (!output.isEmpty() && !room(output))) return "清空出料口";
-        if(cargo.isEmpty() || output.isEmpty()) return "等待可熔炼的物品";
-        if(charge==0) return "缺煤 · 机顶木桶可续煤";
-        return "精炼中 · "+(time(cargo)/20.0)+" 秒 1 件";
+        if(head.getCount()>=CAPACITY || (!output.isEmpty() && !room(output))) return tr("line.blocked");
+        if(cargo.isEmpty() || output.isEmpty()) return tr("line.feed");
+        if(charge==0) return tr("line.coal");
+        return tr("line.refine",time(cargo)/20.0);
     }
 
     @Override void describe(Player p) {
-        p.displayClientMessage(Component.literal(status()+" · 原料 "+cargo.getCount()+" · 成品 "+head.getCount()
-            +" · 余热 "+charge+" 次 · 朝"+side()),true);
+        p.displayClientMessage(tr("line.status",status(),cargo.getCount(),head.getCount(),charge,side()),true);
     }
 }

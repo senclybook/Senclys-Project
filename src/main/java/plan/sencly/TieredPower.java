@@ -1,5 +1,7 @@
 package plan.sencly;
 
+import static plan.sencly.Words.tr;
+
 import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
@@ -487,7 +489,7 @@ public final class TieredPower {
             String modeKey = dischargeMode ? "message.sencly.energy_exchanger.discharge" : "message.sencly.energy_exchanger.charge";
             int cellFe = cell.isEmpty() ? -1 : getCellEnergy(cell);
             p.displayClientMessage(Component.translatable(modeKey,
-                cellFe < 0 ? "无电池" : cellFe + "/" + CELL_CAP + " FE", buffer, EXCHANGER_CAP), true);
+                cellFe < 0 ? tr("dock.missing") : cellFe + "/" + CELL_CAP + " FE", buffer, EXCHANGER_CAP), true);
         }
 
         void writeJade(CompoundTag tag) {

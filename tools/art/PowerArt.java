@@ -104,57 +104,6 @@ class PowerArt {
         }
         save("coal_generator_top");
     }
-    static void matrixFaces() throws Exception {
-        // Recessed analysis chamber. The lens is only pigment; no emitting surface.
-        housing(ENAMEL,POLISH);
-        rim(5,3,22,20,CAST,EDGE,POLISH);
-        rim(6,4,20,18,GRAPHITE,BLACK,COOL);
-        rect(7,5,18,15,GLASS);
-        rect(8,6,16,13,0x1e3441);
-        rect(8,6,1,6,0x436675); rect(9,6,5,1,0x436675);
-        rect(9,17,14,2,0x42616b);
-        rim(10,17,12,3,COOL,STEEL,GRAPHITE);
-        rect(13,17,6,1,BRASS);
-        for(int i=0;i<5;i++){
-            int x=11+i, z=20-i, y=9-i/2;
-            rect(x,y,1,6,0x3d8596); rect(z,y,1,6,0x245573);
-            rect(x,y,1,1,0x9bcfcb); rect(z,y,1,1,0x689eb1);
-            rect(x,10+i/2,1,1,0xc1e5d9); rect(z,10+i/2,1,1,0x5b9aad);
-            rect(x,13+i/2,1,1,0x488c99); rect(z,13+i/2,1,1,0x305e77);
-        }
-        rect(15,12,1,4,0x87c3c4);
-        for(int x:new int[]{3,26}){
-            rim(x,9,3,8,EDGE,CAST,GRAPHITE);
-            rect(x,10,2,1,BRIGHT);rect(x,15,2,1,BRASS);
-        }
-        // Three coloured ceramic sockets for the first three research stages.
-        int[] porcelain={0x528cc3,0xc45e50,0xd3a742};
-        for(int i=0;i<3;i++){
-            int x=5+5*i;
-            rim(x,23,5,5,GRAPHITE,IRON,POLISH);
-            rect(x+1,24,3,2,porcelain[i]);rect(x+1,24,1,1,BONE);
-        }
-        slot(21,24,6);
-        save("matrix_lab");
-        housing(ENAMEL,POLISH);
-        rim(4,4,24,24,CAST,COOL,POLISH);
-        rim(5,5,22,22,GRAPHITE,GLASS,STEEL);
-        rim(7,7,18,18,TEAL1,OIL,BLACK);
-        for(int x=9;x<=21;x+=4)for(int y=9;y<=21;y+=4){
-            rim(x,y,2,2,COOL,GLASS,0x476372);
-        }
-        for(int i=0;i<4;i++){
-            int x=(i&1)==0?6:21,y=(i&2)==0?6:21;
-            rim(x,y,5,5,BRIGHT,BRASS,OXIDE); bolt(x+2,y+2);
-        }
-        for(int x:new int[]{4,25})rim(x,13,3,6,POLISH,EDGE,CAST);
-        for(int y:new int[]{4,25})rim(13,y,6,3,POLISH,EDGE,CAST);
-        rim(11,11,10,10,EDGE,CAST,BLACK);
-        rim(12,12,8,8,GOLD,BRASS,OXIDE);
-        rim(13,13,6,6,GLASS,0x47697f,TEAL1);
-        rect(14,14,4,1,0x89bebd);rect(14,15,1,2,0x89bebd);
-        save("matrix_lab_top");
-    }
     static void crusherFaces() throws Exception {
         // Mapped only to the long upper guards (2:1). Four broad horizontal louvers
         // and two bearing covers remain legible from the three-quarter item view.
@@ -257,49 +206,12 @@ class PowerArt {
         if(args.length > 0 && args[0].equals("--electric-machines")) { electricMachineFaces(); return; }
         coalFaces();
         if(args.length > 0 && args[0].equals("--coal-only")) return;
-        matrixFaces();
         crusherFaces();
         if(args.length > 0 && args[0].equals("--machine-panels")) return;
         plate();
         rim(6,6,20,20,STEEL,IRON,BLACK);
         for(int x=8;x<25;x+=4) rect(x,8,2,16,SHADOW);
         save("power_base");
-        plate();
-        for(int x:new int[]{6,18}){
-            rim(x,5,8,22,LIGHT,STEEL,BLACK);
-            rim(x+1,7,6,18,IRON,SHADOW,LIGHT);
-            for(int y=9;y<=21;y+=4)rim(x, y,8,3,GOLD,COPPER,RUST);
-            rim(x-1,11,10,10,BONE,LIGHT,IRON);
-            rim(x+1,13,6,6,x==6?0xff9270:STEEL,x==6?RED:SHADOW,BLACK);
-            rect(x+2,15,4,1,BONE);
-            if(x==6)rect(x+3,14,1,3,BONE);
-        }
-        save("accumulator_top");
-        plate();
-        for(int x:new int[]{5,13,21}){
-            rim(x,6,6,20,STEEL,IRON,BLACK);
-            rect(x+1,8,1,16,LIGHT);
-            for(int y:new int[]{6,23})rim(x,y,6,3,GOLD,COPPER,RUST);
-        }
-        rim(9,9,14,14,BLACK,BLACK,STEEL);
-        rim(10,10,12,12,GOLD,0xd68a35,RUST);
-        for(int i=0;i<4;i++){
-            rect(16-i,11+i,3,1,BLACK);
-            rect(15-i,17+i,2,1,BLACK);
-        }
-        rect(12,15,8,2,BLACK);
-        save("accumulator");
-        rect(0,0,32,32,SHADOW);
-        rim(0,0,12,12,STEEL,IRON,BLACK);
-        rim(1,1,10,10,GOLD,COPPER,RUST);
-        rim(2,2,8,8,BONE,LIGHT,IRON);
-        rim(3,3,6,6,BLACK,SHADOW,STEEL);
-        rim(4,4,4,4,GOLD,COPPER,RUST);
-        rim(12,0,8,10,IRON,SHADOW,BLACK);
-        rect(14,0,1,10,STEEL);
-        rim(12,2,8,3,GOLD,COPPER,RUST);
-        rim(12,7,8,3,BONE,LIGHT,IRON);
-        save("power_cable");
         // Atlas: steel pole, boot, ceramic collar and copper stud.
         rect(0,0,32,32,SHADOW);
         for(int x=0;x<8;x++) rect(x,0,1,32,new int[]{IRON,STEEL,LIGHT,STEEL,STEEL,IRON,IRON,SHADOW}[x]);

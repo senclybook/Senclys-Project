@@ -117,10 +117,10 @@ final class IndustrialWorks {
             super(properties);
             this.blueprint = blueprint;
             registerDefaultState(defaultBlockState().setValue(WorkshopVisual.WORKING, false)
-                .setValue(WorkshopVisual.FORMED,false).setValue(BlockStateProperties.HORIZONTAL_FACING,Direction.NORTH));
+                .setValue(WorkshopVisual.FORMED,false).setValue(WorkshopVisual.SIGNAL,0).setValue(BlockStateProperties.HORIZONTAL_FACING,Direction.NORTH));
         }
         @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) {
-            b.add(WorkshopVisual.WORKING,WorkshopVisual.FORMED,BlockStateProperties.HORIZONTAL_FACING);
+            b.add(WorkshopVisual.WORKING,WorkshopVisual.FORMED,BlockStateProperties.HORIZONTAL_FACING,WorkshopVisual.SIGNAL);
         }
         @Override public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext c){
             return defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,c.getHorizontalDirection().getOpposite());

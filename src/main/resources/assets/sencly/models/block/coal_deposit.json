@@ -1,6 +1,1 @@
-{
-  "parent": "minecraft:block/cube_all",
-  "textures": {
-    "all": "sencly:block/coal_deposit"
-  }
-}
+{"parent":"minecraft:block/cube_bottom_top","textures":{"side":"sencly:block/workshop/ore_coal_face","top":"sencly:block/workshop/ore_coal_cap","bottom":"minecraft:block/deepslate","particle":"sencly:block/workshop/ore_coal_face"}}

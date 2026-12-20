@@ -1,3 +1,1 @@
-{
-  "parent": "sencly:block/gas_pipe"
-}
+{"parent":"sencly:block/gas_pipe_inventory"}

@@ -49,7 +49,7 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
     private int energy, progress, progressCarry, checkTicks;
     private String running = "";
 
-    MatrixManufacturer(BlockPos pos, BlockState state) { super(TYPE.get(), pos, state); }
+    MatrixManufacturer(BlockPos pos, BlockState state) { super(TYPE.get(), pos, state); lastFacing=MultiblockVisual.front(state); }
 
     @Override public UUID factoryTeam() { return researchTeam; }
     @Override public MultiblockBlueprint blueprint() { return MultiblockBlueprint.MATRIX_TOWER; }
@@ -65,7 +65,7 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
         tiers = res.formed() ? res.tiers() : 0;
         missingCount = res.mismatches().size();
         lastFacing = res.facing();
-        MultiblockVisual.setFormed(server, worldPosition, formed);
+        MultiblockVisual.setFormed(server, worldPosition, formed,lastFacing);
         if (changed) setChanged();
         return res;
     }

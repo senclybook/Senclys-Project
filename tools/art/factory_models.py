@@ -2,7 +2,8 @@
 import json
 from pathlib import Path
 
-ASSET = Path(__file__).resolve().parents[2] / "src/main/resources/assets/sencly"
+SOURCE = Path(__file__).resolve().parents[2] / "src/main/resources/assets/sencly"
+ASSET = SOURCE
 SIDES = ("up", "down", "north", "south", "east", "west")
 ALLOYS = {
     name: "sencly:block/" + name for name in
@@ -37,6 +38,10 @@ def part(x, y, z, X, Y, Z, tex="shell", glow=0, **faces):
               "faces": {side: {"texture": "#" + faces.get(side, tex)} for side in SIDES}}
     if glow:
         result.update(shade=False, light_emission=glow)
+    # Neighboring opaque blocks hide faces that lie exactly on the unit boundary.
+    for side, coord, boundary in zip(SIDES, (Y, y, z, Z, X, x), (16, 0, 0, 16, 16, 0), strict=True):
+        if coord == boundary:
+            result["faces"][side]["cullface"] = side
     return result
 
 
@@ -110,23 +115,6 @@ def generator(active, mode=0):
     return bed
 
 
-def wall(name, skin, strip, cap, panel):
-    frame = [
-        part(.3, .3, .3, 15.7, 15.7, 15.7, skin, north=panel, south=panel, up=cap, down="carbon"),
-        part(0, 0, 0, 16, 1.5, 16, "carbon"),
-        part(0, 14.5, 0, 16, 16, 16, "alloy", up=cap),
-        part(.15, 11.5, .15, 15.85, 13, 15.85, strip),
-    ]
-    for x in [0, 14]:
-        for z in [0, 14]:
-            frame.append(part(x, 1.5, z, x+2, 14.5, z+2, "shell" if strip != "brass" else "titan"))
-    if name == "logistics_casing":
-        frame += [part(3, 4, 0, 13, 9, .3, "carbon"), part(4, 6, -.1, 12, 7, .1, "lamp", 5)]
-    elif name == "dyson_casing":
-        frame += [part(6, 1.5, 0, 10, 14.5, 16, "brass")]
-    model(name, frame)
-
-
 def pipes(name, accent, count, upright):
     pieces = []
     for d in (1, 12):
@@ -145,80 +133,391 @@ def pipes(name, accent, count, upright):
     model(name, pieces)
 
 
-def flange(name, accent, is_input):
-    shell = [part(1, 1, 1, 15, 15, 15, "carbon"), part(2, 0, 2, 14, 16, 14, "titan", up="hatch")]
-    for x in (0, 14):
-        shell.append(part(x, 2, 2, x+2, 14, 14, "alloy"))
-        shell.append(part(2, 2, x, 14, 14, x+2, "alloy"))
-    shell.extend([part(-.03, 3, 3, 16.03, 13, 13, accent), part(3, 3, -.03, 13, 13, 16.03, accent),
-                  part(4, 4, -.08, 12, 12, 16.08, "carbon"), part(-.08, 4, 4, 16.08, 12, 12, "carbon")])
-    for i in range(3):
-        y = 5+i*2 if is_input else 10-i*2
-        shell.append(part(7-i, y, -.13, 9+i, y+1, 16.13, accent, 6))
-        shell.append(part(-.13, y, 7-i, 16.13, y+1, 9+i, accent, 6))
-    shell.append(part(1, .2, 1, 15, 2, 15, accent))
-    shell.append(part(1, 14, 1, 15, 15.8, 15, accent))
-    model(name, shell)
+def tile(x, y, z, a, b, c, texture, light=0, sides=SIDES, **overrides):
+    """Place an entire square decal or panel, regardless of the width of the model element."""
+    element = part(x, y, z, a, b, c, texture, light, **overrides)
+    element["faces"] = {d: element["faces"][d] | {"uv": [0, 0, 16, 16]} for d in sides}
+    return element
 
 
-def structures():
-    for name, texture, accent, top, front in [
-        ("machine_casing", "shell", "brass", "hatch", "vent"),
-        ("logistics_casing", "titan", "aqua", "alloy", "shell"),
-        ("chem_casing", "ceramic", "mint", "hatch", "alloy"),
-        ("dyson_casing", "carbon", "amber", "brass", "titan"),
-        ("clean_casing", "white", "blue", "vent", "ceramic"),
-        ("refractory_lining", "dark", "red", "dark", "vent"),
-        ("work_cell", "titan", "aqua", "hatch", "vent"),
-        ("service_panel", "alloy", "amber", "vent", "hatch"),
-        ("construction_crate", "carbon", "amber", "hatch", "chevron"),
-        ("silencer", "carbon", "blue", "vent", "vent"),
+def textured(name):
+    return "sencly:block/workshop/" + name
+
+
+def metal_skins():
+    for key in ("louver", "mark", "rib", "perforated", "climb", "safety", "winding", "apron",
+                "belt_rubber", "tube_0", "tube_1", "tube_2"):
+        ALLOYS[key] = textured(key)
+    for kind in ("machine", "chem", "logistics", "dyson", "clean", "thermal"):
+        for prefix in ("panel_", "lid_"):
+            ALLOYS[prefix + kind] = textured(prefix + kind)
+    for signal in range(5):
+        for prefix in ("state_", "display_"):
+            ALLOYS[prefix + str(signal)] = textured(prefix + str(signal))
+
+
+def deposits():
+    for ore in ("iron", "copper", "coal", "redstone", "titanium", "auriferous", "ironsand",
+                "sulfide", "prism", "oil", "banded", "meteoric"):
+        path = ore + ("_ore" if ore == "meteoric" else "_deposit")
+        side = textured("ore_" + ore + "_face")
+        top = textured("ore_" + ore + "_cap")
+        put("models/block/" + path, {
+            "parent": "minecraft:block/cube_bottom_top",
+            "textures": {"side": side, "top": top, "bottom": "minecraft:block/deepslate", "particle": side},
+        })
+
+
+def skin(name, kind, rail, trim, rear):
+    cap, shell = "lid_" + kind, "panel_" + kind
+    blocks = [
+        tile(.3, 1, .3, 15.7, 15, 15.7, rail, north=shell, south=rear, west=shell, east=cap),
+        part(0, 0, 0, 16, 1, 16, "carbon", down="louver"),
+        part(0, 15, 0, 16, 16, 16, rail, up=cap),
+        part(.15, 12, .15, 15.85, 13.1, 15.85, trim),
+    ]
+    for x in (0, 14.5):
+        for z in (0, 14.5):
+            blocks.append(part(x, 1, z, x+1.5, 15, z+1.5, rail))
+    if kind == "logistics":
+        blocks.extend([part(3, 3, 0, 13, 4.8, .3, "carbon"),
+                       part(4, 3.5, 0, 9.7, 4, .55, "lamp", 5)])
+    if kind == "dyson":
+        blocks.extend([part(4, 1, 0, 5, 15, .29, "winding"),
+                       part(11, 1, 0, 12, 15, .29, "winding")])
+    if kind == "chem":
+        blocks.extend([part(3, 2, 0, 13, 3, .45, "tube_0"), part(3, 2, 15.55, 13, 3, 16, "tube_0")])
+    model(name, blocks, shell)
+
+
+def ports():
+    colors = ("brass", "blue", "aqua", "violet", "gold", "mint", "amber", "blue", "blue", "violet",
+              "violet", "white", "amber")
+    names = ("energy_hatch", "plant_power_inlet", "grid_power_inlet", "transit_power_inlet", "generator_bus",
+             "input_bus", "output_bus", "liquid_inlet", "liquid_outlet", "gas_inlet", "gas_outlet",
+             "item_hatch", "service_panel")
+    for name, color in zip(names, colors, strict=True):
+        frame = [part(0, 0, 0, 16, 1.5, 16, "carbon", down="decal"),
+                 part(0, 14.5, 0, 16, 16, 16, "alloy", up="decal"),
+                 tile(.25, 1.5, .25, 15.75, 14.5, 15.75, "decal"),
+                 part(.1, 1.6, .1, 15.9, 2.4, 15.9, color)]
+        for x in (0, 14):
+            for z in (0, 14):
+                frame.append(part(x, 1.5, z, x+2, 14.5, z+2, color))
+        model(name, frame, "decal", decal=textured("port_" + name))
+
+
+def trusses():
+    for name, pillar, center, cap in [
+        ("load_beam", "alloy", "rib", "titan"), ("lift_shaft", "titan", "climb", "apron"),
+        ("freight_trunk", "shell", "belt_rubber", "mark"), ("power_spine", "winding", "tube_2", "titan"),
+        ("silo_brace", "titan", "safety", "carbon"), ("keel_clamp", "titan", "winding", "safety"),
+        ("work_cell", "titan", "panel_machine", "apron"),
     ]:
-        wall(name, texture, accent, top, front)
+        parts = [part(0, 0, 0, 16, 1.4, 16, "carbon", down="louver"),
+                 part(0, 14.6, 0, 16, 16, 16, "alloy", up=cap),
+                 tile(1, 1.4, 1, 15, 14.6, 15, center)]
+        for x in [0, 13]:
+            for z in [0, 13]:
+                parts.append(part(x, 1.4, z, x+3, 14.6, z+3, pillar))
+        if name in ("lift_shaft", "power_spine", "work_cell"):
+            parts.append(part(6, 5, 0, 10, 6, 16, "lamp", 6))
+        if name in ("load_beam", "keel_clamp", "silo_brace"):
+            parts.append(part(.25, 6, .25, 15.75, 10, 15.75, "louver"))
+        model(name, parts)
     for name, accent, count, vertical in [
-        ("lift_shaft", "aqua", 3, True), ("freight_trunk", "titan", 2, False),
-        ("pipe_rack", "mint", 4, False), ("power_spine", "brass", 3, True),
-        ("cooling_loop", "aqua", 4, True), ("field_coil", "gold", 5, False),
-        ("exhaust_duct", "dark", 2, True), ("keel_clamp", "amber", 2, True),
+        ("pipe_rack", "tube_0", 4, False), ("cooling_loop", "aqua", 4, True),
+        ("field_coil", "winding", 5, False), ("exhaust_duct", "louver", 2, True),
     ]:
         pipes(name, accent, count, vertical)
-    for name, accent, inlet in [
-        ("input_bus", "mint", True), ("output_bus", "gold", False), ("liquid_inlet", "blue", True),
-        ("liquid_outlet", "aqua", False), ("gas_inlet", "violet", True), ("gas_outlet", "white", False),
-        ("generator_bus", "amber", False),
-    ]:
-        flange(name, accent, inlet)
-    truss = [part(0, 0, 0, 16, 2, 16, "titan"), part(0, 14, 0, 16, 16, 16, "alloy"),
-             part(2, 2, 2, 14, 14, 14, "carbon"), part(0, 6, 0, 16, 10, 16, "vent")]
-    for x in [0, 13]:
-        for z in [0, 13]:
-            truss.append(part(x, 2, z, x+3, 14, z+3, "alloy"))
-    model("load_beam", truss)
-    model("berth_deck", [part(0, 0, 0, 16, 13, 16, "carbon", down="vent"),
-                         part(0, 13, 0, 16, 15, 16, "amber"),
-                         part(0, 15, 0, 16, 16, 16, "alloy", up="titan"),
-                         part(2, 16, .1, 3, 16.03, 15.9, "shell")])
-    model("guidance_beacon", [part(0, 0, 0, 16, 10, 16, "carbon"),
-                              part(0, 10, 0, 16, 14, 16, "lamp", 12),
+    model("berth_deck", [part(0, 0, 0, 16, 12, 16, "rib", down="perforated"),
+                         part(0, 12, 0, 16, 14, 16, "safety"),
+                         part(0, 14, 0, 16, 16, 16, "alloy", up="apron")])
+    model("guidance_beacon", [part(0, 0, 0, 16, 9, 16, "carbon"),
+                              part(.2, 9, .2, 15.8, 14, 15.8, "lamp", 12),
                               part(0, 14, 0, 16, 16, 16, "alloy", up="chevron")])
-    model("reaction_tray", [part(4, 0, 4, 12, 16, 12, "brass")]+[
-        part(.25, y, .25, 15.75, y+2, 15.75, "titan", up="vent") for y in (0, 4, 9, 14)])
-    for path in sorted((ASSET/"models/item").glob("pallet_*.json")):
+    model("reaction_tray", [part(4, 0, 4, 12, 16, 12, "winding")]+[
+        part(.25, y, .25, 15.75, y+2, 15.75, "titan", up="perforated") for y in (0, 4, 9, 14)])
+    for name, lid, edge, center in [
+        ("silencer", "perforated", "blue", "louver"),
+        ("construction_crate", "lid_logistics", "amber", "panel_logistics"),
+        ("handoff", "mark", "aqua", "hatch"),
+    ]:
+        body = [tile(.5, .5, .5, 15.5, 15.5, 15.5, center, up=lid, down="carbon"),
+                part(0, 0, 0, 16, 2, 16, "carbon")]
+        for x in [2, 12.5]:
+            body.append(part(x, 1, 0, x+1.5, 16, 16, edge))
+        if name == "handoff":
+            for z in [2, 13]:
+                body.append(part(1, 14, z, 15, 15.8, z+1, "lamp", 7))
+        model(name, body)
+    for path in sorted((SOURCE/"models/item").glob("pallet_*.json")):
         n = path.stem.removeprefix("pallet_")
-        body = json.loads((ASSET/"models/block"/(n+".json")).read_text(encoding="utf-8"))
+        root = SOURCE if n == "research_glass" else ASSET
+        unit = json.loads((root/"models/block"/(n+".json")).read_text(encoding="utf-8"))
         case = [part(0, 0, 0, 16, 2, 16, "carbon"), part(1, 2, 1, 15, 15, 15, "payload")]
         for x in (3, 11):
             case.append(part(x, 1, .5, x+2, 16, 15.5, "amber"))
-        model(path.stem, case, payload=body["textures"].get("particle", body["textures"].get("all", "sencly:block/shell")))
+        model(path.stem, case, payload=unit["textures"].get("particle", unit["textures"].get("all", "sencly:block/shell")))
 
 
-def generate():
-    structures()
+def liquids():
+    for name, index in (("fluid", 0), ("gas", 1)):
+        sleeve = "tube_" + str(index)
+        accent = "blue" if not index else "violet"
+        collar = "alloy" if not index else "shell"
+        stem = name + "_pipe"
+        join = [part(4, 4, 4, 12, 12, 12, "carbon"),
+                part(3.95, 6, 3.95, 12.05, 10, 12.05, accent),
+                part(6, 3.95, 6, 10, 12.05, 10, accent)]
+        arm = [part(5, 5, 0, 11, 11, 4, sleeve), part(4.5, 4.5, 1, 11.5, 11.5, 2, collar)]
+        model(stem, join, sleeve)
+        model(stem+"_arm", arm, sleeve)
+        model(stem+"_inventory", join+arm+[part(5, 5, 12, 11, 11, 16, sleeve),
+                                           part(4.5, 4.5, 14, 11.5, 11.5, 15, collar)], sleeve)
+        put("models/item/"+stem, {"parent": "sencly:block/"+stem+"_inventory"})
+        tank = [part(0, 0, 0, 16, 2, 16, "carbon", down="port"), part(0, 14, 0, 16, 16, 16, collar, up="port")]
+        if index:
+            for x in (1, 8.5):
+                for z in (1, 8.5):
+                    tank.extend([part(x, 2, z, x+6.5, 14, z+6.5, "tube_1"),
+                                 part(x-.3, 4, z-.3, x+6.8, 5, z+6.8, accent),
+                                 part(x-.3, 11, z-.3, x+6.8, 12, z+6.8, accent)])
+        else:
+            tank.append(tile(1, 2, 1, 15, 14, 15, "level"))
+            for x in (0, 14):
+                for z in (0, 14):
+                    tank.append(part(x, 2, z, x+2, 14, z+2, collar))
+        model("gas_holder" if index else "fluid_tank", tank, sleeve, port="sencly:block/fluid_port",
+              level="sencly:block/fluid_tank_detail")
+        pump = [part(0, 0, 0, 16, 3, 16, "carbon"), part(.5, 3, 2, 15.5, 13, 14, "rib"),
+                tile(2, 2, 0, 14, 14, 16, sleeve, north="exit", south="entry"),
+                tile(1, 13, 1, 15, 16, 15, accent, up="arrow")]
+        for z in (2, 12):
+            pump.append(part(0, 4, z, 16, 12, z+2, accent))
+        model(name+"_pump", pump, sleeve, exit=textured("port_"+("gas" if index else "liquid")+"_outlet"),
+              entry=textured("port_"+("gas" if index else "liquid")+"_inlet"), arrow="sencly:block/fluid_arrow")
+
+
+# A model family carries the machine's silhouette. The colored panel carries its state.
+# Formation and activity are independent, so switching modes never replaces a complete chassis.
+LINES = {
+    "chemical_reactor": ("column", "mint"),
+    "wash_plant": ("drum", "blue"),
+    "fractionator": ("column", "gold"),
+    "reaction_plant": ("manifold", "aqua"),
+    "blast_stack": ("kiln", "amber"),
+    "processing_array": ("rack", "aqua"),
+    "mining_field": ("press", "amber"),
+    "shipyard": ("dock", "amber"),
+    "fusion_station": ("ring", "violet"),
+    "mineral_separator": ("drum", "amber"),
+    "electrolyzer": ("manifold", "blue"),
+    "sequencer": ("rack", "brass"),
+    "servo_press": ("press", "brass"),
+    "vacuum_furnace": ("kiln", "brass"),
+    "oil_derrick": ("column", "amber"),
+    "equipment_bench": ("dock", "aqua"),
+    "induction_furnace": ("kiln", "gold"),
+    "lithography_array": ("rack", "blue"),
+    "orbital_line": ("dock", "violet"),
+    "matrix_lab": ("column", "aqua"),
+    "planetary_tower": ("terminal", "amber"),
+    "interstellar_tower": ("terminal", "violet"),
+    "rail_ejector": ("press", "aqua"),
+    "vertical_silo": ("terminal", "gold"),
+    "ray_receiver": ("ring", "gold"),
+}
+BASIC = {"mineral_separator", "electrolyzer", "sequencer", "servo_press", "vacuum_furnace",
+         "oil_derrick", "equipment_bench"}
+AUXILIARY = {"planetary_tower", "interstellar_tower", "matrix_lab", "rail_ejector",
+             "vertical_silo", "ray_receiver"}
+FACES = ("north", "east", "south", "west")
+
+
+def chassis(name, family, accent):
+    front = "perforated" if family in ("drum", "manifold") else "louver"
+    core = [
+        part(0, 0, 0, 16, 1.6, 16, "carbon", down="louver"),
+        part(.15, 1.6, .15, 15.85, 2.4, 15.85, accent),
+        tile(.5, 2.4, .6, 15.5, 5, 15.5, "alloy", north=front, south="perforated"),
+        tile(3, 5, 3, 13, 14, 14, "rib", down="carbon", south=front),
+        part(3.3, 4.7, .45, 12.7, 13, 3.2, "carbon"),
+        part(4, 5, .23, 12, 12.7, 1.4, "alloy"),
+        tile(4.5, 6.3, .19, 11.5, 12.1, .28, "display_0", sides=("north",)),
+        part(4.35, 12.7, .4, 11.65, 13.5, 3.25, "shell"),
+    ]
+    for x in (.5, 12.5):
+        core.append(part(x, 4.9, 1.3, x+3, 13, 4.1, "titan"))
+        core.append(part(x+.2, 8, .68, x+2.8, 12, 1.5, accent))
+    if family == "column":
+        for x in [1, 12]:
+            core.extend([part(x, 4.8, 5, x+3, 14, 14, "ceramic"),
+                         part(x-.6, 5.8, 4.5, x+3.6, 7, 14.5, "carbon"),
+                         part(x-.6, 10, 4.5, x+3.6, 11.3, 14.5, accent)])
+        core.extend([part(3, 13.5, 2.5, 13, 15.5, 15, "shell", up="lid_chem"),
+                     part(10, 15.5, 5, 12, 16, 13, "tube_0")])
+    elif family == "drum":
+        core.extend([part(.5, 5, 5, 15.5, 13, 14, "perforated"),
+                     part(1.5, 13, 6, 14.5, 14, 13, "shell")])
+        for x in [1, 6.8, 12.6]:
+            core.append(part(x, 4.8, 4.8, x+2.4, 14.7, 14.2, accent))
+            core.append(part(x+.2, 6, 14.2, x+2.2, 11, 15.7, "rib"))
+    elif family == "manifold":
+        for x in [.5, 12.5]:
+            for z in [5, 8.5, 12]:
+                core.extend([part(x, 5, z, x+3, 14, z+3, "tube_0" if z!=8.5 else "tube_1"),
+                             part(x-.25, 11, z-.25, x+3.25, 12.2, z+3.25, "shell")])
+        core.extend([part(.5, 14, 5, 15.5, 15, 15, "titan", up="lid_chem"),
+                     part(4, 15, 6, 14, 16, 7.5, accent)])
+    elif family == "kiln":
+        core.extend([part(.65, 5, 4, 15.35, 14, 15, "panel_thermal"),
+                     part(.25, 13.5, 3, 15.75, 15.4, 15.5, "alloy", up="perforated")])
+        for y in (6, 9, 12):
+            core.append(part(0, y, 3.9, 16, y+1.1, 15.1, "winding"))
+        core.append(part(9.5, 15.4, 5, 14, 16, 14, "louver"))
+    elif family == "rack":
+        for y in [5, 8, 11]:
+            core.extend([part(.4, y, 4.2, 15.6, y+2.8, 15, "louver"),
+                         part(.1, y+.4, 5, 15.9, y+1, 13, accent)])
+        core.append(part(0, 13.8, 2, 16, 15.5, 16, "shell", up="lid_clean"))
+    elif family == "press":
+        for x in [1, 12]:
+            core.append(part(x, 4.7, 6, x+3, 15.8, 13, "winding"))
+            core.append(part(x-.5, 8, 5, x+3.5, 11, 14, "carbon"))
+        core.extend([part(.25, 13, 3, 15.75, 15, 15.5, "titan", up="apron"),
+                     part(1, 15, 3, 15, 16, 6, "safety")])
+    elif family == "ring":
+        for x in [.5, 12.5]:
+            core.extend([part(x, 5, 4, x+3, 14.5, 15, "winding"),
+                         part(x-.5, 7.5, 5, x+3.5, 11.5, 14, accent)])
+        core.append(part(.25, 14, 3, 15.75, 15.5, 15.5, "alloy", up="lid_dyson"))
+        for z in [4, 14]:
+            core.append(part(2.5, 15.5, z, 13.5, 16, z+1, "brass"))
+    elif family == "terminal":
+        core.extend([part(.5, 5, 5, 15.5, 15, 14, "panel_logistics"),
+                     part(1, 14, .1, 15, 15.4, 15, "rib", up="apron")])
+        core.extend([part(1, 15.4, 1, 15, 16, 3, accent), part(3, 5, 14, 13, 14, 16, "climb")])
+        for x in (1, 13):
+            core.append(part(x, 6, 1.1, x+2, 14, 15.5, "shell"))
+    else:
+        core.extend([part(.5, 5, 4.5, 15.5, 11, 15.5, "louver"),
+                     part(0, 11, 4, 16, 12.5, 16, "titan"),
+                     part(.2, 12.5, 4, 15.8, 14.4, 15.8, "alloy", up="apron")])
+        for x in (1, 13):
+            core.append(part(x, 14, 4.5, x+2, 16, 15.6, accent))
+            core.append(part(x-.25, 13, 8, x+2.25, 16, 11, "carbon"))
+    if name not in AUXILIARY:
+        core.append(part(2.6, 13.9, 8.7, 7.2, 15.85, 13.3, "carbon", up="perforated"))
+    return core
+
+
+def layer(path, **conditions):
+    return [{"when": {"facing": face, **conditions},
+             "apply": {"model": "sencly:block/"+path, "y": i*90}} for i, face in enumerate(FACES)]
+
+
+def consoles():
+    for status in range(1, 5):
+        strength = [0, 3, 6, 8, 12][status]
+        overlay = [
+            tile(4.5, 6.3, .13, 11.5, 12.1, .19, "display_"+str(status), strength, ("north",)),
+            tile(4.8, 5, .15, 11.2, 5.8, .22, "state_"+str(status), strength, ("north",)),
+        ]
+        # The alarm patterns differ in shape as well as color.
+        if status == 2:
+            overlay.append(part(7, 13.48, 1, 9, 14.1, 2, "amber", 7))
+        if status == 3:
+            overlay += [part(x, 13.48, 1, x+1.5, 14.3, 2.5, "red", 7) for x in (5, 9.5)]
+        model("instrument_"+str(status),overlay)
+    seals = [part(.3, 4, .2, 3.55, 5, 3.7, "titan"), part(12.45, 4, .2, 15.7, 5, 3.7, "titan")]
+    for x in (1, 13):
+        seals.extend([part(x, 5, .25, x+2, 13.7, .62, "shell"),
+                      part(x+.5, 6, .125, x+1.5, 12.6, .25, "lamp", 5)])
+    model("controller_seal",seals)
+    for name,(family,accent) in LINES.items():
+        model(name,chassis(name,family,accent))
+        stack=layer(name)
+        if name not in BASIC:
+            stack += layer("controller_seal",formed="true")
+        stack += layer("instrument_4",working="true")
+        if name in AUXILIARY:
+            stack += layer("instrument_1",working="false",formed="true")
+        else:
+            stack += layer("instrument_2",working="false",signal="1")
+            stack += layer("instrument_3",working="false",signal="2")
+            if name in BASIC:
+                stack += layer("instrument_1",working="false",signal="0")
+            else:
+                stack += layer("instrument_1",working="false",signal="0",formed="true")
+        put("blockstates/"+name, {"multipart":stack})
+
+
+def conveyor_machines():
+    # North is the outlet of all belt-driven equipment.
+    for packed, name in enumerate(("pair_loader", "pair_unloader")):
+        body = [part(0, 0, 0, 16, 2, 16, "carbon"),
+                part(.5, 2, 0, 15.5, 4, 16, "alloy", up="belt_rubber"),
+                tile(4, 2, 0, 12, 4, 1, "hatch", sides=("north",)),
+                part(2, 4, 0, 14, 5, 16, "belt_rubber")]
+        accent = "amber" if not packed else "aqua"
+        for x in [0, 13]:
+            body.extend([part(x, 3, .5, x+3, 8, 15.5, "shell"),
+                         part(x, 8, 3, x+3, 14, 13, "alloy", north=accent, south=accent),
+                         part(x+.5, 14, 3, x+2.5, 15.5, 13, accent),
+                         part(x+.6, 5.7, 0, x+2.4, 7, .5, "lamp", 6)])
+        for z in ((2, 4) if packed else (10, 12)):
+            body.append(part(2, 9, z, 14, 10.6, z+1, accent))
+        body.extend([part(1, 12.5, 5, 15, 14, 11, "titan"),
+                     tile(4, 14, 4, 12, 15.5, 12, "carbon", up="chevron")])
+        model(name,body)
+    body = [part(0, 0, 0, 16, 2, 16, "carbon"),
+            part(1, 2, .5, 15, 4, 15.5, "alloy"),
+            part(3, 4, 1.5, 13, 8, 14.5, "louver"),
+            tile(3, 2, 0, 13, 6, .6, "hatch"),
+            part(6, 7, 6, 10, 15, 10, "winding"),
+            tile(4, 14.5, 4, 12, 16, 12, "carbon", up="chevron")]
+    for x in (.25, 11.75):
+        for z in (1.5, 10.5):
+            body.extend([part(x, 3, z, x+4, 12, z+4, "titan"),
+                         part(x, 12, z, x+4, 13.5, z+4, "violet"),
+                         part(x+.5, 13.5, z+.5, x+3.5, 15, z+3.5, "shell")])
+    for y in (9.5, 12):
+        body.append(part(.25, y, 6, 15.75, y+.8, 10, "alloy"))
+    body.append(part(4, 6.5, .5, 12, 7.5, 2, "lamp", 5))
+    model("miner_mk3",body)
+
+
+def generate(destination=SOURCE):
+    global ASSET
+    ASSET = destination
+    metal_skins()
+    deposits()
+    for args in [
+        ("machine_casing", "machine", "alloy", "brass", "louver"),
+        ("logistics_casing", "logistics", "shell", "amber", "apron"),
+        ("chem_casing", "chem", "titan", "mint", "tube_0"),
+        ("dyson_casing", "dyson", "titan", "gold", "rib"),
+        ("clean_casing", "clean", "ceramic", "blue", "perforated"),
+        ("refractory_lining", "thermal", "carbon", "brass", "panel_thermal"),
+    ]:
+        skin(*args)
+    trusses()
+    ports()
+    liquids()
+    consoles()
+    conveyor_machines()
     for band, name in enumerate(("power_cable", "plant_cable", "grid_cable", "transit_cable", "superconducting_link")):
         cable(name, band)
-    for band, name in enumerate(("plant_cell", "grid_cell", "transit_cell"), 1):
+        face = BANDS[band]
+        model(name+"_inventory", [part(5, 0, 5, 11, 16, 11, "carbon"),
+                                  part(4, 1, 4, 12, 4, 12, face),
+                                  part(4, 12, 4, 12, 15, 12, face),
+                                  part(6.5, 4, 4.95, 9.5, 12, 11.05, face)])
+        put("models/item/"+name, {"parent": "sencly:block/"+name+"_inventory"})
+    for band, name in enumerate(("accumulator", "plant_cell", "grid_cell", "transit_cell")):
         model(name, bank(band))
-    for mode, name in enumerate(("transformer", "gas_turbine", "combined_cycle")):
+    for mode, name in enumerate(("transformer", "gas_turbine", "combined_cycle", "stellar_generator")):
         switch(name, lambda on: generator(on, mode))
 
 

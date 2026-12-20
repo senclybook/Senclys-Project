@@ -52,6 +52,7 @@ final class Fabricator extends BaseContainerBlockEntity implements MultiblockHos
 
     Fabricator(BlockPos pos,BlockState state) {
         super(IndustrialWorks.TYPE.get(),pos,state);
+        front=MultiblockVisual.front(state);
         pattern=((IndustrialWorks.Controller)state.getBlock()).blueprint;
         station=STATIONS.indexOf(pattern.id().substring(pattern.id().indexOf(':')+1));
     }
@@ -287,8 +288,62 @@ final class Fabricator extends BaseContainerBlockEntity implements MultiblockHos
     }
     void tick(ServerLevel world) {
         status=operate(world);
+        publishLine(world);
         boolean lamp=status==Status.RUNNING || status==Status.BROWNOUT || status==Status.PURGING;
-        if (getBlockState().getValue(WorkshopVisual.WORKING)!=lamp) WorkshopVisual.set(world,worldPosition,lamp);
+        int signal=switch(status){
+            case INPUT,OUTPUT -> 1;
+            case TEAM,PORT,POWER,RESEARCH,HEAT,SECOND_PORT,UNDERVOLTAGE,SECTIONS -> 2;
+            default -> 0;
+        };
+        var state=getBlockState();
+        if(state.getValue(WorkshopVisual.WORKING)!=lamp || state.getValue(WorkshopVisual.SIGNAL)!=signal)
+            WorkshopVisual.indicate(world,worldPosition,lamp,signal);
+    }
+    // Publish only a small quantized workpiece position, never inventory or team NBT.
+    int lineDisplay;
+    private float previousStep;
+    private long stepAt;
+    float workPosition(float partial){
+        float step=lineDisplay&255;
+        if(level==null||!getBlockState().getValue(WorkshopVisual.WORKING))return step;
+        float time=Math.clamp((level.getGameTime()-stepAt+partial)/5f,0,1);
+        return previousStep+(step-previousStep)*time;
+    }
+    private void publishLine(ServerLevel world) {
+        if(station!=2)return;
+        int next=0;
+        if(formed&&MultiblockHost.version(this)==2&&sections>0){
+            next=sections<<8;
+            if(!running.isEmpty()&&order!=null){
+                next|=Math.clamp((long)progress*120/Math.max(1,order.value().ticks()),1,120);
+                next|=Math.clamp(batch,1,4)<<12;
+            }
+        }
+        if(lineDisplay==next)return;
+        if((lineDisplay>>>8)!=(next>>>8)||world.getGameTime()%5==0) {
+            lineDisplay=next;
+            world.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),
+                net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+        }
+    }
+    @Override public CompoundTag getUpdateTag(HolderLookup.Provider lookup){
+        var tag=new CompoundTag();
+        if(station==2)tag.putInt("Rail",lineDisplay);
+        return tag;
+    }
+    @Override public net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket getUpdatePacket(){
+        return station==2?net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this):null;
+    }
+    @Override public void handleUpdateTag(CompoundTag tag,HolderLookup.Provider lookup){
+        int next=tag.getInt("Rail");
+        previousStep=level==null||(next>>>8)!=(lineDisplay>>>8)||(next&255)<(lineDisplay&255)?
+            next&255:workPosition(0);
+        stepAt=level==null?0:level.getGameTime();
+        lineDisplay=next;
+    }
+    @Override public void onDataPacket(net.minecraft.network.Connection connection,
+            net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket packet,HolderLookup.Provider lookup){
+        handleUpdateTag(packet.getTag(),lookup);
     }
     private void clearOrder() {
         running="";

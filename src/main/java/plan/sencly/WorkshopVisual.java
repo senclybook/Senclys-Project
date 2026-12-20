@@ -11,7 +11,17 @@ final class WorkshopVisual {
     static final BooleanProperty WORKING = BooleanProperty.create("working");
     static final BooleanProperty FORMED = BooleanProperty.create("formed");
 
+    static final net.minecraft.world.level.block.state.properties.IntegerProperty SIGNAL =
+        net.minecraft.world.level.block.state.properties.IntegerProperty.create("signal",0,2);
     private WorkshopVisual() {}
+
+    // Signal 1 indicates a missing input or blocked output, 2 is a configuration or power fault.
+    static void indicate(ServerLevel level,BlockPos pos,boolean active,int signal){
+        var before=level.getBlockState(pos);
+        if(!before.hasProperty(WORKING)||!before.hasProperty(SIGNAL))return;
+        var after=before.setValue(WORKING,active).setValue(SIGNAL,active?0:signal);
+        if(before!=after)level.setBlock(pos,after,Block.UPDATE_CLIENTS);
+    }
 
     static void set(Level world, BlockPos pos, boolean active) {
         if (!(world instanceof ServerLevel server)) return;

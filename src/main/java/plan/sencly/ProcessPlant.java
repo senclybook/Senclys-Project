@@ -208,8 +208,15 @@ class ProcessPlant extends BaseContainerBlockEntity implements IEnergyStorage,Wo
         PlantWork.Status old=work.state;
         work.state=work.advance(world);
         publishYard(world);
+        if(old!=work.state || checkTimer==19){
+            int signal=switch(work.state){
+                case INPUT,PRODUCT,FEED,DRAIN,CATALYST,COOLANT,BUFFER -> 1;
+                case LOCKED,POWER,UNDERVOLTAGE,STAGE,DEPOSIT,SERVICE,OFFLINE -> 2;
+                default -> 0;
+            };
+            WorkshopVisual.indicate(world,worldPosition,work.active(),signal);
+        }
         if(old!=work.state){
-            WorkshopVisual.set(world,worldPosition,work.active());
             if(work.active()&&!quiet&&old!=PlantWork.Status.WORKING&&old!=PlantWork.Status.BROWNOUT)FactoryMute.sound(world,worldPosition,net.minecraft.sounds.SoundEvents.COPPER_BULB_TURN_ON,.23F,.6F);
         }
         if(this instanceof Structure multi&&multi.isEnergyProducer()&&canExtract()&&energy>0)

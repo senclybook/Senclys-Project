@@ -1,1 +1,1 @@
-{"parent":"minecraft:block/cube_all","textures":{"all":"sencly:block/redstone_deposit"}}
+{"parent":"minecraft:block/cube_bottom_top","textures":{"side":"sencly:block/workshop/ore_redstone_face","top":"sencly:block/workshop/ore_redstone_cap","bottom":"minecraft:block/deepslate","particle":"sencly:block/workshop/ore_redstone_face"}}

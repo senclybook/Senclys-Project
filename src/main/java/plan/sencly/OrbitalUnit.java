@@ -40,7 +40,7 @@ abstract class OrbitalUnit extends BaseContainerBlockEntity implements IEnergySt
     private BlockPos aperture;
 
     OrbitalUnit(BlockEntityType<?> type,BlockPos pos,BlockState state,Kind kind){
-        super(type,pos,state);this.kind=kind;
+        super(type,pos,state);this.kind=kind;facing=MultiblockVisual.front(state);
     }
     @Override public UUID factoryTeam(){return ownerTeam;}
     void bindTeam(ServerPlayer sp){
@@ -87,7 +87,7 @@ abstract class OrbitalUnit extends BaseContainerBlockEntity implements IEnergySt
         }
         witnesses=parts;
         nextCheck=world.getGameTime()+(formed?100:20);
-        MultiblockVisual.setFormed(world,worldPosition,formed);
+        MultiblockVisual.setFormed(world,worldPosition,formed,facing);
         return result;
     }
     private boolean intact(ServerLevel world){

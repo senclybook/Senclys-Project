@@ -1,4 +1,4 @@
-"""Regenerate only the three working-state overlays. No dependencies beyond Python 3.
+"""Regenerate crusher and boiler overlays using only Python 3.
 
 Run from the repository root: python tools/art/working_overlays.py [--check]
 The underlying models and inventory sprites remain entirely static.
@@ -104,39 +104,6 @@ def crusher():
     machine('crusher', parts, 'crusher_guard', rotates=True)
 
 
-# The 14x10 window inset of PowerArt.matrixFaces, under the moving optical bar.
-GLASS = (
-    'aaaaaabcaaaaaa',
-    'aaaabbdeccaaaa',
-    'aabbdddeeeccaa',
-    'aaffdddeeeggaa',
-    'aaddffdeggeeaa',
-    'aaddddhgeeeeaa',
-    'aaiiddhaeejjaa',
-    'aaddiihajjeeaa',
-    'aaaaaahjaaaaaa',
-    'aaaaaaaaaaaaaa',
-)
-PALETTE = (0x1e3441, 0x9bcfcb, 0x689eb1, 0x3d8596, 0x245573,
-           0xc1e5d9, 0x5b9aad, 0x87c3c4, 0x488c99, 0x305e77)
-
-
-def scanner(x, y, f):
-    if not (9 <= x <= 22 and 7 <= y <= 16):
-        return PALETTE[0]
-    sample = GLASS[y-7][x-9]
-    if y == 7 + min(f, 18-f):
-        if x in (9, 22):
-            return 0xeda95c
-        return 0x68c4c1 if sample == 'a' else 0xbaf8e2
-    return PALETTE[ord(sample) - ord('a')]
-
-
-def matrix_lab():
-    animation('matrix_lab_scan', 18, 2, scanner)
-    machine('matrix_lab', side_panels(9, 7, 14, 10, 'matrix_lab_scan'), 'matrix_lab')
-
-
 def flywheel(x, y, f):
     # Two brass weights follow the eight stations around the hub.
     dx, dy = x-23, y-24
@@ -174,7 +141,6 @@ def main():
     parser.add_argument('--check', action='store_true', help='verify outputs without writing')
     args = parser.parse_args()
     crusher()
-    matrix_lab()
     coal_generator()
     for path, data in files.items():
         target = ROOT / path

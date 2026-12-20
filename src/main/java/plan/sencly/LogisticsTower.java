@@ -149,7 +149,7 @@ public final class LogisticsTower {
         TowerBlock(Properties p, boolean interstellar) {
             super(p);
             this.interstellar = interstellar;
-            registerDefaultState(defaultBlockState().setValue(FACING, net.minecraft.core.Direction.NORTH).setValue(WorkshopVisual.FORMED, false));
+            registerDefaultState(defaultBlockState().setValue(FACING, net.minecraft.core.Direction.NORTH).setValue(WorkshopVisual.FORMED, false).setValue(WorkshopVisual.WORKING,false));
         }
 
         @Override public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext ctx) {
@@ -157,7 +157,7 @@ public final class LogisticsTower {
         }
         @Override protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<Block, BlockState> b) {
             b.add(FACING);
-            b.add(WorkshopVisual.FORMED);
+            b.add(WorkshopVisual.FORMED,WorkshopVisual.WORKING);
         }
 
         @Override public TowerBE newBlockEntity(BlockPos pos, BlockState state) { return new TowerBE(pos, state); }
@@ -269,7 +269,7 @@ public final class LogisticsTower {
         int tripsTotal;
         private MultiblockBlueprint.Facing lastFacing = MultiblockBlueprint.Facing.NORTH;
         private int tickCounter;
-        TowerBE(BlockPos pos, BlockState state) { super(TYPE.get(), pos, state); }
+        TowerBE(BlockPos pos, BlockState state) { super(TYPE.get(), pos, state); lastFacing=MultiblockVisual.front(state); }
 
         boolean isInterstellar() {
             return getBlockState().getBlock() instanceof TowerBlock tb && tb.interstellar;
@@ -308,7 +308,7 @@ public final class LogisticsTower {
             formed = res.formed();
             missingCount = res.mismatches().size();
             lastFacing = res.facing();
-            MultiblockVisual.setFormed(server, worldPosition, formed);
+            MultiblockVisual.setFormed(server, worldPosition, formed,lastFacing);
             if (changed) setChanged();
             return res;
         }
@@ -319,7 +319,9 @@ public final class LogisticsTower {
         void tickServer(ServerLevel server){
             if(tickCounter++>0&&Math.floorMod(server.getGameTime()+worldPosition.asLong(),20)!=0)return;
             checkAndUpdate(server);
-            if(!online()){disconnect();return;}
+            if(!online()){WorkshopVisual.set(server,worldPosition,false);disconnect();return;}
+            long now=server.getServer().overworld().getGameTime();
+            WorkshopVisual.set(server,worldPosition,dispatch!=Long.MIN_VALUE&&now>=dispatch&&now-dispatch<40);
             var dispatch=FreightNetwork.get(server.getServer());
             dispatch.advertise(this);
             if(oldReceipt>=16&&server.dimension()==Level.OVERWORLD){

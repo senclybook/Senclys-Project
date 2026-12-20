@@ -30,14 +30,6 @@ public class Art {
         }
         ImageIO.write(image,"png",new File(dir+name+".png"));
     }
-    static void vein(String path,String name,int a,int b,int c,int d,int e) throws Exception {
-        int[] colors={0x353d49,0x515c66,0x65727a,0x778188,0x859299,a,b,c,d,e};
-        metal(path,name,colors,
-            "2311122322301122","3222232223011201","2011112300153212","0158951015785112",
-            "1578765016876123","2066651015655012","3205501120101150","2310032112056760",
-            "1222211000579951","0155101560168512","1587650685055112","0579650576010022",
-            "1056500151001233","2100122101155022","3221133210586523","2232222100155012");
-    }
     // Machined edge highlights, cool ceramic shells and recessed controls.
     static void plate(String path,String name,int edge,int shadow,int base,int glint) throws Exception {
         var img=new BufferedImage(16,16,BufferedImage.TYPE_INT_RGB);
@@ -112,11 +104,6 @@ public class Art {
         String root = args[0];
         String block = root + "/assets/sencly/textures/block/";
         new File(block).mkdirs();
-        vein(block,"copper_deposit",0x214851,0x18837b,0x30c6a5,0x83fcd4,0xff9957);
-        vein(block,"iron_deposit",0x7c4031,0xb9643b,0xee945d,0xffd190,0xffedd0);
-        vein(block,"coal_deposit",0x0f111c,0x1b2130,0x2a3047,0x434f6b,0x98a5c1);
-        vein(block,"redstone_deposit",0x500c30,0x9c1545,0xe91d43,0xff4545,0xffb580);
-        vein(block,"titanium_deposit",0x211d44,0x514381,0x956ed9,0xd7b5ff,0xdafbff);
         industrial(block);
         write(root+"/sencly.png",8,
             "..############..", ".#bbbbbbbbbbbb#.", "#bbdbbbbbbbhbbb#", "#bbbbbbccbbobbb#",

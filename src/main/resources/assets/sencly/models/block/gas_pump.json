@@ -1,12 +1,1 @@
-{
-  "parent": "minecraft:block/cube",
-  "textures": {
-    "particle": "sencly:block/fluid_motor_detail",
-    "north": "sencly:block/fluid_out_detail",
-    "south": "sencly:block/fluid_in_detail",
-    "up": "sencly:block/fluid_arrow",
-    "down": "sencly:block/fluid_motor_detail",
-    "west": "sencly:block/fluid_motor_detail",
-    "east": "sencly:block/fluid_motor_detail"
-  }
-}
+{"parent":"minecraft:block/block","textures":{"arrow":"sencly:block/fluid_arrow","carbon":"sencly:block/carbon","entry":"sencly:block/workshop/port_gas_inlet","exit":"sencly:block/workshop/port_gas_outlet","rib":"sencly:block/workshop/rib","tube_1":"sencly:block/workshop/tube_1","violet":"minecraft:block/purple_concrete","particle":"sencly:block/workshop/tube_1"},"elements":[{"from":[0,0,0],"to":[16,3,16],"faces":{"up":{"texture":"#carbon"},"down":{"texture":"#carbon","cullface":"down"},"north":{"texture":"#carbon","cullface":"north"},"south":{"texture":"#carbon","cullface":"south"},"east":{"texture":"#carbon","cullface":"east"},"west":{"texture":"#carbon","cullface":"west"}}},{"from":[0.5,3,2],"to":[15.5,13,14],"faces":{"up":{"texture":"#rib"},"down":{"texture":"#rib"},"north":{"texture":"#rib"},"south":{"texture":"#rib"},"east":{"texture":"#rib"},"west":{"texture":"#rib"}}},{"from":[2,2,0],"to":[14,14,16],"faces":{"up":{"texture":"#tube_1","uv":[0,0,16,16]},"down":{"texture":"#tube_1","uv":[0,0,16,16]},"north":{"texture":"#exit","cullface":"north","uv":[0,0,16,16]},"south":{"texture":"#entry","cullface":"south","uv":[0,0,16,16]},"east":{"texture":"#tube_1","uv":[0,0,16,16]},"west":{"texture":"#tube_1","uv":[0,0,16,16]}}},{"from":[1,13,1],"to":[15,16,15],"faces":{"up":{"texture":"#arrow","cullface":"up","uv":[0,0,16,16]},"down":{"texture":"#violet","uv":[0,0,16,16]},"north":{"texture":"#violet","uv":[0,0,16,16]},"south":{"texture":"#violet","uv":[0,0,16,16]},"east":{"texture":"#violet","uv":[0,0,16,16]},"west":{"texture":"#violet","uv":[0,0,16,16]}}},{"from":[0,4,2],"to":[16,12,4],"faces":{"up":{"texture":"#violet"},"down":{"texture":"#violet"},"north":{"texture":"#violet"},"south":{"texture":"#violet"},"east":{"texture":"#violet","cullface":"east"},"west":{"texture":"#violet","cullface":"west"}}},{"from":[0,4,12],"to":[16,12,14],"faces":{"up":{"texture":"#violet"},"down":{"texture":"#violet"},"north":{"texture":"#violet"},"south":{"texture":"#violet"},"east":{"texture":"#violet","cullface":"east"},"west":{"texture":"#violet","cullface":"west"}}}]}

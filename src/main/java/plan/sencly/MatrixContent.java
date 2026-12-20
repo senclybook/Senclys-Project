@@ -78,13 +78,18 @@ public final class MatrixContent {
     }
 
     static final class Lab extends Block implements EntityBlock {
+        private static final net.minecraft.world.level.block.state.properties.DirectionProperty FACING=
+            net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING;
+        @Override public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext ctx) {
+            return defaultBlockState().setValue(FACING,ctx.getHorizontalDirection().getOpposite());
+        }
         Lab(Properties properties) {
             super(properties);
-            registerDefaultState(defaultBlockState().setValue(WorkshopVisual.WORKING,false).setValue(WorkshopVisual.FORMED,false));
+            registerDefaultState(defaultBlockState().setValue(WorkshopVisual.WORKING,false).setValue(WorkshopVisual.FORMED,false).setValue(FACING,net.minecraft.core.Direction.NORTH));
         }
         @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) {
             b.add(WorkshopVisual.WORKING);
-            b.add(WorkshopVisual.FORMED);
+            b.add(WorkshopVisual.FORMED,FACING);
         }
 
         @Override public MatrixManufacturer newBlockEntity(BlockPos pos, BlockState state) {

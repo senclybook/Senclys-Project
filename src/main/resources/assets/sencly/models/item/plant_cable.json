@@ -1,3 +1,1 @@
-{
-  "parent": "sencly:block/plant_cable"
-}
+{"parent":"sencly:block/plant_cable_inventory"}

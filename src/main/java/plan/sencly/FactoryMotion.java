@@ -19,6 +19,7 @@ import static plan.sencly.TransportHull.part;
 public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
     @SubscribeEvent public static void register(EntityRenderersEvent.RegisterRenderers e){
         e.registerBlockEntityRenderer(ProcessMachines.TYPE.get(),ctx->new FactoryMotion());
+        e.registerBlockEntityRenderer(IndustrialWorks.TYPE.get(),ctx->new LineMotion());
     }
     @Override public AABB getRenderBoundingBox(ProcessPlant plant){
         var bounds=new AABB(plant.getBlockPos());
@@ -26,6 +27,8 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
             var depth=plant.getBlockState().getValue(ProcessMachines.Controller.FACING).getOpposite();
             return bounds.inflate(7,5,7).expandTowards(depth.getStepX()*8,0,depth.getStepZ()*8);
         }
+        if(plant.station.equals("mining_field"))return bounds.inflate(8,5,8);
+        if(plant.station.equals("chemical_reactor"))return bounds.inflate(5,12,5);
         return bounds.inflate(.2);
     }
     @Override public int getViewDistance(){return 96;}
@@ -44,8 +47,48 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
         if(yard){
             pose.translate(0,0,-7);
             dock(plant.yardSignal,time,pose,buffers,light);
-        }else rotor(plant,time,pose,buffers,light);
+        }else if(plant.station.equals("mining_field"))excavators(time,pose,buffers,light);
+        else if(plant.station.equals("chemical_reactor"))reflux(plant,time,pose,buffers,light);
+        else rotor(plant,time,pose,buffers,light);
         pose.popPose();
+    }
+    private static void excavators(float time,PoseStack pose,MultiBufferSource buf,int light){
+        Minecraft mc=Minecraft.getInstance();
+        for(int i=-1;i<=1;i++){
+            float y=1.89f+Mth.sin(time*.103f+i*2)*.52f;
+            for(int side:new int[]{-1,1}){
+                float z=-4+side*.56f;
+                part(mc,pose,buf,RAIL,i*2,1.8f,z,.14f,2.28f,.12f,light);
+                part(mc,pose,buf,Blocks.ORANGE_CONCRETE,i*2,y,z,.62f,.39f,.17f,light);
+                part(mc,pose,buf,STEEL,i*2,y+.25f,z,.48f,.11f,.18f,light);
+                part(mc,pose,buf,Blocks.SEA_LANTERN,i*2,y,z+side*.1f,.22f,.075f,.04f,LIT);
+            }
+            pose.pushPose();
+            pose.translate(i*2,.45f,-3.42f);
+            pose.mulPose(Axis.ZP.rotationDegrees(time*7));
+            part(mc,pose,buf,RAIL,0,0,0,.77f,.16f,.22f,light);
+            part(mc,pose,buf,STEEL,0,0,0,.12f,.7f,.16f,light);
+            pose.popPose();
+        }
+    }
+    private static void reflux(ProcessPlant plant,float time,PoseStack pose,MultiBufferSource buf,int light){
+        var mc=Minecraft.getInstance();
+        if(mc.gameRenderer.getMainCamera().getPosition().distanceToSqr(plant.getBlockPos().getCenter())>42*42)return;
+        var front=plant.getBlockState().getValue(ProcessMachines.Controller.FACING);
+        var base=plant.getBlockPos().relative(front.getOpposite(),2);
+        var pipe=plan.sencly.multiblock.MultiblockBlocks.KIT.get(
+            plan.sencly.multiblock.MultiblockBlueprint.Role.PIPE_RACK).get();
+        for(int side:new int[]{-1,1}){
+            var pos=base.relative(front.getClockWise(),side*2);
+            for(int y=2;y<11;y++){
+                var at=pos.above(y);
+                if(!plant.getLevel().hasChunkAt(at)||!plant.getLevel().getBlockState(at).is(pipe))break;
+                float progress=(time*.026f)%1;
+                part(mc,pose,buf,RAIL,side*2.53f,y+.5f,-2,.105f,1,.34f,light);
+                part(mc,pose,buf,side==1?Blocks.CYAN_CONCRETE:Blocks.ORANGE_CONCRETE,side*2.61f,
+                    y+.11f+(side==1?progress:1-progress)*.78f,-2,.075f,.20f,.20f,LIT);
+            }
+        }
     }
     private static void rotor(ProcessPlant plant,float time,PoseStack pose,MultiBufferSource buf,int light){
         Minecraft mc=Minecraft.getInstance();

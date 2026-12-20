@@ -83,10 +83,10 @@ final class ProcessMachines {
         Controller(Properties props,String id){
             super(props);name=id;design=MultiblockBlueprint.byId("sencly:"+id);
             registerDefaultState(defaultBlockState().setValue(FACING,Direction.NORTH).setValue(WorkshopVisual.WORKING,false)
-                .setValue(WorkshopVisual.FORMED,false));
+                .setValue(WorkshopVisual.FORMED,false).setValue(WorkshopVisual.SIGNAL,0));
         }
         @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){
-            b.add(FACING,WorkshopVisual.WORKING,WorkshopVisual.FORMED);
+            b.add(FACING,WorkshopVisual.WORKING,WorkshopVisual.FORMED,WorkshopVisual.SIGNAL);
         }
         @Override public BlockState getStateForPlacement(BlockPlaceContext c){
             return defaultBlockState().setValue(FACING,c.getHorizontalDirection().getOpposite());

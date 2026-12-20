@@ -138,7 +138,7 @@ public final class MultiblockNet {
         }
         Facing face=check.facing();
         if(check.mismatches().size()>=bp.slotsForTiers(1).stream().filter(Slot::material).count())
-            face=Facing.valueOf(p.getDirection().getOpposite().name());
+            face=host.preferredFacing();
         int first=bp.layers(check.tiers()).getFirst();
         if(!check.mismatches().isEmpty())
             first=check.mismatches().stream().mapToInt(m->m.pos().y()-origin.getY()).min().orElse(first);

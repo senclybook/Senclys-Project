@@ -2360,5 +2360,9 @@
   "freight.sencly.repeat_help": "签收后重新计量矿产。暂停可让在途货物完成本次交付。",
   "freight.sencly.state_13": "工艺已变，重新选单",
   "freight.sencly.state_14": "需完成对应工艺研究",
-  "freight.sencly.state_15": "已签收，准备续单"
+  "freight.sencly.state_15": "已签收，准备续单",
+  "task.sencly.other": "Ctrl + 点击查看另一条路线",
+  "task.sencly.drawing": "Shift + 点击查看结构蓝图",
+  "flight.sencly.legacy_route": "这里属于旧航图。步行时输入 /sencly_stellaris return 可带随身物品返回母星。",
+  "flight.sencly.legacy_done": "已转送至母星出生区，随身物品保留。"
 }

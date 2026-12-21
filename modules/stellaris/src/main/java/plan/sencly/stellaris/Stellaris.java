@@ -72,11 +72,17 @@ public final class Stellaris {
     }
 
     private void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
-        if(event.getEntity() instanceof ServerPlayer sp){StarshipNet.syncPlayer(sp);PlanetWeather.apply(sp);}
+        if(event.getEntity() instanceof ServerPlayer sp){
+            StarshipNet.syncPlayer(sp);PlanetWeather.apply(sp);
+            if(LegacyTransit.external(sp))FlightChart.tell(sp,"legacy_route");
+        }
     }
 
     private void onPlayerChangedDim(PlayerEvent.PlayerChangedDimensionEvent event) {
-        if(event.getEntity() instanceof ServerPlayer sp){StarshipNet.syncPlayer(sp);PlanetWeather.apply(sp);}
+        if(event.getEntity() instanceof ServerPlayer sp){
+            StarshipNet.syncPlayer(sp);PlanetWeather.apply(sp);
+            if(LegacyTransit.external(sp))FlightChart.tell(sp,"legacy_route");
+        }
     }
 
     /** Prevent accidental Shift-dismount during high-speed space flight, Pulse Drive, or atmospheric re-entry. */
@@ -200,6 +206,7 @@ public final class Stellaris {
                     FlightChart.tell(player,"recovered");
                     return 1;
                 }
+                if(LegacyTransit.rescue(player))return 1;
                 ctx.getSource().sendFailure(Component.translatable("flight.sencly.recover_hint"));
                 return 0;
             })));

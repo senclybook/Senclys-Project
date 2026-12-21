@@ -17,6 +17,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import build as b
+import candidate_data
 
 BASE = "9640e1086b3e4aa55d6ab14159d65b61fb50bcd3"
 RUNTIME = Path(os.getenv("SENCLY_SERVER", b.CACHE / "server-21.1.211")).resolve()
@@ -91,6 +92,9 @@ def compile_probes(root, legacy=False, development=False, log=None):
     current = archive() if legacy else b.STAGE
     paths = [HERE / "shared", HERE / ("legacy" if legacy else "current")]
     files = [f for p in paths for f in p.rglob("*.java")]
+    if not legacy:
+        files.extend(f for f in (b.ROOT / "src/test/java").rglob("*Test.java")
+                     if "@EventBusSubscriber" in f.read_text("utf-8"))
     return javac(root / ("old-probe" if legacy else "probe"), files, classpath(current, development), log)
 
 
@@ -122,6 +126,9 @@ def folder(root, phase, classes, old=False, server=True, label=None):
         shutil.copyfile((OLD if old else b.STAGE) / "mods" / name, mods / name)
     if classes:
         inject(mods, classes)
+    if not old:
+        jobs = candidate_data.external_jobs(mods / b.LOCK["oritech"]["file"])
+        candidate_data.write(dst / "expected.json", external=jobs)
     (dst / "names.tsv").write_text(names(), encoding="utf-8")
     (dst / ".sencly-qa").write_text(phase, encoding="utf-8")
     return dst

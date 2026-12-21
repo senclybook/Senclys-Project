@@ -265,7 +265,7 @@ final class PlantWork {
         if(!key(r).isEmpty())catalystWear.put(key(r),items.wear());
         clear();plant.setChanged();
         Research.record(world,plant.team,"operate_"+plant.station);
-        Research.record(world,plant.team,"order_"+ResourceLocation.parse(completed).getPath().replace('/','_'));
+        Research.record(world,plant.team,DispatchGuide.operation(ResourceLocation.parse(completed)));
         for(var out:r.products())Research.produced(world,plant.team,out);
         if(plant.station.equals("shipyard"))Research.record(world,plant.team,"ground_test");
         if(GridSettings.get(world).service&&r.discharges().stream().anyMatch(ProcessFluids::gas)

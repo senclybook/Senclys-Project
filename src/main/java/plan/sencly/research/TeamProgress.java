@@ -132,6 +132,8 @@ final class TeamProgress extends SavedData {
                 }
                 for (var node : ResearchTree.NODES.values())
                     if (entry.known.contains(node.id()) && !entry.known.containsAll(node.parents())) return result;
+                if(entry.known.contains("parallel_fabrication")&&!entry.known.contains("throughput")
+                        &&!entry.known.contains("recovery"))return result;
                 entry.personal = record.getCompound("Personal").copy();
                 for (var track : PersonalTech.Track.values()) if (PersonalTech.rank(entry.personal, track) < 0) return result;
                 entry.treeUnlocked = record.getBoolean("TreeUnlocked") || !entry.known.isEmpty() || hasPersonal(entry.personal);

@@ -49,8 +49,13 @@ public final class DispatchTask extends AbstractBooleanTask{
     @Override public Icon getAltIcon(){return ItemIcon.getItemIcon(focus());}
     @Override public Component getAltTitle(){return Component.translatable("task.sencly.view",focus().getHoverName());}
     @Override public void onButtonClicked(Button button,boolean canClick){
+        if(net.neoforged.fml.ModList.get().isLoaded("jei")&&DispatchJei.open(link,proof))return;
         var helper=FTBQuests.getRecipeModHelper();
         if(helper.isRecipeModAvailable()&&!focus().isEmpty())helper.showRecipes(focus());
+    }
+    @Override public void addMouseOverText(dev.ftb.mods.ftblibrary.util.TooltipList lines,TeamData data){
+        super.addMouseOverText(lines,data);
+        if(net.neoforged.fml.ModList.get().isLoaded("jei"))DispatchJei.hints(lines,link,proof);
     }
     @Override public Optional<PositionedIngredient> getIngredient(Widget widget){return PositionedIngredient.of(focus(),widget);}
     @Override public void writeData(CompoundTag tag,HolderLookup.Provider registries){

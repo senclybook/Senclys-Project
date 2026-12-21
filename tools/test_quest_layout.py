@@ -31,17 +31,19 @@ class ChapterLayout(unittest.TestCase):
     def test_routes_stay_together(self):
         # Keep the job and the steps needed to finish it on the same page.
         routes = {
-            "guide": (105, 7, 8, 9, 102, 104),
+            "guide": (105, 7, 8, 9, 102, 104, 1, 2, 3, 10, 13, 14),
             "stage_materials": (201, 202, 203, 205),
-            "stage_logistics": (13, 14, 15, 18, 302, 305),
-            "stage_expedition": (604, 605, 606),
+            "research": (1310, 1318, 1319, 1320, 817, 819),
+            "routes": (818, 820, 821, 822, 1325),
+            "stage_logistics": (15, 18, 302, 305, 1390, 1391),
+            "stage_expedition": (604, 605, 911, 912, 913),
         }
         for name, suffixes in routes.items():
             chapter = (ROOT / CHAPTERS / (name + ".snbt")).read_text(encoding="utf-8")
             for n in suffixes:
                 self.assertIn(f'id: "5200000000000{n:03d}"', chapter, name)
         factory = (ROOT / CHAPTERS / "stage_starcore.snbt").read_text(encoding="utf-8")
-        for n in (9, 11, 12, 13):
+        for n in (8, 9):
             self.assertIn(f'id: "6200000000000{n:03d}"', factory)
 
     def test_readable_edges(self):

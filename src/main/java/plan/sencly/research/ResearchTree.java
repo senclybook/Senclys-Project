@@ -152,11 +152,11 @@ public final class ResearchTree {
     }
 
     enum Result { UNKNOWN, DONE, LOCKED, SHORT, PAID }
-    static Result unlock(Set<String> known, String id, Cost available, java.util.function.Consumer<Cost> pay) {
+    static Result unlock(Set<String> known, Set<String> facts, String id, Cost available, java.util.function.Consumer<Cost> pay) {
         var node = NODES.get(id);
         if (node == null) return Result.UNKNOWN;
         if (known.contains(id)) return Result.DONE;
-        if (!known.containsAll(node.parents())) return Result.LOCKED;
+        if (!known.containsAll(node.parents())||!node.missing(facts,known).isEmpty()) return Result.LOCKED;
         if (!available.covers(node.cost())) return Result.SHORT;
         pay.accept(node.cost());
         known.add(id);

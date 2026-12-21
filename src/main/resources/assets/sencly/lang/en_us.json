@@ -2360,5 +2360,9 @@
   "freight.sencly.repeat_help": "Count fresh ore after each delivery. Pause to finish the current shipment only.",
   "freight.sencly.state_13": "Process changed · reselect",
   "freight.sencly.state_14": "Research the selected process",
-  "freight.sencly.state_15": "Signed · renewing shortly"
+  "freight.sencly.state_15": "Signed · renewing shortly",
+  "task.sencly.other": "Ctrl + click for the other route",
+  "task.sencly.drawing": "Shift + click for the construction plan",
+  "flight.sencly.legacy_route": "Legacy route. On foot, use /sencly_stellaris return to go home with your inventory.",
+  "flight.sencly.legacy_done": "Returned to the home landing area with your inventory."
 }

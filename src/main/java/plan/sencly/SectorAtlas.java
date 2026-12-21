@@ -141,7 +141,7 @@ public final class SectorAtlas {
     }
     public boolean active(int slot){return slot>=0&&slot<=SLOTS&&routes.containsKey(dimension(slot));}
     public static int cruiseCost(Planet origin,Planet destination){
-        if(origin==destination)return 0;
+        if(origin.slot()==destination.slot())return 0;
         if(origin.system()!=destination.system())return 980;
         return 520+(int)Math.ceil(origin.distance(destination)*.18);
     }

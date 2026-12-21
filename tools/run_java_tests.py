@@ -1,84 +1,47 @@
-"""One-command runner for all standalone Java unit suites, QuestAudit, and offline audit-regression probes."""
+"""Standalone JDK 21 suites. 'verify.py' drives these alongside the live candidate checks."""
+from __future__ import annotations
+
 import os
 from pathlib import Path
-import shutil
+import re
 import subprocess
-import sys
+import tempfile
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "tools"))
-import build  # noqa: E402
-
-JAVA_SUITES = [
-    ("plan.sencly.AssemblerMatchingTest", []),
-    ("plan.sencly.BeamShapeTest", []),
-    ("plan.sencly.BeltSurveyTest", []),
-    ("plan.sencly.DysonMathTest", []),
-    ("plan.sencly.DysonLedgerTest", []),
-    ("plan.sencly.LogisticsMathTest", []),
-    ("plan.sencly.PowerMathTest", []),
-    ("plan.sencly.multiblock.MultiblockBlueprintTest", []),
-    ("plan.sencly.stellaris.GalaxyTest", []),
-    ("plan.sencly.stellaris.StarspaceMathTest", []),
-    ("plan.sencly.research.ResearchTreeTest", []),
-    ("QuestAudit", ["pack/config/ftbquests/quests"]),
-    ("QuestAudit", ["config/ftbquests/quests"]),
-    ("plan.sencly.stellaris.AuditFixCockpitProbe", []),
-    ("plan.sencly.stellaris.GalaxyNbtAudit", []),
-]
-
-EXTRA_PROBE_SOURCES = [
-    ROOT / "tools/QuestAudit.java",
-    ROOT / "tools/audit-regression/AuditFixCockpitProbe.java",
-    ROOT / "tools/audit-regression/r22/GalaxyNbtAudit.java",
-]
+from qa import harness as h
 
 
-def main():
-    p, _ = build.profile()
-    stage = build.STAGE
-    if not (stage / "mods" / build.MOD).is_file():
-        raise RuntimeError(f"Built stage not found at {stage}. Run `python -B tools/build.py` first.")
+def suites():
+    roots = [h.b.ROOT / "src/test/java", *sorted((h.b.ROOT / "modules").glob("*/src/test/java"))]
+    for root in roots:
+        for f in sorted(root.rglob("*.java")):
+            source = f.read_text("utf-8")
+            if re.search(r"\bpublic\s+static\s+void\s+main\s*\(", source):
+                yield f, ".".join(f.relative_to(root).with_suffix("").parts), []
+            elif f.name.endswith("Test.java") and "@EventBusSubscriber" not in source:
+                raise ValueError(f"Unreachable test: {f}")
+    yield h.HERE.parent / "QuestAudit.java", "QuestAudit", ["config/ftbquests/quests", "pack/config/ftbquests/quests"]
 
-    cp = [str(x) for x in build.libraries(p)]
-    cp += [str(x) for x in (build.LIB / "net/neoforged/neoforge/21.1.211").glob("*.jar")]
-    cp += [str(x) for x in (build.LIB / "net/minecraft/client/1.21.1-20240808.144430").glob("*-srg.jar")]
-    cp += [str(j) for j in (stage / "mods").glob("*.jar")]
 
-    out = build.CACHE / "java_tests"
-    shutil.rmtree(out, ignore_errors=True)
-    out.mkdir(parents=True, exist_ok=True)
-    env = os.environ.copy()
-    env["PATH"] = str(build.JDK / "bin") + os.pathsep + env.get("PATH", "")
-    env["CLASSPATH"] = os.pathsep.join(cp + [str(out)])
-
-    try:
-        # 1. Offline Python audit-regression checks
-        for py in (
-            ROOT / "tools/audit-regression/first-landing/reserve_contract.py",
-            ROOT / "tools/audit-regression/r25/check_survey.py",
-        ):
-            print(f"=== {py.relative_to(ROOT)} ===", flush=True)
-            subprocess.run([sys.executable, "-B", str(py)], cwd=ROOT, env=env, check=True)
-
-        # 2. Compile & run all standalone Java unit suites + QuestAudit + offline Java probes
-        srcs = [str(s) for s in (ROOT / "src/test/java").rglob("*.java") if s.name not in ("Smoke.java", "SentryTrial.java")]
-        srcs += [str(s) for s in (ROOT / "modules/stellaris/src/test/java").rglob("*.java")]
-        srcs += [str(s) for s in EXTRA_PROBE_SOURCES]
-        subprocess.run(
-            [str(build.JDK / "bin/javac.exe"), "-proc:none", "-encoding", "UTF-8", "-d", str(out), *srcs],
-            cwd=ROOT, env=env, check=True,
-        )
-        for cls, args in JAVA_SUITES:
-            print(f"=== {cls} {' '.join(args)} ===".strip(), flush=True)
-            subprocess.run(
-                [str(build.JDK / "bin/java.exe"), "-Dfile.encoding=UTF-8", cls, *args],
-                cwd=ROOT, env=env, check=True,
-            )
-        print(f"ALL {len(JAVA_SUITES) + 2} JAVA & AUDIT-REGRESSION SUITES PASSED!", flush=True)
-    finally:
-        shutil.rmtree(out, ignore_errors=True)
+def run(log=None):
+    if not (h.b.STAGE / "mods" / h.b.MOD).is_file():
+        raise RuntimeError("Compile the release with tools/build.py first")
+    tests = list(suites())
+    cp = h.classpath()
+    failed = []
+    with tempfile.TemporaryDirectory(prefix="standalone-", dir=h.b.CACHE) as tmp:
+        out = h.javac(Path(tmp), [f for f, _, _ in tests], cp, log)
+        env = {**os.environ, "CLASSPATH": str(out) + os.pathsep + cp}
+        for _, suite, args in tests:
+            print("=== " + suite, file=log, flush=True)
+            result = subprocess.run([h.JAVA, "-Dfile.encoding=UTF-8", "-ea", suite, *args],
+                                    cwd=h.b.ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=90)
+            if result.returncode:
+                failed.append(suite)
+    if failed:
+        raise RuntimeError("Offline Java failures: " + ", ".join(failed))
+    print(f"Passed {len(tests)} Java suites", file=log, flush=True)
+    return [suite for _, suite, _ in tests]
 
 
 if __name__ == "__main__":
-    main()
+    run()

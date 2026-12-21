@@ -200,6 +200,7 @@ class ProductionGraph:
         self._research()
         self._orders()
         self._environment()
+        self._actions()
 
     def add(self, name, needs, gives):
         edge = Edge(name, frozenset(needs), frozenset(gives))
@@ -212,6 +213,7 @@ class ProductionGraph:
     def _sites(self):
         for key, site in self.data.sites.items():
             needs = {site.controller, *site.parts} | research(site.gate, self.data.products.get(site.controller))
+            needs.update(research(*(self.data.products.get(k) for k in site.parts)))
             self.add("build/" + key, needs, {key})
             for k in site.parts:
                 self.parts[k].add(site.controller)
@@ -273,7 +275,12 @@ class ProductionGraph:
                     needed = next((bus for bus, cap in self.data.buses.items() if cap >= job["rate"]), "unattainable power")
                     needs.add(needed)
             if job["type"] in (S+"process", S+"fabrication", S+"assembly"):
-                targets.update(event(*(k.split(":")[1] for k in results(job) if own(k))))
+                if job["type"] == S+"process":
+                    targets.update(event("order_" + key.split(":")[1].replace("/", "_")))
+                    products = (item_key(p) for p in job.get("products", []))
+                else:
+                    products = results(job)
+                targets.update(event(*(k.split(":")[1] for k in products if own(k))))
                 if "station" in job:
                     targets.update(event("operate_" + job["station"]))
             self.add(key, needs, targets)
@@ -301,12 +308,28 @@ class ProductionGraph:
                  {S+"critical_photon"})
         self.add("frontier", {OUTPOST+"relay"}, {S+"star_core"} | event("defense"))
 
+    def _actions(self):
+        from evidence import routes
+        for name, parts in routes():
+            needs = set()
+            for p in parts:
+                if p.startswith("@"):
+                    station_id, _, tier = p[1:].partition("/")
+                    needs.add(machine(station_id, int(tier or "1")))
+                elif p.startswith("+"):
+                    needs.update(event(p[1:]))
+                elif p.startswith("^"):
+                    needs.update(research(p[1:]))
+                else:
+                    needs.add(p if ":" in p else S+p)
+            self.add("world/" + name, needs, event(name))
+
     def solve(self, blocked=()):
         """Return earliest production waves. No creative/admin inputs, quests, recycling seeds or legacy recipes."""
         blocked = set(blocked)
         def starter(key):
             return key.startswith(("minecraft:", "#minecraft:")) or key in {
-                "create:iron_sheet", "create:copper_sheet", "create:shaft", "create:andesite_alloy",
+                "create:iron_sheet", "create:copper_sheet", "create:shaft", "create:andesite_alloy", "create:hand_crank",
                 "create:crushed_raw_copper", "create:crushed_raw_iron", "create:crushed_raw_gold"}
         available = {k: 0 for k in self.users if starter(k) and k not in blocked}
         pending = self.edges

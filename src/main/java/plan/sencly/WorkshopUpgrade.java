@@ -44,7 +44,30 @@ final class WorkshopUpgrade {
     }
 
     static int chemistry(String id,int progress,int carry){
-        if(id.isEmpty()||progress<0||progress>=400||carry<0||carry>1)return 0;
+        int duration=switch(id){
+            case "photoresist",
+                 "chem_circuit",
+                 "chem_micro_crystal",
+                 "refined_fuel",
+                 "sulfur_extraction",
+                 "coal_coking",
+                 "rocket_fuel_synthesis" -> 100;
+            case "organic_crystal",
+                 "plastic_sheet",
+                 "sulfuric_acid",
+                 "titanium_acid_leach",
+                 "desh_titanium_leach" -> 120;
+            case "titanium_crystal","silicon_wafer" -> 140;
+            case "slice_boule","graphene_exfoliation" -> 160;
+            case "carbon_nanotube" -> 200;
+            case "casimir_crystal" -> 240;
+            case "annihilation_sphere" -> 300;
+            case "strange_matter" -> 320;
+            case "critical_photon" -> 360;
+            case "antimatter_fuel_rod","antimatter" -> 400;
+            default -> 0;
+        };
+        if(progress<0||progress>=duration||carry<0||carry>1)return 0;
         return Math.ceilDiv(progress*2+carry,5)*60;
     }
 }

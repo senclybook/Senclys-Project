@@ -497,7 +497,7 @@ public final class Research extends SavedData {
             p.sendSystemMessage(Component.translatable("message.sencly.queue"));
             return true;
         }
-        switch (unlock(entry.known, id, wallet.available, wallet::pay)) {
+        switch (unlock(entry.known,entry.facts,id,wallet.available,wallet::pay)) {
             case UNKNOWN -> tell(p,tr("tech.unknown"));
             case DONE -> tell(p,tr("tech.repeat"));
             case LOCKED -> tell(p,tr("tech.prereq",parents(node)));

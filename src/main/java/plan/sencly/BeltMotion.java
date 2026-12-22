@@ -35,6 +35,9 @@ final class BeltMotion {
         if(frames.size()==8) frames.removeFirst();
         frames.addLast(new Frame(tick,cargo.copy(),head.copy(),entry,blocked,waiting,rate));
     }
+    boolean accepts(long time,int rate) {
+        return frames.isEmpty()||frames.getLast().tick()<=TransportClock.previous(time,rate);
+    }
     Frame sample(double time) {
         var it=frames.descendingIterator();
         while(it.hasNext()) {

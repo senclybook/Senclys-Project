@@ -1,4 +1,4 @@
-"""Check all shipped data, including the graph of resource references and the two locales."""
+"""Check all shipped data, including the graph of resource references and Simplified Chinese text."""
 from collections import defaultdict
 import json
 from pathlib import Path
@@ -48,7 +48,7 @@ class Pack(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.resources = defaultdict(set)
-        cls.languages = {"zh_cn": {}, "en_us": {}}
+        cls.languages = {"zh_cn": {}}
         cls.paths = []
         for r in industry.MODULES:
             for ns in sorted((r / "assets").glob("sencly*")):
@@ -69,26 +69,19 @@ class Pack(unittest.TestCase):
         cls.blocks = cls.resources["blockstates"]
         cls.data = industry.Catalog()
 
-    def test_models_lang_and_translation_parameters(self):
-        en, zh = self.languages["en_us"], self.languages["zh_cn"]
-        self.assertSetEqual(set(en), set(zh))
-        for k in sorted(en):
-            self.assertEqual(placeholders(en[k]), placeholders(zh[k]), f"{k}: {en[k]} | {zh[k]}")
-            self.assertTrue(en[k].strip() and zh[k].strip(), k)
-            self.assertNotRegex(en[k], r"[\u4e00-\u9fff]", k)
-            self.assertNotIn("\ufffd", en[k] + zh[k], k)
+    def test_names_and_chinese_messages(self):
+        zh = self.languages["zh_cn"]
+        for key, value in zh.items():
+            self.assertTrue(value.strip(), key)
+            self.assertNotIn("\ufffd", value, key)
+            for index, _ in placeholders(value):
+                self.assertGreater(index, 0, key)
         for key in self.item_ids | self.blocks:
             name = key.replace(":", ".")
-            self.assertTrue("item." + name in en or "block." + name in en, key)
+            self.assertTrue("item." + name in zh or "block." + name in zh, key)
         for key in self.data.topics:
-            self.assertIn("research.sencly." + key, en)
-            self.assertIn("research.sencly." + key + ".detail", en)
-        for file in (ROOT / "src/main/java", *ROOT.glob("modules/*/src/main/java")):
-            for p in file.rglob("*.java"):
-                code = p.read_text("utf-8")
-                for line, text in enumerate(code.splitlines(), 1):
-                    if not text.lstrip().startswith(("//", "*", "/*")):
-                        self.assertNotRegex(text, r'"[^"\n]*[\u4e00-\u9fff]', f"{p}:{line}")
+            self.assertIn("research.sencly." + key, zh)
+            self.assertIn("research.sencly." + key + ".detail", zh)
 
     def test_asset_references(self):
         for key, branch, file in self.paths:
@@ -130,7 +123,7 @@ class Pack(unittest.TestCase):
             if "deposit" in job:
                 self.assertIn(job["deposit"], self.blocks)
             if job["type"] == "sencly:process":
-                self.assertIn("process.sencly." + key.split(":")[1].replace("/", "_"), self.languages["en_us"])
+                self.assertIn("process.sencly." + key.split(":")[1].replace("/", "_"), self.languages["zh_cn"])
         for old, target in candidate_data.mappings().items():
             self.assertIn("sencly:" + target, self.item_ids)
             self.assertNotIn("sencly:" + old, self.item_ids)

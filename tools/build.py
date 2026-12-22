@@ -161,14 +161,19 @@ def check_stage(folder, modules):
         raise ValueError(f"Move extra JARs outside {folder} before rebuilding: {unexpected}")
 
 
-def validate_module(path, test=False):
+def validate_module(path):
     spec = MODULE_BY_JAR.get(path.name)
     if spec is None:
         raise ValueError(f"Unknown module JAR: {path.name}")
     with ZipFile(path) as jar:
         names = jar.namelist()
-        if not test and any(n.endswith(("/Smoke.class", "/GalaxyTest.class", "/SentryTrial.class")) for n in names):
-            raise ValueError("Release contains Smoke, SentryTrial or GalaxyTest")
+        forbidden = {"Smoke", "SentryTrial", "Showcase", "ShipProbe", "JeiProbe", "Fixture", "RunningBook",
+                     "LegacyWrite", "UpgradeRead", "LiveRecipes", "ServerProbe", "FleetLoad", "TeamSeed"}
+        for name in names:
+            if name.startswith("plan/sencly/") and name.endswith(".class"):
+                base = Path(name).stem.split("$")[0]
+                if base in forbidden or base.endswith(("Probe", "Test")):
+                    raise ValueError(f"Release contains {base}")
         meta = "META-INF/neoforge.mods.toml"
         if names.count(meta) != 1:
             raise ValueError(f"Invalid metadata: {path}")
@@ -192,31 +197,24 @@ def validate_module(path, test=False):
                 raise ValueError(f"{spec.mod_id} must require sencly")
 
 
-def compile_modules(p, folder, modules, test=False):
-    # First compile core and all satellite modules cleanly so each release JAR is isolated.
+def compile_modules(p, folder, modules):
+    # Probes are compiled separately against these exact binaries, never into the stage.
     for name in modules:
-        compile_mod(p, folder / name, test=False)
-        validate_module(folder / name, test=False)
-    # In integration-test mode, recompile core with Smoke.java against the built satellite JARs.
-    if test and MOD in modules:
-        compile_mod(p, folder / MOD, test=True, extra_jars=[folder / m for m in modules if m != MOD])
-        validate_module(folder / MOD, test=True)
+        compile_mod(p, folder / name)
+        validate_module(folder / name)
 
 
-def compile_mod(p, dest, test=False, extra_jars=()):
+def compile_mod(p, dest):
     spec = MODULE_BY_JAR[dest.name]
     classpath = libraries(p) + list((LIB / "net/neoforged/neoforge/21.1.211").glob("*.jar")) + list(
         (LIB / "net/minecraft/client/1.21.1-20240808.144430").glob("*-srg.jar"))
     root = ROOT if spec.rel_root == "." else ROOT / spec.rel_root
     if spec.requires_core:
         classpath.append(dest.parent / MOD)
-    classpath.extend(extra_jars)
     sources = list((root / "src/main/java").rglob("*.java"))
     classpath += [dest.parent / LOCK[k]["file"] for k in ("jade", "ftbteams", "ftblibrary", "ftbchunks", "architectury", "jei")]
     if spec.rel_root == ".":
         classpath.append(dest.parent / LOCK["ftbquests"]["file"])
-    if test:
-        sources += list((ROOT / "src/test/java").rglob("*.java"))
     CACHE.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=CACHE, ignore_cleanup_errors=True) as tmp:
         output = Path(tmp)
@@ -225,7 +223,6 @@ def compile_mod(p, dest, test=False, extra_jars=()):
                         "-classpath", os.pathsep.join(map(str, classpath)), "-d", output, *sources], check=True)
         if spec.run_art:
             subprocess.run([JDK / "bin/java.exe", "-Dfile.encoding=UTF-8", ROOT / "tools/art/Art.java", output], check=True)
-        if not test and spec.run_art:
             (STAGE / "PCL").mkdir(exist_ok=True, parents=True)
             shutil.copyfile(output / "sencly.png", STAGE / "PCL/Logo.png")
         with ZipFile(dest, "w", compression=ZIP_DEFLATED) as z:

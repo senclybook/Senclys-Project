@@ -78,6 +78,7 @@ public final class Sencly {
         bus.addListener(Production::register);
         bus.addListener(AssemblyCatalog::register);
         bus.addListener(VisorScan::register);
+        bus.addListener(BeltFlow::register);
         ProductionParts.init();
         ITEMS.register(bus);
         var events = NeoForge.EVENT_BUS;
@@ -276,6 +277,7 @@ public final class Sencly {
     }
 
     private void tick(ServerTickEvent.Post event) {
+        BeltFlow.flush(event.getServer());
         ServerLevel level=event.getServer().overworld();
         Route route = Route.get(level);
         if (level.getGameTime()%5==0) {

@@ -1,4 +1,4 @@
-"""Render both FTB quest trees from the dispatch log. Stable saved IDs, no name-based lookup."""
+"""Render FTB quests and Simplified Chinese text from the dispatch log. Stable saved IDs, no name-based lookup."""
 from __future__ import annotations
 
 import argparse
@@ -71,9 +71,14 @@ def log():
                 row += 1
                 col, previous = 0, line[1:].strip()
                 continue
-            spec, zh, en, copy, translation = line.split("|")
-            if not all(v.strip() for v in [zh, en, copy, translation]):
-                raise ValueError("Blank translation")
+            fields = line.split("|")
+            if len(fields) == 3:
+                spec, zh, copy = fields
+                en = translation = ""
+            else:
+                spec, zh, en, copy, translation = fields
+            if not zh.strip() or not copy.strip():
+                raise ValueError("Missing title or description")
             if spec.startswith("@"):
                 name, chapter, kind, icon = spec[1:].split()
                 if name in chapters or kind not in ("main", "side"):
@@ -129,23 +134,20 @@ def render():
     seen, artifacts = set(), {}
     groups = "{\n  chapter_groups: [\n" + "".join(f'    {{ id: "{g}" }}\n' for g in GROUP) + "  ]\n}\n"
     artifacts["chapter_groups.snbt"] = groups
-    for lang, loc in enumerate(("zh_cn", "en_us")):
-        lines = ["{"]
-        for g, label in zip(GROUP, [("运输处 · 航线日志", "Dispatch · Flight log"), ("工程部 · 专项委托", "Engineering · Contracts")]):
-            lines.append(f'  chapter_group.{g}.title: {quoted(label[lang])}')
-        for ch in chapters.values():
-            lines.extend([f"  chapter.{ch.id}.title: {quoted(ch.title[lang])}",
-                          f"  chapter.{ch.id}.chapter_subtitle: {quoted(ch.intro[lang])}"])
-        for step in steps.values():
-            key = f"  quest.{step.id}"
-            title = "随身物品 · 保留实物" if step.proof == "-" else "队伍记录 · 点图标查工艺"
-            if lang:
-                title = "Carry the item · Keep it" if step.proof == "-" else "Team record · Click for recipes"
-            lines.extend([f"{key}.title: {quoted(step.title[lang])}", f"{key}.quest_subtitle: {quoted(title)}",
-                          f"{key}.quest_desc: ["])
-            lines += ["    " + quoted(line) for line in step.body[lang].split("~")]
-            lines.append("  ]")
-        artifacts[f'lang/{loc}.snbt'] = "\n".join([*lines, "}", ""])
+    lines = ["{"]
+    for g, label in zip(GROUP, ["运输处 · 航线日志", "工程部 · 专项委托"]):
+        lines.append(f'  chapter_group.{g}.title: {quoted(label)}')
+    for ch in chapters.values():
+        lines.extend([f"  chapter.{ch.id}.title: {quoted(ch.title[0])}",
+                      f"  chapter.{ch.id}.chapter_subtitle: {quoted(ch.intro[0])}"])
+    for step in steps.values():
+        key = f"  quest.{step.id}"
+        title = "随身物品 · 保留实物" if step.proof == "-" else "队伍记录 · 点图标查工艺"
+        lines.extend([f"{key}.title: {quoted(step.title[0])}", f"{key}.quest_subtitle: {quoted(title)}",
+                      f"{key}.quest_desc: ["])
+        lines += ["    " + quoted(line) for line in step.body[0].split("~")]
+        lines.append("  ]")
+    artifacts["lang/zh_cn.snbt"] = "\n".join([*lines, "}", ""])
     for sequence, ch in enumerate(chapters.values()):
         records = [step for step in steps.values() if step.chapter == ch.name]
         lines = ["{", f'  filename: "{ch.name}"', f'  id: "{ch.id}"', f'  group: "{GROUP[ch.topic]}"',

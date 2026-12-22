@@ -150,12 +150,13 @@ public final class StarshipEntity extends Entity {
 
     void applyPilotInput(byte forward, byte strafe, byte vertical, boolean pulse, float yaw, float pitch) {
         if (!(getFirstPassenger() instanceof ServerPlayer pilot)) return;
+        if (!Float.isFinite(yaw) || !Float.isFinite(pitch)) return;
         this.inputPilot = pilot.getUUID();
         this.inputForward = (byte) Mth.clamp(forward, -1, 1);
         this.inputStrafe = (byte) Mth.clamp(strafe, -1, 1);
         this.inputVertical = (byte) Mth.clamp(vertical, -1, 1);
         this.inputPulse = pulse;
-        this.targetYaw = yaw;
+        this.targetYaw = Mth.wrapDegrees(yaw);
         this.targetPitch = Mth.clamp(pitch, -80.0f, 80.0f);
         this.inputFreshTicks = 10;
     }

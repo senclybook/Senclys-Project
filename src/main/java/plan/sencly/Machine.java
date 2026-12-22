@@ -314,7 +314,8 @@ class Machine extends BlockEntity {
 
     void sync() {
         setChanged();
-        level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),Block.UPDATE_CLIENTS);
+        if(belt&&level instanceof ServerLevel server)BeltFlow.queue(server,this);
+        else level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),Block.UPDATE_CLIENTS);
     }
     @Override protected void saveAdditional(CompoundTag tag,HolderLookup.Provider lookup) {
         super.saveAdditional(tag,lookup);

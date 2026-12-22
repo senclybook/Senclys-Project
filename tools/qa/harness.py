@@ -222,3 +222,82 @@ def upgrade(root, current, old):
     (root / "upgrade.json").write_text(json.dumps({"source": BASE, "digest": before, "passes": report},
                                                    indent=2), encoding="utf-8")
     return report
+
+
+def client(dst, actor, port, opening):
+    """Use the local PCL libraries, a fresh profile and no account credentials."""
+    profile, original = b.profile()
+    local = dst / "trial-1.21.1.jar"
+    shutil.copyfile(original, local)
+    (dst / "natives").mkdir()
+    b.install_pack_files(dst, "version:3955\nlang:zh_cn\npauseOnLostFocus:false\nonboardAccessibility:false\n"
+                         "renderDistance:5\nsimulationDistance:5\nsoundCategory_master:0.0\n"
+                         "maxFps:45\nguiScale:2\nenableVsync:false\nfullscreen:false\n")
+    phase = (dst / ".sencly-qa").read_text("utf-8")
+    user = ("Freighter", "Navigator")[actor]
+    variables = {"natives_directory": dst / "natives", "launcher_name": "LocalTrial", "launcher_version": "1",
+                 "classpath": os.pathsep.join(map(str, b.libraries(profile) + [local])), "version_name": local.stem,
+                 "library_directory": b.LIB, "classpath_separator": os.pathsep}
+    vm = ["-Xms384M", "-Xmx2560M" if actor == 0 else "-Xmx2304M", "-XX:ActiveProcessorCount=4",
+          "-Dfile.encoding=UTF-8", "-Dsencly.qa=" + phase, f"-Dsencly.port={port}", f"-Dsencly.actor={actor}",
+          "-Dsencly.opening=" + str(opening).lower()]
+    for argument in profile["arguments"]["jvm"]:
+        if isinstance(argument, str):
+            for name, value in variables.items():
+                argument = argument.replace("$" + "{" + name + "}", str(value))
+            vm.append(argument)
+    args = [profile["mainClass"], "--version", local.stem, "--gameDir", dst, "--assetsDir", b.GAME / "assets",
+            "--assetIndex", profile["assets"], "--username", user, "--accessToken", "0",
+            "--width", "1120", "--height", "684", *profile["arguments"]["game"][-10:]]
+    return launch(dst, [JAVA, *vm, *args])
+
+
+def opening_trial(root, current):
+    (root / "signals").mkdir()
+    dst = folder(root, "opening", current, server=False)
+    return verdict(dst, client(dst, 0, 0, True), 750, "CLIENT")
+
+
+def fleet(root, current, seconds=1800, opening=True):
+    """Stagger startup. Check milestones so a failed process never leaves other clients waiting."""
+    box = root / "signals"
+    box.mkdir()
+    port = local_port()
+    active = {}
+    seen = set()
+    start = time.monotonic()
+    last = start
+
+    def poll():
+        nonlocal last
+        for mark in box.iterdir():
+            if mark.name not in seen:
+                seen.add(mark.name)
+                last = time.monotonic()
+                print(f"{int(last - start)}s - {mark.name}", flush=True)
+        for loc, proc in active.items():
+            for code in ("CLIENT", "SERVER"):
+                if (loc / (code + "-FAIL")).is_file():
+                    raise RuntimeError(f"{loc.name} failed\n" + (loc / (code + "-FAIL")).read_text("utf-8")[-MAX_LOG:])
+            if proc.poll() is not None and (proc.returncode or not any(loc.glob("*-PASS"))):
+                raise RuntimeError(f"{loc.name} exited unexpectedly with {proc.returncode}\n{tail(loc)}")
+        now = time.monotonic()
+        silence = seconds + 300 if "soak" in seen and "drain" not in seen else 840
+        if now - last > silence or now - start > seconds + 2600:
+            raise RuntimeError("QA timeout at " + str(sorted(seen)) + "\n" + "\n".join(tail(loc)[-1300:] for loc in active))
+        time.sleep(1)
+
+    try:
+        for actor, label in enumerate(("helm", "wing")):
+            dst = folder(root, "fleet", current, server=False, label=label)
+            active[dst] = client(dst, actor, port, actor == 0 and opening)
+            while f"title.{actor}" not in seen:
+                poll()
+        srv = folder(root, "fleet", current)
+        active[srv] = dedicated(srv, "fleet", port, (f"-Dsencly.port={port}", f"-Dsencly.soak={seconds}"))
+        while any(p.poll() is None for p in active.values()):
+            poll()
+        return {loc.name: verdict(loc, proc, 5, "SERVER" if loc == srv else "CLIENT") for loc, proc in active.items()}
+    finally:
+        for proc in active.values():
+            stop(proc)

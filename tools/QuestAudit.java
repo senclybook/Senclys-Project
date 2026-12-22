@@ -103,11 +103,11 @@ public final class QuestAudit {
         try(var files=Files.list(root.resolve("chapters"))){
             for(Path file:files.filter(f->f.toString().endsWith(".snbt")).sorted().toList())chapter(file);
         }
-        for(String lang:List.of("zh_cn","en_us"))language(root.resolve("lang/"+lang+".snbt"));
+        language(root.resolve("lang/zh_cn.snbt"));
         var done=new HashSet<String>();
         for(String k:parents.keySet())walk(k,done,new HashSet<>());
         continuity(legacy);
-        System.out.printf("%s  %d quests  %d required  %d localized keys per language%n",root,tasks.size(),
+        System.out.printf("%s  %d quests  %d required  %d Simplified Chinese keys%n",root,tasks.size(),
                 tasks.size()-optional.size(),words.size());
     }
     public static void main(String[] args)throws Exception{

@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import tempfile
 import tomllib
-from zipfile import ZipFile, ZIP_DEFLATED
+from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / ".build"
@@ -211,7 +211,7 @@ def compile_mod(p, dest):
     root = ROOT if spec.rel_root == "." else ROOT / spec.rel_root
     if spec.requires_core:
         classpath.append(dest.parent / MOD)
-    sources = list((root / "src/main/java").rglob("*.java"))
+    sources = sorted((root / "src/main/java").rglob("*.java"))
     classpath += [dest.parent / LOCK[k]["file"] for k in ("jade", "ftbteams", "ftblibrary", "ftbchunks", "architectury", "jei")]
     if spec.rel_root == ".":
         classpath.append(dest.parent / LOCK["ftbquests"]["file"])
@@ -230,7 +230,11 @@ def compile_mod(p, dest):
                 if f.is_file():
                     if f.suffix in (".json", ".mcmeta"):
                         json.loads(f.read_text(encoding="utf8"))
-                    z.write(f, f.relative_to(output).as_posix())
+                    # Repacking the same classes should not change the tested artifact.
+                    info = ZipInfo(f.relative_to(output).as_posix())
+                    info.create_system = 0
+                    info.external_attr = 0x20
+                    z.writestr(info, f.read_bytes(), compress_type=ZIP_DEFLATED)
 
 
 def build():

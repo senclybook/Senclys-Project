@@ -51,7 +51,7 @@ if (Platform.isLoaded('stellaris')) {
     }
 
     if (Platform.isLoaded('sencly_stellaris')) {
-      const reclaim = (ore, amount) => {
+      var reclaim = (ore, amount) => {
         event.custom({
           type: s('process'), station: 'mineral_separator', requires: 'titanium_metallurgy',
           ticks: 120, rate: 120, inputs: [{ id: st(ore), count: 1 }],

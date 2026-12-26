@@ -31,7 +31,7 @@ public final class UpgradeRead {
             inventory(world);
             pass("All old registered stacks, nested cargo, player inventory, filters, assembly plan and three port states");
             buildings(world);
-            pass("10 controllers keep ownership and legacy shape, damaged and future structures do not self-build");
+            pass("10 legacy shapes, nine saved owners and one explicit receiver recovery, damaged and future structures do not self-build");
             operating(world);
             pass("Progress refunded once, item and output positions, energy, policies and cargo retained");
             require(Research.isTeamUnlocked(world,TEAM,"dyson_swarm"),"lost team research");
@@ -82,6 +82,20 @@ public final class UpgradeRead {
         for(int i=0;i<10;i++){
             var host=(MultiblockHost)entity(w,at(i));var bp=SITES.get(i).historic();
             require(bp!=null&&host.blueprint()==SITES.get(i),"blueprint mismatch "+i);
+            if(i==8){
+                var receiver=(OrbitalUnit)host;
+                if(PHASE.equals("upgrade")){
+                    require(receiver.awaitingClaim()&&receiver.factoryTeam()==null,"invented legacy owner");
+                    receiver.checkAndUpdate(w);
+                    require(!receiver.canExtract()&&!receiver.claimReceiver(w,TEAM,false)
+                        &&!receiver.claimReceiver(w,OTHER,true),"claim without consent or research");
+                    restore(w,at(i),saved(w,at(i)));
+                    require(receiver.awaitingClaim()&&receiver.claimReceiver(w,TEAM,true),"receiver recovery");
+                }
+                require(!receiver.awaitingClaim()&&!receiver.claimReceiver(w,OTHER,true),"duplicate claim");
+                require(receiver.energy==6711&&receiver.lensTicks==77,"receiver credit");
+                item(receiver.getItem(0),"graviton_lens",3);
+            }
             require(TEAM.equals(host.factoryTeam()),"owner missing "+i);
             var check=host.checkAndUpdate(w);
             require(check.formed()&&check.tiers()==bp.maxTiers()&&MultiblockHost.version(host)==1,

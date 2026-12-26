@@ -1737,6 +1737,8 @@
   "freight.sencly.bound": "货站已归入 %s，保留库存和电量，公开线路已关闭。",
   "entity.sencly.courier": "自动货运机",
   "orbit.sencly.title": "恒星集光工程",
+  "orbit.sencly.receiver_claim": "旧接收站缺少归属。解锁「恒星采光」后，空手潜行右击，将它交给当前队伍。",
+  "orbit.sencly.receiver_claimed": "接收站已接入本队轨道，库存和余电已保留。",
   "orbit.sencly.foreign": "只有所属队伍可以设置这台设备。",
   "orbit.sencly.insert": "已装入 %s 件，机内现有 %s 件。",
   "orbit.sencly.adopted": "历史余额已迁入本队母星系，仅可认领一次。",

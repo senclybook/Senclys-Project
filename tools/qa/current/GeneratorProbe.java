@@ -17,7 +17,7 @@ final class GeneratorProbe {
     private final PowerGrid.Bank[] sinks=new PowerGrid.Bank[4];
     private final List<Input> inputs=new ArrayList<>();
     private final ServerLevel w;
-    private int ticks;
+    private int ticks,startup;
     private record Input(int band,BlockPos at,IEnergyStorage source,IItemHandler fuel,int initial){}
     GeneratorProbe(ServerLevel world){
         w=world;
@@ -46,11 +46,17 @@ final class GeneratorProbe {
     }
     void tick(){
         if(ticks>=1200)return;
+        // The restored chunk may accept placements one tick before its block
+        // entity list is ticking. Never skip a tick that burned any fuel.
+        if(ticks==0&&inputs.stream().allMatch(i->i.fuel.getStackInSlot(0).getCount()==i.initial)){
+            require(++startup<=20,"generator tickers never started "+details());
+            return;
+        }
         ticks++;
         for(int b=0;b<4;b++){
             int rated=GridPhysics.rating(b);
             int actual=sinks[b].extractEnergy(rated,false);
-            if(actual!=rated||sinks[b].getEnergyStored()!=0)throw new AssertionError("supply "+actual+"/"+rated+" at "+ticks);
+            if(actual!=rated||sinks[b].getEnergyStored()!=0)throw new AssertionError("supply "+actual+"/"+rated+" at "+ticks+" "+details());
         }
         if(ticks==1200){
             long[] balance=new long[4];
@@ -65,5 +71,11 @@ final class GeneratorProbe {
             pass("Exactly 1200 ticks per grade. Twelve fueled generators, no initial charge, net FE "+Arrays.toString(balance));
         }
     }
+    private String details(){
+        return "time="+w.getGameTime()+" startup="+startup+" stock="
+            +Arrays.stream(sinks).map(PowerGrid.Bank::getEnergyStored).toList()
+            +" producers="+inputs.stream().map(i->i.source.getEnergyStored()+"/"+i.fuel.getStackInSlot(0).getCount()).toList();
+    }
+    boolean running(){return ticks>0;}
     boolean done(){return ticks==1200;}
 }

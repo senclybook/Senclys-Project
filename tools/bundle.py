@@ -21,12 +21,16 @@ def archive(name, entries):
         print(dest.name, len(z.namelist()), digest(dest))
 
 
-def bundle():
+def bundle(verified=None):
     # A matching version does not prove that dist contains the current sources.
     modules = selected_modules()
     if STELLAR not in modules or OUTPOST not in modules:
         raise ValueError("The full quest bundle requires the Sencly Stellaris and Outpost modules. Core-only development: use tools/build.py, not tools/bundle.py.")
-    build()
+    if verified is None:
+        build()
+    else:
+        import release_check
+        release_check.verify(verified)
     for name in modules:
         validate_module(DIST / name)
 
@@ -66,4 +70,7 @@ def bundle():
 
 
 if __name__ == "__main__":
-    bundle()
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--verified", type=Path, help="Package the exact accepted build without recompiling")
+    bundle(parser.parse_args().verified)

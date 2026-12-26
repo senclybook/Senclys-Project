@@ -240,7 +240,7 @@ class Machine extends BlockEntity {
         if(target instanceof Machine next) {
             if(!((ServerLevel)level).shouldTickBlocksAt(ChunkPos.asLong(to))) return false;
             if(!next.authorized()) return false;
-            if(next instanceof Splitter junction) return junction.receive(this,out.getOpposite(),item);
+            if(next instanceof Splitter junction) return delivered(junction.receive(this,out.getOpposite(),item));
             if(next.direction()==out.getOpposite()) return false;
             if(next instanceof Sorter && next.direction().getClockWise()==out.getOpposite()) return false;
             if(!next.belt) return delivered(next.accept(item));

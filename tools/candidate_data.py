@@ -53,6 +53,13 @@ def external_jobs(jar):
                              result=j["results"][0])
     if not jobs:
         raise ValueError("No powered jobs found in " + str(jar))
+    for ore, quantity in (("raw_desh_ingot", 1), ("raw_tharsite", 2)):
+        jobs["sencly:process/legacy_" + ore] = dict(
+            type="sencly:process", station="mineral_separator", requires="titanium_metallurgy",
+            ticks=120, rate=120, inputs=[dict(id="stellaris:" + ore, count=1)],
+            products=[dict(id="sencly_stellaris:titanium_dust", count=quantity)])
+    jobs["sencly:stellaris_to_oritech_steel"] = dict(type="minecraft:stonecutting",
+        ingredient=dict(item="stellaris:steel_ingot"), result=dict(id="oritech:steel_ingot", count=1))
     return jobs
 
 

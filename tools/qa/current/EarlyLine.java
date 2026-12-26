@@ -20,7 +20,7 @@ final class EarlyLine {
     final Container east,south;
     final Machine turn;
     final BlockPos gap=pos(8,7);
-    int diverted,loose,cut;
+    int diverted,loose,cut,first,steady;
     private static BlockPos pos(int x,int z){return new BlockPos(x,246,z);}
     private Machine add(int x,int z,Block block,Direction dir){
         var at=pos(x,z);
@@ -65,12 +65,18 @@ final class EarlyLine {
     private int delivered(){return east.countItem(Items.RAW_IRON)+south.countItem(Items.RAW_IRON);}
     boolean tick(int t){
         require(mined()==buffered()+delivered()+loose,"item imbalance at "+t+" "+mined()+" "+buffered()+" "+delivered()+" "+loose);
+        if(delivered()>0&&first==0)first=t;
+        // 10 belts, two half-block steps each, plus drill startup and splitter ticks.
         if(t==140){
-            require(mined()==28&&delivered()>=8,"starter throughput "+mined()+"/"+delivered());
+            steady=delivered();
+            require(first>=116&&first<=135&&mined()==28&&steady>0,"starter latency "+first+" / "+mined());
+        }
+        if(t==240){
+            require(mined()==48&&delivered()-steady==20,"five seconds at line rate "+(delivered()-steady));
             level.setBlock(turn.getBlockPos(),turn.getBlockState().setValue(MachineBlock.FACING,NORTH),3);
             diverted=delivered();
         }
-        if(t==200){
+        if(t==300){
             require(turn.blocked&&delivered()<=diverted+2,"blocked exit lost back pressure");
             var belt=(Machine)entity(level,gap);
             int saved=belt.cargo.getCount()+belt.head.getCount();
@@ -86,18 +92,18 @@ final class EarlyLine {
             add(8,7,Industry.BELT.get(),EAST);
             level.setBlock(turn.getBlockPos(),turn.getBlockState().setValue(MachineBlock.FACING,EAST),3);
         }
-        if(t==280){
+        if(t==380){
             cut=mined();
-            require(cut==56,"four drills at one per second: "+cut);
+            require(cut==76,"four drills at one per second: "+cut);
             Route.get(level).production=Production.HARD;
         }
-        if(t<560&&!(t>=320&&buffered()==0))return false;
+        if(t<660&&!(t>=420&&buffered()==0))return false;
         Route.get(level).production=Production.STANDARD;
         require(buffered()==0&&mined()==cut&&delivered()+loose==cut,"failed to drain after loss of power");
         require(Math.abs(east.countItem(Items.RAW_IRON)-south.countItem(Items.RAW_IRON))<=1,"uneven splitter");
         for(var key:List.of("mine_iron","belt_delivery","diverted"))
             require(Research.hasEvent(level,TEAM,key)&&!Research.hasEvent(level,OTHER,key),"receipt "+key);
-        pass("Four drills, 56 raw iron, merger, elbow, jam, detach and recover "+loose+", shutoff, balanced split at tick "+t);
+        pass("Four drills, first at "+first+", 20 in 100 ticks, 76 raw iron, merger, elbow, jam, detach and recover "+loose+", shutoff, balanced split at tick "+t);
         return true;
     }
 }

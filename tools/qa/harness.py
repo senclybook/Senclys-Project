@@ -193,8 +193,16 @@ def verdict(dst, process, limit=260, marker="SERVER"):
         stop(process)
         raise RuntimeError(f"{dst.name} timeout\n{tail(dst)}") from None
     record = dst / (marker + "-PASS")
-    if result or not record.is_file() or (dst / (marker + "-FAIL")).exists():
-        raise RuntimeError(f"{dst.name} exited with {result}\n{tail(dst)}")
+    problem = dst / (marker + "-FAIL")
+    if result or not record.is_file() or problem.exists():
+        reason = problem.read_text("utf-8")[-MAX_LOG:] if problem.exists() else tail(dst)
+        raise RuntimeError(f"{dst.name} exited with {result}\n{reason}")
+    if dst.name != "baseline":
+        errors = [line[:320] for line in (dst / "console.log").read_text("utf-8", errors="replace").splitlines()
+                  if ("/ERROR]" in line and "KubeJS" in line)
+                  or re.search(r"with [1-9]\d* failed recipes", line)]
+        if errors:
+            raise RuntimeError(f"{dst.name} KubeJS failure: {errors[0]}")
     summary = record.read_text("utf-8").strip()
     if not summary:
         raise RuntimeError(f"empty result for {dst}")

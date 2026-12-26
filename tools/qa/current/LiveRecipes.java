@@ -118,7 +118,8 @@ final class LiveRecipes {
             var type=BuiltInRegistries.RECIPE_SERIALIZER.getKey(r.getSerializer()).toString();
             if(owned(key))registered.put(key,type);
             if(type.equals("oritech:assembler"))errors.add("orphan external assembler "+key);
-            if(!orders.has(key)&&!key.startsWith("sencly:process/legacy_")){
+            if(!orders.has(key)){
+                if(owned(key))errors.add("undeclared recipe "+key);
                 try{
                     var result=r.getResultItem(world.registryAccess());
                     if(!result.isEmpty()&&!ProcessAccess.minimum(key(result)).isEmpty())

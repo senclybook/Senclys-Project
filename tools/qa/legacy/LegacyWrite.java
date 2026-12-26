@@ -82,6 +82,10 @@ public final class LegacyWrite {
             stock.set(8,stack("matrix_purple",6));
         }
         if(index==7)stock.set(0,stack("solar_sail",6));
+        if(index==8){
+            stock.set(0,stack("graviton_lens",3));
+            tag.putInt("LensTicks",77);
+        }
         if(index==9)stock.set(0,stack("carrier_rocket",7));
         ContainerHelper.saveAllItems(tag,stock,w.registryAccess());
         restore(w,p,tag);

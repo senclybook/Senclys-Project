@@ -32,6 +32,7 @@ abstract class OrbitalUnit extends BaseContainerBlockEntity implements IEnergySt
     UUID ownerTeam;
     boolean formed,skyClear;
     boolean photons;
+    private boolean unclaimed;
     int focused;
     int ring,missingCount,progress,energy,continuity,lensTicks,lastOutput,lastDraw,ports;
     DysonMath.Path path=new DysonMath.Path(0,0,0,0,0,false);
@@ -44,7 +45,19 @@ abstract class OrbitalUnit extends BaseContainerBlockEntity implements IEnergySt
     }
     @Override public UUID factoryTeam(){return ownerTeam;}
     void bindTeam(ServerPlayer sp){
-        if(ownerTeam==null&&sp!=null){ownerTeam=Research.teamId(sp);setChanged();}
+        if(ownerTeam==null&&!unclaimed&&sp!=null){ownerTeam=Research.teamId(sp);setChanged();}
+    }
+    // 9640e10 read the receiver owner but did not save it. Never infer a team
+    // from the first login or a neighbouring grid. The interaction checks claims.
+    boolean awaitingClaim(){return unclaimed;}
+    boolean claimReceiver(ServerLevel world,UUID team,boolean confirmed){
+        if(!unclaimed||!confirmed||world!=level||isRemoved()||team==null
+                ||!Research.isTeamUnlocked(world,team,"dyson_swarm"))return false;
+        ownerTeam=team;
+        unclaimed=false;
+        setChanged();
+        world.invalidateCapabilities(worldPosition);
+        return true;
     }
     boolean access(ServerPlayer p){
         return !isRemoved()&&p.level()==level&&p.isAlive()&&stillValid(p)&&ownerTeam!=null
@@ -58,7 +71,7 @@ abstract class OrbitalUnit extends BaseContainerBlockEntity implements IEnergySt
         };
     }
     @Override public MultiblockBlueprint.Facing preferredFacing(){return facing;}
-    @Override public IItemHandler multiblockItems(){return formed&&!isRemoved()?port:null;}
+    @Override public IItemHandler multiblockItems(){return formed&&!unclaimed&&!isRemoved()?port:null;}
     @Override public boolean isEnergyProducer(){return kind==Kind.RECEIVER;}
     @Override public int receiveMultiblockEnergy(int n,boolean simulate){return receiveEnergy(n,simulate);}
     @Override public int extractMultiblockEnergy(int n,boolean simulate){return extractEnergy(n,simulate);}
@@ -98,11 +111,12 @@ abstract class OrbitalUnit extends BaseContainerBlockEntity implements IEnergySt
         return formed&&!witnesses.isEmpty();
     }
     DysonLedger.Ring project(ServerLevel world,OrbitData db,boolean create){
-        return db.project(ownerTeam,OrbitData.star(world,worldPosition.getX()),ring,create);
+        return ownerTeam==null?null:db.project(ownerTeam,OrbitData.star(world,worldPosition.getX()),ring,create);
     }
     void tickServer(ServerLevel world){
         if(world.getGameTime()>=nextCheck||formed&&!intact(world))checkAndUpdate(world);
         skyClear=formed&&sky(world);
+        if(unclaimed){WorkshopVisual.set(world,worldPosition,false);return;}
         if(kind==Kind.RECEIVER&&formed&&energy>0)feedGrid(world);
         var data=OrbitData.get(world.getServer());
         var project=formed?project(world,data,true):null;
@@ -224,7 +238,7 @@ abstract class OrbitalUnit extends BaseContainerBlockEntity implements IEnergySt
         return n;
     }
     @Override public boolean canReceive(){return level!=null&&!isRemoved()&&!isEnergyProducer()&&energy<getMaxEnergyStored();}
-    @Override public boolean canExtract(){return level!=null&&!isRemoved()&&formed&&isEnergyProducer();}
+    @Override public boolean canExtract(){return level!=null&&!isRemoved()&&formed&&!unclaimed&&isEnergyProducer();}
     @Override public int getEnergyStored(){return energy;}
     @Override public int getMaxEnergyStored(){
         return switch(kind){case EJECTOR->EJECTOR_CAPACITY;case SILO->SILO_CAPACITY;case RECEIVER->RECEIVER_CAPACITY;};
@@ -241,11 +255,11 @@ abstract class OrbitalUnit extends BaseContainerBlockEntity implements IEnergySt
     @Override protected NonNullList<ItemStack> getItems(){return stock;}
     @Override protected void setItems(NonNullList<ItemStack> items){stock=items;}
     @Override protected Component getDefaultName(){return getBlockState().getBlock().getName();}
-    @Override public boolean canPlaceItem(int slot,ItemStack stack){return !isRemoved()&&slot>=0&&slot<(kind==Kind.RECEIVER?OUTPUT:9)&&stack.is(fuel());}
+    @Override public boolean canPlaceItem(int slot,ItemStack stack){return !isRemoved()&&!unclaimed&&slot>=0&&slot<(kind==Kind.RECEIVER?OUTPUT:9)&&stack.is(fuel());}
     @Override public int[] getSlotsForFace(Direction d){return new int[]{0,1,2,3,4,5,6,7,8};}
     @Override public boolean canPlaceItemThroughFace(int i,ItemStack s,Direction d){return formed&&canPlaceItem(i,s);}
     @Override public boolean canTakeItemThroughFace(int i,ItemStack s,Direction d){
-        return !isRemoved()&&kind==Kind.RECEIVER&&i==OUTPUT&&s.is(ProductionParts.item("critical_photon"));
+        return !isRemoved()&&!unclaimed&&kind==Kind.RECEIVER&&i==OUTPUT&&s.is(ProductionParts.item("critical_photon"));
     }
     private final IItemHandler service=new IItemHandler(){
         @Override public int getSlots(){return 1;}
@@ -326,6 +340,8 @@ abstract class OrbitalUnit extends BaseContainerBlockEntity implements IEnergySt
         continuity=Math.clamp(t.getInt("Continuity"),0,CONTINUITY);
         ring=Math.clamp(t.getInt("Orbit"),0,4);
         ownerTeam=t.hasUUID("OwnerTeam")?t.getUUID("OwnerTeam"):null;
+        unclaimed=ownerTeam==null&&kind==Kind.RECEIVER&&(t.getBoolean("AwaitingTeam")||
+            (!t.contains("Photons")&&t.contains("LensTicks")&&t.contains("Energy")));
     }
     @Override protected void saveAdditional(CompoundTag t,HolderLookup.Provider reg){
         super.saveAdditional(t,reg);
@@ -334,5 +350,6 @@ abstract class OrbitalUnit extends BaseContainerBlockEntity implements IEnergySt
         t.putInt("Energy",energy);t.putInt("Progress",progress);t.putInt("LensTicks",lensTicks);
         t.putInt("Continuity",continuity);t.putInt("Orbit",ring);
         if(ownerTeam!=null)t.putUUID("OwnerTeam",ownerTeam);
+        else if(unclaimed)t.putBoolean("AwaitingTeam",true);
     }
 }

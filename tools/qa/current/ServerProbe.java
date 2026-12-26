@@ -59,7 +59,7 @@ public final class ServerProbe {
                 return;
             }
             ticks++;
-            if(generation!=null){generation.tick();pipes.tick();}
+            if(generation!=null){generation.tick();if(generation.running())pipes.tick();}
             if(line!=null){
                 if(!lineDone)lineDone=line.tick(ticks);
                 if(!freight.step(ticks,lineDone))return;

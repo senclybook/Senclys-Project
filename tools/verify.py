@@ -16,9 +16,10 @@ from qa import harness as h, metrics
 import candidate_data
 import catalog
 
+from release_check import CHECKS
+import release_check
+
 b = h.b
-CHECKS = ("build", "python", "java", "industry", "story", "art", "probes", "runtime", "resume", "upgrade",
-          "opening", "clients", "metrics")
 PASSED, FAILED, SKIPPED, PENDING = "通过", "失败", "跳过", "未运行"
 
 
@@ -85,7 +86,8 @@ class Report:
         phase = "resume" if resume else "runtime"
         dst = h.folder(self.root, phase, current)
         if resume:
-            shutil.copytree(self.root / "runtime/trial", dst / "trial")
+            source = self.checks["runtime"].get("origin", self.root.name)
+            shutil.copytree(b.CACHE / source / "runtime/trial", dst / "trial")
         args = () if resume else ("-Dsencly.test.personal=true", "-Dsencly.test.research=true")
         messages = h.verdict(dst, h.dedicated(dst, phase, extra=args), limit=330)
         if not resume:
@@ -100,7 +102,8 @@ class Report:
 
 
 def verify(args):
-    mode = "candidate" if args.candidate else args.only or "daily"
+    resumed = release_check.verify(args.resume, complete=False) if args.resume else None
+    mode = "candidate" if args.candidate or resumed else args.only or "daily"
     seconds = args.seconds
     report = Report(mode, seconds)
     root = report.root
@@ -120,7 +123,27 @@ def verify(args):
 
     def batch():
         if "build" in wanted:
-            report.command("build", ["tools/build.py"])
+            if resumed:
+                report.mark("build", PASSED, resumed["checks"]["build"]["detail"])
+                report.data["release"] = resumed["release"]
+                previous = release_check.report_path(args.resume).parent
+                for group in (("runtime",), ("resume",), ("upgrade",), ("opening",)):
+                    if all(resumed["checks"][name]["state"] == PASSED for name in group):
+                        for name in group:
+                            old = resumed["checks"][name]
+                            origin = old.get("origin", previous.name)
+                            if not release_check.report_path(b.CACHE / origin).is_file():
+                                raise RuntimeError(f"Missing evidence {origin}")
+                            report.checks[name].update(origin=origin)
+                            report.mark(name, PASSED, old["detail"])
+            else:
+                source = release_check.inputs()
+                report.command("build", ["tools/build.py"])
+                if report.ok("build"):
+                    report.data["release"] = release_check.signature()
+                    if source != report.data["release"]["source"]:
+                        raise RuntimeError("Release inputs changed during build")
+                    report.save()
             report.command("python", ["-m", "unittest", "discover", "-v", "-s", "tools", "-p", "test_*.py"])
             report.command("industry", ["tools/industry.py"])
             report.command("story", ["tools/story.py"])
@@ -134,21 +157,23 @@ def verify(args):
         if any(task in wanted for task in ("runtime", "upgrade", "clients")) and not h.server_available():
             print("独立服务端或本次隔离目录的 EULA 记录不可用，相关项目保持未运行", flush=True)
             return
-        if "runtime" in wanted:
-            report.step("runtime", lambda: report.live(current))
+        if "runtime" in wanted and not report.ok("runtime", "resume"):
+            if not report.ok("runtime"):
+                report.step("runtime", lambda: report.live(current))
             if "resume" in wanted and report.ok("runtime"):
                 report.step("resume", lambda: report.live(current, True))
-        if "upgrade" in wanted:
+        if "upgrade" in wanted and not report.ok("upgrade"):
             report.step("upgrade", lambda: h.upgrade(root, current, report.compile(legacy=True)))
         if "clients" in wanted:
             if mode == "candidate" and not report.ok("runtime", "resume", "upgrade"):
                 return
+            do_intro = mode == "candidate" and not report.ok("opening")
             try:
-                report.step("clients", lambda: h.fleet(root, current, seconds, opening=mode == "candidate"))
+                report.step("clients", lambda: h.fleet(root, current, seconds, opening=do_intro))
             finally:
-                if "opening" in wanted and (root / "signals/title.0").exists():
+                if do_intro and (root / "signals/title.0").exists():
                     report.mark("opening", PASSED, "helm/screenshots")
-                elif "opening" in wanted and (root / "helm/CLIENT-FAIL").exists():
+                elif do_intro and (root / "helm/CLIENT-FAIL").exists():
                     report.mark("opening", FAILED, "helm/CLIENT-FAIL")
             if report.ok("clients"):
                 report.step("metrics", lambda: metrics.summarize(root, seconds))
@@ -157,6 +182,8 @@ def verify(args):
 
     batch()
     report.save()
+    if mode == "candidate" and report.ok(*wanted):
+        release_check.verify(root)
     print("Report", root / "summary.json", flush=True)
     return 0 if report.ok(*wanted) else 1
 
@@ -165,6 +192,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--candidate", action="store_true", help="Additional upgrade, restart, two clients and 30-minute run")
+    modes.add_argument("--resume", type=Path, help="Retry an unchanged candidate from an existing QA report")
     modes.add_argument("--only", choices=["offline", "server", "upgrade", "opening", "fleet"],
                        help="Targeted diagnostics. Server and client diagnostics reuse the last staged build")
     parser.add_argument("--seconds", type=int, default=1800, help="Shorter diagnostics only with --only fleet")

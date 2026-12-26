@@ -22,6 +22,12 @@
 - `python -B tools/verify.py --candidate` 集中执行 [完整验收](../docs/qa/acceptance.md)。升档基线来自本地 Git 提交 `9640e10`，另保留一份未装测试类的旧模组副本便于重复核对。
 - 定点重现可以用 `--only server`、`--only upgrade`、`--only opening` 或 `--only fleet`。这些模式复用最近一次构建。仅联机诊断可附加 `--seconds 180` 缩短负载阶段。
 
+- 断点续测使用 `python -B tools/verify.py --resume .build/qa-目录名`。输入和发行物都没有变动时才可接续，旧目录保留证据。
+
 ## 交付
 
 `python -B tools/build.py` 生成隔离实例与四个自有 JAR。`python -B tools/bundle.py` 从源码编译并生成源码包与增量更新包，不包含第三方 JAR、启动器、账号或玩家存档。测试类只会注入验收目录的副本，发行文件单独核对。
+
+通过完整验收后可用 `python -B tools/bundle.py --verified .build/qa-目录名` 打包同一批模组，避免重新编译。使用 `python -B tools/deploy.py --candidate .build/qa-目录名` 预览原有 PCL 实例的改动。关闭游戏后加 `--apply` 才会执行。脚本仅接受锁定的依赖与匹配的旧版文件，遇到本地差异会停止。新增的航线章节会登记在备份中，已有英文任务文件保持原样。仅当推进和 Oritech 增强页都占用原默认 G 且 Z 空闲时，将推进改到 Z。
+
+部署前会在 `.build/pcl-backups` 创建带校验清单的 ZIP。要回退文件，运行 `python -B tools/deploy.py --restore 备份路径` 查看预览，确认后附加 `--apply`。它只会撤回仍匹配的改动，操作前仍会再做一次备份。世界存档应使用玩家的独立备份，详见[升级说明](../docs/qa/upgrade.md)。

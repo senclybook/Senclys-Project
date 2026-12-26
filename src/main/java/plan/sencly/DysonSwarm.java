@@ -116,6 +116,12 @@ public final class DysonSwarm{
         }
         private void interact(ServerPlayer p,OrbitalUnit be,ItemStack stack){
             if(!MultiblockHost.editAllowed(p,be.getBlockPos()))return;
+            if(be.awaitingClaim()){
+                boolean ok=be.claimReceiver(p.serverLevel(),plan.sencly.research.Research.teamId(p),
+                    p.isShiftKeyDown()&&stack.isEmpty()&&p.isAlive()&&be.stillValid(p));
+                OrbitNet.tell(p,ok?"receiver_claimed":"receiver_claim");
+                return;
+            }
             be.bindTeam(p);
             if(!be.access(p)){OrbitNet.tell(p,"foreign");return;}
             boolean formed=be.checkAndUpdate(p.serverLevel()).formed();

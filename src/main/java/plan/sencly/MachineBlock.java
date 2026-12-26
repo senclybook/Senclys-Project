@@ -48,20 +48,23 @@ class MachineBlock extends Block implements EntityBlock {
     }
     @Override public BlockState getStateForPlacement(BlockPlaceContext ctx) {
         var existing=ctx.getLevel().getBlockState(ctx.getClickedPos());
-        if((this==Industry.SPLITTER.get() || this==Industry.SORTER.get()) && existing.getBlock() instanceof MachineBlock old && old.belt)
+        if((this==Industry.SPLITTER.get() || this==Industry.PRIORITY_SPLITTER.get() || this==Industry.SORTER.get())
+                && existing.getBlock() instanceof MachineBlock old && old.belt)
             return defaultBlockState().setValue(FACING,existing.getValue(FACING));
         return defaultBlockState().setValue(FACING,ctx.getHorizontalDirection());
     }
     @Override protected boolean canBeReplaced(BlockState state,BlockPlaceContext ctx) {
         // Use normal BlockItem placement checks, including permissions and collision.
-        return (belt && (ctx.getItemInHand().is(Industry.SPLITTER.get().asItem()) || ctx.getItemInHand().is(Industry.SORTER.get().asItem())))
+        return (belt && (ctx.getItemInHand().is(Industry.SPLITTER.get().asItem())
+            || ctx.getItemInHand().is(Industry.PRIORITY_SPLITTER.get().asItem())
+            || ctx.getItemInHand().is(Industry.SORTER.get().asItem())))
             || super.canBeReplaced(state,ctx);
     }
     @Override protected BlockState rotate(BlockState state,Rotation rotation) {
         return state.setValue(FACING,rotation.rotate(state.getValue(FACING)));
     }
     @Override protected VoxelShape getShape(BlockState s,BlockGetter l,BlockPos pos,CollisionContext c) {
-        return belt?TRACK:(s.is(Industry.SPLITTER.get()) || s.is(Industry.SORTER.get()))?FORK:super.getShape(s,l,pos,c);
+        return belt?TRACK:(s.is(Industry.SPLITTER.get()) || s.is(Industry.PRIORITY_SPLITTER.get()) || s.is(Industry.SORTER.get()))?FORK:super.getShape(s,l,pos,c);
     }
     @Override public void setPlacedBy(Level level,BlockPos pos,BlockState state,
                                       net.minecraft.world.entity.LivingEntity placer,ItemStack stack) {
@@ -133,14 +136,19 @@ class MachineBlock extends Block implements EntityBlock {
         if(player instanceof net.minecraft.server.level.ServerPlayer p && level.getBlockEntity(pos) instanceof Machine m)m.bind(p);
         if(!player.getMainHandItem().isEmpty()) return InteractionResult.PASS;
         if(!level.isClientSide && level.getBlockEntity(pos) instanceof Machine machine) {
-            machine.collect(player);
+            if(player.isShiftKeyDown() && machine instanceof PrioritySplitter ps && !player.isSpectator() && player.mayBuild()) {
+                ps.cycleOutputPriority();
+                ps.describe(player);
+            } else {
+                machine.collect(player);
+            }
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
     @Override protected void onRemove(BlockState state,Level level,BlockPos pos,BlockState next,boolean moving) {
         if(!next.is(this) && !level.isClientSide && level.getBlockEntity(pos) instanceof Machine m) {
-            if(belt && (next.is(Industry.SPLITTER.get()) || next.is(Industry.SORTER.get()))) popResource(level,pos,new ItemStack(this));
+            if(belt && (next.is(Industry.SPLITTER.get()) || next.is(Industry.PRIORITY_SPLITTER.get()) || next.is(Industry.SORTER.get()))) popResource(level,pos,new ItemStack(this));
             if(!m.cargo.isEmpty()) popResource(level,pos,m.cargo);
             if(!m.head.isEmpty()) popResource(level,pos,m.head);
             if(m instanceof Assembler assembler) {

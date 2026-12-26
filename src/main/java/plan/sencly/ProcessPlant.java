@@ -272,6 +272,7 @@ class ProcessPlant extends BaseContainerBlockEntity implements IEnergyStorage,Wo
         @Override public IItemHandler multiblockItems(){return readyForIO()?itemsPort:null;}
         @Override public IItemHandler serviceIntake(){return readyForIO()?work.serviceIntake:null;}
         @Override public IFluidHandler multiblockFluids(Role role){return readyForIO()?fluids.face(role):null;}
+        @Override public boolean canDismantle(){return fluids.empty()&&!generating();}
         @Override public int receiveMultiblockEnergy(int amount,boolean simulate){return receiveEnergy(amount,simulate);}
         @Override public boolean isEnergyProducer(){return design==MultiblockBlueprint.FUSION_STATION;}
         @Override public int extractMultiblockEnergy(int amount,boolean simulate){return extractEnergy(amount,simulate);}

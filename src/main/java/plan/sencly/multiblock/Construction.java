@@ -204,4 +204,65 @@ final class Construction {
         actor.displayClientMessage(Component.translatable("build.sencly.completed",changes.size()),true);
         return true;
     }
+
+    /** Safely packs all placed structure blocks (except controller) back to the player without losing items. */
+    static boolean dismantle(ServerPlayer actor,BlockPos origin,MultiblockHost host){
+        var w=actor.serverLevel();
+        if(!w.getServer().isSameThread()||!equipped(actor)||!actor.blockPosition().closerThan(origin,10)
+                ||!mayEdit(actor,origin)||w.getBlockEntity(origin)!=host||!LOCK.add(w))return false;
+        try{
+            var team=Research.teamId(actor);
+            if(!actor.isCreative()&&(team==null||!team.equals(host.factoryTeam()))){
+                actor.displayClientMessage(Component.translatable("build.sencly.claim"),true);
+                return false;
+            }
+            if(!host.canDismantle()){
+                actor.displayClientMessage(Component.translatable("build.sencly.dismantle_busy"),true);
+                return false;
+            }
+            var check=host.checkAndUpdate(w);
+            var bp=activeDesign(host);
+            var facing=check.formed()?check.facing():host.preferredFacing();
+            int tiers=check.formed()?check.tiers():bp.maxTiers();
+            var targets=new ArrayList<BlockPos>();
+            var drops=new LinkedHashMap<net.minecraft.world.item.Item,Integer>();
+            for(var slot:bp.slotsForTiers(tiers)){
+                if(!slot.material())continue;
+                var at=toBlockPos(slot.place(toPos(origin),facing));
+                if(at.equals(origin)||!w.hasChunkAt(at))continue;
+                String id=blockIdAt(w,at);
+                if(MultiblockBlueprint.isAir(id)||!bp.accepts(slot,id))continue;
+                if(!mayEdit(actor,at))continue;
+                var state=w.getBlockState(at);
+                if(NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(w,at,state,actor)).isCanceled())continue;
+                targets.add(at);
+                var item=state.getBlock().asItem();
+                if(item!=net.minecraft.world.item.Items.AIR)drops.merge(item,1,Integer::sum);
+            }
+            if(targets.isEmpty()){
+                actor.displayClientMessage(Component.translatable("build.sencly.dismantle_empty"),true);
+                return false;
+            }
+            for(var at:targets){
+                w.setBlock(at,Blocks.AIR.defaultBlockState(),Block.UPDATE_ALL);
+            }
+            if(!actor.isCreative()){
+                for(var e:drops.entrySet()){
+                    int left=e.getValue();
+                    int max=e.getKey().getDefaultMaxStackSize();
+                    while(left>0){
+                        int n=Math.min(left,max);
+                        var stack=new net.minecraft.world.item.ItemStack(e.getKey(),n);
+                        if(!actor.addItem(stack))actor.drop(stack,false);
+                        left-=n;
+                    }
+                }
+            }
+            host.checkAndUpdate(w);
+            Research.record(w,team,"site_packed");
+            w.playSound(null,origin,SoundEvents.PISTON_CONTRACT,SoundSource.BLOCKS,.6F,1.1F);
+            actor.displayClientMessage(Component.translatable("build.sencly.dismantled",targets.size()),true);
+            return true;
+        }finally{LOCK.remove(w);}
+    }
 }

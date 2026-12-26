@@ -98,8 +98,12 @@ final class FreightMarket{
                 ?Vehicle.WARP:Vehicle.VESSEL;
         if(!route(a,b,v,back))return null;
         int pending=db.pending(b.address(),j);
+        int basePayload=v.payload(cargo.liquid(),unlocked(a,"logistics_autonomy"));
+        int infSpeed=a.getLevel() instanceof net.minecraft.server.level.ServerLevel sl
+            ? plan.sencly.research.Research.infiniteLevel(sl,a.factoryTeam(),plan.sencly.research.InfiniteTech.Track.LOGISTICS_SPEED) : 0;
+        int payload=plan.sencly.research.InfiniteTech.Track.LOGISTICS_SPEED.scale(basePayload,infSpeed);
         int n=LogisticsMath.amount(cargo.amount()-a.bays.outbound[i],src.reserve,current.amount(),dst.target,
-            b.bays.room(j,cargo),pending,Math.max(src.minimum,dst.minimum),v.payload(cargo.liquid(),unlocked(a,"logistics_autonomy")));
+            b.bays.room(j,cargo),pending,Math.max(src.minimum,dst.minimum),payload);
         if(n<1)return null;
         long demandScore=LogisticsMath.priority(dst.priority,dst.served,now);
         long supplyScore=LogisticsMath.priority(src.priority,src.served,now);

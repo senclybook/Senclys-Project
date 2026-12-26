@@ -2,7 +2,7 @@
   filename: "stage_starcore"
   id: "5100000000000004"
   group: "5900000000000001"
-  order_index: 9
+  order_index: 10
   icon: { id: "sencly:wash_plant" }
   default_quest_shape: "circle"
   quests: [

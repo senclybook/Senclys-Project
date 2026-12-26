@@ -99,6 +99,8 @@ final class Smelter extends Machine {
                         if(!crusher)FreightOrders.smelt(world,operator,worldPosition,cargo,new ItemStack(output));
                         else plan.sencly.research.Research.record(world,operator,"crushed");
                         FreightOrders.consumed(world,operator,java.util.List.of(cargo));
+                        FactoryTelemetry.consumed(world,operator,cargo.getItem(),1);
+                        FactoryTelemetry.produced(world,operator,output,crusher?2:1);
                     }
                     cargo.shrink(1);
                     int yield=crusher?2:1;

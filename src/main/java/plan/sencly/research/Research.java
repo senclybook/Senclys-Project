@@ -146,7 +146,11 @@ public final class Research extends SavedData {
                 .executes(ctx -> unlockTree(ctx.getSource().getPlayerOrException(), true) ? 1 : 0))
             .then(Commands.literal("unlock").then(Commands.argument("id", StringArgumentType.word())
                 .suggests((ctx,builder) -> net.minecraft.commands.SharedSuggestionProvider.suggest(NODES.keySet(), builder))
-                .executes(ctx -> research(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx,"id")) ? 1 : 0)))));
+                .executes(ctx -> research(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx,"id")) ? 1 : 0)))
+            .then(Commands.literal("infinite").then(Commands.argument("track", StringArgumentType.word())
+                .suggests((ctx,builder) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
+                    InfiniteTech.all().stream().map(t -> t.id), builder))
+                .executes(ctx -> upgradeInfinite(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx,"track")) ? 1 : 0)))));
     }
 
     @Override public CompoundTag save(CompoundTag tag, HolderLookup.Provider lookup) {
@@ -457,6 +461,54 @@ public final class Research extends SavedData {
         }
         if(ran>0) db.setDirty();
         return ran;
+    }
+
+    public static int infiniteLevel(ServerLevel level, UUID key, InfiniteTech.Track track) {
+        if (key == null || track == null || level == null) return 0;
+        var state = ledger(level.getServer());
+        var entry = state == null ? null : state.teams.get(key);
+        return entry == null ? 0 : entry.infinite.getOrDefault(track.id, 0);
+    }
+
+    public static Map<String, Integer> infiniteLevels(ServerPlayer p, UUID key) {
+        var db = ledger(p);
+        if (db == null || key == null || !key.equals(teamId(p))) return Map.of();
+        return Map.copyOf(db.entry(key).infinite);
+    }
+
+    public static boolean upgradeInfinite(ServerPlayer p, String trackId) {
+        var server = p.serverLevel().getServer();
+        if (!server.isSameThread()) return false;
+        var track = InfiniteTech.byId(trackId);
+        if (track == null) { tell(p, tr("tech.unknown")); return false; }
+        var data = ledger(p);
+        UUID key = teamId(p);
+        if (data == null || key == null) { tell(p, tr("tech.unavailable")); return false; }
+        if (!prepareSubmission(p)) { tell(p, tr("tech.required")); return false; }
+        var entry = data.entry(key);
+        if (!entry.known.contains(InfiniteTech.GATE)) {
+            tell(p, tr("tech.prereq", Component.translatable(NODES.get(InfiniteTech.GATE).titleKey())));
+            return false;
+        }
+        int current = entry.infinite.getOrDefault(track.id, 0);
+        if (current >= InfiniteTech.MAX_LEVEL) { tell(p, tr("tech.repeat")); return false; }
+        var cost = track.nextCost(current);
+        var wallet = new Wallet(p);
+        if (!wallet.available.covers(cost)) {
+            tell(p, tr("tech.short", costLabel(cost), costLabel(wallet.available)));
+            return false;
+        }
+        wallet.pay(cost);
+        int next = current + 1;
+        entry.infinite.put(track.id, next);
+        entry.facts.add("infinite_research");
+        data.setDirty();
+        p.getInventory().setChanged();
+        p.containerMenu.broadcastChanges();
+        p.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.85f, 1.3f);
+        tell(p, Component.translatable("infinite.sencly.done",
+            Component.translatable(track.titleKey()), next, track.bonusPercent(next)));
+        return true;
     }
 
     public static boolean research(ServerPlayer p, String id, boolean queue) {

@@ -72,9 +72,10 @@ final class Industry {
     static final DeferredBlock<MachineBlock> DOCK=machine("charging_dock",false);
     static final DeferredBlock<MachineBlock> SORTER=machine("sorter",false);
     static final DeferredBlock<MachineBlock> SPLITTER=machine("splitter",false);
+    static final DeferredBlock<MachineBlock> PRIORITY_SPLITTER=machine("priority_splitter",false);
     static final DeferredBlock<MachineBlock> REFINER=machine("refiner",false);
     static final Supplier<BlockEntityType<Machine>> MACHINE=TYPES.register("machine",
-        ()->BlockEntityType.Builder.of(Machine::create,MINER.get(),BELT.get(),TIMING.get(),MAGLEV.get(),PACKER.get(),UNPACKER.get(),MINER3.get(),SMELTER.get(),SPLITTER.get(),SORTER.get(),CRUSHER.get(),MINER2.get(),ASSEMBLER.get(),DOCK.get(),REFINER.get()).build(null));
+        ()->BlockEntityType.Builder.of(Machine::create,MINER.get(),BELT.get(),TIMING.get(),MAGLEV.get(),PACKER.get(),UNPACKER.get(),MINER3.get(),SMELTER.get(),SPLITTER.get(),PRIORITY_SPLITTER.get(),SORTER.get(),CRUSHER.get(),MINER2.get(),ASSEMBLER.get(),DOCK.get(),REFINER.get()).build(null));
 
     static final Supplier<BlockEntityType<OreCell>> CELL=TYPES.register("deposit",
         ()->BlockEntityType.Builder.of(OreCell::new,IRON.get(),COPPER.get(),COAL.get(),REDSTONE.get(),TITANIUM.get(),BAND.get(),NICKEL.get(),IRONSAND.get(),GOLD.get(),OIL.get(),PRISM.get()).build(null));

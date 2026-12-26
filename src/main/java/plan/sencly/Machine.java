@@ -89,6 +89,7 @@ class Machine extends BlockEntity {
         if(state.is(Industry.SMELTER.get())||state.is(Industry.CRUSHER.get())) return new Smelter(pos,state);
         if(state.is(Industry.SORTER.get())) return new Sorter(pos,state);
         if(state.is(Industry.SPLITTER.get())) return new Splitter(pos,state);
+        if(state.is(Industry.PRIORITY_SPLITTER.get())) return new PrioritySplitter(pos,state);
         if(state.is(Industry.REFINER.get())) return new Refiner(pos,state);
         return new Machine(pos,state);
     }
@@ -98,7 +99,7 @@ class Machine extends BlockEntity {
         belt=state.getBlock() instanceof MachineBlock track && track.belt;
         rate=state.is(Industry.TIMING.get()) ? 8 :
             state.is(Industry.MAGLEV.get())||state.is(Industry.PACKER.get())||state.is(Industry.UNPACKER.get())
-            ||state.is(Industry.SPLITTER.get())||state.is(Industry.SORTER.get()) ? 16 : 4;
+            ||state.is(Industry.SPLITTER.get())||state.is(Industry.PRIORITY_SPLITTER.get())||state.is(Industry.SORTER.get()) ? 16 : 4;
         product=net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
         drive=state.is(Industry.MINER.get())||state.is(Industry.MINER2.get())||state.is(Industry.MINER3.get())?new MotorBuffer():null;
     }
@@ -187,14 +188,19 @@ class Machine extends BlockEntity {
         if(!cell.take(rules,time)) return false;
         if(electric) drive.draw(draw);
         else if(rules.fuel()) charge--;
+        int gain=1;
         if(level instanceof ServerLevel server){
+            int infLvl=plan.sencly.research.Research.infiniteLevel(server,operator,plan.sencly.research.InfiniteTech.Track.MINING_YIELD);
+            if(infLvl>0) gain+=plan.sencly.research.InfiniteTech.Track.MINING_YIELD.extraYield(infLvl,server.random.nextInt(100));
+            gain=Math.min(gain,CAPACITY-cargo.getCount());
             milestone("ore_produced");
             if(material==Items.RAW_IRON)milestone("mine_iron");
             if(material==Items.RAW_COPPER)milestone("mine_copper");
             if(electric)milestone(getBlockState().is(Industry.MINER3.get())?"field_drill":"electric_drill");
-            FreightOrders.mine(server,operator,worldPosition,harvested,1);
+            FreightOrders.mine(server,operator,worldPosition,harvested,gain);
+            FactoryTelemetry.produced(server,operator,harvested.getItem(),gain);
         }
-        if(cargo.isEmpty()) cargo=harvested; else cargo.grow(1);
+        if(cargo.isEmpty()) cargo=harvested.copyWithCount(gain); else cargo.grow(gain);
         MachineFx.DRILL.pulse(level,worldPosition,direction(),true);
         return true;
     }
@@ -241,6 +247,7 @@ class Machine extends BlockEntity {
             if(!((ServerLevel)level).shouldTickBlocksAt(ChunkPos.asLong(to))) return false;
             if(!next.authorized()) return false;
             if(next instanceof Splitter junction) return delivered(junction.receive(this,out.getOpposite(),item));
+            if(next instanceof PrioritySplitter junction) return delivered(junction.receive(this,out.getOpposite(),item));
             if(next.direction()==out.getOpposite()) return false;
             if(next instanceof Sorter && next.direction().getClockWise()==out.getOpposite()) return false;
             if(!next.belt) return delivered(next.accept(item));

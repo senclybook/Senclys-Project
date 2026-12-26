@@ -315,6 +315,7 @@ public final class LogisticsTower {
 
         @Override public net.neoforged.neoforge.fluids.capability.IFluidHandler multiblockFluids(
                 MultiblockBlueprint.Role role){return online()?bays.face(role):null;}
+        @Override public boolean canDismantle(){return bays.empty();}
         @Override public void setRemoved(){disconnect();super.setRemoved();}
         void tickServer(ServerLevel server){
             if(tickCounter++>0&&Math.floorMod(server.getGameTime()+worldPosition.asLong(),20)!=0)return;
@@ -324,6 +325,22 @@ public final class LogisticsTower {
             WorkshopVisual.set(server,worldPosition,dispatch!=Long.MIN_VALUE&&now>=dispatch&&now-dispatch<40);
             var dispatch=FreightNetwork.get(server.getServer());
             dispatch.advertise(this);
+            int pct=(int)Math.clamp(100L*energy/Math.max(1,maxEnergy()),0,100);
+            String st="ok";
+            if(pct<15) st="low_power";
+            else {
+                boolean anyFull=false, anyStarved=false;
+                for(int i=0;i<bays.count();i++){
+                    if(!bays.enabled(i))continue;
+                    var rule=bays.rules[i];
+                    var lot=bays.cargo(i);
+                    if(rule.mode==Mode.SUPPLY&&bays.room(i,lot)<=0&&lot.amount()>0) anyFull=true;
+                    if(rule.mode==Mode.DEMAND&&lot.amount()==0&&rule.target>0) anyStarved=true;
+                }
+                if(anyFull) st="full";
+                else if(anyStarved) st="stalled";
+            }
+            FactoryTelemetry.station(server,team,worldPosition,isInterstellar(),st,pct);
             if(oldReceipt>=16&&server.dimension()==Level.OVERWORLD){
                 Research.record(server,team,"legacy_home_delivery");
                 oldReceipt=0;setChanged();

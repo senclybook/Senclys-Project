@@ -114,6 +114,8 @@ gate	sencly:timing_tensioner	mechanization
 gate	sencly:timing_belt	mechanization
 gate	sencly:miner_mk2	mechanization
 gate	sencly:sequencer	mechanization
+gate	sencly:priority_splitter	mechanization
+gate	sencly:factory_blueprint	mechanization
 gate	sencly:induction_furnace	metallurgy
 gate	sencly:induction_coil	metallurgy
 gate	sencly:alloy_steel	metallurgy
@@ -324,3 +326,4 @@ site	fusion_station	sencly:fusion_station	1	fusion	11×11×7	499	sencly:berth_de
 site	rail_ejector	sencly:rail_ejector	1	dyson_swarm	5×11×9	185	sencly:dyson_casing*47 sencly:ejector_rail*20 sencly:input_bus*1 sencly:load_beam*112 sencly:output_bus*1 sencly:power_spine*1 sencly:service_panel*1 sencly:transit_power_inlet*1
 site	ray_receiver	sencly:ray_receiver	1	dyson_swarm	9×9×8	202	sencly:cooling_loop*9 sencly:dyson_casing*37 sencly:focus_array*1 sencly:generator_bus*1 sencly:input_bus*1 sencly:load_beam*64 sencly:output_bus*1 sencly:power_spine*26 sencly:receiver_mirror*60 sencly:service_panel*1
 site	vertical_silo	sencly:vertical_silo	1	dyson_swarm	7×7×14	257	sencly:dyson_casing*89 sencly:guidance_beacon*4 sencly:input_bus*1 sencly:load_beam*94 sencly:output_bus*1 sencly:power_spine*33 sencly:service_panel*1 sencly:silo_brace*32 sencly:transit_power_inlet*1
+site	artificial_star	sencly:stellar_generator	1	artificial_star	9×9×9	304	sencly:cooling_loop*49 sencly:dyson_casing*54 sencly:field_coil*77 sencly:focus_array*12 sencly:generator_bus*4 sencly:guidance_beacon*1 sencly:input_bus*1 sencly:load_beam*41 sencly:output_bus*1 sencly:power_spine*10 sencly:research_glass*52 sencly:service_panel*1

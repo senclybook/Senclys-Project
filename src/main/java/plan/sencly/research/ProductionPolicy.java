@@ -46,7 +46,7 @@ public final class ProductionPolicy {
         bind("mechanization","mineral_separator");
         bind("precision","equipment_bench");
         bind("energy","material_data energy_substrate accumulator thermal_generator copper_bus load_beam lift_shaft guidance_beacon power_spine cooling_loop exhaust_duct service_panel input_bus output_bus silencer");
-        bind("mechanization","timing_tensioner timing_belt miner_mk2 sequencer");
+        bind("mechanization","timing_tensioner timing_belt miner_mk2 sequencer priority_splitter factory_blueprint");
         bind("metallurgy","induction_furnace induction_coil alloy_steel silicon_boule refractory_lining");
         bind("chemistry","chemical_reactor chem_casing liquid_inlet liquid_outlet gas_inlet gas_outlet pipe_rack reaction_tray circulation_pump focus_lens plastic_sheet silicon_wafer refined_fuel");
         bind("structure","process_board structure_substrate fabrication_data crystal_lattice");

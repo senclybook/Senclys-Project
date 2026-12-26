@@ -2,7 +2,7 @@
   filename: "stage_materials"
   id: "5100000000000002"
   group: "5900000000000001"
-  order_index: 7
+  order_index: 8
   icon: { id: "sencly:transformer" }
   default_quest_shape: "circle"
   quests: [

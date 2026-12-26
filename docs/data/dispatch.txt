@@ -139,6 +139,13 @@ w15 processor *|把指令串起来|A longer instruction|供电稳定后完成一
 ?1345 stellar_generator star_power|没有日出的早晨|A morning without dawn|向微型恒星电站供给反物质燃料棒。让它把电送给真实负载，远星基地就有了独立的电源。|Supply a stellar generator with antimatter rods and power a live load. The distant base now has an independent source.
 >1107
 ?1346 service_kit node_repaired|检修窗口|A service window|等节点效率下降时，用检修包修复它。可以在轨道页手动操作，也可以让服务仓处理。|Repair a worn node with a service kit. Use the orbital console or let a service port handle it.
+@stellar 13 main artificial_star_core|Ⅴ　恒星纪元|V   Stellar Era|戴森云已点亮，现在把微缩恒星锁进地面磁环反应堆，用深空无限研究让整个星区永续运转。|The swarm is lit. Confine a miniature star on the ground and push the sector into repeatable deep-space optimization.
+>1344
+1401 rail_ejector tech.automated_sails+sail_service|无人值守的戴森云|Unattended swarm|研究自动补帆，让电磁轨道弹射器在太阳帆退役后自动补射，保持轨道光度恒定。|Research automated sails and let the rail ejector replace retired sails automatically.
+1402 logistics_vessel tech.logistics_autonomy|双程满载的船队|Loaded both ways|研究远航调配，开放星际货船返程配载，让跨星系干线彻底告别空舱返航。|Research freight autonomy to enable loaded return legs across star systems.
+1403 artificial_star_core tech.artificial_star+artificial_star_core|掌中恒星核心|Core of a miniature sun|研究人造恒星，在精装线制造出人造恒星核心，为终局多方块反应堆备好点火炉心。|Research Artificial Star and fabricate an artificial star core for the endgame reactor.
+1404 stellar_generator star_reactor|九阶磁环·人造恒星反应堆|Artificial Star Reactor|按 JEI 或投影蓝图搭建 9×9×9 人造恒星反应堆，投入反物质燃料棒并网发电，释放 192,000 FE/t 的恒星功率。|Assemble the 9x9x9 Artificial Star multiblock reactor, load antimatter fuel rods, and deliver 192,000 FE/t to the grid.
+1405 deep_space_data infinite_research|迈入无尽纪元|Into the infinite era|按 T 打开科技树，切换至「无限研究」分页，消耗深空成果完成首次深空超频。~从今往后，采矿、运力、射线聚焦与矩阵算力将随你的星区无限增长。|Open the tech tree with T, switch to Infinite Research, and complete your first repeatable deep-space upgrade.~Mining, logistics, ray focus, and lab speed now scale without ceiling.
 @stage_materials 2 side transformer|专项　从手摇到并网|Contracts   From cranks to cables|让停电变成可以预料的事。照顾好启动电源，再把高负载迁到独立干线。|Plan for a dark shift. Keep a startup source ready and give heavy loads a separate feeder.
 >1
 901 create:hand_crank crank_visit|先用手摇|A little elbow grease|空手使用压板工位的手摇曲柄。矿线刚起步时，手边的动力比远处的电站有用。|Use the hand crank at the press with an empty hand. At a new mine, power within reach beats a distant generator.
@@ -175,6 +182,7 @@ w3 coil -|绕组备件|A spare winding|备一只线圈。做研究样本和配�
 305 maglev_belt maglev_delivery|满速通过|Fast through the turn|让磁轨输送带完成末端交付。先换最忙的一段，弯道附近的拥堵比直线更容易看清。|Deliver into a machine or bin from a magnetic belt. Upgrade the busiest segment first. Queues are easiest to spot near corners.
 1350 pair_loader paired|同车同行|A shared seat|让成对装载机把两份同类货物装成一件并送出。不同批次的来源标记可能让它们无法配对。|Dispatch a parcel from the pair loader. It joins identical goods. Lots with different origin marks may have to travel separately.
 1351 pair_unloader unpaired|拆包入库|Split on arrival|让拆包机送出还原的货物。下游来不及取走时，未送出的部分留在机内。|Deliver unpacked items from the unloader. Slow receivers leave the rest safely inside.
+1411 priority_splitter priority_routed|优先与过滤分流|Priority routing|放置优先分流合流器：空手潜行右键切换优先出口，副手持样本用调度器潜行右键设过滤，让主线永不缺料、余料自动溢出。|Place a Priority Splitter: empty-hand sneak-right-click cycles output priority, terminal sneak-right-click sets offhand filter or input priority.
 >9
 906 warehouse process_at_mine|矿区先炼|Smelt at the mine|完成一票在矿区加工的短驳单。让自动冶炼炉靠近发货台，把冶炼后的金属送进货台。|Complete a short haul processed at the mine. Put the smelter near the shipping dock and load finished metal.
 15 smelter process_on_arrival|到厂再炼|Smelt on arrival|再签收一票到厂加工的短驳单。原矿先运到收货仓，让附近的自动冶炼炉吃掉带单号的料。|Close an order processed on arrival. Ship raw ore and run the marked lot through a smelter near the warehouse.
@@ -277,3 +285,7 @@ w17 particle_container *|粒子容器|A particle chamber|让装配台完成粒�
 1010 rail_ejector tech.automated_sails|托管日落|An unattended sunset|用深空样本研究自动补帆。在轨道页设定补充目标，给弹射器留够后续库存。|Use deep space studies to unlock automatic replenishment. Set a target on the ring and keep the ejector stocked.
 1386 rail_ejector sail_service|帆面轮换|Relief sails|让自动弹射实际补上一片退役的帆。配额已满时无需改动，过期后装置会自行恢复工作。|Have the automated ejector replace a retired sail. Once the target is full, it waits for another expiry.
 1387 orbital_line parallel_run|并行交件|Parallel delivery|让一条支持并行的制造线同时完成多批订单。检查工位数、输入余量以及能源仓的供电能力。|Complete multiple batches together on a capable fabrication line. Check work cells, available feed and inlet power.
+>802
+1412 factory_blueprint blueprint_pasted|整线复制粘贴|Copy and paste lines|制作产线蓝图册，右键两点框选传送带与机器，潜行右键空气旋转朝向，潜行右键地面一键按库存复刻整条产线。|Craft a Factory Blueprint, right-click two corners to copy a line, sneak-use in air to rotate, and sneak-right-click ground to build from inventory.
+1413 structure_projector site_packed|一键打包拆解|One-click dismantle|手持结构投影仪对准已建多方块主控打开控制台，双击「一键拆解」即可无损回收全部结构方块，迁移厂区再无负担。|Inspect a multiblock with the Structure Projector and double-click Dismantle to safely pack every structure block back into your inventory.
+1414 terminal telemetry_opened|全厂实时看板|Factory telemetry|按下 P 键打开全厂生产与电网统计面板，实时查看各物品每分钟产出与消耗、各星区电网负载及货站告警。|Press P to open the Factory Telemetry dashboard for real-time items/min, per-dimension grid load, and station alerts.

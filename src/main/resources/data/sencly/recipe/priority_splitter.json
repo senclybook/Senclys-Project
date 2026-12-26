@@ -1,0 +1,21 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "mechanization",
+  "category": "redstone",
+  "pattern": [
+    "ICI",
+    "SMS",
+    "IWI"
+  ],
+  "key": {
+    "I": { "item": "minecraft:iron_ingot" },
+    "C": { "item": "sencly:circuit" },
+    "S": { "item": "sencly:splitter" },
+    "M": { "item": "sencly:sorter" },
+    "W": { "item": "sencly:copper_wire" }
+  },
+  "result": {
+    "id": "sencly:priority_splitter",
+    "count": 1
+  }
+}

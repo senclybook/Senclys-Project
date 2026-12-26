@@ -28,7 +28,7 @@ public final class MultiblockNet {
     public record Bill(String id,int need,int available,int giveBack){}
     public record Hologram(ResourceLocation dimension,BlockPos origin,long session,String blueprint,int version,
             int tiers,Facing facing,int layer,boolean whole,int crates,boolean canBuild,String fault,String gate,
-            List<Ghost> ghosts,List<Bill> bills,boolean open,SitePalette choices,boolean history) implements CustomPacketPayload {
+            List<Ghost> ghosts,List<Bill> bills,boolean open,SitePalette choices,boolean history,boolean canDismantle) implements CustomPacketPayload {
         static final Type<Hologram> TYPE=new Type<>(ResourceLocation.parse("sencly:multiblock_hologram"));
         static final StreamCodec<RegistryFriendlyByteBuf,Hologram> CODEC=StreamCodec.ofMember(Hologram::write,Hologram::read);
         @Override public Type<Hologram> type(){return TYPE;}
@@ -39,7 +39,7 @@ public final class MultiblockNet {
         private void write(RegistryFriendlyByteBuf b){
             b.writeResourceLocation(dimension);b.writeBlockPos(origin);b.writeLong(session);
             b.writeUtf(blueprint,80);b.writeByte(version);b.writeByte(tiers);b.writeEnum(facing);b.writeByte(layer);
-            b.writeBoolean(whole);b.writeByte(crates);b.writeBoolean(canBuild);b.writeUtf(fault,64);b.writeUtf(gate,80);b.writeBoolean(open);b.writeVarInt(choices.code());b.writeBoolean(history);
+            b.writeBoolean(whole);b.writeByte(crates);b.writeBoolean(canBuild);b.writeUtf(fault,64);b.writeUtf(gate,80);b.writeBoolean(open);b.writeVarInt(choices.code());b.writeBoolean(history);b.writeBoolean(canDismantle);
             Map<String,Integer> palette=new LinkedHashMap<>();
             for(Ghost g:ghosts){
                 palette.computeIfAbsent(g.expected,k->palette.size());
@@ -66,7 +66,7 @@ public final class MultiblockNet {
             Facing facing=b.readEnum(Facing.class);int layer=b.readByte();
             boolean all=b.readBoolean();int crates=b.readByte();boolean ready=b.readBoolean();
             String fault=b.readUtf(64),gate=b.readUtf(80);boolean open=b.readBoolean();
-            SitePalette choices=new SitePalette(b.readVarInt());boolean history=b.readBoolean();
+            SitePalette choices=new SitePalette(b.readVarInt());boolean history=b.readBoolean();boolean canDismantle=b.readBoolean();
             String[] palette=new String[size(b,8192)];
             for(int i=0;i<palette.length;i++)palette[i]=b.readUtf(256);
             List<Ghost> ghosts=new ArrayList<>();
@@ -76,20 +76,23 @@ public final class MultiblockNet {
             }
             List<Bill> bills=new ArrayList<>();
             for(int i=size(b,256);i>0;i--)bills.add(new Bill(b.readUtf(256),b.readVarInt(),b.readVarInt(),b.readVarInt()));
-            return new Hologram(dim,origin,session,id,version,tiers,facing,layer,all,crates,ready,fault,gate,List.copyOf(ghosts),List.copyOf(bills),open,choices,history);
+            return new Hologram(dim,origin,session,id,version,tiers,facing,layer,all,crates,ready,fault,gate,List.copyOf(ghosts),List.copyOf(bills),open,choices,history,canDismantle);
         }
     }
-    public record Request(long session,int version,int tiers,Facing facing,int layer,boolean whole,boolean build,SitePalette choices)
+    public record Request(long session,int version,int tiers,Facing facing,int layer,boolean whole,boolean build,SitePalette choices,boolean dismantle)
             implements CustomPacketPayload {
+        public Request(long session,int version,int tiers,Facing facing,int layer,boolean whole,boolean build,SitePalette choices){
+            this(session,version,tiers,facing,layer,whole,build,choices,false);
+        }
         static final Type<Request> TYPE=new Type<>(ResourceLocation.parse("sencly:site_options"));
         static final StreamCodec<RegistryFriendlyByteBuf,Request> CODEC=StreamCodec.of((b,r)->{
             b.writeLong(r.session);b.writeByte(r.version);b.writeByte(r.tiers);b.writeEnum(r.facing);
-            b.writeByte(r.layer);b.writeBoolean(r.whole);b.writeBoolean(r.build);b.writeVarInt(r.choices.code());
-        },b->new Request(b.readLong(),b.readByte(),b.readByte(),b.readEnum(Facing.class),b.readByte(),b.readBoolean(),b.readBoolean(),new SitePalette(b.readVarInt())));
+            b.writeByte(r.layer);b.writeBoolean(r.whole);b.writeBoolean(r.build);b.writeVarInt(r.choices.code());b.writeBoolean(r.dismantle);
+        },b->new Request(b.readLong(),b.readByte(),b.readByte(),b.readEnum(Facing.class),b.readByte(),b.readBoolean(),b.readBoolean(),new SitePalette(b.readVarInt()),b.readBoolean()));
         @Override public Type<Request> type(){return TYPE;}
     }
     @SubscribeEvent public static void register(RegisterPayloadHandlersEvent event){
-        var registrar=event.registrar("4");
+        var registrar=event.registrar("5");
         registrar.playToClient(Hologram.TYPE,Hologram.CODEC,(msg,ctx)->{
             latest=msg;receivedAtMs=System.currentTimeMillis();
             if(msg.open)SiteScreen.open(msg);
@@ -99,6 +102,12 @@ public final class MultiblockNet {
             var s=SESSIONS.get(p.getUUID());
             if(s==null||request.session!=s.token||!s.valid(p)||s.at==p.serverLevel().getGameTime())return;
             if(!(p.serverLevel().getBlockEntity(s.origin) instanceof MultiblockHost host))return;
+            if(request.dismantle){
+                SESSIONS.remove(p.getUUID());
+                if(Construction.dismantle(p,s.origin,host))inspect(p,s.origin,host,false);
+                else open(p,s.origin,host,s.quote.options(),true);
+                return;
+            }
             if(request.build){confirm(p,s.origin,host);return;}
             int rev=request.version==1&&version(host)!=2&&host.blueprint().historic()!=null?1:2;
             var bp=rev==1?host.blueprint().historic():host.blueprint();
@@ -166,8 +175,9 @@ public final class MultiblockNet {
         var stock=quote.supply().available();
         for(String material:totals)bills.add(new Bill(material,quote.plan().required().getOrDefault(material,0),
                 stock.getOrDefault(material,0),quote.plan().excess().getOrDefault(material,0)));
+        boolean canDismantle=quote.plan().lines().stream().anyMatch(l->l.role()!=Role.CONTROLLER&&l.role()!=Role.AIR&&l.state()==State.PRESENT);
         PacketDistributor.sendToPlayer(p,new Hologram(world.dimension().location(),origin,id,quote.bp().id(),
                 op.version(),op.tiers(),op.facing(),op.layer(),op.whole(),quote.supply().crateCount(),quote.buildable(),
-                quote.fault(),quote.gate(),cells,bills,gui,op.palette(),version(host)!=2&&host.blueprint().historic()!=null));
+                quote.fault(),quote.gate(),cells,bills,gui,op.palette(),version(host)!=2&&host.blueprint().historic()!=null,canDismantle));
     }
 }

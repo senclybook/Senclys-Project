@@ -25,7 +25,7 @@ final class SiteScreen extends Screen {
     private final Map<String,Slot> interchangeable=new LinkedHashMap<>();
     private final Set<String> pinned=new HashSet<>();
     private final List<Component> hoverLines=new ArrayList<>();
-    private long sent;
+    private long sent,dismantleArmed;
     private record Hit(int x,int y,int w,int h,Runnable action){
         boolean holds(double u,double v){return x<=u&&u<x+w&&y<=v&&v<y+h;}
     }
@@ -200,10 +200,24 @@ final class SiteScreen extends Screen {
         if(problem!=null)text(g,translatable("build.sencly.point",
             translatable("build.sencly."+problem.state().name().toLowerCase(Locale.ROOT)),problem.pos().toShortString()),169,182,136,AMBER);
         else text(g,translatable("build.sencly.keys"),169,182,136,BLUE);
-        button(g,7,198,70,translatable("build.sencly.preview"),BLUE,mx,my,this::onClose);
-        button(g,79,198,63,translatable("build.sencly.off"),BLUE,mx,my,()->{MultiblockNet.clearPreview();onClose();});
-        button(g,144,198,68,translatable("build.sencly.refresh"),INK,mx,my,()->change(version,tiers,face,ly,whole,false));
-        button(g,214,198,91,translatable(data.canBuild()?"build.sencly.confirm":"build.sencly.hold"),
+        button(g,7,198,54,translatable("build.sencly.preview"),BLUE,mx,my,this::onClose);
+        button(g,63,198,46,translatable("build.sencly.off"),BLUE,mx,my,()->{MultiblockNet.clearPreview();onClose();});
+        button(g,111,198,48,translatable("build.sencly.refresh"),INK,mx,my,()->change(version,tiers,face,ly,whole,false));
+        boolean armed=dismantleArmed!=0&&net.minecraft.Util.getMillis()-dismantleArmed<3000;
+        if(data.canDismantle()){
+            button(g,161,198,58,translatable(armed?"build.sencly.dismantle_yes":"build.sencly.dismantle"),
+                armed?0xffff7d68:AMBER,mx,my,()->{
+                    long now=net.minecraft.Util.getMillis();
+                    if(dismantleArmed!=0&&now-dismantleArmed<3000){
+                        dismantleArmed=0;
+                        PacketDistributor.sendToServer(new Request(data.session(),version,tiers,face,ly,whole,false,data.choices(),true));
+                        onClose();
+                    }else{
+                        dismantleArmed=now;
+                    }
+                });
+        }
+        button(g,221,198,84,translatable(data.canBuild()?"build.sencly.confirm":"build.sencly.hold"),
             data.canBuild()?GREEN:0xff91aab4,mx,my,()->{if(data.canBuild())change(version,tiers,face,ly,whole,true);});
         g.pose().popPose();
         if(!hoverLines.isEmpty())g.renderComponentTooltip(font,hoverLines,mouseX,mouseY);

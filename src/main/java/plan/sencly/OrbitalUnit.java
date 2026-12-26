@@ -191,12 +191,14 @@ abstract class OrbitalUnit extends BaseContainerBlockEntity implements IEnergySt
     }
     int credit(ServerLevel world,DysonLedger.Ring project,DysonMath.Path given,int watts,int peers){
         if(isRemoved()||level!=world||!formed||!sky(world)||!project.enabled||!intact(world)){stopped();return 0;}
-        int gain=Math.min(receiverRoom(world),given.delivered(watts));
+        int rayLvl=Research.infiniteLevel(world,ownerTeam,plan.sencly.research.InfiniteTech.Track.RAY_FOCUS);
+        int delivered=plan.sencly.research.InfiniteTech.Track.RAY_FOCUS.scale(given.delivered(watts),rayLvl);
+        int gain=Math.min(receiverRoom(world),delivered);
         if(gain<=0){stopped();return 0;}
         if(lensTicks<=0&&countFuel()>0){consume();lensTicks=LENS_DURATION_TICKS;}
         if(lensTicks>0)lensTicks--;
         ports=peers;lastDraw=watts;lastOutput=gain;
-        if(photons)capture(world,gain);else energy+=gain;
+        if(photons)capture(world,gain);else { energy+=gain; FactoryTelemetry.power(world,ownerTeam,gain,lastOutput); }
         continuity=Math.min(CONTINUITY,continuity+1);setChanged();
         if(continuity==1||world.getGameTime()%100==0)Research.record(world,ownerTeam,"orbital_power");
         if(world.getGameTime()%12==0)world.sendParticles(ParticleTypes.END_ROD,aperture.getX()+.5,

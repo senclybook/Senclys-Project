@@ -3,9 +3,11 @@ package plan.sencly;
 import java.util.UUID;
 import java.util.function.Supplier;
 import net.minecraft.core.*;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.*;
 import net.minecraft.world.*;
 import net.minecraft.world.entity.*;
@@ -22,8 +24,10 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.capabilities.*;
 import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.registries.*;
+import plan.sencly.multiblock.*;
 import plan.sencly.research.*;
 
 final class Substation {
@@ -31,7 +35,11 @@ final class Substation {
         TURBINE=plant("gas_turbine",2_400), CYCLE=plant("combined_cycle",9_600),
         STAR=plant("stellar_generator",48_000);
     static final Supplier<BlockEntityType<Unit>> TYPE=Industry.TYPES.register("substation",()->
-        BlockEntityType.Builder.of(Unit::new,TRANSFORMER.get(),TURBINE.get(),CYCLE.get(),STAR.get()).build(null));
+        BlockEntityType.Builder.of(Substation::createUnit,TRANSFORMER.get(),TURBINE.get(),CYCLE.get(),STAR.get()).build(null));
+
+    private static Unit createUnit(BlockPos pos,BlockState state){
+        return state.is(STAR.get())?new StarUnit(pos,state):new Unit(pos,state);
+    }
 
     static DeferredBlock<Plant> plant(String id,int generation) {
         var value=Industry.BLOCKS.registerBlock(id,p->new Plant(p,generation),
@@ -61,17 +69,19 @@ final class Substation {
             b.add(BlockStateProperties.HORIZONTAL_FACING,WorkshopVisual.WORKING);
         }
         @Override public BlockState getStateForPlacement(BlockPlaceContext ctx){
-            return defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,ctx.getHorizontalDirection());
+            return defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,
+                generation==48_000?ctx.getHorizontalDirection().getOpposite():ctx.getHorizontalDirection());
         }
         @Override public void setPlacedBy(Level l,BlockPos p,BlockState state,LivingEntity owner,ItemStack stack) {
             if(owner instanceof ServerPlayer sp && l.getBlockEntity(p) instanceof Unit u)u.claim(sp);
         }
-        @Override public BlockEntity newBlockEntity(BlockPos pos,BlockState state){return new Unit(pos,state);}
+        @Override public BlockEntity newBlockEntity(BlockPos pos,BlockState state){return createUnit(pos,state);}
         @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level l,BlockState state,BlockEntityType<T> type){
             return !l.isClientSide && type==TYPE.get()?(w,p,s,b)->((Unit)b).tick((ServerLevel)w):null;
         }
         @Override protected ItemInteractionResult useItemOn(ItemStack stack,BlockState state,Level l,BlockPos pos,Player player,InteractionHand hand,BlockHitResult hit){
-            if(generation==0||Unit.burnTime(stack,generation)==0)return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            if(stack.is(MultiblockBlocks.PROJECTOR.get()))return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            if(generation==0||Unit.burnTime(stack,generation,false)==0)return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
             if(player instanceof ServerPlayer p && l.getBlockEntity(pos) instanceof Unit unit&&unit.claim(p)) {
                 int used=stack.getCount()-unit.fuel.insertItem(0,stack.copy(),false).getCount();
                 if(!p.isCreative())stack.shrink(used);
@@ -85,6 +95,9 @@ final class Substation {
                     unit.mode=(unit.mode+1)%6;
                     unit.setChanged();
                     GridRouter.invalidate(p.serverLevel(),pos);
+                } else if(unit instanceof StarUnit star && p.isShiftKeyDown() && unit.claim(p)) {
+                    MultiblockBlocks.ProjectorItem.inspect(p.serverLevel(),p,pos,star);
+                    return InteractionResult.sidedSuccess(l.isClientSide);
                 }
                 unit.show(p);
             }
@@ -99,46 +112,50 @@ final class Substation {
         }
     }
 
-    static final class Unit extends BlockEntity implements IEnergyStorage {
+    static class Unit extends BlockEntity implements IEnergyStorage {
         private static final int CAP=1_280_000;
-        private final int generation;
-        private int energy,burn,mode,received,sent,remainder,lastSent;
+        final int generation;
+        int energy,burn,mode,received,sent,remainder,lastSent;
         private long tick=Long.MIN_VALUE;
-        private UUID team;
-        private boolean dispatch;
+        UUID team;
+        boolean dispatch;
         final ItemStackHandler fuel=new ItemStackHandler(1){
-            @Override public boolean isItemValid(int slot,ItemStack stack){return !transformer() && burnTime(stack,generation)>0;}
+            @Override public boolean isItemValid(int slot,ItemStack stack){return !transformer() && burnTime(stack,generation,false)>0;}
             @Override protected void onContentsChanged(int slot){setChanged();}
         };
         Unit(BlockPos pos,BlockState state){
             super(TYPE.get(),pos,state);generation=((Plant)state.getBlock()).generation;
         }
-        static int burnTime(ItemStack s,int generation){
+        static int burnTime(ItemStack s,int generation){return burnTime(s,generation,false);}
+        static int burnTime(ItemStack s,int generation,boolean reactor){
             if(s.isEmpty()||generation==0)return 0;
-            if(generation==48000)return s.is(ProductionParts.item("antimatter_fuel_rod"))?1200:0;
+            if(generation==48000)return s.is(ProductionParts.item("antimatter_fuel_rod"))?(reactor?1800:1200):0;
             return switch(BuiltInRegistries.ITEM.getKey(s.getItem()).toString()){
                 case "sencly:refined_fuel"->100;
-                
                 case "sencly:fuel_pellet"->260;
                 default->0;
             };
         }
-        private boolean claim(ServerPlayer p){
-            if(!plan.sencly.multiblock.MultiblockHost.editAllowed(p,worldPosition))return false;
+        boolean claim(ServerPlayer p){
+            if(!MultiblockHost.editAllowed(p,worldPosition))return false;
             UUID key=Research.teamId(p);
             if(key==null)return false;
             if(team==null){team=key;setChanged();}
             return team.equals(key);
         }
-        private void show(ServerPlayer player){
+        void show(ServerPlayer player){
             player.displayClientMessage(transformer()?
                 Component.translatable("grid.sencly.transformer",GridPhysics.voltage(inputTier()),GridPhysics.voltage(outputTier()),lastSent,out().getName()):
-                Component.translatable("grid.sencly.generation",generation,lastSent,energy,fuel.getStackInSlot(0).getCount()),true);
+                Component.translatable("grid.sencly.generation",effectiveGeneration(),lastSent,energy,fuel.getStackInSlot(0).getCount()),true);
         }
         boolean transformer(){return generation==0;}
         Direction out(){return getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING);}
         int inputTier(){return transformer()?mode/2+mode%2:-1;}
         int outputTier(){return transformer()?mode/2+1-mode%2:((Plant)getBlockState().getBlock()).band();}
+        int effectiveGeneration(){return generation;}
+        int capacity(){return CAP;}
+        int maxExport(){return GridPhysics.rating(outputTier());}
+        boolean reactorFormed(){return false;}
         private void refresh(){
             if(level!=null&&tick!=level.getGameTime()){tick=level.getGameTime();sent=received=0;}
         }
@@ -147,31 +164,43 @@ final class Substation {
                 WorkshopVisual.set(server,worldPosition,false);return;
             }
             refresh();
+            int gen=effectiveGeneration();
+            int cap=capacity();
             boolean producing=false;
-            if(!transformer()&&energy<=CAP-generation&&!server.hasNeighborSignal(worldPosition)){
+            if(!transformer()&&energy<=cap-gen&&!server.hasNeighborSignal(worldPosition)){
                 if(burn==0) {
-                    burn=burnTime(fuel.getStackInSlot(0),generation);
-                    if(burn>0)fuel.extractItem(0,1,false);
+                    ItemStack stack=fuel.getStackInSlot(0);
+                    burn=burnTime(stack,generation,reactorFormed());
+                    if(burn>0){
+                        Item consumed=stack.getItem();
+                        fuel.extractItem(0,1,false);
+                        FactoryTelemetry.consumed(server,team,consumed,1);
+                    }
                 }
-                if(burn>0){energy+=generation;burn--;producing=true;setChanged();}
+                if(burn>0){energy+=gen;burn--;producing=true;setChanged();}
             }
-            int available=Math.min(energy,GridPhysics.rating(outputTier())-sent);
+            int available=Math.min(energy,maxExport()-sent);
             lastSent=0;
             if(available>0){
                 dispatch=true;
-                try{ lastSent=PowerGrid.distribute(server,worldPosition,available); }
+                try{ lastSent=exportPower(server,available); }
                 finally{dispatch=false;}
                 if(lastSent>0){
                     sent+=lastSent;energy-=lastSent;setChanged();
                     Research.record(server,team,transformer()?"transformed":generation==2400?"gas_power":generation==9600?"cycle_power":"star_power");
+                    if(reactorFormed())Research.record(server,team,"star_reactor");
                 }
             }
+            if(!transformer()&&(producing||lastSent>0))FactoryTelemetry.power(server,team,producing?gen:0,lastSent);
             WorkshopVisual.set(server,worldPosition,producing||lastSent>0);
+        }
+        int exportPower(ServerLevel server,int available){
+            return PowerGrid.distribute(server,worldPosition,available);
         }
         @Override public int receiveEnergy(int max,boolean simulate){
             if(!canReceive()||max<=0)return 0;
             refresh();
-            int take=Math.min(Math.min(GridPhysics.rating(inputTier())-received,CAP-energy),max);
+            int take=Math.min(Math.min(GridPhysics.rating(inputTier())-received,capacity()-energy),max);
             if(take<=0)return 0;
             if(!simulate){
                 int work=take*GridPhysics.EFFICIENCY+remainder;
@@ -183,14 +212,14 @@ final class Substation {
         @Override public int extractEnergy(int max,boolean simulate){
             if(!canExtract()||max<=0)return 0;
             refresh();
-            int take=Math.min(Math.min(GridPhysics.rating(outputTier())-sent,energy),max);
+            int take=Math.min(Math.min(maxExport()-sent,energy),max);
             if(take>0&&!simulate){sent+=take;energy-=take;setChanged();}
             return Math.max(0,take);
         }
         @Override public boolean canReceive(){return transformer() && !isRemoved() && !dispatch;}
         @Override public boolean canExtract(){return !transformer() && !isRemoved() && !dispatch;}
         @Override public int getEnergyStored(){return energy;}
-        @Override public int getMaxEnergyStored(){return CAP;}
+        @Override public int getMaxEnergyStored(){return capacity();}
         @Override protected void saveAdditional(CompoundTag tag,HolderLookup.Provider p){
             super.saveAdditional(tag,p);
             if(team!=null)tag.putUUID("team",team);
@@ -201,8 +230,128 @@ final class Substation {
             super.loadAdditional(tag,p);
             team=tag.hasUUID("team")?tag.getUUID("team"):null;
             if(tag.contains("Fuel"))fuel.deserializeNBT(p,tag.getCompound("Fuel"));
-            energy=Math.clamp(tag.getInt("FE"),0,CAP);burn=Math.clamp(tag.getInt("Burn"),0,generation==48000?1200:260);
+            energy=Math.clamp(tag.getInt("FE"),0,capacity());
+            burn=Math.clamp(tag.getInt("Burn"),0,generation==48000?1800:260);
             mode=Math.clamp(tag.getInt("Mode"),0,5);remainder=Math.clamp(tag.getInt("Residue"),0,9999);
+        }
+    }
+
+    /**
+     * Artificial Star Reactor controller (sencly:stellar_generator).
+     * Operates standalone at 48,000 FE/t for backward compatibility, and overclocks to 192,000 FE/t
+     * with 1.5x fuel efficiency, 4x 64k FE/t generator buses, and a live 3D miniature star core
+     * once the 9x9x9 MultiblockBlueprint.ARTIFICIAL_STAR containment sphere is formed.
+     */
+    static final class StarUnit extends Unit implements MultiblockHost {
+        private static final int REACTOR_GEN = 192_000;
+        private static final int REACTOR_CAP = 4_000_000;
+        private static final int REACTOR_EXPORT = 256_000;
+        boolean formed;
+        boolean clientActive;
+        MultiblockBlueprint.Facing front = MultiblockBlueprint.Facing.NORTH;
+        private long nextCheck = Long.MIN_VALUE;
+
+        StarUnit(BlockPos pos, BlockState state) {
+            super(pos, state);
+            front = MultiblockVisual.front(state);
+        }
+
+        @Override public UUID factoryTeam() { return team; }
+        @Override public MultiblockBlueprint blueprint() { return MultiblockBlueprint.ARTIFICIAL_STAR; }
+        @Override public MultiblockBlueprint.Facing preferredFacing() { return front; }
+        @Override public IItemHandler multiblockItems() { return formed && !isRemoved() ? fuel : null; }
+        @Override public int receiveMultiblockEnergy(int maxReceive, boolean simulate) { return 0; }
+        @Override public boolean isEnergyProducer() { return true; }
+        @Override public int extractMultiblockEnergy(int maxExtract, boolean simulate) { return extractEnergy(maxExtract, simulate); }
+        @Override boolean reactorFormed() { return formed; }
+        @Override int effectiveGeneration() { return formed ? REACTOR_GEN : generation; }
+        @Override int capacity() { return formed ? REACTOR_CAP : super.capacity(); }
+        @Override int maxExport() { return formed ? REACTOR_EXPORT : super.maxExport(); }
+
+        @Override public MultiblockBlueprint.CheckResult checkAndUpdate(ServerLevel world) {
+            var res = MultiblockHost.validateAndBind(world, worldPosition, MultiblockBlueprint.ARTIFICIAL_STAR, front);
+            boolean changed = formed != res.formed() || front != res.facing();
+            formed = res.formed();
+            front = res.facing();
+            nextCheck = world.getGameTime() + (formed ? 80 : 25);
+            if (changed) {
+                setChanged();
+                world.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+            }
+            return res;
+        }
+
+        @Override void tick(ServerLevel server) {
+            if (server.getGameTime() >= nextCheck) checkAndUpdate(server);
+            boolean beforeActive = burn > 0;
+            super.tick(server);
+            boolean nowActive = burn > 0;
+            if (formed && nowActive && server.getGameTime() % 6 == 0) {
+                var center = MultiblockHost.toBlockPos(front.toWorld(MultiblockHost.toPos(worldPosition), 0, 3, 4));
+                server.sendParticles(ParticleTypes.END_ROD, center.getX() + 0.5, center.getY() + 0.5, center.getZ() + 0.5,
+                    4, 0.55, 0.55, 0.55, 0.02);
+                server.sendParticles(ParticleTypes.FLAME, center.getX() + 0.5, center.getY() + 0.5, center.getZ() + 0.5,
+                    3, 0.35, 0.35, 0.35, 0.015);
+            }
+            if (beforeActive != nowActive && formed) {
+                server.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+            }
+        }
+
+        @Override int exportPower(ServerLevel server, int available) {
+            int total = 0;
+            if (formed) {
+                for (BlockPos hatch : MultiblockHost.boundEnergyHatches(this)) {
+                    int rem = Math.min(available - total, GridPhysics.rating(3));
+                    if (rem <= 0) break;
+                    if (!server.hasChunkAt(hatch)) continue;
+                    total += PowerGrid.distribute(server, hatch, rem);
+                }
+            }
+            int directRem = Math.min(available - total, GridPhysics.rating(3));
+            if (directRem > 0) total += PowerGrid.distribute(server, worldPosition, directRem);
+            return total;
+        }
+
+        @Override void show(ServerPlayer player) {
+            if (formed) {
+                player.displayClientMessage(Component.translatable("grid.sencly.star_reactor",
+                    effectiveGeneration(), lastSent, energy, fuel.getStackInSlot(0).getCount()), true);
+            } else {
+                super.show(player);
+            }
+        }
+
+        @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider p) {
+            super.saveAdditional(tag, p);
+            tag.putBoolean("Formed", formed);
+            tag.putString("Front", front.name());
+        }
+
+        @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider p) {
+            formed = tag.getBoolean("Formed");
+            try { front = MultiblockBlueprint.Facing.valueOf(tag.getString("Front")); }
+            catch (IllegalArgumentException ignored) {}
+            super.loadAdditional(tag, p);
+        }
+
+        @Override public CompoundTag getUpdateTag(HolderLookup.Provider p) {
+            CompoundTag tag = new CompoundTag();
+            tag.putBoolean("Formed", formed);
+            tag.putBoolean("Active", burn > 0);
+            tag.putString("Front", front.name());
+            return tag;
+        }
+
+        @Override public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider p) {
+            formed = tag.getBoolean("Formed");
+            clientActive = tag.getBoolean("Active");
+            try { front = MultiblockBlueprint.Facing.valueOf(tag.getString("Front")); }
+            catch (IllegalArgumentException ignored) {}
+        }
+
+        @Override public ClientboundBlockEntityDataPacket getUpdatePacket() {
+            return ClientboundBlockEntityDataPacket.create(this);
         }
     }
 }

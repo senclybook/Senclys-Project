@@ -34,7 +34,7 @@ final class CreativeTabs {
                     "accumulator", "line_probe", "wind_turbine", "solar_panel", "thermal_generator",
                     "energy_cell", "energy_exchanger", "smelter", "crusher", "refiner", "assembler", "mute_button");
                 // Solid and liquid transport.
-                add(output, "sencly", "belt", "timing_belt", "maglev_belt", "pair_loader", "pair_unloader", "splitter", "sorter", "warehouse", "handoff", "jam_alarm",
+                add(output, "sencly", "belt", "timing_belt", "maglev_belt", "pair_loader", "pair_unloader", "splitter", "priority_splitter", "sorter", "factory_blueprint", "warehouse", "handoff", "jam_alarm",
                     "fluid_tank", "fluid_pipe", "fluid_pump");
                 // Intermediate materials in production order, then matrix research and chemistry.
                 add(output, "sencly", "copper_wire", "coil", "machine_frame", "circuit", "motor",

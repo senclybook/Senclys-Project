@@ -255,18 +255,40 @@ final class PlantWork {
         }
         String completed=running;
         plant.itemsPort.stacks=items.after();plant.fluids.commit(media);
-        if(!r.deposit().isEmpty())for(var out:r.products())
-            FreightOrders.mine(world,plant.team,plant.getBlockPos(),out,out.getCount()*batch);
+        if(!r.deposit().isEmpty())for(var out:r.products()){
+            int extra=0;
+            if(plant.station.equals("mining_field")){
+                int infLvl=Research.infiniteLevel(world,plant.team,plan.sencly.research.InfiniteTech.Track.MINING_YIELD);
+                if(infLvl>0) extra=plan.sencly.research.InfiniteTech.Track.MINING_YIELD.extraYield(infLvl,world.random.nextInt(100))*batch;
+                if(extra>0){
+                    var bonus=out.copyWithCount(extra);
+                    for(int slot=PlantStock.OUTPUT;slot<PlantStock.SIZE&&!bonus.isEmpty();slot++){
+                        var cur=plant.itemsPort.stacks.get(slot);
+                        if(cur.isEmpty()){plant.itemsPort.stacks.set(slot,bonus.copy());bonus=ItemStack.EMPTY;}
+                        else if(ItemStack.isSameItemSameComponents(cur,bonus)&&cur.getCount()<cur.getMaxStackSize()){
+                            int add=Math.min(bonus.getCount(),cur.getMaxStackSize()-cur.getCount());
+                            cur.grow(add);bonus.shrink(add);
+                        }
+                    }
+                }
+            }
+            FreightOrders.mine(world,plant.team,plant.getBlockPos(),out,out.getCount()*batch+extra);
+        }
         if(!r.products().isEmpty()&&r.inputs().size()==1){
             for(var feed:items.used())FreightOrders.processed(world,plant.team,plant.getBlockPos(),
                 completed,feed,feed.getCount(),r.products().getFirst());
         }
         FreightOrders.consumed(world,plant.team,items.used());
+        for(var feed:items.used())FactoryTelemetry.consumed(world,plant.team,feed.getItem(),feed.getCount());
         if(!key(r).isEmpty())catalystWear.put(key(r),items.wear());
         clear();plant.setChanged();
         Research.record(world,plant.team,"operate_"+plant.station);
         Research.record(world,plant.team,DispatchGuide.operation(ResourceLocation.parse(completed)));
-        for(var out:r.products())Research.produced(world,plant.team,out);
+        for(var out:r.products()){
+            Research.produced(world,plant.team,out);
+            FactoryTelemetry.produced(world,plant.team,out.getItem(),out.getCount()*batch);
+        }
+        if(r.generator())FactoryTelemetry.power(world,plant.team,r.rate(),r.rate());
         if(plant.station.equals("shipyard"))Research.record(world,plant.team,"ground_test");
         if(GridSettings.get(world).service&&r.discharges().stream().anyMatch(ProcessFluids::gas)
                 &&plant.fluids.exhaustBackedUp()&&!plant.quiet){

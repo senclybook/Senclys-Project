@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "sencly:block/priority_splitter", "y": 0 },
+    "facing=east": { "model": "sencly:block/priority_splitter", "y": 90 },
+    "facing=south": { "model": "sencly:block/priority_splitter", "y": 180 },
+    "facing=west": { "model": "sencly:block/priority_splitter", "y": 270 }
+  }
+}

@@ -17,6 +17,7 @@ final class TeamProgress extends SavedData {
         final Set<String> facts = new TreeSet<>();
         final Map<String, Integer> work = new LinkedHashMap<>();
         final Map<String, Long> advanced = new HashMap<>();
+        final Map<String, Integer> infinite = new LinkedHashMap<>();
         CompoundTag personal = new CompoundTag();
         boolean treeUnlocked;
     }
@@ -62,7 +63,7 @@ final class TeamProgress extends SavedData {
 
     @Override public CompoundTag save(CompoundTag tag, HolderLookup.Provider lookup) {
         if (!valid) throw new IllegalStateException("Invalid team research file");
-        tag.putInt("Version", 3);
+        tag.putInt("Version", 4);
         var records = new CompoundTag();
         teams.forEach((id, entry) -> {
             var record = new CompoundTag();
@@ -80,6 +81,9 @@ final class TeamProgress extends SavedData {
                 jobs.add(job);
             });
             record.put("ResearchJobs",jobs);
+            var inf = new CompoundTag();
+            entry.infinite.forEach((track, lvl) -> { if (lvl > 0) inf.putInt(track, lvl); });
+            record.put("Infinite", inf);
             record.put("Personal", entry.personal.copy());
             record.putBoolean("TreeUnlocked", entry.treeUnlocked);
             records.put(id.toString(), record);
@@ -97,7 +101,7 @@ final class TeamProgress extends SavedData {
         result.valid = false;
         try {
             int schema=tag.getInt("Version");
-            if (schema<1 || schema>3 || !tag.contains("Teams",Tag.TAG_COMPOUND)
+            if (schema<1 || schema>4 || !tag.contains("Teams",Tag.TAG_COMPOUND)
                     || !tag.contains("Imported",Tag.TAG_COMPOUND)) return result;
             var records = tag.getCompound("Teams");
             for (String id : records.getAllKeys()) {
@@ -123,6 +127,15 @@ final class TeamProgress extends SavedData {
                         int ticks = job.getInt("Ticks");
                         if (name.isBlank() || ticks < 1 || ticks > 72000 || entry.known.contains(name) ||
                                 entry.work.putIfAbsent(name,ticks)!=null) return result;
+                    }
+                }
+                if (schema>=4 && record.contains("Infinite", Tag.TAG_COMPOUND)) {
+                    var inf = record.getCompound("Infinite");
+                    for (String track : inf.getAllKeys()) {
+                        if (!inf.contains(track, Tag.TAG_INT)) return result;
+                        int lvl = inf.getInt(track);
+                        if (lvl < 0 || lvl > InfiniteTech.MAX_LEVEL) return result;
+                        if (lvl > 0 && InfiniteTech.byId(track) != null) entry.infinite.put(track, lvl);
                     }
                 }
                 if (schema<3) {
@@ -151,7 +164,7 @@ final class TeamProgress extends SavedData {
                 if (!result.teams.containsKey(result.legacyOwner)) return result;
             }
             result.valid = true;
-            if(schema<3)result.setDirty();
+            if(schema<4)result.setDirty();
         } catch (IllegalArgumentException invalid) { result.valid = false; }
         return result;
     }

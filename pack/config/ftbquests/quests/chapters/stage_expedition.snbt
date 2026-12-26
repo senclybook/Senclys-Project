@@ -2,7 +2,7 @@
   filename: "stage_expedition"
   id: "5100000000000006"
   group: "5900000000000001"
-  order_index: 10
+  order_index: 11
   icon: { id: "sencly:visor" }
   default_quest_shape: "circle"
   quests: [

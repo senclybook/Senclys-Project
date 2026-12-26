@@ -21,6 +21,9 @@ import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 import plan.sencly.TeamTechNet.*;
+import static plan.sencly.TeamTechNet.CAT_TECH;
+import static plan.sencly.TeamTechNet.CAT_PERSONAL;
+import static plan.sencly.TeamTechNet.CAT_INFINITE;
 
 /** Team tech tree & personal upgrade panel. Opened via [T] once illuminated or at a Matrix Lab. */
 @EventBusSubscriber(modid="sencly",value=Dist.CLIENT)
@@ -31,13 +34,13 @@ public final class TeamTechScreen extends Screen {
 
     private final Map<String,ItemStack> iconCache = new HashMap<>();
     private Snapshot view;
-    private boolean personal;
+    private int tab; // 0 = team tech, 1 = personal perks, 2 = infinite research
     private int page;
     private boolean queue(){
-        return !personal && hasShiftDown() && view.nodes().stream().anyMatch(n->n.id().equals("parallel_lab") && n.done());
+        return tab==CAT_TECH && hasShiftDown() && view.nodes().stream().anyMatch(n->n.id().equals("parallel_lab") && n.done());
     }
     private int pages(){
-        return Math.max(1,((int)view.nodes().stream().filter(n->!n.personal()).count()+19)/20);
+        return Math.max(1,((int)view.nodes().stream().filter(n->n.category()==CAT_TECH).count()+19)/20);
     }
     private void page(int offset){
         page=Math.floorMod(page+offset,pages());
@@ -45,7 +48,7 @@ public final class TeamTechScreen extends Screen {
         noticeTicks=0;
     }
     @Override public boolean mouseScrolled(double mx,double my,double dx,double dy){
-        if(!personal && dy!=0){ page(dy>0?-1:1); return true; }
+        if(tab==CAT_TECH && dy!=0){ page(dy>0?-1:1); return true; }
         return super.mouseScrolled(mx,my,dx,dy);
     }
     private String selection;
@@ -98,7 +101,7 @@ public final class TeamTechScreen extends Screen {
         rowHeight=(h-88)/5;
     }
 
-    private int cols(){ return personal ? 3 : 4; }
+    private int cols(){ return tab==CAT_PERSONAL ? 3 : tab==CAT_INFINITE ? 2 : 4; }
     private int colStep(){ return (w-6)/cols(); }
 
     @Override public void tick(){
@@ -121,7 +124,7 @@ public final class TeamTechScreen extends Screen {
     }
 
     private List<Node> visible(){
-        return view.nodes().stream().filter(n->n.personal()==personal && (personal || n.row()/5==page)).toList();
+        return view.nodes().stream().filter(n->n.category()==tab && (tab!=CAT_TECH || n.row()/5==page)).toList();
     }
 
     private void selectNext(){
@@ -160,22 +163,27 @@ public final class TeamTechScreen extends Screen {
 
     private int left(Node n){return x+6+colStep()*n.col();}
     private int top(Node n){
-        if(personal) return y+44+((h-94)/3)*n.row();
+        if(tab==CAT_PERSONAL) return y+44+((h-94)/3)*n.row();
+        if(tab==CAT_INFINITE) return y+54+((h-108)/2)*n.row();
         if(rowHeight<47) return y+44+rowHeight*(n.row()%5);
         return y+54+rowHeight*(n.row()%5);
     }
-    private int boxHeight(){return personal?(h-94)/3-6:rowHeight-(rowHeight<47?6:18);}
+    private int boxHeight(){
+        if(tab==CAT_PERSONAL) return (h-94)/3-6;
+        if(tab==CAT_INFINITE) return (h-108)/2-10;
+        return rowHeight-(rowHeight<47?6:18);
+    }
     private boolean in(double mx,double my,int a,int b,int width,int height){
         return mx>=a && mx<a+width && my>=b && my<b+height;
     }
 
     @Override public boolean keyPressed(int keyCode,int scanCode,int modifiers){
         if(OPEN.matches(keyCode, scanCode)){ onClose(); return true; }
-        if(!personal && (keyCode==GLFW.GLFW_KEY_PAGE_UP || keyCode==GLFW.GLFW_KEY_PAGE_DOWN)) {
+        if(tab==CAT_TECH && (keyCode==GLFW.GLFW_KEY_PAGE_UP || keyCode==GLFW.GLFW_KEY_PAGE_DOWN)) {
             page(keyCode==GLFW.GLFW_KEY_PAGE_UP?-1:1);return true;
         }
         if(keyCode==GLFW.GLFW_KEY_TAB){
-            personal=!personal;
+            tab=(tab+1)%3;
             selectNext();
             return true;
         }
@@ -216,9 +224,9 @@ public final class TeamTechScreen extends Screen {
     @Override public boolean mouseClicked(double mx,double my,int key){
         if(key!=0) return false;
         if(in(mx,my,x+w-20,y,20,20)){onClose();return true;}
-        if(!personal && in(mx,my,x+145,y,68,20)) { page(mx<x+166?-1:1);return true; }
-        if(in(mx,my,x,y,144,20)){
-            personal=mx>=x+72;
+        if(tab==CAT_TECH && in(mx,my,x+198,y,64,20)) { page(mx<x+218?-1:1);return true; }
+        if(in(mx,my,x,y,195,20)){
+            tab=Math.min(2,(int)(mx-x)/65);
             selectNext();
             return true;
         }
@@ -266,10 +274,10 @@ public final class TeamTechScreen extends Screen {
     }
 
     private static String local(String key,Object... args){return tr("tech."+key,args).getString();}
-    private static boolean inLab(Node n){return !n.personal()&&n.detail().startsWith("#");}
+    private static boolean inLab(Node n){return n.category()==CAT_TECH&&n.detail().startsWith("#");}
     private boolean canPay(Node n){return queue()?n.queueCost(view):n.affordable(view);}
     private int[] quote(Node n) {
-        if(!n.personal()&&(queue()||inLab(n))) {
+        if(n.category()==CAT_TECH&&(queue()||inLab(n))) {
             var project=plan.sencly.research.ResearchTree.NODES.get(n.id());
             if(project!=null)return project.cost().labCost().quantities();
         }
@@ -314,18 +322,19 @@ public final class TeamTechScreen extends Screen {
         g.fill(0,0,width,height,0xa4000712);
         g.fill(x-1,y-1,x+w+1,y+h+1,LINE);
         g.fill(x,y,x+w,y+h,INK);
-        // Header bar with dual tabs
+        // Header bar with triple tabs: team tech | personal perks | infinite deep-space research
         g.fill(x,y,x+w,y+20,PANEL);
-        int tab=x+(personal?72:0);
-        g.fill(tab,y+18,tab+72,y+20,ACTIVE);
-        label(g,local("projects"),x+8,y+6,60,personal?DIM:ACTIVE);
-        label(g,local("perks"),x+80,y+6,60,personal?ACTIVE:DIM);
+        int tabX=x+tab*65;
+        g.fill(tabX,y+18,tabX+65,y+20,tab==CAT_INFINITE?GOLD:ACTIVE);
+        label(g,local("projects"),x+6,y+6,55,tab==CAT_TECH?ACTIVE:DIM);
+        label(g,local("perks"),x+71,y+6,55,tab==CAT_PERSONAL?ACTIVE:DIM);
+        label(g,local("infinite"),x+136,y+6,55,tab==CAT_INFINITE?GOLD:DIM);
         String teamBadge=view.team().isEmpty()?local("no_team"):local(view.unlocked()?"team":"preview",view.name());
-        if(!personal) {
-            g.fill(x+145,y+2,x+213,y+18,LINE);
-            g.drawCenteredString(font,"‹  "+(page+1)+" / "+pages()+"  ›",x+179,y+6,ACTIVE);
+        if(tab==CAT_TECH) {
+            g.fill(x+198,y+2,x+262,y+18,LINE);
+            g.drawCenteredString(font,"‹ "+(page+1)+"/"+pages()+" ›",x+230,y+6,ACTIVE);
         }
-        label(g,teamBadge,x+218,y+6,Math.max(0,w-243),view.team().isEmpty()?GOLD:view.unlocked()?TEXT:DIM);
+        label(g,teamBadge,x+268,y+6,Math.max(0,w-292),view.team().isEmpty()?GOLD:view.unlocked()?TEXT:DIM);
         label(g,"×",x+w-13,y+6,12,TEXT);
 
         // Matrix wallet bar with live matrix icons & tab completion bar
@@ -359,9 +368,11 @@ public final class TeamTechScreen extends Screen {
                 if(parent!=null) drawConnector(g,parent,n,parent.done()?ACTIVE:LINE);
             }
         }
-        if(!personal && rowHeight>=47){
+        if(tab==CAT_TECH && rowHeight>=47){
             for(int i=0;i<5;i++) sectionLabel(g,Component.translatable("tech.sencly.group."+(5*page+i)).getString(),
                 x+8,y+43+rowHeight*i,w-16,i%2==0?DIM:ACTIVE);
+        } else if(tab==CAT_INFINITE) {
+            sectionLabel(g,Component.translatable("infinite.sencly.banner").getString(),x+8,y+43,w-16,GOLD);
         }
 
         // Render node cards with crisp item icons & animated researchable pulse
@@ -412,7 +423,7 @@ public final class TeamTechScreen extends Screen {
             fitLabel(g,price,x+w-8-priceWidth,f+5,priceWidth,ACTIVE);
             fitLabel(g,n.localDetail(),x+8,f+18,w-110,TEXT);
         }
-        String hint=noticeTicks>0?notice:local(personal?"hint_perk":queue()?"hint_lab":"hint");
+        String hint=noticeTicks>0?notice:local(tab==CAT_PERSONAL?"hint_perk":tab==CAT_INFINITE?"hint_infinite":queue()?"hint_lab":"hint");
         fitLabel(g,hint,x+8,f+34,w-110,noticeTicks>0?GOLD:DIM);
         String why=reason(n);
         boolean readyBtn=why.isEmpty();

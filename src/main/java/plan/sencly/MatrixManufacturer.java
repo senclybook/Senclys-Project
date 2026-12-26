@@ -208,6 +208,10 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
             progressCarry = 0;
         }
         int mult = formed ? MultiblockBlueprint.speedNumerator(tiers) : 1; // 2=1.0x, 3=1.5x, 4=2.0x, 5=2.5x
+        if (level instanceof ServerLevel sl) {
+            int labLvl = Research.infiniteLevel(sl, researchTeam, plan.sencly.research.InfiniteTech.Track.LAB_OVERCLOCK);
+            mult = plan.sencly.research.InfiniteTech.Track.LAB_OVERCLOCK.scale(mult, labLvl);
+        }
         // A casing can be removed between the periodic checks. Never commit a batch on a broken tower.
         if (progress + (progressCarry + mult) / 2 >= batch.ticks() && level instanceof ServerLevel server) {
             if (!checkAndUpdate(server).formed() && !batch.product().equals("sencly:power_data")) {
@@ -215,6 +219,8 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
                 return;
             }
             mult = formed ? MultiblockBlueprint.speedNumerator(tiers) : 1;
+            int labLvl = Research.infiniteLevel(server, researchTeam, plan.sencly.research.InfiniteTech.Track.LAB_OVERCLOCK);
+            mult = plan.sencly.research.InfiniteTech.Track.LAB_OVERCLOCK.scale(mult, labLvl);
         }
         energy -= RATE;
         WorkshopVisual.set(level, worldPosition, true);
@@ -233,12 +239,17 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
                     need -= used;
                     if (stack.isEmpty()) items.set(i, ItemStack.EMPTY);
                 }
+                if (level instanceof ServerLevel sl) FactoryTelemetry.consumed(sl, researchTeam, wanted, input.getValue());
             }
-            if (items.get(OUT).isEmpty()) items.set(OUT, new ItemStack(item(batch.product()), OUTPUT_COUNT));
+            Item productItem = item(batch.product());
+            if (items.get(OUT).isEmpty()) items.set(OUT, new ItemStack(productItem, OUTPUT_COUNT));
             else items.get(OUT).grow(OUTPUT_COUNT);
             progress = 0;
             progressCarry = 0;
-            if(level instanceof ServerLevel server) Research.produced(server,researchTeam,items.get(OUT));
+            if(level instanceof ServerLevel server) {
+                Research.produced(server,researchTeam,items.get(OUT));
+                FactoryTelemetry.produced(server,researchTeam,productItem,OUTPUT_COUNT);
+            }
             MachineFx.MATRIX.pulse(level, worldPosition, Direction.NORTH, true);
         }
         setChanged();

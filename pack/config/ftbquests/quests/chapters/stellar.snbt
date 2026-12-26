@@ -1,0 +1,85 @@
+{
+  filename: "stellar"
+  id: "5100000000000013"
+  group: "5900000000000002"
+  order_index: 7
+  icon: { id: "sencly:artificial_star_core" }
+  default_quest_shape: "circle"
+  quests: [
+    {
+      id: "5200000000001401"
+      x: -4.10d
+      y: 0.00d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001344"]
+      icon: { id: "sencly:rail_ejector" }
+      tasks: [{
+        id: "5300000000001401"
+        type: "sencly:dispatch"
+        proof: "tech.automated_sails+sail_service"
+        focus: "sencly:rail_ejector"
+      }]
+    }
+    {
+      id: "5200000000001402"
+      x: -2.05d
+      y: 0.00d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001401"]
+      icon: { id: "sencly:logistics_vessel" }
+      tasks: [{
+        id: "5300000000001402"
+        type: "sencly:dispatch"
+        proof: "tech.logistics_autonomy"
+        focus: "sencly:logistics_vessel"
+      }]
+    }
+    {
+      id: "5200000000001403"
+      x: 0.00d
+      y: 0.00d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001402"]
+      icon: { id: "sencly:artificial_star_core" }
+      tasks: [{
+        id: "5300000000001403"
+        type: "sencly:dispatch"
+        proof: "tech.artificial_star+artificial_star_core"
+        focus: "sencly:artificial_star_core"
+      }]
+    }
+    {
+      id: "5200000000001404"
+      x: 2.05d
+      y: 0.00d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001403"]
+      icon: { id: "sencly:stellar_generator" }
+      tasks: [{
+        id: "5300000000001404"
+        type: "sencly:dispatch"
+        proof: "star_reactor"
+        focus: "sencly:stellar_generator"
+      }]
+    }
+    {
+      id: "5200000000001405"
+      x: 4.10d
+      y: 0.00d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001404"]
+      icon: { id: "sencly:deep_space_data" }
+      tasks: [{
+        id: "5300000000001405"
+        type: "sencly:dispatch"
+        proof: "infinite_research"
+        focus: "sencly:deep_space_data"
+      }]
+    }
+  ]
+}

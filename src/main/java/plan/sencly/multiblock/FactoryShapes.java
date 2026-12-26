@@ -56,6 +56,7 @@ final class FactoryShapes {
         String controller=switch(name){
             case "matrix_tower" -> "matrix_lab";
             case "chemical_tower" -> "chemical_reactor";
+            case "artificial_star" -> "stellar_generator";
             default -> name;
         };
         return MultiblockBlueprint.design(name,controller,tiers,t->{
@@ -344,6 +345,45 @@ final class FactoryShapes {
             }
             p.post(0,4,3,6,BUS);p.at(0,7,4,OPTICS);
             p.face(3);p.at(0,0,0,GENERATOR);
+        });
+    }
+    static MultiblockBlueprint artificialStar(){
+        return make("artificial_star",1,(p,t)->{
+            // 9x9x9 magnetic containment sphere around a hollow 3x3x3 miniature star chamber centered at (0,4,4).
+            p.disc(0,0,4,4,2,BEAM,DYSON_CASING);
+            p.box(-1,0,0,1,0,1,BEAM);
+            p.disc(0,1,4,4,2,FIELD,CHILLER);
+            p.disc(0,1,4,2,1,DYSON_CASING,BUS);
+            p.box(-1,1,0,1,1,0,DYSON_CASING);
+            // Lower & upper magnetic transition rings (y=2, y=6)
+            for(int y:new int[]{2,6}){
+                p.disc(0,y,4,3,1,FIELD,AIR);
+                if(y==6)p.disc(0,y,4,2,1,GLASS,AIR);
+                for(int x:new int[]{-3,3})for(int z:new int[]{2,6})p.at(x,y,z,BEAM);
+                p.at(0,y,1,OPTICS);p.at(0,y,7,OPTICS);
+                p.at(-3,y,4,OPTICS);p.at(3,y,4,OPTICS);
+            }
+            // Equatorial viewing chamber (y=3..5): glass windows + outer field ring + 4 cardinal optical injectors
+            for(int y=3;y<=5;y++){
+                p.disc(0,y,4,3,1,GLASS,AIR);
+                for(int x:new int[]{-3,3})for(int z:new int[]{2,6})p.at(x,y,z,BEAM);
+                if(y!=4){
+                    p.at(0,y,1,CHILLER);p.at(0,y,7,CHILLER);
+                    p.at(-3,y,4,CHILLER);p.at(3,y,4,CHILLER);
+                }
+            }
+            p.disc(0,4,4,4,2,FIELD,null);
+            p.at(0,4,0,OPTICS);p.at(0,4,8,OPTICS);
+            p.at(-4,4,4,OPTICS);p.at(4,4,4,OPTICS);
+            // Crown cap & guidance beacon (y=7..8)
+            p.disc(0,7,4,2,1,FIELD,CHILLER);
+            p.disc(0,8,4,1,0,CHILLER,GUIDE);
+            // Front control face + 4 high-voltage generator buses on cardinal base edges
+            p.face(3);
+            p.at(0,0,0,GENERATOR);
+            p.at(0,0,8,GENERATOR);
+            p.at(-4,0,4,GENERATOR);
+            p.at(4,0,4,GENERATOR);
         });
     }
 }

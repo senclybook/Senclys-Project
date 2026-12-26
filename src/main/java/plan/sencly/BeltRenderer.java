@@ -38,12 +38,13 @@ public final class BeltRenderer implements BlockEntityRenderer<Machine> {
             pose.popPose();
             return;
         }
-        if((m instanceof Sorter || m instanceof Splitter) && m.getLevel()!=null) {
-            // The two models share a 10/16-high lid. A small sample sits
-            // on the filter's right port; a junction shows only stalled stock.
+        if((m instanceof Sorter || m instanceof Splitter || m instanceof PrioritySplitter) && m.getLevel()!=null) {
+            // The models share a 10/16-high lid. Show filter sample if set, else stalled stock.
             boolean sorter=m instanceof Sorter;
             ItemStack icon=sorter ? samples.computeIfAbsent(((Sorter)m).filter,ItemStack::new)
-                                  : (m.blocked ? m.head : ItemStack.EMPTY);
+                : (m instanceof PrioritySplitter ps && ps.filter!=net.minecraft.world.item.Items.AIR)
+                    ? samples.computeIfAbsent(ps.filter,ItemStack::new)
+                    : (m.blocked ? m.head : ItemStack.EMPTY);
             if(icon.isEmpty()) return;
             Direction right=m.direction().getClockWise();
             double offset=sorter ? .235 : 0;

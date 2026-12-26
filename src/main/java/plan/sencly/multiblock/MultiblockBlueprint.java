@@ -211,11 +211,12 @@ public final class MultiblockBlueprint {
         FRACTIONATOR=FactoryShapes.fractionator(),
         PROCESSING_ARRAY=FactoryShapes.array(),
         SHIPYARD=FactoryShapes.shipyard(),
-        FUSION_STATION=FactoryShapes.fusion();
+        FUSION_STATION=FactoryShapes.fusion(),
+        ARTIFICIAL_STAR=FactoryShapes.artificialStar();
     public static final List<MultiblockBlueprint> ALL=List.of(MATRIX_TOWER,CHEMICAL_TOWER,
             INDUCTION_FURNACE,WASH_PLANT,LITHOGRAPHY_ARRAY,SHIPYARD,MINING_FIELD,ORBITAL_LINE,
             PLANETARY_TOWER,BLAST_STACK,FRACTIONATOR,REACTION_PLANT,PROCESSING_ARRAY,INTERSTELLAR_TOWER,
-            FUSION_STATION,RAIL_EJECTOR,RAY_RECEIVER,VERTICAL_SILO);
+            FUSION_STATION,RAIL_EJECTOR,RAY_RECEIVER,VERTICAL_SILO,ARTIFICIAL_STAR);
     public static MultiblockBlueprint byId(String id){
         for(var b:ALL) if(b.id.equals(id)||b.controllerId.equals(id)||b.path().equals(id))return b;
         return null;
@@ -229,7 +230,7 @@ public final class MultiblockBlueprint {
     public static String shellCasingFor(String controller){
         if(controller.contains("chemical"))return Role.CHEM_CASING.material;
         if(controller.contains("planetary")||controller.contains("interstellar"))return Role.LOGISTICS_CASING.material;
-        if(controller.contains("rail_ejector")||controller.contains("ray_receiver")||controller.contains("vertical_silo"))return Role.DYSON_CASING.material;
+        if(controller.contains("rail_ejector")||controller.contains("ray_receiver")||controller.contains("vertical_silo")||controller.contains("stellar_generator"))return Role.DYSON_CASING.material;
         return Role.CASING.material;
     }
     /** Compatibility predicate for the flexible shells in revision one. */

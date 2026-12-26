@@ -2,13 +2,13 @@
   filename: "stage_logistics"
   id: "5100000000000003"
   group: "5900000000000001"
-  order_index: 8
+  order_index: 9
   icon: { id: "sencly:maglev_belt" }
   default_quest_shape: "circle"
   quests: [
     {
       id: "5200000000000011"
-      x: -5.12d
+      x: -6.15d
       y: -4.20d
       shape: "circle"
       optional: true
@@ -27,7 +27,7 @@
     }
     {
       id: "5200000000000012"
-      x: -3.07d
+      x: -4.10d
       y: -4.20d
       shape: "circle"
       optional: true
@@ -45,7 +45,7 @@
     }
     {
       id: "5200000000000016"
-      x: -1.02d
+      x: -2.05d
       y: -4.20d
       shape: "circle"
       optional: true
@@ -63,7 +63,7 @@
     }
     {
       id: "5200000000000017"
-      x: 1.02d
+      x: 0.00d
       y: -4.20d
       shape: "circle"
       optional: true
@@ -81,7 +81,7 @@
     }
     {
       id: "5200000000000018"
-      x: 3.07d
+      x: 2.05d
       y: -4.20d
       shape: "circle"
       optional: true
@@ -99,7 +99,7 @@
     }
     {
       id: "5200000000000808"
-      x: 5.12d
+      x: 4.10d
       y: -4.20d
       shape: "circle"
       optional: true
@@ -118,7 +118,7 @@
     }
     {
       id: "5200000000000301"
-      x: -5.12d
+      x: -6.15d
       y: -2.10d
       shape: "circle"
       optional: true
@@ -136,7 +136,7 @@
     }
     {
       id: "5200000000000302"
-      x: -3.07d
+      x: -4.10d
       y: -2.10d
       shape: "circle"
       optional: true
@@ -154,7 +154,7 @@
     }
     {
       id: "5200000000000303"
-      x: -1.02d
+      x: -2.05d
       y: -2.10d
       shape: "circle"
       optional: true
@@ -172,7 +172,7 @@
     }
     {
       id: "5200000000000305"
-      x: 1.02d
+      x: 0.00d
       y: -2.10d
       shape: "circle"
       optional: true
@@ -190,7 +190,7 @@
     }
     {
       id: "5200000000001350"
-      x: 3.07d
+      x: 2.05d
       y: -2.10d
       shape: "circle"
       optional: true
@@ -205,7 +205,7 @@
     }
     {
       id: "5200000000001351"
-      x: 5.12d
+      x: 4.10d
       y: -2.10d
       shape: "circle"
       optional: true
@@ -219,8 +219,23 @@
       }]
     }
     {
+      id: "5200000000001411"
+      x: 6.15d
+      y: -2.10d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000001351"]
+      icon: { id: "sencly:priority_splitter" }
+      tasks: [{
+        id: "5300000000001411"
+        type: "sencly:dispatch"
+        proof: "priority_routed"
+        focus: "sencly:priority_splitter"
+      }]
+    }
+    {
       id: "5200000000000906"
-      x: -5.12d
+      x: -6.15d
       y: 0.00d
       shape: "circle"
       optional: true
@@ -235,7 +250,7 @@
     }
     {
       id: "5200000000000015"
-      x: -3.07d
+      x: -4.10d
       y: 0.00d
       shape: "circle"
       optional: true
@@ -253,7 +268,7 @@
     }
     {
       id: "5200000000001390"
-      x: -5.12d
+      x: -6.15d
       y: 2.10d
       shape: "circle"
       optional: true
@@ -268,7 +283,7 @@
     }
     {
       id: "5200000000001391"
-      x: -3.07d
+      x: -4.10d
       y: 2.10d
       shape: "circle"
       optional: true
@@ -283,7 +298,7 @@
     }
     {
       id: "5200000000000907"
-      x: -5.12d
+      x: -6.15d
       y: 4.20d
       shape: "circle"
       optional: true
@@ -298,7 +313,7 @@
     }
     {
       id: "5200000000001352"
-      x: -3.07d
+      x: -4.10d
       y: 4.20d
       shape: "circle"
       optional: true
@@ -313,7 +328,7 @@
     }
     {
       id: "5200000000001353"
-      x: -1.02d
+      x: -2.05d
       y: 4.20d
       shape: "circle"
       optional: true

@@ -1,0 +1,73 @@
+package plan.sencly;
+
+import java.util.*;
+
+/**
+ * Pure-Java factory line blueprint layout & lossless 90-degree rotation math.
+ * Zero Minecraft dependencies so selection/rotation/bill logic can be unit-tested offline.
+ */
+public final class BlueprintData {
+    public static final int MAX_SPAN_XZ = 24;
+    public static final int MAX_SPAN_Y = 12;
+    public static final int MAX_BLOCKS = 1024;
+
+    /** Horizontal facing ordinal matching Direction2D: 0=SOUTH(+Z), 1=WEST(-X), 2=NORTH(-Z), 3=EAST(+X). */
+    public record Cell(int dx, int dy, int dz, String blockId, int facing2D, boolean extract,
+                       String filter, int priorityOut, int priorityIn) {
+        public Cell rotatedCW(int steps, int sizeX, int sizeZ) {
+            int s = Math.floorMod(steps, 4);
+            int rx = dx, rz = dz;
+            int w = sizeX, d = sizeZ;
+            for (int i = 0; i < s; i++) {
+                // 90 deg clockwise around Y: (x, z) -> (d - 1 - z, x), swapping dims
+                int nx = d - 1 - rz;
+                int nz = rx;
+                rx = nx;
+                rz = nz;
+                int tmp = w; w = d; d = tmp;
+            }
+            int rotFace = facing2D < 0 ? -1 : Math.floorMod(facing2D + s, 4);
+            return new Cell(rx, dy, rz, blockId, rotFace, extract, filter, priorityOut, priorityIn);
+        }
+    }
+
+    public final int sizeX, sizeY, sizeZ;
+    public final List<Cell> cells;
+
+    public BlueprintData(int sizeX, int sizeY, int sizeZ, List<Cell> cells) {
+        if (sizeX < 1 || sizeX > MAX_SPAN_XZ || sizeZ < 1 || sizeZ > MAX_SPAN_XZ || sizeY < 1 || sizeY > MAX_SPAN_Y) {
+            throw new IllegalArgumentException("Blueprint dimensions out of bounds: " + sizeX + "x" + sizeY + "x" + sizeZ);
+        }
+        if (cells.size() > MAX_BLOCKS) {
+            throw new IllegalArgumentException("Blueprint exceeds max block count: " + cells.size());
+        }
+        this.sizeX = sizeX;
+        this.sizeY = sizeY;
+        this.sizeZ = sizeZ;
+        this.cells = List.copyOf(cells);
+    }
+
+    public BlueprintData rotated(int cwSteps) {
+        int s = Math.floorMod(cwSteps, 4);
+        if (s == 0) return this;
+        int nx = (s % 2 == 0) ? sizeX : sizeZ;
+        int nz = (s % 2 == 0) ? sizeZ : sizeX;
+        var out = new ArrayList<Cell>(cells.size());
+        for (Cell c : cells) out.add(c.rotatedCW(s, sizeX, sizeZ));
+        return new BlueprintData(nx, sizeY, nz, out);
+    }
+
+    public Map<String, Integer> bill() {
+        var counts = new LinkedHashMap<String, Integer>();
+        for (Cell c : cells) counts.merge(c.blockId, 1, Integer::sum);
+        return Collections.unmodifiableMap(counts);
+    }
+
+    public static boolean allowedBlock(String blockId) {
+        if (blockId == null || !blockId.startsWith("sencly:")) return false;
+        String path = blockId.substring("sencly:".length());
+        if (path.endsWith("_deposit") || path.equals("meteoric_ore")) return false;
+        // Allow belts, splitters, sorters, miners, assemblers, cables, poles, tanks, pipes, casings, hatches, lamps
+        return true;
+    }
+}

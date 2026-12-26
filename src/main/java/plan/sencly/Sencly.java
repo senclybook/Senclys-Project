@@ -52,6 +52,7 @@ public final class Sencly {
     public Sencly(IEventBus bus,net.neoforged.fml.ModContainer container) {
         OrbitalPreferences.register(container);
         Equipment.register(bus);
+        BlueprintTool.register(bus);
         FxSounds.register(bus);
         FactoryMute.register();
         CreativeTabs.register(bus);
@@ -235,6 +236,7 @@ public final class Sencly {
             if(p.isShiftKeyDown() && p.level().getBlockEntity(event.getPos()) instanceof Machine device) {
                 if(device.belt) device.extract=!device.extract;
                 else if(device instanceof Sorter sorter) sorter.configure(p.getOffhandItem());
+                else if(device instanceof PrioritySplitter ps) ps.configure(p.getOffhandItem());
                 else if(device instanceof Assembler a) a.configure(p,p.getOffhandItem());
                 device.sync();
                 device.describe(p);

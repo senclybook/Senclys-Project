@@ -37,6 +37,12 @@ transformed transformer power_cable plant_cable
 cycle_power combined_cycle refined_fuel
 gas_power gas_turbine refined_fuel
 star_power stellar_generator antimatter_fuel_rod
+star_reactor @stellar_generator antimatter_fuel_rod
+infinite_research ^universe_matrix deep_space_data
+telemetry_opened +black_box
+blueprint_pasted factory_blueprint belt
+priority_routed priority_splitter +belt_delivery
+site_packed structure_projector @matrix_lab
 research_tower @matrix_lab
 lab_run @matrix_lab ^parallel_lab
 parallel_run @orbital_line/2 logistics_drone

@@ -14,6 +14,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import plan.sencly.personal.PersonalTech;
+import plan.sencly.research.InfiniteTech;
 import plan.sencly.research.Research;
 import plan.sencly.research.ResearchTree;
 
@@ -41,17 +42,26 @@ public final class TeamTechNet {
         @Override public Type<Request> type(){return TYPE;}
     }
 
-    record Node(String id,String title,List<String> parents,String detail,String icon,boolean personal,int row,int col,
+    static final int CAT_TECH = 0, CAT_PERSONAL = 1, CAT_INFINITE = 2;
+
+    record Node(String id,String title,List<String> parents,String detail,String icon,int category,int rank,int row,int col,
                 int power,int material,int fabrication,int routing,int orbital,int deepSpace,boolean done,boolean ready) {
+        boolean personal(){ return category == CAT_PERSONAL; }
+        boolean infinite(){ return category == CAT_INFINITE; }
         boolean affordable(Snapshot s){return s.power>=power && s.material>=material && s.fabrication>=fabrication && s.routing>=routing && s.orbital>=orbital && s.deepSpace>=deepSpace;}
-        String localTitle(){ return personal?tr("perk."+title,col+1).getString():Component.translatable(title).getString(); }
+        String localTitle(){
+            if(personal()) return tr("perk."+title,col+1).getString();
+            if(infinite()) return Component.translatable(title).getString()+"  Lv."+rank;
+            return Component.translatable(title).getString();
+        }
         String localDetail(){
-            if(personal) return tr("perk."+title+".effect",detail).getString();
-            String text=net.minecraft.network.chat.Component.translatable(title+".detail").getString();
+            if(personal()) return tr("perk."+title+".effect",detail).getString();
+            if(infinite()) return Component.translatable(title+".detail",detail).getString();
+            String text=Component.translatable(title+".detail").getString();
             if(detail.isEmpty()) return text;
             String wait=detail.startsWith("#") ?
-                net.minecraft.network.chat.Component.translatable("proof.sencly.queue",detail.substring(1)).getString():
-                net.minecraft.network.chat.Component.translatable("proof.sencly."+detail).getString();
+                Component.translatable("proof.sencly.queue",detail.substring(1)).getString():
+                Component.translatable("proof.sencly."+detail).getString();
             return wait+"  /  "+text;
         }
         boolean queueCost(Snapshot s){
@@ -74,7 +84,7 @@ public final class TeamTechNet {
                 b.writeUtf(n.id); b.writeUtf(n.title);
                 b.writeByte(n.parents.size());
                 for(String parent:n.parents) b.writeUtf(parent);
-                b.writeUtf(n.detail); b.writeUtf(n.icon); b.writeBoolean(n.personal);
+                b.writeUtf(n.detail); b.writeUtf(n.icon); b.writeByte(n.category); b.writeVarInt(n.rank);
                 b.writeByte(n.row); b.writeByte(n.col);
                 b.writeVarInt(n.power); b.writeVarInt(n.material); b.writeVarInt(n.fabrication); b.writeVarInt(n.routing); b.writeVarInt(n.orbital); b.writeVarInt(n.deepSpace);
                 b.writeBoolean(n.done); b.writeBoolean(n.ready);
@@ -92,7 +102,7 @@ public final class TeamTechNet {
                 int pCount=b.readUnsignedByte();
                 List<String> parents=new ArrayList<>(pCount);
                 for(int j=0;j<pCount;j++) parents.add(b.readUtf());
-                nodes.add(new Node(id,title,List.copyOf(parents),b.readUtf(),b.readUtf(),b.readBoolean(),
+                nodes.add(new Node(id,title,List.copyOf(parents),b.readUtf(),b.readUtf(),b.readUnsignedByte(),b.readVarInt(),
                     b.readUnsignedByte(),b.readUnsignedByte(),b.readVarInt(),b.readVarInt(),b.readVarInt(),
                     b.readVarInt(),b.readVarInt(),b.readVarInt(),b.readBoolean(),b.readBoolean()));
             }
@@ -101,7 +111,7 @@ public final class TeamTechNet {
     }
 
     @SubscribeEvent public static void register(RegisterPayloadHandlersEvent event){
-        var registrar=event.registrar("7");
+        var registrar=event.registrar("8");
         registrar.playToClient(Snapshot.TYPE,Snapshot.CODEC,(view,ctx)->latest=view);
         registrar.playToServer(OpenRequest.TYPE,OpenRequest.CODEC,(r,ctx)->{
             if(!(ctx.player() instanceof ServerPlayer p) || !p.isAlive() || p.isSpectator()) return;
@@ -123,7 +133,11 @@ public final class TeamTechNet {
             if(!r.id.isEmpty()){
                 if(team==null || !team.toString().equals(r.team)) msg="text.sencly.tech.changed";
                 else if(!Research.canSubmit(p)) msg="text.sencly.tech.needed";
-                else {
+                else if(r.id.startsWith("inf:")){
+                    String trackId=r.id.substring(4);
+                    boolean success=Research.upgradeInfinite(p,trackId);
+                    msg=success?"tech.sencly.unlocked":"tech.sencly.pending";
+                } else {
                     boolean queued=r.id.startsWith("+");
                     String target=queued?r.id.substring(1):r.id;
                     boolean success=ResearchTree.NODES.containsKey(target) ? Research.research(p,target,queued) :
@@ -168,7 +182,7 @@ public final class TeamTechNet {
             String title=n.titleKey();
             String detail=overview.evidence(n);
             int[] pos=layout(n.id(), idx++);
-            nodes.add(new Node(n.id(),title,n.parents(),detail,n.icon(),false,pos[0],pos[1],
+            nodes.add(new Node(n.id(),title,n.parents(),detail,n.icon(),CAT_TECH,0,pos[0],pos[1],
                 n.cost().power(),n.cost().material(),n.cost().fabrication(),n.cost().routing(),n.cost().orbital(),n.cost().deepSpace(),
                 team!=null && overview.known().contains(n.id()),
                 team!=null && detail.isEmpty() && overview.known().containsAll(n.parents())));
@@ -181,9 +195,21 @@ public final class TeamTechNet {
             int cost=n.tier().cost();
             List<String> parents=n.rank()==1?List.of():List.of(t.id+"_"+(n.rank()-1));
             nodes.add(new Node(n.id(),t.id,parents,
-                Integer.toString(t.step*n.rank()),iconForPersonal(t),true,t.ordinal(),n.rank()-1,
+                Integer.toString(t.step*n.rank()),iconForPersonal(t),CAT_PERSONAL,n.rank(),t.ordinal(),n.rank()-1,
                 n.tier().matrix().equals("power_data")?cost:0,n.tier().matrix().equals("material_data")?cost:0,
                 n.tier().matrix().equals("fabrication_data")?cost:0,0,0,0,current>=n.rank(),current+1==n.rank()));
+        }
+        // Infinite deep-space research tracks (gated on universe_matrix).
+        var infLevels=Research.infiniteLevels(p,team);
+        boolean infReady=team!=null && overview.known().contains(InfiniteTech.GATE);
+        int infIdx=0;
+        for(var track:InfiniteTech.all()){
+            int lvl=infLevels.getOrDefault(track.id,0);
+            int nextCost=track.nextDeepSpaceCost(lvl);
+            String bonusText="+"+track.bonusPercent(lvl)+"% → +"+track.bonusPercent(lvl+1)+"%";
+            nodes.add(new Node("inf:"+track.id,track.titleKey(),List.of(InfiniteTech.GATE),bonusText,track.icon,
+                CAT_INFINITE,lvl,infIdx/2,infIdx%2,0,0,0,0,0,nextCost,false,infReady && lvl<InfiniteTech.MAX_LEVEL));
+            infIdx++;
         }
         PacketDistributor.sendToPlayer(p,new Snapshot(token,open,team==null?"":team.toString(),
             team==null?"":Research.teamName(p),wallet.power(),wallet.material(),wallet.fabrication(),wallet.routing(),wallet.orbital(),wallet.deepSpace(),

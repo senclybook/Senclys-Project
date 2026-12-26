@@ -1,0 +1,20 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "mechanization",
+  "category": "misc",
+  "pattern": [
+    "PPP",
+    "PCP",
+    "IWI"
+  ],
+  "key": {
+    "P": { "item": "minecraft:paper" },
+    "C": { "item": "sencly:circuit" },
+    "I": { "item": "minecraft:iron_ingot" },
+    "W": { "item": "sencly:copper_wire" }
+  },
+  "result": {
+    "id": "sencly:factory_blueprint",
+    "count": 1
+  }
+}

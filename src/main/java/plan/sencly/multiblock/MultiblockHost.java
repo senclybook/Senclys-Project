@@ -29,6 +29,8 @@ public interface MultiblockHost {
     default void fromOrbit(UUID owner,int accepted){}
     default int extractMultiblockEnergy(int maxExtract,boolean simulate){return 0;}
     default IFluidHandler multiblockFluids(Role role){return null;}
+    /** Returns false when dismantling would discard pressurized fluids or stored tower cargo. */
+    default boolean canDismantle(){return true;}
     default void service(ServerPlayer player){
         if(this instanceof BlockEntity be) MultiblockBlocks.ProjectorItem.inspect(player.serverLevel(),player,be.getBlockPos(),this);
     }

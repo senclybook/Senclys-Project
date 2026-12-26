@@ -51,6 +51,7 @@ gate	sencly_stellaris:titanium_dust	titanium_metallurgy
 gate	sencly:titanium_crystal	titanium_metallurgy
 gate	sencly:carbon_nanotube	orbital_fabrication
 gate	sencly:vector_jetpack	orbital_fabrication
+gate	sencly_stellaris:pulse_cannon_module	orbital_fabrication
 gate	sencly:cracking_catalyst	distillation
 gate	sencly:light_fraction	distillation
 gate	sencly:polymer_catalyst	continuous_chemistry
@@ -58,6 +59,7 @@ gate	sencly:polyethylene	continuous_chemistry
 gate	sencly:ethylene	continuous_chemistry
 gate	sencly:deuterium	cold_chain
 gate	sencly:birefringent_grain	gravity_matrix
+gate	sencly_stellaris:warp_stabilizer	gravity_matrix
 gate	sencly:fusion_pellet	fusion
 gate	sencly:helium	fusion
 gate	sencly_outpost:arc_sentry	energy
@@ -72,6 +74,7 @@ gate	sencly_outpost:mortar_silo	planetary_logistics
 gate	sencly_outpost:he_shell	planetary_logistics
 gate	sencly:cargo_carousel	interstellar_logistics
 gate	sencly_outpost:shield_generator	interstellar_logistics
+gate	sencly_stellaris:heavy_hold_module	interstellar_logistics
 gate	sencly:sensor_head	precision
 gate	sencly:radiator_panel	precision
 gate	sencly:thermal_tile	precision

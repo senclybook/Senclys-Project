@@ -70,7 +70,8 @@ final class CreativeTabs {
             .displayItems((parameters, output) -> {
                 // The core also runs without the optional Stellaris and Outpost modules.
                 add(output, "sencly_stellaris", "star_chart", "orbital_thruster", "starship",
-                    "raw_titanium", "titanium_dust", "titanium_ingot", "titanium_alloy");
+                    "raw_titanium", "titanium_dust", "titanium_ingot", "titanium_alloy",
+                    "pulse_cannon_module", "warp_stabilizer", "heavy_hold_module");
                 add(output, "sencly", "space_warper", "logistics_casing", "planetary_tower",
                     "logistics_drone", "interstellar_tower", "logistics_vessel", "dyson_casing",
                     "rail_ejector", "solar_sail", "ray_receiver", "graviton_lens", "vertical_silo",

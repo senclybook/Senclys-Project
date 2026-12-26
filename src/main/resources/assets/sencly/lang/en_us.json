@@ -2454,5 +2454,12 @@
   "proof.sencly.mortar_barrage": "Fire an HE Shell from a Heavy Mortar Silo",
   "proof.sencly.shield_online": "Recharge outpost shields via a Planetary Shield Generator",
   "proof.sencly.offworld_defense": "Win an offworld defense raid on an exoplanet",
-  "proof.sencly.vector_flight": "Fly or hover using the Vector Jetpack Mk.II"
+  "proof.sencly.vector_flight": "Fly or hover using the Vector Jetpack Mk.II",
+  "flight.sencly.module_installed": "This upgrade module is already installed on this starship.",
+  "flight.sencly.warp_mod_done": "Warp Stabilizer installed: 20,000 max fuel, +35% pulse speed, -40% fuel burn.",
+  "flight.sencly.cannon_mod_done": "Pulse Cannon Array installed: 64-block range, 2x fire rate & anti-hostile plasma beam.",
+  "proof.sencly.exoplanet_poi": "Explore an exoplanet landmark and open its salvage crate",
+  "proof.sencly.space_derelict": "Salvage a floating derelict freighter in 3D star space",
+  "proof.sencly.ship_refit": "Install a modular upgrade onto a parked starship",
+  "proof.sencly.neutron_system": "Warp to and land on a planet in the 3rd Neutron Star system"
 }

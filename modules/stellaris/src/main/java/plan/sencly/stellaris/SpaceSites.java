@@ -24,6 +24,18 @@ final class SpaceSites {
             ensureObservationDeck(space,index);
         }
         var data=AsteroidBeltData.get(space);
+        // 2 deterministic Deep-Space Derelict Freighters per star system for salvage exploration
+        for(int w=0;w<2;w++){
+            int wid=1000+index*4+w;
+            if(data.isPlaced(wid))continue;
+            double wx=dx+(w==0?620.0:-680.0);
+            double wy=148.0+w*26.0;
+            double wz=(w==0?540.0:-590.0);
+            if(ship.distanceToSqr(wx,wy,wz)>150*150)continue;
+            if(bodies.stream().anyMatch(b->b.distanceTo(wx,wy,wz)<b.atmoRadius()+95))continue;
+            placeDerelictFreighter(space,(int)Math.round(wx),(int)Math.round(wy),(int)Math.round(wz),index,atlas.seed()^wid);
+            data.markPlaced(wid);
+        }
         for(var cluster:StarspaceMath.asteroidClusters(atlas.seed(),bodies)){
             int id=index*24+cluster.index();
             if(data.isPlaced(id))continue;
@@ -35,7 +47,7 @@ final class SpaceSites {
             data.markPlaced(id);
         }
     }
-    private static final int OBSERVATION_DECK_BIT = 62;
+    private static final int OBSERVATION_DECK_BASE = 2000;
 
     /**
      * Lazily materializes the physical Solar Orbital Observation Deck once per save
@@ -44,7 +56,7 @@ final class SpaceSites {
     static void ensureObservationDeck(ServerLevel space,int index) {
         if (!space.dimension().equals(StarshipEntity.STAR_SPACE_KEY)) return;
         var beltData = AsteroidBeltData.get(space);
-        if (beltData.isPlaced(OBSERVATION_DECK_BIT-index)) return;
+        if (beltData.isPlaced(OBSERVATION_DECK_BASE+index)) return;
 
         int bx = (int) Math.round(StarspaceMath.DECK_X)+index*SectorAtlas.SYSTEM_GAP;
         int by = (int) Math.round(StarspaceMath.DECK_Y);
@@ -141,7 +153,36 @@ final class SpaceSites {
             setDeckBlock(space, bx - 3, by + 3, bz + dz, deckSlab);
         }
 
-        beltData.markPlaced(OBSERVATION_DECK_BIT-index);
+        beltData.markPlaced(OBSERVATION_DECK_BASE+index);
+    }
+
+    private static void placeDerelictFreighter(ServerLevel space, int bx, int by, int bz, int system, long seed) {
+        Random rng = new Random(seed);
+        BlockState hull = Blocks.POLISHED_DEEPSLATE.defaultBlockState();
+        BlockState rib = Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState();
+        BlockState glass = Blocks.CYAN_STAINED_GLASS.defaultBlockState();
+        BlockState beacon = Blocks.SHROOMLIGHT.defaultBlockState();
+        // 13x5x7 broken freighter hull floating in star_space
+        for (int dx = -6; dx <= 6; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                boolean rim = Math.abs(dx) == 6 || Math.abs(dz) == 3;
+                if (rng.nextInt(12) == 0 && Math.abs(dx) > 2) continue; // battle damage hull breach
+                setDeckBlock(space, bx + dx, by, bz + dz, rim ? rib : hull);
+                if (rim && (dx % 3 == 0 || Math.abs(dx) == 6)) {
+                    setDeckBlock(space, bx + dx, by + 1, bz + dz, rib);
+                    setDeckBlock(space, bx + dx, by + 2, bz + dz, rib);
+                }
+                if (Math.abs(dx) <= 4 && Math.abs(dz) <= 2 && rng.nextInt(5) != 0) {
+                    setDeckBlock(space, bx + dx, by + 3, bz + dz, Math.abs(dx) <= 1 ? glass : hull);
+                }
+            }
+        }
+        // Distress beacons at fore and aft
+        setDeckBlock(space, bx - 6, by + 3, bz, beacon);
+        setDeckBlock(space, bx + 6, by + 3, bz, beacon);
+        setDeckBlock(space, bx, by + 4, bz, Blocks.SEA_LANTERN.defaultBlockState());
+        // Salvage vault crate inside the freighter hold
+        PlanetStructures.placeSalvageCrate(space, bx, by + 1, bz, Math.max(1, system), rng, PlanetStructures.TAG_SPACE_SALVAGE);
     }
 
     private static void setDeckBlock(ServerLevel space, int x, int y, int z, BlockState state) {
@@ -194,10 +235,10 @@ final class SpaceSites {
         }
     }
 
-    /** Tracks which deterministic asteroid clusters have already been materialized in star_space. */
+    /** Tracks which deterministic asteroid clusters, decks & derelicts have already been materialized in star_space. */
     static final class AsteroidBeltData extends SavedData {
         private static final String KEY = "sencly_star_space_asteroids";
-        private long placedBits;
+        private final Set<Integer> placed = new HashSet<>();
 
         AsteroidBeltData() {}
 
@@ -207,24 +248,35 @@ final class SpaceSites {
         }
 
         boolean isPlaced(int index) {
-            return index >= 0 && index < 63 && ((placedBits & (1L << index)) != 0L);
+            return placed.contains(index);
         }
 
         void markPlaced(int index) {
-            if (index < 0 || index >= 63) return;
-            placedBits |= (1L << index);
-            setDirty();
+            if (placed.add(index)) setDirty();
         }
 
         @Override
         public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
-            tag.putLong("PlacedBits", placedBits);
+            int[] arr = placed.stream().mapToInt(Integer::intValue).toArray();
+            tag.putIntArray("PlacedIds", arr);
             return tag;
         }
 
         private static AsteroidBeltData load(CompoundTag tag, HolderLookup.Provider registries) {
             AsteroidBeltData d = new AsteroidBeltData();
-            d.placedBits = tag.getLong("PlacedBits");
+            if (tag.contains("PlacedIds")) {
+                for (int id : tag.getIntArray("PlacedIds")) d.placed.add(id);
+            }
+            if (tag.contains("PlacedBits")) {
+                long bits = tag.getLong("PlacedBits");
+                for (int i = 0; i < 63; i++) {
+                    if ((bits & (1L << i)) != 0L) {
+                        if (i == 62) d.placed.add(OBSERVATION_DECK_BASE);
+                        else if (i == 61) d.placed.add(OBSERVATION_DECK_BASE + 1);
+                        else d.placed.add(i);
+                    }
+                }
+            }
             return d;
         }
     }

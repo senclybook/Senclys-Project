@@ -26,6 +26,9 @@ public final class StellarisItems {
     public static final DeferredItem<Item> TITANIUM_DUST = part("titanium_dust");
     public static final DeferredItem<Item> TITANIUM_INGOT = part("titanium_ingot");
     public static final DeferredItem<Item> TITANIUM_ALLOY = part("titanium_alloy");
+    public static final DeferredItem<Item> WARP_STABILIZER = part("warp_stabilizer");
+    public static final DeferredItem<Item> PULSE_CANNON = part("pulse_cannon_module");
+    public static final DeferredItem<Item> HEAVY_HOLD = part("heavy_hold_module");
 
     private static DeferredItem<Item> part(String id) {
         return ITEMS.registerItem(id, props -> new HintItem(props, id));

@@ -482,5 +482,65 @@
         { id: "5400000000000605", type: "item", item: { count: 1, id: "minecraft:glass" }, count: 8 }
       ]
     }
+    {
+      id: "5200000000001425"
+      x: -4.10d
+      y: 6.30d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000000605"]
+      icon: { id: "sencly_stellaris:star_chart" }
+      tasks: [{
+        id: "5300000000001425"
+        type: "sencly:dispatch"
+        proof: "exoplanet_poi"
+        focus: "sencly_stellaris:star_chart"
+      }]
+    }
+    {
+      id: "5200000000001426"
+      x: -2.05d
+      y: 6.30d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000001425"]
+      icon: { id: "sencly_stellaris:starship" }
+      tasks: [{
+        id: "5300000000001426"
+        type: "sencly:dispatch"
+        proof: "space_derelict"
+        focus: "sencly_stellaris:starship"
+      }]
+    }
+    {
+      id: "5200000000001427"
+      x: 0.00d
+      y: 6.30d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000001426"]
+      icon: { id: "sencly_stellaris:pulse_cannon_module" }
+      tasks: [{
+        id: "5300000000001427"
+        type: "sencly:dispatch"
+        proof: "ship_refit"
+        focus: "sencly_stellaris:pulse_cannon_module"
+      }]
+    }
+    {
+      id: "5200000000001428"
+      x: 2.05d
+      y: 6.30d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000001427"]
+      icon: { id: "sencly_stellaris:star_chart" }
+      tasks: [{
+        id: "5300000000001428"
+        type: "sencly:dispatch"
+        proof: "neutron_system"
+        focus: "sencly_stellaris:star_chart"
+      }]
+    }
   ]
 }

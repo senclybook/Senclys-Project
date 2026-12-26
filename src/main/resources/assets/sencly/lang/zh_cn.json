@@ -2456,5 +2456,12 @@
   "proof.sencly.mortar_barrage": "使用重型迫击炮井发射高爆炮弹",
   "proof.sencly.shield_online": "启动行星护盾发生器为前哨充能护盾",
   "proof.sencly.offworld_defense": "在异星前哨赢得一次外星黑雾防卫战",
-  "proof.sencly.vector_flight": "穿戴矢量飞行背包 Mk.II 完成动力升空或悬停施工"
+  "proof.sencly.vector_flight": "穿戴矢量飞行背包 Mk.II 完成动力升空或悬停施工",
+  "flight.sencly.module_installed": "该星舰已安装此改装模块。",
+  "flight.sencly.warp_mod_done": "曲率稳定模块已安装：油箱上限 20,000，脉冲速度 +35%，油耗 -40%。",
+  "flight.sencly.cannon_mod_done": "舰载脉冲激光阵列已安装：射程 64 格，射速翻倍并解锁对敌火力。",
+  "proof.sencly.exoplanet_poi": "探索异星地表奇观并开启打捞补给箱",
+  "proof.sencly.space_derelict": "在 3D 太空搜寻并开启失事货舰打捞舱",
+  "proof.sencly.ship_refit": "为停稳的星舰安装任意一款进阶改装模块",
+  "proof.sencly.neutron_system": "跃迁并着陆于第 3 奇异星系（中子星）行星"
 }

@@ -22,5 +22,14 @@
   "tip.sencly_stellaris.titanium_ingot": "进入感应冶金线的异星原料。",
   "tip.sencly_stellaris.titanium_ingot.2": "给钛合金板生产预留稳定的钢材供应。",
   "tip.sencly_stellaris.titanium_alloy": "货运机体、星港和轨道设备的轻质承力板。",
-  "tip.sencly_stellaris.titanium_alloy.2": "在感应炉生产，需要异星钛冶金研究。"
+  "tip.sencly_stellaris.titanium_alloy.2": "在感应炉生产，需要异星钛冶金研究。",
+  "item.sencly_stellaris.warp_stabilizer": "曲率稳定模块",
+  "tip.sencly_stellaris.warp_stabilizer": "星舰改装：油箱上限翻倍至 20,000，脉冲极速 +35%，飞行油耗降低 40%",
+  "tip.sencly_stellaris.warp_stabilizer.2": "右键停稳的星舰安装",
+  "item.sencly_stellaris.pulse_cannon_module": "舰载脉冲激光阵列",
+  "tip.sencly_stellaris.pulse_cannon_module": "星舰改装：射程扩至 64 格、射速翻倍，可击杀光束路径上的敌对生物",
+  "tip.sencly_stellaris.pulse_cannon_module.2": "右键停稳的星舰安装",
+  "item.sencly_stellaris.heavy_hold_module": "超容货舱扩展舱",
+  "tip.sencly_stellaris.heavy_hold_module": "星舰改装：将 64 格货舱扩容至 128 单位，并强化船体结构至 150%",
+  "tip.sencly_stellaris.heavy_hold_module.2": "右键已装 64 格转盘的星舰安装"
 }

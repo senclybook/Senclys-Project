@@ -113,9 +113,11 @@ final class FlightRoute {
         ship.setDeltaMovement(dir.lengthSqr()<1.e-4?new Vec3(0,0,amount):dir.normalize().scale(amount));
     }
     Vec3 approachLimit(ServerPlayer p,Vec3 motion){
-        double border=SectorAtlas.SYSTEM_GAP*.5;
-        if(p.isCreative()||(ship.getX()>border)==(ship.getX()+motion.x>border))return motion;
+        if(p.isCreative())return motion;
+        int cur=StarspaceMath.systemOf(ship.getX());
+        int next=StarspaceMath.systemOf(ship.getX()+motion.x);
+        if(cur==next)return motion;
         warn(p,"boundary");
-        return new Vec3(ship.getX()>border?1.5:-1.5,motion.y*.25,motion.z*.25);
+        return new Vec3(next>cur?-1.5:1.5,motion.y*.25,motion.z*.25);
     }
 }

@@ -57,10 +57,11 @@ final class ChartScreen extends Screen {
         g.pose().pushPose();g.pose().translate(left,top,0);
         g.fill(0,0,W,H,0xff081724);g.renderOutline(0,0,W,H,0xff406784);
         g.fill(6,6,9,18,GREEN);label(g,title,14,8,140,ICE);
-        for(int i=0;i<2;i++){
-            int x=169+i*70;
-            g.fill(x,5,x+66,20,i==planet.system()?0xff1d5269:0xff152b3c);
-            g.drawCenteredString(font,atlas.stars().get(i).code(),x+33,9,i==planet.system()?ICE:FAINT);
+        for(int i=0;i<atlas.stars().size();i++){
+            int x=166+i*47;
+            boolean sel=i==planet.system();
+            g.fill(x,5,x+45,20,sel?(i==2?0xff3c2864:0xff1d5269):0xff152b3c);
+            label(g,Component.literal(atlas.stars().get(i).code()),x+2,9,41,sel?ICE:FAINT);
         }
         g.fill(7,26,166,186,0xff05101b);
         for(int j=0;j<8;j++){
@@ -121,8 +122,8 @@ final class ChartScreen extends Screen {
     @Override public boolean mouseClicked(double x,double y,int button){
         if(button!=0)return super.mouseClicked(x,y,button);
         int mx=(int)x-left,my=(int)y-top;
-        if(my>=5&&my<21&&mx>=169&&mx<307){
-            int i=(mx-169)/70;
+        if(my>=5&&my<21&&mx>=166&&mx<166+atlas.stars().size()*47){
+            int i=(mx-166)/47;
             for(var p:atlas.planets())if(p.system()==i){planet=p;break;}
             return true;
         }

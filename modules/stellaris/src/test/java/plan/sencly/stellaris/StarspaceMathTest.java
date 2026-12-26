@@ -19,10 +19,11 @@ public final class StarspaceMathTest {
             var atlas=new SectorAtlas(seed);
             var bodies=layout(atlas);
             check(bodies.equals(layout(new SectorAtlas(seed))),"unstable coordinates");
-            check(atlas.stars().size()==2&&bodies.size()==atlas.planets().size()+2,"active routes");
+            check(atlas.stars().size()==3&&bodies.size()==atlas.planets().size()+3,"active routes");
             check(SectorAtlas.cruiseCost(atlas.slot(0),new SectorAtlas(seed).slot(0))==0,"reloaded position");
             check(atlas.slot(0).home()&&!atlas.slot(0).titanium()&&atlas.slot(1).minerals().contains(Vein.TITANIUM),"bootstrap ore");
-            check(atlas.active(1)&&atlas.active(2)&&atlas.active(5)&&atlas.active(6),"mandatory routes");
+            check(atlas.active(1)&&atlas.active(2)&&atlas.active(5)&&atlas.active(6)&&atlas.active(9)&&atlas.active(10),"mandatory routes");
+            check(atlas.stars().get(2).luminosity()>=2400,"neutron star high luminosity");
             counts.add(atlas.planets().size());
             check(reentryTarget(bodies,DECK_X,DECK_Y,DECK_Z).isEmpty(),"legacy dock");
             for(int k=0;k<=SectorAtlas.SLOTS;k++){
@@ -32,7 +33,7 @@ public final class StarspaceMathTest {
                 if(!atlas.active(k))continue;
                 var body=findByDimension(bodies,p.dimension()).orElseThrow();
                 var system=visible(bodies,p.system());
-                check(system.contains(body)&&!visible(bodies,1-p.system()).contains(body),"foreign system");
+                check(system.contains(body)&&!visible(bodies,(p.system()+1)%SectorAtlas.SYSTEMS).contains(body),"foreign system");
                 check(atlas.system(SectorAtlas.SPACE,p.x())==p.system(),"space system");
                 check(reentryTarget(bodies,p.x(),p.y(),p.z()).orElseThrow().equals(body),"entry shell");
                 check(p.surfaceLight()>=120&&p.surfaceLight()<=2400,"ambient light");
@@ -47,7 +48,7 @@ public final class StarspaceMathTest {
                 }
                 if(p.home())continue;
                 climates.add(p.landscape());
-                check(p.minerals().contains(Vein.PRISM)==(p.system()==1),"prism");
+                check(p.minerals().contains(Vein.PRISM)==(p.system()>=1),"prism");
                 for(int n=0;n<p.minerals().size();n++){
                     var mark=near(p,n);
                     check(vein(p,mark.x(),mark.z())==p.minerals().get(n),"unavailable local deposit");
@@ -61,7 +62,7 @@ public final class StarspaceMathTest {
             for(var cluster:clusters)for(var b:bodies)
                 check(b.distanceTo(cluster.x(),cluster.y(),cluster.z())>=b.atmoRadius()+90,"unsafe asteroid");
         }
-        check(counts.equals(Set.of(5,6,7,8,9))&&climates.size()==6,"planet variety");
+        check(counts.equals(Set.of(7,8,9,10,11))&&climates.size()==6,"planet variety");
         check(pulseThrust(true)>pulseThrust(false)&&PULSE_MAX_SPEED>CRUISE_MAX_SPEED,"upgrade");
     }
 }

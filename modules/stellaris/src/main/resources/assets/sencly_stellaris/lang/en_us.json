@@ -22,5 +22,14 @@
   "key.sencly_stellaris.pulse_drive": "Starship Pulse Drive",
   "key.sencly_stellaris.warp_jump": "Starship Hyperdrive Warp",
   "tip.sencly_stellaris.starship": "Transport · check fuel, freight and return reserve.",
-  "tip.sencly_stellaris.starship.2": "Board empty-handed · N chart · wrench for parked cargo."
+  "tip.sencly_stellaris.starship.2": "Board empty-handed · N chart · wrench for parked cargo.",
+  "item.sencly_stellaris.warp_stabilizer": "Warp Stabilizer Module",
+  "tip.sencly_stellaris.warp_stabilizer": "Starship Refit: doubles fuel capacity to 20,000, +35% pulse speed, -40% fuel burn",
+  "tip.sencly_stellaris.warp_stabilizer.2": "Right-click a parked starship to install",
+  "item.sencly_stellaris.pulse_cannon_module": "Ship Pulse Cannon Array",
+  "tip.sencly_stellaris.pulse_cannon_module": "Starship Refit: 64-block range, 2x fire rate, deals 16 plasma damage to hostiles",
+  "tip.sencly_stellaris.pulse_cannon_module.2": "Right-click a parked starship to install",
+  "item.sencly_stellaris.heavy_hold_module": "Heavy Cargo Bay Module",
+  "tip.sencly_stellaris.heavy_hold_module": "Starship Refit: expands 64-unit hold to 128 units & reinforces hull to 150%",
+  "tip.sencly_stellaris.heavy_hold_module.2": "Right-click a 64-cap parked starship to install"
 }

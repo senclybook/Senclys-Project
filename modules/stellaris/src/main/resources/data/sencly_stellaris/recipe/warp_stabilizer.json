@@ -1,0 +1,20 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "gravity_matrix",
+  "category": "misc",
+  "pattern": [
+    " S ",
+    "TWT",
+    " P "
+  ],
+  "key": {
+    "S": { "item": "sencly:superconducting_ring" },
+    "T": { "item": "sencly:titanium_frame" },
+    "W": { "item": "sencly:warp_drive" },
+    "P": { "item": "sencly:pressure_frame" }
+  },
+  "result": {
+    "id": "sencly_stellaris:warp_stabilizer",
+    "count": 1
+  }
+}

@@ -175,8 +175,8 @@ final class StellarRenderer{
             float camDirY = (float) (-dy / dist);
             float camDirZ = (float) (-dz / dist);
 
-            int system=body.x()>SectorAtlas.SYSTEM_GAP*.5?1:0;
-            var sun=bodies.stream().filter(star->star.star()&&(star.x()>SectorAtlas.SYSTEM_GAP*.5?1:0)==system)
+            int system=StarspaceMath.systemOf(body.x());
+            var sun=bodies.stream().filter(star->star.star()&&StarspaceMath.systemOf(star.x())==system)
                     .findFirst().orElse(bodies.getFirst());
             if(body.star())OrbitPainter.draw(quads,p,system,rx,ry,rz,visR/118f,camDirX,camDirY,camDirZ,game,false);
             // Direction from planet to Sun for authentic day/night terminator lighting

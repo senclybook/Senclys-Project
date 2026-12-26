@@ -127,8 +127,9 @@ public final class StarshipEntity extends Entity {
         builder.define(DATA_ROLL, 0);
     }
 
+    public int maxFuel() { return hold.warpStabilizer ? MAX_FUEL * 2 : MAX_FUEL; }
     public int getFuel() { return entityData.get(DATA_FUEL); }
-    public void setFuel(int fuel) { entityData.set(DATA_FUEL, Mth.clamp(fuel, 0, MAX_FUEL)); }
+    public void setFuel(int fuel) { entityData.set(DATA_FUEL, Mth.clamp(fuel, 0, maxFuel())); }
     public boolean isPulseActive() { return entityData.get(DATA_PULSE); }
     public float getDisplaySpeed() { return entityData.get(DATA_SPEED) / 100.0f; }
     public int getReentryTicks() { return entityData.get(DATA_REENTRY); }
@@ -407,13 +408,14 @@ public final class StarshipEntity extends Entity {
                     Vec3 toTarget = new Vec3(target.x() - getX(), target.y() - getY(), target.z() - getZ()).normalize();
                     pulseDir = look.scale(0.82).add(toTarget.scale(0.18)).normalize();
                 }
-                vel = vel.scale(0.86).add(pulseDir.scale(StarspaceMath.pulseThrust(Research.isUnlocked(pilot, Stellaris.TECH_GRAVITY))));
-                double maxPulse = Research.isUnlocked(pilot, Stellaris.TECH_GRAVITY)
-                    ? 8.5 : StarspaceMath.PULSE_MAX_SPEED;
+                double thrust = StarspaceMath.pulseThrust(Research.isUnlocked(pilot, Stellaris.TECH_GRAVITY)) * (hold.warpStabilizer ? 1.35 : 1.0);
+                vel = vel.scale(0.86).add(pulseDir.scale(thrust));
+                double maxPulse = (Research.isUnlocked(pilot, Stellaris.TECH_GRAVITY)
+                    ? 8.5 : StarspaceMath.PULSE_MAX_SPEED) * (hold.warpStabilizer ? 1.35 : 1.0);
                 if (vel.length() > maxPulse) {
                     vel = vel.normalize().scale(maxPulse);
                 }
-                if (!pilot.isCreative() && tickCount % 4 == 0) setFuel(getFuel() - 2);
+                if (!pilot.isCreative() && tickCount % (hold.warpStabilizer ? 7 : 4) == 0) setFuel(getFuel() - 2);
             } else {
                 Vec3 accel = Vec3.ZERO;
                 if (hasFuel || inputForward <= 0) {
@@ -501,14 +503,29 @@ public final class StarshipEntity extends Entity {
             }
             return false;
         }
-        laserCooldown = 4;
-        if (!pilot.isCreative()) setFuel(getFuel() - 4);
+        laserCooldown = hold.pulseCannon ? 2 : 4;
+        if (!pilot.isCreative()) setFuel(getFuel() - (hold.warpStabilizer ? 2 : 4));
 
         Vec3 look = Vec3.directionFromRotation(pilot.getXRot(), pilot.getYRot()).normalize();
         Vec3 start = position().add(0, 1.15, 0).add(look.scale(2.2));
-        Vec3 end = start.add(look.scale(44.0));
+        double range = hold.pulseCannon ? 64.0 : 44.0;
+        Vec3 end = start.add(look.scale(range));
         BlockHitResult hit = sl.clip(new ClipContext(start, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, this));
         Vec3 stop = hit.getType() == HitResult.Type.BLOCK ? hit.getLocation() : end;
+
+        // Upgraded Pulse Cannon also engages hostile mobs along the beam!
+        if (hold.pulseCannon) {
+            var box = new net.minecraft.world.phys.AABB(start, stop).inflate(1.6);
+            for (var mob : sl.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, box)) {
+                if (!mob.isAlive()) continue;
+                Vec3 toMob = mob.position().add(0, mob.getBbHeight() * 0.5, 0).subtract(start);
+                double proj = toMob.dot(look);
+                if (proj > 0 && proj <= range && toMob.subtract(look.scale(proj)).lengthSqr() <= 3.0) {
+                    mob.hurt(sl.damageSources().playerAttack(pilot), 16.0f);
+                    sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, mob.getX(), mob.getY() + 0.8, mob.getZ(), 8, 0.3, 0.3, 0.3, 0.05);
+                }
+            }
+        }
 
         double dist = start.distanceTo(stop);
         int steps = Math.max(4, Math.min(36, (int) (dist / 1.2)));

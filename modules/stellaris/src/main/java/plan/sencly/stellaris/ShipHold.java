@@ -19,7 +19,8 @@ final class ShipHold extends SimpleContainer {
     private int departedFrom=-1,landing=-1;
     private long lastImpact;
     int capacity=16,integrity=100;
-    boolean auto;
+    boolean auto,warpStabilizer,pulseCannon;
+    int maxIntegrity(){return capacity>=128?150:100;}
     ShipHold(StarshipEntity ship){super(9);this.ship=ship;}
     int load(){
         long total=0;
@@ -61,20 +62,44 @@ final class ShipHold extends SimpleContainer {
     }
     boolean tool(ServerPlayer p,ItemStack stack){
         String id=BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
-        int size=switch(id){case "sencly:cargo_brace" -> 32;case "sencly:cargo_carousel" -> 64;default -> 0;};
+        int size=switch(id){
+            case "sencly:cargo_brace" -> 32;
+            case "sencly:cargo_carousel" -> 64;
+            case "sencly_stellaris:heavy_hold_module" -> 128;
+            default -> 0;
+        };
         boolean repair=id.equals("sencly:service_kit");
-        if(!repair&&size==0&&!stack.is(Sencly.TERMINAL.get())&&!id.equals("sencly:wrench"))return false;
+        boolean modWarp=id.equals("sencly_stellaris:warp_stabilizer");
+        boolean modCannon=id.equals("sencly_stellaris:pulse_cannon_module");
+        if(!repair&&size==0&&!modWarp&&!modCannon&&!stack.is(Sencly.TERMINAL.get())&&!id.equals("sencly:wrench"))return false;
         if(!mayHandle(p)){FlightChart.tell(p,"park");return true;}
         if(repair){
-            if(integrity==100){FlightChart.tell(p,"sound");return true;}
-            integrity=Math.min(100,integrity+35);
+            if(integrity>=maxIntegrity()){FlightChart.tell(p,"sound");return true;}
+            integrity=Math.min(maxIntegrity(),integrity+35);
             if(!p.isCreative())stack.shrink(1);
             FlightChart.tell(p,"repaired",integrity);
+        }else if(modWarp){
+            if(!plan.sencly.research.ProcessAccess.authorized(p,id))return true;
+            if(warpStabilizer){FlightChart.tell(p,"module_installed");return true;}
+            if(!p.isCreative())stack.shrink(1);
+            warpStabilizer=true;
+            Research.record(p.serverLevel(),Research.teamId(p),"ship_refit");
+            FlightChart.tell(p,"warp_mod_done");
+        }else if(modCannon){
+            if(!plan.sencly.research.ProcessAccess.authorized(p,id))return true;
+            if(pulseCannon){FlightChart.tell(p,"module_installed");return true;}
+            if(!p.isCreative())stack.shrink(1);
+            pulseCannon=true;
+            Research.record(p.serverLevel(),Research.teamId(p),"ship_refit");
+            FlightChart.tell(p,"cannon_mod_done");
         }else if(size>0){
             if(!plan.sencly.research.ProcessAccess.authorized(p,id))return true;
             if(size<=capacity||size!=capacity*2){FlightChart.tell(p,"rack_needed",capacity);return true;}
             if(!p.isCreative())stack.shrink(1);
-            capacity=size;FlightChart.tell(p,"capacity",size);
+            capacity=size;
+            if(capacity>=128)integrity=Math.max(integrity,150);
+            Research.record(p.serverLevel(),Research.teamId(p),"ship_refit");
+            FlightChart.tell(p,"capacity",size);
         }else{
             p.openMenu(new SimpleMenuProvider((n,inv,player)->new ManifestMenu(n,inv,this),
                 net.minecraft.network.chat.Component.translatable("hold.sencly.title")));
@@ -124,6 +149,7 @@ final class ShipHold extends SimpleContainer {
                 if(landing>0){
                     Research.record(world,team,"alien_landing");
                     if(planet.system()==1)Research.record(world,team,"second_system");
+                    if(planet.system()==2)Research.record(world,team,"neutron_system");
                 }
                 if(landing==0&&departedFrom>0){
                     var atlas=WorldAtlas.get(pilot.server);
@@ -151,6 +177,8 @@ final class ShipHold extends SimpleContainer {
     }
     void save(CompoundTag tag){
         tag.putInt("Capacity",capacity);tag.putInt("Integrity",integrity);tag.putBoolean("AutoDock",auto);
+        if(warpStabilizer)tag.putBoolean("WarpMod",true);
+        if(pulseCannon)tag.putBoolean("CannonMod",true);
         tag.putInt("DepartedFrom",departedFrom);tag.putInt("Landing",landing);
         if(departed!=null)tag.putUUID("Departed",departed);
         if(owner!=null)tag.putUUID("ShipTeam",owner);
@@ -161,8 +189,10 @@ final class ShipHold extends SimpleContainer {
         tag.put("Manifest",contents);
     }
     void load(CompoundTag tag){
-        capacity=switch(tag.getInt("Capacity")){case 32 -> 32;case 64 -> 64;default -> 16;};
-        integrity=tag.contains("Integrity")?Math.clamp(tag.getInt("Integrity"),1,100):100;
+        capacity=switch(tag.getInt("Capacity")){case 32 -> 32;case 64 -> 64;case 128 -> 128;default -> 16;};
+        integrity=tag.contains("Integrity")?Math.clamp(tag.getInt("Integrity"),1,maxIntegrity()):100;
+        warpStabilizer=tag.getBoolean("WarpMod");
+        pulseCannon=tag.getBoolean("CannonMod");
         owner=tag.hasUUID("ShipTeam")?tag.getUUID("ShipTeam"):null;
         auto=tag.getBoolean("AutoDock");
         departed=tag.hasUUID("Departed")?tag.getUUID("Departed"):null;
@@ -174,6 +204,7 @@ final class ShipHold extends SimpleContainer {
     }
     void duplicateTo(ShipHold to){
         to.owner=owner;to.auto=auto;to.integrity=integrity;to.capacity=capacity;
+        to.warpStabilizer=warpStabilizer;to.pulseCannon=pulseCannon;
         to.departed=departed;to.departedFrom=departedFrom;to.landing=landing;
         for(int i=0;i<9;i++)to.setItem(i,getItem(i).copy());
     }

@@ -98,7 +98,7 @@ final class FlightChart {
             ||atlas==null||!atlas.active(id)||!hasChart(p)||!p.isCreative()&&!Stellaris.canSurvey(p))return;
         var body=atlas.slot(id);
         if(!exists(p,body)){tell(p,"unavailable");return;}
-        if(body.system()==1&&!p.isCreative()&&!Research.isUnlocked(p,Stellaris.TECH_GRAVITY)){
+        if(body.system()>0&&!p.isCreative()&&!Research.isUnlocked(p,Stellaris.TECH_GRAVITY)){
             tell(p,"warp_locked");return;
         }
         p.getPersistentData().putInt(CHOICE,id);

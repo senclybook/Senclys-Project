@@ -80,8 +80,11 @@ public final class StarspaceMath {
         }
         return List.copyOf(result);
     }
+    public static int systemOf(double x){
+        return Math.clamp((int)Math.round(x/(double)SectorAtlas.SYSTEM_GAP),0,SectorAtlas.SYSTEMS-1);
+    }
     static List<Body> visible(List<Body> all,int system){
-        return all.stream().filter(b->(b.x()>SectorAtlas.SYSTEM_GAP/2?1:0)==system).toList();
+        return all.stream().filter(b->systemOf(b.x())==system).toList();
     }
     public static Optional<Body> findByDimension(List<Body> bodies, String dimensionId) {
         for (Body b : bodies) {
@@ -93,9 +96,10 @@ public final class StarspaceMath {
     /** Computes a safe outer-orbit departure point outside the planet's atmosphere, facing toward the neighboring world. */
     public static SpawnPose exitSpawnPos(List<Body> bodies, String fromDimensionId) {
         Body origin = findByDimension(bodies, fromDimensionId).orElse(bodies.get(1));
+        int sys = systemOf(origin.x());
         Body lookTarget = origin.id.equals("home") ? bodies.get(2) : bodies.get(1);
-        if(origin.x()>SectorAtlas.SYSTEM_GAP/2)for(var next:bodies){
-            if(!next.star&&next!=origin&&next.x()>SectorAtlas.SYSTEM_GAP/2){lookTarget=next;break;}
+        if(sys>0)for(var next:bodies){
+            if(!next.star&&next!=origin&&systemOf(next.x())==sys){lookTarget=next;break;}
         }
         return exitSpawnPos(bodies,fromDimensionId,lookTarget.dimensionId);
     }

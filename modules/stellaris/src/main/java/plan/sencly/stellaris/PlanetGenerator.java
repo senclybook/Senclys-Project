@@ -34,6 +34,7 @@ public final class PlanetGenerator extends ChunkGenerator {
     ).apply(i,PlanetGenerator::new));
     static void register(IEventBus bus){
         TYPES.register("planet",()->CODEC);TYPES.register(bus);
+        PlanetStructures.register();
         NeoForge.EVENT_BUS.addListener((LevelEvent.Load e)->{
             if(e.getLevel() instanceof ServerLevel level&&level.getChunkSource().getGenerator() instanceof PlanetGenerator g)
                 g.attach(level);
@@ -71,7 +72,9 @@ public final class PlanetGenerator extends ChunkGenerator {
     @Override public void applyCarvers(WorldGenRegion region,long seed,RandomState state,BiomeManager manager,
                                       StructureManager structures,ChunkAccess chunk,GenerationStep.Carving phase){}
     @Override public void buildSurface(WorldGenRegion region,StructureManager structures,RandomState rng,ChunkAccess chunk){}
-    @Override public void applyBiomeDecoration(WorldGenLevel world,ChunkAccess chunk,StructureManager structures){}
+    @Override public void applyBiomeDecoration(WorldGenLevel world,ChunkAccess chunk,StructureManager structures){
+        PlanetStructures.decorate(world,chunk,planet);
+    }
     @Override public void createStructures(RegistryAccess access,ChunkGeneratorStructureState state,StructureManager manager,
             ChunkAccess chunk,StructureTemplateManager templates){}
     @Override public void addDebugScreenInfo(List<String> text,RandomState state,BlockPos pos){

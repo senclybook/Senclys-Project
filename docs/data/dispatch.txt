@@ -251,6 +251,10 @@ w9 create:crushed_raw_iron -|留下碎铁|A sample of crushed iron|拿一份碎�
 >1334
 604 !starship manual_far_return|亲自押运的最后一班|One more piloted trip|把货装进飞船货舱，从第二个恒星系亲自带回母星。降落时驾驶员和货物都要在船上。|Load cargo in the ship's hold and pilot it back from the second system. Be seated with freight aboard at touchdown.
 605 logistics_vessel tech.logistics_autonomy|给船长放假|The pilot gets a break|研究远航调配，给运输船开放返程配载。以后你可以只在想看日出的时候亲自出航。|Complete Freight Autonomy to enable loaded return legs. Save your next personal flight for a sunrise.
+1425 !star_chart exoplanet_poi|异星地表奇观|Exoplanet landmarks|探索异星地表上的冰川晶塔、地热喷口、古代中继塔与失事补给舱，搜寻并打开残骸补给箱回收稀有零件。|Explore alien spires, vents, ancient pylons and crashed pods on exoplanets and salvage their supply crates.
+1426 !starship space_derelict|深空残骸打捞|Deep-space derelicts|在 3D 星际空间巡航搜寻漂浮的失事货舰，登舰打开打捞舱获取跃迁器、星核碎片与高阶部件。|Locate floating derelict freighters in 3D star space and open their salvage vaults for warpers and rare components.
+1427 !pulse_cannon_module ship_refit|星舰模块化改装|Starship modular refit|制作舰载脉冲激光阵列、曲率稳定模块或超容货舱扩展舱，对停稳的星舰右键安装，全面提升火力、续航与载重。|Craft a Pulse Cannon, Warp Stabilizer, or Heavy Hold module and right-click a parked starship to install it.
+1428 !star_chart neutron_system|中子星奇异星域|Neutron star sector|在星图切换至第 3 星系（NS 中子星），跃迁并着陆于超高光度奇异行星——这里是建立终局戴森射线接收基地的绝佳选址。|Plot a course to the 3rd Neutron Star system on the Star Chart and land under its high-luminosity sky.
 @stage_ladder 9 side orbital_line|专项　车间改造单|Contracts   Workshop refits|从小批量配件到整线并行。按缺口接单，旧车间留着做基础件。|From small batches to parallel work cells. Pick contracts that suit your shortages and keep early machines busy.
 >3
 w4 machine_frame -|机架留一个|A frame in reserve|带一副标准机架。把新车间的地基和日常替换件分开，临时扩建就不用拆掉正在工作的机器。|Carry a standard frame. Set aside stock for expansion so a new workshop never costs a working machine.

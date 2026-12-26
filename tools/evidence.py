@@ -62,6 +62,10 @@ order_copy +short_haul
 orbit_departure +ground_test +survey
 sample_stored +sample_return warehouse
 manual_far_return +second_system
+neutron_system +second_system space_warper
+exoplanet_poi +alien_landing
+space_derelict +orbit_departure
+ship_refit sencly_stellaris:starship sencly_stellaris:pulse_cannon_module
 drone_handover +delivery
 liquid_delivery +delivery fluid_pump
 gas_delivery +delivery gas_pump hydrogen

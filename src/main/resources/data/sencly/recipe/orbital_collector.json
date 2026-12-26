@@ -1,0 +1,37 @@
+{
+  "type": "sencly:fabrication",
+  "requires": "interstellar_logistics",
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:titanium_frame",
+      "count": 8
+    },
+    {
+      "id": "sencly:maglev_motor",
+      "count": 4
+    },
+    {
+      "id": "sencly:gas_holder",
+      "count": 4
+    },
+    {
+      "id": "sencly:thruster_pair",
+      "count": 2
+    },
+    {
+      "id": "sencly:photonic_core",
+      "count": 4
+    },
+    {
+      "id": "sencly:energy_cell",
+      "count": 1
+    }
+  ],
+  "ticks": 480,
+  "rate": 4800,
+  "result": {
+    "id": "sencly:orbital_collector",
+    "count": 1
+  }
+}

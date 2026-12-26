@@ -109,6 +109,11 @@ public final class SenclyJade implements IWailaPlugin {
                         .withStyle(out > 0 ? ChatFormatting.AQUA : ChatFormatting.GOLD));
                     tip.add(tr("dock.buffer",fe,cap));
                 }
+                case "geothermal" -> {
+                    int out = info.getInt("Out");
+                    tip.add(Component.translatable("message.sencly.geothermal.status", out, fe, cap)
+                        .withStyle(out > 0 ? ChatFormatting.GOLD : ChatFormatting.GRAY));
+                }
                 case "exchanger" -> {
                     boolean dis = info.getBoolean("Discharge");
                     int cellFe = info.getInt("CellFE");
@@ -378,6 +383,7 @@ public final class SenclyJade implements IWailaPlugin {
         registry.registerBlockComponent(PowerReadout.INSTANCE, TieredPower.WindBlock.class);
         registry.registerBlockComponent(PowerReadout.INSTANCE, TieredPower.SolarBlock.class);
         registry.registerBlockComponent(PowerReadout.INSTANCE, TieredPower.ThermalBlock.class);
+        registry.registerBlockComponent(PowerReadout.INSTANCE, TieredPower.GeothermalBlock.class);
         registry.registerBlockComponent(PowerReadout.INSTANCE, TieredPower.ExchangerBlock.class);
         registry.registerBlockComponent(CoalGenReadout.INSTANCE, CoalGenerator.GeneratorBlock.class);
         registry.registerBlockComponent(AccumulatorReadout.INSTANCE, PowerGrid.Accumulator.class);

@@ -13,17 +13,24 @@ public final class StarspaceMathTest {
         check(atmosphereFactor(100)==0&&atmosphereFactor(EXIT_ALTITUDE)==1,"fade");
         for(int y=100;y<=400;y++)check(atmosphereFactor(y)<=atmosphereFactor(y+1),"exit");
         var climates=EnumSet.noneOf(Landscape.class);
+        var starClasses=EnumSet.noneOf(StarClass.class);
         var counts=new TreeSet<Integer>();
         for(int i=0;i<1024;i++){
             seed=i==0?0:SectorAtlas.mix(i*391339L);
             var atlas=new SectorAtlas(seed);
             var bodies=layout(atlas);
             check(bodies.equals(layout(new SectorAtlas(seed))),"unstable coordinates");
-            check(atlas.stars().size()==3&&bodies.size()==atlas.planets().size()+3,"active routes");
+            check(atlas.stars().size()==SectorAtlas.SYSTEMS
+                &&bodies.size()==atlas.planets().size()+atlas.stars().size()+atlas.gasGiants().size(),"active routes");
             check(SectorAtlas.cruiseCost(atlas.slot(0),new SectorAtlas(seed).slot(0))==0,"reloaded position");
             check(atlas.slot(0).home()&&!atlas.slot(0).titanium()&&atlas.slot(1).minerals().contains(Vein.TITANIUM),"bootstrap ore");
-            check(atlas.active(1)&&atlas.active(2)&&atlas.active(5)&&atlas.active(6)&&atlas.active(9)&&atlas.active(10),"mandatory routes");
-            check(atlas.stars().get(2).luminosity()>=2400,"neutron star high luminosity");
+            check(atlas.active(1)&&atlas.active(2)&&atlas.active(5)&&atlas.active(6)&&atlas.active(9)&&atlas.active(10)&&atlas.active(12)&&atlas.active(13),"mandatory routes");
+            check(!atlas.gasGiants().isEmpty(),"at least one gas giant");
+            check(atlas.planets().stream().anyMatch(p->p.system()>=1&&p.minerals().contains(Vein.PRISM)),"outer prism guarantee");
+            for(var st:atlas.stars()){
+                check(st.luminosity()>=st.starClass().minLum&&st.luminosity()<=st.starClass().maxLum,"star luminosity bounds");
+                if(st.index()>=1)starClasses.add(st.starClass());
+            }
             counts.add(atlas.planets().size());
             check(reentryTarget(bodies,DECK_X,DECK_Y,DECK_Z).isEmpty(),"legacy dock");
             for(int k=0;k<=SectorAtlas.SLOTS;k++){
@@ -48,7 +55,7 @@ public final class StarspaceMathTest {
                 }
                 if(p.home())continue;
                 climates.add(p.landscape());
-                check(p.minerals().contains(Vein.PRISM)==(p.system()>=1),"prism");
+                if(p.system()==0)check(!p.minerals().contains(Vein.PRISM),"no home prism");
                 for(int n=0;n<p.minerals().size();n++){
                     var mark=near(p,n);
                     check(vein(p,mark.x(),mark.z())==p.minerals().get(n),"unavailable local deposit");
@@ -62,7 +69,7 @@ public final class StarspaceMathTest {
             for(var cluster:clusters)for(var b:bodies)
                 check(b.distanceTo(cluster.x(),cluster.y(),cluster.z())>=b.atmoRadius()+90,"unsafe asteroid");
         }
-        check(counts.equals(Set.of(7,8,9,10,11))&&climates.size()==6,"planet variety");
+        check(counts.equals(Set.of(9,10,11,12,13,14,15))&&climates.size()==6&&starClasses.size()==StarClass.values().length,"planet & star variety");
         check(pulseThrust(true)>pulseThrust(false)&&PULSE_MAX_SPEED>CRUISE_MAX_SPEED,"upgrade");
     }
 }

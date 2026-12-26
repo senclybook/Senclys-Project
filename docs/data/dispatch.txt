@@ -167,6 +167,7 @@ w3 coil -|绕组备件|A spare winding|备一只线圈。做研究样本和配�
 202 transformer transformed|电压要对上|Match the voltage|让变压站送出电。核对进线的一面和箭头，从低压侧开始试车，转换损耗要算进供电余量。|Send power through a transformer. Check the input and arrow first. Allow for conversion loss when sizing the supply.
 203 gas_turbine gas_power|把馏分送进厂区|Distillate for the plant|给燃气轮机供给合格燃料，接入厂区档负载。发电机真正送出功率才会记录。|Give the gas turbine suitable fuel and connect a plant load. The record appears once power flows.
 205 combined_cycle cycle_power|别浪费余热|Waste heat at work|让联合机组给行星干线送电。下游没消耗时，机组会先填满缓冲，别把它当成断供。|Send combined-cycle power to a regional bus. An idle load lets the generator fill its buffer. It can resume when demand returns.
+1429 geothermal_generator geothermal_power|异星地热发电|Exoplanet geothermal|制作地热发电站并架设在异星地热喷口上方（或岩浆块上），即可零燃料全天候输出 1,200~2,400 FE/t 高压基荷电力。|Place a Geothermal Power Station atop an exoplanet Geothermal Vent (or magma) for 1,200–2,400 FE/t fuel-free baseload power.
 @stage_logistics 3 side maglev_belt|专项　货物不能堵在路上|Contracts   Clear the line|从箱底取货，到双向满载。每条支线解决一个让货物停下的原因。|From a chest pickup to a loaded return vessel. Each branch tackles a reason for cargo to stall.
 >2
 11 create:andesite_alloy -|装在轴上的东西|Something for the shaft|准备安山合金，给分流工位扩一条支路。矿区找不到合适的石头时，可以先把原有带子用起来。|Keep andesite alloy for a branch line. If the right stone is far away, reuse the belts you have.
@@ -254,7 +255,9 @@ w9 create:crushed_raw_iron -|留下碎铁|A sample of crushed iron|拿一份碎�
 1425 !star_chart exoplanet_poi|异星地表奇观|Exoplanet landmarks|探索异星地表上的冰川晶塔、地热喷口、古代中继塔与失事补给舱，搜寻并打开残骸补给箱回收稀有零件。|Explore alien spires, vents, ancient pylons and crashed pods on exoplanets and salvage their supply crates.
 1426 !starship space_derelict|深空残骸打捞|Deep-space derelicts|在 3D 星际空间巡航搜寻漂浮的失事货舰，登舰打开打捞舱获取跃迁器、星核碎片与高阶部件。|Locate floating derelict freighters in 3D star space and open their salvage vaults for warpers and rare components.
 1427 !pulse_cannon_module ship_refit|星舰模块化改装|Starship modular refit|制作舰载脉冲激光阵列、曲率稳定模块或超容货舱扩展舱，对停稳的星舰右键安装，全面提升火力、续航与载重。|Craft a Pulse Cannon, Warp Stabilizer, or Heavy Hold module and right-click a parked starship to install it.
-1428 !star_chart neutron_system|中子星奇异星域|Neutron star sector|在星图切换至第 3 星系（NS 中子星），跃迁并着陆于超高光度奇异行星——这里是建立终局戴森射线接收基地的绝佳选址。|Plot a course to the 3rd Neutron Star system on the Star Chart and land under its high-luminosity sky.
+1428 !star_chart neutron_system|随机深空奇异星域|Exotic star sectors|每个存档的外恒星系均按种子随机生成红矮星、蓝巨星、中子星与黑洞奇点。跃迁并着陆于任意奇异星系或深空外星系，探索意想不到的高光度环境与珍奇捷径矿脉。|Outer star systems are procedurally rolled per save (Red Dwarfs, Blue Giants, Neutron Stars, Black Holes). Warp and land in an exotic star sector.
+1430 orbital_collector orbital_collector_deployed/orbital_harvest|气态巨星轨道采集|Gas giant harvesting|在星图找到任意星系的气态巨星或冰巨星，驾驶星舰靠近赤道并右键部署轨道采集器；随后在星际港挂出氢气、重氢或可燃冰需求即可全自动星际拉取。|Locate a Gas or Ice Giant on the Star Chart, fly close to its equator and right-click an Orbital Collector, then demand Hydrogen, Deuterium, or Fire Ice at an Interstellar Tower.
+1431 fire_ice order_process_exotic_fire_ice/order_process_exotic_casimir/order_process_exotic_nanotube/order_process_exotic_particle|珍奇矿脉捷径（可选）|Exotic shortcut veins|外星系按地貌与恒星谱型随机刷出可燃冰、光栅石、刺笋结晶与单极磁石——它们并非主线必需，但可大幅简化石墨烯、卡西米尔晶体、碳纳米管与粒子容器的合成！|Exotic veins (Fire Ice, Optical Grating, Spiniform, Unipolar Magnet) spawn randomly across outer worlds—never required, purely huge crafting shortcuts!
 @stage_ladder 9 side orbital_line|专项　车间改造单|Contracts   Workshop refits|从小批量配件到整线并行。按缺口接单，旧车间留着做基础件。|From small batches to parallel work cells. Pick contracts that suit your shortages and keep early machines busy.
 >3
 w4 machine_frame -|机架留一个|A frame in reserve|带一副标准机架。把新车间的地基和日常替换件分开，临时扩建就不用拆掉正在工作的机器。|Carry a standard frame. Set aside stock for expansion so a new workshop never costs a working machine.

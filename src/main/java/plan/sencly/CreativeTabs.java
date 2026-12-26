@@ -25,13 +25,13 @@ final class CreativeTabs {
                 // Get equipped and set up a mine.
                 add(output, "sencly", "terminal", "wrench", "power_cell", "visor", "extractor",
                     "jetpack", "vector_jetpack", "charging_dock", "visor_mk2", "extractor_mk2", "extractor_mk3", "eva_helmet", "eva_chest", "eva_legs", "eva_boots", "miner", "miner_mk2", "miner_mk3",
-                    "prism_deposit","meteoric_ore","copper_deposit", "iron_deposit", "coal_deposit", "redstone_deposit");
+                    "prism_deposit","fire_ice_deposit","optical_grating_deposit","spiniform_deposit","unipolar_deposit","geothermal_vent","meteoric_ore","copper_deposit", "iron_deposit", "coal_deposit", "redstone_deposit");
                 if (BuiltInRegistries.ITEM.containsKey(Industry.RAW_TITANIUM))
                     add(output, "sencly", "titanium_deposit");
                 // Generate power, distribute it, then run a processing line.
                 add(output, "sencly", "coal_generator", "power_pole", "wire_spool", "power_cable", "plant_cable", "grid_cable", "transit_cable", "superconducting_link",
                     "plant_cell","grid_cell","transit_cell","transformer","gas_turbine","combined_cycle","stellar_generator",
-                    "accumulator", "line_probe", "wind_turbine", "solar_panel", "thermal_generator",
+                    "accumulator", "line_probe", "wind_turbine", "solar_panel", "thermal_generator", "geothermal_generator",
                     "energy_cell", "energy_exchanger", "smelter", "crusher", "refiner", "assembler", "mute_button");
                 // Solid and liquid transport.
                 add(output, "sencly", "belt", "timing_belt", "maglev_belt", "pair_loader", "pair_unloader", "splitter", "priority_splitter", "sorter", "factory_blueprint", "warehouse", "handoff", "jam_alarm",
@@ -72,7 +72,7 @@ final class CreativeTabs {
                 add(output, "sencly_stellaris", "star_chart", "orbital_thruster", "starship",
                     "raw_titanium", "titanium_dust", "titanium_ingot", "titanium_alloy",
                     "pulse_cannon_module", "warp_stabilizer", "heavy_hold_module");
-                add(output, "sencly", "space_warper", "logistics_casing", "planetary_tower",
+                add(output, "sencly", "space_warper", "orbital_collector", "logistics_casing", "planetary_tower",
                     "logistics_drone", "interstellar_tower", "logistics_vessel", "dyson_casing",
                     "rail_ejector", "solar_sail", "ray_receiver", "graviton_lens", "vertical_silo",
                     "carrier_rocket");

@@ -103,7 +103,7 @@ final class OrbitData extends SavedData{
         var key=new Key(t.getUUID("Team"),t.getInt("System"),t.getInt("Ring"));
         int light=t.getInt("Light");
         require(key.system()>=0&&key.system()<SectorAtlas.SYSTEMS&&key.ring()>=0&&key.ring()<5
-            &&!ledger.projects.containsKey(key)&&light>=1000&&light<=2500);
+            &&!ledger.projects.containsKey(key)&&light>=300&&light<=3500);
         var r=new Ring(key.ring(),light);
         require(r.draw(t.getInt("Radius"),t.getInt("Inclination"),t.getInt("Longitude")));
         r.operating=Math.max(0,t.getLong("Run"));r.enabled=t.getBoolean("Online");

@@ -119,12 +119,15 @@ final class PlanetStructures {
     }
 
     private static void buildBasaltVent(WorldGenLevel w, SectorAtlas.Planet planet, int ox, int y, int oz, Random rng) {
+        Block vent = BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("sencly:geothermal_vent")).orElse(Blocks.MAGMA_BLOCK);
         for (int dy = 0; dy <= 4; dy++) {
             int r = dy < 2 ? 2 : 1;
             for (int dx = -r; dx <= r; dx++) {
                 for (int dz = -r; dz <= r; dz++) {
                     if (dx == 0 && dz == 0) {
-                        place(w, ox, y + dy, oz, (dy < 3 ? Blocks.MAGMA_BLOCK : Blocks.AIR).defaultBlockState());
+                        BlockState center = dy < 2 ? Blocks.MAGMA_BLOCK.defaultBlockState()
+                            : dy == 2 ? vent.defaultBlockState() : Blocks.AIR.defaultBlockState();
+                        place(w, ox, y + dy, oz, center);
                     } else if (Math.abs(dx) + Math.abs(dz) <= r + 1) {
                         Block b = (dy == 4) ? Blocks.GILDED_BLACKSTONE : Blocks.POLISHED_BLACKSTONE_BRICKS;
                         place(w, ox + dx, y + dy, oz + dz, b.defaultBlockState());
@@ -150,6 +153,10 @@ final class PlanetStructures {
         place(w, ox, y + 1, oz - 1, Blocks.SHROOMLIGHT.defaultBlockState());
         place(w, ox, y + 2, oz, Blocks.IRON_BARS.defaultBlockState());
         place(w, ox, y + 2, oz + 1, Blocks.AIR.defaultBlockState());
+        Block vent = BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("sencly:geothermal_vent")).orElse(Blocks.MAGMA_BLOCK);
+        int vy = PlanetSurface.height(planet, ox + 3, oz);
+        place(w, ox + 3, vy, oz, vent.defaultBlockState());
+        place(w, ox + 3, vy + 1, oz, Blocks.AIR.defaultBlockState());
         placeSalvageCrate(w, ox, y + 1, oz + 1, planet.system(), rng, TAG_EXO_SALVAGE);
     }
 

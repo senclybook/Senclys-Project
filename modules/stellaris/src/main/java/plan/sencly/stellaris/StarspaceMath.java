@@ -49,6 +49,12 @@ public final class StarspaceMath {
         public boolean landable() {
             return !star && dimensionId != null && !dimensionId.isEmpty();
         }
+        public boolean gasGiant() {
+            return !star && id != null && id.startsWith("giant_");
+        }
+        public boolean blackHole() {
+            return star && id != null && id.startsWith("bh_");
+        }
 
         public double distanceTo(double px, double py, double pz) {
             double dx = x - px, dy = y - py, dz = z - pz;
@@ -68,8 +74,9 @@ public final class StarspaceMath {
     public static List<Body> layout(SectorAtlas atlas){
         var result=new ArrayList<Body>();
         for(var star:atlas.stars()){
-            double starR = star.index() == 2 ? 72 : 118;
-            result.add(new Body("star_"+star.index(),star.code(),"","planet.sencly.star",star.x(),135,star.z(),
+            String sid=(star.starClass()==SectorAtlas.StarClass.BLACK_HOLE?"bh_":"star_")+star.index();
+            double starR=star.starClass().radius;
+            result.add(new Body(sid,star.code(),"",star.starClass().key(),star.x(),135,star.z(),
                 starR,starR+70,star.color(),star.corona(),star.color(),true,false));
             for(var planet:atlas.planets()){
                 if(planet.system()!=star.index())continue;
@@ -78,6 +85,9 @@ public final class StarspaceMath {
                     planet.minerals().getFirst().key(),planet.x(),planet.y(),planet.z(),planet.radius(),
                     planet.entryRadius(),climate.ground,climate.strata,climate.sky,false,planet.titanium()));
             }
+            atlas.gasGiant(star.index()).ifPresent(g->result.add(
+                new Body("giant_"+star.index(),g.code(),"",g.kind().key(),g.x(),g.y(),g.z(),
+                    g.radius(),g.deployRadius(),g.kind().core,g.kind().band,g.kind().ring,false,false)));
         }
         return List.copyOf(result);
     }

@@ -53,6 +53,14 @@ final class Industry {
     static final DeferredBlock<Deposit> IRONSAND=ore("ironsand",()->ProductionParts.item("titaniferous_sand"));
     static final DeferredBlock<Deposit> GOLD=ore("auriferous",()->ProductionParts.item("gold_gravel"));
     static final DeferredBlock<Deposit> PRISM=ore("prism",()->ProductionParts.item("prism_schist"));
+    static final DeferredBlock<Deposit> FIRE_ICE=ore("fire_ice",()->ProductionParts.item("fire_ice"));
+    static final DeferredBlock<Deposit> OPTICAL_GRATING=ore("optical_grating",()->ProductionParts.item("optical_grating"));
+    static final DeferredBlock<Deposit> SPINIFORM=ore("spiniform",()->ProductionParts.item("spiniform_crystal"));
+    static final DeferredBlock<Deposit> UNIPOLAR=ore("unipolar",()->ProductionParts.item("unipolar_magnet"));
+    static final DeferredBlock<Block> GEOTHERMAL_VENT=BLOCKS.registerBlock("geothermal_vent",Block::new,
+        Properties.of().strength(4.0f,8.0f).sound(SoundType.BASALT).lightLevel(s->11).requiresCorrectToolForDrops().pushReaction(PushReaction.BLOCK));
+    private static final java.util.function.Supplier<net.minecraft.world.item.BlockItem> VENT_ITEM=
+        Sencly.ITEMS.registerItem("geothermal_vent",p->ItemHints.block(GEOTHERMAL_VENT.get(),p,"geothermal_vent"));
     static final DeferredBlock<Block> METEORIC=BLOCKS.registerBlock("meteoric_ore",Block::new,
         Properties.of().strength(3.2f,5).sound(SoundType.DEEPSLATE).requiresCorrectToolForDrops());
     private static final java.util.function.Supplier<net.minecraft.world.item.BlockItem> ROCK=
@@ -78,7 +86,7 @@ final class Industry {
         ()->BlockEntityType.Builder.of(Machine::create,MINER.get(),BELT.get(),TIMING.get(),MAGLEV.get(),PACKER.get(),UNPACKER.get(),MINER3.get(),SMELTER.get(),SPLITTER.get(),PRIORITY_SPLITTER.get(),SORTER.get(),CRUSHER.get(),MINER2.get(),ASSEMBLER.get(),DOCK.get(),REFINER.get()).build(null));
 
     static final Supplier<BlockEntityType<OreCell>> CELL=TYPES.register("deposit",
-        ()->BlockEntityType.Builder.of(OreCell::new,IRON.get(),COPPER.get(),COAL.get(),REDSTONE.get(),TITANIUM.get(),BAND.get(),NICKEL.get(),IRONSAND.get(),GOLD.get(),OIL.get(),PRISM.get()).build(null));
+        ()->BlockEntityType.Builder.of(OreCell::new,IRON.get(),COPPER.get(),COAL.get(),REDSTONE.get(),TITANIUM.get(),BAND.get(),NICKEL.get(),IRONSAND.get(),GOLD.get(),OIL.get(),PRISM.get(),FIRE_ICE.get(),OPTICAL_GRATING.get(),SPINIFORM.get(),UNIPOLAR.get()).build(null));
 
     static void register(IEventBus bus) {
         BundleStation.init();

@@ -3,14 +3,51 @@ package plan.sencly;
 import java.util.*;
 
 /**
- * Versioned ephemeris shared by world generation, navigation, power and freight.
- * Slot 0 always names the existing Overworld. Only active slots have flight paths.
- * Parameter draw sequences are local to a slot, so surveying one body cannot move another.
+ * Versioned procedural star-cluster ephemeris shared by world generation, navigation, power and freight.
+ * Slot 0 always names the existing Overworld. System 0 always guarantees Titanium nearby; every outer
+ * star system's star class, planet count, landscapes, gas giant, and exotic shortcut veins are rolled
+ * procedurally from the world seed.
  */
 public final class SectorAtlas {
-    public static final int VERSION=3, SLOTS=10, SYSTEMS=3;
+    public static final int VERSION=4, SLOTS=14, SYSTEMS=4;
     public static final String SPACE="sencly_stellaris:star_space", PREFIX="sencly_stellaris:world_";
     public static final int SYSTEM_GAP=12288;
+
+    public enum StarClass {
+        YELLOW_DWARF("G-", 1080, 1380, 0xffcc75, 0xff8d50, 118),
+        RED_DWARF("M-", 680, 960, 0xff7852, 0xd93822, 92),
+        BLUE_WHITE("A-", 1480, 1980, 0xc7efff, 0x76b8ff, 122),
+        BLUE_GIANT("O-", 2150, 2680, 0x8ec8ff, 0x3b8bff, 146),
+        NEUTRON_STAR("NS-", 2400, 2900, 0xa8f0ff, 0xb678ff, 70),
+        BLACK_HOLE("BH-", 420, 640, 0x100b1c, 0xff9444, 66);
+
+        public final String prefix;
+        public final int minLum, maxLum, color, corona, radius;
+        StarClass(String prefix, int minLum, int maxLum, int color, int corona, int radius) {
+            this.prefix = prefix;
+            this.minLum = minLum;
+            this.maxLum = maxLum;
+            this.color = color;
+            this.corona = corona;
+            this.radius = radius;
+        }
+        public String key() { return "star.sencly." + name().toLowerCase(Locale.ROOT); }
+        public boolean exotic() { return this == NEUTRON_STAR || this == BLACK_HOLE || this == BLUE_GIANT; }
+    }
+
+    public enum GasKind {
+        HYDROGEN_GIANT(0xd69a5c, 0xf2cf9b, 0xc8ae88),
+        ICE_GIANT(0x52b6dc, 0xa8ecff, 0x8ad8f0);
+        public final int core, band, ring;
+        GasKind(int core, int band, int ring) { this.core = core; this.band = band; this.ring = ring; }
+        public String key() { return "giant.sencly." + name().toLowerCase(Locale.ROOT); }
+    }
+
+    public record GasGiant(int system, String code, GasKind kind, double x, double y, double z, int radius) {
+        public double orbit(Star star) { return Math.hypot(x - star.x(), z - star.z()); }
+        public int deployRadius() { return radius + 160; }
+    }
+
     public enum Landscape {
         HOME(0x316c96,0x59ab75,0x8cddff),
         RIFT(0x864a43,0xe69b6c,0xffc097),
@@ -23,15 +60,28 @@ public final class SectorAtlas {
         Landscape(int a,int b,int c){ground=a;strata=b;sky=c;}
         public String key(){return "planet.sencly."+name().toLowerCase(Locale.ROOT);}
     }
+
     public enum Vein {
-        IRONSAND, TITANIUM, SULFIDE, BANDED, AURIFEROUS, OIL, IRON, COPPER, COAL, REDSTONE, PRISM;
+        IRONSAND, TITANIUM, SULFIDE, BANDED, AURIFEROUS, OIL, IRON, COPPER, COAL, REDSTONE, PRISM,
+        FIRE_ICE, OPTICAL_GRATING, SPINIFORM, UNIPOLAR;
         public String block(){return "sencly:"+name().toLowerCase(Locale.ROOT)+"_deposit";}
         public String key(){return "block.sencly."+name().toLowerCase(Locale.ROOT)+"_deposit";}
+        public boolean exotic(){return this==FIRE_ICE||this==OPTICAL_GRATING||this==SPINIFORM||this==UNIPOLAR;}
     }
-    public record Star(int index,String code,int luminosity,int color,int corona,int orbits){
+
+    private static final Vein[] COMMON_VEINS = {
+        Vein.IRONSAND, Vein.TITANIUM, Vein.SULFIDE, Vein.BANDED, Vein.AURIFEROUS,
+        Vein.OIL, Vein.IRON, Vein.COPPER, Vein.COAL, Vein.REDSTONE
+    };
+
+    public record Star(int index,StarClass starClass,String code,int luminosity,int color,int corona,int orbits){
+        public Star(int index,String code,int luminosity,int color,int corona,int orbits){
+            this(index,StarClass.YELLOW_DWARF,code,luminosity,color,corona,orbits);
+        }
         public double x(){return index*SYSTEM_GAP;}
         public double z(){return 0;}
     }
+
     /** Gravity, atmosphere and wind are in thousandths of the homeworld's values. */
     public record Planet(int slot,Star star,String code,String dimension,long terrain,Landscape landscape,
                          double x,double y,double z,int radius,int gravity,int atmosphere,int wind,int kelvin,
@@ -49,32 +99,85 @@ public final class SectorAtlas {
         public int entryRadius(){return radius+52+atmosphere/46;}
         public int system(){return star.index;}
     }
+
     private final long seed;
     private final List<Star> stars;
     private final List<Planet> planets;
+    private final List<GasGiant> gasGiants;
     private final Map<String,Planet> routes;
     private final List<Planet> slots;
+
+    private static StarClass rollOuterStar(Random rng) {
+        int r = rng.nextInt(100);
+        if (r < 20) return StarClass.RED_DWARF;
+        if (r < 35) return StarClass.YELLOW_DWARF;
+        if (r < 55) return StarClass.BLUE_WHITE;
+        if (r < 73) return StarClass.BLUE_GIANT;
+        if (r < 88) return StarClass.NEUTRON_STAR;
+        return StarClass.BLACK_HOLE;
+    }
+
+    private static Landscape rollLandscape(Random rng, StarClass sc, int orbitRadius) {
+        boolean cold = sc == StarClass.BLACK_HOLE || sc == StarClass.RED_DWARF || orbitRadius > 2350;
+        boolean hot = (sc == StarClass.BLUE_GIANT || sc == StarClass.NEUTRON_STAR || sc == StarClass.BLUE_WHITE) && orbitRadius < 1450;
+        Landscape[] pool = hot
+            ? new Landscape[]{Landscape.BASALT, Landscape.RIFT, Landscape.MESA, Landscape.SALT, Landscape.BASALT, Landscape.RIFT}
+            : cold
+            ? new Landscape[]{Landscape.GLACIER, Landscape.TUNDRA, Landscape.BASALT, Landscape.SALT, Landscape.GLACIER, Landscape.TUNDRA}
+            : new Landscape[]{Landscape.RIFT, Landscape.GLACIER, Landscape.SALT, Landscape.BASALT, Landscape.MESA, Landscape.TUNDRA};
+        return pool[rng.nextInt(pool.length)];
+    }
+
+    private static int systemForSlot(int slot) {
+        if (slot <= 4) return 0;
+        if (slot <= 8) return 1;
+        if (slot <= 11) return 2;
+        return 3;
+    }
+
+    private static int ordinalInSystem(int slot) {
+        if (slot <= 4) return slot;
+        if (slot <= 8) return slot - 5;
+        if (slot <= 11) return slot - 9;
+        return slot - 12;
+    }
+
     public SectorAtlas(long seed){
         this.seed=seed;
         var random=new Random(mix(seed^0x68C0923F100E4B83L));
-        int code=random.nextInt(900)+100;
-        var a=new Star(0,prefix(random)+code,1100+random.nextInt(281),0xffcc75,0xff8d50,3+random.nextInt(2));
-        var b=new Star(1,prefix(random)+(100+(code+351)%900),1540+random.nextInt(551),0xc7efff,0x76b8ff,4+random.nextInt(2));
-        int near=2+random.nextInt(3),far=2+random.nextInt(3);
-        double theta=random.nextDouble()*Math.PI*2, phi=random.nextDouble()*Math.PI*2;
-        var climates=new ArrayList<>(List.of(Landscape.RIFT,Landscape.GLACIER,Landscape.SALT,
+        int baseCode=random.nextInt(900)+100;
+        var starList=new ArrayList<Star>(SYSTEMS);
+        // System 0: stable home star; Systems 1..3: fully seed-randomized spectral classes!
+        var homeStar=new Star(0,StarClass.YELLOW_DWARF,prefix(random)+baseCode,
+            1100+random.nextInt(281),StarClass.YELLOW_DWARF.color,StarClass.YELLOW_DWARF.corona,3+random.nextInt(2));
+        starList.add(homeStar);
+        int[] activeCount=new int[SYSTEMS];
+        activeCount[0]=2+random.nextInt(3); // 2..4 neighbors in home system
+        activeCount[1]=2+random.nextInt(3); // 2..4 planets in system 1
+        activeCount[2]=2+random.nextInt(2); // 2..3 planets in system 2
+        activeCount[3]=2+random.nextInt(2); // 2..3 planets in system 3
+        double[] baseAngles=new double[SYSTEMS];
+        for(int s=0;s<SYSTEMS;s++)baseAngles[s]=random.nextDouble()*Math.PI*2;
+        var homeClimates=new ArrayList<>(List.of(Landscape.RIFT,Landscape.GLACIER,Landscape.SALT,
                 Landscape.BASALT,Landscape.MESA,Landscape.TUNDRA));
-        Collections.shuffle(climates,random);
-        // Draw System 2 (Neutron Star) AFTER System 0/1 random sequence so v2 saves preserve identical home/second systems!
-        var c=new Star(2,"NS-"+(100+(code+703)%900),2400+random.nextInt(401),0xa8d8ff,0xb678ff,5);
-        double psi=random.nextDouble()*Math.PI*2;
-        this.stars=List.of(a,b,c);
-        var all=new ArrayList<Planet>();var active=new ArrayList<Planet>();
+        Collections.shuffle(homeClimates,random);
+
+        for(int s=1;s<SYSTEMS;s++){
+            var sc=rollOuterStar(random);
+            int lum=sc.minLum+random.nextInt(Math.max(1,sc.maxLum-sc.minLum+1));
+            int num=100+(baseCode+s*317+random.nextInt(97))%900;
+            String code=(sc==StarClass.YELLOW_DWARF||sc==StarClass.BLUE_WHITE)?prefix(random)+num:sc.prefix+num;
+            starList.add(new Star(s,sc,code,lum,sc.color,sc.corona,activeCount[s]+1));
+        }
+        this.stars=List.copyOf(starList);
+
+        var all=new ArrayList<Planet>(SLOTS+1);
+        var active=new ArrayList<Planet>();
         var map=new LinkedHashMap<String,Planet>();
         for(int slot=0;slot<=SLOTS;slot++){
-            int sys=slot<=4?0:slot<=8?1:2;
-            Star star=sys==0?a:sys==1?b:c;
-            int ordinal=sys==0?slot:sys==1?slot-5:slot-9;
+            int sys=systemForSlot(slot);
+            Star star=starList.get(sys);
+            int ordinal=ordinalInSystem(slot);
             long turn=mix(seed+0x9e3779b97f4a7c15L*(slot+1));
             var rng=new Random(turn);
             int radius=switch(slot){
@@ -83,48 +186,116 @@ public final class SectorAtlas {
                 case 2 -> 910+rng.nextInt(100);
                 case 3 -> 2480+rng.nextInt(210);
                 case 4 -> 3020+rng.nextInt(245);
-                case 9 -> 1080+rng.nextInt(160);
-                case 10 -> 1960+rng.nextInt(220);
-                default -> 840+ordinal*605+rng.nextInt(120);
+                default -> 820+ordinal*590+rng.nextInt(240);
             };
-            double angle=sys==0?theta+Math.toRadians(switch(slot){
+            double angle=sys==0?baseAngles[0]+Math.toRadians(switch(slot){
                 case 0 -> 0;
                 case 1 -> 42+rng.nextDouble()*13;
                 case 2 -> -47-rng.nextDouble()*20;
                 case 3 -> 128+rng.nextDouble()*34;
                 default -> -142-rng.nextDouble()*22;
-            }):sys==1?phi+Math.toRadians(ordinal*93+rng.nextDouble()*21)
-                :psi+Math.toRadians(ordinal*148+rng.nextDouble()*28);
-            var climate=slot==0?Landscape.HOME:slot==9?Landscape.BASALT:slot==10?Landscape.GLACIER
-                :climates.get((slot-1)%climates.size());
-            int temp=switch(climate){
+            }):baseAngles[sys]+Math.toRadians(ordinal*(360.0/Math.max(2,activeCount[sys]))+rng.nextDouble()*28-14);
+            var climate=slot==0?Landscape.HOME:sys==0?homeClimates.get((slot-1)%homeClimates.size())
+                :rollLandscape(rng,star.starClass,radius);
+            int tempBase=switch(climate){
                 case HOME -> 289;
-                case GLACIER -> 194+rng.nextInt(45);
-                case RIFT -> 308+rng.nextInt(74);
-                case SALT -> 275+rng.nextInt(48);
-                case TUNDRA -> 245+rng.nextInt(30);
+                case GLACIER -> 188+rng.nextInt(48);
+                case RIFT -> 308+rng.nextInt(76);
+                case SALT -> 272+rng.nextInt(50);
+                case TUNDRA -> 240+rng.nextInt(34);
                 case BASALT -> 420+rng.nextInt(96);
                 case MESA -> 325+rng.nextInt(60);
             };
+            int temp=slot==0?289:Math.clamp(tempBase+(star.starClass==StarClass.BLACK_HOLE?-35:star.starClass==StarClass.BLUE_GIANT?30:0),140,620);
+
             var resources=new LinkedHashSet<Vein>();
-            if(slot==0)resources.addAll(List.of(Vein.IRON,Vein.COPPER,Vein.COAL,Vein.REDSTONE,
-                Vein.BANDED,Vein.SULFIDE,Vein.AURIFEROUS,Vein.OIL));
-            if(slot==1)resources.addAll(List.of(Vein.IRONSAND,Vein.TITANIUM,Vein.BANDED));
-            if(slot==2)resources.addAll(List.of(Vein.SULFIDE,Vein.IRONSAND,Vein.OIL));
-            if(slot>=5)resources.add(Vein.PRISM);
-            if(slot==5)resources.addAll(List.of(Vein.TITANIUM,Vein.AURIFEROUS,Vein.OIL));
-            if(slot==6)resources.addAll(List.of(Vein.OIL,Vein.SULFIDE,Vein.TITANIUM));
-            if(slot>=9)resources.addAll(List.of(Vein.TITANIUM,Vein.AURIFEROUS,Vein.SULFIDE,Vein.OIL));
-            for(int i=0;resources.size()<5&&i<48;i++)resources.add(Vein.values()[rng.nextInt(Vein.values().length-1)]);
+            if(slot==0){
+                resources.addAll(List.of(Vein.IRON,Vein.COPPER,Vein.COAL,Vein.REDSTONE,
+                    Vein.BANDED,Vein.SULFIDE,Vein.AURIFEROUS,Vein.OIL));
+            } else if(sys==0){
+                // Home system guarantee: Titanium/Ironsand always available nearby!
+                if(slot==1)resources.addAll(List.of(Vein.IRONSAND,Vein.TITANIUM,Vein.BANDED));
+                else if(slot==2)resources.addAll(List.of(Vein.IRONSAND,Vein.SULFIDE,Vein.OIL));
+                else resources.add(COMMON_VEINS[rng.nextInt(COMMON_VEINS.length)]);
+                int targetCount=4+rng.nextInt(2);
+                for(int i=0;resources.size()<targetCount&&i<40;i++)
+                    resources.add(COMMON_VEINS[rng.nextInt(COMMON_VEINS.length)]);
+            } else {
+                // Outer systems: fully procedural veins + purely optional exotic shortcut veins!
+                if(rng.nextInt(100)<36)resources.add(Vein.PRISM);
+                if((climate==Landscape.GLACIER&&rng.nextInt(100)<48)||(climate==Landscape.TUNDRA&&rng.nextInt(100)<28))
+                    resources.add(Vein.FIRE_ICE);
+                if((climate==Landscape.SALT&&rng.nextInt(100)<42)||((climate==Landscape.MESA||climate==Landscape.RIFT)&&rng.nextInt(100)<24))
+                    resources.add(Vein.OPTICAL_GRATING);
+                if((climate==Landscape.BASALT&&rng.nextInt(100)<40)||((climate==Landscape.RIFT||climate==Landscape.TUNDRA)&&rng.nextInt(100)<22))
+                    resources.add(Vein.SPINIFORM);
+                int uniChance=switch(star.starClass){
+                    case BLACK_HOLE -> 58;
+                    case NEUTRON_STAR -> 46;
+                    case BLUE_GIANT, RED_DWARF -> 18;
+                    default -> 6;
+                };
+                if(rng.nextInt(100)<uniChance)resources.add(Vein.UNIPOLAR);
+                int targetCount=3+rng.nextInt(3); // 3..5 veins per outer planet
+                for(int i=0;resources.size()<targetCount&&i<48;i++)
+                    resources.add(COMMON_VEINS[rng.nextInt(COMMON_VEINS.length)]);
+            }
+
             var p=new Planet(slot,star,star.code()+"-"+(char)('A'+ordinal),dimension(slot),mix(turn),climate,
-                star.x()+Math.cos(angle)*radius,slot==0?136:107+rng.nextInt(80),star.z()+Math.sin(angle)*radius,
+                star.x()+Math.cos(angle)*radius,slot==0?136:104+rng.nextInt(84),star.z()+Math.sin(angle)*radius,
                 slot==0?90:53+rng.nextInt(42),slot==0?1000:445+rng.nextInt(771),slot==0?1000:178+rng.nextInt(1172),
                 slot==0?1000:260+rng.nextInt(1581),temp,List.copyOf(resources));
             all.add(p);
-            if((sys==0&&slot<=near)||(sys==1&&ordinal<far)||sys==2){active.add(p);map.put(p.dimension,p);}
+            boolean isActive=(sys==0&&slot<=activeCount[0])||(sys>0&&ordinal<activeCount[sys]);
+            if(isActive){active.add(p);map.put(p.dimension,p);}
         }
-        this.slots=List.copyOf(all);this.planets=List.copyOf(active);routes=Map.copyOf(map);
+
+        // Cluster-wide anti-softlock check: ensure at least 1 random active outer planet has PRISM for Stellar Alloy.
+        boolean hasOuterPrism=active.stream().anyMatch(p->p.system()>=1&&p.minerals().contains(Vein.PRISM));
+        if(!hasOuterPrism){
+            var outerActive=active.stream().filter(p->p.system()>=1).toList();
+            if(!outerActive.isEmpty()){
+                var picked=outerActive.get(random.nextInt(outerActive.size()));
+                var patched=new ArrayList<>(picked.minerals());
+                patched.addFirst(Vein.PRISM);
+                var updated=new Planet(picked.slot,picked.star,picked.code,picked.dimension,picked.terrain,
+                    picked.landscape,picked.x,picked.y,picked.z,picked.radius,picked.gravity,picked.atmosphere,
+                    picked.wind,picked.kelvin,patched);
+                all.set(picked.slot,updated);
+                active.set(active.indexOf(picked),updated);
+                map.put(updated.dimension,updated);
+            }
+        }
+
+        // Procedural Gas Giants per star system (0 or 1 per system, random Hydrogen vs Ice Giant)
+        var giants=new ArrayList<GasGiant>();
+        for(int s=0;s<SYSTEMS;s++){
+            var grng=new Random(mix(seed^0x47A561A97L^(s*0x9e3779b97f4a7c15L)));
+            if(grng.nextInt(100)>=75)continue;
+            var star=starList.get(s);
+            GasKind kind=(star.starClass==StarClass.RED_DWARF||star.starClass==StarClass.BLACK_HOLE)
+                ?(grng.nextInt(100)<60?GasKind.ICE_GIANT:GasKind.HYDROGEN_GIANT)
+                :(grng.nextInt(100)<38?GasKind.ICE_GIANT:GasKind.HYDROGEN_GIANT);
+            double orbit=2820+grng.nextInt(540);
+            double ang=baseAngles[s]+Math.toRadians(215+grng.nextDouble()*65);
+            giants.add(new GasGiant(s,star.code()+"-G",kind,
+                star.x()+Math.cos(ang)*orbit,148+(grng.nextInt(41)-20),star.z()+Math.sin(ang)*orbit,
+                104+grng.nextInt(24)));
+        }
+        if(giants.isEmpty()){
+            int s=random.nextInt(SYSTEMS);
+            var star=starList.get(s);
+            double orbit=2980;
+            double ang=baseAngles[s]+Math.toRadians(230);
+            giants.add(new GasGiant(s,star.code()+"-G",GasKind.HYDROGEN_GIANT,
+                star.x()+Math.cos(ang)*orbit,150,star.z()+Math.sin(ang)*orbit,112));
+        }
+        this.gasGiants=List.copyOf(giants);
+        this.slots=List.copyOf(all);
+        this.planets=List.copyOf(active);
+        this.routes=Map.copyOf(map);
     }
+
     private static String prefix(Random rng){return ""+(char)('A'+rng.nextInt(26))+(char)('A'+rng.nextInt(26))+"-";}
     public static String dimension(int slot){return slot==0?"minecraft:overworld":PREFIX+slot;}
     public static int slot(String dim){
@@ -144,6 +315,11 @@ public final class SectorAtlas {
     public long seed(){return seed;}
     public List<Star> stars(){return stars;}
     public List<Planet> planets(){return planets;}
+    public List<GasGiant> gasGiants(){return gasGiants;}
+    public Optional<GasGiant> gasGiant(int system){
+        for(var g:gasGiants)if(g.system==system)return Optional.of(g);
+        return Optional.empty();
+    }
     public Planet slot(int id){return slots.get(id);}
     public Optional<Planet> find(String dimension){return Optional.ofNullable(routes.get(dimension));}
     public int system(String dimension,double x){

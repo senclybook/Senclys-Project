@@ -132,7 +132,10 @@ final class FreightNetwork extends SavedData{
             schedule(t,Math.max(now+20,t.finish));
         }
         market.tick(now);
-        if(now%20==0)orders.tick(s);
+        if(now%20==0){
+            orders.tick(s);
+            OrbitalCollector.tick(s,market.interstellarTowers(),now);
+        }
         // Only one fourth of the routes need a new position per tick. The client interpolates motion.
         for(long id:frame(now)){
             var t=flights.get(id);

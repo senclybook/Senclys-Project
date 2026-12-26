@@ -6,6 +6,10 @@ final class ProductionParts {
     static final String[] ALL = {
         "birefringent_grain",
         "prism_schist",
+        "fire_ice",
+        "optical_grating",
+        "spiniform_crystal",
+        "unipolar_magnet",
         "cargo_carousel",
         "cargo_brace",
         "pulse_head",

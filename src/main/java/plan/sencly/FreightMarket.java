@@ -24,6 +24,14 @@ final class FreightMarket{
         var ref=loaded.get(id);var tower=ref==null?null:ref.get();
         return tower!=null&&tower.online()&&id.equals(tower.address().seal())?tower:null;
     }
+    List<TowerBE> interstellarTowers(){
+        var out=new ArrayList<TowerBE>();
+        for(var ref:loaded.values()){
+            var t=ref==null?null:ref.get();
+            if(t!=null&&t.online()&&t.isInterstellar())out.add(t);
+        }
+        return out;
+    }
     void forget(UUID key,TowerBE actual){
         var ref=loaded.get(key);
         if(ref!=null&&ref.get()!=actual)return;

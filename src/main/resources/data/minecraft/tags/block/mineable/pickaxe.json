@@ -124,6 +124,12 @@
     "sencly:shipyard",
     "sencly:fusion_station",
     "sencly:prism_deposit",
+    "sencly:fire_ice_deposit",
+    "sencly:optical_grating_deposit",
+    "sencly:spiniform_deposit",
+    "sencly:unipolar_deposit",
+    "sencly:geothermal_vent",
+    "sencly:geothermal_generator",
     "sencly:meteoric_ore",
     "sencly:handoff",
     "sencly:stellar_generator"

@@ -1,0 +1,31 @@
+{
+  "type": "sencly:process",
+  "station": "chemical_reactor",
+  "ticks": 90,
+  "rate": 320,
+  "requires": "structure",
+  "inputs": [
+    {
+      "id": "sencly:fire_ice",
+      "count": 2
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:graphene",
+      "count": 4
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:hydrogen",
+      "amount": 600
+    }
+  ],
+  "window": {
+    "min_k": 280,
+    "max_k": 380,
+    "min_bar": 2,
+    "max_bar": 8
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "type": "sencly:process",
+  "station": "chemical_reactor",
+  "ticks": 110,
+  "rate": 620,
+  "requires": "orbital_fabrication",
+  "inputs": [
+    {
+      "id": "sencly:spiniform_crystal",
+      "count": 2
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:carbon_nanotube",
+      "count": 6
+    }
+  ],
+  "window": {
+    "min_k": 680,
+    "max_k": 920,
+    "min_bar": 2,
+    "max_bar": 10
+  }
+}

@@ -183,6 +183,7 @@ gate	sencly:berth_deck	shipbuilding
 gate	sencly:hydraulic_clamp	shipbuilding
 gate	sencly_stellaris:orbital_thruster	shipbuilding
 gate	sencly_stellaris:starship	interstellar_flight
+gate	sencly:geothermal_generator	interstellar_flight
 gate	sencly_stellaris:titanium_alloy	titanium_metallurgy
 gate	sencly:titanium_frame	titanium_metallurgy
 gate	sencly:miner_mk3	titanium_metallurgy
@@ -217,6 +218,7 @@ gate	sencly:interstellar_tower	interstellar_logistics
 gate	sencly:logistics_vessel	interstellar_logistics
 gate	sencly:warp_drive	interstellar_logistics
 gate	sencly:gantry_hoist	interstellar_logistics
+gate	sencly:orbital_collector	interstellar_logistics
 gate	sencly:cryopump	cold_chain
 gate	sencly:orbital_data	gravity_matrix
 gate	sencly:superconducting_ring	gravity_matrix

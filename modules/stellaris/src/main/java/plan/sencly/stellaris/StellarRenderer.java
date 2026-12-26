@@ -93,9 +93,14 @@ final class StellarRenderer{
             float sc=r/94.4f;
             if(visible)OrbitPainter.draw(out,pose,body.system(),d*x,d*y,0,sc,-x,-y,0,time,false);
             if(!home){
-                drawSolarCoronaDisc(out,pose,d*x,d*y,0,r,body.star().color(),body.star().corona(),-x,-y,0);
-                drawShadedSphere(out,pose,d*x,d*y,0,r,body.star().color(),body.star().corona(),true,
-                    0,1,0,(float)((time%120000)*.0015));
+                if(body.star().starClass()==SectorAtlas.StarClass.BLACK_HOLE){
+                    drawBlackHoleAura(out,pose,d*x,d*y,0,r,-x,-y,0);
+                    drawShadedSphere(out,pose,d*x,d*y,0,r,0x05030a,0x0c0718,false,0,1,0,0);
+                }else{
+                    drawSolarCoronaDisc(out,pose,d*x,d*y,0,r,body.star().color(),body.star().corona(),-x,-y,0);
+                    drawShadedSphere(out,pose,d*x,d*y,0,r,body.star().color(),body.star().corona(),true,
+                        0,1,0,(float)((time%120000)*.0015));
+                }
             }
             if(visible)OrbitPainter.draw(out,pose,body.system(),d*x,d*y,0,sc,-x,-y,0,time,true);
         }finally{buffers.endBatch(RenderType.debugQuads());poses.popPose();}
@@ -185,13 +190,20 @@ final class StellarRenderer{
             float ldx = (float) (sx / sl), ldy = (float) (sy / sl), ldz = (float) (sz / sl);
 
             float sphereR = body.star() ? (visR * 0.80f) : visR;
-            if (body.star()) {
-                // Fog-free multi-layer luminous solar corona disc positioned cleanly behind the Sun center!
-                drawSolarCoronaDisc(quads, p, rx, ry, rz, sphereR, body.coreRgb(), body.bandRgb(), camDirX, camDirY, camDirZ);
+            if (body.blackHole()) {
+                drawBlackHoleAura(quads, p, rx, ry, rz, sphereR, camDirX, camDirY, camDirZ);
+                drawShadedSphere(quads, p, rx, ry, rz, sphereR * 0.88f, 0x040208, 0x0a0514,
+                    false, ldx, ldy, ldz, 0);
+            } else {
+                if (body.star()) {
+                    drawSolarCoronaDisc(quads, p, rx, ry, rz, sphereR, body.coreRgb(), body.bandRgb(), camDirX, camDirY, camDirZ);
+                }
+                drawShadedSphere(quads, p, rx, ry, rz, sphereR, body.coreRgb(), body.bandRgb(),
+                    body.star(), ldx, ldy, ldz, timeSpin * 0.08f);
+                if (body.gasGiant()) {
+                    drawPlanetaryRing(quads, p, rx, ry, rz, sphereR * 1.32f, sphereR * 2.05f, body.atmoRgb(), 0.42f);
+                }
             }
-
-            drawShadedSphere(quads, p, rx, ry, rz, sphereR, body.coreRgb(), body.bandRgb(),
-                body.star(), ldx, ldy, ldz, timeSpin * 0.08f);
 
             if(body.star())OrbitPainter.draw(quads,p,system,rx,ry,rz,visR/118f,camDirX,camDirY,camDirZ,game,true);
         }
@@ -222,6 +234,63 @@ final class StellarRenderer{
             }
         }
         source.endBatch(RenderType.debugQuads());
+    }
+
+    /** Renders a glowing relativistic gravitational lensing ring + tilted accretion disk around a Black Hole. */
+    private static void drawBlackHoleAura(VertexConsumer out, PoseStack.Pose pose,
+                                          float cx, float cy, float cz, float r,
+                                          float camDirX, float camDirY, float camDirZ) {
+        // Photon sphere halo facing camera
+        float bx = cx - camDirX * (r * 0.12f), by = cy - camDirY * (r * 0.12f), bz = cz - camDirZ * (r * 0.12f);
+        float ux = -camDirZ, uz = camDirX;
+        float ul = (float) Math.hypot(ux, uz);
+        if (ul < 0.01f) { ux = 1.0f; uz = 0.0f; } else { ux /= ul; uz /= ul; }
+        float vx = -camDirY * uz, vy = camDirX * uz - camDirZ * ux, vz = camDirY * ux;
+        float[][] halos = {
+            {r * 0.90f, r * 1.08f, 1.00f, 0.84f, 0.52f, 0.82f},
+            {r * 1.06f, r * 1.34f, 0.96f, 0.48f, 0.18f, 0.36f},
+            {r * 1.30f, r * 1.78f, 0.56f, 0.28f, 0.92f, 0.16f}
+        };
+        int segs = 32;
+        for (int k = halos.length - 1; k >= 0; k--) {
+            float rIn = halos[k][0], rOut = halos[k][1];
+            for (int i = 0; i < segs; i++) {
+                float a0 = (float) (2.0 * Math.PI * i / segs), a1 = (float) (2.0 * Math.PI * (i + 1) / segs);
+                float c0 = (float) Math.cos(a0), s0 = (float) Math.sin(a0), c1 = (float) Math.cos(a1), s1 = (float) Math.sin(a1);
+                float dx0 = ux * c0 + vx * s0, dy0 = vy * s0, dz0 = uz * c0 + vz * s0;
+                float dx1 = ux * c1 + vx * s1, dy1 = vy * s1, dz1 = uz * c1 + vz * s1;
+                quad(out, pose,
+                    bx + dx0 * rIn, by + dy0 * rIn, bz + dz0 * rIn,
+                    bx + dx0 * rOut, by + dy0 * rOut, bz + dz0 * rOut,
+                    bx + dx1 * rOut, by + dy1 * rOut, bz + dz1 * rOut,
+                    bx + dx1 * rIn, by + dy1 * rIn, bz + dz1 * rIn,
+                    halos[k][2], halos[k][3], halos[k][4], halos[k][5]);
+            }
+        }
+        // Tilted bright accretion disk
+        drawPlanetaryRing(out, pose, cx, cy, cz, r * 1.15f, r * 2.35f, 0xffaa44, 0.62f);
+        drawPlanetaryRing(out, pose, cx, cy, cz, r * 2.20f, r * 2.95f, 0x9b5cff, 0.26f);
+    }
+
+    /** Renders a tilted 3D equatorial ring around a Gas Giant or Black Hole accretion plane. */
+    private static void drawPlanetaryRing(VertexConsumer out, PoseStack.Pose pose,
+                                          float cx, float cy, float cz, float rIn, float rOut,
+                                          int rgb, float alpha) {
+        float cr = ((rgb >> 16) & 255) / 255f, cg = ((rgb >> 8) & 255) / 255f, cb = (rgb & 255) / 255f;
+        float tilt = 0.34f; // ~20 degree inclination
+        float ct = (float) Math.cos(tilt), st = (float) Math.sin(tilt);
+        int segs = 36;
+        for (int i = 0; i < segs; i++) {
+            float a0 = (float) (2.0 * Math.PI * i / segs), a1 = (float) (2.0 * Math.PI * (i + 1) / segs);
+            float c0 = (float) Math.cos(a0), s0 = (float) Math.sin(a0);
+            float c1 = (float) Math.cos(a1), s1 = (float) Math.sin(a1);
+            float x0i = cx + c0 * rIn, y0i = cy + s0 * st * rIn, z0i = cz + s0 * ct * rIn;
+            float x0o = cx + c0 * rOut, y0o = cy + s0 * st * rOut, z0o = cz + s0 * ct * rOut;
+            float x1o = cx + c1 * rOut, y1o = cy + s1 * st * rOut, z1o = cz + s1 * ct * rOut;
+            float x1i = cx + c1 * rIn, y1i = cy + s1 * st * rIn, z1i = cz + s1 * ct * rIn;
+            quad(out, pose, x0i, y0i, z0i, x0o, y0o, z0o, x1o, y1o, z1o, x1i, y1i, z1i, cr, cg, cb, alpha);
+            quad(out, pose, x1i, y1i, z1i, x1o, y1o, z1o, x0o, y0o, z0o, x0i, y0i, z0i, cr, cg, cb, alpha);
+        }
     }
 
     /** Fog-free smooth concentric radial glow disc behind the Sun tinted by the star's spectral colors! */

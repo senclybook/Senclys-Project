@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "side": "sencly:block/workshop/ore_fire_ice_face",
+    "top": "sencly:block/workshop/ore_fire_ice_cap",
+    "bottom": "minecraft:block/deepslate",
+    "particle": "sencly:block/workshop/ore_fire_ice_face"
+  }
+}

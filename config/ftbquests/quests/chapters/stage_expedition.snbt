@@ -542,5 +542,35 @@
         focus: "sencly_stellaris:star_chart"
       }]
     }
+    {
+      id: "5200000000001430"
+      x: 4.10d
+      y: 6.30d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000001428"]
+      icon: { id: "sencly:orbital_collector" }
+      tasks: [{
+        id: "5300000000001430"
+        type: "sencly:dispatch"
+        proof: "orbital_collector_deployed|orbital_harvest"
+        focus: "sencly:orbital_collector"
+      }]
+    }
+    {
+      id: "5200000000001431"
+      x: 6.15d
+      y: 6.30d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000001430"]
+      icon: { id: "sencly:fire_ice" }
+      tasks: [{
+        id: "5300000000001431"
+        type: "sencly:dispatch"
+        proof: "order_process_exotic_fire_ice|order_process_exotic_casimir|order_process_exotic_nanotube|order_process_exotic_particle"
+        focus: "sencly:fire_ice"
+      }]
+    }
   ]
 }

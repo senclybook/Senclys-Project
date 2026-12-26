@@ -63,6 +63,9 @@ orbit_departure +ground_test +survey
 sample_stored +sample_return warehouse
 manual_far_return +second_system
 neutron_system +second_system space_warper
+geothermal_power geothermal_generator +alien_landing
+orbital_collector_deployed orbital_collector +orbit_departure
+orbital_harvest +orbital_collector_deployed @interstellar_tower logistics_vessel
 exoplanet_poi +alien_landing
 space_derelict +orbit_departure
 ship_refit sencly_stellaris:starship sencly_stellaris:pulse_cannon_module

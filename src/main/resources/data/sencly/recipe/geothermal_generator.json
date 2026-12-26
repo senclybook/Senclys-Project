@@ -1,0 +1,34 @@
+{
+  "type": "sencly:research_shaped",
+  "category": "redstone",
+  "pattern": [
+    "TRT",
+    "GHU",
+    "TCT"
+  ],
+  "key": {
+    "T": {
+      "item": "sencly:thermal_tile"
+    },
+    "R": {
+      "item": "sencly:radiator_panel"
+    },
+    "G": {
+      "item": "sencly:copper_bus"
+    },
+    "H": {
+      "item": "sencly:heat_exchanger"
+    },
+    "U": {
+      "item": "sencly:turbine"
+    },
+    "C": {
+      "item": "sencly:sealed_frame"
+    }
+  },
+  "result": {
+    "id": "sencly:geothermal_generator",
+    "count": 1
+  },
+  "requires": "interstellar_flight"
+}

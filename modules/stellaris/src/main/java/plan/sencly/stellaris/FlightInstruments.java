@@ -158,7 +158,8 @@ final class FlightInstruments{
             double y = rel.dot(up);
             int dist = (int) Math.round(rel.length());
             boolean isLocked = locked.isPresent() && locked.get().id().equals(b.id());
-            int mCol = isLocked ? 0xFF66FFFF : (b.hasTitanium() ? 0xFFD9C2FF : (b.star() ? 0xFFFFCC66 : 0xFF9AD8FF));
+            int mCol = isLocked ? 0xFF66FFFF : b.gasGiant() ? 0xFFFFD088 : b.blackHole() ? 0xFFC888FF
+                : (b.hasTitanium() ? 0xFFD9C2FF : (b.star() ? 0xFFFFCC66 : 0xFF9AD8FF));
 
             if (z > 12.0) {
                 double ndcX = x / (z * tanHalfY * aspect);
@@ -260,6 +261,9 @@ final class FlightInstruments{
             if (t.landable()) {
                 r4=warpers>0?tr("approach",warpers,FlightChart.key("warp_jump")):tr("ordinary");
                 c4 = warpers > 0 ? 0xFF7BFFB0 : 0xFFE6D48A;
+            } else if (t.gasGiant()) {
+                r4=tr("collector",Math.round(t.atmoRadius()));
+                c4 = 0xFF7BFFB0;
             } else {
                 r4=tr("avoid");
                 c4 = 0xFFFF8855;

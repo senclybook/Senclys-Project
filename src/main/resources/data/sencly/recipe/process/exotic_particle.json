@@ -1,0 +1,23 @@
+{
+  "type": "sencly:process",
+  "station": "processing_array",
+  "ticks": 90,
+  "rate": 960,
+  "requires": "precision",
+  "inputs": [
+    {
+      "id": "sencly:unipolar_magnet",
+      "count": 4
+    },
+    {
+      "id": "sencly:copper_bus",
+      "count": 2
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:particle_container",
+      "count": 4
+    }
+  ]
+}

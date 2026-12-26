@@ -1,0 +1,14 @@
+{
+  "type": "sencly:process",
+  "station": "mining_field",
+  "ticks": 5,
+  "rate": 1600,
+  "requires": "extraction",
+  "products": [
+    {
+      "id": "sencly:unipolar_magnet",
+      "count": 1
+    }
+  ],
+  "deposit": "sencly:unipolar_deposit"
+}

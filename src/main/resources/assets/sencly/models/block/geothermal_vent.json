@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "sencly:block/geothermal_vent_top",
+    "bottom": "minecraft:block/basalt_top",
+    "side": "sencly:block/geothermal_vent_side"
+  }
+}

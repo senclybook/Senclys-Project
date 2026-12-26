@@ -292,14 +292,16 @@ class ProductionGraph:
         for name, ore in (("banded", S+"banded_ore"), ("sulfide", S+"nickel_sulfide"),
                           ("auriferous", S+"gold_gravel"), ("oil", S+"oil_shale"),
                           ("ironsand", S+"titaniferous_sand"), ("titanium", SS+"raw_titanium"),
-                          ("prism", S+"prism_schist")):
+                          ("prism", S+"prism_schist"), ("fire_ice", S+"fire_ice"),
+                          ("optical_grating", S+"optical_grating"), ("spiniform", S+"spiniform_crystal"),
+                          ("unipolar", S+"unipolar_magnet")):
             self.add("mine/" + name, {S+name+"_deposit", S+"miner"}, {ore})
         self.add("survey", {SS+"star_chart"}, event("survey"))
         self.add("flight", {SS+"starship", SS+"star_chart", S+"propellant"},
                  {S+"ironsand_deposit", S+"titanium_deposit"} | event("alien_landing"))
         self.add("return", event("alien_landing") | {SS+"raw_titanium"}, event("sample_return"))
         self.add("interstellar", event("sample_return") | {S+"space_warper", S+"warp_drive"},
-                 {S+"prism_deposit"} | event("second_system"))
+                 {S+"prism_deposit", S+"fire_ice_deposit", S+"optical_grating_deposit", S+"spiniform_deposit", S+"unipolar_deposit"} | event("second_system"))
         self.add("delivery", {machine("planetary_tower"), S+"logistics_drone"}, event("delivery", "field_supply"))
         self.add("freight", {machine("interstellar_tower"), S+"logistics_vessel", SS+"raw_titanium"},
                  event("freight_return"))

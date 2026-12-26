@@ -47,6 +47,7 @@ public final class TieredPower {
     static final int WIND_CAP = PowerMath.WIND_CAP, WIND_PUSH = PowerMath.WIND_PUSH;
     static final int SOLAR_CAP = PowerMath.SOLAR_CAP, SOLAR_PUSH = PowerMath.SOLAR_PUSH;
     static final int THERMAL_CAP = PowerMath.THERMAL_CAP, THERMAL_RATE = PowerMath.THERMAL_RATE, THERMAL_PUSH = PowerMath.THERMAL_PUSH;
+    static final int GEO_CAP = 320_000, GEO_PUSH = 3_200;
     static final int CELL_CAP = PowerMath.CELL_CAP, CELL_TRANSFER = PowerMath.CELL_TRANSFER;
     static final int EXCHANGER_CAP = PowerMath.EXCHANGER_CAP, EXCHANGER_RATE = PowerMath.EXCHANGER_RATE;
 
@@ -57,11 +58,13 @@ public final class TieredPower {
     static final DeferredBlock<WindBlock> WIND_BLOCK = Industry.BLOCKS.registerBlock("wind_turbine", WindBlock::new, machineProps());
     static final DeferredBlock<SolarBlock> SOLAR_BLOCK = Industry.BLOCKS.registerBlock("solar_panel", SolarBlock::new, machineProps());
     static final DeferredBlock<ThermalBlock> THERMAL_BLOCK = Industry.BLOCKS.registerBlock("thermal_generator", ThermalBlock::new, machineProps());
+    static final DeferredBlock<GeothermalBlock> GEOTHERMAL_BLOCK = Industry.BLOCKS.registerBlock("geothermal_generator", GeothermalBlock::new, machineProps());
     static final DeferredBlock<ExchangerBlock> EXCHANGER_BLOCK = Industry.BLOCKS.registerBlock("energy_exchanger", ExchangerBlock::new, machineProps());
 
     static final DeferredItem<BlockItem> WIND_ITEM = Sencly.ITEMS.registerItem("wind_turbine", p -> ItemHints.block(WIND_BLOCK.get(), p, "wind_turbine"));
     static final DeferredItem<BlockItem> SOLAR_ITEM = Sencly.ITEMS.registerItem("solar_panel", p -> ItemHints.block(SOLAR_BLOCK.get(), p, "solar_panel"));
     static final DeferredItem<BlockItem> THERMAL_ITEM = Sencly.ITEMS.registerItem("thermal_generator", p -> ItemHints.block(THERMAL_BLOCK.get(), p, "thermal_generator"));
+    static final DeferredItem<BlockItem> GEOTHERMAL_ITEM = Sencly.ITEMS.registerItem("geothermal_generator", p -> ItemHints.block(GEOTHERMAL_BLOCK.get(), p, "geothermal_generator"));
     static final DeferredItem<BlockItem> EXCHANGER_ITEM = Sencly.ITEMS.registerItem("energy_exchanger", p -> ItemHints.block(EXCHANGER_BLOCK.get(), p, "energy_exchanger"));
     static final DeferredItem<EnergyCellItem> ENERGY_CELL = Sencly.ITEMS.registerItem("energy_cell",
         p -> new EnergyCellItem(p.stacksTo(1)));
@@ -72,6 +75,8 @@ public final class TieredPower {
         () -> BlockEntityType.Builder.of(SolarBE::new, SOLAR_BLOCK.get()).build(null));
     static final Supplier<BlockEntityType<ThermalBE>> THERMAL_TYPE = Industry.TYPES.register("thermal_generator",
         () -> BlockEntityType.Builder.of(ThermalBE::new, THERMAL_BLOCK.get()).build(null));
+    static final Supplier<BlockEntityType<GeothermalBE>> GEOTHERMAL_TYPE = Industry.TYPES.register("geothermal_generator",
+        () -> BlockEntityType.Builder.of(GeothermalBE::new, GEOTHERMAL_BLOCK.get()).build(null));
     static final Supplier<BlockEntityType<ExchangerBE>> EXCHANGER_TYPE = Industry.TYPES.register("energy_exchanger",
         () -> BlockEntityType.Builder.of(ExchangerBE::new, EXCHANGER_BLOCK.get()).build(null));
 
@@ -84,6 +89,7 @@ public final class TieredPower {
         e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, SOLAR_TYPE.get(), (be, side) -> be);
         e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, THERMAL_TYPE.get(), (be, side) -> be);
         e.registerBlockEntity(Capabilities.ItemHandler.BLOCK, THERMAL_TYPE.get(), (be, side) -> be);
+        e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, GEOTHERMAL_TYPE.get(), (be, side) -> be);
         e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, EXCHANGER_TYPE.get(), (be, side) -> be);
         e.registerBlockEntity(Capabilities.ItemHandler.BLOCK, EXCHANGER_TYPE.get(), (be, side) -> be);
         e.registerItem(Capabilities.EnergyStorage.ITEM, (stack, ctx) -> new CellEnergy(stack), ENERGY_CELL.get());
@@ -426,6 +432,54 @@ public final class TieredPower {
             super.saveAdditional(tag, reg);
             tag.putInt("BurnTicks", remaining);
             if (!fuel.isEmpty()) tag.put("Fuel", fuel.save(reg));
+        }
+    }
+
+    // ==================== 3b. Geothermal Power Station (Zero-Fuel Exoplanet Vent Power) ====================
+    static final class GeothermalBlock extends Block implements EntityBlock {
+        GeothermalBlock(Properties p) { super(p); }
+        @Override public GeothermalBE newBlockEntity(BlockPos pos, BlockState state) { return new GeothermalBE(pos, state); }
+        @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level l, BlockState s, BlockEntityType<T> t) {
+            return l.isClientSide || t != GEOTHERMAL_TYPE.get() ? null : (w, p, st, be) -> ((GeothermalBE) be).tickServer((ServerLevel) w);
+        }
+        @Override public void setPlacedBy(Level l, BlockPos pos, BlockState s, net.minecraft.world.entity.LivingEntity o, ItemStack st) {
+            if (o instanceof net.minecraft.server.level.ServerPlayer sp && l.getBlockEntity(pos) instanceof GeneratorBE be) be.bind(sp);
+        }
+        @Override protected InteractionResult useWithoutItem(BlockState s, Level l, BlockPos pos, Player p, BlockHitResult h) {
+            if (!l.isClientSide && l.getBlockEntity(pos) instanceof GeothermalBE be) {
+                if (p instanceof net.minecraft.server.level.ServerPlayer sp) be.bind(sp);
+                p.displayClientMessage(Component.translatable("message.sencly.geothermal.status",
+                    be.lastOutput, be.stored, GEO_CAP), true);
+            }
+            return InteractionResult.sidedSuccess(l.isClientSide);
+        }
+    }
+
+    static final class GeothermalBE extends GeneratorBE {
+        GeothermalBE(BlockPos pos, BlockState state) { super(GEOTHERMAL_TYPE.get(), pos, state); }
+        @Override int capacity() { return GEO_CAP; }
+        @Override int pushRate() { return GEO_PUSH; }
+        @Override int produce(ServerLevel world) {
+            if (stored >= GEO_CAP) return 0;
+            BlockState below = world.getBlockState(worldPosition.below());
+            int out;
+            if (below.is(Industry.GEOTHERMAL_VENT.get())) {
+                var planet = WorldAtlas.planet(world).orElse(null);
+                int kelvin = planet != null ? planet.kelvin() : 320;
+                out = Math.clamp(Math.round(1200f * kelvin / 300f), 1200, 2400);
+            } else if (below.is(net.minecraft.world.level.block.Blocks.MAGMA_BLOCK)) {
+                out = 300;
+            } else {
+                return 0;
+            }
+            if (team != null && world.getGameTime() % 40 == 0) {
+                plan.sencly.research.Research.record(world, team, "geothermal_power");
+            }
+            return out;
+        }
+        @Override void writeJade(CompoundTag tag) {
+            super.writeJade(tag);
+            tag.putString("Kind", "geothermal");
         }
     }
 

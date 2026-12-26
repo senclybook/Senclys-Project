@@ -26,7 +26,7 @@ public final class GalaxyData extends SavedData {
         if(tag.contains("AtlasVersion")) {
             if (!tag.contains("AtlasVersion", Tag.TAG_INT)) return new GalaxyData(null, seed);
             int ver = tag.getInt("AtlasVersion");
-            if (ver != 2 && ver != plan.sencly.SectorAtlas.VERSION) return new GalaxyData(null, seed);
+            if (ver < 2 || ver > plan.sencly.SectorAtlas.VERSION) return new GalaxyData(null, seed);
         }
         byte[] bytes = tag.getByteArray("Identity");
         try (var in = new DataInputStream(new ByteArrayInputStream(bytes))) {

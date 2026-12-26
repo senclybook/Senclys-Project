@@ -153,8 +153,8 @@ final class ShipHold extends SimpleContainer {
                 Research.record(world,team,"touchdown_"+landing);
                 if(landing>0){
                     Research.record(world,team,"alien_landing");
-                    if(planet.system()==1)Research.record(world,team,"second_system");
-                    if(planet.system()==2)Research.record(world,team,"neutron_system");
+                    if(planet.system()>=1)Research.record(world,team,"second_system");
+                    if(planet.star().starClass().exotic()||planet.system()>=2)Research.record(world,team,"neutron_system");
                 }
                 if(landing==0&&departedFrom>0){
                     var atlas=WorldAtlas.get(pilot.server);

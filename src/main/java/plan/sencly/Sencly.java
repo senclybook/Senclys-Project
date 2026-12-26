@@ -53,6 +53,7 @@ public final class Sencly {
         OrbitalPreferences.register(container);
         Equipment.register(bus);
         BlueprintTool.register(bus);
+        LineBuilder.register(bus);
         OrbitalCollector.register(bus);
         FxSounds.register(bus);
         FactoryMute.register();

@@ -107,11 +107,15 @@ final class LiquidPipes {
             return state.setValue(PipeBlock.PROPERTY_BY_DIRECTION.get(d), connected);
         }
 
-        @Override public BlockState getStateForPlacement(BlockPlaceContext ctx) {
+        BlockState stateFor(Level level, BlockPos pos) {
             BlockState state = defaultBlockState();
             for (Direction d : Direction.values())
-                state = connect(state, ctx.getLevel(), d, ctx.getClickedPos().relative(d));
+                state = connect(state, level, d, pos.relative(d));
             return state;
+        }
+
+        @Override public BlockState getStateForPlacement(BlockPlaceContext ctx) {
+            return stateFor(ctx.getLevel(), ctx.getClickedPos());
         }
 
         @Override protected BlockState updateShape(BlockState state, Direction d, BlockState n,

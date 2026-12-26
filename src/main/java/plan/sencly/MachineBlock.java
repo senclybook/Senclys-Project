@@ -51,6 +51,12 @@ class MachineBlock extends Block implements EntityBlock {
         if((this==Industry.SPLITTER.get() || this==Industry.PRIORITY_SPLITTER.get() || this==Industry.SORTER.get())
                 && existing.getBlock() instanceof MachineBlock old && old.belt)
             return defaultBlockState().setValue(FACING,existing.getValue(FACING));
+        if(belt && !ctx.isSecondaryUseActive() && ctx.getClickedFace().getAxis().isHorizontal()) {
+            var neighbor=ctx.getLevel().getBlockState(ctx.getClickedPos().relative(ctx.getClickedFace().getOpposite()));
+            if(neighbor.getBlock() instanceof MachineBlock other && other.belt
+                    && neighbor.getValue(FACING).getAxis()==ctx.getClickedFace().getAxis())
+                return defaultBlockState().setValue(FACING,neighbor.getValue(FACING));
+        }
         return defaultBlockState().setValue(FACING,ctx.getHorizontalDirection());
     }
     @Override protected boolean canBeReplaced(BlockState state,BlockPlaceContext ctx) {
@@ -69,7 +75,13 @@ class MachineBlock extends Block implements EntityBlock {
     @Override public void setPlacedBy(Level level,BlockPos pos,BlockState state,
                                       net.minecraft.world.entity.LivingEntity placer,ItemStack stack) {
         super.setPlacedBy(level,pos,state,placer,stack);
-        if(placer instanceof net.minecraft.server.level.ServerPlayer p && level.getBlockEntity(pos) instanceof Machine m) m.bind(p);
+        if(placer instanceof net.minecraft.server.level.ServerPlayer p && level.getBlockEntity(pos) instanceof Machine m) {
+            m.bind(p);
+            if(belt && LineBuilder.isPullableContainer(level, pos.relative(state.getValue(FACING).getOpposite()))) {
+                m.extract=true;
+                m.sync();
+            }
+        }
         if(placer instanceof net.minecraft.server.level.ServerPlayer p && level.getBlockEntity(pos) instanceof Assembler a) {
             a.claimFor(p);
         }
@@ -129,6 +141,25 @@ class MachineBlock extends Block implements EntityBlock {
             }
             return ItemInteractionResult.sidedSuccess(level.isClientSide);
         }
+        if((state.is(Industry.SORTER.get()) || state.is(Industry.PRIORITY_SPLITTER.get()))
+                && player.isShiftKeyDown() && !stack.isEmpty()
+                && !stack.is(Sencly.TERMINAL.get()) && !stack.is(FieldKit.WRENCH.get()) && !stack.is(BlueprintTool.ITEM.get())
+                && !stack.is(Industry.SORTER.get().asItem()) && !stack.is(Industry.SPLITTER.get().asItem())
+                && !stack.is(Industry.PRIORITY_SPLITTER.get().asItem())) {
+            if(!level.isClientSide && player instanceof net.minecraft.server.level.ServerPlayer sp
+                    && !sp.isSpectator() && sp.mayBuild()
+                    && plan.sencly.multiblock.MultiblockHost.editAllowed(sp, pos)) {
+                if(level.getBlockEntity(pos) instanceof Sorter sorter) {
+                    sorter.configure(stack);
+                    sorter.sync();
+                    sorter.describe(sp);
+                } else if(level.getBlockEntity(pos) instanceof PrioritySplitter ps) {
+                    ps.configure(stack);
+                    ps.describe(sp);
+                }
+            }
+            return ItemInteractionResult.sidedSuccess(level.isClientSide);
+        }
         return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }
 
@@ -139,6 +170,14 @@ class MachineBlock extends Block implements EntityBlock {
             if(player.isShiftKeyDown() && machine instanceof PrioritySplitter ps && !player.isSpectator() && player.mayBuild()) {
                 ps.cycleOutputPriority();
                 ps.describe(player);
+            } else if(player.isShiftKeyDown() && machine instanceof Sorter sorter && player instanceof net.minecraft.server.level.ServerPlayer sp
+                    && !sp.isSpectator() && sp.mayBuild() && plan.sencly.multiblock.MultiblockHost.editAllowed(sp, pos)) {
+                sorter.configure(ItemStack.EMPTY);
+                sorter.sync();
+                sorter.describe(sp);
+            } else if(machine instanceof Assembler asm && player instanceof net.minecraft.server.level.ServerPlayer sp
+                    && !sp.isSpectator() && sp.mayBuild() && (asm.cargo.isEmpty() || sp.isShiftKeyDown())) {
+                AssemblyCatalog.open(sp, asm);
             } else {
                 machine.collect(player);
             }

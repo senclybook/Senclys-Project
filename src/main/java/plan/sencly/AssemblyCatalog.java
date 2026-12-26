@@ -60,7 +60,8 @@ final class AssemblyCatalog {
         if(cell==null||cell.isRemoved()||cell.getLevel()!=level||level.getGameTime()>s.expires
             ||!s.previous.equals(cell.recipeId)||!level.hasChunkAt(cell.getBlockPos())
             ||level.getBlockEntity(cell.getBlockPos())!=cell||!p.canInteractWithBlock(cell.getBlockPos(),1.0)
-            ||!p.getMainHandItem().is(Sencly.TERMINAL.get())||!MultiblockHost.editAllowed(p,cell.getBlockPos())
+            ||(!p.getMainHandItem().isEmpty()&&!p.getMainHandItem().is(Sencly.TERMINAL.get()))
+            ||!MultiblockHost.editAllowed(p,cell.getBlockPos())
             ||!cell.claimFor(p)||!cell.choose(request.recipe)){
             Sencly.tell(p,Words.tr("asm.stale"));
             return;

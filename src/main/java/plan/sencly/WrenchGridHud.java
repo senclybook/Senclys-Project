@@ -61,13 +61,31 @@ public final class WrenchGridHud {
             g.stroke(.014,q,.986,q,WHITE,.009);
             g.stroke(q,.014,q,.986,WHITE,.009);
         }
+        boolean isBelt=pick.state().getBlock() instanceof MachineBlock mb && mb.belt;
+        boolean extractOn=isBelt && mc.level!=null && mc.level.getBlockEntity(pos) instanceof Machine m && m.extract;
         for(int y=0;y<3;y++)for(int x=0;x<3;x++){
             var cell=new WrenchGrid.Cell(x,y);
             var target=WrenchGrid.target(face,cell);
+            boolean beltTopCenter=isBelt && face==Direction.UP && x==1 && y==1;
             double u=(CUT[x]+CUT[x+1])*.5,v=(CUT[y]+CUT[y+1])*.5;
             if(target==null){
-                g.stroke(u-.037,v-.037,u+.037,v+.037,INVALID,.011);
-                g.stroke(u-.037,v+.037,u+.037,v-.037,INVALID,.011);
+                if(beltTopCenter){
+                    boolean active=cell.equals(selected);
+                    int icon=active?NEXT:extractOn?CURRENT:WHITE;
+                    int ring=extractOn?CURRENT:icon;
+                    for(int j=0;j<12;j++){
+                        double a=j*Math.PI/6,b=(j+1)*Math.PI/6;
+                        g.stroke(u+Math.cos(a)*.072,v+Math.sin(a)*.072,u+Math.cos(b)*.072,v+Math.sin(b)*.072,ring,.009);
+                    }
+                    g.stroke(u-.040,v,u,v+.040,icon,.010);
+                    g.stroke(u,v+.040,u+.040,v,icon,.010);
+                    g.stroke(u+.040,v,u,v-.040,icon,.010);
+                    g.stroke(u,v-.040,u-.040,v,icon,.010);
+                    g.stroke(u-.014,v,u+.014,v,icon,.024);
+                } else {
+                    g.stroke(u-.037,v-.037,u+.037,v+.037,INVALID,.011);
+                    g.stroke(u-.037,v+.037,u+.037,v-.037,INVALID,.011);
+                }
             } else {
                 boolean active=cell.equals(selected);
                 int icon=active?NEXT:target==current?CURRENT:WHITE;
@@ -96,7 +114,7 @@ public final class WrenchGridHud {
             }
             if(cell.equals(selected)){
                 double x0=CUT[x]+.036,x1=CUT[x+1]-.036,y0=CUT[y]+.036,y1=CUT[y+1]-.036;
-                int color=target==null?INVALID:NEXT;
+                int color=(target==null && !beltTopCenter)?INVALID:NEXT;
                 for(double a:new double[]{x0,x1})for(double b:new double[]{y0,y1}){
                     g.stroke(a,b,a+(a==x0?.045:-.045),b,color,.016);
                     g.stroke(a,b,a,b+(b==y0?.045:-.045),color,.016);

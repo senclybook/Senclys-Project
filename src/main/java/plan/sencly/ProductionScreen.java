@@ -40,7 +40,7 @@ public final class ProductionScreen extends Screen {
     @Override protected void init() {
         var values=capacity==null?Production.client:settings();
         x=(width-W)/2;
-        y=(height-H)/2;
+        y=Math.max(22,(height-H)/2);
         btnFree=button(12,32,92,"free",b->preset(Production.FREE));
         btnStd=button(108,32,92,"std",b->preset(Production.STANDARD));
         btnHard=button(204,32,92,"hard",b->preset(Production.HARD));
@@ -54,6 +54,10 @@ public final class ProductionScreen extends Screen {
         button(12,196,91,"cancel",b->onClose());
         apply=button(108,196,188,"apply",b->save());
         preset(values.valid()?values:Production.STANDARD);
+    }
+    @Override public boolean mouseClicked(double mx,double my,int button) {
+        if(button==0 && TeamTechScreen.clickConsoleBar(x,y,2,mx,my)) return true;
+        return super.mouseClicked(mx,my,button);
     }
     @Override public boolean keyPressed(int keyCode,int scanCode,int modifiers) {
         if(!capacity.isFocused() && OPEN.matches(keyCode,scanCode)) { onClose(); return true; }
@@ -85,6 +89,7 @@ public final class ProductionScreen extends Screen {
         var p=settings();
         apply.active=p.valid();
         super.render(g,mx,my,partial);
+        TeamTechScreen.renderConsoleBar(g,font,x,y,2,mx,my);
         g.drawString(font,title,x+12,y+12,CYAN,false);
         String brand="Sencly's Project";
         g.drawString(font,brand,x+W-12-font.width(brand),y+12,0xff91a9c4,false);

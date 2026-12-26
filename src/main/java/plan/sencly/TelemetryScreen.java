@@ -51,7 +51,7 @@ public final class TelemetryScreen extends Screen {
         Snapshot s = FactoryTelemetry.latest;
         FactoryTelemetry.latest = null;
         if (s == null || mc.player == null || !mc.player.isAlive()) return;
-        if (s.open() && (mc.screen == null || mc.screen instanceof TelemetryScreen)) {
+        if (s.open() && (mc.screen == null || mc.screen instanceof TelemetryScreen || mc.screen instanceof TeamTechScreen || mc.screen instanceof ProductionScreen)) {
             mc.setScreen(new TelemetryScreen(s));
         } else if (mc.screen instanceof TelemetryScreen scr) {
             scr.view = s;
@@ -69,7 +69,7 @@ public final class TelemetryScreen extends Screen {
     @Override
     protected void init() {
         left = (width - W) / 2;
-        top = (height - H) / 2;
+        top = Math.max(22, (height - H) / 2);
     }
 
     @Override
@@ -96,6 +96,7 @@ public final class TelemetryScreen extends Screen {
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
         if (button != 0) return super.mouseClicked(mx, my, button);
+        if (TeamTechScreen.clickConsoleBar(left, top, 1, mx, my)) return true;
         int rx = (int) mx - left, ry = (int) my - top;
         if (rx >= W - 20 && rx < W && ry >= 0 && ry < 22) { onClose(); return true; }
         if (ry >= 0 && ry < 22 && rx >= 0 && rx < 240) {
@@ -131,6 +132,7 @@ public final class TelemetryScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mx, int my, float partial) {
         g.fill(0, 0, width, height, 0x99040c16);
+        TeamTechScreen.renderConsoleBar(g, font, left, top, 1, mx, my);
         g.fill(left - 1, top - 1, left + W + 1, top + H + 1, BORDER);
         g.fill(left, top, left + W, top + H, BG);
 

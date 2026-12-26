@@ -342,6 +342,22 @@ final class BlueprintTool extends Item {
                 }
             }
         }
+        // Second pass: reconnect cables and pipes now that all blueprint blocks and block entities exist
+        for (var c : toPlace) {
+            BlockPos target = origin.offset(c.dx(), c.dy(), c.dz());
+            BlockState state = level.getBlockState(target);
+            Block block = state.getBlock();
+            if (block instanceof PowerGrid.Cable || block instanceof LiquidPipes.Pipe) {
+                for (Direction d : Direction.values()) {
+                    BlockPos neighbor = target.relative(d);
+                    state = state.updateShape(d, level.getBlockState(neighbor), level, target, neighbor);
+                }
+                level.setBlock(target, state, Block.UPDATE_ALL);
+                if (block instanceof PowerGrid.Cable) {
+                    GridRouter.invalidate(level, target);
+                }
+            }
+        }
         Research.record(level, team, "blueprint_pasted");
         level.playSound(null, origin, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 0.5f, 1.5f);
         sp.displayClientMessage(Component.translatable("blueprint.sencly.pasted", toPlace.size()), true);

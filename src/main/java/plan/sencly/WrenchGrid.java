@@ -14,7 +14,7 @@ final class WrenchGrid {
     static double height(BlockState state) {
         if (state.getBlock() instanceof MachineBlock machine && machine.belt)
             return MachineBlock.TRACK.max(Direction.Axis.Y);
-        if (state.is(Industry.SPLITTER.get()) || state.is(Industry.SORTER.get()))
+        if (state.is(Industry.SPLITTER.get()) || state.is(Industry.PRIORITY_SPLITTER.get()) || state.is(Industry.SORTER.get()))
             return MachineBlock.FORK.max(Direction.Axis.Y);
         return 1;
     }

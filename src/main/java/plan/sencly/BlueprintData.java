@@ -3,7 +3,7 @@ package plan.sencly;
 import java.util.*;
 
 /**
- * Pure-Java factory line blueprint layout & lossless 90-degree rotation math.
+ * Pure-Java factory line blueprint layout and lossless 90-degree rotation math.
  * Zero Minecraft dependencies so selection/rotation/bill logic can be unit-tested offline.
  */
 public final class BlueprintData {

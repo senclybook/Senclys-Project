@@ -5,6 +5,7 @@ import static plan.sencly.Words.tr;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -56,15 +57,73 @@ final class FieldKit {
     }
     static final class Wrench extends Item {
         Wrench(Properties p) { super(p.stacksTo(1)); }
+
         @Override public InteractionResult useOn(UseOnContext ctx) {
             var level=ctx.getLevel();
             var pos=ctx.getClickedPos();
             var player=ctx.getPlayer();
             if(player==null || !player.mayBuild() || !level.mayInteract(player,pos)) return InteractionResult.PASS;
             var state=level.getBlockState(pos);
-            if(!(state.getBlock() instanceof MachineBlock)) return InteractionResult.PASS;
+            var block=state.getBlock();
+
+            if(player.isShiftKeyDown()) {
+                if(block instanceof MachineBlock || block instanceof PowerGrid.Cable || block instanceof LiquidPipes.Pipe) {
+                    if(!level.isClientSide) {
+                        if(!(player instanceof ServerPlayer sp)
+                                || !plan.sencly.multiblock.MultiblockHost.editAllowed(sp,pos))
+                            return InteractionResult.FAIL;
+                        if(block instanceof MachineBlock && level.getBlockEntity(pos) instanceof Machine m) {
+                            if(!m.cargo.isEmpty()) {
+                                Sencly.give(sp,m.cargo.copy());
+                                m.cargo=ItemStack.EMPTY;
+                            }
+                            if(!m.head.isEmpty()) {
+                                Sencly.give(sp,m.head.copy());
+                                m.head=ItemStack.EMPTY;
+                            }
+                            if(m instanceof Assembler asm) {
+                                for(int i=0;i<Assembler.SLOTS;i++) {
+                                    var slot=asm.input.get(i);
+                                    if(!slot.isEmpty()) {
+                                        Sencly.give(sp,slot.copy());
+                                        asm.input.set(i,ItemStack.EMPTY);
+                                    }
+                                }
+                            }
+                        }
+                        if(!level.removeBlock(pos,false)) return InteractionResult.FAIL;
+                        if(block instanceof PowerGrid.Cable) GridRouter.invalidate(sp.serverLevel(),pos);
+                        if(!sp.isCreative()) Sencly.give(sp,new ItemStack(block));
+                        level.playSound(null,pos,SoundEvents.ITEM_PICKUP,SoundSource.PLAYERS,0.45f,1.2f);
+                        level.playSound(null,pos,SoundEvents.COPPER_BULB_TURN_OFF,SoundSource.BLOCKS,0.55f,1.3f);
+                        sp.displayClientMessage(Component.translatable("wrench.sencly.picked",block.getName())
+                            .withStyle(ChatFormatting.AQUA),true);
+                    }
+                    return InteractionResult.sidedSuccess(level.isClientSide);
+                }
+                return InteractionResult.PASS;
+            }
+
+            if(!(block instanceof MachineBlock mb)) return InteractionResult.PASS;
             var face=ctx.getClickedFace();
-            var choice=WrenchGrid.target(face,WrenchGrid.cell(face,pos,ctx.getClickLocation(),WrenchGrid.height(state)));
+            var cell=WrenchGrid.cell(face,pos,ctx.getClickLocation(),WrenchGrid.height(state));
+            if(mb.belt && face==Direction.UP && cell.x()==1 && cell.y()==1) {
+                if(!level.isClientSide) {
+                    if(!(player instanceof ServerPlayer sp)
+                            || !plan.sencly.multiblock.MultiblockHost.editAllowed(sp,pos))
+                        return InteractionResult.FAIL;
+                    if(level.getBlockEntity(pos) instanceof Machine m && m.belt) {
+                        m.extract=!m.extract;
+                        m.sync();
+                        level.playSound(null,pos,SoundEvents.LEVER_CLICK,SoundSource.BLOCKS,0.55f,m.extract ? 1.25f : 0.85f);
+                        sp.displayClientMessage(Component.translatable(
+                            m.extract ? "wrench.sencly.extract_on" : "wrench.sencly.extract_off"
+                        ).withStyle(m.extract ? ChatFormatting.AQUA : ChatFormatting.GRAY),true);
+                    }
+                }
+                return InteractionResult.sidedSuccess(level.isClientSide);
+            }
+            var choice=WrenchGrid.target(face,cell);
             if(choice==null) return InteractionResult.FAIL;
             if(!level.isClientSide && choice!=state.getValue(MachineBlock.FACING)) {
                 if(!(player instanceof ServerPlayer p)||!plan.sencly.multiblock.MultiblockHost.editAllowed(p,pos)
@@ -74,6 +133,7 @@ final class FieldKit {
             }
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
+
         @Override public void appendHoverText(ItemStack s,TooltipContext ctx,List<Component> out,TooltipFlag f) {
             ItemHints.append(out, "wrench");
         }

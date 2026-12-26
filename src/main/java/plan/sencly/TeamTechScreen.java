@@ -4,13 +4,17 @@ import static plan.sencly.Words.tr;
 
 import java.util.*;
 import java.util.stream.Collectors;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.api.distmarker.Dist;
@@ -65,6 +69,50 @@ public final class TeamTechScreen extends Screen {
         selectNext();
     }
 
+    private static final String[] CONSOLE_TABS = {
+        "console.sencly.tab_tech", "console.sencly.tab_telemetry", "console.sencly.tab_settings"
+    };
+    private static final int CONSOLE_TAB_W = 74, CONSOLE_TAB_H = 17, CONSOLE_TAB_GAP = 3;
+
+    static void renderConsoleBar(GuiGraphics g, Font font, int panelLeft, int panelTop, int activeIndex, int mx, int my) {
+        int barY = Math.max(2, panelTop - 19);
+        for (int i = 0; i < CONSOLE_TABS.length; i++) {
+            int tx = panelLeft + i * (CONSOLE_TAB_W + CONSOLE_TAB_GAP);
+            boolean active = i == activeIndex;
+            boolean hover = !active && mx >= tx && mx < tx + CONSOLE_TAB_W && my >= barY && my < barY + CONSOLE_TAB_H;
+            int bg = active ? 0xF0143347 : hover ? 0xE011283B : 0xD00B1926;
+            int border = active ? ACTIVE : hover ? 0xFF477899 : 0xFF2B4A60;
+            int textColor = active ? ACTIVE : hover ? TEXT : 0xFF9BB6CC;
+            g.fill(tx, barY, tx + CONSOLE_TAB_W, barY + 1, border);
+            g.fill(tx, barY + CONSOLE_TAB_H - 1, tx + CONSOLE_TAB_W, barY + CONSOLE_TAB_H, border);
+            g.fill(tx, barY + 1, tx + 1, barY + CONSOLE_TAB_H - 1, border);
+            g.fill(tx + CONSOLE_TAB_W - 1, barY + 1, tx + CONSOLE_TAB_W, barY + CONSOLE_TAB_H - 1, border);
+            g.fill(tx + 1, barY + 1, tx + CONSOLE_TAB_W - 1, barY + CONSOLE_TAB_H - 1, bg);
+            if (active) g.fill(tx, barY, tx + CONSOLE_TAB_W, barY + 2, ACTIVE);
+            Component label = Component.translatable(CONSOLE_TABS[i]);
+            if (active) label = label.copy().withStyle(ChatFormatting.BOLD);
+            g.drawCenteredString(font, label, tx + CONSOLE_TAB_W / 2, barY + 5, textColor);
+        }
+    }
+
+    static boolean clickConsoleBar(int panelLeft, int panelTop, int activeIndex, double mx, double my) {
+        int barY = Math.max(2, panelTop - 19);
+        if (my < barY || my >= barY + CONSOLE_TAB_H) return false;
+        for (int i = 0; i < CONSOLE_TABS.length; i++) {
+            int tx = panelLeft + i * (CONSOLE_TAB_W + CONSOLE_TAB_GAP);
+            if (mx >= tx && mx < tx + CONSOLE_TAB_W) {
+                if (i == activeIndex) return true;
+                var mc = Minecraft.getInstance();
+                mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f));
+                if (i == 0) PacketDistributor.sendToServer(new TeamTechNet.OpenRequest());
+                else if (i == 1) PacketDistributor.sendToServer(new FactoryTelemetry.Request(true));
+                else if (i == 2) mc.setScreen(new ProductionScreen());
+                return true;
+            }
+        }
+        return false;
+    }
+
     @SubscribeEvent public static void incoming(ClientTickEvent.Post event){
         var mc=Minecraft.getInstance();
         while(OPEN.consumeClick()) {
@@ -74,7 +122,7 @@ public final class TeamTechScreen extends Screen {
         Snapshot s=TeamTechNet.latest;
         TeamTechNet.latest=null;
         if(s==null || mc.player==null || !mc.player.isAlive()) return;
-        if(s.open() && (mc.screen==null || mc.screen instanceof TeamTechScreen)) mc.setScreen(new TeamTechScreen(s));
+        if(s.open() && (mc.screen==null || mc.screen instanceof TeamTechScreen || mc.screen instanceof TelemetryScreen || mc.screen instanceof ProductionScreen)) mc.setScreen(new TeamTechScreen(s));
         else if(mc.screen instanceof TeamTechScreen screen && s.session().equals(screen.view.session())){
             if(!s.team().equals(screen.view.team())){
                 screen.selection=null;
@@ -95,9 +143,9 @@ public final class TeamTechScreen extends Screen {
 
     @Override protected void init(){
         w=Math.min(548,width-8);
-        h=Math.min(400,height-8);
+        h=Math.min(392,height-28);
         x=(width-w)/2;
-        y=(height-h)/2;
+        y=Math.max(22,(height-h)/2);
         rowHeight=(h-88)/5;
     }
 
@@ -233,6 +281,7 @@ public final class TeamTechScreen extends Screen {
 
     @Override public boolean mouseClicked(double mx,double my,int key){
         if(key!=0) return false;
+        if(clickConsoleBar(x,y,0,mx,my)) return true;
         if(in(mx,my,x+w-20,y,20,20)){onClose();return true;}
         if(tab==CAT_TECH && in(mx,my,x+198,y,64,20)) { page(mx<x+230?-1:1);return true; }
         if(in(mx,my,x,y,195,20)){
@@ -331,6 +380,7 @@ public final class TeamTechScreen extends Screen {
 
     @Override public void render(GuiGraphics g,int mx,int my,float delta){
         g.fill(0,0,width,height,0xa4000712);
+        renderConsoleBar(g,font,x,y,0,mx,my);
         g.fill(x-1,y-1,x+w+1,y+h+1,LINE);
         g.fill(x,y,x+w,y+h,INK);
         // Header bar with triple tabs: team tech | personal perks | infinite deep-space research

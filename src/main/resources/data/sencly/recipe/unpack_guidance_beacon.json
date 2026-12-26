@@ -1,0 +1,17 @@
+{
+  "type": "sencly:research_shaped",
+  "category": "redstone",
+  "pattern": [
+    "A"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:pallet_guidance_beacon"
+    }
+  },
+  "result": {
+    "id": "sencly:guidance_beacon",
+    "count": 9
+  },
+  "requires": "energy"
+}

@@ -1,0 +1,309 @@
+package plan.sencly;
+
+import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.*;
+import net.minecraft.world.item.*;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.neoforged.neoforge.fluids.FluidStack;
+import plan.sencly.research.Research;
+
+/** Alternates process selection, conditioning and work. The commit rechecks the world and every tank. */
+final class PlantWork {
+    enum Status {
+        STRUCTURE,LOCKED,IDLE,INPUT,PRODUCT,FEED,DRAIN,CATALYST,POWER,UNDERVOLTAGE,HEAT,PRESSURE,CONDENSE,
+        COOLANT,STAGE,DEPOSIT,WORKING,BROWNOUT,PAUSED,GENERATING,BUFFER,SERVICE,OFFLINE,TEST;
+        String key(){return name().toLowerCase(Locale.ROOT);}
+    }
+    private static final int SERVICE_INTERVAL=36000;
+    private static final int[] TEMP={0,298,90,600,1500,2200}, PRESSURE={0,1,4,10,30,100};
+    final ProcessPlant plant;
+    Status state=Status.IDLE;
+    int progress,shown=-1,mode=1,heatSetting,pressureSetting,batch=1,wear,serviceTicks,kelvin=298,bar=1,draw;
+    int burn,generation;
+    String selected="",running="";
+    boolean parallel=true;
+    private final Map<String,Integer> catalystWear=new HashMap<>();
+    private long scanned=Long.MIN_VALUE;
+    private Map<Industry.Deposit,BlockPos> deposits=Map.of();
+    private long carry;
+    private int jobCost;
+    PlantWork(ProcessPlant owner){plant=owner;}
+    final net.neoforged.neoforge.items.IItemHandler serviceIntake=new net.neoforged.neoforge.items.IItemHandler(){
+        @Override public int getSlots(){return 1;}
+        @Override public int getSlotLimit(int slot){return slot==0?1:0;}
+        @Override public ItemStack getStackInSlot(int slot){return ItemStack.EMPTY;}
+        @Override public boolean isItemValid(int slot,ItemStack offered){
+            return slot==0&&offered.is(ProductionParts.item("service_kit"))&&plant.readyForIO()
+                &&plant.getLevel() instanceof ServerLevel world&&GridSettings.get(world).service;
+        }
+        @Override public ItemStack insertItem(int slot,ItemStack offered,boolean simulate){
+            if(!isItemValid(slot,offered)||serviceTicks<SERVICE_INTERVAL)return offered;
+            if(!simulate){serviceTicks=0;plant.setChanged();}
+            return offered.copyWithCount(offered.getCount()-1);
+        }
+        @Override public ItemStack extractItem(int slot,int n,boolean simulate){return ItemStack.EMPTY;}
+    };
+    boolean active(){return switch(state){
+        case WORKING,BROWNOUT,GENERATING,HEAT,CONDENSE,PRESSURE,TEST -> true;
+        default -> false;
+    };}
+    private void clear(){running="";progress=0;batch=1;carry=0;jobCost=0;}
+    private void changeOrder(int shift){
+        var jobs=plant.jobs();
+        if(jobs.isEmpty())return;
+        int current=-1;
+        for(int i=0;i<jobs.size();i++)if(jobs.get(i).id().toString().equals(selected))current=i;
+        int index=Math.floorMod(current+shift,jobs.size());
+        selected=jobs.get(index).id().toString();shown=index;clear();
+    }
+    boolean control(ServerPlayer player,int action){
+        if(!plant.stillValid(player)||!plant.claim(player))return false;
+        switch(action){
+            case 0 -> changeOrder(-1);
+            case 1 -> changeOrder(1);
+            case 2 -> {selected="";clear();}
+            case 3 -> {if(progress>0||plant.station.equals("fusion_station"))return false;mode=(mode+1)%3;}
+            case 4 -> heatSetting=(heatSetting+1)%TEMP.length;
+            case 5 -> pressureSetting=(pressureSetting+1)%PRESSURE.length;
+            case 6 -> {if(progress>0)return false;parallel=!parallel;}
+            case 7 -> {
+                int slot=player.getInventory().findSlotMatchingItem(new ItemStack(ProductionParts.item("service_kit")));
+                if(serviceTicks==0||!player.isCreative()&&slot<0)return false;
+                if(!player.isCreative())player.getInventory().removeItem(slot,1);
+                serviceTicks=0;
+            }
+            case 8 -> {if(burn>0)return false;clear();}
+            default -> {return false;}
+        }
+        plant.setChanged();return true;
+    }
+    OreCell deposit(ServerLevel world,ProcessRecipe recipe,int n){
+        if(recipe.deposit().isEmpty())return null;
+        var rules=Production.get(world);long now=world.getGameTime();
+        BlockPos here=plant.getBlockPos();
+        BlockPos location=here.below();
+        if(plant.station.equals("mining_field")){
+            if(scanned==Long.MIN_VALUE||now-scanned>=20){
+                var center=here.relative(net.minecraft.core.Direction.valueOf(plant.front.name()).getOpposite(),4);
+                deposits=Industry.scan(world,center,12,rules);
+                scanned=now;
+            }
+            var target=BuiltInRegistries.BLOCK.get(ResourceLocation.parse(recipe.deposit()));
+            location=deposits.get(target);
+        }
+        if(location==null||Math.abs(location.getY()-here.getY())>12||!world.hasChunkAt(location))return null;
+        return world.getBlockEntity(location) instanceof OreCell c&&!c.isRemoved()&&
+            BuiltInRegistries.BLOCK.getKey(c.getBlockState().getBlock()).toString().equals(recipe.deposit())
+            &&c.left(rules,now)>=n?c:null;
+    }
+    private Status requirement(ServerLevel world,ProcessRecipe r,int count){
+        if(!plant.allowed(world,r))return Status.LOCKED;
+        if(r.stages()>plant.tiers||plant.channels<count)return Status.STAGE;
+        if(!r.deposit().isEmpty()&&deposit(world,r,count)==null)return Status.DEPOSIT;
+        if(plant.station.equals("shipyard")){
+            for(int i=PlantStock.OUTPUT;i<PlantStock.SIZE;i++)if(!plant.itemsPort.stacks.get(i).isEmpty())return Status.PRODUCT;
+        }
+        if(!plant.itemsPort.supplied(r,count))return Status.INPUT;
+        if(!plant.itemsPort.tool(r))return Status.CATALYST;
+        if(!plant.fluids.supplied(r,count))return Status.FEED;
+        if(mode==2&&!plant.cooling)return Status.COOLANT;
+        if(demand(r,count)>plant.gridLimit&&!r.generator())return Status.UNDERVOLTAGE;
+        // Inputs can be removed by a player. Automation cannot fill the product side or drain the feed side.
+        // Materialize the full transaction at admission and on commit, never for every intermediate work tick.
+        if(progress>0&&progress<r.ticks()*1000)return Status.IDLE;
+        if(plant.fluids.simulate(r,count,mode==2)==null)return mode==2&&plant.fluids.simulate(r,count,false)!=null?
+            Status.COOLANT:Status.DRAIN;
+        if(plant.itemsPort.quote(r,count,catalystWear.getOrDefault(key(r),0))==null)return Status.PRODUCT;
+        return Status.IDLE;
+    }
+    private static String key(ProcessRecipe r){
+        return r.catalyst().isEmpty()?"":BuiltInRegistries.ITEM.getKey(r.catalyst().getItem()).toString();
+    }
+    private int demand(ProcessRecipe r,int count){
+        int factor=mode==0?55:mode==2?195:100;
+        return Math.ceilDiv(r.rate()*count*factor,100);
+    }
+    private int unitCost(ProcessRecipe r,int count){
+        return Math.ceilDiv(r.rate()*count*(mode==0?80:mode==2?130:100),100);
+    }
+    private Status tune(ProcessRecipe r){
+        int target=heatSetting==0?r.window().aimK():TEMP[heatSetting];
+        int psi=pressureSetting==0?r.window().aimBar():PRESSURE[pressureSetting];
+        if(kelvin!=target){
+            boolean hot=target>kelvin;
+            int step=Math.clamp(target-kelvin,-18,24);
+            if(!r.generator()&&plant.energy<Math.abs(step))return Status.POWER;
+            if(!r.generator()){draw=Math.abs(step);plant.energy-=draw;}
+            kelvin+=step;plant.setChanged();return hot?Status.HEAT:Status.CONDENSE;
+        }
+        if(!r.window().heat(kelvin))return Status.OFFLINE;
+        if(bar!=psi){
+            if(!r.generator()&&plant.energy<12)return Status.POWER;
+            if(!r.generator()){plant.energy-=12;draw=12;}
+            bar+=Math.clamp(psi-bar,-2,2);plant.setChanged();return Status.PRESSURE;
+        }
+        if(!r.window().pressure(bar))return Status.OFFLINE;
+        return Status.IDLE;
+    }
+    private Status select(ServerLevel world,List<RecipeHolder<ProcessRecipe>> recipes){
+        shown=-1;
+        Status best=Status.IDLE;int bestScore=-1;
+        for(int i=0;i<recipes.size();i++){
+            var holder=recipes.get(i);String key=holder.id().toString();var r=holder.value();
+            if(!selected.isEmpty()&&!key.equals(selected))continue;
+            Status status=requirement(world,r,1);
+            if(status==Status.IDLE){
+                shown=i;running=key;
+                if(parallel&&!r.generator())for(int c=plant.channels;c>1;c--)if(requirement(world,r,c)==Status.IDLE){batch=c;break;}
+                jobCost=unitCost(r,batch);
+                plant.setChanged();return Status.IDLE;
+            }
+            int score=switch(status){
+                case LOCKED -> 0;
+                case INPUT -> 1;
+                case STAGE,DEPOSIT -> 2;
+                case FEED,CATALYST -> 3;
+                case DRAIN,PRODUCT,COOLANT,UNDERVOLTAGE -> 4;
+                default -> 1;
+            };
+            if(score>bestScore){shown=i;bestScore=score;best=status;}
+        }
+        if(!selected.isEmpty()&&shown==-1){selected="";plant.setChanged();}
+        return best;
+    }
+    private int activeIndex(List<RecipeHolder<ProcessRecipe>> jobs){
+        if(shown>=0&&shown<jobs.size()&&jobs.get(shown).id().toString().equals(running))return shown;
+        for(int i=0;i<jobs.size();i++)if(jobs.get(i).id().toString().equals(running))return i;
+        return -1;
+    }
+    Status advance(ServerLevel world){
+        draw=0;
+        if(!plant.access)return Status.LOCKED;
+        if(!plant.formed)return Status.STRUCTURE;
+        if(world.hasNeighborSignal(plant.getBlockPos()))return Status.PAUSED;
+        if(burn>0){
+            if(plant.energy>ProcessPlant.CAP-generation)return Status.BUFFER;
+            plant.energy+=generation;burn--;draw=generation;plant.setChanged();return Status.GENERATING;
+        }
+        boolean service=GridSettings.get(world).service;
+        if(service&&serviceTicks>=SERVICE_INTERVAL)return Status.SERVICE;
+        if(running.isEmpty()&&state!=Status.WORKING&&state!=Status.BROWNOUT&&state!=Status.GENERATING&&
+            Math.floorMod(world.getGameTime()+plant.getBlockPos().asLong(),5)!=0)return state;
+        var jobs=plant.jobs();
+        if(jobs.isEmpty())return Status.IDLE;
+        if(running.isEmpty()){
+            var check=select(world,jobs);
+            if(check!=Status.IDLE||running.isEmpty())return check;
+        }
+        shown=activeIndex(jobs);
+        if(shown<0){clear();return Status.IDLE;}
+        var r=jobs.get(shown).value();
+        wear=catalystWear.getOrDefault(key(r),0);
+        var pending=requirement(world,r,batch);
+        if(pending!=Status.IDLE){
+            if(progress==0&&selected.isEmpty())clear();
+            return pending;
+        }
+        var condition=tune(r);
+        if(condition!=Status.IDLE)return condition;
+        if(r.generator()){
+            if(plant.energy>ProcessPlant.CAP-r.rate())return Status.BUFFER;
+            if(!complete(world,r)){
+                var retry=requirement(world,r,batch);
+                return retry==Status.IDLE?Status.OFFLINE:retry;
+            }
+            generation=r.rate();burn=r.ticks()-1;plant.energy+=generation;draw=generation;plant.setChanged();
+            return Status.GENERATING;
+        }
+        int unit=unitCost(r,batch);
+        if(jobCost!=unit){jobCost=unit;carry=0;progress=0;}
+        int need=demand(r,batch);
+        int goal=r.ticks()*1000;
+        if(progress<goal){
+            if(plant.energy==0)return Status.POWER;
+            long pendingCost=(long)(goal-progress)*unit-carry;
+            int paid=(int)Math.min(Math.min(plant.energy,need),Math.ceilDiv(pendingCost,1000L));
+            draw=paid;plant.energy-=paid;
+            long millis=carry+1000L*paid;
+            progress+=Math.toIntExact(millis/unit);carry=millis%unit;
+            if(service)serviceTicks+=mode==2?2:1;
+            plant.setChanged();
+        }
+        if(progress>=goal){
+            if(!complete(world,r)){
+                var retry=requirement(world,r,batch);
+                return retry==Status.IDLE?Status.OFFLINE:retry;
+            }
+            return Status.WORKING;
+        }
+        if(plant.station.equals("shipyard")&&progress>=goal*9L/10)return Status.TEST;
+        return draw<need?Status.BROWNOUT:Status.WORKING;
+    }
+    private boolean complete(ServerLevel world,ProcessRecipe r){
+        if(!plant.verify(world)||!plant.allowed(world,r)||!r.window().heat(kelvin)||!r.window().pressure(bar)
+                ||r.stages()>plant.tiers||batch>plant.channels)return false;
+        var items=plant.itemsPort.quote(r,batch,wear);
+        var media=plant.fluids.simulate(r,batch,mode==2);
+        if(items==null||media==null)return false;
+        if(!r.deposit().isEmpty()){
+            OreCell source=deposit(world,r,batch);
+            if(source==null||!source.take(Production.get(world),world.getGameTime(),batch))return false;
+        }
+        String completed=running;
+        plant.itemsPort.stacks=items.after();plant.fluids.commit(media);
+        if(!r.deposit().isEmpty())for(var out:r.products())
+            FreightOrders.mine(world,plant.team,plant.getBlockPos(),out,out.getCount()*batch);
+        if(!r.products().isEmpty()&&r.inputs().size()==1){
+            for(var feed:items.used())FreightOrders.processed(world,plant.team,plant.getBlockPos(),
+                completed,feed,feed.getCount(),r.products().getFirst());
+        }
+        FreightOrders.consumed(world,plant.team,items.used());
+        if(!key(r).isEmpty())catalystWear.put(key(r),items.wear());
+        clear();plant.setChanged();
+        Research.record(world,plant.team,"operate_"+plant.station);
+        Research.record(world,plant.team,DispatchGuide.operation(ResourceLocation.parse(completed)));
+        for(var out:r.products())Research.produced(world,plant.team,out);
+        if(plant.station.equals("shipyard"))Research.record(world,plant.team,"ground_test");
+        if(GridSettings.get(world).service&&r.discharges().stream().anyMatch(ProcessFluids::gas)
+                &&plant.fluids.exhaustBackedUp()&&!plant.quiet){
+            var pos=plant.getBlockPos();
+            for(var player:world.getEntitiesOfClass(ServerPlayer.class,new net.minecraft.world.phys.AABB(pos).inflate(3),
+                    p->!p.isSpectator()&&!p.isCreative()&&!WorkshopGear.sealed(p))){
+                player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN,50));
+                player.displayClientMessage(net.minecraft.network.chat.Component.translatable("plant.sencly.exhaust"),true);
+            }
+        }
+        return true;
+    }
+    void save(CompoundTag tag){
+        tag.putString("Order",selected);tag.putString("Running",running);
+        tag.putInt("Work",progress);tag.putLong("Carry",carry);tag.putInt("Unit",jobCost);tag.putInt("Batch",batch);
+        tag.putInt("Temp",kelvin);tag.putInt("Bar",bar);tag.putInt("TargetHeat",heatSetting);
+        tag.putInt("TargetBar",pressureSetting);tag.putInt("LoadMode",mode);
+        tag.putBoolean("Serial",!parallel);tag.putInt("Wear",serviceTicks);
+        tag.putInt("Burn",burn);tag.putInt("Generation",generation);
+        var tools=new CompoundTag();catalystWear.forEach(tools::putInt);tag.put("Catalysis",tools);
+    }
+    void load(CompoundTag tag){
+        selected=tag.getString("Order");running=tag.getString("Running");
+        progress=Math.clamp(tag.getInt("Work"),0,24000000);jobCost=Math.clamp(tag.getInt("Unit"),0,1000000);
+        carry=Math.clamp(tag.getLong("Carry"),0L,Math.max(0,jobCost-1L));
+        batch=Math.clamp(tag.getInt("Batch"),1,8);
+        kelvin=tag.contains("Temp")?Math.clamp(tag.getInt("Temp"),1,20000):298;bar=Math.clamp(tag.getInt("Bar"),1,500);
+        heatSetting=Math.clamp(tag.getInt("TargetHeat"),0,TEMP.length-1);
+        pressureSetting=Math.clamp(tag.getInt("TargetBar"),0,PRESSURE.length-1);
+        mode=tag.contains("LoadMode")?Math.clamp(tag.getInt("LoadMode"),0,2):1;parallel=!tag.getBoolean("Serial");
+        serviceTicks=Math.clamp(tag.getInt("Wear"),0,SERVICE_INTERVAL);
+        if(plant.station.equals("fusion_station")){
+            burn=Math.clamp(tag.getInt("Burn"),0,24000);generation=Math.clamp(tag.getInt("Generation"),0,64000);
+        }
+        var tools=tag.getCompound("Catalysis");
+        for(String key:tools.getAllKeys())catalystWear.put(key,Math.clamp(tools.getInt(key),0,10000));
+    }
+    int targetK(){return TEMP[heatSetting];}
+    int targetBar(){return PRESSURE[pressureSetting];}
+}

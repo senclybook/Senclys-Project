@@ -1,5 +1,7 @@
 package plan.sencly;
 
+import static plan.sencly.Words.tr;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -22,17 +24,19 @@ final class OreCell extends BlockEntity {
         if(p.renew() && mined>=p.capacity() && now-lastUse>=RECOVERY) return p.capacity();
         return Math.max(0,p.capacity()-mined);
     }
-    String display(Production p,long now) {
-        if(p.infinite()) return "无限";
+    net.minecraft.network.chat.Component display(Production p,long now) {
+        if(p.infinite()) return tr("ore.unlimited");
         int units=left(p,now);
-        if(units==0 && p.renew()) return "恢复中 "+Math.max(0,(RECOVERY-(now-lastUse)+19)/20)+" 秒";
-        return units==0?"已枯竭":Production.number(units)+" / "+p.amount();
+        if(units==0 && p.renew()) return tr("ore.cooldown",Math.max(0,(RECOVERY-(now-lastUse)+19)/20));
+        return units==0?tr("ore.empty"):tr("ore.left",Production.number(units),p.amount());
     }
-    boolean take(Production p,long now) {
+    boolean take(Production p,long now){return take(p,now,1);}
+    boolean take(Production p,long now,int amount) {
+        if(amount<1)return false;
         if(p.infinite()) return true;
         int before=left(p,now);
-        if(before==0) return false;
-        mined=p.capacity()-before+1;
+        if(before<amount) return false;
+        mined=p.capacity()-before+amount;
         lastUse=now;
         setChanged();
         if(level!=null) level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),Block.UPDATE_CLIENTS);

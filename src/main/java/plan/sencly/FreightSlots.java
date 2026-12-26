@@ -1,0 +1,170 @@
+package plan.sencly;
+
+import java.util.*;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.*;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import plan.sencly.LogisticsMath.Mode;
+import plan.sencly.multiblock.MultiblockBlueprint.Role;
+
+/** Station bay policies. Equipment and the old physical filter slot are outside the freight address space. */
+final class FreightSlots {
+    static final int GOODS=12,TANKS=4,TANK=16000,SLOTS=GOODS+TANKS;
+    static final class Rule{
+        Mode mode=Mode.STORAGE;
+        int priority=2,target,reserve,minimum;
+        String filter="",lane="1";
+        boolean publicLane;
+        long served;
+        Rule(boolean tank){target=tank?TANK:64;minimum=tank?250:1;}
+        boolean accepts(String commodity){return filter.isEmpty()||filter.equals(commodity);}
+        void set(int slot,int mode,int weight,int threshold,int keep,int batch,String route,String id,boolean open){
+            boolean tank=slot>=GOODS;
+            int cap=tank?TANK:64;
+            this.mode=Mode.byOrdinal(mode);
+            priority=Math.clamp(weight,0,5);
+            target=Math.clamp(threshold,1,cap);
+            reserve=Math.clamp(keep,0,cap);
+            minimum=Math.clamp(batch,1,cap);
+            lane=LogisticsMath.lane(route);
+            if(lane.isBlank())lane="1";
+            publicLane=open;
+            filter="";
+            var key=ResourceLocation.tryParse(tank?id:LegacyNames.canonical(id));
+            if(key!=null&&!id.isBlank()&&(tank?BuiltInRegistries.FLUID.containsKey(key):
+                    BuiltInRegistries.ITEM.containsKey(key)))filter=key.toString();
+        }
+        CompoundTag save(){
+            var t=new CompoundTag();
+            t.putInt("Mode",mode.ordinal());t.putInt("Priority",priority);t.putInt("Target",target);
+            t.putInt("Reserve",reserve);t.putInt("Batch",minimum);
+            t.putString("Filter",filter);t.putString("Lane",lane);t.putBoolean("Open",publicLane);
+            t.putLong("Served",served);
+            return t;
+        }
+        void load(int slot,CompoundTag t){
+            set(slot,t.getInt("Mode"),t.getInt("Priority"),t.getInt("Target"),t.getInt("Reserve"),
+                t.getInt("Batch"),t.getString("Lane"),t.getString("Filter"),t.getBoolean("Open"));
+            served=Math.max(0,t.getLong("Served"));
+        }
+    }
+    final Rule[] rules=new Rule[SLOTS];
+    final FluidStack[] contents=new FluidStack[TANKS];
+    final int[] outbound=new int[SLOTS];
+    final LogisticsTower.TowerBE port;
+    private final EnumMap<Role,IFluidHandler> pipes=new EnumMap<>(Role.class);
+    final IFluidHandler direct=new Manifold(null,null);
+    FreightSlots(LogisticsTower.TowerBE port){
+        this.port=port;
+        Arrays.fill(contents,FluidStack.EMPTY);
+        Arrays.setAll(rules,i->new Rule(i>=GOODS));
+        for(var role:Role.values())if(role.pipe())
+            pipes.put(role,new Manifold(role==Role.LIQUID_IN||role==Role.GAS_IN,
+                role==Role.GAS_IN||role==Role.GAS_OUT));
+    }
+    IFluidHandler face(Role role){return pipes.get(role);}
+    int count(){return port.isInterstellar()?12:8;}
+    int tanks(){return port.isInterstellar()?4:2;}
+    boolean enabled(int slot){return slot>=0&&(slot<count()||slot>=GOODS&&slot<GOODS+tanks());}
+    boolean valid(int slot,CargoLot lot){
+        return enabled(slot)&&!lot.empty()&&lot.liquid()==(slot>=GOODS)
+            &&(slot<GOODS||lot.gas()==((slot-GOODS)%2==1))&&rules[slot].accepts(lot.id());
+    }
+    CargoLot cargo(int slot){
+        if(!enabled(slot))return CargoLot.EMPTY;
+        return slot<GOODS?CargoLot.of(port.getItem(slot)):CargoLot.of(contents[slot-GOODS]);
+    }
+    int available(int i){
+        var r=rules[i];
+        return Math.max(0,cargo(i).amount()-outbound[i]-(r.mode==Mode.SUPPLY?r.reserve:0));
+    }
+    void replace(int i,CargoLot lot){
+        if(i<GOODS)port.setItem(i,lot.item().copy());
+        else {contents[i-GOODS]=lot.fluid().copy();port.setChanged();}
+    }
+    boolean take(int i,CargoLot lot){
+        var stock=cargo(i);
+        if(!stock.same(lot)||stock.amount()<lot.amount()+rules[i].reserve)return false;
+        replace(i,stock.count(stock.amount()-lot.amount()));
+        return true;
+    }
+    int room(int slot,CargoLot lot){
+        if(!valid(slot,lot))return 0;
+        var old=cargo(slot);
+        if(!old.empty()&&!old.same(lot))return 0;
+        return Math.max(0,Math.min(slot<GOODS?64:TANK,lot.limit())-old.amount());
+    }
+    boolean put(int slot,CargoLot lot){
+        if(lot.empty()||room(slot,lot)<lot.amount())return false;
+        replace(slot,lot.count(cargo(slot).amount()+lot.amount()));
+        return true;
+    }
+    void save(CompoundTag tag,HolderLookup.Provider reg){
+        for(int i=0;i<SLOTS;i++)tag.put("Policy"+i,rules[i].save());
+        for(int i=0;i<TANKS;i++)if(!contents[i].isEmpty())tag.put("Medium"+i,contents[i].save(reg));
+    }
+    void load(CompoundTag tag,HolderLookup.Provider reg){
+        for(int i=0;i<SLOTS;i++)if(tag.contains("Policy"+i))rules[i].load(i,tag.getCompound("Policy"+i));
+        for(int i=0;i<tanks();i++){
+            var f=FluidStack.parseOptional(reg,tag.getCompound("Medium"+i));
+            contents[i]=!f.isEmpty()&&ProcessFluids.gas(f)==(i%2==1)?f.copyWithAmount(Math.min(TANK,f.getAmount())):FluidStack.EMPTY;
+        }
+    }
+    /** Legacy filter remains a real item accessible in the service slot. */
+    void migrate(CompoundTag t,ItemStack filter){
+        String id=filter.isEmpty()?"":BuiltInRegistries.ITEM.getKey(filter.getItem()).toString();
+        for(int i=0;i<6;i++){
+            rules[i].set(i,t.getInt("Mode"),2,64,0,t.getBoolean("BulkOnly")?16:1,
+                Integer.toString(Math.clamp(t.getInt("Channel"),1,16)),id,t.getBoolean("PublicChannel"));
+        }
+    }
+    boolean empty(){return Arrays.stream(contents).allMatch(FluidStack::isEmpty);}
+    final IFluidHandler rescue=new Manifold(false,null);
+    private final class Manifold implements IFluidHandler{
+        private final Boolean input,gas;
+        Manifold(Boolean input,Boolean gas){this.input=input;this.gas=gas;}
+        boolean live(int index){
+            return (port.online()||this==rescue&&!port.isRemoved())&&index>=0&&index<tanks()&&(gas==null||gas==(index%2==1));
+        }
+        @Override public int getTanks(){return tanks();}
+        @Override public int getTankCapacity(int i){return i>=0&&i<tanks()?TANK:0;}
+        @Override public FluidStack getFluidInTank(int i){return live(i)?contents[i].copy():FluidStack.EMPTY;}
+        @Override public boolean isFluidValid(int i,FluidStack fluid){
+            return input!=Boolean.FALSE&&live(i)&&!fluid.isEmpty()&&rules[GOODS+i].mode!=Mode.DEMAND
+                &&valid(GOODS+i,CargoLot.of(fluid));
+        }
+        @Override public int fill(FluidStack fluid,FluidAction action){
+            if(fluid.isEmpty())return 0;
+            var lot=CargoLot.of(fluid);
+            for(int pass=0;pass<2;pass++)for(int i=0;i<tanks();i++){
+                if((pass==0)==contents[i].isEmpty()||!isFluidValid(i,fluid))continue;
+                int n=Math.min(fluid.getAmount(),room(GOODS+i,lot));
+                if(n<1)continue;
+                if(action.execute())put(GOODS+i,lot.count(n));
+                return n;
+            }
+            return 0;
+        }
+        @Override public FluidStack drain(FluidStack request,FluidAction action){
+            if(input==Boolean.TRUE||request.isEmpty())return FluidStack.EMPTY;
+            for(int i=0;i<tanks();i++){
+                if(!live(i)||contents[i].isEmpty()||!FluidStack.isSameFluidSameComponents(contents[i],request))continue;
+                int n=Math.min(request.getAmount(),this==rescue?contents[i].getAmount()-outbound[GOODS+i]:available(GOODS+i));
+                if(n<=0)continue;
+                var result=contents[i].copyWithAmount(n);
+                if(action.execute()){contents[i].shrink(n);port.setChanged();}
+                return result;
+            }
+            return FluidStack.EMPTY;
+        }
+        @Override public FluidStack drain(int n,FluidAction action){
+            if(n>0)for(int i=0;i<tanks();i++)if(live(i)&&(this==rescue?!contents[i].isEmpty():available(GOODS+i)>0))
+                return drain(contents[i].copyWithAmount(n),action);
+            return FluidStack.EMPTY;
+        }
+    }
+}

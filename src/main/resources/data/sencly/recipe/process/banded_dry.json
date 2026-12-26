@@ -1,0 +1,23 @@
+{
+  "type": "sencly:process",
+  "station": "mineral_separator",
+  "ticks": 60,
+  "rate": 72,
+  "requires": "mechanization",
+  "inputs": [
+    {
+      "id": "sencly:banded_ore",
+      "count": 4
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:iron_concentrate",
+      "count": 2
+    },
+    {
+      "id": "sencly:mixed_tailings",
+      "count": 2
+    }
+  ]
+}

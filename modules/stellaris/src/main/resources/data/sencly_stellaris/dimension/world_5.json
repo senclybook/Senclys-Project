@@ -1,0 +1,11 @@
+{
+  "type": "sencly_stellaris:planet",
+  "generator": {
+    "type": "sencly_stellaris:planet",
+    "slot": 5,
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "minecraft:the_void"
+    }
+  }
+}

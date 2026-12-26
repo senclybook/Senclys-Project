@@ -1,0 +1,31 @@
+{
+  "type": "sencly:process",
+  "station": "sequencer",
+  "ticks": 116,
+  "rate": 520,
+  "requires": "continuous_chemistry",
+  "inputs": [
+    {
+      "id": "sencly:polyethylene",
+      "count": 3
+    },
+    {
+      "id": "sencly:silicon_wafer",
+      "count": 2
+    },
+    {
+      "id": "sencly:relay_board",
+      "count": 1
+    },
+    {
+      "id": "sencly:processor",
+      "count": 2
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:process_board",
+      "count": 8
+    }
+  ]
+}

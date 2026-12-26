@@ -1,0 +1,53 @@
+{
+  "type": "sencly:process",
+  "station": "equipment_bench",
+  "ticks": 160,
+  "rate": 170,
+  "requires": "flight_gear",
+  "inputs": [
+    {
+      "id": "sencly:sealed_liner",
+      "count": 2
+    },
+    {
+      "id": "sencly:sensor_head",
+      "count": 2
+    },
+    {
+      "id": "sencly:research_glass",
+      "count": 4
+    },
+    {
+      "id": "sencly:process_seal",
+      "count": 4
+    },
+    {
+      "id": "sencly:alloy_steel",
+      "count": 3
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:eva_helmet",
+      "count": 1
+    }
+  ],
+  "feeds": [
+    {
+      "id": "minecraft:water",
+      "amount": 200
+    }
+  ],
+  "discharges": [
+    {
+      "id": "minecraft:water",
+      "amount": 200
+    }
+  ],
+  "window": {
+    "min_k": 278,
+    "max_k": 330,
+    "min_bar": 4,
+    "max_bar": 6
+  }
+}

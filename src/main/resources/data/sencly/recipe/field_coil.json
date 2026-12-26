@@ -1,0 +1,33 @@
+{
+  "type": "sencly:fabrication",
+  "requires": "fusion",
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:superconducting_ring",
+      "count": 3
+    },
+    {
+      "id": "sencly:pressure_frame",
+      "count": 2
+    },
+    {
+      "id": "sencly:grid_cable",
+      "count": 8
+    },
+    {
+      "id": "sencly:cryopump",
+      "count": 2
+    },
+    {
+      "id": "sencly:routing_chip",
+      "count": 2
+    }
+  ],
+  "ticks": 260,
+  "rate": 9000,
+  "result": {
+    "id": "sencly:field_coil",
+    "count": 24
+  }
+}

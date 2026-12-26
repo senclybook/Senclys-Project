@@ -1,0 +1,29 @@
+{
+  "type": "sencly:fabrication",
+  "requires": "gravity_matrix",
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:titanium_frame",
+      "count": 2
+    },
+    {
+      "id": "sencly:hydraulic_clamp",
+      "count": 2
+    },
+    {
+      "id": "sencly:crystal_lattice",
+      "count": 4
+    },
+    {
+      "id": "sencly:graphene",
+      "count": 4
+    }
+  ],
+  "ticks": 178,
+  "rate": 680,
+  "result": {
+    "id": "sencly:pressure_frame",
+    "count": 3
+  }
+}

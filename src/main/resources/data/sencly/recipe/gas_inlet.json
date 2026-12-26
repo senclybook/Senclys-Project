@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "chemistry",
+  "ticks": 46,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:circulation_pump"
+    },
+    "B": {
+      "item": "sencly:exhaust_duct"
+    },
+    "C": {
+      "item": "sencly:chem_casing"
+    },
+    "D": {
+      "item": "sencly:research_glass"
+    }
+  },
+  "result": {
+    "id": "sencly:gas_inlet",
+    "count": 4
+  }
+}

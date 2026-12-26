@@ -1,0 +1,29 @@
+{
+  "type": "sencly:fabrication",
+  "requires": "dyson_swarm",
+  "station": "lithography_array",
+  "inputs": [
+    {
+      "id": "sencly:quantum_core",
+      "count": 1
+    },
+    {
+      "id": "sencly:stellar_alloy",
+      "count": 2
+    },
+    {
+      "id": "sencly:routing_chip",
+      "count": 2
+    },
+    {
+      "id": "sencly:photon_film",
+      "count": 2
+    }
+  ],
+  "ticks": 198,
+  "rate": 5600,
+  "result": {
+    "id": "sencly:stellar_chip",
+    "count": 3
+  }
+}

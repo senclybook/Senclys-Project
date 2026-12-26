@@ -1,0 +1,41 @@
+{
+  "type": "sencly:process",
+  "station": "chemical_reactor",
+  "ticks": 120,
+  "rate": 130,
+  "requires": "chemistry",
+  "inputs": [
+    {
+      "id": "minecraft:paper",
+      "count": 3
+    },
+    {
+      "id": "sencly:pitch",
+      "count": 2
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:plastic_sheet",
+      "count": 5
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:coal_tar",
+      "amount": 250
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:spent_wash",
+      "amount": 100
+    }
+  ],
+  "window": {
+    "min_k": 390,
+    "max_k": 550,
+    "min_bar": 2,
+    "max_bar": 8
+  }
+}

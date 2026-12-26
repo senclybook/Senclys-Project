@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "titanium_metallurgy",
+  "ticks": 200,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:miner_mk2"
+    },
+    "B": {
+      "item": "sencly:titanium_frame"
+    },
+    "C": {
+      "item": "sencly:vector_motor"
+    },
+    "D": {
+      "item": "sencly:alignment_stage"
+    }
+  },
+  "result": {
+    "id": "sencly:miner_mk3",
+    "count": 1
+  }
+}

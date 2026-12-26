@@ -1,0 +1,29 @@
+{
+  "type": "sencly:fabrication",
+  "requires": "cold_chain",
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:circulation_pump",
+      "count": 2
+    },
+    {
+      "id": "sencly:titanium_frame",
+      "count": 2
+    },
+    {
+      "id": "sencly:magnetic_coil",
+      "count": 4
+    },
+    {
+      "id": "sencly:photonic_core",
+      "count": 1
+    }
+  ],
+  "ticks": 180,
+  "rate": 1200,
+  "result": {
+    "id": "sencly:cryopump",
+    "count": 2
+  }
+}

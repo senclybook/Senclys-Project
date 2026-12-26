@@ -1,5 +1,7 @@
 package plan.sencly.outpost;
 
+import static plan.sencly.Words.tr;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -63,10 +65,10 @@ public final class DefenseNet {
                 fired,spent,misses,List.copyOf(dots),b.readUtf(96));
         }
         String reason(boolean surge) {
-            if ((flags & PEACEFUL)!=0) return "和平难度下无法启动防守";
-            if ((flags & LANDING)==0) return "半径 14 格内没有可用落点";
-            if ((flags & SUPPLY)==0) return "请先向前哨或已加载的母港放入铜板";
-            if (surge && (flags & KEY)==0) return "副手持星核碎片再打开指挥台";
+            if ((flags & PEACEFUL)!=0) return tr("raid.peace").getString();
+            if ((flags & LANDING)==0) return tr("raid.no_ground").getString();
+            if ((flags & SUPPLY)==0) return tr("raid.no_plate").getString();
+            if (surge && (flags & KEY)==0) return tr("raid.need_core").getString();
             return "";
         }
         int contacts() {
@@ -110,7 +112,7 @@ public final class DefenseNet {
     static void open(ServerPlayer p,Route r) {
         var level=p.serverLevel();
         var s = new Session(level.random.nextLong(),r.front,r.home,level.getGameTime()+2400);
-        if (!valid(p,r,s)) { Sencly.tell(p,"走近前哨，用主手的星港调度器打开指挥台。"); return; }
+        if (!valid(p,r,s)) {Sencly.tell(p,tr("raid.approach"));return;}
         sessions.put(p,s);
         sendSetup(p,r,s,OPEN);
     }

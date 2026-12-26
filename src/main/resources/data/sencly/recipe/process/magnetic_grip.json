@@ -1,0 +1,31 @@
+{
+  "type": "sencly:process",
+  "station": "sequencer",
+  "ticks": 85,
+  "rate": 112,
+  "requires": "flight_gear",
+  "inputs": [
+    {
+      "id": "sencly:magnetic_coil",
+      "count": 4
+    },
+    {
+      "id": "sencly:process_seal",
+      "count": 2
+    },
+    {
+      "id": "sencly:alloy_steel",
+      "count": 1
+    },
+    {
+      "id": "sencly:servo_motor",
+      "count": 1
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:magnetic_sole",
+      "count": 2
+    }
+  ]
+}

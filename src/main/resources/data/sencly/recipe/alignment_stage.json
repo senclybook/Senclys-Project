@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "precision",
+  "ticks": 126,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:pick_head"
+    },
+    "B": {
+      "item": "sencly:vector_motor"
+    },
+    "C": {
+      "item": "sencly:focus_lens"
+    },
+    "D": {
+      "item": "sencly:process_board"
+    }
+  },
+  "result": {
+    "id": "sencly:alignment_stage",
+    "count": 2
+  }
+}

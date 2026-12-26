@@ -1,0 +1,29 @@
+{
+  "type": "sencly:fabrication",
+  "requires": "dyson_swarm",
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:transit_cable",
+      "count": 6
+    },
+    {
+      "id": "sencly:stellar_frame",
+      "count": 1
+    },
+    {
+      "id": "sencly:superconducting_ring",
+      "count": 2
+    },
+    {
+      "id": "sencly:stellar_alloy",
+      "count": 2
+    }
+  ],
+  "ticks": 200,
+  "rate": 5300,
+  "result": {
+    "id": "sencly:superconducting_link",
+    "count": 12
+  }
+}

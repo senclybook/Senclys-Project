@@ -1,0 +1,23 @@
+{
+  "type": "sencly:process",
+  "station": "mineral_separator",
+  "ticks": 78,
+  "rate": 80,
+  "requires": "mechanization",
+  "inputs": [
+    {
+      "id": "sencly:gold_gravel",
+      "count": 4
+    }
+  ],
+  "products": [
+    {
+      "id": "minecraft:raw_gold",
+      "count": 1
+    },
+    {
+      "id": "sencly:mixed_tailings",
+      "count": 3
+    }
+  ]
+}

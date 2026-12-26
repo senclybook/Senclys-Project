@@ -1,0 +1,31 @@
+{
+  "type": "sencly:process",
+  "station": "servo_press",
+  "ticks": 100,
+  "rate": 180,
+  "requires": "precision",
+  "inputs": [
+    {
+      "id": "sencly:copper_bus",
+      "count": 4
+    },
+    {
+      "id": "sencly:cooling_loop",
+      "count": 3
+    },
+    {
+      "id": "sencly:sealed_manifold",
+      "count": 2
+    },
+    {
+      "id": "sencly:alloy_steel",
+      "count": 2
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:heat_exchanger",
+      "count": 3
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "type": "sencly:process",
+  "station": "electrolyzer",
+  "ticks": 150,
+  "rate": 355,
+  "requires": "wet_separation",
+  "products": [
+    {
+      "id": "sencly:nickel_ingot",
+      "count": 5
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:nickel_solution",
+      "amount": 1000
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:sulfuric_solution",
+      "amount": 350
+    },
+    {
+      "id": "sencly:oxygen",
+      "amount": 100
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "type": "sencly:process",
+  "station": "chemical_reactor",
+  "ticks": 144,
+  "rate": 650,
+  "requires": "titanium_metallurgy",
+  "inputs": [
+    {
+      "id": "sencly:titanium_concentrate",
+      "count": 2
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly_stellaris:titanium_dust",
+      "count": 6
+    },
+    {
+      "id": "sencly:iron_concentrate",
+      "count": 1
+    },
+    {
+      "id": "sencly:leach_residue",
+      "count": 1
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:sulfuric_solution",
+      "amount": 750
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:spent_wash",
+      "amount": 500
+    }
+  ],
+  "window": {
+    "min_k": 360,
+    "max_k": 550,
+    "min_bar": 4,
+    "max_bar": 15
+  }
+}

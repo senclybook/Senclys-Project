@@ -1,0 +1,27 @@
+{
+  "type": "sencly:assembly",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:silicon_wafer"
+    },
+    "B": {
+      "item": "sencly:micro_crystal"
+    },
+    "C": {
+      "item": "minecraft:glass"
+    },
+    "D": {
+      "item": "minecraft:glass"
+    }
+  },
+  "result": {
+    "id": "sencly:focus_lens",
+    "count": 4
+  },
+  "ticks": 128,
+  "requires": "chemistry"
+}

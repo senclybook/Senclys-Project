@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "energy",
+  "ticks": 44,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:belt"
+    },
+    "B": {
+      "item": "sencly:machine_casing"
+    },
+    "C": {
+      "item": "sencly:pick_head"
+    },
+    "D": {
+      "item": "sencly:relay_board"
+    }
+  },
+  "result": {
+    "id": "sencly:output_bus",
+    "count": 3
+  }
+}

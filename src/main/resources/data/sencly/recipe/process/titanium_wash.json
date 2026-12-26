@@ -1,0 +1,35 @@
+{
+  "type": "sencly:process",
+  "station": "wash_plant",
+  "ticks": 110,
+  "rate": 315,
+  "requires": "interstellar_flight",
+  "inputs": [
+    {
+      "id": "sencly:titaniferous_sand",
+      "count": 4
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:titanium_concentrate",
+      "count": 1
+    },
+    {
+      "id": "sencly:iron_concentrate",
+      "count": 2
+    }
+  ],
+  "feeds": [
+    {
+      "id": "minecraft:water",
+      "amount": 500
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:spent_wash",
+      "amount": 450
+    }
+  ]
+}

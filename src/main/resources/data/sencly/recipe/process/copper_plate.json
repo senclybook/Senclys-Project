@@ -1,0 +1,29 @@
+{
+  "type": "sencly:process",
+  "station": "electrolyzer",
+  "ticks": 140,
+  "rate": 330,
+  "requires": "wet_separation",
+  "products": [
+    {
+      "id": "minecraft:copper_ingot",
+      "count": 6
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:copper_solution",
+      "amount": 1000
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:sulfuric_solution",
+      "amount": 350
+    },
+    {
+      "id": "sencly:oxygen",
+      "amount": 100
+    }
+  ]
+}

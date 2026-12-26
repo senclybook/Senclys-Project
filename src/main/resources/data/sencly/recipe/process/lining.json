@@ -1,0 +1,31 @@
+{
+  "type": "sencly:process",
+  "station": "servo_press",
+  "ticks": 100,
+  "rate": 128,
+  "requires": "flight_gear",
+  "inputs": [
+    {
+      "id": "sencly:plastic_sheet",
+      "count": 4
+    },
+    {
+      "id": "sencly:insulating_tape",
+      "count": 2
+    },
+    {
+      "id": "sencly:process_seal",
+      "count": 4
+    },
+    {
+      "id": "sencly:graphene",
+      "count": 2
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:sealed_liner",
+      "count": 4
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "type": "sencly:research_shaped",
+  "category": "redstone",
+  "pattern": [
+    "AAA",
+    "AAA",
+    "AAA"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:lift_shaft"
+    }
+  },
+  "result": {
+    "id": "sencly:pallet_lift_shaft",
+    "count": 1
+  },
+  "requires": "energy"
+}

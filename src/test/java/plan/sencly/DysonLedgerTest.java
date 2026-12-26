@@ -1,48 +1,53 @@
 package plan.sencly;
 
 import java.util.UUID;
+import static plan.sencly.DysonLedger.*;
 
-/** Standalone offline test for per-team Dyson Swarm ownership and legacy migration. */
 public final class DysonLedgerTest {
-    private static void check(boolean ok, String msg) {
-        if (!ok) throw new AssertionError(msg);
-    }
-
-    public static void main(String[] args) {
-        UUID a = UUID.nameUUIDFromBytes("team-a".getBytes());
-        UUID b = UUID.nameUUIDFromBytes("team-b".getBytes());
-        int maxSails = 400, maxNodes = 120;
-
-        // Legacy save: global counters are visible before any team claims them.
-        DysonLedger legacy = new DysonLedger();
-        legacy.putLegacy(5, 7, 3, 4);
-        check(legacy.sails(a) == 5 && legacy.nodes(b) == 3, "legacy sky visible before claim");
-        check(legacy.globalSails() == 5 && legacy.globalNodes() == 3, "legacy global totals");
-        // First team launch inherits the legacy sky exactly once, then no longer leaks to other teams.
-        check(legacy.launchSails(a, 2, maxSails) == 7, "first team inherits legacy + adds");
-        check(legacy.sails(a) == 7 && legacy.sails(b) == 0, "legacy must not leak to other teams after migration");
-        check(legacy.nodes(a) == 3 && legacy.nodes(b) == 0, "nodes migrate with the same claim");
-        check(legacy.globalSails() == 7 && legacy.globalNodes() == 3, "global after migration no double count");
-        // Another team starts from zero and stays isolated.
-        check(legacy.launchSails(b, 4, maxSails) == 4, "team B starts clean");
-        check(legacy.launchRockets(b, 2, maxNodes) == 2, "team B rockets");
-        check(legacy.sails(a) == 7 && legacy.nodes(a) == 3, "team A untouched by team B");
-        check(legacy.globalSails() == 11 && legacy.globalNodes() == 5, "global sums all teams");
-        // Caps are enforced per team.
-        check(legacy.launchSails(b, 1000, maxSails) == maxSails, "team sail cap");
-        check(legacy.launchRockets(a, 1000, maxNodes) == maxNodes, "team node cap");
-        check(legacy.sails(a) == 7, "team A still 7 after B cap");
-        // Unowned launch keeps legacy global behaviour (tools/tests/back-compat).
-        DysonLedger unowned = new DysonLedger();
-        unowned.putLegacy(0, 0, 0, 0);
-        check(unowned.launchSails(null, 3, maxSails) == 3 && unowned.globalSails() == 3, "null team legacy launch");
-        check(unowned.launchRockets(null, 2, maxNodes) == 2 && unowned.nodes(null) == 2, "null team legacy rockets");
-        // Explicit saved team entries round-trip independently of legacy.
-        DysonLedger restored = new DysonLedger();
-        restored.putLegacy(1, 1, 1, 1);
-        restored.putTeam(a, 9, 10, 4, 5);
-        check(restored.sails(a) == 9 && restored.nodes(a) == 4 && restored.globalSails() == 10, "restored team counters");
-        check(restored.sails(null) == 1 && restored.globalNodes() == 5, "restored legacy + team sum");
-        System.out.println("PASS: DysonLedger per-team ownership, legacy claim, caps & global aggregation");
+    static void check(boolean ok,String label){if(!ok)throw new AssertionError(label);}
+    public static void main(String[] args){
+        UUID a=UUID.randomUUID(),b=UUID.randomUUID();
+        var home=new SectorAtlas.Star(0,"AO110",1100,0,0,3);
+        var far=new SectorAtlas.Star(1,"BI381",1900,0,0,5);
+        var data=new DysonLedger();
+        data.unowned=new Legacy(400,600,120,200);
+        check(data.get(a,0,0)==null,"read caused adoption");
+        check(data.adopt(a,home,10)&&!data.adopt(b,home,11),"one time");
+        int count=0;
+        for(int i=0;i<home.orbits();i++){
+            Ring r=data.get(a,0,i);
+            if(r!=null)count+=r.built();
+        }
+        check(count==120&&data.get(a,0,0).sails()==400,"full historical balance");
+        check(data.get(b,0,0)==null&&data.get(a,1,0)==null,"team and system isolation");
+        var r=data.open(b,far,2);
+        check(r!=null&&r.draw(200,45,712)&&r.longitude==352,"orbit design");
+        check(!r.draw(1000,15,90)&&!r.draw(200,91,0)&&r.radius==200,"invalid edit");
+        check(r.capacity()>400&&r.slots()>0,"sector capacity");
+        r.target(3,true);
+        for(int k=0;k<3;k++)check(r.launch(100*k,false),"paid launch");
+        check(!r.launch(350,true)&&r.expire(r.life()-1)==0,"not expired");
+        check(r.expire(r.life())==1&&r.expire(r.life())==0,"same batch charged twice");
+        check(!r.launch(r.life(),false)&&r.launch(r.life(),true),"automatic top-up");
+        check(!r.draw(199,12,14),"may not move occupied orbit");
+        check(r.recoverSails()==1&&r.recoverSails()==0,"deconstruction");
+        check(r.designate(0,-1,false),"first socket");
+        int cost=r.pending().remaining();
+        check(cost>1,"large radius cost");
+        for(int k=0;k<cost;k++)check(r.rocket(),"frame payment");
+        check(!r.rocket()&&r.built()==1,"overpayment");
+        check(r.quote(r.slots()/2,0)==null,"long jump");
+        check(r.designate(3,0,false),"nearby extension");
+        int c=r.pending().cost();
+        check(c>cost,"span surcharge");
+        while(r.pending()!=null)check(r.rocket(),"extension");
+        check(r.remove(0)<0,"load bearing");
+        int before=r.power();
+        for(int t=0;t<DysonMath.SERVICE_INTERVAL;t++)r.used();
+        check(r.power()<before&&r.repair(0)&&r.repair(3)&&r.power()==before,"service");
+        check(!r.repair(0)&&r.remove(3)==c/2&&r.remove(3)<0,"refund once");
+        check(r.remove(0)==cost/2&&r.built()==0&&r.power()==0,"empty project");
+        check(data.open(a,home,3)==null&&data.open(null,far,0)==null,"invalid key");
+        System.out.println("Old accounts, paid frame positions, wear, top-up, maintenance and refunds");
     }
 }

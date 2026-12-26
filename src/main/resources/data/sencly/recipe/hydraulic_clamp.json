@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "shipbuilding",
+  "ticks": 126,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:press_ram"
+    },
+    "B": {
+      "item": "sencly:sealed_frame"
+    },
+    "C": {
+      "item": "sencly:circulation_pump"
+    },
+    "D": {
+      "item": "sencly:vector_motor"
+    }
+  },
+  "result": {
+    "id": "sencly:hydraulic_clamp",
+    "count": 2
+  }
+}

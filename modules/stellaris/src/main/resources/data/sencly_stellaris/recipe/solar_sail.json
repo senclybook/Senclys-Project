@@ -3,7 +3,7 @@
   "station": "orbital_line",
   "requires": "information_matrix",
   "ticks": 140,
-  "rate": 96,
+  "rate": 1450,
   "inputs": [
     {
       "id": "sencly:photon_film",

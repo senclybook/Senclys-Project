@@ -1,0 +1,37 @@
+{
+  "type": "sencly:process",
+  "station": "reaction_plant",
+  "ticks": 160,
+  "rate": 5050,
+  "requires": "cold_chain",
+  "feeds": [
+    {
+      "id": "sencly:hydrogen",
+      "amount": 4000
+    },
+    {
+      "id": "sencly:coolant",
+      "amount": 200
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:deuterium",
+      "amount": 250
+    },
+    {
+      "id": "sencly:hydrogen",
+      "amount": 3450
+    },
+    {
+      "id": "sencly:hot_coolant",
+      "amount": 200
+    }
+  ],
+  "window": {
+    "min_k": 30,
+    "max_k": 95,
+    "min_bar": 15,
+    "max_bar": 50
+  }
+}

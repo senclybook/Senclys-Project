@@ -1,0 +1,31 @@
+{
+  "type": "sencly:process",
+  "station": "servo_press",
+  "ticks": 120,
+  "rate": 180,
+  "requires": "precision",
+  "inputs": [
+    {
+      "id": "sencly:heat_exchanger",
+      "count": 1
+    },
+    {
+      "id": "sencly:copper_bus",
+      "count": 3
+    },
+    {
+      "id": "sencly:graphene",
+      "count": 2
+    },
+    {
+      "id": "sencly:thermal_tile",
+      "count": 4
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:radiator_panel",
+      "count": 4
+    }
+  ]
+}

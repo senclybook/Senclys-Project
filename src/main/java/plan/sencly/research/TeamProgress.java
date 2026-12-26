@@ -14,6 +14,9 @@ final class TeamProgress extends SavedData {
     boolean valid = true;
     static final class Entry {
         final Set<String> known = new TreeSet<>();
+        final Set<String> facts = new TreeSet<>();
+        final Map<String, Integer> work = new LinkedHashMap<>();
+        final Map<String, Long> advanced = new HashMap<>();
         CompoundTag personal = new CompoundTag();
         boolean treeUnlocked;
     }
@@ -30,6 +33,7 @@ final class TeamProgress extends SavedData {
         if (old.isEmpty() || legacyOwner != null) return false;
         var e = entry(key);
         e.known.addAll(old);
+        ResearchTree.importPrerequisites(e.known);
         e.treeUnlocked = true;
         legacyOwner = key;
         setDirty();
@@ -58,13 +62,24 @@ final class TeamProgress extends SavedData {
 
     @Override public CompoundTag save(CompoundTag tag, HolderLookup.Provider lookup) {
         if (!valid) throw new IllegalStateException("Invalid team research file");
-        tag.putInt("Version", 1);
+        tag.putInt("Version", 3);
         var records = new CompoundTag();
         teams.forEach((id, entry) -> {
             var record = new CompoundTag();
             var ids = new ListTag();
             for (String node : entry.known) ids.add(StringTag.valueOf(node));
             record.put("Known", ids);
+            var facts = new ListTag();
+            entry.facts.forEach(k -> facts.add(StringTag.valueOf(k)));
+            record.put("FactoryEvents", facts);
+            var jobs = new ListTag();
+            entry.work.forEach((name,time) -> {
+                var job = new CompoundTag();
+                job.putString("Key",name);
+                job.putInt("Ticks",time);
+                jobs.add(job);
+            });
+            record.put("ResearchJobs",jobs);
             record.put("Personal", entry.personal.copy());
             record.putBoolean("TreeUnlocked", entry.treeUnlocked);
             records.put(id.toString(), record);
@@ -81,7 +96,8 @@ final class TeamProgress extends SavedData {
         var result = new TeamProgress();
         result.valid = false;
         try {
-            if (tag.getInt("Version") != 1 || !tag.contains("Teams",Tag.TAG_COMPOUND)
+            int schema=tag.getInt("Version");
+            if (schema<1 || schema>3 || !tag.contains("Teams",Tag.TAG_COMPOUND)
                     || !tag.contains("Imported",Tag.TAG_COMPOUND)) return result;
             var records = tag.getCompound("Teams");
             for (String id : records.getAllKeys()) {
@@ -94,23 +110,48 @@ final class TeamProgress extends SavedData {
                     if (!(node instanceof StringTag)) return result;
                     entry.known.add(node.getAsString());
                 }
+                if (schema>=2) {
+                    if(!(record.get("FactoryEvents") instanceof ListTag facts)
+                            ||!(record.get("ResearchJobs") instanceof ListTag jobs))return result;
+                    for(var fact:facts){
+                        if(!(fact instanceof StringTag))return result;
+                        entry.facts.add(fact.getAsString());
+                    }
+                    for(var tagJob:jobs) {
+                        if(!(tagJob instanceof CompoundTag job))return result;
+                        String name = job.getString("Key");
+                        int ticks = job.getInt("Ticks");
+                        if (name.isBlank() || ticks < 1 || ticks > 72000 || entry.known.contains(name) ||
+                                entry.work.putIfAbsent(name,ticks)!=null) return result;
+                    }
+                }
+                if (schema<3) {
+                    ResearchTree.importPrerequisites(entry.known);
+                    // An ancestor granted by the migration must never complete a second time.
+                    entry.work.keySet().removeAll(entry.known);
+                }
                 for (var node : ResearchTree.NODES.values())
                     if (entry.known.contains(node.id()) && !entry.known.containsAll(node.parents())) return result;
+                if(entry.known.contains("parallel_fabrication")&&!entry.known.contains("throughput")
+                        &&!entry.known.contains("recovery"))return result;
                 entry.personal = record.getCompound("Personal").copy();
                 for (var track : PersonalTech.Track.values()) if (PersonalTech.rank(entry.personal, track) < 0) return result;
                 entry.treeUnlocked = record.getBoolean("TreeUnlocked") || !entry.known.isEmpty() || hasPersonal(entry.personal);
             }
             var imports = tag.getCompound("Imported");
             for (String id : imports.getAllKeys()) {
+                if(!imports.hasUUID(id))return result;
                 UUID owner = imports.getUUID(id);
                 if (!result.teams.containsKey(owner)) return result;
                 result.migrated.put(UUID.fromString(id),owner);
             }
             if (tag.contains("LegacyOwner")) {
+                if(!tag.hasUUID("LegacyOwner"))return result;
                 result.legacyOwner = tag.getUUID("LegacyOwner");
                 if (!result.teams.containsKey(result.legacyOwner)) return result;
             }
             result.valid = true;
+            if(schema<3)result.setDirty();
         } catch (IllegalArgumentException invalid) { result.valid = false; }
         return result;
     }

@@ -1,0 +1,83 @@
+package plan.sencly;
+
+import static plan.sencly.Fixture.*;
+import dev.ftb.mods.ftbquests.quest.ServerQuestFile;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import plan.sencly.research.TeamSeed;
+
+@EventBusSubscriber(modid="sencly")
+public final class ServerProbe {
+    private static int wait, ticks;
+    private static boolean active;
+    private static EarlyLine line;
+    private static FreightProbe freight;
+    private static boolean lineDone;
+    private static BoundaryProbe remote;
+    private static OrderProbe orders;
+    private static GeneratorProbe generation;
+    private static FluidLine pipes;
+
+    @SubscribeEvent
+    public static void start(ServerStartedEvent event){
+        if(!PHASE.equals("runtime")&&!PHASE.equals("resume"))return;
+        var server=event.getServer();
+        try {
+            guard(server);
+            var world=server.overworld();
+            if(PHASE.equals("runtime")){
+                LiveRecipes.inspect(world,ServerQuestFile.INSTANCE,"runtime.json");
+                TeamSeed.prepare(world,TEAM);
+            }
+            world.setChunkForced(0,0,true);
+            world.getChunkAt(BASE);
+            active=true;
+        }catch(Throwable e){finish(server,e);}
+    }
+
+    @SubscribeEvent
+    public static void after(ServerTickEvent.Post event){
+        if(!active)return;
+        ServerLevel world=event.getServer().overworld();
+        try{
+            if(freight==null){
+                require(++wait<240,"forced chunk did not start ticking");
+                if(!world.shouldTickBlocksAt(ChunkPos.asLong(BASE)))return;
+                if(PHASE.equals("runtime")){
+                    line=new EarlyLine(world);
+                    GridProbe.inspect(world);
+                    OrbitProbe.inspect(world);
+                    ChemistryProbe.inspect(world);
+                    ShipyardProbe.assemble(world,new net.minecraft.core.BlockPos(48,236,21),TEAM);
+                }
+                freight=new FreightProbe(world,PHASE.equals("resume"));
+                if(line==null){generation=new GeneratorProbe(world);pipes=new FluidLine(world);}
+                return;
+            }
+            ticks++;
+            if(generation!=null){generation.tick();if(generation.running())pipes.tick();}
+            if(line!=null){
+                if(!lineDone)lineDone=line.tick(ticks);
+                if(!freight.step(ticks,lineDone))return;
+            }else{
+                if(remote==null){
+                    if(!freight.resume(ticks))return;
+                    remote=new BoundaryProbe(freight);
+                }
+                if(orders==null){
+                    if(!remote.tick())return;
+                    orders=new OrderProbe(world);
+                }
+                if(!orders.tick())return;
+                require(generation.done()&&pipes.done(),"shortened generator or fluid run");
+            }
+            world.setChunkForced(0,0,false);
+            active=false;
+            finish(event.getServer(),null);
+        }catch(Throwable e){active=false;finish(event.getServer(),e);}
+    }
+}

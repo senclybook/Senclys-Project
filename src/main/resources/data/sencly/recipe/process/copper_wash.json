@@ -1,0 +1,35 @@
+{
+  "type": "sencly:process",
+  "station": "wash_plant",
+  "ticks": 70,
+  "rate": 160,
+  "requires": "wet_separation",
+  "inputs": [
+    {
+      "id": "minecraft:raw_copper",
+      "count": 4
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:copper_concentrate",
+      "count": 6
+    },
+    {
+      "id": "sencly:mixed_tailings",
+      "count": 1
+    }
+  ],
+  "feeds": [
+    {
+      "id": "minecraft:water",
+      "amount": 500
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:spent_wash",
+      "amount": 350
+    }
+  ]
+}

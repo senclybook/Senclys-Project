@@ -1,0 +1,35 @@
+{
+  "type": "sencly:process",
+  "station": "sequencer",
+  "ticks": 140,
+  "rate": 140,
+  "requires": "precision",
+  "inputs": [
+    {
+      "id": "sencly:energy_substrate",
+      "count": 3
+    },
+    {
+      "id": "sencly:magnetic_coil",
+      "count": 3
+    },
+    {
+      "id": "sencly:copper_bus",
+      "count": 2
+    },
+    {
+      "id": "sencly:insulating_tape",
+      "count": 2
+    },
+    {
+      "id": "sencly:process_board",
+      "count": 1
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:flight_cell",
+      "count": 3
+    }
+  ]
+}

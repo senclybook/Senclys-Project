@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "chemistry",
+  "ticks": 100,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:feed_pump"
+    },
+    "B": {
+      "item": "oritech:electrum_ingot"
+    },
+    "C": {
+      "item": "sencly:research_glass"
+    },
+    "D": {
+      "item": "sencly:servo_motor"
+    }
+  },
+  "result": {
+    "id": "sencly:circulation_pump",
+    "count": 2
+  }
+}

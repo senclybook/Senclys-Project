@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "energy",
+  "ticks": 42,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:steel_gear"
+    },
+    "B": {
+      "item": "sencly:roller_set"
+    },
+    "C": {
+      "item": "sencly:relay_board"
+    },
+    "D": {
+      "item": "sencly:copper_wire"
+    }
+  },
+  "result": {
+    "id": "sencly:service_kit",
+    "count": 2
+  }
+}

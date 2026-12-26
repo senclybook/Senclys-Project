@@ -1,0 +1,33 @@
+{
+  "type": "sencly:fabrication",
+  "requires": "gravity_matrix",
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:grid_cell",
+      "count": 3
+    },
+    {
+      "id": "sencly:superconducting_ring",
+      "count": 4
+    },
+    {
+      "id": "sencly:pressure_frame",
+      "count": 2
+    },
+    {
+      "id": "sencly:transit_cable",
+      "count": 4
+    },
+    {
+      "id": "sencly:routing_chip",
+      "count": 2
+    }
+  ],
+  "ticks": 240,
+  "rate": 8900,
+  "result": {
+    "id": "sencly:transit_cell",
+    "count": 1
+  }
+}

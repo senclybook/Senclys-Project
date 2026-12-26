@@ -1,0 +1,33 @@
+{
+  "type": "sencly:fabrication",
+  "requires": "distillation",
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:heat_exchanger",
+      "count": 4
+    },
+    {
+      "id": "sencly:sealed_manifold",
+      "count": 6
+    },
+    {
+      "id": "sencly:nav_module",
+      "count": 2
+    },
+    {
+      "id": "sencly:routing_chip",
+      "count": 2
+    },
+    {
+      "id": "sencly:titanium_frame",
+      "count": 6
+    }
+  ],
+  "ticks": 240,
+  "rate": 2180,
+  "result": {
+    "id": "sencly:fractionator",
+    "count": 1
+  }
+}

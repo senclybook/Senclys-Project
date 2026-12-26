@@ -1,0 +1,19 @@
+{
+  "type": "sencly:research_shaped",
+  "category": "redstone",
+  "pattern": [
+    "AAA",
+    "AAA",
+    "AAA"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:logistics_casing"
+    }
+  },
+  "result": {
+    "id": "sencly:pallet_logistics_casing",
+    "count": 1
+  },
+  "requires": "orbital_fabrication"
+}

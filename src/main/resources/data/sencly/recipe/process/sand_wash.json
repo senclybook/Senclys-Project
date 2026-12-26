@@ -1,0 +1,25 @@
+{
+  "type": "sencly:process",
+  "station": "chemical_reactor",
+  "ticks": 90,
+  "rate": 130,
+  "requires": "chemistry",
+  "inputs": [
+    {
+      "id": "minecraft:sand",
+      "count": 8
+    }
+  ],
+  "feeds": [
+    {
+      "id": "minecraft:water",
+      "amount": 1000
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:silica_slurry",
+      "amount": 1000
+    }
+  ]
+}

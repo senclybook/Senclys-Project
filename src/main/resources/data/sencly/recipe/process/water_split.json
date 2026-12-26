@@ -1,0 +1,23 @@
+{
+  "type": "sencly:process",
+  "station": "electrolyzer",
+  "ticks": 100,
+  "rate": 160,
+  "requires": "wet_separation",
+  "feeds": [
+    {
+      "id": "minecraft:water",
+      "amount": 1000
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:hydrogen",
+      "amount": 1000
+    },
+    {
+      "id": "sencly:oxygen",
+      "amount": 500
+    }
+  ]
+}

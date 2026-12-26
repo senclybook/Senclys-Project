@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "wet_separation",
+  "ticks": 95,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:nickel_oxide"
+    },
+    "B": {
+      "item": "sencly:reaction_tray"
+    },
+    "C": {
+      "item": "sencly:graphite"
+    },
+    "D": {
+      "item": "sencly:research_glass"
+    }
+  },
+  "result": {
+    "id": "sencly:contact_bed",
+    "count": 2
+  }
+}

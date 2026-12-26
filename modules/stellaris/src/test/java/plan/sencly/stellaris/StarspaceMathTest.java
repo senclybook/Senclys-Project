@@ -1,79 +1,67 @@
 package plan.sencly.stellaris;
 
-import java.util.List;
+import java.util.*;
+import plan.sencly.SectorAtlas;
+import plan.sencly.SectorAtlas.*;
+import static plan.sencly.PlanetSurface.*;
+import static plan.sencly.stellaris.StarspaceMath.*;
 
 public final class StarspaceMathTest {
-    public static void main(String[] args) {
-        var layoutA = StarspaceMath.layout(123456789L, "绯砂星");
-        var layoutB = StarspaceMath.layout(123456789L, "绯砂星");
-        var layoutC = StarspaceMath.layout(987654321L, "苍砾星");
-
-        check(layoutA.size() == 6, "Expected 6 celestial bodies (sun + 5 planets)");
-        check(layoutA.equals(layoutB), "Same seed must produce identical 3D layout");
-        check(!layoutA.get(1).equals(layoutC.get(1)), "Different seeds must randomize orbital angle");
-
-        // No overlapping atmospheric shells across 100 random seeds
-        for (long seed = 1; seed <= 100; seed++) {
-            List<StarspaceMath.Body> bodies = StarspaceMath.layout(seed * 7919L, "绯砂星");
-            for (int i = 0; i < bodies.size(); i++) {
-                for (int j = i + 1; j < bodies.size(); j++) {
-                    var a = bodies.get(i);
-                    var b = bodies.get(j);
-                    double dist = a.distanceTo(b.x(), b.y(), b.z());
-                    double minGap = a.atmoRadius() + b.atmoRadius() + 200.0;
-                    check(dist >= minGap, "Bodies overlap for seed " + seed + ": " + a.id() + " vs " + b.id() + " dist=" + dist);
+    static long seed;
+    static void check(boolean ok,String issue){if(!ok)throw new AssertionError(seed+" "+issue);}
+    public static void main(String[] args){
+        check(atmosphereFactor(100)==0&&atmosphereFactor(EXIT_ALTITUDE)==1,"fade");
+        for(int y=100;y<=400;y++)check(atmosphereFactor(y)<=atmosphereFactor(y+1),"exit");
+        var climates=EnumSet.noneOf(Landscape.class);
+        var counts=new TreeSet<Integer>();
+        for(int i=0;i<1024;i++){
+            seed=i==0?0:SectorAtlas.mix(i*391339L);
+            var atlas=new SectorAtlas(seed);
+            var bodies=layout(atlas);
+            check(bodies.equals(layout(new SectorAtlas(seed))),"unstable coordinates");
+            check(atlas.stars().size()==2&&bodies.size()==atlas.planets().size()+2,"active routes");
+            check(SectorAtlas.cruiseCost(atlas.slot(0),new SectorAtlas(seed).slot(0))==0,"reloaded position");
+            check(atlas.slot(0).home()&&!atlas.slot(0).titanium()&&atlas.slot(1).minerals().contains(Vein.TITANIUM),"bootstrap ore");
+            check(atlas.active(1)&&atlas.active(2)&&atlas.active(5)&&atlas.active(6),"mandatory routes");
+            counts.add(atlas.planets().size());
+            check(reentryTarget(bodies,DECK_X,DECK_Y,DECK_Z).isEmpty(),"legacy dock");
+            for(int k=0;k<=SectorAtlas.SLOTS;k++){
+                Planet p=atlas.slot(k);
+                check(SectorAtlas.slot(p.dimension())==k,"dimension");
+                check(atlas.active(k)==findByDimension(bodies,p.dimension()).isPresent(),"hidden body");
+                if(!atlas.active(k))continue;
+                var body=findByDimension(bodies,p.dimension()).orElseThrow();
+                var system=visible(bodies,p.system());
+                check(system.contains(body)&&!visible(bodies,1-p.system()).contains(body),"foreign system");
+                check(atlas.system(SectorAtlas.SPACE,p.x())==p.system(),"space system");
+                check(reentryTarget(bodies,p.x(),p.y(),p.z()).orElseThrow().equals(body),"entry shell");
+                check(p.surfaceLight()>=120&&p.surfaceLight()<=2400,"ambient light");
+                var exit=exitSpawnPos(bodies,p.dimension());
+                check(reentryTarget(bodies,exit.x(),exit.y(),exit.z()).isEmpty(),"immediate reentry");
+                check(targetUnderReticle(system,exit.x(),exit.y(),exit.z(),p.x()-exit.x(),
+                        p.y()-exit.y(),p.z()-exit.z(),.01).orElseThrow().equals(body),"reticle");
+                for(var q:atlas.planets()){
+                    if(q.slot()==k)continue;
+                    check(q.distance(p)>q.entryRadius()+p.entryRadius()+100,"overlap");
+                    check(SectorAtlas.cruiseCost(p,q)==SectorAtlas.cruiseCost(q,p),"asymmetric cruise");
                 }
-            }
-            // Homeworld <-> First Titanium World distance strictly in direct-flight range
-            var home = bodies.get(1);
-            var first = bodies.get(2);
-            double dFirst = home.distanceTo(first.x(), first.y(), first.z());
-            check(dFirst >= 1100.0 && dFirst <= 2400.0, "Home<->First distance out of range: " + dFirst);
-            check(first.hasTitanium() && "stellaris:moon".equals(first.dimensionId()), "First world must map to stellaris:moon with titanium");
-
-            // Exit spawn point must be safely outside atmosphere (no bounce loop!)
-            var spawn = StarspaceMath.exitSpawnPos(bodies, "minecraft:overworld");
-            check(StarspaceMath.reentryTarget(bodies, spawn.x(), spawn.y(), spawn.z()).isEmpty(),
-                "Exit spawn must not trigger instant reentry");
-
-            // Reentry trigger inside moon atmosphere
-            var hit = StarspaceMath.reentryTarget(bodies, first.x() + 10, first.y(), first.z());
-            check(hit.isPresent() && hit.get().id().equals("first"), "Must trigger moon reentry inside atmoRadius");
-
-            // Asteroid clusters must stay outside every atmosphere shell
-            var belts = StarspaceMath.asteroidClusters(seed * 7919L, bodies);
-            check(belts.size() >= 18, "Expected ample asteroid belt clusters");
-            for (var c : belts) {
-                for (var b : bodies) {
-                    check(b.distanceTo(c.x(), c.y(), c.z()) >= b.atmoRadius() + 89.9, "Asteroid too close to " + b.id());
+                if(p.home())continue;
+                climates.add(p.landscape());
+                check(p.minerals().contains(Vein.PRISM)==(p.system()==1),"prism");
+                for(int n=0;n<p.minerals().size();n++){
+                    var mark=near(p,n);
+                    check(vein(p,mark.x(),mark.z())==p.minerals().get(n),"unavailable local deposit");
+                    check(height(p,mark.x(),mark.z())>SEA,"submerged reserve");
                 }
+                for(int x=LANDING_X-6;x<=LANDING_X+6;x++)for(int z=LANDING_Z-6;z<=LANDING_Z+6;z++)
+                    check(height(p,x,z)==LANDING_Y&&vein(p,x,z)==null,"landing pad");
             }
-
-            // Orbital Observation Deck must stay clear of every planet atmosphere & the Sun's radiation shell
-            for (var b : bodies) {
-                double deckDist = b.distanceTo(StarspaceMath.DECK_X, StarspaceMath.DECK_Y, StarspaceMath.DECK_Z);
-                check(deckDist >= b.atmoRadius() + 55.0,
-                    "Observation Deck too close to " + b.id() + " on seed " + seed + " (dist=" + deckDist + ")");
-            }
+            var clusters=asteroidClusters(seed,bodies);
+            check(clusters.size()>=8&&clusters.equals(asteroidClusters(seed,bodies)),"belt");
+            for(var cluster:clusters)for(var b:bodies)
+                check(b.distanceTo(cluster.x(),cluster.y(),cluster.z())>=b.atmoRadius()+90,"unsafe asteroid");
         }
-
-        // Reticle target lock test
-        var home = layoutA.get(1);
-        var first = layoutA.get(2);
-        var locked = StarspaceMath.targetUnderReticle(
-            layoutA, home.x(), home.y(), home.z(),
-            first.x() - home.x(), first.y() - home.y(), first.z() - home.z(), 12.0);
-        check(locked.isPresent() && locked.get().id().equals("first"), "Reticle lock should pick targeted planet");
-
-        // Atmospheric fade monotonicity
-        check(StarspaceMath.atmosphereFactor(100) == 0.0, "Low altitude fade must be 0");
-        check(StarspaceMath.atmosphereFactor(300) > 0.4 && StarspaceMath.atmosphereFactor(300) < 0.6, "Mid altitude smoothstep");
-        check(StarspaceMath.atmosphereFactor(400) == 1.0, "High altitude fade must be 1");
-
-        System.out.println("PASS: StarspaceMath 3D orbital layouts (100 seeds), exit/reentry clearance, reticle lock & asteroid belt safety");
-    }
-
-    private static void check(boolean cond, String msg) {
-        if (!cond) throw new AssertionError(msg);
+        check(counts.equals(Set.of(5,6,7,8,9))&&climates.size()==6,"planet variety");
+        check(pulseThrust(true)>pulseThrust(false)&&PULSE_MAX_SPEED>CRUISE_MAX_SPEED,"upgrade");
     }
 }

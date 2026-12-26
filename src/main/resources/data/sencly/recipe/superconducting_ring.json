@@ -3,7 +3,7 @@
   "station": "orbital_line",
   "requires": "gravity_matrix",
   "ticks": 160,
-  "rate": 120,
+  "rate": 4400,
   "inputs": [
     {
       "id": "sencly:particle_container",
@@ -18,11 +18,11 @@
       "count": 2
     },
     {
-      "id": "sencly:matrix_purple",
+      "id": "sencly:routing_data",
       "count": 1
     },
     {
-      "id": "sencly:circuit_iv",
+      "id": "sencly:routing_chip",
       "count": 1
     }
   ],

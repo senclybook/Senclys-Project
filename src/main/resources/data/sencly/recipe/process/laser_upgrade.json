@@ -1,0 +1,39 @@
+{
+  "type": "sencly:process",
+  "station": "equipment_bench",
+  "ticks": 180,
+  "rate": 200,
+  "requires": "flight_gear",
+  "inputs": [
+    {
+      "id": "sencly:extractor",
+      "count": 1
+    },
+    {
+      "id": "sencly:focus_lens",
+      "count": 3
+    },
+    {
+      "id": "sencly:regulator",
+      "count": 1
+    },
+    {
+      "id": "sencly:flight_cell",
+      "count": 1
+    },
+    {
+      "id": "sencly:process_board",
+      "count": 2
+    },
+    {
+      "id": "sencly:sealed_frame",
+      "count": 1
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:extractor_mk2",
+      "count": 1
+    }
+  ]
+}

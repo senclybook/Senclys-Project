@@ -1,0 +1,33 @@
+{
+  "type": "sencly:fabrication",
+  "requires": "interstellar_logistics",
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:gantry_hoist",
+      "count": 2
+    },
+    {
+      "id": "sencly:routing_chip",
+      "count": 2
+    },
+    {
+      "id": "sencly:magnetic_sole",
+      "count": 4
+    },
+    {
+      "id": "sencly:titanium_frame",
+      "count": 6
+    },
+    {
+      "id": "sencly:valve_bank",
+      "count": 2
+    }
+  ],
+  "ticks": 240,
+  "rate": 2800,
+  "result": {
+    "id": "sencly:cargo_carousel",
+    "count": 1
+  }
+}

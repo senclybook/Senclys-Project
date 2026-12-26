@@ -40,8 +40,15 @@ public final class Warehouse {
     static final DeferredBlock<WarehouseBlock> BLOCK = Industry.BLOCKS.registerBlock(ID,
         WarehouseBlock::new, Properties.of().strength(2.5F, 6).sound(SoundType.METAL).pushReaction(PushReaction.BLOCK));
     static final DeferredItem<BlockItem> ITEM = Sencly.ITEMS.registerItem(ID, p -> ItemHints.block(BLOCK.get(), p, ID));
+    public static final DeferredBlock<WarehouseBlock> CRATE=Industry.BLOCKS.registerBlock("construction_crate",
+        WarehouseBlock::new,Properties.of().strength(3.5F,8).sound(SoundType.METAL).pushReaction(PushReaction.BLOCK));
+    static final DeferredItem<BlockItem> CRATE_ITEM=Sencly.ITEMS.registerItem("construction_crate",p->ItemHints.block(CRATE.get(),p,"construction_crate"));
+    static final DeferredBlock<WarehouseBlock> HANDOFF=Industry.BLOCKS.registerBlock("handoff",
+        WarehouseBlock::new,Properties.of().strength(2.5F,6).sound(SoundType.METAL).pushReaction(PushReaction.BLOCK));
+    static final DeferredItem<BlockItem> HANDOFF_ITEM=Sencly.ITEMS.registerItem("handoff",
+        p->ItemHints.block(HANDOFF.get(),p,"handoff"));
     static final Supplier<BlockEntityType<Stock>> TYPE = Industry.TYPES.register(ID,
-        () -> BlockEntityType.Builder.of(Stock::new, BLOCK.get()).build(null));
+        () -> BlockEntityType.Builder.of(Stock::new, BLOCK.get(),CRATE.get(),HANDOFF.get()).build(null));
 
     static void register(IEventBus bus) {
         bus.addListener(Warehouse::capabilities);
@@ -56,6 +63,16 @@ public final class Warehouse {
 
         @Override public Stock newBlockEntity(BlockPos pos, BlockState state) {
             return new Stock(pos, state);
+        }
+
+        @Override public void setPlacedBy(Level level,BlockPos pos,BlockState state,net.minecraft.world.entity.LivingEntity owner,ItemStack stack){
+            if(owner instanceof net.minecraft.server.level.ServerPlayer player&&level.getBlockEntity(pos) instanceof Stock stock){
+                var id=plan.sencly.research.Research.teamId(player);
+                if(id!=null){
+                    stock.getPersistentData().putUUID("BuilderTeam",id);stock.setChanged();
+                    if(state.is(HANDOFF.get())||state.is(BLOCK.get()))FreightOrders.connect(player,stock,false);
+                }
+            }
         }
 
         @Override protected MenuProvider getMenuProvider(BlockState state, Level level, BlockPos pos) {
@@ -82,6 +99,23 @@ public final class Warehouse {
     }
 
     public static class Stock extends BaseContainerBlockEntity {
+        java.util.UUID owner(){
+            var data=getPersistentData();
+            return data.hasUUID("BuilderTeam")?data.getUUID("BuilderTeam"):null;
+        }
+        boolean shuttle(){return getBlockState().is(HANDOFF.get());}
+        boolean hub(){return shuttle()||getBlockState().is(BLOCK.get());}
+        @Override public void setRemoved(){
+            if(level instanceof net.minecraft.server.level.ServerLevel l&&hub()&&owner()!=null&&l.hasChunkAt(worldPosition)
+                    &&!l.getBlockState(worldPosition).is(getBlockState().getBlock())&&getPersistentData().hasUUID("PortSeal"))
+                FreightNetwork.forget(l.getServer(),getPersistentData().getUUID("PortSeal"));
+            super.setRemoved();
+        }
+        public boolean flightDock(java.util.UUID team){
+            var tag=getPersistentData();
+            return !isRemoved()&&getBlockState().is(BLOCK.get())&&team!=null&&tag.hasUUID("BuilderTeam")
+                &&team.equals(tag.getUUID("BuilderTeam"));
+        }
         private final int capacity;
         private NonNullList<ItemStack> items;
         // Neighbours may still hold this capability after the warehouse has been removed.
@@ -113,6 +147,19 @@ public final class Warehouse {
 
         public final InvWrapper inventory() { return handler; }
 
+        @Override public void setItem(int index,ItemStack stack){
+            super.setItem(index,stack);
+            if(stack.isEmpty()||!stack.has(net.minecraft.core.component.DataComponents.CUSTOM_DATA)
+                    ||!(level instanceof net.minecraft.server.level.ServerLevel world)
+                    ||world.dimension()!=net.minecraft.world.level.Level.OVERWORLD||!flightDock(owner()))return;
+            var team=owner();var body=SampleOrigin.code(stack);
+            if(body.isBlank()||!plan.sencly.research.Research.hasEvent(world,team,"sample_return"))return;
+            var atlas=WorldAtlas.get(world.getServer());
+            if(atlas!=null&&atlas.planets().stream().anyMatch(p->!p.home()&&p.code().equals(body)
+                    &&plan.sencly.research.Research.hasEvent(world,team,"touchdown_"+p.slot())))
+                plan.sencly.research.Research.record(world,team,"sample_stored");
+        }
+
         void writeJade(CompoundTag out) {
             int used = 0, total = 0;
             for (ItemStack s : items) {
@@ -126,7 +173,7 @@ public final class Warehouse {
         @Override public int getContainerSize() { return capacity; }
         @Override protected NonNullList<ItemStack> getItems() { return items; }
         @Override protected void setItems(NonNullList<ItemStack> items) { this.items = items; }
-        @Override protected Component getDefaultName() { return Component.translatable("container.sencly.warehouse"); }
+        @Override protected Component getDefaultName() { return shuttle()?HANDOFF.get().getName():getBlockState().is(CRATE.get())?CRATE.get().getName():Component.translatable("container.sencly.warehouse"); }
 
         @Override protected AbstractContainerMenu createMenu(int id, Inventory inventory) {
             return ChestMenu.sixRows(id, inventory, this);

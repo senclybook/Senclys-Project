@@ -1,0 +1,19 @@
+{
+  "type": "sencly:research_shaped",
+  "category": "redstone",
+  "pattern": [
+    "AAA",
+    "AAA",
+    "AAA"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:berth_deck"
+    }
+  },
+  "result": {
+    "id": "sencly:pallet_berth_deck",
+    "count": 1
+  },
+  "requires": "shipbuilding"
+}

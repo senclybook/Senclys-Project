@@ -1,5 +1,7 @@
 package plan.sencly;
 
+import static plan.sencly.Words.tr;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -39,9 +41,10 @@ final class Sorter extends Machine {
             cargo=ItemStack.EMPTY;
             sync();
         }
-        boolean right=filter!=Items.AIR && head.is(filter);
+        boolean right=filter!=Items.AIR && (head.is(filter) || (head.is(BundleStation.PAIR.get()) && BundleStation.contents(head).is(filter)));
         boolean sent=push(head,time,right?direction().getClockWise():direction());
         if(sent) {
+            if(right)milestone("filtered");
             head=cargo;
             cargo=ItemStack.EMPTY;
         }
@@ -52,12 +55,11 @@ final class Sorter extends Machine {
     }
 
     Component mode() {
-        return filter==Items.AIR?Component.literal("未设样品 · 全部直行"):
-            Component.literal("右转 ").append(filter.getDescription()).append(" · 其余直行");
+        return filter==Items.AIR?tr("sorter.empty"):tr("sorter.filter",filter.getDescription());
     }
 
     @Override void describe(Player p) {
-        p.displayClientMessage(Component.literal("主出口朝"+side()+" · ").append(mode()),true);
+        p.displayClientMessage(tr("sorter.out",side(),mode()),true);
     }
 
     @Override protected void saveAdditional(CompoundTag tag,HolderLookup.Provider lookup) {
@@ -66,7 +68,7 @@ final class Sorter extends Machine {
     }
     @Override protected void loadAdditional(CompoundTag tag,HolderLookup.Provider lookup) {
         super.loadAdditional(tag,lookup);
-        var key=ResourceLocation.tryParse(tag.getString("filter"));
+        var key=ResourceLocation.tryParse(LegacyNames.canonical(tag.getString("filter")));
         filter=key==null?Items.AIR:BuiltInRegistries.ITEM.get(key);
     }
 }

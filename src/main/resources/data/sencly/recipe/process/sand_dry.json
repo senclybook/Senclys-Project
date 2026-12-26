@@ -1,0 +1,31 @@
+{
+  "type": "sencly:process",
+  "station": "vacuum_furnace",
+  "ticks": 68,
+  "rate": 82,
+  "requires": "metallurgy",
+  "products": [
+    {
+      "id": "sencly:washed_sand",
+      "count": 8
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:silica_slurry",
+      "amount": 1000
+    }
+  ],
+  "discharges": [
+    {
+      "id": "minecraft:water",
+      "amount": 750
+    }
+  ],
+  "window": {
+    "min_k": 380,
+    "max_k": 480,
+    "min_bar": 1,
+    "max_bar": 4
+  }
+}

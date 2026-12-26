@@ -1,37 +1,47 @@
 package plan.sencly;
 
-/** First-run path. Keep the lookup pages after it, including the optional outpost. */
-final class OpeningGuide {
-    private OpeningGuide() {}
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.*;
+import net.minecraft.server.network.Filterable;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.WrittenBookContent;
+import static plan.sencly.Words.tr;
 
-    // The vanilla book is only 114 pixels wide. Keep each step on its own page.
-    private static final String[] STEPS = {
-        "§1§l01　工作台先别放§r\n\n按 E 打开背包。取一根\n橡木原木放进合成格，\n拿出四块木板。每格放\n一块，做出工作台。\n\n先收进背包，按 J。\n点第一章里的工作台，\n把四块木板领回来。\n再把工作台摆在地上。\n\n下一步还要用这些板。",
-        "§1§l02　用一块煤做火把§r\n\n剩下两根原木都拆成板。\n取两块木板，竖着摆，\n取出四根木棍。\n\n在一根木棍正上方\n放一块煤，取出火把。\n按 J 领熔炉。\n\n包里还剩三块煤，\n两块烧矿，一块发电。",
-        "§1§l03　先做收矿的桶§r\n\n右键工作台。横放三块\n木板，取出六块台阶。\n清空合成格，照着摆：\n\n木板　台阶　木板\n木板　留空　木板\n木板　台阶　木板\n\n按 J 领一台采矿机和\n八段基础运输带。\n少木板？看第 1 页。",
-        "§1§l04　找露天铜矿§r\n\n拿星港调度器对空右键。\n按 Enter 翻聊天记录，\n找「露天铜矿」的坐标。\n没扫到就换片平原再试。\n\n走到矿面，用调度器\n右键矿块，能看到储量。\n按 J 打开第一章，\n手动勾上找铜矿那一项。\n\n普通铜矿石不能架矿机。",
-        "§1§l05　第一份粗铜§r\n\n采矿机放在矿块正上方。\n顺着机顶箭头紧挨着摆：\n矿机 → 带子 → 桶\n三个底面要齐平。\n\n桶里没东西？用工程扳手\n瞄准网格选橙框方向，\n让两个箭头都朝向桶。\n\n空手开桶，取出粗铜。\n按 J 领冲压机、置物台\n和手摇曲柄。",
-        "§1§l06　七份粗铜一起烧§r\n\n取够七份粗铜再开炉。\n上格放粗铜，下格放煤，\n一块煤够烧这一炉。\n等右边攒齐七锭再取。\n\n六锭留着压板。另一锭\n单独放，后面做发电机\n正好还差这一锭。\n\n矿机留在原地，去找铁。",
-        "§1§l07　拿开采器去采铁§r\n\n调度器对空右键找铁矿。\n换上便携激光开采器，\n对准露天铁矿按住右键。\n看背包，够六份粗铁\n就松手。回去烧成铁锭。\n\n开采器够不着？走到\n矿面十六格内再试。\n矿上有草就先打掉。\n\n找不到熔炉看第 2 页。",
-        "§1§l08　压板时留一格空§r\n\n置物台放地上。往上\n空一格，放动力冲压机。\n把手摇曲柄接在侧轴上。\n\n右键把铜锭放上台子。\n按住右键摇曲柄，等\n压头抬起，再取铜板。\n\n铜板、铁板各压六块。\n按 J 分别领取奖励。\n奖励的铜铁锭都别压。",
-        "§1§l09　电动机要攒三台§r\n\n六块铜板拆成二十四根\n铜线。按 J 领传动杆，\n共九根。做六个铜线圈，\n杆居中，四边各一根线。\n\n再取三根杆。杆居中，\n左右各放一个铜线圈，\n上下各一块铁板，\n正好做出三台电动机。\n\n三台一起放进背包，\n按 J 领八块圆石。",
-        "§1§l10　第一次发电§r\n\n八块圆石围成一圈，\n再做一座熔炉。照着摆：\n\n铜锭　铜锭　铜锭\n电机　熔炉　电机\n铁锭　红石　铁锭\n\n收好基础发电机，按 J\n领煤。放下机器加煤。\n旁边留一格放铸造器，\n第三台电机就用在这里。\n铜不够？看第 8 页。",
-        "§1§l11　铸造器试机§r\n\n上排两金锭，下排两红石，\n做两次得两锭琥珀金。\n铜块居中，四边放红石。\n铸造器看第 17 页。\n\n把铸造器紧贴发电机，\n按提示装好三个核心。\n\n两个输入格各放一块\n铜锭。看到六根铜线，\n就能收起手摇曲柄了。",
-        "§1§l12　装配台要用高炉§r\n\n两块铁锭下放两块煤，\n做出钢锭。铸造器里\n放钢锭和铁锭，做两批，\n拿到四个标准机架。\n\n领机架任务的平滑石，\n拿去做高炉。第 18 页\n是装配台的摆法。\n\n贴发电机放装配台。\n副手空着，拿调度器\n潜行右键选电路基板。",
-        "§1§l13　矩阵研究站§r\n\n工作台顶排放三块玻璃。\n中排铜锭、红石、铜锭，\n底排正中放标准机架。\n取主控按 J 领玻璃。\n28 个工业机械方块、\n4 块科研观察玻璃。\n先铺 4×4 底板，\n再搭 3×3 观察室，\n顶盖 2×2 小顶；加高\n每层补2×2柱和四角柱。\n拿全息结构投影仪，\n潜行右键主控补齐塔身。",
-        "§1§l14　做八个电磁矩阵§r\n\n接电，空手潜行右键\n主控，切到制造。\n松开潜行再右键。\n只见投影？补齐缺块。\n\n左八格放四块玻璃、\n两份红石、两个铜线圈。\n每刻供 20 FE，\n每三秒出四个电磁矩阵。\n\n从最右格取走八个，\n按 J 领纸和黏土球。",
-        "§1§l15　第一次研究§r\n\n把八个电磁矩阵放进背包。\n按 T 打开科技树。\n在「解锁新内容」里\n选「能量矩阵」，\n点「提交研究」。\n全队就能做储能基片，\n队友交过就别重复交。\n\n按 J 勾选第一章末尾\n和第二章开头的任务，\n再做基础电路板。\n配方看第 20 页。",
-            "§1§l附录　可选速查§r\n\n17　铸造器和核心\n18　装配台和高炉\n19　发电后做电机\n20　做基础电路板\n21　矩阵用量\n22　设备和前哨\n38　仓库　39　液体\n40　电线　41　背包\n\n旧书先放进箱子。\n调度器潜行对空右键，\n就能补领新手册。",
-        "§1§l铸造器怎么摆§r\n\n顶排铺满铜锭。中排放\n铜锭、炼药锅、铜锭。\n最下排中间放电动机，\n两边各一锭琥珀金。\n\n原始机器核心怎么做？\n八块木板围住工作台，\n做三个。主机放好后，\n按它标出的位置装核心。\n\n没动静？看看煤烧完没，\n两台机器有没有贴紧。",
-        "§1§l装配台怎么摆§r\n\n先做高炉：熔炉在中间，\n下面一排平滑石，\n其余五格放铁锭。\n\n再做装配台：\n顶排中间放琥珀金锭，\n两旁各放铜锭。中排\n钢锭居中，左右各一台\n电动机。底排高炉居中，\n左右各一个标准机架。\n\n装配台接电，不装核心。",
-        "§1§l发电后怎么做电机§r\n\n铸造器有两个输入格，\n下面每行是一次投料。\n\n两块铜锭出六根铜线。\n铜线配铁锭出两个线圈。\n线圈配钢锭出一台电机。\n\n做装配台要两台电机，\n最后一步要做两次。\n\n多做出的铜线先存起来，\n接下来做电路板会用到。",
-        "§1§l第一块基础电路板§r\n\n调度器潜行右键换配方。\n拿料右键，空手收成品。\n\n纸、纸、黏土球、黏土球\n取出两块电路基板。\n基板、基板、铜线、铜线\n换回两块覆铜板。\n\n再放一块覆铜板、\n一份红石粉、一根铜线、\n一块玻璃，取出两块\n基础电路板。",
-        "§1§l研究要备多少矩阵§r\n\n母星前期基础用量：\n能量矩阵：8电磁。\n结构矩阵：12电磁、\n8能量。\n精密工程：16电磁、\n12能量、8结构。\n电磁9批、能量5批、\n结构2批。换矩阵前\n取空成品格。\n后续化工、星际与中期\n信息/引力矩阵看 T。"
-    };
-
-    static String[] prepend(String[] reference) {
-        String[] result = java.util.Arrays.copyOf(STEPS, STEPS.length + reference.length);
-        System.arraycopy(reference, 0, result, STEPS.length, reference.length);
-        return result;
+/** A shared physical book, rendered by the reader in the local language. */
+final class OpeningGuide{
+    private OpeningGuide(){}
+    static final List<String> PAGES=List.of("field","mine","line","order","workshop","study","power",
+        "build","metal","liquid","chemistry","electronics","gear","yard","chart","landing","return",
+        "ports","tickets","defense","orbit","beam","finish","help");
+    private static final int PER_INDEX=8;
+    private static final int INDEXES=(PAGES.size()+PER_INDEX-1)/PER_INDEX;
+    private static MutableComponent link(MutableComponent label,int page){
+        return label.withStyle(style->style.withColor(ChatFormatting.DARK_AQUA).withUnderlined(true)
+            .withClickEvent(new ClickEvent(ClickEvent.Action.CHANGE_PAGE,Integer.toString(page))));
+    }
+    private static MutableComponent title(int i){return tr("manual."+PAGES.get(i)+".title");}
+    static ItemStack create(){
+        var book=new ItemStack(Items.WRITTEN_BOOK);
+        var pages=new ArrayList<Filterable<Component>>();
+        for(int index=0;index<INDEXES;index++){
+            var page=tr("manual.index",index+1,INDEXES).withStyle(ChatFormatting.DARK_BLUE).append("\n\n");
+            for(int i=index*PER_INDEX;i<Math.min(PAGES.size(),(index+1)*PER_INDEX);i++)
+                page.append(link(Component.literal((i+1)+"  ").append(title(i)),INDEXES+1+i)).append("\n");
+            pages.add(Filterable.passThrough(page));
+        }
+        for(int i=0;i<PAGES.size();i++){
+            var page=Component.empty().append(link(tr("manual.back",i+1),i/PER_INDEX+1)).append("\n")
+                .append(title(i).withStyle(ChatFormatting.DARK_BLUE)).append("\n\n")
+                .append(tr("manual."+PAGES.get(i)+".body"));
+            pages.add(Filterable.passThrough(page));
+        }
+        book.set(DataComponents.WRITTEN_BOOK_CONTENT,new WrittenBookContent(
+            Filterable.passThrough("Sencly's Project"),"Sencly",0,pages,true));
+        book.set(DataComponents.ITEM_NAME,tr("manual.name"));
+        return book;
     }
 }

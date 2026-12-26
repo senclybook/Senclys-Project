@@ -1,0 +1,55 @@
+{
+  "type": "sencly:process",
+  "station": "equipment_bench",
+  "ticks": 210,
+  "rate": 280,
+  "requires": "flight_gear",
+  "inputs": [
+    {
+      "id": "sencly:thermal_jacket",
+      "count": 2
+    },
+    {
+      "id": "sencly:regulator",
+      "count": 2
+    },
+    {
+      "id": "sencly:turbine",
+      "count": 2
+    },
+    {
+      "id": "sencly:flight_cell",
+      "count": 2
+    },
+    {
+      "id": "sencly:vector_motor",
+      "count": 1
+    },
+    {
+      "id": "sencly:process_board",
+      "count": 1
+    },
+    {
+      "id": "sencly:sealed_frame",
+      "count": 1
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:jetpack",
+      "count": 1
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:hydrogen",
+      "amount": 500
+    }
+  ],
+  "window": {
+    "min_k": 290,
+    "max_k": 375,
+    "min_bar": 4,
+    "max_bar": 10
+  }
+}

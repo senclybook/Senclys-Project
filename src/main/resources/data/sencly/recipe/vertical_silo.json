@@ -1,0 +1,45 @@
+{
+  "type": "sencly:fabrication",
+  "requires": "dyson_swarm",
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:silo_brace",
+      "count": 12
+    },
+    {
+      "id": "sencly:carrier_rocket",
+      "count": 2
+    },
+    {
+      "id": "sencly:quantum_core",
+      "count": 4
+    },
+    {
+      "id": "sencly:stellar_frame",
+      "count": 8
+    },
+    {
+      "id": "sencly:dyson_casing",
+      "count": 16
+    },
+    {
+      "id": "sencly:warp_drive",
+      "count": 2
+    },
+    {
+      "id": "sencly:gantry_hoist",
+      "count": 6
+    },
+    {
+      "id": "sencly:stellar_chip",
+      "count": 4
+    }
+  ],
+  "ticks": 540,
+  "rate": 13500,
+  "result": {
+    "id": "sencly:vertical_silo",
+    "count": 1
+  }
+}

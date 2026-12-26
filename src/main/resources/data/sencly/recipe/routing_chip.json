@@ -1,0 +1,29 @@
+{
+  "type": "sencly:fabrication",
+  "requires": "information_matrix",
+  "station": "lithography_array",
+  "inputs": [
+    {
+      "id": "sencly:logic_die",
+      "count": 4
+    },
+    {
+      "id": "sencly:photonic_core",
+      "count": 2
+    },
+    {
+      "id": "sencly:graphene",
+      "count": 2
+    },
+    {
+      "id": "sencly:nav_module",
+      "count": 2
+    }
+  ],
+  "ticks": 148,
+  "rate": 1360,
+  "result": {
+    "id": "sencly:routing_chip",
+    "count": 4
+  }
+}

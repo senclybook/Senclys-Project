@@ -1,0 +1,19 @@
+{
+  "type": "sencly:research_shaped",
+  "category": "redstone",
+  "pattern": [
+    "AAA",
+    "AAA",
+    "AAA"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:load_beam"
+    }
+  },
+  "result": {
+    "id": "sencly:pallet_load_beam",
+    "count": 1
+  },
+  "requires": "energy"
+}

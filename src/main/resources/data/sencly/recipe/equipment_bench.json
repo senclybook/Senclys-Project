@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "precision",
+  "ticks": 112,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:sequencer"
+    },
+    "B": {
+      "item": "sencly:alignment_stage"
+    },
+    "C": {
+      "item": "sencly:vector_motor"
+    },
+    "D": {
+      "item": "sencly:sealed_frame"
+    }
+  },
+  "result": {
+    "id": "sencly:equipment_bench",
+    "count": 1
+  }
+}

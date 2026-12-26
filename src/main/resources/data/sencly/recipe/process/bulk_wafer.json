@@ -1,0 +1,39 @@
+{
+  "type": "sencly:process",
+  "station": "processing_array",
+  "ticks": 85,
+  "rate": 1400,
+  "requires": "parallel_fabrication",
+  "inputs": [
+    {
+      "id": "sencly:silicon_boule",
+      "count": 3
+    },
+    {
+      "id": "sencly:nickel_mesh",
+      "count": 1
+    },
+    {
+      "id": "sencly:pure_silicon",
+      "count": 1
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:silicon_wafer",
+      "count": 30
+    }
+  ],
+  "feeds": [
+    {
+      "id": "minecraft:water",
+      "amount": 400
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:spent_wash",
+      "amount": 380
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "chemistry",
+  "ticks": 36,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:research_glass"
+    },
+    "B": {
+      "item": "sencly:chem_casing"
+    },
+    "C": {
+      "item": "sencly:pipe_rack"
+    },
+    "D": {
+      "item": "sencly:feed_pump"
+    }
+  },
+  "result": {
+    "id": "sencly:liquid_outlet",
+    "count": 4
+  }
+}

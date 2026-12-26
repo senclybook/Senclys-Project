@@ -1,5 +1,7 @@
 package plan.sencly.personal;
 
+import static plan.sencly.Words.tr;
+
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
@@ -36,21 +38,20 @@ public final class PersonalTech {
     private static final String ROOT = "sencly_personal";
 
     public enum Track {
-        STRIDE("stride", "助行驱动", () -> Attributes.MOVEMENT_SPEED, 5, "% 基础移速"),
-        DIG("dig", "采掘增幅", () -> Attributes.BLOCK_BREAK_SPEED, 15, "% 基础破坏速度"),
-        REACH("reach", "延展机械臂", () -> Attributes.BLOCK_INTERACTION_RANGE, 1, " 格方块交互距离");
+        STRIDE("stride", () -> Attributes.MOVEMENT_SPEED, 5),
+        DIG("dig", () -> Attributes.BLOCK_BREAK_SPEED, 15),
+        REACH("reach", () -> Attributes.BLOCK_INTERACTION_RANGE, 1);
 
-        public final String id, title, unit;
+        public final String id;
         final Supplier<Holder<Attribute>> attribute;
         public final int step;
-        Track(String id, String title, Supplier<Holder<Attribute>> attribute, int step, String unit) {
+        Track(String id,Supplier<Holder<Attribute>> attribute,int step) {
             this.id = id;
-            this.title = title;
             this.attribute = attribute;
             this.step = step;
-            this.unit = unit;
         }
-        public String effect(int rank) { return title + " " + rank + " 级：+" + step * rank + unit; }
+        public Component effect(int rank) { return tr("perk."+id+".effect",step*rank); }
+        public Component title(int rank) { return tr("perk."+id,rank); }
 
         void apply(AttributeInstance instance, int rank) {
             if (instance == null) return;
@@ -66,11 +67,11 @@ public final class PersonalTech {
         }
     }
 
-    public record Tier(String matrix, String label, int cost) {}
+    public record Tier(String matrix, int cost) {}
     public static final List<Tier> TIERS = List.of(
-            new Tier("matrix_blue", "电磁矩阵", 4),
-            new Tier("matrix_red", "能量矩阵", 8),
-            new Tier("matrix_yellow", "结构矩阵", 8));
+            new Tier("power_data",4),
+            new Tier("material_data",8),
+            new Tier("fabrication_data",8));
 
     public record Node(Track track, int rank) {
         public String id() { return track.id + "_" + rank; }
@@ -120,55 +121,55 @@ public final class PersonalTech {
     }
 
     private static int show(ServerPlayer player) {
-        player.sendSystemMessage(Component.literal("个人科技 · 当前 FTB 队伍共享，换队后使用新队进度。各分支依次消耗电磁矩阵、能量矩阵、结构矩阵。点击预填，回车支付。"));
+        player.sendSystemMessage(tr("perk.help"));
         for (Track track : Track.values()) {
             int level = rank(player, track);
             if (level < 0) {
-                player.sendSystemMessage(Component.literal(track.title + "：数据异常，暂停升级。"));
+                player.sendSystemMessage(tr("perk.invalid"));
             } else if (level == TIERS.size()) {
-                player.sendSystemMessage(Component.literal(track.effect(level) + "（已满级）"));
+                player.sendSystemMessage(tr("perk.max",track.title(level),track.effect(level)));
             } else {
                 Node next = new Node(track, level + 1);
                 String command = "/" + ROOT + " unlock " + next.id();
-                player.sendSystemMessage(Component.literal(track.effect(level) + " → +" + (level + 1) * track.step + track.unit
-                        + "  [" + next.tier().label + " ×" + next.tier().cost + "] " + command)
+                player.sendSystemMessage(tr("perk.next",track.title(level+1),track.effect(level),track.effect(level+1),
+                        Component.translatable("item.sencly."+next.tier().matrix),next.tier().cost,command)
                         .withStyle(s -> s.withClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, command))));
             }
         }
         return 1;
     }
 
-    private static int fail(ServerPlayer player, String message) {
-        player.sendSystemMessage(Component.literal(message));
+    private static int fail(ServerPlayer player,Component message) {
+        player.sendSystemMessage(message);
         return 0;
     }
 
     public static int unlock(ServerPlayer player, String id) {
-        if (player.isSpectator() || !player.isAlive()) return fail(player, "当前无法升级。");
-        if (!Research.prepareSubmission(player)) return fail(player, "请先获得【电磁矩阵】点亮科技树，或站在矩阵研究站 4 格内。");
+        if (player.isSpectator() || !player.isAlive()) return fail(player,tr("perk.denied"));
+        if (!Research.prepareSubmission(player)) return fail(player,tr("tech.required"));
         Node node = nodes().stream().filter(n -> n.id().equals(id)).findFirst().orElse(null);
-        if (node == null) return fail(player, "未知个人科技，使用 /" + ROOT + " 查看。");
+        if (node == null) return fail(player,tr("perk.unknown",ROOT));
         CompoundTag data = Research.personal(player);
-        if (data == null) return fail(player, "队伍数据不可用，未扣除矩阵。");
+        if (data == null) return fail(player,tr("tech.unavailable"));
         int level = rank(data, node.track);
-        if (level < 0) return fail(player, "个人科技数据异常，未扣除矩阵。");
-        if (level >= node.rank) return fail(player, "已经解锁，未重复扣除。");
-        if (level + 1 != node.rank) return fail(player, "请先解锁 " + node.track.id + "_" + (node.rank - 1));
+        if (level < 0) return fail(player,tr("perk.invalid"));
+        if (level >= node.rank) return fail(player,tr("tech.repeat"));
+        if (level + 1 != node.rank) return fail(player,tr("tech.prereq",node.track.title(node.rank-1)));
         AttributeInstance attribute = player.getAttribute(node.track.attribute.get());
         Tier tier = node.tier();
         Item item = BuiltInRegistries.ITEM.getOptional(ResourceLocation.fromNamespaceAndPath("sencly", tier.matrix)).orElse(null);
-        if (attribute == null || item == null) return fail(player, "缺少属性或矩阵，暂时无法升级。");
+        if (attribute == null || item == null) return fail(player,tr("perk.missing"));
         var slots = new ArrayList<>(player.getInventory().items);
         slots.addAll(player.getInventory().offhand);
         if (!pay(slots, item, tier.cost))
-            return fail(player, "请在背包或副手放入 " + tier.label + " ×" + tier.cost);
+            return fail(player,tr("perk.short",item.getDescription(),tier.cost));
         save(data, node);
         Research.personalChanged(player);
         refreshTeam(player);
         player.getInventory().setChanged();
         player.containerMenu.broadcastChanges();
         player.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.8f, 1.25f);
-        player.sendSystemMessage(Component.literal("已解锁 " + node.track.effect(node.rank)));
+        player.sendSystemMessage(tr("perk.done",node.track.title(node.rank),node.track.effect(node.rank)));
         return 1;
     }
 

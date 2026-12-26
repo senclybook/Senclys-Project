@@ -6,14 +6,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
@@ -26,7 +22,6 @@ import plan.sencly.research.Research;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
-import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -57,20 +52,10 @@ import plan.sencly.multiblock.MultiblockBlocks;
 import plan.sencly.multiblock.MultiblockBlueprint;
 import plan.sencly.multiblock.MultiblockHost;
 
-/**
- * Post-Titanium GTNH Multiblock Logistics Towers:
- * - Planetary Logistics Tower (PLS, DSP-style compact 3x3 spire: no pedestal, hub + shaft + 3x3 dish deck + 1x1 mast): intra-planet drone shipping across 16 channels (requires planetary_logistics)
- * - Interstellar Logistics Tower (ILS, 7x7x8 starport): cross-dimension orbital vessel shipping (Overworld <-> Moon <-> Mars)
- *   including charged sencly:energy_cell transport with full component/NBT preservation (requires interstellar_logistics).
- */
+/** Tower inventories and physical interfaces. All flights are committed by FreightNetwork on the server thread. */
 public final class LogisticsTower {
-    private LogisticsTower() {}
-
-    static final int CARGO_SLOTS = 6;
-    static final int SLOT_DRONES = 6;
-    static final int SLOT_VESSELS = 7;
-    static final int SLOT_FILTER = 8;
-    static final int SIZE = 9;
+    private LogisticsTower(){}
+    static final int CARGO_SLOTS=12,SLOT_DRONES=12,SLOT_VESSELS=13,SLOT_WARP=14,SLOT_FILTER=15,SIZE=16;
 
     static final DeferredBlock<Block> CASING = Industry.BLOCKS.registerBlock("logistics_casing", Block::new,
         Properties.of().strength(4.0F, 12.0F).sound(SoundType.METAL).requiresCorrectToolForDrops().pushReaction(PushReaction.BLOCK));
@@ -96,15 +81,26 @@ public final class LogisticsTower {
     static final Supplier<BlockEntityType<TowerBE>> TYPE = Industry.TYPES.register("logistics_tower",
         () -> BlockEntityType.Builder.of(TowerBE::new, PLANETARY.get(), INTERSTELLAR.get()).build(null));
 
-    // Per-server registry of active loaded towers (auto-cleaned on unload/removal, zero leaks).
-    private static final Map<MinecraftServer, Set<TowerBE>> REGISTRY = new WeakHashMap<>();
+    private static final net.neoforged.neoforge.registries.DeferredRegister<MenuType<?>> MENUS=
+        net.neoforged.neoforge.registries.DeferredRegister.create(net.minecraft.core.registries.Registries.MENU,"sencly");
+    static final Supplier<MenuType<TowerMenu>> MENU=MENUS.register("freight",
+        ()->new MenuType<>(TowerMenu::new,net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS));
 
-    static void register(IEventBus bus) {
+    static void register(IEventBus bus){
+        MENUS.register(bus);
         bus.addListener(LogisticsTower::capabilities);
-        NeoForge.EVENT_BUS.addListener(LogisticsTower::dispatchOnTick);
+        FreightNet.register(bus);
+        CourierEntity.register(bus);
         NeoForge.EVENT_BUS.addListener(LogisticsTower::registerCommands);
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e)->FreightNetwork.post(e.getServer()));
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.BlockEvent.BreakEvent e)->{
+            if(e.getState().getBlock() instanceof TowerBlock && e.getLevel().getBlockEntity(e.getPos()) instanceof TowerBE t
+                    && !t.bays.empty()){
+                e.setCanceled(true);
+                e.getPlayer().displayClientMessage(Component.translatable("plant.sencly.drain"),true);
+            }
+        });
     }
-
     private static void registerCommands(net.neoforged.neoforge.event.RegisterCommandsEvent event) {
         var dispatcher=event.getDispatcher();
         dispatcher.register(net.minecraft.commands.Commands.literal("sencly")
@@ -125,48 +121,26 @@ public final class LogisticsTower {
         var target=operator.pick(5.0,0.0f,false);
         if (!(target instanceof BlockHitResult hit) || hit.getType()!=net.minecraft.world.phys.HitResult.Type.BLOCK
                 || !(operator.serverLevel().getBlockEntity(hit.getBlockPos()) instanceof TowerBE tower)) {
-            Sencly.tell(operator,"请在 5 格内瞄准要重新绑定的物流塔主控。");
+            FreightNet.notice(operator,"aim");
             return 0;
         }
         var key=Research.teamId(representative);
         if (key==null) {
-            Sencly.tell(operator,"目标玩家的队伍尚未同步，未修改物流塔。");
+            FreightNet.notice(operator,"sync");
             return 0;
         }
         if (!tower.rebindTeam(key)) {
-            Sencly.tell(operator,"物流塔已属于目标队伍，未做变更。");
+            FreightNet.notice(operator,"same_team");
             return 0;
         }
-        Sencly.tell(operator,"物流塔已归入 "+Research.teamName(representative)+"，保留库存和电量，公共频道已关闭。");
+        FreightNet.notice(operator,"bound",Research.teamName(representative));
         return 1;
     }
 
     private static void capabilities(RegisterCapabilitiesEvent e) {
         e.registerBlockEntity(Capabilities.ItemHandler.BLOCK, TYPE.get(), (be, side) -> be.port);
         e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, TYPE.get(), (be, side) -> be);
-    }
-
-    private static Set<TowerBE> pool(MinecraftServer server) {
-        return REGISTRY.computeIfAbsent(server, s -> Collections.newSetFromMap(new WeakHashMap<>()));
-    }
-
-    private static void dispatchOnTick(ServerTickEvent.Post event) {
-        dispatchWaitingTowers(event.getServer());
-    }
-
-    static void dispatchWaitingTowers(MinecraftServer server) {
-        if (server.overworld().getGameTime() % 20 != 0) return;
-        List<TowerBE> waiting = new ArrayList<>(pool(server));
-        waiting.removeIf(t -> t.isRemoved() || t.mode != Mode.DEMAND || t.team == null
-            || !(t.getLevel() instanceof ServerLevel l) || !l.shouldTickBlocksAt(net.minecraft.world.level.ChunkPos.asLong(t.getBlockPos())));
-        // One server-wide pass makes recipient priority independent of dimension/block tick order.
-        waiting.sort(Comparator.comparingLong((TowerBE t) -> t.lastArrivalTick)
-            .thenComparing(t -> t.getLevel().dimension().location().toString())
-            .thenComparingLong(t -> t.getBlockPos().asLong()));
-        for (TowerBE target : waiting) {
-            ServerLevel level = (ServerLevel) target.getLevel();
-            if (target.checkAndUpdate(level).formed()) target.runDemandDispatch(level);
-        }
+        e.registerBlockEntity(Capabilities.FluidHandler.BLOCK,TYPE.get(),(be,side)->be.bays.direct);
     }
 
     static final class TowerBlock extends Block implements EntityBlock {
@@ -175,7 +149,7 @@ public final class LogisticsTower {
         TowerBlock(Properties p, boolean interstellar) {
             super(p);
             this.interstellar = interstellar;
-            registerDefaultState(defaultBlockState().setValue(FACING, net.minecraft.core.Direction.NORTH).setValue(WorkshopVisual.FORMED, false));
+            registerDefaultState(defaultBlockState().setValue(FACING, net.minecraft.core.Direction.NORTH).setValue(WorkshopVisual.FORMED, false).setValue(WorkshopVisual.WORKING,false));
         }
 
         @Override public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext ctx) {
@@ -183,7 +157,7 @@ public final class LogisticsTower {
         }
         @Override protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<Block, BlockState> b) {
             b.add(FACING);
-            b.add(WorkshopVisual.FORMED);
+            b.add(WorkshopVisual.FORMED,WorkshopVisual.WORKING);
         }
 
         @Override public TowerBE newBlockEntity(BlockPos pos, BlockState state) { return new TowerBE(pos, state); }
@@ -204,64 +178,22 @@ public final class LogisticsTower {
             super.onRemove(s, l, pos, next, moving);
         }
 
-        private void interact(Player player, Level level, BlockPos pos, ItemStack held, BlockHitResult hit) {
-            if (!(player instanceof ServerPlayer sp) || sp.isSpectator()) return;
-            if (!(level.getBlockEntity(pos) instanceof TowerBE be)) return;
-            if (be.team == null) {
-                if (sp.isShiftKeyDown() && held.isEmpty() && sp.mayBuild() && level.mayInteract(sp, pos)) {
-                    be.claim(sp);
-                    Sencly.tell(sp, "已将旧物流塔归入你的队伍，默认仅队内运输。");
-                } else {
-                    Sencly.tell(sp, "此物流塔尚未绑定队伍。空手潜行右键认领后才会运输。");
-                }
+        private void interact(Player player,Level world,BlockPos pos,ItemStack held,BlockHitResult hit){
+            if(!(player instanceof ServerPlayer sp)||player.isSpectator()||!player.mayBuild()||
+                !MultiblockHost.editAllowed(sp,pos)||!(world.getBlockEntity(pos) instanceof TowerBE be))return;
+            if(be.team==null&&sp.isShiftKeyDown()&&held.isEmpty())be.claim(sp);
+            if(be.team==null||!be.team.equals(Research.teamId(sp))){
+                sp.displayClientMessage(Component.translatable(be.team==null?"freight.sencly.claim":"freight.sencly.foreign"),true);
                 return;
             }
-            if (!be.team.equals(Research.teamId(sp))) {
-                Sencly.tell(sp, "只有所属队伍可打开或设置这座物流塔。");
+            if(!held.isEmpty()&&net.neoforged.neoforge.fluids.FluidUtil.getFluidHandler(held.copyWithCount(1)).isPresent()){
+                var target=sp.isShiftKeyDown()||!be.online()?be.bays.rescue:be.bays.direct;
+                if(!net.neoforged.neoforge.fluids.FluidUtil.interactWithFluidHandler(sp,InteractionHand.MAIN_HAND,target))
+                    sp.displayClientMessage(Component.translatable("freight.sencly.sealed"),true);
                 return;
             }
-            // Public toggle is a separate surface gesture from mode cycling.
-            if (sp.isShiftKeyDown() && held.isEmpty() && hit.getDirection().getAxis().isHorizontal()
-                    && hit.getLocation().y - pos.getY() < 0.25) {
-                be.publicChannel = !be.publicChannel;
-                be.setChanged();
-                Sencly.tell(sp, be.publicChannel ? "已开放公共频道；仅与同频道且也已开放的塔跨队运输。" : "已关闭公共频道；仅队内运输。");
-                return;
-            }
-            var res = be.checkAndUpdate((ServerLevel) level);
-            if (!res.formed()) {
-                MultiblockBlocks.ProjectorItem.inspect((ServerLevel) level, sp, pos, be);
-                return;
-            }
-            if (held.is(Sencly.TERMINAL.get()) && be.isInterstellar()) {
-                if (be.mode != Mode.DEMAND) {
-                    Sencly.tell(sp, "在需求端设置跨星起运量。空手潜行右键主控中部切换模式。");
-                    return;
-                }
-                be.bulkOnly = !be.bulkOnly;
-                be.setChanged();
-                Sencly.tell(sp, be.bulkOnly ? "跨星集货 · 同一供应塔凑足 16 件、本站有足够空位后起运"
-                    : "跨星直送 · 有货即发。每趟消耗 12,000 FE。");
-                return;
-            }
-            if (held.is(FieldKit.WRENCH.get())) {
-                be.channel = LogisticsMath.clampChannel(be.channel + (sp.isShiftKeyDown() ? -1 : 1));
-                be.setChanged();
-                level.playSound(null, pos, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 0.5f, 1.3f);
-                Sencly.tell(sp, be.towerTitle() + "已切换至物流频道 #" + be.channel + "（当前模式：" + be.mode.label + "）");
-                return;
-            }
-            if (sp.isShiftKeyDown() && held.isEmpty()) {
-                be.mode = be.mode.next();
-                be.setChanged();
-                level.playSound(null, pos, SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.BLOCKS, 0.6f, 1.15f);
-                Sencly.tell(sp, be.towerTitle() + "模式已切换为【" + be.mode.label + "】 · 频道 #" + be.channel);
-                return;
-            }
-            if (be.isInterstellar() && be.mode == Mode.DEMAND && level.dimension() == Level.OVERWORLD
-                    && be.titaniumReceived >= LogisticsMath.VESSEL_BATCH
-                    && net.neoforged.fml.ModList.get().isLoaded("ftbquests")) {
-                FreightReceipt.sign(sp, be.team);
+            if(!be.checkAndUpdate(sp.serverLevel()).formed()){
+                MultiblockBlocks.ProjectorItem.inspect(sp.serverLevel(),sp,pos,be);return;
             }
             sp.openMenu(be);
         }
@@ -284,43 +216,63 @@ public final class LogisticsTower {
         private NonNullList<ItemStack> items = NonNullList.withSize(SIZE, ItemStack.EMPTY);
         boolean formed;
         int missingCount;
-        Mode mode = Mode.STORAGE;
-        int channel = 1;
         private UUID team;
-        private boolean publicChannel;
-        boolean bulkOnly;
-        int titaniumReceived;
-
-        private void claim(ServerPlayer player) {
-            if (team == null) rebindTeam(Research.teamId(player));
+        final FreightSlots bays=new FreightSlots(this);
+        long dispatch=Long.MIN_VALUE;
+        private long receivedTick=Long.MIN_VALUE;
+        private int received;
+        private FreightAddress portId;
+        int oldReceipt;
+        private void claim(ServerPlayer player){if(team==null)rebindTeam(Research.teamId(player));}
+        boolean rebindTeam(UUID key){
+            if(key==null||key.equals(team))return false;
+            disconnect();
+            team=key;getPersistentData().remove("PortSeal");portId=null;
+            oldReceipt=0;
+            for(var policy:bays.rules)policy.publicLane=false;
+            setChanged();return true;
         }
-
-        boolean rebindTeam(UUID key) {
-            if (key == null || key.equals(team)) return false;
-            team = key;
-            // A new owner must explicitly consent before this tower serves the public network again.
-            publicChannel = false;
-            titaniumReceived = 0;
-            bulkOnly = false;
+        void freshAddress(){
+            getPersistentData().remove("PortSeal");portId=null;
+        }
+        FreightAddress address(){
+            if(portId==null&&team!=null&&level instanceof ServerLevel)portId=FreightAddress.of(this,team);
+            return portId;
+        }
+        boolean online(){
+            return formed&&team!=null&&!isRemoved()&&level instanceof ServerLevel server
+                &&server.hasChunkAt(worldPosition)&&server.shouldTickBlocksAt(net.minecraft.world.level.ChunkPos.asLong(worldPosition))
+                &&server.getBlockEntity(worldPosition)==this;
+        }
+        boolean access(ServerPlayer player){
+            return online()&&stillValid(player)&&team.equals(Research.teamId(player))&&player.mayBuild()
+                &&!player.isSpectator()&&MultiblockHost.editAllowed(player,worldPosition);
+        }
+        void disconnect(){
+            if(level instanceof ServerLevel server&&portId!=null)FreightNetwork.disconnect(server.getServer(),portId,this);
+            Arrays.fill(bays.outbound,0);
+        }
+        int energy,orbital;
+        @Override public void fromOrbit(UUID owner,int accepted){
+            if(isInterstellar()&&formed&&owner!=null&&owner.equals(team)&&accepted>0){
+                orbital=Math.min(energy,orbital+accepted);setChanged();
+            }
+        }
+        boolean debit(int cost,boolean interstellar){
+            if(cost<0||cost>energy)throw new IllegalArgumentException("invalid dispatch debit");
+            boolean certified=interstellar&&cost>0&&orbital>=cost;
+            energy-=cost;
+            orbital=certified?orbital-cost:Math.min(energy,orbital);
             setChanged();
-            return true;
+            return certified;
         }
-        int energy;
         int tripsTotal;
         private MultiblockBlueprint.Facing lastFacing = MultiblockBlueprint.Facing.NORTH;
         private int tickCounter;
-        // A source's fleet carries at most one trip per second, shared by all demand towers.
-        private long lastDispatchTick = Long.MIN_VALUE;
-        private long lastArrivalTick = Long.MIN_VALUE;
-
-        TowerBE(BlockPos pos, BlockState state) { super(TYPE.get(), pos, state); }
+        TowerBE(BlockPos pos, BlockState state) { super(TYPE.get(), pos, state); lastFacing=MultiblockVisual.front(state); }
 
         boolean isInterstellar() {
             return getBlockState().getBlock() instanceof TowerBlock tb && tb.interstellar;
-        }
-
-        String towerTitle() {
-            return isInterstellar() ? "星际物流塔 ILS" : "行星物流塔 PLS";
         }
 
         int maxEnergy() {
@@ -342,7 +294,8 @@ public final class LogisticsTower {
             return st.is(VESSEL.get()) ? Math.min(LogisticsMath.MAX_VESSELS, st.getCount()) : 0;
         }
 
-        @Override public MultiblockBlueprint blueprint() {
+        @Override public UUID factoryTeam() { return team; }
+    @Override public MultiblockBlueprint blueprint() {
             return isInterstellar() ? MultiblockBlueprint.INTERSTELLAR_TOWER : MultiblockBlueprint.PLANETARY_TOWER;
         }
         @Override public MultiblockBlueprint.Facing preferredFacing() { return lastFacing; }
@@ -355,349 +308,135 @@ public final class LogisticsTower {
             formed = res.formed();
             missingCount = res.mismatches().size();
             lastFacing = res.facing();
-            MultiblockVisual.setFormed(server, worldPosition, formed);
+            MultiblockVisual.setFormed(server, worldPosition, formed,lastFacing);
             if (changed) setChanged();
             return res;
         }
 
-        @Override public void onLoad() {
-            super.onLoad();
-            if (level instanceof ServerLevel sl) pool(sl.getServer()).add(this);
-        }
-
-        @Override public void setRemoved() {
-            super.setRemoved();
-            if (level instanceof ServerLevel sl) pool(sl.getServer()).remove(this);
-        }
-
-        void tickServer(ServerLevel server) {
-            pool(server.getServer()).add(this);
-            if (tickCounter++ % 20 != 0) return;
+        @Override public net.neoforged.neoforge.fluids.capability.IFluidHandler multiblockFluids(
+                MultiblockBlueprint.Role role){return online()?bays.face(role):null;}
+        @Override public void setRemoved(){disconnect();super.setRemoved();}
+        void tickServer(ServerLevel server){
+            if(tickCounter++>0&&Math.floorMod(server.getGameTime()+worldPosition.asLong(),20)!=0)return;
             checkAndUpdate(server);
-        }
-
-        private void runDemandDispatch(ServerLevel destLevel) {
-            String myDim = destLevel.dimension().location().toString();
-            ItemStack filter = items.get(SLOT_FILTER);
-            // Check if demand cargo buffer has any space
-            boolean hasRoom = false;
-            for (int i = 0; i < CARGO_SLOTS; i++) {
-                ItemStack s = items.get(i);
-                if (s.isEmpty() || s.getCount() < s.getMaxStackSize()) { hasRoom = true; break; }
-            }
-            if (!hasRoom) return;
-
-            long now = destLevel.getServer().overworld().getGameTime();
-            List<TowerBE> peers = new ArrayList<>(pool(destLevel.getServer()));
-            peers.removeIf(peer -> peer.level == null);
-            // Least recently used first; stable ordering for peers that have never dispatched.
-            peers.sort(Comparator.comparingLong((TowerBE peer) -> peer.lastDispatchTick)
-                .thenComparing(peer -> peer.level.dimension().location().toString())
-                .thenComparingLong(peer -> peer.worldPosition.asLong()));
-            for (TowerBE src : peers) {
-                if (src == this || src.isRemoved() || !(src.level instanceof ServerLevel srcLevel)
-                        || !LogisticsMath.canDispatchAt(src.lastDispatchTick, now)) continue;
-                if (!srcLevel.shouldTickBlocksAt(net.minecraft.world.level.ChunkPos.asLong(src.worldPosition))) continue;
-                if (!LogisticsMath.sharesNetwork(src.team, src.publicChannel, team, publicChannel)) continue;
-                String srcDim = srcLevel.dimension().location().toString();
-                boolean sameDim = myDim.equals(srcDim);
-                int drones = Math.max(droneCount(), src.droneCount());
-                int vessels = Math.max(vesselCount(), src.vesselCount());
-                if (!LogisticsMath.canRoute(
-                        src.formed, src.mode, src.channel, src.isInterstellar(), srcDim,
-                        formed, mode, channel, isInterstellar(), myDim, drones, vessels)) {
-                    continue;
-                }
-                double dist = sameDim ? Math.sqrt(worldPosition.distSqr(src.worldPosition)) : 0.0;
-                int feCost = LogisticsMath.dispatchEnergyCost(sameDim, dist);
-                // Prefer charging the demand tower, fallback to supply tower if supply has energy
-                TowerBE payer = energy >= feCost ? this : (src.energy >= feCost ? src : null);
-                if (payer == null) continue;
-
-                int maxMove = LogisticsMath.batchSize(sameDim, drones, vessels);
-                // The controller can still tick when its structure crosses a chunk edge.
-                // A cached formation must not authorize shipment after a casing breaks or unloads.
-                if (!src.checkAndUpdate(srcLevel).formed()) continue;
-                int moved = transferCargo(src, this, filter, maxMove, srcDim, myDim);
-                if (moved > 0) {
-                    payer.energy -= feCost;
-                    payer.setChanged();
-                    src.lastDispatchTick = now;
-                    lastArrivalTick = now;
-                    tripsTotal++;
-                    src.tripsTotal++;
-                    setChanged();
-                    src.setChanged();
-                    spawnLaunchPlume(srcLevel, src, sameDim);
-                    spawnLaunchPlume(destLevel, this, sameDim);
-                    return; // one clean dispatch per second per demand tower
-                }
+            if(!online()){WorkshopVisual.set(server,worldPosition,false);disconnect();return;}
+            long now=server.getServer().overworld().getGameTime();
+            WorkshopVisual.set(server,worldPosition,dispatch!=Long.MIN_VALUE&&now>=dispatch&&now-dispatch<40);
+            var dispatch=FreightNetwork.get(server.getServer());
+            dispatch.advertise(this);
+            if(oldReceipt>=16&&server.dimension()==Level.OVERWORLD){
+                Research.record(server,team,"legacy_home_delivery");
+                oldReceipt=0;setChanged();
             }
         }
-
-        private static boolean matchesFilter(ItemStack candidate, ItemStack filter) {
-            if (filter.isEmpty()) return true;
-            if (!ItemStack.isSameItem(candidate, filter)) return false;
-            // Smart Energy Cell discrimination: a full cell sample only ships >=90% charged cells,
-            // while an empty cell sample only ships <=10% discharged cells (zero cross-planet mixups!).
-            if (filter.is(TieredPower.ENERGY_CELL.get())) {
-                int fFe = TieredPower.getCellEnergy(filter);
-                int cFe = TieredPower.getCellEnergy(candidate);
-                if (fFe >= TieredPower.CELL_CAP * 9 / 10) return cFe >= TieredPower.CELL_CAP * 9 / 10;
-                if (fFe <= TieredPower.CELL_CAP / 10) return cFe <= TieredPower.CELL_CAP / 10;
+        void writeJade(CompoundTag data){
+            data.putBoolean("Formed",formed);data.putInt("Missing",missingCount);
+            data.putBoolean("ILS",isInterstellar());data.putInt("Energy",energy);
+            data.putInt("Capacity",maxEnergy());data.putInt("Drones",droneCount());data.putInt("Vessels",vesselCount());
+            int supply=0,demand=0;
+            for(int i=0;i<FreightSlots.SLOTS;i++)if(bays.enabled(i)){
+                if(bays.rules[i].mode==Mode.SUPPLY)supply++;
+                if(bays.rules[i].mode==Mode.DEMAND)demand++;
             }
-            return true;
+            data.putInt("Supply",supply);data.putInt("Demand",demand);data.putInt("Trips",tripsTotal);
         }
-
-        private static int transferCargo(TowerBE src, TowerBE dst, ItemStack demandFilter, int maxCount,
-                                         String fromDimension, String toDimension) {
-            // Plan against a snapshot of the six cargo slots. Refuse a short load before mutating
-            // either tower, including when multiple source stacks compete for the last free slot.
-            boolean bulk = dst.bulkOnly && !fromDimension.equals(toDimension);
-            List<ItemStack> arrival = new ArrayList<>(CARGO_SLOTS);
-            for (int i = 0; i < CARGO_SLOTS; i++) arrival.add(dst.items.get(i).copy());
-            int[] taken = new int[CARGO_SLOTS];
-            int titanium = 0;
-            ItemStack supplyFilter = src.items.get(SLOT_FILTER);
-            int moved = 0;
-            for (int si = 0; si < CARGO_SLOTS && moved < maxCount; si++) {
-                ItemStack from = src.items.get(si);
-                if (from.isEmpty()) continue;
-                if (!matchesFilter(from, supplyFilter) || !matchesFilter(from, demandFilter)) continue;
-                int want = Math.min(from.getCount(), maxCount - moved);
-                taken[si] = insertCargo(arrival, from, want);
-                moved += taken[si];
-                if (Industry.RAW_TITANIUM.equals(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(from.getItem())))
-                    titanium += taken[si];
-            }
-            if (moved == 0 || (bulk && moved < LogisticsMath.VESSEL_BATCH)) return 0;
-            for (int i = 0; i < CARGO_SLOTS; i++) {
-                if (taken[i] > 0) {
-                    ItemStack from = src.items.get(i);
-                    from.shrink(taken[i]);
-                    if (from.isEmpty()) src.items.set(i, ItemStack.EMPTY);
-                }
-                dst.items.set(i, arrival.get(i));
-            }
-            dst.titaniumReceived = LogisticsMath.recordTitanium(dst.titaniumReceived, titanium,
-                src.team, dst.team, fromDimension, toDimension);
-            return moved;
-        }
-
-        private static int insertCargo(List<ItemStack> arrival, ItemStack proto, int count) {
-            int remaining = count;
-            // First stack onto matching slots (preserving components/NBT for charged Energy Cells!)
-            for (int di = 0; di < CARGO_SLOTS && remaining > 0; di++) {
-                ItemStack cur = arrival.get(di);
-                if (!cur.isEmpty() && ItemStack.isSameItemSameComponents(cur, proto)) {
-                    int space = Math.min(remaining, cur.getMaxStackSize() - cur.getCount());
-                    if (space > 0) {
-                        cur.grow(space);
-                        remaining -= space;
-                    }
-                }
-            }
-            // Then occupy empty cargo slots
-            for (int di = 0; di < CARGO_SLOTS && remaining > 0; di++) {
-                if (arrival.get(di).isEmpty()) {
-                    int take = Math.min(remaining, proto.getMaxStackSize());
-                    arrival.set(di, proto.copyWithCount(take));
-                    remaining -= take;
-                }
-            }
-            return count - remaining;
-        }
-
-        private static void spawnLaunchPlume(ServerLevel level, TowerBE tower, boolean planetary) {
-            var center = tower.lastFacing.toWorld(MultiblockHost.toPos(tower.worldPosition), 0,
-                tower.isInterstellar() ? 7 : 5, tower.isInterstellar() ? 3 : 1);
-            double x = center.x() + 0.5, y = center.y() + 0.5, z = center.z() + 0.5;
-            if (planetary) {
-                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, x, y, z, 10, 0.5, 1.2, 0.5, 0.08);
-            } else {
-                level.sendParticles(ParticleTypes.END_ROD, x, y + 0.5, z, 18, 0.6, 2.5, 0.6, 0.14);
-                level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, x, y, z, 10, 0.4, 0.6, 0.4, 0.06);
-            }
-        }
-
-        void writeJade(CompoundTag data) {
-            int matchedPeers = 0;
-            if (level instanceof ServerLevel sl) {
-                checkAndUpdate(sl);
-                String myDim = sl.dimension().location().toString();
-                for (TowerBE peer : pool(sl.getServer())) {
-                    if (peer == this || peer.isRemoved() || !peer.formed || peer.channel != channel) continue;
-                    if (!(peer.level instanceof ServerLevel pLevel)
-                            || !LogisticsMath.sharesNetwork(peer.team, peer.publicChannel, team, publicChannel)) continue;
-                    if (!pLevel.shouldTickBlocksAt(net.minecraft.world.level.ChunkPos.asLong(peer.worldPosition))) continue;
-                    TowerBE supply = mode == Mode.SUPPLY ? this : peer;
-                    TowerBE demand = mode == Mode.DEMAND ? this : peer;
-                    if (supply == demand) continue;
-                    String otherDim = pLevel.dimension().location().toString();
-                    if (LogisticsMath.canRoute(
-                            supply.formed, supply.mode, supply.channel, supply.isInterstellar(), supply == this ? myDim : otherDim,
-                            demand.formed, demand.mode, demand.channel, demand.isInterstellar(), demand == this ? myDim : otherDim,
-                            Math.max(droneCount(), peer.droneCount()), Math.max(vesselCount(), peer.vesselCount()))) {
-                        matchedPeers++;
-                    }
-                }
-            }
-            data.putBoolean("Formed", formed);
-            data.putInt("Missing", missingCount);
-            data.putBoolean("ILS", isInterstellar());
-            data.putString("Mode", mode.label);
-            data.putInt("Channel", channel);
-            data.putBoolean("Claimed", team != null);
-            data.putBoolean("Public", publicChannel);
-            data.putInt("FE", energy);
-            data.putInt("Cap", maxEnergy());
-            data.putInt("Drones", droneCount());
-            data.putInt("Vessels", vesselCount());
-            data.putInt("Trips", tripsTotal);
-            if (isInterstellar() && mode == Mode.DEMAND) {
-                data.putBoolean("BulkOnly", bulkOnly);
-                if (level != null && level.dimension() == Level.OVERWORLD)
-                    data.putInt("TitaniumReceived", titaniumReceived);
-            }
-            data.putInt("Peers", matchedPeers);
-            ItemStack f = items.get(SLOT_FILTER);
-            if (!f.isEmpty()) data.putString("Filter", f.getHoverName().getString());
-        }
-
         @Override public int getContainerSize() { return SIZE; }
         @Override protected NonNullList<ItemStack> getItems() { return items; }
         @Override protected void setItems(NonNullList<ItemStack> contents) { items = contents; }
-        @Override protected Component getDefaultName() {
-            return Component.literal((isInterstellar() ? "ILS #" : "PLS #") + channel + " " + mode.label
-                + (isInterstellar() ? " · 7机 8船 9滤" : " · 7机 9滤"));
-        }
-
+        @Override protected Component getDefaultName(){return getBlockState().getBlock().getName();}
         @Override public boolean canPlaceItem(int slot, ItemStack stack) {
-            if (slot < CARGO_SLOTS) return true;
-            if (slot == SLOT_DRONES) return stack.is(DRONE.get());
-            if (slot == SLOT_VESSELS) return isInterstellar() && stack.is(VESSEL.get());
-            return slot == SLOT_FILTER;
+            if(slot>=0&&slot<CARGO_SLOTS)return bays.valid(slot,CargoLot.of(stack))&&bays.outbound[slot]==0;
+            if(slot==SLOT_DRONES)return stack.is(DRONE.get());
+            if(slot==SLOT_VESSELS)return isInterstellar()&&stack.is(VESSEL.get());
+            return slot==SLOT_WARP&&isInterstellar()&&stack.is(Sencly.WARPER.get());
         }
-
-        // A neighbor may retain the old handler after this controller is unloaded or replaced.
-        private boolean cargoAccessible(int slot) {
-            return !isRemoved() && formed && slot >= 0 && slot < CARGO_SLOTS;
+        private boolean cargoAccessible(int slot){return online()&&slot>=0&&slot<bays.count();}
+        @Override public int[] getSlotsForFace(Direction d){return java.util.stream.IntStream.range(0,bays.count()).toArray();}
+        @Override public boolean canPlaceItemThroughFace(int slot,ItemStack item,Direction side){
+            return cargoAccessible(slot)&&bays.rules[slot].mode!=Mode.DEMAND&&canPlaceItem(slot,item);
         }
-
-        @Override public int[] getSlotsForFace(Direction side) { return new int[]{0, 1, 2, 3, 4, 5}; }
-        @Override public boolean canPlaceItemThroughFace(int slot, ItemStack stack, Direction side) {
-            return cargoAccessible(slot);
+        @Override public boolean canTakeItemThroughFace(int slot,ItemStack item,Direction d){
+            return cargoAccessible(slot)&&bays.available(slot)>=item.getCount();
         }
-        @Override public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction side) {
-            return cargoAccessible(slot);
-        }
-
+        private final IItemHandler fleet=new IItemHandler(){
+            @Override public int getSlots(){return isInterstellar()?3:1;}
+            @Override public int getSlotLimit(int i){
+                return i==0?LogisticsMath.MAX_DRONES:i==1?LogisticsMath.MAX_VESSELS:64;
+            }
+            @Override public ItemStack getStackInSlot(int i){
+                return online()&&i>=0&&i<getSlots()?getItem(SLOT_DRONES+i):ItemStack.EMPTY;
+            }
+            @Override public boolean isItemValid(int i,ItemStack stack){
+                return online()&&i>=0&&i<getSlots()&&canPlaceItem(SLOT_DRONES+i,stack);
+            }
+            @Override public ItemStack insertItem(int i,ItemStack stack,boolean simulate){
+                if(!isItemValid(i,stack))return stack;
+                var old=getStackInSlot(i);
+                if(!old.isEmpty()&&!ItemStack.isSameItemSameComponents(stack,old))return stack;
+                int busy=i==2?0:FreightNetwork.get(((ServerLevel)level).getServer()).away(address(),i==1);
+                int n=Math.min(stack.getCount(),getSlotLimit(i)-old.getCount()-busy);
+                if(n<=0)return stack;
+                if(!simulate)setItem(SLOT_DRONES+i,stack.copyWithCount(old.getCount()+n));
+                return stack.copyWithCount(stack.getCount()-n);
+            }
+            @Override public ItemStack extractItem(int i,int n,boolean simulate){return ItemStack.EMPTY;}
+        };
+        @Override public IItemHandler serviceIntake(){return online()?fleet:null;}
         private final IItemHandler port = new IItemHandler() {
             private final InvWrapper inv = new InvWrapper(TowerBE.this);
-            @Override public int getSlots() { return CARGO_SLOTS; }
+            @Override public int getSlots() { return bays.count(); }
             @Override public ItemStack getStackInSlot(int slot) { return cargoAccessible(slot) ? getItem(slot) : ItemStack.EMPTY; }
             @Override public int getSlotLimit(int slot) { return getMaxStackSize(); }
-            @Override public boolean isItemValid(int slot, ItemStack stack) { return cargoAccessible(slot); }
+            @Override public boolean isItemValid(int slot, ItemStack stack) { return canPlaceItemThroughFace(slot,stack,null); }
             @Override public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
-                return cargoAccessible(slot) ? inv.insertItem(slot, stack, simulate) : stack;
+                return isItemValid(slot,stack) ? inv.insertItem(slot, stack, simulate) : stack;
             }
             @Override public ItemStack extractItem(int slot, int amount, boolean simulate) {
-                return (cargoAccessible(slot) && amount > 0) ? inv.extractItem(slot, amount, simulate) : ItemStack.EMPTY;
+                return (cargoAccessible(slot) && amount > 0) ? inv.extractItem(slot, Math.min(amount,bays.available(slot)), simulate) : ItemStack.EMPTY;
             }
         };
 
         @Override public int receiveEnergy(int amount, boolean simulate) {
             if (!canReceive() || amount <= 0) return 0;
-            int accepted = Math.min(Math.min(amount, maxInputRate()), maxEnergy() - energy);
-            if (!simulate && accepted > 0) { energy += accepted; setChanged(); }
+            long now=level.getGameTime();
+            int used=receivedTick==now?received:0;
+            int accepted=Math.min(Math.min(amount,maxInputRate()-used),maxEnergy()-energy);
+            if(!simulate&&accepted>0){energy+=accepted;received=used+accepted;receivedTick=now;setChanged();}
             return accepted;
         }
         @Override public int extractEnergy(int amount, boolean simulate) { return 0; }
-        @Override public boolean canReceive() { return !isRemoved() && energy < maxEnergy(); }
+        @Override public boolean canReceive() { return !isRemoved()&&level!=null&&energy<maxEnergy(); }
         @Override public boolean canExtract() { return false; }
         @Override public int getEnergyStored() { return energy; }
         @Override public int getMaxEnergyStored() { return maxEnergy(); }
 
-        @Override protected AbstractContainerMenu createMenu(int id, Inventory inv) {
-            return new AbstractContainerMenu(MenuType.GENERIC_9x1, id) {
-                @Override public boolean stillValid(Player p) {
-                    return formed && p instanceof ServerPlayer sp && team != null
-                        && team.equals(Research.teamId(sp)) && TowerBE.this.stillValid(p);
-                }
-                @Override public ItemStack quickMoveStack(Player p, int index) {
-                    if (!stillValid(p) || index < 0 || index >= slots.size()) return ItemStack.EMPTY;
-                    Slot src = slots.get(index);
-                    if (!src.hasItem()) return ItemStack.EMPTY;
-                    ItemStack stack = src.getItem(), before = stack.copy();
-                    if (index < SIZE) {
-                        if (!moveItemStackTo(stack, SIZE, slots.size(), true)) return ItemStack.EMPTY;
-                    } else if (stack.is(DRONE.get())) {
-                        if (!moveItemStackTo(stack, SLOT_DRONES, SLOT_DRONES + 1, false)) return ItemStack.EMPTY;
-                    } else if (isInterstellar() && stack.is(VESSEL.get())) {
-                        if (!moveItemStackTo(stack, SLOT_VESSELS, SLOT_VESSELS + 1, false)) return ItemStack.EMPTY;
-                    } else {
-                        if (!moveItemStackTo(stack, 0, CARGO_SLOTS, false)) return ItemStack.EMPTY;
-                    }
-                    if (stack.isEmpty()) src.setByPlayer(ItemStack.EMPTY);
-                    else src.setChanged();
-                    src.onTake(p, stack);
-                    return before;
-                }
-                {
-                    for (int i = 0; i < SIZE; i++) {
-                        final int slotIdx = i;
-                        addSlot(new Slot(TowerBE.this, i, 8 + 18 * i, 18) {
-                            @Override public boolean mayPlace(ItemStack stack) { return canPlaceItem(slotIdx, stack); }
-                            @Override public int getMaxStackSize() {
-                                if (slotIdx == SLOT_DRONES) return LogisticsMath.MAX_DRONES;
-                                if (slotIdx == SLOT_VESSELS) return LogisticsMath.MAX_VESSELS;
-                                if (slotIdx == SLOT_FILTER) return 1;
-                                return super.getMaxStackSize();
-                            }
-                        });
-                    }
-                    for (int i = 0; i < 27; i++) addSlot(new Slot(inv, i + 9, 8 + 18 * (i % 9), 49 + 18 * (i / 9)));
-                    for (int i = 0; i < 9; i++) addSlot(new Slot(inv, i, 8 + 18 * i, 107));
-                }
-            };
+        @Override protected AbstractContainerMenu createMenu(int id,Inventory inv){return new TowerMenu(id,inv,this);}
+        @Override protected void loadAdditional(CompoundTag tag,HolderLookup.Provider reg){
+            super.loadAdditional(tag,reg);
+            items=NonNullList.withSize(SIZE,ItemStack.EMPTY);
+            ContainerHelper.loadAllItems(tag,items,reg);
+            team=tag.hasUUID("Team")?tag.getUUID("Team"):null;portId=null;
+            energy=Math.clamp(tag.getInt("Energy"),0,maxEnergy());
+            orbital=Math.clamp(tag.getInt("OrbitalFE"),0,energy);
+            tripsTotal=Math.max(0,tag.getInt("Trips"));
+            oldReceipt=Math.clamp(tag.getInt("TitaniumReceived"),0,16);
+            dispatch=tag.contains("LastDispatchTick")?tag.getLong("LastDispatchTick"):Long.MIN_VALUE;
+            if(!tag.contains("FreightSchema")){
+                items.set(SLOT_DRONES,items.set(6,ItemStack.EMPTY));
+                items.set(SLOT_VESSELS,items.set(7,ItemStack.EMPTY));
+                items.set(SLOT_FILTER,items.set(8,ItemStack.EMPTY));
+                bays.migrate(tag,items.get(SLOT_FILTER));
+            }else bays.load(tag,reg);
         }
-
-        @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider reg) {
-            super.loadAdditional(tag, reg);
-            items = NonNullList.withSize(SIZE, ItemStack.EMPTY);
-            ContainerHelper.loadAllItems(tag, items, reg);
-            mode = Mode.byOrdinal(tag.getInt("Mode"));
-            team = tag.hasUUID("Team") ? tag.getUUID("Team") : null;
-            publicChannel = team != null && tag.getBoolean("PublicChannel");
-            channel = LogisticsMath.clampChannel(tag.contains("Channel") ? tag.getInt("Channel") : 1);
-            energy = Math.clamp(tag.getInt("Energy"), 0, maxEnergy());
-            tripsTotal = Math.max(0, tag.getInt("Trips"));
-            bulkOnly = isInterstellar() && tag.getBoolean("BulkOnly");
-            titaniumReceived = team == null ? 0 : Math.clamp(tag.getInt("TitaniumReceived"), 0, LogisticsMath.VESSEL_BATCH);
-            // World gameTime survives save/restart and is shared by all logistics dimensions.
-            lastDispatchTick = readTripTick(tag, "LastDispatchTick");
-            lastArrivalTick = readTripTick(tag, "LastArrivalTick");
-        }
-
-        private static long readTripTick(CompoundTag tag, String name) {
-            if (!tag.contains(name, net.minecraft.nbt.Tag.TAG_LONG)) return Long.MIN_VALUE;
-            long tick = tag.getLong(name);
-            return tick >= 0 ? tick : Long.MIN_VALUE;
-        }
-
-        @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider reg) {
-            super.saveAdditional(tag, reg);
-            ContainerHelper.saveAllItems(tag, items, reg);
-            tag.putInt("Mode", mode.ordinal());
-            if (team != null) tag.putUUID("Team", team);
-            tag.putBoolean("PublicChannel", publicChannel);
-            tag.putInt("Channel", channel);
-            tag.putInt("Energy", energy);
-            tag.putInt("Trips", tripsTotal);
-            if (bulkOnly) tag.putBoolean("BulkOnly", true);
-            if (titaniumReceived > 0) tag.putInt("TitaniumReceived", titaniumReceived);
-            if (lastDispatchTick != Long.MIN_VALUE) tag.putLong("LastDispatchTick", lastDispatchTick);
-            if (lastArrivalTick != Long.MIN_VALUE) tag.putLong("LastArrivalTick", lastArrivalTick);
+        @Override protected void saveAdditional(CompoundTag tag,HolderLookup.Provider reg){
+            super.saveAdditional(tag,reg);
+            ContainerHelper.saveAllItems(tag,items,reg);
+            tag.putInt("FreightSchema",2);
+            if(team!=null)tag.putUUID("Team",team);
+            tag.putInt("Energy",energy);tag.putInt("OrbitalFE",orbital);tag.putInt("Trips",tripsTotal);
+            if(oldReceipt>0)tag.putInt("TitaniumReceived",oldReceipt);
+            if(dispatch!=Long.MIN_VALUE)tag.putLong("LastDispatchTick",dispatch);
+            bays.save(tag,reg);
         }
     }
 }

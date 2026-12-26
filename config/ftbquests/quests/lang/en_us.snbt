@@ -1,0 +1,1111 @@
+{
+  chapter_group.5900000000000002.title: "Dispatch · Flight log"
+  chapter_group.5900000000000001.title: "Engineering · Contracts"
+  chapter.5100000000000005.title: "I-A   Lost in Transit"
+  chapter.5100000000000005.chapter_subtitle: "Recover the log at the last known position of your carrier. Get the first shipment moving."
+  chapter.5100000000000001.title: "I-B   Heat and reflux"
+  chapter.5100000000000001.chapter_subtitle: "Give the research crew a tower that can work in shifts. Supply the flight shop with metal and polymers."
+  chapter.6100000000000001.title: "I-B   Sand into orbit"
+  chapter.6100000000000001.chapter_subtitle: "Take silicon from the furnace to the cleanroom. Build your own avionics and pick a destination within reach."
+  chapter.5100000000000008.title: "I-C   An empty hold outbound"
+  chapter.5100000000000008.chapter_subtitle: "Be the first pilot on a new route. Build at home and return with an offworld sample bearing its place of origin."
+  chapter.5100000000000012.title: "II   Let them fly the return leg"
+  chapter.5100000000000012.chapter_subtitle: "You flew the first consignment. Let stock levels call the next flight and leave enough at the mine for another shift."
+  chapter.5100000000000011.title: "III   Another sun"
+  chapter.5100000000000011.chapter_subtitle: "Rebuild the fuel line for distance. Bring back material unique to the second system for the first orbital framework."
+  chapter.5100000000000010.title: "IV   Shipping sunlight"
+  chapter.5100000000000010.chapter_subtitle: "Look up from home. Pay for a crossing with energy captured by your own orbital works."
+  chapter.5100000000000002.title: "Contracts   From cranks to cables"
+  chapter.5100000000000002.chapter_subtitle: "Plan for a dark shift. Keep a startup source ready and give heavy loads a separate feeder."
+  chapter.5100000000000003.title: "Contracts   Clear the line"
+  chapter.5100000000000003.chapter_subtitle: "From a chest pickup to a loaded return vessel. Each branch tackles a reason for cargo to stall."
+  chapter.5100000000000004.title: "Contracts   The other half of the ore"
+  chapter.5100000000000004.chapter_subtitle: "Dry separation saves cargo space. Washing keeps companion metals. Start with the product you actually need."
+  chapter.5100000000000006.title: "Contracts   Field duty"
+  chapter.5100000000000006.chapter_subtitle: "Bring the gear home for service. Start a defense only when ready. Peaceful deliveries can extend your reach too."
+  chapter.5100000000000009.title: "Contracts   Workshop refits"
+  chapter.5100000000000009.chapter_subtitle: "From small batches to parallel work cells. Pick contracts that suit your shortages and keep early machines busy."
+  quest.5200000000000001.title: "The missing manifest"
+  quest.5200000000000001.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000001.quest_desc: [
+    "You were clear of the deck when the Changming sent its last signal. Follow the wreck beacon to the broken hull and open the supply barrel under the hatch light."
+    "Recover your terminal to restore the unsigned waybill."
+  ]
+  quest.5200000000000002.title: "A place to start"
+  quest.5200000000000002.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000002.quest_desc: [
+    "The terminal has no name for this world. Open it, select Survey and find a surface seam with room for a drill and a bin. A working drill also confirms the site."
+  ]
+  quest.5200000000000003.title: "Copper for the line"
+  quest.5200000000000003.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000003.quest_desc: [
+    "The press crew needs copper. Record an extraction by a drill on a copper seam. The field barrel contract below awards starter machinery if you need it."
+  ]
+  quest.5200000000000013.title: "Hands free"
+  quest.5200000000000013.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000013.quest_desc: [
+    "Follow the arrows. Have a belt deposit an item into a machine or storage. If it stops at the lip, check the intake and exit faces."
+  ]
+  quest.5200000000000010.title: "An iron supply"
+  quest.5200000000000010.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000010.quest_desc: [
+    "The copper line still needs a frame. Extract raw iron from a seam with a drill. Moving your first drill works too."
+  ]
+  quest.5200000000000014.title: "A foundry stamp"
+  quest.5200000000000014.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000014.quest_desc: [
+    "Dispatch wants a furnace record. Finish a metal batch in your team's automatic smelter or refinery. Leave the front clear for collection."
+  ]
+  quest.5200000000000007.title: "Name both ends"
+  quest.5200000000000007.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000007.quest_desc: [
+    "Register a short-haul dock at the source and a warehouse at the destination by placing them or using the terminal. Select the pair on the waybill."
+  ]
+  quest.5200000000000008.title: "Dispatch bell"
+  quest.5200000000000008.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000008.quest_desc: [
+    "Choose iron or copper and decide which end will smelt it. Feed the outbound dock and leave coal for the shuttle. The record appears when your consignment departs."
+  ]
+  quest.5200000000000009.title: "Signed by the factory"
+  quest.5200000000000009.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000009.quest_desc: [
+    "Smelt by the mine to deliver ingots. If you ship ore, process the marked lot near the receiving warehouse. The order closes once both delivery and processing are recorded."
+  ]
+  quest.5200000000000802.title: "Free up the bench"
+  quest.5200000000000802.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000802.quest_desc: [
+    "Have the assembler finish a job. A saved recipe lets it pick up the next batch. Check its template and power if it stands idle."
+  ]
+  quest.6200000000000007.title: "A path for signals"
+  quest.6200000000000007.quest_subtitle: "Team record · Click for recipes"
+  quest.6200000000000007.quest_desc: [
+    "Run a circuit order in the assembler. Its completion record clears the controllers that will carry your dispatch signals."
+  ]
+  quest.5200000000000804.title: "First light"
+  quest.5200000000000804.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000804.quest_desc: [
+    "The lab can make power samples on its own. Sneak-use it empty-handed to select manufacturing. Connect power and collect the sample from the rightmost slot to open team research."
+  ]
+  quest.5200000000000103.title: "A field barrel"
+  quest.5200000000000103.quest_subtitle: "Carry the item · Keep it"
+  quest.5200000000000103.quest_desc: [
+    "Carry a barrel. Dispatch will release a spare drill and a short belt run for your receiving station. Put the barrel at the end of the line."
+  ]
+  quest.5200000000000105.title: "Mobile workshop"
+  quest.5200000000000105.quest_subtitle: "Carry the item · Keep it"
+  quest.5200000000000105.quest_desc: [
+    "Carry a crafting table for line changes at the mine. Keep the spare planks for your next bins."
+  ]
+  quest.5200000000000101.title: "Night shift"
+  quest.5200000000000101.quest_subtitle: "Carry the item · Keep it"
+  quest.5200000000000101.quest_desc: [
+    "Pack a torch for the loading area and the path home. Night deliveries are easier with a lit approach."
+  ]
+  quest.5200000000000102.title: "Room to spare"
+  quest.5200000000000102.quest_subtitle: "Carry the item · Keep it"
+  quest.5200000000000102.quest_desc: [
+    "Carry a chest for overflow. Even a distant mine will stall if the receiving end fills up."
+  ]
+  quest.5200000000000104.title: "Follow the arrows"
+  quest.5200000000000104.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000104.quest_desc: [
+    "Use the line probe on a belt. It follows the exits and reports the last jam downstream."
+  ]
+  quest.5200000000001121.title: "The first drawing"
+  quest.5200000000001121.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001121.quest_desc: [
+    "Carry power samples and complete Workshop Power. This clears the tower extension for construction."
+  ]
+  quest.5200000000000810.title: "Building upward"
+  quest.5200000000000810.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000810.quest_desc: [
+    "Survey the lab with the projector. Stock a construction crate for the larger sections and complete the tower before changing studies."
+  ]
+  quest.5200000000000805.title: "A witness sample"
+  quest.5200000000000805.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000805.quest_desc: [
+    "Produce material samples in the tower. Check manufacturing mode and clear the previous output before starting."
+  ]
+  quest.5200000000001202.title: "Hold the line"
+  quest.5200000000001202.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001202.quest_desc: [
+    "Assemble a servo motor. The completed batch gives research the evidence it needs for Line Synchronization."
+  ]
+  quest.5200000000001301.title: "In step"
+  quest.5200000000001301.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001301.quest_desc: [
+    "Complete Line Synchronization. Keep rollers at quiet mines and reserve faster belts for busy trunks."
+  ]
+  quest.5200000000001302.title: "Seal the furnace"
+  quest.5200000000001302.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001302.quest_desc: [
+    "Finish a controlled furnace cycle. Coking supplies the next reactor, provided its liquid outlet has room."
+  ]
+  quest.5200000000001204.title: "Read the lining"
+  quest.5200000000001204.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001204.quest_desc: [
+    "Coil positions determine which orders the furnace accepts. Finish an induction cycle. Inspect the full lining if the process stays unavailable."
+  ]
+  quest.5200000000001206.title: "A coupon for the yard"
+  quest.5200000000001206.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001206.quest_desc: [
+    "The yard needs alloy steel to test its welds. Record a fresh batch and save existing stock for construction."
+  ]
+  quest.5200000000001004.title: "The first drop"
+  quest.5200000000001004.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001004.quest_desc: [
+    "Complete a reaction in the chemical tower. Check the liquid and gas ports separately. A full tank can stall reflux."
+  ]
+  quest.5200000000001303.title: "Keep the air in"
+  quest.5200000000001303.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001303.quest_desc: [
+    "Record a plastic sheet batch. The tar route gets seals into testing before continuous polymer production is available."
+  ]
+  quest.5200000000000812.title: "Metal meets resin"
+  quest.5200000000000812.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000812.quest_desc: [
+    "Both samples are on file. Complete Composites so the same assembly crew can handle hot and insulated parts."
+  ]
+  quest.5200000000000811.title: "For the next shift"
+  quest.5200000000000811.quest_subtitle: "Carry the item · Keep it"
+  quest.5200000000000811.quest_desc: [
+    "Carry an energy substrate for the next shift. Separate the feeds if one material keeps crowding out the others."
+  ]
+  quest.5200000000000809.title: "After hours"
+  quest.5200000000000809.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000809.quest_desc: [
+    "Queue a study and finish it in a powered tower in research mode. The lab can keep going while you are elsewhere."
+  ]
+  quest.5200000000001205.title: "Spare windings"
+  quest.5200000000001205.quest_subtitle: "Carry the item · Keep it"
+  quest.5200000000001205.quest_desc: [
+    "Carry an induction coil. Check the process before changing a lining, especially when all coils must match."
+  ]
+  quest.6200000000000014.title: "A clean pulse"
+  quest.6200000000000014.quest_subtitle: "Team record · Click for recipes"
+  quest.6200000000000014.quest_desc: [
+    "Assemble microcrystals. Reserve a batch for controllers before feeding the lab."
+  ]
+  quest.6200000000000015.title: "A longer instruction"
+  quest.6200000000000015.quest_subtitle: "Team record · Click for recipes"
+  quest.6200000000000015.quest_desc: [
+    "Complete a processor batch under steady power. The older controllers still have work on the original line."
+  ]
+  quest.5200000000001305.title: "Two paths from water"
+  quest.5200000000001305.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001305.quest_desc: [
+    "Wet Separation opens electrolysis. Split water and collect hydrogen and oxygen separately. A blockage on either outlet stops the cell."
+  ]
+  quest.5200000000001306.title: "The last impurity"
+  quest.5200000000001306.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001306.quest_desc: [
+    "Produce purified silicon. If the furnace runs short of hydrogen, check the oxygen outlet at the electrolyzer."
+  ]
+  quest.5200000000001207.title: "Growing a crystal"
+  quest.5200000000001207.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001207.quest_desc: [
+    "Grow a silicon boule in the induction furnace. The slicing station can only keep up if you replenish its stock."
+  ]
+  quest.5200000000001307.title: "Thin enough for light"
+  quest.5200000000001307.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001307.quest_desc: [
+    "Slice wafers in a sequencer. Leave room for used wash. The fines in it are worth recovering."
+  ]
+  quest.5200000000001304.title: "A board that lasts"
+  quest.5200000000001304.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001304.quest_desc: [
+    "Produce process boards. Use the assembler now. A sequencer can take over once polymer production starts."
+  ]
+  quest.5200000000000807.title: "Production checks in"
+  quest.5200000000000807.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000807.quest_desc: [
+    "Run fabrication samples in the tower to calibrate the precision stations. Switch back to manufacturing mode first."
+  ]
+  quest.5200000000001210.title: "Stop on a mark"
+  quest.5200000000001210.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001210.quest_desc: [
+    "Assemble a vector motor for precision handling. Reliable positioning keeps wafers level as they enter the cleanroom."
+  ]
+  quest.5200000000001208.title: "A film that remembers"
+  quest.5200000000001208.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001208.quest_desc: [
+    "Run a photoresist batch in the tower. If the inputs are present but idle, check the pressure, temperature and distillate level."
+  ]
+  quest.5200000000001211.title: "Behind a closed door"
+  quest.5200000000001211.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001211.quest_desc: [
+    "Finish the cleanroom's first order. Once the filters are in place, check power and exposure positions at the controller."
+  ]
+  quest.5200000000001212.title: "First dies"
+  quest.5200000000001212.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001212.quest_desc: [
+    "Record a logic die run. Reserve output for packaging before the lab takes the rest."
+  ]
+  quest.5200000000001213.title: "A mind for the cockpit"
+  quest.5200000000001213.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001213.quest_desc: [
+    "Package the flight computer in a cleanroom. Flight clearance uses the team's manufacturing record. Salvage makes a good spare."
+  ]
+  quest.5200000000000806.title: "Reference lattice"
+  quest.5200000000000806.quest_subtitle: "Carry the item · Keep it"
+  quest.5200000000000806.quest_desc: [
+    "Keep a crystal lattice for calibration. Long research runs drain this stock surprisingly fast."
+  ]
+  quest.5200000000000813.title: "A blank substrate"
+  quest.5200000000000813.quest_subtitle: "Carry the item · Keep it"
+  quest.5200000000000813.quest_desc: [
+    "Carry a structural substrate. When the lab and the assembler draw together, reserve a batch for controllers."
+  ]
+  quest.5200000000001122.title: "One floor per study"
+  quest.5200000000001122.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001122.quest_desc: [
+    "Unlock Parallel Research. Extra floors can work on different subjects together. A study only uses one research channel."
+  ]
+  quest.5200000000001123.title: "Numbers in the sky"
+  quest.5200000000001123.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001123.quest_desc: [
+    "Complete Route Survey. Each planet has a code. The chart, climate and surface deposits all use the same survey."
+  ]
+  quest.5200000000000815.title: "Plot the return first"
+  quest.5200000000000815.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000815.quest_desc: [
+    "Confirm a destination on the chart. A nearby titanium source makes a good first stop. Budget fuel for the return before loading equipment."
+  ]
+  quest.5200000000000814.title: "Cleared for construction"
+  quest.5200000000000814.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000814.quest_desc: [
+    "Use the avionics and survey records to complete Shipyard research. Keep the approach open and the fuel supply close."
+  ]
+  quest.5200000000001310.title: "Under the gantry"
+  quest.5200000000001310.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001310.quest_desc: [
+    "Produce the shipyard controller at a sequencer. Use its blueprint to align the keel before stocking the construction crates."
+  ]
+  quest.5200000000001311.title: "The datum line"
+  quest.5200000000001311.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001311.quest_desc: [
+    "The hull takes its alignment from the keel. Press a keel section and check the clamp stations for clearance."
+  ]
+  quest.5200000000001312.title: "No place for a leak"
+  quest.5200000000001312.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001312.quest_desc: [
+    "Finish a propellant tank on the press. It goes into the tank section of the hull before the firing test."
+  ]
+  quest.5200000000001313.title: "Hand over control"
+  quest.5200000000001313.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001313.quest_desc: [
+    "Complete the avionics bay at a sequencer. Its flight computer brings heading and fuel readings together at the pilot seat."
+  ]
+  quest.5200000000001314.title: "The fuel main"
+  quest.5200000000001314.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001314.quest_desc: [
+    "Produce propellant on the chemical line. Reserve separate ports at the yard for the liquid and the hydrogen supply."
+  ]
+  quest.5200000000000816.title: "First ignition"
+  quest.5200000000000816.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000816.quest_desc: [
+    "Finish an orbital thruster on the press with propellant supplied. The nozzle and injector record clears the way for First Flight research."
+  ]
+  quest.5200000000001315.title: "Balanced thrust"
+  quest.5200000000001315.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001315.quest_desc: [
+    "Complete a balanced engine pair at the sequencer. The two engines will keep a loaded ship level at liftoff."
+  ]
+  quest.5200000000001316.title: "Bring the nose around"
+  quest.5200000000001316.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001316.quest_desc: [
+    "Build an attitude pack. Main engines lift you clear. Maneuvering jets line you up for the approach."
+  ]
+  quest.5200000000001317.title: "A shield for the way back"
+  quest.5200000000001317.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001317.quest_desc: [
+    "Press the heat shield. On the return leg a loaded hull will face the heat of reentry."
+  ]
+  quest.5200000000001318.title: "Green across the yard"
+  quest.5200000000001318.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001318.quest_desc: [
+    "Complete First Flight research and start the yard. Follow the assembly groups, power meter and both feeds. The yard signs off when the completed ship passes its ground test."
+  ]
+  quest.5200000000001319.title: "Clear of the air"
+  quest.5200000000001319.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001319.quest_desc: [
+    "Deploy the ship on open ground and check the manifest before boarding. Climb through the upper boundary to log your departure."
+  ]
+  quest.5200000000001320.title: "First landfall"
+  quest.5200000000001320.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001320.quest_desc: [
+    "Approach the neighbor marked on your chart. Slow down in the atmosphere and stay seated until the ship settles. A flyby leaves no landing record."
+  ]
+  quest.5200000000000817.title: "Postmarked offworld"
+  quest.5200000000000817.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000817.quest_desc: [
+    "Mine local titanium or ironsand. Bring home marked ore or concentrate from that planet in your hold or inventory. Stay aboard until the ship settles at home."
+  ]
+  quest.5200000000000819.title: "Stage I   Route proven"
+  quest.5200000000000819.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000819.quest_desc: [
+    "Stock the returned sample in your team's home warehouse. A completed titanium alloy batch also counts if you already used the sample."
+    "The carrier's last unaddressed waybill finally bears a home port stamp."
+  ]
+  quest.5200000000000818.title: "Lighter beams"
+  quest.5200000000000818.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000818.quest_desc: [
+    "Produce titanium alloy. A dry route saves pipework. Wet treatment recovers more companions. Either route gets the line started."
+  ]
+  quest.5200000000001214.title: "Lighten the racks"
+  quest.5200000000001214.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001214.quest_desc: [
+    "Press lightweight titanium frames. Ports, hangars and cargo ships will compete for them."
+  ]
+  quest.5200000000001215.title: "Signals in light"
+  quest.5200000000001215.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001215.quest_desc: [
+    "Make photonic cores in the cleanroom. They track departures at the port and handle signals from ground sensors."
+  ]
+  quest.5200000000001216.title: "Clear of the rail"
+  quest.5200000000001216.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001216.quest_desc: [
+    "Assemble a magnetic drive for contactless loading. The assembler records the completed motor."
+  ]
+  quest.5200000000001217.title: "From cell to line"
+  quest.5200000000001217.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001217.quest_desc: [
+    "Produce the precision line controller in a sequencer. Choose a direction and leave space at the far end for orders needing more stations."
+  ]
+  quest.5200000000000820.title: "A port of our own"
+  quest.5200000000000820.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000820.quest_desc: [
+    "Build a planetary station on the precision line. Keep the approach clear and decide which warehouse will load the first flight."
+  ]
+  quest.5200000000001321.title: "Preflight check"
+  quest.5200000000001321.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001321.quest_desc: [
+    "Manufacture a logistics drone. Power both stations and match the cargo and lane names before dispatch."
+  ]
+  quest.5200000000001322.title: "A drone takes the route"
+  quest.5200000000001322.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001322.quest_desc: [
+    "Set supply at one end and demand at the other. Have a drone land with your team's cargo. Check reserves and the minimum load if it never departs."
+  ]
+  quest.5200000000001101.title: "A sample for dispatch"
+  quest.5200000000001101.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001101.quest_desc: [
+    "Research freight dispatch and run a routing study in the tower. Delivery records now inform planning for the entire district."
+  ]
+  quest.5200000000001124.title: "The shop floor votes"
+  quest.5200000000001124.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001124.quest_desc: [
+    "Research either Recovery or Continuous Flow. One crew watches the tailings, the other watches crowded belts. The second choice remains open."
+  ]
+  quest.5200000000001323.title: "Side by side"
+  quest.5200000000001323.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001323.quest_desc: [
+    "Finish the first array process. Dispatch receives the batch record. Check feed and cooling margins if a cell sits idle."
+  ]
+  quest.5200000000001218.title: "Beyond the district"
+  quest.5200000000001218.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001218.quest_desc: [
+    "Finish a long-range drive on the precision line. Fit it to a local system freighter first. Interstellar passage still needs navigation research."
+  ]
+  quest.5200000000001324.title: "Two clear berths"
+  quest.5200000000001324.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001324.quest_desc: [
+    "Produce a starport controller. Check both projected berths for hull clearance before building at home and on the surveyed planet."
+  ]
+  quest.5200000000000821.title: "Room for ore"
+  quest.5200000000000821.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000821.quest_desc: [
+    "Build an automated vessel and put it in the supplier's hangar. Same-system trips can depart without spending warp supplies."
+  ]
+  quest.5200000000000822.title: "An empty pilot seat"
+  quest.5200000000000822.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000822.quest_desc: [
+    "Have a vessel deliver locally stamped titanium ore, sand or concentrate from an offworld port to your team's home port. The ledger waits for actual unloading."
+  ]
+  quest.5200000000001325.title: "Let them fly the return leg"
+  quest.5200000000001325.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001325.quest_desc: [
+    "Feed a receipted delivery from the home port into a suitable separation or metal process. Once the plant uses the lot, you can retire from escort duty."
+  ]
+  quest.5200000000001103.title: "A different lens"
+  quest.5200000000001103.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001103.quest_desc: [
+    "Press a gravitational lens as a reference for route positioning. A full wash outlet can stop the last stroke."
+  ]
+  quest.5200000000001102.title: "Course correction"
+  quest.5200000000001102.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001102.quest_desc: [
+    "Use the offworld freight receipt to research Orbital Mechanics. Complete an orbital study in the tower to start planning a crossing."
+  ]
+  quest.5200000000001330.title: "Separate cuts"
+  quest.5200000000001330.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001330.quest_desc: [
+    "Finish a distillation run. Reserve a tank for each cut before choosing between burning heavy oil and returning it for another pass."
+  ]
+  quest.5200000000001331.title: "Reflux first"
+  quest.5200000000001331.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001331.quest_desc: [
+    "Run a continuous reactor batch. Check the catalyst bed and reflux connections before sending waste heat to the cooling loop."
+  ]
+  quest.5200000000001332.title: "A long hot blast"
+  quest.5200000000001332.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001332.quest_desc: [
+    "Complete a hot-blast batch. Capture the off-gas to keep the furnace moving and reduce fuel demand elsewhere."
+  ]
+  quest.5200000000001333.title: "Ignition to baseload"
+  quest.5200000000001333.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001333.quest_desc: [
+    "Supply fusion fuel and coolant through a complete cycle. Connect a transit bus at the generator port and remove both heat and power."
+  ]
+  quest.5200000000001219.title: "Stay cold"
+  quest.5200000000001219.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001219.quest_desc: [
+    "Complete a superconducting ring on the precision line. Reserve stock for power and metallurgy so the two lines stay supplied."
+  ]
+  quest.5200000000000606.title: "Passage across the gap"
+  quest.5200000000000606.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000606.quest_desc: [
+    "Produce a warper at the array. Pack enough for both legs and confirm a suitable planet around the other star."
+  ]
+  quest.5200000000001334.title: "Under another sun"
+  quest.5200000000001334.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001334.quest_desc: [
+    "Land in the second star system. Check mineral belts and atmosphere on the chart. Return coordinates update when the ship settles."
+  ]
+  quest.5200000000001335.title: "Split light"
+  quest.5200000000001335.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001335.quest_desc: [
+    "Process prism ore from the new system and recover birefringent grains. Dry sorting travels well. A wet line recovers more locally."
+  ]
+  quest.5200000000001220.title: "A furnace refit"
+  quest.5200000000001220.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001220.quest_desc: [
+    "Complete a phase coil order in the array. Refit the full lining shown in the blueprint and leave enough power for high-temperature alloys."
+  ]
+  quest.5200000000001221.title: "Steel for the sun"
+  quest.5200000000001221.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001221.quest_desc: [
+    "Produce stellar alloy in an induction furnace. Ore from another star can now form a framework that endures in orbit."
+  ]
+  quest.5200000000001336.title: "Two systems, one waybill"
+  quest.5200000000001336.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001336.quest_desc: [
+    "Link two stations in different star systems within your team. Complete a warp delivery and unload it. The port ledger shows the reason for any hold."
+  ]
+  quest.5200000000001125.title: "A project in the sky"
+  quest.5200000000001125.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001125.quest_desc: [
+    "Complete Stellar Harvesting and choose an open site. The structures you launch here will be visible from the ground."
+  ]
+  quest.5200000000001104.title: "Lighter than air"
+  quest.5200000000001104.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001104.quest_desc: [
+    "Make solar sails on the precision line. Sails wear out in orbit. Keep a reserve and choose a ring before emptying storage."
+  ]
+  quest.5200000000001340.title: "Draw a ring"
+  quest.5200000000001340.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001340.quest_desc: [
+    "Use the console to select a ring and commit its geometry or launch target. Check the forecast before building. Fixed structures must be removed to redraw the ring."
+  ]
+  quest.5200000000001105.title: "First glint"
+  quest.5200000000001105.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001105.quest_desc: [
+    "Load a sail and launch it. If the cycle stalls, look for overhead obstructions and check that the ring is enabled."
+  ]
+  quest.5200000000001107.title: "An anchor in orbit"
+  quest.5200000000001107.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001107.quest_desc: [
+    "Select a socket in the structure view and supply the silo with carrier rockets. Finish the anchor so another span can attach."
+  ]
+  quest.5200000000001106.title: "Catch the beam"
+  quest.5200000000001106.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001106.quest_desc: [
+    "Bind a receiver to an active ring and register real power. The optics page separates losses due to horizon, atmosphere, distance and tracking."
+  ]
+  quest.5200000000001341.title: "Connect the grid"
+  quest.5200000000001341.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001341.quest_desc: [
+    "Connect a loaded transit bus. The milestone waits until power leaves the receiver and the grid accepts it."
+  ]
+  quest.5200000000001342.title: "A captured photon"
+  quest.5200000000001342.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001342.quest_desc: [
+    "Research Photon Processing. Load a lens and switch the receiver to focusing in Optics. Keep the last slot clear and produce a critical photon."
+  ]
+  quest.5200000000001108.title: "The other half"
+  quest.5200000000001108.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001108.quest_desc: [
+    "Separate antimatter in the array. Keep the process cold and drain hot coolant and gas through separate outlets."
+  ]
+  quest.5200000000001109.title: "Held in a field"
+  quest.5200000000001109.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001109.quest_desc: [
+    "Seal antimatter into fuel rods in the array. They carry energy from home to places outside the light."
+  ]
+  quest.5200000000001110.title: "A reply from deep space"
+  quest.5200000000001110.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001110.quest_desc: [
+    "Make deep space samples in the research tower. Spend them on remote power, sail service or automated return cargo."
+  ]
+  quest.5200000000001343.title: "Deliveries after sunset"
+  quest.5200000000001343.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001343.quest_desc: [
+    "Complete Remote Energy. A relay improves reception after dark. Every station on the ring still shares its supply."
+  ]
+  quest.5200000000001344.title: "Changming, delivery confirmed"
+  quest.5200000000001344.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001344.quest_desc: [
+    "Run a transit cable from a home receiver to your team's starport. Watch the strip below the energy reading. Cover the outbound cost with orbital power and unload the shipment at your port in the other system."
+    "Step off the ship and look up. You can see what will power the next flight."
+  ]
+  quest.5200000000001111.title: "A sun to go"
+  quest.5200000000001111.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001111.quest_desc: [
+    "Finish an artificial star core on the precision line. Take a stellar generator to a dark port and leave a light on for arriving ships."
+  ]
+  quest.5200000000001345.title: "A morning without dawn"
+  quest.5200000000001345.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001345.quest_desc: [
+    "Supply a stellar generator with antimatter rods and power a live load. The distant base now has an independent source."
+  ]
+  quest.5200000000001346.title: "A service window"
+  quest.5200000000001346.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001346.quest_desc: [
+    "Repair a worn node with a service kit. Use the orbital console or let a service port handle it."
+  ]
+  quest.5200000000000901.title: "A little elbow grease"
+  quest.5200000000000901.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000901.quest_desc: [
+    "Use the hand crank at the press with an empty hand. At a new mine, power within reach beats a distant generator."
+  ]
+  quest.5200000000000004.title: "A sheet of copper"
+  quest.5200000000000004.quest_subtitle: "Carry the item · Keep it"
+  quest.5200000000000004.quest_desc: [
+    "Bring copper sheet to the winding bench. Outposts use the same stock. Leave a branch for them."
+  ]
+  quest.6200000000000001.title: "Sheet stock"
+  quest.6200000000000001.quest_subtitle: "Carry the item · Keep it"
+  quest.6200000000000001.quest_desc: [
+    "Carry an iron sheet for the frame shop. A bin beside the press saves a trip after every stroke."
+  ]
+  quest.6200000000000002.title: "Draw the copper"
+  quest.6200000000000002.quest_subtitle: "Carry the item · Keep it"
+  quest.6200000000000002.quest_desc: [
+    "Carry copper wire for repairs. Pressing is convenient early on. The foundry can take over later."
+  ]
+  quest.6200000000000003.title: "A spare winding"
+  quest.6200000000000003.quest_subtitle: "Carry the item · Keep it"
+  quest.6200000000000003.quest_desc: [
+    "Keep a coil on hand. Research samples and motors draw from the same small-parts stock."
+  ]
+  quest.5200000000000201.title: "Black start"
+  quest.5200000000000201.quest_subtitle: "Carry the item · Keep it"
+  quest.5200000000000201.quest_desc: [
+    "Carry a coal generator. Start a small bank of machines after an outage so upstream feeds can recover."
+  ]
+  quest.5200000000000902.title: "Read the bus"
+  quest.5200000000000902.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000902.quest_desc: [
+    "Inspect a workshop cable to open the grid scope. The trace shows live flow. The lower plots project distance losses and night demand."
+  ]
+  quest.5200000000000903.title: "At the center of the shop"
+  quest.5200000000000903.quest_subtitle: "Carry the item · Keep it"
+  quest.5200000000000903.quest_desc: [
+    "Carry a power pole. Group the workshop inside its coverage and use overhead spans between buildings."
+  ]
+  quest.5200000000000904.title: "High wind"
+  quest.5200000000000904.quest_subtitle: "Carry the item · Keep it"
+  quest.5200000000000904.quest_desc: [
+    "Bring a turbine to open high ground. Allow for the roof you will build later when checking sky access."
+  ]
+  quest.5200000000000905.title: "Power on the move"
+  quest.5200000000000905.quest_subtitle: "Carry the item · Keep it"
+  quest.5200000000000905.quest_desc: [
+    "Carry an exchanger. Change its direction and ship charged cells to a site still waiting for its first power line."
+  ]
+  quest.5200000000000204.title: "A visiting supplier"
+  quest.5200000000000204.quest_subtitle: "Carry the item · Keep it"
+  quest.5200000000000204.quest_desc: [
+    "Carry a third-party generator. Connect a face to a cable and inspect the bus to see how much power actually arrived."
+  ]
+  quest.5200000000000801.title: "A second foundry shift"
+  quest.5200000000000801.quest_subtitle: "Carry the item · Keep it"
+  quest.5200000000000801.quest_desc: [
+    "Carry a foundry for early components. Let it take repetitive jobs and free the assembly table for new orders."
+  ]
+  quest.5200000000000803.title: "Room for a second lab"
+  quest.5200000000000803.quest_subtitle: "Carry the item · Keep it"
+  quest.5200000000000803.quest_desc: [
+    "Keep a lab ready. A bench can replenish power samples. Expand it into a tower for parallel projects."
+  ]
+  quest.5200000000000202.title: "Match the voltage"
+  quest.5200000000000202.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000202.quest_desc: [
+    "Send power through a transformer. Check the input and arrow first. Allow for conversion loss when sizing the supply."
+  ]
+  quest.5200000000000203.title: "Distillate for the plant"
+  quest.5200000000000203.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000203.quest_desc: [
+    "Give the gas turbine suitable fuel and connect a plant load. The record appears once power flows."
+  ]
+  quest.5200000000000205.title: "Waste heat at work"
+  quest.5200000000000205.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000205.quest_desc: [
+    "Send combined-cycle power to a regional bus. An idle load lets the generator fill its buffer. It can resume when demand returns."
+  ]
+  quest.5200000000000011.title: "Something for the shaft"
+  quest.5200000000000011.quest_subtitle: "Carry the item · Keep it"
+  quest.5200000000000011.quest_desc: [
+    "Keep andesite alloy for a branch line. If the right stone is far away, reuse the belts you have."
+  ]
+  quest.5200000000000012.title: "The miner clocks out"
+  quest.5200000000000012.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000012.quest_desc: [
+    "Let a drill extract something on its own. It works only the seam immediately below."
+  ]
+  quest.5200000000000016.title: "Two ways out"
+  quest.5200000000000016.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000016.quest_desc: [
+    "Pass an item through a splitter. Block one branch briefly and watch whether the other keeps receiving stock."
+  ]
+  quest.5200000000000017.title: "Stock behind you"
+  quest.5200000000000017.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000017.quest_desc: [
+    "Sneak-use the terminal on a belt to enable rear pickup. Point it away from a container and let it pull an item."
+  ]
+  quest.5200000000000018.title: "Take the right exit"
+  quest.5200000000000018.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000018.quest_desc: [
+    "Hold a sample offhand and sneak-use the terminal on the sorter. Send a matching item out of the right-hand exit."
+  ]
+  quest.5200000000000808.title: "When the belt calls"
+  quest.5200000000000808.quest_subtitle: "Carry the item · Keep it"
+  quest.5200000000000808.quest_desc: [
+    "Bring a jam alarm to the busiest end of the line. Run its redstone signal upstream to pause a full line."
+  ]
+  quest.5200000000000301.title: "A powered drill"
+  quest.5200000000000301.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000301.quest_desc: [
+    "Run a powered extraction with an electric drill. Check its charge first and then the space in the output bin."
+  ]
+  quest.5200000000000302.title: "Timed handoff"
+  quest.5200000000000302.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000302.quest_desc: [
+    "Deliver from a timed belt directly into an endpoint. On mixed lines, the queue behind the slower stretch shows where to upgrade."
+  ]
+  quest.5200000000000303.title: "The drill cluster"
+  quest.5200000000000303.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000303.quest_desc: [
+    "Run an electric batch with a cluster drill. Choose a rich seam with room for sorting equipment."
+  ]
+  quest.5200000000000305.title: "Fast through the turn"
+  quest.5200000000000305.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000305.quest_desc: [
+    "Deliver into a machine or bin from a magnetic belt. Upgrade the busiest segment first. Queues are easiest to spot near corners."
+  ]
+  quest.5200000000001350.title: "A shared seat"
+  quest.5200000000001350.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001350.quest_desc: [
+    "Dispatch a parcel from the pair loader. It joins identical goods. Lots with different origin marks may have to travel separately."
+  ]
+  quest.5200000000001351.title: "Split on arrival"
+  quest.5200000000001351.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001351.quest_desc: [
+    "Deliver unpacked items from the unloader. Slow receivers leave the rest safely inside."
+  ]
+  quest.5200000000000906.title: "Smelt at the mine"
+  quest.5200000000000906.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000906.quest_desc: [
+    "Complete a short haul processed at the mine. Put the smelter near the shipping dock and load finished metal."
+  ]
+  quest.5200000000000015.title: "Smelt on arrival"
+  quest.5200000000000015.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000015.quest_desc: [
+    "Close an order processed on arrival. Ship raw ore and run the marked lot through a smelter near the warehouse."
+  ]
+  quest.5200000000001390.title: "Rock or concentrate"
+  quest.5200000000001390.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001390.quest_desc: [
+    "Sign a processing order for a mixed deposit. Sorting at the mine keeps coproducts there. Shipping ore lets you share water and machinery at the main works. Check the principal product before routing the outlet."
+  ]
+  quest.5200000000001391.title: "Keep the dock busy"
+  quest.5200000000001391.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001391.quest_desc: [
+    "Complete three repeating shipments on one route. Keep the dispatch dock fuelled and reserve supplies for local use. Pausing repeat orders lets the current delivery finish."
+  ]
+  quest.5200000000000907.title: "Liquid cargo"
+  quest.5200000000000907.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000907.quest_desc: [
+    "Complete a liquid delivery through tank bays. Match the filters and leave room for a whole shipment."
+  ]
+  quest.5200000000001352.title: "Keep the gas separate"
+  quest.5200000000001352.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001352.quest_desc: [
+    "Deliver a gas between matching gas bays. When troubleshooting, check for a liquid connection on the gas side first."
+  ]
+  quest.5200000000001353.title: "Paid both ways"
+  quest.5200000000001353.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001353.quest_desc: [
+    "Research Freight Autonomy. Offer goods at the destination and complete a loaded return leg with the same carrier. Check the minimum batch if small lots wait too long."
+  ]
+  quest.6200000000000008.title: "Break before heat"
+  quest.6200000000000008.quest_subtitle: "Team record · Click for recipes"
+  quest.6200000000000008.quest_desc: [
+    "Crush raw ore in the roller mill. A full output stops the rollers. Reserve a bin for the crushed product."
+  ]
+  quest.6200000000000009.title: "A sample of crushed iron"
+  quest.6200000000000009.quest_subtitle: "Carry the item · Keep it"
+  quest.6200000000000009.quest_desc: [
+    "Carry crushed iron for the smelter crew. Compare the yield of the same feed in a refining line."
+  ]
+  quest.5200000000000019.title: "The refining shift"
+  quest.5200000000000019.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000019.quest_desc: [
+    "Finish a smelting job in the refinery. When the feed has several uses, check that a furnace recipe exists."
+  ]
+  quest.5200000000000304.title: "Take the concentrate"
+  quest.5200000000000304.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000304.quest_desc: [
+    "Run the dry separator. Store the tailings until water and power are available to recover them."
+  ]
+  quest.5200000000001354.title: "Keep the sludge"
+  quest.5200000000001354.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001354.quest_desc: [
+    "Centrifuge mixed tailings. Leave room for every solid byproduct. A blocked outlet can hold the entire batch."
+  ]
+  quest.5200000000000401.title: "Rust-colored bands"
+  quest.5200000000000401.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000401.quest_desc: [
+    "Wash banded ore and separate its iron and copper concentrates. Their next destinations are different furnaces."
+  ]
+  quest.5200000000001355.title: "Nickel parts with sulfur"
+  quest.5200000000001355.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001355.quest_desc: [
+    "Wash a nickel sulfide batch. Send the nickel concentrate onward and reserve a route for sulfur recovery."
+  ]
+  quest.5200000000001356.title: "Capture the off-gas"
+  quest.5200000000001356.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001356.quest_desc: [
+    "Roast a sulfur-bearing feed. Capture sulfur dioxide in a dedicated gas line for the next reaction."
+  ]
+  quest.5200000000001357.title: "Another pass"
+  quest.5200000000001357.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001357.quest_desc: [
+    "Convert roast gas to sulfur trioxide. Check the contact bed before routing gas to absorption."
+  ]
+  quest.5200000000001358.title: "Into solution"
+  quest.5200000000001358.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001358.quest_desc: [
+    "Complete absorption and collect sulfuric solution. Connect the leaching station and leave a route for recovered acid."
+  ]
+  quest.5200000000001359.title: "Copper recovered"
+  quest.5200000000001359.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001359.quest_desc: [
+    "Electrolyze copper solution and recover copper and reusable acid. Feed the recovered liquid back before topping up."
+  ]
+  quest.5200000000001360.title: "Close the nickel loop"
+  quest.5200000000001360.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001360.quest_desc: [
+    "Plate nickel from solution. Store oxygen separately so a backed-up gas line is easy to distinguish from a power cut."
+  ]
+  quest.5200000000001361.title: "Gold and its companions"
+  quest.5200000000001361.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001361.quest_desc: [
+    "Finish a wet gold process. Check the secondary outputs before deciding what to ship."
+  ]
+  quest.5200000000001362.title: "Send the water back"
+  quest.5200000000001362.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001362.quest_desc: [
+    "Reclaim wash water in the chemical tower. Return it to the washer before sizing the fresh water pump."
+  ]
+  quest.5200000000001363.title: "Less rock, more titanium"
+  quest.5200000000001363.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001363.quest_desc: [
+    "Wash offworld ironsand. Compare cargo space for concentrate and raw feed. Keep iron at the mine for construction."
+  ]
+  quest.5200000000001364.title: "Iron left behind"
+  quest.5200000000001364.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001364.quest_desc: [
+    "Finish acid treatment of titanium feed. Use the dry route when a ship is waiting and return here once recovery is ready."
+  ]
+  quest.5200000000001365.title: "Morning at the pit"
+  quest.5200000000001365.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001365.quest_desc: [
+    "Run the open pit on a real seam. Locate its working area with the projection and check that reserves remain."
+  ]
+  quest.5200000000000501.title: "Lights on the visor"
+  quest.5200000000000501.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000501.quest_desc: [
+    "Equip the visor and hold the scan key. Even an empty sweep confirms that the device is online."
+  ]
+  quest.5200000000000502.title: "Turn the outlet"
+  quest.5200000000000502.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000502.quest_desc: [
+    "Aim at a machine and use the wrench preview to change the outlet. Check the arrow before extending the line."
+  ]
+  quest.5200000000000503.title: "Out of reach"
+  quest.5200000000000503.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000503.quest_desc: [
+    "Use the portable laser to extract material at range. If the beam hits an obstacle, move until the seam is in view."
+  ]
+  quest.5200000000000507.title: "Pocket reserve"
+  quest.5200000000000507.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000507.quest_desc: [
+    "Hold a charged field cell offhand and sneak-use a depleted extractor. Complete a transfer into the tool."
+  ]
+  quest.5200000000000506.title: "Back on charge"
+  quest.5200000000000506.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000506.quest_desc: [
+    "Recharge a piece of equipment at the dock. Move a full tool out to free the bay for the next one."
+  ]
+  quest.5200000000000508.title: "Walk the line"
+  quest.5200000000000508.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000508.quest_desc: [
+    "Probe a conveyor. If an outpost runs short, start at the last jam and trace the line upstream."
+  ]
+  quest.5200000000000504.title: "A wider sweep"
+  quest.5200000000000504.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000504.quest_desc: [
+    "Upgrade visor optics at the service bench. The original visor becomes a longer-range survey tool."
+  ]
+  quest.5200000000000505.title: "Refit the beam"
+  quest.5200000000000505.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000505.quest_desc: [
+    "Upgrade the extractor on the bench. Check the remaining charge and wear before another trip."
+  ]
+  quest.5200000000000908.title: "Ground test first"
+  quest.5200000000000908.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000908.quest_desc: [
+    "Complete a jetpack test, equip the charged pack and hold jump for powered lift. Practice easing off close to the ground."
+  ]
+  quest.5200000000001370.title: "Full suit check"
+  quest.5200000000001370.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001370.quest_desc: [
+    "Wear the full EVA suit and launch with the powered chest rig. The helmet relays a carried visor. Boots help on landing and leggings shield against heat."
+  ]
+  quest.5200000000001371.title: "Through the dust"
+  quest.5200000000001371.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001371.quest_desc: [
+    "Fit the pulse head at a service bench. Its longer reach still depends on regular repairs and power."
+  ]
+  quest.5200000000001372.title: "Bring it back worn"
+  quest.5200000000001372.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001372.quest_desc: [
+    "Repair a pulse extractor, powered chest rig or jetpack at the bench. A repair restores durability. Recharge separately."
+  ]
+  quest.5200000000000005.title: "Beyond the safe zone"
+  quest.5200000000000005.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000005.quest_desc: [
+    "Bind a home station and an outpost with the terminal. This only registers the sites. Waves wait for your signal and supply lines work on Peaceful."
+  ]
+  quest.5200000000000911.title: "A watch supply"
+  quest.5200000000000911.quest_subtitle: "Carry the item · Keep it"
+  quest.5200000000000911.quest_desc: [
+    "If you plan to defend the site, carry a coil round and route the rest to the sentry line."
+  ]
+  quest.5200000000000912.title: "Cover the approach"
+  quest.5200000000000912.quest_subtitle: "Carry the item · Keep it"
+  quest.5200000000000912.quest_desc: [
+    "Carry a sentry for the front. Keep its field of fire clear and place stores behind it."
+  ]
+  quest.5200000000000006.title: "Hold the line"
+  quest.5200000000000006.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000006.quest_desc: [
+    "Start a defense and hold until it ends. Restore supply before the next battle. The timing is yours."
+  ]
+  quest.5200000000000913.title: "After the storm"
+  quest.5200000000000913.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000913.quest_desc: [
+    "Activate a surge with a core fragment and defend the outpost. Withdrawing never erases completed waybills."
+  ]
+  quest.5200000000000404.title: "A quiet watch"
+  quest.5200000000000404.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000404.quest_desc: [
+    "Place a receiving station near the outpost. Deliver team supplies there. Frontier Supply recognizes this receipt without starting a battle."
+  ]
+  quest.5200000000000601.title: "At the dispatch desk"
+  quest.5200000000000601.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000601.quest_desc: [
+    "Open the dispatch desk and look for an unsigned waybill. Check whether cargo is waiting for stock, in flight or held at the receiver."
+  ]
+  quest.5200000000000602.title: "Repeat a run"
+  quest.5200000000000602.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000602.quest_desc: [
+    "Copy a short-haul order. Keep its endpoints and settings while starting with a clean delivery record."
+  ]
+  quest.5200000000000603.title: "Hold departure"
+  quest.5200000000000603.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000603.quest_desc: [
+    "Pause or resume an order before it departs. Use the break to reroute without filling a temporary warehouse."
+  ]
+  quest.5200000000000604.title: "One more piloted trip"
+  quest.5200000000000604.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000604.quest_desc: [
+    "Load cargo in the ship's hold and pilot it back from the second system. Be seated with freight aboard at touchdown."
+  ]
+  quest.5200000000000605.title: "The pilot gets a break"
+  quest.5200000000000605.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000605.quest_desc: [
+    "Complete Freight Autonomy to enable loaded return legs. Save your next personal flight for a sunrise."
+  ]
+  quest.6200000000000004.title: "A frame in reserve"
+  quest.6200000000000004.quest_subtitle: "Carry the item · Keep it"
+  quest.6200000000000004.quest_desc: [
+    "Carry a standard frame. Set aside stock for expansion so a new workshop never costs a working machine."
+  ]
+  quest.6200000000000005.title: "The first rotation"
+  quest.6200000000000005.quest_subtitle: "Carry the item · Keep it"
+  quest.6200000000000005.quest_desc: [
+    "Keep a basic motor handy for drills, small workstations and the assembly line itself."
+  ]
+  quest.6200000000000006.title: "A manual cutoff"
+  quest.6200000000000006.quest_subtitle: "Carry the item · Keep it"
+  quest.6200000000000006.quest_desc: [
+    "Bring a redstone torch. Pause upstream machines that support redstone control before service."
+  ]
+  quest.5200000000001001.title: "A magnetic center"
+  quest.5200000000001001.quest_subtitle: "Carry the item · Keep it"
+  quest.5200000000001001.quest_desc: [
+    "Deliver a magnetic coil to the power shop. Shared motor and turbine stock deserves its own bin."
+  ]
+  quest.6200000000000016.title: "Turbine on standby"
+  quest.6200000000000016.quest_subtitle: "Carry the item · Keep it"
+  quest.6200000000000016.quest_desc: [
+    "Keep a turbine for the flight crew. Split the supply between propulsion and generation."
+  ]
+  quest.5200000000001201.title: "A standard gear"
+  quest.5200000000001201.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001201.quest_desc: [
+    "Assemble steel gears. A common drive component saves a spare-parts trip to the mine."
+  ]
+  quest.5200000000000402.title: "Hold it steady"
+  quest.5200000000000402.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000402.quest_desc: [
+    "Assemble a ram for separators and presses. Reserve supply for recurring orders first."
+  ]
+  quest.5200000000000403.title: "Reinforce the shop"
+  quest.5200000000000403.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000403.quest_desc: [
+    "Assemble a reinforced frame for heavier stations. The original frame remains part of the job."
+  ]
+  quest.5200000000001002.title: "Signal isolation"
+  quest.5200000000001002.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001002.quest_desc: [
+    "Assemble a relay board. Split industrial control orders from the feed for precision circuits."
+  ]
+  quest.6200000000000012.title: "Relieve the first drill"
+  quest.6200000000000012.quest_subtitle: "Team record · Click for recipes"
+  quest.6200000000000012.quest_desc: [
+    "Complete an electric drill at the assembler. Run the power cable before swapping machines to avoid starving the furnace."
+  ]
+  quest.6200000000000013.title: "Set the tension"
+  quest.6200000000000013.quest_subtitle: "Team record · Click for recipes"
+  quest.6200000000000013.quest_desc: [
+    "Manufacture timed belts. This records the production job. The logistics crew checks actual delivery separately."
+  ]
+  quest.6200000000000010.title: "Read the projection"
+  quest.6200000000000010.quest_subtitle: "Carry the item · Keep it"
+  quest.6200000000000010.quest_desc: [
+    "Bring the projector to a controller. Start with the foundation slice and pin a missing part to locate its positions."
+  ]
+  quest.6200000000000011.title: "Stage supplies on site"
+  quest.6200000000000011.quest_subtitle: "Carry the item · Keep it"
+  quest.6200000000000011.quest_desc: [
+    "Bring a construction crate for large builds. Stage materials and confirm the substitution plan before committing."
+  ]
+  quest.5200000000001203.title: "The power spine"
+  quest.5200000000001203.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001203.quest_desc: [
+    "Assemble an insulated power spine. It belongs inside a structure. Run a rated cable between buildings."
+  ]
+  quest.5200000000001003.title: "Keep moisture out"
+  quest.5200000000001003.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001003.quest_desc: [
+    "Assemble a sealed frame. Save these for wet processing and clean equipment."
+  ]
+  quest.5200000000001209.title: "Manifold test"
+  quest.5200000000001209.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001209.quest_desc: [
+    "Press a sealed manifold. Separate liquid and gas routing and leave access to the valves."
+  ]
+  quest.5200000000000405.title: "Bring light to a point"
+  quest.5200000000000405.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000000405.quest_desc: [
+    "Assemble a focusing lens. Reserve optics for survey equipment when expanding the cleanroom."
+  ]
+  quest.6200000000000017.title: "A particle chamber"
+  quest.6200000000000017.quest_subtitle: "Team record · Click for recipes"
+  quest.6200000000000017.quest_desc: [
+    "Manufacture a particle container. Keep some for thrusters before high-energy orders take the stock."
+  ]
+  quest.5200000000001005.title: "A carbon film"
+  quest.5200000000001005.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001005.quest_desc: [
+    "Produce graphene in the tower. Route the film to dispatch chips and sail production."
+  ]
+  quest.5200000000001006.title: "Close enough"
+  quest.5200000000001006.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001006.quest_desc: [
+    "Finish the crystal reaction. Use a gas holder to smooth interruptions before opening the next line."
+  ]
+  quest.5200000000001007.title: "A brace for the hold"
+  quest.5200000000001007.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001007.quest_desc: [
+    "Build a cargo brace. Fit it to a parked ship and check the new allowance in the manifest."
+  ]
+  quest.5200000000001380.title: "First oil"
+  quest.5200000000001380.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001380.quest_desc: [
+    "Pump crude from an oil deposit with a derrick. Verify output into an empty tank before running a long pipe."
+  ]
+  quest.5200000000001381.title: "Sorted by boiling point"
+  quest.5200000000001381.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001381.quest_desc: [
+    "Distill a crude oil batch. Send light cuts to cracking and keep the heavy fraction for another pass."
+  ]
+  quest.5200000000001382.title: "Shorter chains"
+  quest.5200000000001382.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001382.quest_desc: [
+    "Crack a feed in the continuous reactor. Route ethylene to polymerization and hydrogen to a useful load."
+  ]
+  quest.5200000000001383.title: "Long chains again"
+  quest.5200000000001383.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001383.quest_desc: [
+    "Polymerize ethylene. Reserve polyethylene for sheets and precision seals. The tar line can now take other jobs."
+  ]
+  quest.5200000000001384.title: "A sheet with a second use"
+  quest.5200000000001384.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001384.quest_desc: [
+    "Cut polymer sheet and collect both panels and insulating tape. Keep both exits clear."
+  ]
+  quest.5200000000001385.title: "Cool down and return"
+  quest.5200000000001385.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001385.quest_desc: [
+    "Recondition hot coolant in the tower. Check the cold side of the loop before boosting production."
+  ]
+  quest.5200000000001008.title: "After separation"
+  quest.5200000000001008.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001008.quest_desc: [
+    "Complete photon separation. Reserve an outlet for hydrogen. Send the main product to containment and the gas back to chemistry."
+  ]
+  quest.5200000000001009.title: "An empty vessel"
+  quest.5200000000001009.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001009.quest_desc: [
+    "Build a containment sphere on the precision line. Keep a buffer of empty vessels before running fuel packaging continuously."
+  ]
+  quest.5200000000001010.title: "An unattended sunset"
+  quest.5200000000001010.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001010.quest_desc: [
+    "Use deep space studies to unlock automatic replenishment. Set a target on the ring and keep the ejector stocked."
+  ]
+  quest.5200000000001386.title: "Relief sails"
+  quest.5200000000001386.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001386.quest_desc: [
+    "Have the automated ejector replace a retired sail. Once the target is full, it waits for another expiry."
+  ]
+  quest.5200000000001387.title: "Parallel delivery"
+  quest.5200000000001387.quest_subtitle: "Team record · Click for recipes"
+  quest.5200000000001387.quest_desc: [
+    "Complete multiple batches together on a capable fabrication line. Check work cells, available feed and inlet power."
+  ]
+}

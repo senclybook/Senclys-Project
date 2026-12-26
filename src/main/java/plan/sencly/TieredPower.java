@@ -1,5 +1,7 @@
 package plan.sencly;
 
+import static plan.sencly.Words.tr;
+
 import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
@@ -36,7 +38,7 @@ import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredItem;
 
 /**
- * Self-contained tiered power generation & DSP-style Energy Exchanger suite.
+ * Self-contained tiered power generation & orbital Energy Exchanger suite.
  * All generators push natively through PowerGrid.distribute (cables + overhead poles + accumulators).
  */
 public final class TieredPower {
@@ -255,7 +257,9 @@ public final class TieredPower {
         @Override int produce(ServerLevel world) {
             if (stored >= WIND_CAP) return 0;
             boolean open = world.canSeeSky(worldPosition.above()) && world.isEmptyBlock(worldPosition.above());
-            return windOutput(worldPosition.getY(), open, world.isRaining(), world.isThundering());
+            int output=windOutput(worldPosition.getY(),open,world.isRaining(),world.isThundering());
+            var planet=WorldAtlas.planet(world).orElse(null);
+            return planet==null||planet.home()?output:Math.round(output*planet.wind()/1000f);
         }
         @Override void writeJade(CompoundTag tag) {
             super.writeJade(tag);
@@ -287,7 +291,9 @@ public final class TieredPower {
         @Override int produce(ServerLevel world) {
             if (stored >= SOLAR_CAP) return 0;
             boolean sky = world.dimensionType().hasSkyLight() && world.canSeeSky(worldPosition.above());
-            return solarOutput(sky, world.isDay(), world.isRaining(), world.isThundering());
+            int output=solarOutput(sky,world.isDay(),world.isRaining(),world.isThundering());
+            var planet=WorldAtlas.planet(world).orElse(null);
+            return planet==null||planet.home()?output:Math.round(output*planet.surfaceLight()/1000f);
         }
         @Override void writeJade(CompoundTag tag) {
             super.writeJade(tag);
@@ -483,7 +489,7 @@ public final class TieredPower {
             String modeKey = dischargeMode ? "message.sencly.energy_exchanger.discharge" : "message.sencly.energy_exchanger.charge";
             int cellFe = cell.isEmpty() ? -1 : getCellEnergy(cell);
             p.displayClientMessage(Component.translatable(modeKey,
-                cellFe < 0 ? "无电池" : cellFe + "/" + CELL_CAP + " FE", buffer, EXCHANGER_CAP), true);
+                cellFe < 0 ? tr("dock.missing") : cellFe + "/" + CELL_CAP + " FE", buffer, EXCHANGER_CAP), true);
         }
 
         void writeJade(CompoundTag tag) {

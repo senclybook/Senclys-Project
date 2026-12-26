@@ -15,10 +15,10 @@
       "item": "sencly:superconducting_ring"
     },
     "M": {
-      "item": "sencly:motor_luv"
+      "item": "sencly:maglev_motor"
     },
     "C": {
-      "item": "sencly:conveyor_luv"
+      "item": "sencly:guide_rail"
     }
   },
   "result": {

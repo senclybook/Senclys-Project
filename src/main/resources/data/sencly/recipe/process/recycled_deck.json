@@ -1,0 +1,27 @@
+{
+  "type": "sencly:process",
+  "station": "servo_press",
+  "ticks": 60,
+  "rate": 230,
+  "requires": "shipbuilding",
+  "inputs": [
+    {
+      "id": "sencly:recovery_pellet",
+      "count": 4
+    },
+    {
+      "id": "sencly:alloy_steel",
+      "count": 1
+    },
+    {
+      "id": "sencly:load_beam",
+      "count": 1
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:berth_deck",
+      "count": 40
+    }
+  ]
+}

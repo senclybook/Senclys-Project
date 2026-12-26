@@ -1,0 +1,39 @@
+{
+  "type": "sencly:process",
+  "station": "processing_array",
+  "ticks": 110,
+  "rate": 1170,
+  "requires": "recovery",
+  "inputs": [
+    {
+      "id": "sencly:spent_catalyst",
+      "count": 4
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:nickel_mesh",
+      "count": 2
+    },
+    {
+      "id": "sencly:nickel_ingot",
+      "count": 1
+    },
+    {
+      "id": "sencly:nickel_oxide",
+      "count": 1
+    }
+  ],
+  "feeds": [
+    {
+      "id": "minecraft:water",
+      "amount": 500
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:spent_wash",
+      "amount": 350
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "type": "sencly:process",
+  "station": "reaction_plant",
+  "ticks": 105,
+  "rate": 3050,
+  "requires": "continuous_chemistry",
+  "products": [
+    {
+      "id": "sencly:polyethylene",
+      "count": 10
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:ethylene",
+      "amount": 1000
+    }
+  ],
+  "catalyst": {
+    "id": "sencly:polymer_catalyst",
+    "count": 1
+  },
+  "life": 40,
+  "window": {
+    "min_k": 345,
+    "max_k": 460,
+    "min_bar": 20,
+    "max_bar": 60
+  }
+}

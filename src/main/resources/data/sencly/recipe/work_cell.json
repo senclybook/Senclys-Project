@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "orbital_fabrication",
+  "ticks": 120,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:vector_motor"
+    },
+    "B": {
+      "item": "sencly:alignment_stage"
+    },
+    "C": {
+      "item": "sencly:sealed_frame"
+    },
+    "D": {
+      "item": "sencly:photonic_core"
+    }
+  },
+  "result": {
+    "id": "sencly:work_cell",
+    "count": 4
+  }
+}

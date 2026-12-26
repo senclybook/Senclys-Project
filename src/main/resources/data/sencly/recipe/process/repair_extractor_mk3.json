@@ -1,0 +1,23 @@
+{
+  "type": "sencly:process",
+  "station": "equipment_bench",
+  "ticks": 60,
+  "rate": 70,
+  "requires": "titanium_metallurgy",
+  "inputs": [
+    {
+      "id": "sencly:extractor_mk3",
+      "count": 1
+    },
+    {
+      "id": "sencly:service_kit",
+      "count": 1
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:extractor_mk3",
+      "count": 1
+    }
+  ]
+}

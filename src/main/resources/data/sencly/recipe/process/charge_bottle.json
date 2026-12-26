@@ -1,0 +1,50 @@
+{
+  "type": "sencly:process",
+  "station": "processing_array",
+  "ticks": 240,
+  "rate": 9600,
+  "requires": "annihilation_containment",
+  "stages": 3,
+  "inputs": [
+    {
+      "id": "sencly:annihilation_sphere",
+      "count": 2
+    },
+    {
+      "id": "sencly:antimatter",
+      "count": 4
+    },
+    {
+      "id": "sencly:stellar_chip",
+      "count": 1
+    },
+    {
+      "id": "sencly:carbon_nanotube",
+      "count": 6
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:antimatter_fuel_rod",
+      "count": 2
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:coolant",
+      "amount": 400
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:hot_coolant",
+      "amount": 400
+    }
+  ],
+  "window": {
+    "min_k": 60,
+    "max_k": 120,
+    "min_bar": 1,
+    "max_bar": 2
+  }
+}

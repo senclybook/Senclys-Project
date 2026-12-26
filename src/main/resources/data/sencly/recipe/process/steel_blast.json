@@ -1,0 +1,49 @@
+{
+  "type": "sencly:process",
+  "station": "blast_stack",
+  "ticks": 146,
+  "rate": 4700,
+  "requires": "industrial_furnace",
+  "inputs": [
+    {
+      "id": "sencly:iron_concentrate",
+      "count": 12
+    },
+    {
+      "id": "sencly:nickel_ingot",
+      "count": 2
+    },
+    {
+      "id": "sencly:coke",
+      "count": 4
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:alloy_steel",
+      "count": 16
+    },
+    {
+      "id": "sencly:recovery_pellet",
+      "count": 2
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:oxygen",
+      "amount": 1000
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:synthesis_gas",
+      "amount": 1000
+    }
+  ],
+  "window": {
+    "min_k": 1710,
+    "max_k": 2050,
+    "min_bar": 4,
+    "max_bar": 12
+  }
+}

@@ -1,5 +1,7 @@
 package plan.sencly.arrival;
 
+import static plan.sencly.Words.tr;
+
 import plan.sencly.Route;
 import plan.sencly.Sencly;
 
@@ -194,10 +196,9 @@ public final class Wreck {
             }
             double dx=target.getX()+.5-player.getX(),dz=target.getZ()+.5-player.getZ();
             int angle=Math.floorMod((int)Math.round(Math.atan2(dx,-dz)*4/Math.PI),8);
-            String dir=new String[]{"北","东北","东","东南","南","西南","西","西北"}[angle];
-            String msg=d<5?"§e长明号  ·  右键蓝白舱灯下的木桶领取物资":
-                "§6长明号信标  §f"+dir+"  "+(int)Math.ceil(d)+" 米    §b"+target.toShortString()+"    §7[J] 任务";
-            player.displayClientMessage(Component.literal(msg),true);
+            var dir=tr("bearing."+angle);
+            var msg=d<5?tr("wreck.near"):tr("wreck.track",dir,(int)Math.ceil(d),target.toShortString());
+            player.displayClientMessage(msg,true);
         }
     }
 }

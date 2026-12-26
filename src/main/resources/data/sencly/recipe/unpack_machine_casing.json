@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "A"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:pallet_machine_casing"
+    }
+  },
+  "result": {
+    "id": "sencly:machine_casing",
+    "count": 9
+  }
+}

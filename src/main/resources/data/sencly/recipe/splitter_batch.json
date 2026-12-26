@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    " B ",
+    "BCB",
+    " B "
+  ],
+  "key": {
+    "B": {
+      "item": "sencly:belt"
+    },
+    "C": {
+      "item": "sencly:circuit"
+    }
+  },
+  "result": {
+    "id": "sencly:splitter",
+    "count": 4
+  }
+}

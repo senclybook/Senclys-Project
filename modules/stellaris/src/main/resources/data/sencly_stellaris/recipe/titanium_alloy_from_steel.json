@@ -3,7 +3,7 @@
   "station": "induction_furnace",
   "requires": "titanium_metallurgy",
   "ticks": 120,
-  "rate": 64,
+  "rate": 480,
   "inputs": [
     {
       "id": "sencly_stellaris:titanium_ingot",

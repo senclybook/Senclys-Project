@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "sencly:block/plant_power_inlet"
+    }
+  }
+}

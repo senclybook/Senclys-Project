@@ -1,0 +1,27 @@
+{
+  "type": "sencly:assembly",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:turbine"
+    },
+    "B": {
+      "item": "sencly:sealed_frame"
+    },
+    "C": {
+      "item": "sencly:process_board"
+    },
+    "D": {
+      "item": "sencly:plant_cable"
+    }
+  },
+  "result": {
+    "id": "sencly:particle_container",
+    "count": 2
+  },
+  "ticks": 168,
+  "requires": "precision"
+}

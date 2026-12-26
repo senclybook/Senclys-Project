@@ -1,0 +1,19 @@
+{
+  "type": "sencly:research_shaped",
+  "category": "redstone",
+  "pattern": [
+    "AAA",
+    "AAA",
+    "AAA"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:freight_trunk"
+    }
+  },
+  "result": {
+    "id": "sencly:pallet_freight_trunk",
+    "count": 1
+  },
+  "requires": "planetary_logistics"
+}

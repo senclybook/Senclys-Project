@@ -1,0 +1,31 @@
+{
+  "type": "sencly:process",
+  "station": "vacuum_furnace",
+  "ticks": 150,
+  "rate": 72,
+  "requires": "energy",
+  "inputs": [
+    {
+      "id": "minecraft:coal",
+      "count": 4
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:coke",
+      "count": 3
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:coal_tar",
+      "amount": 500
+    }
+  ],
+  "window": {
+    "min_k": 710,
+    "max_k": 980,
+    "min_bar": 1,
+    "max_bar": 4
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "sencly:research_shaped",
+  "category": "redstone",
+  "pattern": [
+    "A"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:pallet_pipe_rack"
+    }
+  },
+  "result": {
+    "id": "sencly:pipe_rack",
+    "count": 9
+  },
+  "requires": "chemistry"
+}

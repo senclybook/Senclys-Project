@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "structure",
+  "ticks": 135,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:relay_board"
+    },
+    "B": {
+      "item": "sencly:processor"
+    },
+    "C": {
+      "item": "oritech:electrum_ingot"
+    },
+    "D": {
+      "item": "sencly:silicon_wafer"
+    }
+  },
+  "result": {
+    "id": "sencly:process_board",
+    "count": 4
+  }
+}

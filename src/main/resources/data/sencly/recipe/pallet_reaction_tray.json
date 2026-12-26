@@ -1,0 +1,19 @@
+{
+  "type": "sencly:research_shaped",
+  "category": "redstone",
+  "pattern": [
+    "AAA",
+    "AAA",
+    "AAA"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:reaction_tray"
+    }
+  },
+  "result": {
+    "id": "sencly:pallet_reaction_tray",
+    "count": 1
+  },
+  "requires": "chemistry"
+}

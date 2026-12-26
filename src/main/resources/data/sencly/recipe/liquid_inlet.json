@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "chemistry",
+  "ticks": 36,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:feed_pump"
+    },
+    "B": {
+      "item": "sencly:pipe_rack"
+    },
+    "C": {
+      "item": "sencly:chem_casing"
+    },
+    "D": {
+      "item": "sencly:fluid_pipe"
+    }
+  },
+  "result": {
+    "id": "sencly:liquid_inlet",
+    "count": 4
+  }
+}

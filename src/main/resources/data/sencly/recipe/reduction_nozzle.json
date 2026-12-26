@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "metallurgy",
+  "ticks": 44,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:refractory_lining"
+    },
+    "B": {
+      "item": "sencly:exhaust_duct"
+    },
+    "C": {
+      "item": "sencly:copper_bus"
+    },
+    "D": {
+      "item": "sencly:feed_pump"
+    }
+  },
+  "result": {
+    "id": "sencly:reduction_nozzle",
+    "count": 4
+  }
+}

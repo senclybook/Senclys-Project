@@ -1,0 +1,29 @@
+{
+  "type": "sencly:fabrication",
+  "requires": "planetary_logistics",
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:timing_belt",
+      "count": 6
+    },
+    {
+      "id": "sencly:logistics_casing",
+      "count": 2
+    },
+    {
+      "id": "sencly:ducted_fan",
+      "count": 1
+    },
+    {
+      "id": "sencly:roller_set",
+      "count": 4
+    }
+  ],
+  "ticks": 80,
+  "rate": 400,
+  "result": {
+    "id": "sencly:freight_trunk",
+    "count": 24
+  }
+}

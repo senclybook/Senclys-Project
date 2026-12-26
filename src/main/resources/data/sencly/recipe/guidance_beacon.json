@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "energy",
+  "ticks": 28,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "minecraft:redstone"
+    },
+    "B": {
+      "item": "sencly:copper_wire"
+    },
+    "C": {
+      "item": "sencly:research_glass"
+    },
+    "D": {
+      "item": "sencly:relay_board"
+    }
+  },
+  "result": {
+    "id": "sencly:guidance_beacon",
+    "count": 12
+  }
+}

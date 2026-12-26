@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "mechanization",
+  "ticks": 140,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:pick_head"
+    },
+    "B": {
+      "item": "sencly:timing_tensioner"
+    },
+    "C": {
+      "item": "sencly:servo_motor"
+    },
+    "D": {
+      "item": "sencly:press_ram"
+    }
+  },
+  "result": {
+    "id": "sencly:mineral_separator",
+    "count": 1
+  }
+}

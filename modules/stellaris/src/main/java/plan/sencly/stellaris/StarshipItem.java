@@ -1,5 +1,7 @@
 package plan.sencly.stellaris;
 
+import static plan.sencly.Words.tr;
+
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -55,8 +57,12 @@ public final class StarshipItem extends Item {
         BlockPos placePos = ctx.getClickedPos().relative(ctx.getClickedFace());
         if (ctx.getPlayer() instanceof ServerPlayer sp
                 && (!sp.mayBuild() || !serverLevel.mayInteract(sp, placePos))) {
-            Sencly.tell(sp, "此区域受保护，无法部署星际飞船。");
+            Sencly.tell(sp,tr("ship.protected"));
             return InteractionResult.FAIL;
+        }
+        if(!(ctx.getPlayer() instanceof ServerPlayer operator))return InteractionResult.FAIL;
+        if(!operator.isCreative()&&!Stellaris.canDepart(operator)&&serverLevel.dimension()==Level.OVERWORLD){
+            FlightChart.tell(operator,"need_flight");return InteractionResult.FAIL;
         }
         int fuel = readFuel(ctx.getItemInHand());
         float yaw = ctx.getPlayer() != null ? ctx.getPlayer().getYRot() : 0.0f;
@@ -64,7 +70,10 @@ public final class StarshipItem extends Item {
             serverLevel, placePos.getX() + 0.5, placePos.getY() + 0.05, placePos.getZ() + 0.5, yaw, fuel);
         ship.restoreAnvilData(ctx.getItemInHand());
         CustomData packed = ctx.getItemInHand().get(DataComponents.CUSTOM_DATA);
-        if (packed != null) ship.restoreReturnCoords(packed.copyTag().getCompound("ReturnCoords"));
+        if(packed!=null){
+            var data=packed.copyTag();ship.restoreReturnCoords(data.getCompound("ReturnCoords"));ship.hold.load(data);
+        }
+        if(!ship.hold.claim(operator)){FlightChart.tell(operator,"other");return InteractionResult.FAIL;}
         // Never deploy inside the player (clicking the block under your feet used to spawn the hull around you and
         // push you on top of it). If the clicked spot overlaps a player, slide the ship forward along the look/facing
         // direction until the whole enlarged hull has clearance.
@@ -93,7 +102,7 @@ public final class StarshipItem extends Item {
         }
         if (!placed) {
             if (ctx.getPlayer() instanceof ServerPlayer sp) {
-                Sencly.tell(sp, "舰体周围空间不足，请面对开阔处、离墙远一点再部署。");
+                Sencly.tell(sp,tr("ship.clear"));
             }
             return InteractionResult.FAIL;
         }
@@ -101,8 +110,7 @@ public final class StarshipItem extends Item {
         serverLevel.playSound(null, ship.blockPosition(), SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.65f, 1.35f);
         if (ctx.getPlayer() instanceof ServerPlayer sp) {
             if (!sp.isCreative()) ctx.getItemInHand().shrink(1);
-            Sencly.tell(sp, "星际飞船已部署在正前方（燃料 " + (fuel * 100 / StarshipEntity.MAX_FUEL)
-                + "%）：走近后空手右键登舱；W/S 推进、Space 爬升、Ctrl 下降、G 脉冲、左键采矿；潜行右键收纳。");
+            Sencly.tell(sp,tr("ship.ready",fuel*100/StarshipEntity.MAX_FUEL,FlightChart.key("chart"),FlightChart.key("pulse_drive")));
         }
         return InteractionResult.CONSUME;
     }
@@ -125,8 +133,7 @@ public final class StarshipItem extends Item {
     public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> out, TooltipFlag flag) {
         int fuel = readFuel(stack);
         out.add(Component.translatable("tip.sencly_stellaris.starship").withStyle(ChatFormatting.AQUA));
-        out.add(Component.translatable("tip.sencly_stellaris.starship.2").withStyle(ChatFormatting.GRAY));
-        out.add(Component.literal("燃料储量：" + (fuel * 100 / StarshipEntity.MAX_FUEL) + "%（"
-            + fuel + "/" + StarshipEntity.MAX_FUEL + "）").withStyle(ChatFormatting.GOLD));
+        out.add(Component.translatable("tip.sencly_stellaris.starship.2",FlightChart.key("chart")).withStyle(ChatFormatting.GRAY));
+        out.add(tr("ship.fuel",fuel*100/StarshipEntity.MAX_FUEL,fuel,StarshipEntity.MAX_FUEL).withStyle(ChatFormatting.GOLD));
     }
 }

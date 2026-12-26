@@ -3,7 +3,7 @@
   "station": "lithography_array",
   "requires": "orbital_fabrication",
   "ticks": 160,
-  "rate": 96,
+  "rate": 1140,
   "inputs": [
     {
       "id": "sencly:logic_die",

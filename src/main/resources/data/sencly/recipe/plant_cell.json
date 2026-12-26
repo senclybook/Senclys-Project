@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "grid_engineering",
+  "ticks": 100,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:accumulator"
+    },
+    "B": {
+      "item": "sencly:energy_substrate"
+    },
+    "C": {
+      "item": "sencly:plant_cable"
+    },
+    "D": {
+      "item": "sencly:relay_board"
+    }
+  },
+  "result": {
+    "id": "sencly:plant_cell",
+    "count": 1
+  }
+}

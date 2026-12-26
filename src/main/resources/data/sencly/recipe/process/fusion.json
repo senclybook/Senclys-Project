@@ -1,0 +1,39 @@
+{
+  "type": "sencly:process",
+  "station": "fusion_station",
+  "ticks": 500,
+  "rate": 36000,
+  "requires": "fusion",
+  "inputs": [
+    {
+      "id": "sencly:fusion_pellet",
+      "count": 1
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:deuterium",
+      "amount": 125
+    },
+    {
+      "id": "sencly:coolant",
+      "amount": 500
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:helium",
+      "amount": 125
+    },
+    {
+      "id": "sencly:hot_coolant",
+      "amount": 500
+    }
+  ],
+  "window": {
+    "min_k": 1200,
+    "max_k": 4000,
+    "min_bar": 30,
+    "max_bar": 250
+  }
+}

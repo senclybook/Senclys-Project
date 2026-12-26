@@ -40,8 +40,11 @@ final class LiquidTank {
     static final DeferredBlock<TankBlock> TANK = Industry.BLOCKS.registerBlock(ID,
         TankBlock::new, Properties.of().strength(2.5F, 6).sound(SoundType.METAL).pushReaction(PushReaction.BLOCK));
     static final DeferredItem<BlockItem> ITEM = Sencly.ITEMS.registerItem(ID, p -> ItemHints.block(TANK.get(), p, ID));
+    static final DeferredBlock<TankBlock> GAS=Industry.BLOCKS.registerBlock("gas_holder",TankBlock::new,
+        Properties.of().strength(3,9).sound(SoundType.METAL).pushReaction(PushReaction.BLOCK));
+    static final DeferredItem<BlockItem> GAS_ITEM=Sencly.ITEMS.registerItem("gas_holder",p->ItemHints.block(GAS.get(),p,"gas_holder"));
     static final Supplier<BlockEntityType<Reservoir>> TYPE = Industry.TYPES.register(ID,
-        () -> BlockEntityType.Builder.of(Reservoir::new, TANK.get()).build(null));
+        () -> BlockEntityType.Builder.of(Reservoir::new, TANK.get(),GAS.get()).build(null));
 
     static void register(IEventBus bus) {
         bus.addListener(LiquidTank::capabilities);
@@ -54,7 +57,7 @@ final class LiquidTank {
 
     // A normal loot drop is an empty shell. Stop the break before drops and tool damage.
     private static void beforeBreak(BlockEvent.BreakEvent event) {
-        if (event.getState().is(TANK.get())
+        if (event.getState().getBlock() instanceof TankBlock
                 && event.getLevel().getBlockEntity(event.getPos()) instanceof Reservoir tank
                 && !tank.handler.isEmpty()) {
             event.setCanceled(true);
@@ -98,7 +101,8 @@ final class LiquidTank {
     }
 
     static final class Reservoir extends BlockEntity {
-        private final FluidTank handler = new FluidTank(CAPACITY) {
+        private final FluidTank handler = new FluidTank(CAPACITY,stack->
+                ProcessFluids.gas(stack)==Reservoir.this.getBlockState().is(GAS.get())) {
             @Override protected void onContentsChanged() {
                 // BlockEntity.setChanged also updates nearby comparators.
                 Reservoir.this.setChanged();
@@ -118,7 +122,7 @@ final class LiquidTank {
             FluidStack fluid = handler.getFluid();
             out.putInt("Cap", CAPACITY);
             out.putInt("Amount", fluid.getAmount());
-            if (!fluid.isEmpty()) out.putString("Fluid", fluid.getHoverName().getString());
+            if (!fluid.isEmpty()) out.putString("Fluid", fluid.getFluid().getFluidType().getDescriptionId(fluid));
         }
 
         @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {

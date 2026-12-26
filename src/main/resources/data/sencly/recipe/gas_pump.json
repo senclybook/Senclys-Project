@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "chemistry",
+  "ticks": 64,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:circulation_pump"
+    },
+    "B": {
+      "item": "sencly:gas_pipe"
+    },
+    "C": {
+      "item": "sencly:relay_board"
+    },
+    "D": {
+      "item": "sencly:reinforced_frame"
+    }
+  },
+  "result": {
+    "id": "sencly:gas_pump",
+    "count": 1
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "type": "sencly:process",
+  "station": "servo_press",
+  "ticks": 108,
+  "rate": 180,
+  "requires": "shipbuilding",
+  "inputs": [
+    {
+      "id": "sencly:sealed_manifold",
+      "count": 2
+    },
+    {
+      "id": "sencly:process_seal",
+      "count": 4
+    },
+    {
+      "id": "sencly:insulating_tape",
+      "count": 2
+    },
+    {
+      "id": "sencly:alloy_steel",
+      "count": 1
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:vacuum_joint",
+      "count": 6
+    }
+  ]
+}

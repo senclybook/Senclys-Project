@@ -38,7 +38,7 @@ public final class FactoryMute extends SavedData {
         return (s.getBlock() instanceof MachineBlock m && !m.belt) || s.is(Equipment.ALARM.get())
             || s.is(Warehouse.BLOCK.get()) || s.is(LiquidTank.TANK.get()) || s.is(LiquidPipes.PUMP.get())
             || s.is(CoalGenerator.BLOCK.get()) || s.is(PowerGrid.ACCUMULATOR.get()) || s.is(MatrixContent.LAB.get())
-            || s.is(ChemicalTower.REACTOR.get()) || s.is(TieredPower.THERMAL_BLOCK.get()) || s.is(DysonSwarm.RAIL_EJECTOR.get());
+            || s.getBlock() instanceof ProcessMachines.Controller || s.is(TieredPower.THERMAL_BLOCK.get()) || s.is(DysonSwarm.RAIL_EJECTOR.get());
     }
 
     private record Mount(String machine, Direction face) {}

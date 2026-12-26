@@ -1,0 +1,41 @@
+{
+  "type": "sencly:process",
+  "station": "fractionator",
+  "ticks": 120,
+  "rate": 3400,
+  "requires": "distillation",
+  "stages": 3,
+  "products": [
+    {
+      "id": "sencly:pitch",
+      "count": 2
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:heavy_oil",
+      "amount": 1000
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:light_fraction",
+      "amount": 500
+    },
+    {
+      "id": "sencly:distillate",
+      "amount": 350
+    }
+  ],
+  "catalyst": {
+    "id": "sencly:cracking_catalyst",
+    "count": 1
+  },
+  "life": 24,
+  "window": {
+    "min_k": 620,
+    "max_k": 780,
+    "min_bar": 2,
+    "max_bar": 8
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "type": "sencly:process",
+  "station": "vacuum_furnace",
+  "ticks": 100,
+  "rate": 220,
+  "requires": "wet_separation",
+  "inputs": [
+    {
+      "id": "sencly:nickel_oxide",
+      "count": 3
+    },
+    {
+      "id": "sencly:coke",
+      "count": 1
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:nickel_ingot",
+      "count": 2
+    }
+  ],
+  "window": {
+    "min_k": 700,
+    "max_k": 1200,
+    "min_bar": 1,
+    "max_bar": 4
+  }
+}

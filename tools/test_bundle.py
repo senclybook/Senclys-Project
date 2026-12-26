@@ -15,7 +15,6 @@ with TemporaryDirectory() as home, patch.dict(os.environ, JAVA_HOME=home):
     javac.touch()
     import bundle
     import build as builder
-    import smoke
 
 
 class ReleaseTests(unittest.TestCase):
@@ -73,7 +72,7 @@ class ReleaseTests(unittest.TestCase):
                 for texture in textures:
                     self.assertEqual(source.read(texture.relative_to(bundle.ROOT).as_posix()),
                                      texture.read_bytes())
-                self.assertIn("docs/qa/dsp-stage-checklist.md", source.namelist())
+                self.assertIn("docs/qa/acceptance.md", source.namelist())
                 for mirror in ("config/ftbquests/quests", "kubejs/server_scripts"):
                     for path in sorted((bundle.PACK / mirror).rglob("*")):
                         if not path.is_file():
@@ -172,19 +171,13 @@ class ReleaseTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         builder.validate_module(jar)
 
-    def test_smoke_modules(self):
+    def test_release_modules_are_compiled_once(self):
         folder = Path("mods")
         mods = (builder.MOD, builder.ARRIVAL, builder.OUTPOST, builder.STELLAR)
-        with patch.object(builder, "compile_mod") as compile_one, patch.object(builder, "validate_module"):
-            smoke.compile_modules({}, folder, mods, test=True)
-            self.assertEqual(compile_one.call_args_list, [
-                call({}, folder / builder.MOD, test=False),
-                call({}, folder / builder.ARRIVAL, test=False),
-                call({}, folder / builder.OUTPOST, test=False),
-                call({}, folder / builder.STELLAR, test=False),
-                call({}, folder / builder.MOD, test=True, extra_jars=[
-                    folder / builder.ARRIVAL, folder / builder.OUTPOST, folder / builder.STELLAR]),
-            ])
+        with patch.object(builder, "compile_mod") as compile_one, patch.object(builder, "validate_module") as validate:
+            builder.compile_modules({}, folder, mods)
+            self.assertEqual(compile_one.call_args_list, [call({}, folder / mod) for mod in mods])
+            self.assertEqual(validate.call_args_list, [call(folder / mod) for mod in mods])
 
     def test_refiner(self):
         recipe = json.loads((bundle.ROOT / "src/main/resources/data/sencly/recipe/refiner.json")
@@ -194,12 +187,13 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(recipe["key"]["F"]["item"], "minecraft:furnace")
         lang = Path("config/ftbquests/quests/lang/zh_cn.snbt")
         text = (bundle.PACK / lang).read_text(encoding="utf8")
-        self.assertIn("熔炉放中间，上下左右各放 1 个铜锭", text)
+        self.assertNotIn("熔炉放中间", text)
+        self.assertIn('proof: "refined"', (bundle.PACK / "config/ftbquests/quests/chapters/stage_starcore.snbt").read_text(encoding="utf8"))
         if (bundle.ROOT / lang).exists():
             self.assertEqual(text, (bundle.ROOT / lang).read_text(encoding="utf8"))
 
-    def test_gtnh_item_textures_32x(self):
-        """All authored item textures across core and satellite modules follow GTNH 32x32 default style."""
+    def test_component_item_textures(self):
+        """Check original components and the new detailed equipment, including animated strips."""
         roots = [bundle.ROOT / "src/main/resources/assets"]
         roots.extend((bundle.ROOT / "modules").glob("*/src/main/resources/assets"))
         item_pngs = []
@@ -211,7 +205,10 @@ class ReleaseTests(unittest.TestCase):
             data = png.read_bytes()
             self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n", png.as_posix())
             w, h = struct.unpack(">II", data[16:24])
-            self.assertEqual((w, h), (32, 32), f"{png.as_posix()} must be GTNH 32x32, got {w}x{h}")
+            self.assertIn(w, (32, 64), str(png))
+            self.assertEqual(h % w, 0, str(png))
+            if h != w:
+                self.assertIn("animation", json.loads(Path(str(png)+".mcmeta").read_text("utf8")))
         self.assertFalse((bundle.ROOT / "docs/gtnh-materials").exists(),
                          "Obsolete GTNH resourcepack directory should not exist once built-in default")
 

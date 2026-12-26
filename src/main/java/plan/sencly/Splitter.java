@@ -1,5 +1,7 @@
 package plan.sencly;
 
+import static plan.sencly.Words.tr;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -45,7 +47,7 @@ final class Splitter extends Machine {
             BlockPos pos=worldPosition.relative(side);
             if(level.hasChunkAt(pos) && ((ServerLevel)level).shouldTickBlocksAt(ChunkPos.asLong(pos))
                 && level.getBlockEntity(pos) instanceof Machine m && m.belt
-                && m.direction()==side.getOpposite() && !m.head.isEmpty()) return false;
+                && m.direction()==side.getOpposite() && TransportClock.due(level.getGameTime(),m.rate) && m.authorized() && !m.head.isEmpty()) return false;
         }
         return false;
     }
@@ -76,6 +78,7 @@ final class Splitter extends Machine {
                 if(!level.hasChunkAt(pos) || !(level.getBlockEntity(pos) instanceof Machine m && m.belt)) continue;
             }
             if(!push(head,time,out)) continue;
+            milestone("diverted");
             outputNext=(index+1)&3;
             head=cargo;
             cargo=ItemStack.EMPTY;
@@ -90,7 +93,7 @@ final class Splitter extends Machine {
     }
 
     Component mode() {
-        return Component.literal("自动分合 · 直连容器或机器："+side()+"及其右侧");
+        return tr("splitter.out",side());
     }
 
     @Override void describe(Player p) {

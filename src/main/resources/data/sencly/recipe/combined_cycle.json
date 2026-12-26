@@ -1,0 +1,37 @@
+{
+  "type": "sencly:fabrication",
+  "requires": "planetary_logistics",
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:gas_turbine",
+      "count": 2
+    },
+    {
+      "id": "sencly:ducted_fan",
+      "count": 4
+    },
+    {
+      "id": "sencly:titanium_frame",
+      "count": 3
+    },
+    {
+      "id": "sencly:grid_cable",
+      "count": 4
+    },
+    {
+      "id": "sencly:circulation_pump",
+      "count": 2
+    },
+    {
+      "id": "sencly:nav_module",
+      "count": 1
+    }
+  ],
+  "ticks": 360,
+  "rate": 1200,
+  "result": {
+    "id": "sencly:combined_cycle",
+    "count": 1
+  }
+}

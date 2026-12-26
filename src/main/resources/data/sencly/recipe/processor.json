@@ -1,0 +1,26 @@
+{
+  "type": "sencly:assembly",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:circuit"
+    },
+    "B": {
+      "item": "sencly:circuit"
+    },
+    "C": {
+      "item": "sencly:micro_crystal"
+    },
+    "D": {
+      "item": "sencly:vacuum_tube"
+    }
+  },
+  "result": {
+    "id": "sencly:processor",
+    "count": 1
+  },
+  "ticks": 144
+}

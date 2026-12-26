@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "precision",
+  "ticks": 96,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:vector_motor"
+    },
+    "B": {
+      "item": "sencly:press_ram"
+    },
+    "C": {
+      "item": "sencly:alignment_stage"
+    },
+    "D": {
+      "item": "sencly:sealed_frame"
+    }
+  },
+  "result": {
+    "id": "sencly:servo_press",
+    "count": 1
+  }
+}

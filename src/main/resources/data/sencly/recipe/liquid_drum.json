@@ -1,0 +1,23 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "energy",
+  "category": "redstone",
+  "pattern": [
+    "ABC"
+  ],
+  "key": {
+    "A": {
+      "item": "oritech:steel_ingot"
+    },
+    "B": {
+      "item": "minecraft:bucket"
+    },
+    "C": {
+      "item": "sencly:fluid_pipe"
+    }
+  },
+  "result": {
+    "id": "sencly:liquid_drum",
+    "count": 1
+  }
+}

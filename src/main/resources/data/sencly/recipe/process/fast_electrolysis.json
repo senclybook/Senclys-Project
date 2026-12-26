@@ -1,0 +1,28 @@
+{
+  "type": "sencly:process",
+  "station": "electrolyzer",
+  "ticks": 100,
+  "rate": 260,
+  "requires": "wet_separation",
+  "feeds": [
+    {
+      "id": "minecraft:water",
+      "amount": 2000
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:hydrogen",
+      "amount": 2000
+    },
+    {
+      "id": "sencly:oxygen",
+      "amount": 1000
+    }
+  ],
+  "catalyst": {
+    "id": "sencly:nickel_mesh",
+    "count": 1
+  },
+  "life": 48
+}

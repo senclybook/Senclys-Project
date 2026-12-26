@@ -1,0 +1,35 @@
+{
+  "type": "sencly:process",
+  "station": "chemical_reactor",
+  "ticks": 120,
+  "rate": 180,
+  "requires": "wet_separation",
+  "inputs": [
+    {
+      "id": "sencly:spent_catalyst",
+      "count": 3
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:nickel_mesh",
+      "count": 1
+    },
+    {
+      "id": "sencly:nickel_oxide",
+      "count": 1
+    }
+  ],
+  "feeds": [
+    {
+      "id": "minecraft:water",
+      "amount": 500
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:spent_wash",
+      "amount": 400
+    }
+  ]
+}

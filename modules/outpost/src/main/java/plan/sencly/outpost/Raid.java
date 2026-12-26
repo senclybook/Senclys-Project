@@ -1,5 +1,7 @@
 package plan.sencly.outpost;
 
+import static plan.sencly.Words.tr;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Comparator;
@@ -117,7 +119,7 @@ public final class Raid {
             int health = leader ? 56 : guard ? 26 : 8;
             h.model(leader?Skimmer.LEADER:guard?Skimmer.GUARD:runner?Skimmer.RUNNER:Skimmer.PATROL);
             if (leader) {
-                h.setCustomName(Component.literal("领队机  /  破晓"));
+                h.setCustomName(tr("raid.leader"));
                 h.setCustomNameVisible(true);
             }
             h.setYRot((float)Math.toDegrees(Math.atan2(start.getX()-front.getX(),front.getZ()-start.getZ())));
@@ -142,7 +144,7 @@ public final class Raid {
         if (r.activeRaid != this) return;
         var players = nearby(level);
         if (players.isEmpty() || level.getDifficulty() == Difficulty.PEACEFUL) {
-            finish(level, r, "防守已停止。请在非和平难度下留在前哨 40 格内。", false);
+            finish(level,r,tr("raid.departed"),false);
             return;
         }
         if (ticks % 4 == 0 || lifetime == 120) {
@@ -158,7 +160,7 @@ public final class Raid {
                 level.sendParticles(ParticleTypes.FLAME,entry.getX()+.5,entry.getY()+.12,entry.getZ()+.5,10,.2,.12,.2,.015);
             if (--delay == 0) {
                 spawn(level);
-                if (mobs.isEmpty()) { finish(level, r, "没有可用落点，请换到平地。", false); return; }
+                if (mobs.isEmpty()) {finish(level,r,tr("raid.no_ground"),false);return;}
                 level.playSound(null,front,net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BELL.value(),
                     net.minecraft.sounds.SoundSource.BLOCKS,1.0f,surge ? .65f : 1.1f);
             }
@@ -177,17 +179,17 @@ public final class Raid {
                     h.getNavigation().moveTo(front.getX() + 0.5, front.getY() + 1, front.getZ() + 0.5, 1.0);
                 }
             }
-            if (hull <= 0) { finish(level, r, "前哨停机。站点保留，补充铜板后可重试。", false); return; }
+            if (hull <= 0) {finish(level,r,tr("raid.damage"),false);return;}
             if (--lifetime == 0) {
                 if (surge && !mobs.isEmpty()) {
-                    finish(level,r,"强潮超时。剩余敌人已撤离，检查炮塔射界和补给再试。",false);
+                    finish(level,r,tr("raid.timeout"),false);
                     return;
                 }
                 clear();
             }
             if (mobs.isEmpty()) {
                 if (wave == waves().length) {
-                    finish(level, r, surge ? "五波强潮已守住！回收 3 枚星核碎片。" : "三波已守住！回收 1 星核碎片，可辊压或合成。", true);
+                    finish(level,r,tr("raid.secure",surge?5:3,surge?3:1),true);
                     return;
                 }
                 delay = 36;
@@ -201,11 +203,10 @@ public final class Raid {
         mobs.clear();
     }
 
-    void finish(ServerLevel level, Route r, String message, boolean won) {
+    void finish(ServerLevel level, Route r, Component message, boolean won) {
         if (r.activeRaid != this) return;
         clear();
-        String line = (surge ? "强潮" : "常规") + (won ? "守住" : "中断") + "  ·  " + wave + " 波  /  "
-            + shots + " 发  /  漏过 " + breaches + "  /  " + plates + " 铜板";
+        String line = "v2/"+(surge?1:0)+"/"+(won?1:0)+"/"+wave+"/"+shots+"/"+breaches+"/"+plates;
         if (OutpostService.storage(level,front) instanceof Relay.Station station) station.record(line);
         DefenseNet.finish(level,r,this,line,won);
         sentries.clear();
@@ -215,10 +216,14 @@ public final class Raid {
             r.wins++;
             r.setDirty();
             var winners = nearby(level);
+            for(var player:winners)if(!player.isSpectator()&&player.isAlive())
+                plan.sencly.research.Research.record(level,plan.sencly.research.Research.teamId(player),"defense");
             if (!winners.isEmpty()) {
                 var recipient = winners.stream().filter(p -> p.getUUID().equals(commander)).findFirst().orElse(winners.getFirst());
                 Sencly.give(recipient, new ItemStack(Sencly.CORE.get(), surge ? 3 : 1));
                 if (surge) {
+                    for(var player:winners)if(!player.isSpectator()&&player.isAlive())
+                        plan.sencly.research.Research.record(level,plan.sencly.research.Research.teamId(player),"stormbreak");
                     var proof = level.getServer().getAdvancements().get(ResourceLocation.parse("sencly_outpost:stormbreak"));
                     if (proof != null) for (var player : winners) player.getAdvancements().award(proof,"held");
                 }

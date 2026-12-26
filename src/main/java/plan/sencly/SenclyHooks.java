@@ -24,7 +24,7 @@ public final class SenclyHooks {
     public interface Outpost {
         void interact(ServerPlayer player, BlockPos pos, boolean shift, Route route);
         void tick(ServerLevel level, Route route);
-        String status(Route route);
+        net.minecraft.network.chat.Component status(Route route);
         boolean isHomeSet(Route route);
     }
 

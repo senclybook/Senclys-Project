@@ -1,5 +1,7 @@
 package plan.sencly;
 
+import static plan.sencly.Words.tr;
+
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -46,29 +48,45 @@ final class Industry {
     // Resolve the optional companion's item only after item registration. No satellite classes in core.
     static final ResourceLocation RAW_TITANIUM=ResourceLocation.parse("sencly_stellaris:raw_titanium");
     static final DeferredBlock<Deposit> TITANIUM=ore("titanium",()->BuiltInRegistries.ITEM.get(RAW_TITANIUM));
+    static final DeferredBlock<Deposit> BAND=ore("banded",()->ProductionParts.item("banded_ore"));
+    static final DeferredBlock<Deposit> NICKEL=ore("sulfide",()->ProductionParts.item("nickel_sulfide"));
+    static final DeferredBlock<Deposit> IRONSAND=ore("ironsand",()->ProductionParts.item("titaniferous_sand"));
+    static final DeferredBlock<Deposit> GOLD=ore("auriferous",()->ProductionParts.item("gold_gravel"));
+    static final DeferredBlock<Deposit> PRISM=ore("prism",()->ProductionParts.item("prism_schist"));
+    static final DeferredBlock<Block> METEORIC=BLOCKS.registerBlock("meteoric_ore",Block::new,
+        Properties.of().strength(3.2f,5).sound(SoundType.DEEPSLATE).requiresCorrectToolForDrops());
+    private static final java.util.function.Supplier<net.minecraft.world.item.BlockItem> ROCK=
+        Sencly.ITEMS.registerItem("meteoric_ore",p->ItemHints.block(METEORIC.get(),p,"meteoric_ore"));
+    static final DeferredBlock<Deposit> OIL=ore("oil",()->ProductionParts.item("oil_shale"));
     static final DeferredBlock<MachineBlock> MINER2=machine("miner_mk2",false);
     static final DeferredBlock<MachineBlock> ASSEMBLER=machine("assembler",false);
     static final DeferredBlock<MachineBlock> CRUSHER=machine("crusher",false);
     static final DeferredBlock<MachineBlock> MINER=machine("miner",false);
     static final DeferredBlock<MachineBlock> BELT=machine("belt",true);
+    static final DeferredBlock<MachineBlock> TIMING=machine("timing_belt",true);
+    static final DeferredBlock<MachineBlock> MAGLEV=machine("maglev_belt",true);
+    static final DeferredBlock<MachineBlock> PACKER=machine("pair_loader",false);
+    static final DeferredBlock<MachineBlock> UNPACKER=machine("pair_unloader",false);
+    static final DeferredBlock<MachineBlock> MINER3=machine("miner_mk3",false);
     static final DeferredBlock<MachineBlock> SMELTER=machine("smelter",false);
     static final DeferredBlock<MachineBlock> DOCK=machine("charging_dock",false);
     static final DeferredBlock<MachineBlock> SORTER=machine("sorter",false);
     static final DeferredBlock<MachineBlock> SPLITTER=machine("splitter",false);
     static final DeferredBlock<MachineBlock> REFINER=machine("refiner",false);
     static final Supplier<BlockEntityType<Machine>> MACHINE=TYPES.register("machine",
-        ()->BlockEntityType.Builder.of(Machine::create,MINER.get(),BELT.get(),SMELTER.get(),SPLITTER.get(),SORTER.get(),CRUSHER.get(),MINER2.get(),ASSEMBLER.get(),DOCK.get(),REFINER.get()).build(null));
+        ()->BlockEntityType.Builder.of(Machine::create,MINER.get(),BELT.get(),TIMING.get(),MAGLEV.get(),PACKER.get(),UNPACKER.get(),MINER3.get(),SMELTER.get(),SPLITTER.get(),SORTER.get(),CRUSHER.get(),MINER2.get(),ASSEMBLER.get(),DOCK.get(),REFINER.get()).build(null));
 
     static final Supplier<BlockEntityType<OreCell>> CELL=TYPES.register("deposit",
-        ()->BlockEntityType.Builder.of(OreCell::new,IRON.get(),COPPER.get(),COAL.get(),REDSTONE.get(),TITANIUM.get()).build(null));
+        ()->BlockEntityType.Builder.of(OreCell::new,IRON.get(),COPPER.get(),COAL.get(),REDSTONE.get(),TITANIUM.get(),BAND.get(),NICKEL.get(),IRONSAND.get(),GOLD.get(),OIL.get(),PRISM.get()).build(null));
 
     static void register(IEventBus bus) {
+        BundleStation.init();
         FEATURES.register("outcrop",Outcrop::new);
         BLOCKS.register(bus);
         TYPES.register(bus);
         bus.addListener((net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent e) ->
             e.registerBlockEntity(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.BLOCK,
-                MACHINE.get(), (machine, side) -> machine instanceof Assembler a ? a.power : null));
+                MACHINE.get(), (machine, side) -> machine instanceof Assembler a ? a.power : machine.drive));
         FEATURES.register(bus);
     }
 
@@ -102,8 +120,10 @@ final class Industry {
         @Override protected List<ItemStack> getDrops(BlockState state,LootParams.Builder context) {
             // Breaking a depleted cell must not create a final extra unit after extraction.
             var world=context.getLevel();
-            if(context.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof OreCell cell
-                    && cell.left(Production.get(world),world.getGameTime())==0) return List.of();
+            if(context.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof OreCell cell){
+                if(cell.left(Production.get(world),world.getGameTime())==0)return List.of();
+                return super.getDrops(state,context).stream().map(s->SampleOrigin.harvest(world,cell,s)).toList();
+            }
             return super.getDrops(state,context);
         }
         @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) { b.add(LEGACY_RESERVE); }
@@ -121,9 +141,9 @@ final class Industry {
                 int z=(ctx.origin().getZ() & ~15)+3+rng.nextInt(10);
                 int y=level.getHeight(Heightmap.Types.WORLD_SURFACE_WG,x,z)-1;
                 if(!ground(level.getBlockState(new BlockPos(x,y,z)))) continue;
-                int roll=rng.nextInt(5);
-                // Thin out metal patches for redstone without reducing the chance of coal.
-                Deposit ore=(roll!=4 && ((x*31+z*7+y)&7)==0?REDSTONE:roll<2?COPPER:roll<4?IRON:COAL).get();
+                int roll=rng.nextInt(32);
+                Deposit ore=(roll<8?COPPER:roll<16?IRON:roll<21?COAL:roll<24?REDSTONE:
+                    roll<27?BAND:roll<29?NICKEL:roll<30?GOLD:OIL).get();
                 int placed=0;
                 for(int dx=-2;dx<=2;dx++) for(int dz=-2;dz<=2;dz++) {
                     if(dx*dx+dz*dz>1+rng.nextInt(5)) continue;
@@ -176,12 +196,11 @@ final class Industry {
         return found;
     }
 
-    static String compass(int dx,int dz) {
-        if(dx==0 && dz==0) return "脚下";
+    static net.minecraft.network.chat.Component compass(int dx,int dz) {
+        if(dx==0 && dz==0) return tr("ore.here");
         double angle=Math.toDegrees(Math.atan2(dz,dx));
         if(angle<0) angle+=360;
-        String[] dirs={"东","东南","南","西南","西","西北","北","东北"};
-        return dirs[(int)Math.floor((angle+22.5)/45.0)&7];
+        return tr("bearing."+(((int)Math.floor((angle+22.5)/45.0)+2)&7));
     }
 
     static void survey(ServerPlayer p) {
@@ -192,11 +211,11 @@ final class Industry {
         var rules=Production.get(level);
         var found=scan(level,origin);
         if(found.isEmpty()) {
-            Sencly.tell(p,SURVEY_RADIUS+" 格内的已加载区块未发现可采露天矿。"+
-                (level.dimension()==net.minecraft.world.level.Level.OVERWORLD
-                    ? "试着前往新平原或沙漠。" : "请前往未探索的地表再试。"));
+            Sencly.tell(p,tr("ore.absent",SURVEY_RADIUS,tr(level.dimension()==net.minecraft.world.level.Level.OVERWORLD
+                ?"ore.plains":"ore.frontier")));
             return;
         }
+        plan.sencly.research.Research.record(level,plan.sencly.research.Research.teamId(p),"mineral_scan");
         long now=level.getGameTime();
         found.entrySet().stream()
             .sorted(java.util.Comparator.comparingDouble(e->e.getValue().distSqr(origin)))
@@ -205,9 +224,9 @@ final class Industry {
                 var pos=entry.getValue();
                 int dx=pos.getX()-origin.getX(), dz=pos.getZ()-origin.getZ();
                 int dist=(int)Math.round(Math.hypot(dx,dz));
-                String reserve="";
-                if(level.getBlockEntity(pos) instanceof OreCell c) reserve=" · "+c.display(rules,now);
-                Sencly.tell(p,ore.getName().getString()+" · "+compass(dx,dz)+" "+dist+"m ("+pos.toShortString()+")"+reserve);
+                var line=tr("ore.locate",ore.getName(),compass(dx,dz),dist,pos.toShortString());
+                if(level.getBlockEntity(pos) instanceof OreCell c) line.append(" · ").append(c.display(rules,now));
+                Sencly.tell(p,line);
             });
     }
 }

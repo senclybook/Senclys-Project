@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "CEC",
+    "MAM",
+    "FBF"
+  ],
+  "key": {
+    "C": {
+      "item": "minecraft:copper_ingot"
+    },
+    "E": {
+      "item": "oritech:electrum_ingot"
+    },
+    "M": {
+      "item": "sencly:motor"
+    },
+    "A": {
+      "item": "oritech:steel_ingot"
+    },
+    "F": {
+      "item": "sencly:machine_frame"
+    },
+    "B": {
+      "item": "minecraft:blast_furnace"
+    }
+  },
+  "result": {
+    "id": "sencly:assembler",
+    "count": 1
+  }
+}

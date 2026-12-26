@@ -1,0 +1,41 @@
+{
+  "type": "sencly:process",
+  "station": "chemical_reactor",
+  "ticks": 118,
+  "rate": 270,
+  "requires": "wet_separation",
+  "inputs": [
+    {
+      "id": "sencly:copper_concentrate",
+      "count": 3
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:leach_residue",
+      "count": 1
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:sulfuric_solution",
+      "amount": 500
+    },
+    {
+      "id": "sencly:oxygen",
+      "amount": 250
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:copper_solution",
+      "amount": 1000
+    }
+  ],
+  "window": {
+    "min_k": 310,
+    "max_k": 420,
+    "min_bar": 2,
+    "max_bar": 5
+  }
+}

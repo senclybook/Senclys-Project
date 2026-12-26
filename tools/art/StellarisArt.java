@@ -7,17 +7,17 @@ import javax.imageio.ImageIO;
 
 /**
  * Canonical GTNH 32x32 item sprites for sencly_stellaris.
- * Palette and crisp anti-alias-off pixel conventions follow tools/art/gtnh/{Render,GtnhSpace,Matrix}.java.
+ * Palette and crisp anti-alias-off pixel conventions follow tools/art/industrial/{Render,OrbitalArt,Matrix}.java.
  */
 public class StellarisArt {
     static BufferedImage img;
     static Graphics2D g;
 
-    // Steel / housing (aligned with GtnhSpace & Render)
+    // Steel / housing (aligned with OrbitalArt & Render)
     static final int K = 0x302d32, D = 0x494850, A = 0x68676c, B = 0x8f9091, L = 0xbdbbb2, W = 0xe5e2d1;
     // Copper / brass / exhaust accents (aligned with Render)
     static final int C0 = 0x652e18, C1 = 0x984422, C2 = 0xc66733, C3 = 0xec9653, C4 = 0xffca88, C5 = 0xffe8b8;
-    // Sci-fi teal / plasma / holo (aligned with GtnhSpace)
+    // Sci-fi teal / plasma / holo (aligned with OrbitalArt)
     static final int T0 = 0x1a3440, T1 = 0x275057, T2 = 0x3b787f, T3 = 0x5ca49f, T4 = 0x9ad1b9, T5 = 0xd6e8ce;
     // Iconic GregTech Titanium silvery-lavender metallic ramp
     static final int TI0 = 0x382e4a, TI1 = 0x554a6c, TI2 = 0x786c92, TI3 = 0x9d93ba, TI4 = 0xc4bedc, TI5 = 0xe6e3f5, TI6 = 0xfaf9ff;

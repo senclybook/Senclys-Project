@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "grid_engineering",
+  "ticks": 72,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:copper_bus"
+    },
+    "B": {
+      "item": "sencly:copper_bus"
+    },
+    "C": {
+      "item": "oritech:steel_ingot"
+    },
+    "D": {
+      "item": "minecraft:glass"
+    }
+  },
+  "result": {
+    "id": "sencly:plant_cable",
+    "count": 12
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "type": "sencly:fabrication",
+  "requires": "orbital_fabrication",
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:maglev_motor",
+      "count": 1
+    },
+    {
+      "id": "sencly:titanium_frame",
+      "count": 1
+    },
+    {
+      "id": "sencly:alloy_steel",
+      "count": 2
+    },
+    {
+      "id": "sencly:sealed_frame",
+      "count": 1
+    }
+  ],
+  "ticks": 120,
+  "rate": 180,
+  "result": {
+    "id": "sencly:ducted_fan",
+    "count": 4
+  }
+}

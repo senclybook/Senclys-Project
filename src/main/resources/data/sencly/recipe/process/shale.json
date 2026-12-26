@@ -1,0 +1,31 @@
+{
+  "type": "sencly:process",
+  "station": "vacuum_furnace",
+  "ticks": 120,
+  "rate": 80,
+  "requires": "chemistry",
+  "inputs": [
+    {
+      "id": "sencly:oil_shale",
+      "count": 4
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:mixed_tailings",
+      "count": 1
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:crude_oil",
+      "amount": 700
+    }
+  ],
+  "window": {
+    "min_k": 690,
+    "max_k": 840,
+    "min_bar": 1,
+    "max_bar": 4
+  }
+}

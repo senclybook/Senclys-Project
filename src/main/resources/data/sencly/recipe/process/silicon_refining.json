@@ -1,0 +1,31 @@
+{
+  "type": "sencly:process",
+  "station": "vacuum_furnace",
+  "ticks": 110,
+  "rate": 230,
+  "requires": "metallurgy",
+  "inputs": [
+    {
+      "id": "sencly:sponge_silicon",
+      "count": 3
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:pure_silicon",
+      "count": 3
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:hydrogen",
+      "amount": 250
+    }
+  ],
+  "window": {
+    "min_k": 1150,
+    "max_k": 1600,
+    "min_bar": 1,
+    "max_bar": 4
+  }
+}

@@ -13,6 +13,17 @@ public final class PowerMathTest {
         check(PowerMath.exchangerBudget(4,4,275)==125 && PowerMath.exchangerBudget(4,5,400)==400,
             "external energy budget shares tick and restores following tick");
 
+        int max=Integer.MAX_VALUE;
+        check(java.util.Arrays.equals(PowerMath.allocateEnergy(max,new int[]{max,max,-1},1),
+            new int[]{max/2,max/2+1,0}), "overflow and rotating ties");
+        for(int a=1;a<=15;a++)for(int b=1;b<=15;b++)for(int c=0;c<=15;c++)for(int n=0;n<=45;n++){
+            int[] caps={a,b,c};
+            int[] result=PowerMath.allocateEnergy(n,caps,n);
+            int total=a+b+c,budget=Math.min(n,total);
+            check(result[0]+result[1]+result[2]==budget,"exact budget");
+            for(int i=0;i<3;i++)check(result[i]>=0&&result[i]<=caps[i]&&
+                Math.abs(result[i]*total-caps[i]*budget)<total,"bounded share");
+        }
         // Wind curve: blocked sky = 0, Y<=64 = 24 FE/t, Y>=160 = 64 FE/t, rain +10%, thunder +25%.
         check(PowerMath.windOutput(120, false, false, false) == 0, "wind needs open sky");
         check(PowerMath.windOutput(40, true, false, false) == 24, "wind clamped low altitude");

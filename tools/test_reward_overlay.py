@@ -37,6 +37,15 @@ class RewardTest(unittest.TestCase):
             overlay.plan(self.root)
 
     def test_reject_cumulative_gate_bypass(self):
+        # Main goals now use signed production records. Model a stockpile side
+        # quest in these scratch chapters to exercise the cumulative item rule.
+        for prefix in ('pack', '.'):
+            target = self.root / prefix / overlay.CHAPTERS / 'guide.snbt'
+            data = target.read_bytes().replace(
+                b'item: { count: 1, id: "minecraft:torch" }', b'item: { count: 1, id: "minecraft:coal" }')
+            start = data.index(b'        item: { count: 1, id: "minecraft:coal" }')
+            target.write_bytes(data[:start] + data[start:].replace(b'count: 1L', b'count: 32L', 1))
+        self.assertEqual(overlay.plan(self.root)[0], {})
         self.csv.write_bytes(self.csv.read_bytes().replace(b'minecraft:coal,6,', b'minecraft:coal,16,'))
         with self.assertRaisesRegex(ValueError, 'meet gate'):
             overlay.plan(self.root)

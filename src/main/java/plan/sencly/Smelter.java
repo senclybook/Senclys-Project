@@ -1,5 +1,7 @@
 package plan.sencly;
 
+import static plan.sencly.Words.tr;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
@@ -55,6 +57,10 @@ final class Smelter extends Machine {
     }
 
     @Override boolean accept(ItemStack stack) {
+        if(level instanceof net.minecraft.server.level.ServerLevel world){
+            String job=FreightOrders.requested(world,operator,stack);
+            if(!job.isEmpty()&&(crusher||!job.equals("smelt")))return false;
+        }
         if(isFuel(stack)) {
             if(charge!=0) return false;
             charge=PER_COAL;
@@ -89,6 +95,11 @@ final class Smelter extends Machine {
                 if(progress>=20) {
                     progress=0;
                     charge--;
+                    if(level instanceof net.minecraft.server.level.ServerLevel world){
+                        if(!crusher)FreightOrders.smelt(world,operator,worldPosition,cargo,new ItemStack(output));
+                        else plan.sencly.research.Research.record(world,operator,"crushed");
+                        FreightOrders.consumed(world,operator,java.util.List.of(cargo));
+                    }
                     cargo.shrink(1);
                     int yield=crusher?2:1;
                     if(head.isEmpty()) head=new ItemStack(output,yield);
@@ -103,15 +114,14 @@ final class Smelter extends Machine {
         if(crusher) WorkshopVisual.set(level,worldPosition,worked);
     }
 
-    String status() {
-        if(head.getCount()>=CAPACITY || (!cargo.isEmpty() && !room(result(cargo)))) return "清空出料口";
-        if(cargo.isEmpty()) return crusher?"等待粗铁、粗铜或粗金":"等待粗矿或粉碎矿";
-        if(charge==0) return "缺煤 · 机顶木桶可续煤";
-        return crusher?"破碎中 · 每秒 1 份变 2 份":"冶炼中 · 每秒 1 锭";
+    Component status() {
+        if(head.getCount()>=CAPACITY || (!cargo.isEmpty() && !room(result(cargo)))) return tr("line.blocked");
+        if(cargo.isEmpty()) return tr(crusher?"line.raw":"line.crushed");
+        if(charge==0) return tr("line.coal");
+        return tr(crusher?"line.crush":"line.smelt");
     }
 
     @Override void describe(Player p) {
-        p.displayClientMessage(Component.literal(status()+" · 原料 "+cargo.getCount()+" · 成品 "+head.getCount()
-            +" · 余热 "+charge+" 次 · 朝"+side()),true);
+        p.displayClientMessage(tr("line.status",status(),cargo.getCount(),head.getCount(),charge,side()),true);
     }
 }

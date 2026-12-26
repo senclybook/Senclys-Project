@@ -1,34 +1,28 @@
 {
-  "type": "sencly:research_shaped",
+  "type": "sencly:assembly",
+  "requires": "chemistry",
+  "ticks": 150,
   "category": "redstone",
   "pattern": [
-    "GCG",
-    "PHP",
-    "KMK"
+    "AB",
+    "CD"
   ],
   "key": {
-    "G": {
-      "item": "sencly:research_glass"
+    "A": {
+      "item": "sencly:reinforced_frame"
+    },
+    "B": {
+      "item": "sencly:circulation_pump"
     },
     "C": {
-      "item": "sencly:circuit_mv"
+      "item": "sencly:relay_board"
     },
-    "P": {
-      "item": "sencly:pump_mv"
-    },
-    "H": {
-      "item": "sencly:hull_mv"
-    },
-    "K": {
+    "D": {
       "item": "sencly:chem_casing"
-    },
-    "M": {
-      "item": "sencly:robot_arm_mv"
     }
   },
   "result": {
     "id": "sencly:chemical_reactor",
     "count": 1
-  },
-  "requires": "chemistry"
+  }
 }

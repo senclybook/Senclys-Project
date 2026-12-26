@@ -1,5 +1,7 @@
 package plan.sencly.arrival;
 
+import static plan.sencly.Words.tr;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
@@ -167,8 +169,7 @@ public final class WorkshopTitle {
             super.render(g,mouseX,mouseY,delta);
             if(!usable) return;
             var mc=Minecraft.getInstance();
-            boolean zh=mc.getLanguageManager().getSelected().startsWith("zh_");
-            var title=Component.literal(zh?"天书工程":"SENCLY'S PROJECT");
+            var title=tr("start.title");
             int titleX=x+24;
             emblem(g,x,header);
             float scale=Math.min(2.0f,(span-24)/(float)Math.max(1,mc.font.width(title)));
@@ -178,7 +179,7 @@ public final class WorkshopTitle {
             g.drawString(mc.font,title,0,0,PAPER,true);
             g.pose().popPose();
             if(subtitle) {
-                String sub=zh?"戴森球 · 轨道控制台":"DYSON SPHERE / CONTROL";
+                var sub=tr("start.caption");
                 float subScale=Math.min(1.0f,span/(float)Math.max(1,mc.font.width(sub)));
                 g.pose().pushPose();
                 g.pose().translate(x,header+23,0);

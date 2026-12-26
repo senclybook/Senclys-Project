@@ -1,0 +1,38 @@
+{
+  "type": "sencly:process",
+  "station": "reaction_plant",
+  "ticks": 90,
+  "rate": 2400,
+  "requires": "continuous_chemistry",
+  "feeds": [
+    {
+      "id": "sencly:light_fraction",
+      "amount": 1000
+    },
+    {
+      "id": "minecraft:water",
+      "amount": 250
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:ethylene",
+      "amount": 800
+    },
+    {
+      "id": "sencly:hydrogen",
+      "amount": 250
+    }
+  ],
+  "catalyst": {
+    "id": "sencly:cracking_catalyst",
+    "count": 1
+  },
+  "life": 32,
+  "window": {
+    "min_k": 960,
+    "max_k": 1170,
+    "min_bar": 2,
+    "max_bar": 6
+  }
+}

@@ -48,7 +48,7 @@ class MachineBlock extends Block implements EntityBlock {
     }
     @Override public BlockState getStateForPlacement(BlockPlaceContext ctx) {
         var existing=ctx.getLevel().getBlockState(ctx.getClickedPos());
-        if((this==Industry.SPLITTER.get() || this==Industry.SORTER.get()) && existing.is(Industry.BELT.get()))
+        if((this==Industry.SPLITTER.get() || this==Industry.SORTER.get()) && existing.getBlock() instanceof MachineBlock old && old.belt)
             return defaultBlockState().setValue(FACING,existing.getValue(FACING));
         return defaultBlockState().setValue(FACING,ctx.getHorizontalDirection());
     }
@@ -66,6 +66,7 @@ class MachineBlock extends Block implements EntityBlock {
     @Override public void setPlacedBy(Level level,BlockPos pos,BlockState state,
                                       net.minecraft.world.entity.LivingEntity placer,ItemStack stack) {
         super.setPlacedBy(level,pos,state,placer,stack);
+        if(placer instanceof net.minecraft.server.level.ServerPlayer p && level.getBlockEntity(pos) instanceof Machine m) m.bind(p);
         if(placer instanceof net.minecraft.server.level.ServerPlayer p && level.getBlockEntity(pos) instanceof Assembler a) {
             a.claimFor(p);
         }
@@ -129,6 +130,7 @@ class MachineBlock extends Block implements EntityBlock {
     }
 
     @Override protected InteractionResult useWithoutItem(BlockState state,Level level,BlockPos pos,Player player,BlockHitResult hit) {
+        if(player instanceof net.minecraft.server.level.ServerPlayer p && level.getBlockEntity(pos) instanceof Machine m)m.bind(p);
         if(!player.getMainHandItem().isEmpty()) return InteractionResult.PASS;
         if(!level.isClientSide && level.getBlockEntity(pos) instanceof Machine machine) {
             machine.collect(player);

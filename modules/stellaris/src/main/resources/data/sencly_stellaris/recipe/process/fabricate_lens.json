@@ -1,0 +1,47 @@
+{
+  "type": "sencly:process",
+  "station": "servo_press",
+  "ticks": 205,
+  "rate": 760,
+  "requires": "information_matrix",
+  "inputs": [
+    {
+      "id": "sencly_stellaris:titanium_alloy",
+      "count": 1
+    },
+    {
+      "id": "sencly:casimir_crystal",
+      "count": 2
+    },
+    {
+      "id": "sencly:nav_module",
+      "count": 1
+    },
+    {
+      "id": "sencly:routing_data",
+      "count": 1
+    },
+    {
+      "id": "sencly:crystal_lattice",
+      "count": 2
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:graviton_lens",
+      "count": 3
+    }
+  ],
+  "feeds": [
+    {
+      "id": "minecraft:water",
+      "amount": 250
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:spent_wash",
+      "amount": 220
+    }
+  ]
+}

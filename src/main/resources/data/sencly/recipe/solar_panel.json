@@ -17,10 +17,10 @@
       "item": "sencly:energy_substrate"
     },
     "C": {
-      "item": "sencly:circuit_mv"
+      "item": "sencly:relay_board"
     },
     "H": {
-      "item": "sencly:hull_mv"
+      "item": "sencly:reinforced_frame"
     }
   },
   "result": {

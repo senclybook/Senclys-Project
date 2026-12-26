@@ -1,5 +1,7 @@
 package plan.sencly;
 
+import static plan.sencly.Words.tr;
+
 import java.util.List;
 import net.minecraft.world.Containers;
 import net.minecraft.world.level.block.EntityBlock;
@@ -42,20 +44,19 @@ public final class MatrixContent {
         var target = operator.pick(5.0, 0.0f, false);
         if (!(target instanceof BlockHitResult hit) || hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK
                 || !(operator.serverLevel().getBlockEntity(hit.getBlockPos()) instanceof MatrixManufacturer lab)) {
-            operator.sendSystemMessage(Component.literal("请在 5 格内瞄准要重新绑定的矩阵研究站主控。"));
+            operator.sendSystemMessage(tr("bind.lab"));
             return 0;
         }
         var key = Research.teamId(representative);
         if (key == null) {
-            operator.sendSystemMessage(Component.literal("目标玩家的队伍尚未同步，未修改研究站。"));
+            operator.sendSystemMessage(tr("bind.wait"));
             return 0;
         }
         if (!lab.rebindResearchTeam(key)) {
-            operator.sendSystemMessage(Component.literal("该研究站已绑定目标队伍，未做变更。"));
+            operator.sendSystemMessage(tr("bind.same"));
             return 0;
         }
-        operator.sendSystemMessage(Component.literal("矩阵研究站已绑定至 " + Research.teamName(representative)
-            + "。保留库存、电量和制造进度，后续按新队伍科技判断。"));
+        operator.sendSystemMessage(tr("bind.change",Research.teamName(representative)));
         return 1;
     }
 
@@ -67,7 +68,7 @@ public final class MatrixContent {
                 ItemHints.append(lines, "matrix_lab");
             }
         });
-        List.of("matrix_blue", "matrix_red", "matrix_yellow", "matrix_purple", "matrix_green", "matrix_white",
+        List.of("power_data", "material_data", "fabrication_data", "routing_data", "orbital_data", "deep_space_data",
                 "energy_substrate", "structure_substrate")
             .forEach(id -> Sencly.ITEMS.registerItem(id, props -> new Item(props) {
                 @Override public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> lines, TooltipFlag flag) {
@@ -77,13 +78,18 @@ public final class MatrixContent {
     }
 
     static final class Lab extends Block implements EntityBlock {
+        private static final net.minecraft.world.level.block.state.properties.DirectionProperty FACING=
+            net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING;
+        @Override public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext ctx) {
+            return defaultBlockState().setValue(FACING,ctx.getHorizontalDirection().getOpposite());
+        }
         Lab(Properties properties) {
             super(properties);
-            registerDefaultState(defaultBlockState().setValue(WorkshopVisual.WORKING,false).setValue(WorkshopVisual.FORMED,false));
+            registerDefaultState(defaultBlockState().setValue(WorkshopVisual.WORKING,false).setValue(WorkshopVisual.FORMED,false).setValue(FACING,net.minecraft.core.Direction.NORTH));
         }
         @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) {
             b.add(WorkshopVisual.WORKING);
-            b.add(WorkshopVisual.FORMED);
+            b.add(WorkshopVisual.FORMED,FACING);
         }
 
         @Override public MatrixManufacturer newBlockEntity(BlockPos pos, BlockState state) {
@@ -113,24 +119,20 @@ public final class MatrixContent {
             // Pre-upgrade labs had no block entity. Never replace an existing inventory.
             if (level.getBlockEntity(pos) == null) level.setBlockEntity(newBlockEntity(pos, level.getBlockState(pos)));
             if (!(level.getBlockEntity(pos) instanceof MatrixManufacturer lab)) return;
-            if (lab.manufacturing || (player.isShiftKeyDown() && player.getMainHandItem().isEmpty()))
-                lab.bindResearchTeam(server);
+            if(!plan.sencly.multiblock.MultiblockHost.editAllowed(server,pos))return;
+            lab.bindResearchTeam(server);
+            if(lab.factoryTeam()==null||!lab.factoryTeam().equals(Research.teamId(server))){
+                server.displayClientMessage(Component.translatable("lab.sencly.team"),true);
+                return;
+            }
             if (player.isShiftKeyDown() && player.getMainHandItem().isEmpty()) {
                 lab.toggle();
                 server.displayClientMessage(Component.translatable("message.sencly.matrix_lab."
                     + (lab.manufacturing ? "manufacture" : "research")), true);
             } else if (lab.manufacturing) {
-                var res = lab.checkAndUpdate((ServerLevel) level);
-                if (!res.formed()) {
-                    MultiblockBlocks.ProjectorItem.inspect((ServerLevel) level, server, pos, lab);
-                } else {
-                    server.openMenu(lab);
-                }
+                lab.checkAndUpdate(server.serverLevel());
+                server.openMenu(lab);
             } else {
-                if (level instanceof ServerLevel sl) {
-                    var res = lab.checkAndUpdate(sl);
-                    if (!res.formed()) MultiblockBlocks.ProjectorItem.inspect(sl, server, pos, lab);
-                }
                 Research.interact(server, server.getMainHandItem());
             }
         }

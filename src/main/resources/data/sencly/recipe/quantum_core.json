@@ -3,7 +3,7 @@
   "station": "lithography_array",
   "requires": "stellar_materials",
   "ticks": 220,
-  "rate": 160,
+  "rate": 3200,
   "inputs": [
     {
       "id": "sencly:photonic_core",
@@ -14,7 +14,7 @@
       "count": 1
     },
     {
-      "id": "sencly:matrix_green",
+      "id": "sencly:orbital_data",
       "count": 1
     },
     {

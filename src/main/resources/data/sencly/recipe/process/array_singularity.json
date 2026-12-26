@@ -1,0 +1,38 @@
+{
+  "type": "sencly:process",
+  "station": "processing_array",
+  "ticks": 240,
+  "rate": 3200,
+  "requires": "gravity_matrix",
+  "stages": 2,
+  "inputs": [
+    {
+      "id": "sencly:superconducting_ring",
+      "count": 2
+    },
+    {
+      "id": "sencly:carbon_nanotube",
+      "count": 6
+    },
+    {
+      "id": "sencly:graviton_lens",
+      "count": 2
+    },
+    {
+      "id": "sencly:casimir_crystal",
+      "count": 2
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:strange_matter",
+      "count": 3
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:hydrogen",
+      "amount": 500
+    }
+  ]
+}

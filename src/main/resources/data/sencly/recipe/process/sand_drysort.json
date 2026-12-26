@@ -1,0 +1,23 @@
+{
+  "type": "sencly:process",
+  "station": "mineral_separator",
+  "ticks": 56,
+  "rate": 88,
+  "requires": "interstellar_flight",
+  "inputs": [
+    {
+      "id": "sencly:titaniferous_sand",
+      "count": 4
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:titanium_concentrate",
+      "count": 1
+    },
+    {
+      "id": "sencly:mixed_tailings",
+      "count": 3
+    }
+  ]
+}

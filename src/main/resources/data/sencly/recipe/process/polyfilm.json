@@ -1,0 +1,23 @@
+{
+  "type": "sencly:process",
+  "station": "servo_press",
+  "ticks": 65,
+  "rate": 380,
+  "requires": "continuous_chemistry",
+  "inputs": [
+    {
+      "id": "sencly:polyethylene",
+      "count": 3
+    },
+    {
+      "id": "sencly:pitch",
+      "count": 1
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:insulating_tape",
+      "count": 18
+    }
+  ]
+}

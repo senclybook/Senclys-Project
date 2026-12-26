@@ -2,6 +2,8 @@ package plan.sencly;
 
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -114,10 +116,14 @@ final class IndustrialWorks {
         Controller(Properties properties, MultiblockBlueprint blueprint) {
             super(properties);
             this.blueprint = blueprint;
-            registerDefaultState(defaultBlockState().setValue(WorkshopVisual.WORKING, false));
+            registerDefaultState(defaultBlockState().setValue(WorkshopVisual.WORKING, false)
+                .setValue(WorkshopVisual.FORMED,false).setValue(WorkshopVisual.SIGNAL,0).setValue(BlockStateProperties.HORIZONTAL_FACING,Direction.NORTH));
         }
         @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) {
-            b.add(WorkshopVisual.WORKING);
+            b.add(WorkshopVisual.WORKING,WorkshopVisual.FORMED,BlockStateProperties.HORIZONTAL_FACING,WorkshopVisual.SIGNAL);
+        }
+        @Override public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext c){
+            return defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,c.getHorizontalDirection().getOpposite());
         }
         @Override public Fabricator newBlockEntity(BlockPos p, BlockState state) { return new Fabricator(p,state); }
         @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level l, BlockState state, BlockEntityType<T> t) {
@@ -134,7 +140,9 @@ final class IndustrialWorks {
         private void open(Level world,BlockPos pos,Player player) {
             if (!(player instanceof ServerPlayer p) || p.isSpectator() || !(world instanceof ServerLevel server)
                     || !(world.getBlockEntity(pos) instanceof Fabricator be)) return;
+            if(!p.mayBuild()||!server.mayInteract(p,pos))return;
             be.bindIfNeeded(p);
+            if(!be.stillValid(p)){p.displayClientMessage(net.minecraft.network.chat.Component.translatable("build.sencly.claim"),true);return;}
             if (!be.checkAndUpdate(server).formed() && be.isEmpty()) {
                 MultiblockBlocks.ProjectorItem.inspect(server,p,pos,be);
             } else p.openMenu(be);

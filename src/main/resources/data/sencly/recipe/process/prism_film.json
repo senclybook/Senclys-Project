@@ -1,0 +1,40 @@
+{
+  "type": "sencly:process",
+  "station": "processing_array",
+  "ticks": 145,
+  "rate": 2700,
+  "requires": "gravity_matrix",
+  "stages": 2,
+  "inputs": [
+    {
+      "id": "sencly:photon_film",
+      "count": 4
+    },
+    {
+      "id": "sencly:birefringent_grain",
+      "count": 2
+    },
+    {
+      "id": "sencly:plastic_sheet",
+      "count": 2
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:photon_film",
+      "count": 12
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:coolant",
+      "amount": 100
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:hot_coolant",
+      "amount": 100
+    }
+  ]
+}

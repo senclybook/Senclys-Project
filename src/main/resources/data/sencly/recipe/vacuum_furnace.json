@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "energy",
+  "ticks": 76,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:smelter"
+    },
+    "B": {
+      "item": "sencly:reinforced_frame"
+    },
+    "C": {
+      "item": "sencly:coil"
+    },
+    "D": {
+      "item": "sencly:feed_pump"
+    }
+  },
+  "result": {
+    "id": "sencly:vacuum_furnace",
+    "count": 1
+  }
+}

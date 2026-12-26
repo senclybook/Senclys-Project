@@ -1,0 +1,23 @@
+{
+  "type": "sencly:process",
+  "station": "mineral_separator",
+  "ticks": 135,
+  "rate": 240,
+  "requires": "gravity_matrix",
+  "inputs": [
+    {
+      "id": "sencly:prism_schist",
+      "count": 4
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:birefringent_grain",
+      "count": 2
+    },
+    {
+      "id": "sencly:mixed_tailings",
+      "count": 2
+    }
+  ]
+}

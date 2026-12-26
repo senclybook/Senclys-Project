@@ -1,5 +1,7 @@
 package plan.sencly.outpost;
 
+import static plan.sencly.Words.tr;
+
 import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.ChatFormatting;
@@ -102,7 +104,7 @@ public final class ArcSentry {
                 if (player instanceof ServerPlayer sp && !sp.isSpectator() && sp.mayBuild() && l.mayInteract(sp,pos)
                         && l.getBlockEntity(pos) instanceof Battery be) {
                     if (be.install(stack) && !sp.isCreative()) stack.shrink(1);
-                    sp.displayClientMessage(Component.literal("引力聚焦 · "+be.status()), true);
+                    sp.displayClientMessage(tr("sentry.lens",be.status()),true);
                 }
                 return ItemInteractionResult.sidedSuccess(l.isClientSide);
             }
@@ -112,7 +114,7 @@ public final class ArcSentry {
                 var rest = be.insertItem(0, stack, false);
                 int accepted = stack.getCount() - rest.getCount();
                 if (!sp.isCreative()) stack.shrink(accepted);
-                sp.displayClientMessage(Component.literal((accepted == 0 ? "未装入 · " : "装填 +" + accepted + " · ") + be.status()), true);
+                sp.displayClientMessage(tr("sentry.loaded",accepted,be.status()),true);
             }
             return ItemInteractionResult.sidedSuccess(l.isClientSide);
         }
@@ -123,7 +125,7 @@ public final class ArcSentry {
                     if (!be.magazine.isEmpty()) Sencly.give(sp, be.unload());
                     if (be.focused()) Sencly.give(sp, be.unfocus());
                 }
-                sp.displayClientMessage(Component.literal(be.status()), true);
+                sp.displayClientMessage(be.status(),true);
             }
             return InteractionResult.sidedSuccess(l.isClientSide);
         }
@@ -180,17 +182,21 @@ public final class ArcSentry {
             return Math.min(magazine.getCount(),energy/COST);
         }
 
-        String status() {
-            String mode = "未接入前哨";
+        String stateKey() {
+            String mode="offline";
             if (level instanceof ServerLevel sl && sl.dimension() == Level.OVERWORLD) {
                 var route = Route.get(sl);
                 if (route.front != null && route.front.distSqr(worldPosition) <= RADIUS * RADIUS) {
-                    mode = !sl.hasChunksAt(worldPosition.offset(-1,0,-1),worldPosition.offset(1,0,1)) ? "邻区未加载"
-                        : sl.hasNeighborSignal(worldPosition) ? "红石停火" : magazine.isEmpty() ? "缺弹"
-                        : energy < COST ? "缺电" : OutpostService.active(route) == null ? "待命" : "警戒";
+                    mode=!sl.hasChunksAt(worldPosition.offset(-1,0,-1),worldPosition.offset(1,0,1))?"unloaded":
+                        sl.hasNeighborSignal(worldPosition)?"muted":magazine.isEmpty()?"ammo":
+                        energy<COST?"power":OutpostService.active(route)==null?"standby":"alert";
                 }
             }
-            return (focused() ? "聚焦 · " : "") + mode + " · 弹药 " + magazine.getCount() + "/64 · " + energy + "/" + CAPACITY + " FE";
+            return mode;
+        }
+        Component status(){return status(focused(),stateKey(),rounds(),energy);}
+        static Component status(boolean focused,String mode,int stock,int watts){
+            return tr(focused?"sentry.focus":"sentry.stats",tr("sentry."+mode),stock,watts,CAPACITY);
         }
 
         ItemStack unload() {

@@ -1,0 +1,27 @@
+{
+  "type": "sencly:assembly",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:miner"
+    },
+    "B": {
+      "item": "sencly:servo_motor"
+    },
+    "C": {
+      "item": "sencly:press_ram"
+    },
+    "D": {
+      "item": "sencly:reinforced_frame"
+    }
+  },
+  "result": {
+    "id": "sencly:miner_mk2",
+    "count": 1
+  },
+  "ticks": 136,
+  "requires": "mechanization"
+}

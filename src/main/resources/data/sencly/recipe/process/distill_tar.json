@@ -1,0 +1,31 @@
+{
+  "type": "sencly:process",
+  "station": "chemical_reactor",
+  "ticks": 90,
+  "rate": 115,
+  "requires": "chemistry",
+  "products": [
+    {
+      "id": "sencly:pitch",
+      "count": 2
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:coal_tar",
+      "amount": 500
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:distillate",
+      "amount": 300
+    }
+  ],
+  "window": {
+    "min_k": 440,
+    "max_k": 650,
+    "min_bar": 1,
+    "max_bar": 6
+  }
+}

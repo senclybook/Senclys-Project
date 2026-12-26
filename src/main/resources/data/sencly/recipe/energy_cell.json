@@ -8,10 +8,10 @@
   ],
   "key": {
     "W": {
-      "item": "sencly:cable_hv"
+      "item": "sencly:copper_bus"
     },
     "H": {
-      "item": "sencly:hull_mv"
+      "item": "sencly:reinforced_frame"
     },
     "E": {
       "item": "sencly:energy_substrate"

@@ -1,0 +1,29 @@
+{
+  "type": "sencly:fabrication",
+  "requires": "planetary_logistics",
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:titanium_frame",
+      "count": 1
+    },
+    {
+      "id": "sencly:grid_cable",
+      "count": 1
+    },
+    {
+      "id": "sencly:nav_module",
+      "count": 1
+    },
+    {
+      "id": "sencly:plant_power_inlet",
+      "count": 1
+    }
+  ],
+  "ticks": 120,
+  "rate": 380,
+  "result": {
+    "id": "sencly:grid_power_inlet",
+    "count": 2
+  }
+}

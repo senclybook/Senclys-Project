@@ -1,0 +1,36 @@
+{
+  "type": "sencly:process",
+  "station": "chemical_reactor",
+  "ticks": 170,
+  "rate": 825,
+  "requires": "information_matrix",
+  "stages": 2,
+  "inputs": [
+    {
+      "id": "sencly:titanium_crystal",
+      "count": 2
+    },
+    {
+      "id": "sencly:graphene",
+      "count": 2
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:casimir_crystal",
+      "count": 2
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:hydrogen",
+      "amount": 800
+    }
+  ],
+  "window": {
+    "min_k": 120,
+    "max_k": 240,
+    "min_bar": 8,
+    "max_bar": 20
+  }
+}

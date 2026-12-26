@@ -10,10 +10,14 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
-import plan.sencly.DysonSwarm;
+import plan.sencly.OrbitView;
+import plan.sencly.WorldAtlas;
+import plan.sencly.SectorAtlas;
+import java.util.*;
+import net.minecraft.server.MinecraftServer;
 
 /**
- * Network channel for NMS-style starship flight/laser/warp controls (C2S) and 3D star-system + Dyson Ring sync (S2C).
+ * Flight control input and the persistent navigation chart.
  */
 @EventBusSubscriber(modid = "sencly_stellaris")
 public final class StarshipNet {
@@ -23,16 +27,14 @@ public final class StarshipNet {
     public static final byte ACTION_WARP_JUMP = 2;
 
     static volatile long clientSeed = 0L;
-    static volatile String clientFirstLabel = "绯砂星";
-    static volatile int clientDysonSails = 0;
-    static volatile int clientDysonNodes = 0;
+    static volatile String clientFirstLabel = "";
     static volatile List<StarspaceMath.Body> clientBodies = List.of();
 
     static void resetClient() {
         clientSeed = 0L;
-        clientFirstLabel = "绯砂星";
-        clientDysonSails = 0;
-        clientDysonNodes = 0;
+        WorldAtlas.resetClient();
+        clientFirstLabel = "";
+        OrbitView.clear();
         clientBodies = List.of();
     }
 
@@ -79,32 +81,27 @@ public final class StarshipNet {
         @Override public Type<StarshipAction> type() { return TYPE; }
     }
 
-    public record SystemSync(long seed, String firstLabel, int dysonSails, int dysonNodes) implements CustomPacketPayload {
+    public record SystemSync(long seed, String firstLabel) implements CustomPacketPayload {
         public static final Type<SystemSync> TYPE = new Type<>(ResourceLocation.parse("sencly_stellaris:star_system_sync"));
         public static final StreamCodec<RegistryFriendlyByteBuf, SystemSync> CODEC =
             StreamCodec.ofMember(SystemSync::write, SystemSync::read);
-
-        public SystemSync(long seed, String firstLabel, int dysonSails) {
-            this(seed, firstLabel, dysonSails, 0);
-        }
 
         @Override public Type<SystemSync> type() { return TYPE; }
 
         private void write(RegistryFriendlyByteBuf b) {
             b.writeLong(seed);
             b.writeUtf(firstLabel, 48);
-            b.writeVarInt(dysonSails);
-            b.writeVarInt(dysonNodes);
         }
 
         private static SystemSync read(RegistryFriendlyByteBuf b) {
-            return new SystemSync(b.readLong(), b.readUtf(48), b.readVarInt(), b.readVarInt());
+            return new SystemSync(b.readLong(), b.readUtf(48));
         }
     }
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        var reg = event.registrar("3");
+        var reg = event.registrar("5");
+        FlightChart.register(reg);
         reg.playToServer(ControlInput.TYPE, ControlInput.CODEC, (msg, ctx) -> ctx.enqueueWork(() -> {
             if (!(ctx.player() instanceof ServerPlayer sp)) return;
             if (sp.getVehicle() instanceof StarshipEntity ship && ship.getId() == msg.entityId()) {
@@ -121,8 +118,8 @@ public final class StarshipNet {
         reg.playToClient(SystemSync.TYPE, SystemSync.CODEC, (msg, ctx) -> {
             clientSeed = msg.seed();
             clientFirstLabel = msg.firstLabel();
-            clientDysonSails = Math.max(0, msg.dysonSails());
-            clientDysonNodes = Math.max(0, msg.dysonNodes());
+            if(msg.firstLabel().isEmpty())WorldAtlas.resetClient();
+            else WorldAtlas.syncClient(msg.seed());
             clientBodies = bodiesFromSync(msg);
         });
     }
@@ -131,35 +128,24 @@ public final class StarshipNet {
         var seed = GalaxyData.usableFlightSeed(player.server);
         if (seed.isEmpty()) {
             // Empty label is never emitted for a real body.
-            PacketDistributor.sendToPlayer(player, new SystemSync(0L, "", 0, 0));
+            PacketDistributor.sendToPlayer(player, new SystemSync(0L, ""));
             return;
         }
-        String firstLabel = "绯砂星";
-        try {
-            var plan = GalaxyData.lookup(player.server, false).orElse(null);
-            if (plan != null && plan.bodies().size() > 1) {
-                firstLabel = plan.bodies().get(1).label();
-            }
-        } catch (IllegalStateException ignored) {}
-        int sails = DysonSwarm.getActiveSails(player.server);
-        int nodes = DysonSwarm.getActiveNodes(player.server);
-        PacketDistributor.sendToPlayer(player, new SystemSync(seed.getAsLong(), firstLabel, sails, nodes));
+        String firstLabel=WorldAtlas.bind(player.server,seed.getAsLong()).slot(1).code();
+        PacketDistributor.sendToPlayer(player, new SystemSync(seed.getAsLong(), firstLabel));
     }
 
     static List<StarspaceMath.Body> bodiesFromSync(SystemSync sync) {
         return sync.firstLabel().isEmpty() ? List.of() : StarspaceMath.layout(sync.seed(), sync.firstLabel());
     }
 
-    public static List<StarspaceMath.Body> serverBodies(net.minecraft.server.MinecraftServer server) {
-        var seed = GalaxyData.usableFlightSeed(server);
-        if (seed.isEmpty()) return List.of();
-        String firstLabel = "绯砂星";
-        try {
-            var plan = GalaxyData.lookup(server, false).orElse(null);
-            if (plan != null && plan.bodies().size() > 1) {
-                firstLabel = plan.bodies().get(1).label();
-            }
-        } catch (IllegalStateException ignored) {}
-        return StarspaceMath.layout(seed.getAsLong(), firstLabel);
+    private static final Map<MinecraftServer,List<StarspaceMath.Body>> BODIES=new WeakHashMap<>();
+    public static List<StarspaceMath.Body> serverBodies(MinecraftServer server) {
+        var bodies=BODIES.get(server);
+        if(bodies!=null)return bodies;
+        var seed=GalaxyData.usableFlightSeed(server);
+        if(seed.isEmpty())return List.of();
+        var result=StarspaceMath.layout(WorldAtlas.bind(server,seed.getAsLong()));
+        BODIES.put(server,result);return result;
     }
 }

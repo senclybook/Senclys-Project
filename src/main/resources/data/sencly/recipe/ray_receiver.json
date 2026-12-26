@@ -1,0 +1,45 @@
+{
+  "type": "sencly:fabrication",
+  "requires": "dyson_swarm",
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:receiver_mirror",
+      "count": 8
+    },
+    {
+      "id": "sencly:graviton_lens",
+      "count": 4
+    },
+    {
+      "id": "sencly:quantum_core",
+      "count": 4
+    },
+    {
+      "id": "sencly:stellar_frame",
+      "count": 5
+    },
+    {
+      "id": "sencly:dyson_casing",
+      "count": 8
+    },
+    {
+      "id": "sencly:superconducting_link",
+      "count": 6
+    },
+    {
+      "id": "sencly:stellar_chip",
+      "count": 4
+    },
+    {
+      "id": "sencly:field_coil",
+      "count": 4
+    }
+  ],
+  "ticks": 460,
+  "rate": 10500,
+  "result": {
+    "id": "sencly:ray_receiver",
+    "count": 1
+  }
+}

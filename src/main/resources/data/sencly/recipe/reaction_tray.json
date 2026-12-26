@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "chemistry",
+  "ticks": 56,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:chem_casing"
+    },
+    "B": {
+      "item": "oritech:electrum_ingot"
+    },
+    "C": {
+      "item": "sencly:fluid_pipe"
+    },
+    "D": {
+      "item": "oritech:steel_ingot"
+    }
+  },
+  "result": {
+    "id": "sencly:reaction_tray",
+    "count": 16
+  }
+}

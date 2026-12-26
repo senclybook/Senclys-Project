@@ -1,0 +1,33 @@
+{
+  "type": "sencly:fabrication",
+  "requires": "continuous_chemistry",
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:fractionator",
+      "count": 1
+    },
+    {
+      "id": "sencly:circulation_pump",
+      "count": 4
+    },
+    {
+      "id": "sencly:sealed_manifold",
+      "count": 8
+    },
+    {
+      "id": "sencly:control_rack",
+      "count": 2
+    },
+    {
+      "id": "sencly:process_seal",
+      "count": 12
+    }
+  ],
+  "ticks": 300,
+  "rate": 3200,
+  "result": {
+    "id": "sencly:reaction_plant",
+    "count": 1
+  }
+}

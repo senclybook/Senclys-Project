@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "shipbuilding",
+  "ticks": 76,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:hydraulic_clamp"
+    },
+    "B": {
+      "item": "sencly:load_beam"
+    },
+    "C": {
+      "item": "sencly:alloy_steel"
+    },
+    "D": {
+      "item": "sencly:press_ram"
+    }
+  },
+  "result": {
+    "id": "sencly:keel_clamp",
+    "count": 2
+  }
+}

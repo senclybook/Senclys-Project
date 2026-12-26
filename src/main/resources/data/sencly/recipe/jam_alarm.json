@@ -14,13 +14,13 @@
       "item": "sencly:crystal_lattice"
     },
     "P": {
-      "item": "sencly:circuit_hv"
+      "item": "sencly:process_board"
     },
     "W": {
-      "item": "sencly:cable_hv"
+      "item": "sencly:plant_cable"
     },
     "H": {
-      "item": "sencly:hull_hv"
+      "item": "sencly:sealed_frame"
     }
   },
   "result": {

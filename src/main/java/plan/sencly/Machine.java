@@ -1,5 +1,7 @@
 package plan.sencly;
 
+import static plan.sencly.Words.tr;
+
 import java.util.ArrayDeque;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -22,6 +24,56 @@ import net.neoforged.neoforge.items.ItemHandlerHelper;
 class Machine extends BlockEntity {
     static final int PER_COAL=8, STEP=5, CAPACITY=64;
     final boolean belt;
+    final int rate;
+    final MotorBuffer drive;
+    java.util.UUID operator;
+    private boolean legacyDrive;
+    private java.util.Set<String> logged;
+    void milestone(String key){
+        if(operator==null||!(level instanceof ServerLevel w))return;
+        if(logged==null)logged=new java.util.HashSet<>();
+        if(!logged.contains(key)&&plan.sencly.research.Research.record(w,operator,key))logged.add(key);
+    }
+    private boolean delivered(boolean moved){
+        if(moved&&belt){
+            milestone("belt_delivery");
+            if(rate==8)milestone("timed_delivery");
+            if(rate==16)milestone("maglev_delivery");
+        }
+        return moved;
+    }
+    private final String product;
+    private boolean permitted=true;
+    private long lastCheck=Long.MIN_VALUE;
+    boolean authorized() {
+        if(!(level instanceof ServerLevel server)) return false;
+        if (plan.sencly.research.ProcessAccess.minimum(product).isEmpty()) return true;
+        long now=level.getGameTime();
+        if(lastCheck==Long.MIN_VALUE || lastCheck+20<=now) {
+            permitted=plan.sencly.research.ProcessAccess.allowed(server,operator,product,"");
+            lastCheck=now;
+        }
+        return permitted;
+    }
+    void bind(net.minecraft.server.level.ServerPlayer player) {
+        if(operator==null&&!player.isSpectator()&&player.mayBuild()) {
+            operator=plan.sencly.research.Research.teamId(player);
+            lastCheck=Long.MIN_VALUE;
+            setChanged();
+        }
+    }
+    /** A small storage interface for electric drill heads. */
+    final class MotorBuffer extends net.neoforged.neoforge.energy.EnergyStorage {
+        MotorBuffer(){super(16000,256,0);}
+        @Override public int receiveEnergy(int max,boolean simulate){
+            if(isRemoved()||max<=0)return 0;
+            int accepted=super.receiveEnergy(max,simulate);
+            if(accepted>0&&!simulate)setChanged();
+            return accepted;
+        }
+        void restore(int amount){energy=Math.clamp(amount,0,capacity);}
+        void draw(int amount){energy-=amount;}
+    }
     int charge,progress;
     long lastStep=Long.MIN_VALUE;
     Direction entry=Direction.NORTH;
@@ -31,6 +83,7 @@ class Machine extends BlockEntity {
     BeltMotion motion;
 
     static Machine create(BlockPos pos,BlockState state) {
+        if(state.is(Industry.PACKER.get())||state.is(Industry.UNPACKER.get()))return new BundleStation(pos,state);
         if(state.is(Industry.DOCK.get())) return new Dock(pos,state);
         if(state.is(Industry.ASSEMBLER.get())) return new Assembler(pos,state);
         if(state.is(Industry.SMELTER.get())||state.is(Industry.CRUSHER.get())) return new Smelter(pos,state);
@@ -42,11 +95,25 @@ class Machine extends BlockEntity {
 
     Machine(BlockPos pos,BlockState state) {
         super(Industry.MACHINE.get(),pos,state);
-        belt=state.is(Industry.BELT.get());
+        belt=state.getBlock() instanceof MachineBlock track && track.belt;
+        rate=state.is(Industry.TIMING.get()) ? 8 :
+            state.is(Industry.MAGLEV.get())||state.is(Industry.PACKER.get())||state.is(Industry.UNPACKER.get())
+            ||state.is(Industry.SPLITTER.get())||state.is(Industry.SORTER.get()) ? 16 : 4;
+        product=net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
+        drive=state.is(Industry.MINER.get())||state.is(Industry.MINER2.get())||state.is(Industry.MINER3.get())?new MotorBuffer():null;
     }
     Direction direction() { return getBlockState().getValue(MachineBlock.FACING); }
-    String side() {
-        return switch(direction()) {case EAST->"东";case WEST->"西";case NORTH->"北";default->"南";};
+    Component side() {return tr("dir."+direction().getName());}
+    int drawPerItem(){
+        return getBlockState().is(Industry.MINER.get())?120:getBlockState().is(Industry.MINER2.get())?160:240;
+    }
+    Component powerStatus(Production rules) {
+        if (drive==null) return Component.empty();
+        boolean assisted=getBlockState().is(Industry.MINER.get())||legacyDrive;
+        if(assisted && !rules.fuel() && (getBlockState().is(Industry.MINER.get()) || drive.getEnergyStored()<drawPerItem()))
+            return tr("mine.free");
+        var text=tr("mine.fe",drive.getEnergyStored(),drawPerItem());
+        return assisted && rules.fuel()?text.append(" · ").append(tr("mine.fuel",charge)):text;
     }
     OreCell ore() {
         return level.getBlockEntity(worldPosition.below()) instanceof OreCell ore ? ore:null;
@@ -54,7 +121,7 @@ class Machine extends BlockEntity {
 
     void tick() {
         long time=level.getGameTime();
-        if(time%STEP!=0) return;
+        if(!TransportClock.due(time,rate) || !authorized()) return;
         if(belt) {
             advance(time);
             // A neighbour may already have advanced this belt. Pull only on its own scheduled tick.
@@ -82,6 +149,7 @@ class Machine extends BlockEntity {
     }
 
     int period(Production rules) {
+        if(getBlockState().is(Industry.MINER3.get()))return Math.max(STEP,rules.period()/4);
         return getBlockState().is(Industry.MINER2.get()) ? Math.max(STEP,rules.period()/2) : rules.period();
     }
     String speed(Production rules) { return period(rules)==40?"0.5":String.valueOf(20/period(rules)); }
@@ -105,14 +173,28 @@ class Machine extends BlockEntity {
         if(cell==null || cell.left(rules,time)==0) return false;
         var material=((Industry.Deposit)cell.getBlockState().getBlock()).material();
         if(material==Items.AIR) return false;
-        if(!cargo.isEmpty()&&!cargo.is(material)) return false;
-        if(rules.fuel()) {
+        ItemStack harvested=new ItemStack(material);
+        if(level instanceof ServerLevel server)harvested=SampleOrigin.harvest(server,cell,harvested);
+        if(!cargo.isEmpty()&&!ItemStack.isSameItemSameComponents(cargo,harvested)) return false;
+        boolean starter=getBlockState().is(Industry.MINER.get());
+        int draw=drawPerItem();
+        boolean electric=drive!=null && drive.getEnergyStored()>=draw && (!starter||rules.fuel());
+        if(!electric && !starter && !legacyDrive)return false;
+        if(!electric && rules.fuel()) {
             if(charge==0) refuel();
             if(charge==0) return false;
         }
         if(!cell.take(rules,time)) return false;
-        if(rules.fuel()) charge--;
-        if(cargo.isEmpty()) cargo=new ItemStack(material); else cargo.grow(1);
+        if(electric) drive.draw(draw);
+        else if(rules.fuel()) charge--;
+        if(level instanceof ServerLevel server){
+            milestone("ore_produced");
+            if(material==Items.RAW_IRON)milestone("mine_iron");
+            if(material==Items.RAW_COPPER)milestone("mine_copper");
+            if(electric)milestone(getBlockState().is(Industry.MINER3.get())?"field_drill":"electric_drill");
+            FreightOrders.mine(server,operator,worldPosition,harvested,1);
+        }
+        if(cargo.isEmpty()) cargo=harvested; else cargo.grow(1);
         MachineFx.DRILL.pulse(level,worldPosition,direction(),true);
         return true;
     }
@@ -125,11 +207,11 @@ class Machine extends BlockEntity {
 
     // Resolve occupied downstream slots first, exactly once per pulse. Iterative even for very long lines.
     private void advance(long time) {
-        if(lastStep==time) return;
+        if(lastStep==time || !TransportClock.due(time,rate) || !authorized()) return;
         if(cargo.isEmpty() && head.isEmpty()) { lastStep=time; return; }
         ArrayDeque<Machine> run=new ArrayDeque<>();
         Machine here=this;
-        while(here!=null && here.lastStep!=time) {
+        while(here!=null && here.lastStep!=time && TransportClock.due(time,here.rate) && here.authorized()) {
             here.lastStep=time;
             run.push(here);
             here=here.head.isEmpty()?null:here.downstream();
@@ -157,10 +239,11 @@ class Machine extends BlockEntity {
         var target=level.getBlockEntity(to);
         if(target instanceof Machine next) {
             if(!((ServerLevel)level).shouldTickBlocksAt(ChunkPos.asLong(to))) return false;
-            if(next instanceof Splitter junction) return junction.receive(this,out.getOpposite(),item);
+            if(!next.authorized()) return false;
+            if(next instanceof Splitter junction) return delivered(junction.receive(this,out.getOpposite(),item));
             if(next.direction()==out.getOpposite()) return false;
             if(next instanceof Sorter && next.direction().getClockWise()==out.getOpposite()) return false;
-            if(!next.belt) return next.accept(item);
+            if(!next.belt) return delivered(next.accept(item));
             next.advance(time);
             if(!next.cargo.isEmpty()) return false;
             next.cargo=item.copyWithCount(1);
@@ -170,7 +253,7 @@ class Machine extends BlockEntity {
         }
         Direction side=target instanceof AbstractFurnaceBlockEntity ? Direction.UP : out.getOpposite();
         var inventory=level.getCapability(Capabilities.ItemHandler.BLOCK,to,side);
-        return inventory!=null && ItemHandlerHelper.insertItemStacked(inventory,item.copyWithCount(1),false).isEmpty();
+        return delivered(inventory!=null && ItemHandlerHelper.insertItemStacked(inventory,item.copyWithCount(1),false).isEmpty());
     }
 
     boolean accept(ItemStack stack) { return false; }
@@ -184,7 +267,8 @@ class Machine extends BlockEntity {
             && !(be instanceof net.minecraft.world.level.block.entity.ChestBlockEntity)
             && !(be instanceof net.minecraft.world.level.block.entity.BarrelBlockEntity)
             && !(be instanceof LogisticsTower.TowerBE)
-            && !(be instanceof ChemicalTower.ReactorBE)
+            && !(be instanceof ProcessPlant)
+            && !(be instanceof OrbitalUnit)
             && !(be instanceof TieredPower.ExchangerBE)
             && !(be instanceof plan.sencly.multiblock.MultiblockBlocks.ItemHatchBE)
             && !(be instanceof Warehouse.Stock)) return;
@@ -194,6 +278,7 @@ class Machine extends BlockEntity {
             var item=source.extractItem(i,1,false);
             if(item.isEmpty()) continue;
             cargo=item;
+            milestone("belt_pull");
             entry=direction();
             sync();
             return;
@@ -218,23 +303,24 @@ class Machine extends BlockEntity {
     }
 
     void describe(Player p) {
-        String msg="出口朝"+side()+" · 调度器右键转向";
-        if(belt) msg+=" · 后方取货"+(extract?"已开启":"已关闭");
+        var rules=Production.get(level);
+        if(belt) p.displayClientMessage(tr("belt.status",side(),rate,tr(extract?"belt.auto":"belt.manual")),true);
         else {
-            var rules=Production.get(level);
             var cell=ore();
-            msg=(cell==null?"请在矿块正上方放置":cell.display(rules,level.getGameTime()))
-                +" · 暂存 "+cargo.getCount()+"/64 · "+(rules.fuel()?"燃料 "+charge+" 次":"免燃料")+" · 出口朝"+side();
+            p.displayClientMessage(tr("mine.status",cell==null?tr("mine.below"):cell.display(rules,level.getGameTime()),
+                cargo.getCount(),powerStatus(rules),side()),true);
         }
-        p.displayClientMessage(Component.literal(msg),true);
     }
 
     void sync() {
         setChanged();
-        level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),Block.UPDATE_CLIENTS);
+        if(belt&&level instanceof ServerLevel server)BeltFlow.queue(server,this);
+        else level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),Block.UPDATE_CLIENTS);
     }
     @Override protected void saveAdditional(CompoundTag tag,HolderLookup.Provider lookup) {
         super.saveAdditional(tag,lookup);
+        if(operator!=null)tag.putUUID("operator",operator);
+        if(drive!=null){tag.putInt("drive",drive.getEnergyStored());tag.putBoolean("legacyDrive",legacyDrive);}
         tag.putInt("charge",charge);
         tag.putInt("progress",progress);
         tag.putBoolean("blocked",blocked);
@@ -247,6 +333,13 @@ class Machine extends BlockEntity {
     }
     @Override protected void loadAdditional(CompoundTag tag,HolderLookup.Provider lookup) {
         super.loadAdditional(tag,lookup);
+        logged=null;
+        operator=tag.hasUUID("operator")?tag.getUUID("operator"):null;
+        lastCheck=Long.MIN_VALUE;
+        if(drive!=null) {
+            legacyDrive=tag.getBoolean("legacyDrive")||!tag.contains("drive")&&getBlockState().is(Industry.MINER2.get());
+            drive.restore(tag.getInt("drive"));
+        }
         charge=tag.getInt("charge");
         progress=tag.getInt("progress");
         blocked=tag.getBoolean("blocked");
@@ -256,7 +349,7 @@ class Machine extends BlockEntity {
         entry=Direction.from3DDataValue(tag.getInt("entry"));
         if(belt && tag.contains("beltTick")) {
             if(motion==null) motion=new BeltMotion();
-            motion.record(tag.getLong("beltTick"),cargo,head,entry,blocked);
+            motion.record(tag.getLong("beltTick"),cargo,head,entry,blocked,rate);
         }
     }
     @Override public CompoundTag getUpdateTag(HolderLookup.Provider lookup) {

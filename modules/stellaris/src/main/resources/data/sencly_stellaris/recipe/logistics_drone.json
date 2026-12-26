@@ -3,7 +3,7 @@
   "station": "orbital_line",
   "requires": "planetary_logistics",
   "ticks": 120,
-  "rate": 96,
+  "rate": 1800,
   "inputs": [
     {
       "id": "sencly:maglev_motor",
@@ -15,15 +15,19 @@
     },
     {
       "id": "sencly:photonic_core",
-      "count": 1
+      "count": 2
     },
     {
-      "id": "sencly:energy_cell",
-      "count": 1
+      "id": "sencly:flight_cell",
+      "count": 3
     },
     {
-      "id": "sencly:motor_ev",
-      "count": 1
+      "id": "sencly:ducted_fan",
+      "count": 4
+    },
+    {
+      "id": "sencly:sensor_head",
+      "count": 2
     }
   ],
   "result": {

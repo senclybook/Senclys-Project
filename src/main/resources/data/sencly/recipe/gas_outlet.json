@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "chemistry",
+  "ticks": 46,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:fluid_pipe"
+    },
+    "B": {
+      "item": "sencly:chem_casing"
+    },
+    "C": {
+      "item": "sencly:exhaust_duct"
+    },
+    "D": {
+      "item": "sencly:circulation_pump"
+    }
+  },
+  "result": {
+    "id": "sencly:gas_outlet",
+    "count": 4
+  }
+}

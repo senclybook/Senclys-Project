@@ -1,0 +1,39 @@
+{
+  "type": "sencly:process",
+  "station": "sequencer",
+  "ticks": 250,
+  "rate": 280,
+  "requires": "shipbuilding",
+  "inputs": [
+    {
+      "id": "sencly:flight_computer",
+      "count": 2
+    },
+    {
+      "id": "sencly:logic_die",
+      "count": 4
+    },
+    {
+      "id": "sencly:sensor_head",
+      "count": 2
+    },
+    {
+      "id": "sencly:process_board",
+      "count": 4
+    },
+    {
+      "id": "sencly:sealed_frame",
+      "count": 2
+    },
+    {
+      "id": "sencly:flight_cell",
+      "count": 1
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:avionics_bay",
+      "count": 1
+    }
+  ]
+}

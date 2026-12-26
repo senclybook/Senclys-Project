@@ -1,0 +1,29 @@
+{
+  "type": "sencly:process",
+  "station": "chemical_reactor",
+  "ticks": 100,
+  "rate": 150,
+  "requires": "chemistry",
+  "feeds": [
+    {
+      "id": "sencly:crude_oil",
+      "amount": 1000
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:distillate",
+      "amount": 500
+    },
+    {
+      "id": "sencly:heavy_oil",
+      "amount": 500
+    }
+  ],
+  "window": {
+    "min_k": 450,
+    "max_k": 660,
+    "min_bar": 1,
+    "max_bar": 4
+  }
+}

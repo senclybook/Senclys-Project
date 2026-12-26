@@ -1,0 +1,35 @@
+{
+  "type": "sencly:process",
+  "station": "equipment_bench",
+  "ticks": 150,
+  "rate": 170,
+  "requires": "flight_gear",
+  "inputs": [
+    {
+      "id": "sencly:visor",
+      "count": 1
+    },
+    {
+      "id": "sencly:focus_lens",
+      "count": 2
+    },
+    {
+      "id": "sencly:sensor_head",
+      "count": 1
+    },
+    {
+      "id": "sencly:process_board",
+      "count": 1
+    },
+    {
+      "id": "sencly:insulating_tape",
+      "count": 2
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:visor_mk2",
+      "count": 1
+    }
+  ]
+}

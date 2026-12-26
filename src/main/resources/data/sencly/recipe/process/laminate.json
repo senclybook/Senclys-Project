@@ -1,0 +1,23 @@
+{
+  "type": "sencly:process",
+  "station": "sequencer",
+  "ticks": 72,
+  "rate": 64,
+  "requires": "structure",
+  "inputs": [
+    {
+      "id": "sencly:plastic_sheet",
+      "count": 2
+    },
+    {
+      "id": "sencly:pitch",
+      "count": 1
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:insulating_tape",
+      "count": 6
+    }
+  ]
+}

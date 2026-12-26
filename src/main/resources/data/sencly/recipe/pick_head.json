@@ -1,0 +1,27 @@
+{
+  "type": "sencly:assembly",
+  "ticks": 80,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:steel_gear"
+    },
+    "B": {
+      "item": "sencly:roller_set"
+    },
+    "C": {
+      "item": "sencly:motor"
+    },
+    "D": {
+      "item": "sencly:relay_board"
+    }
+  },
+  "result": {
+    "id": "sencly:pick_head",
+    "count": 4
+  }
+}

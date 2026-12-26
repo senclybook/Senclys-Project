@@ -1,0 +1,29 @@
+{
+  "type": "sencly:process",
+  "station": "vacuum_furnace",
+  "ticks": 100,
+  "rate": 145,
+  "requires": "metallurgy",
+  "inputs": [
+    {
+      "id": "sencly:copper_concentrate",
+      "count": 3
+    },
+    {
+      "id": "sencly:coke",
+      "count": 1
+    }
+  ],
+  "products": [
+    {
+      "id": "minecraft:copper_ingot",
+      "count": 4
+    }
+  ],
+  "window": {
+    "min_k": 1000,
+    "max_k": 1480,
+    "min_bar": 1,
+    "max_bar": 6
+  }
+}

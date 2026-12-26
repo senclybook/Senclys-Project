@@ -1,0 +1,35 @@
+{
+  "type": "sencly:process",
+  "station": "sequencer",
+  "ticks": 200,
+  "rate": 340,
+  "requires": "shipbuilding",
+  "inputs": [
+    {
+      "id": "sencly_stellaris:orbital_thruster",
+      "count": 2
+    },
+    {
+      "id": "sencly:alignment_stage",
+      "count": 2
+    },
+    {
+      "id": "sencly:structural_rib",
+      "count": 4
+    },
+    {
+      "id": "sencly:vacuum_joint",
+      "count": 2
+    },
+    {
+      "id": "sencly:flight_cell",
+      "count": 2
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:thruster_pair",
+      "count": 1
+    }
+  ]
+}

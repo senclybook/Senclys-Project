@@ -1,0 +1,27 @@
+{
+  "type": "sencly:assembly",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:servo_motor"
+    },
+    "B": {
+      "item": "sencly:alloy_steel"
+    },
+    "C": {
+      "item": "sencly:turbine"
+    },
+    "D": {
+      "item": "sencly:relay_board"
+    }
+  },
+  "result": {
+    "id": "sencly:vector_motor",
+    "count": 2
+  },
+  "ticks": 160,
+  "requires": "precision"
+}

@@ -3,31 +3,39 @@
   "station": "orbital_line",
   "requires": "interstellar_logistics",
   "ticks": 240,
-  "rate": 144,
+  "rate": 5400,
   "inputs": [
     {
       "id": "sencly:warp_drive",
-      "count": 1
+      "count": 2
     },
     {
-      "id": "sencly:photonic_core",
+      "id": "sencly:control_rack",
       "count": 2
     },
     {
       "id": "sencly:maglev_motor",
-      "count": 2
-    },
-    {
-      "id": "sencly:energy_cell",
-      "count": 1
-    },
-    {
-      "id": "sencly:titanium_frame",
       "count": 4
     },
     {
-      "id": "sencly:circuit_ev",
+      "id": "sencly:flight_cell",
+      "count": 4
+    },
+    {
+      "id": "sencly:titanium_frame",
+      "count": 8
+    },
+    {
+      "id": "sencly:nav_module",
+      "count": 2
+    },
+    {
+      "id": "sencly:propellant_tank",
       "count": 1
+    },
+    {
+      "id": "sencly:radiator_panel",
+      "count": 4
     }
   ],
   "result": {

@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "continuous_chemistry",
+  "ticks": 140,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:nickel_mesh"
+    },
+    "B": {
+      "item": "sencly:nickel_oxide"
+    },
+    "C": {
+      "item": "sencly_stellaris:titanium_dust"
+    },
+    "D": {
+      "item": "sencly:washed_sand"
+    }
+  },
+  "result": {
+    "id": "sencly:polymer_catalyst",
+    "count": 2
+  }
+}

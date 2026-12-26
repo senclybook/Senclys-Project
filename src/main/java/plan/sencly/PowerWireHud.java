@@ -1,5 +1,7 @@
 package plan.sencly;
 
+import static plan.sencly.Words.tr;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
@@ -99,20 +101,20 @@ public final class PowerWireHud {
         boolean creative=player.getAbilities().instabuild;
         int owned=creative ? Integer.MAX_VALUE : player.getInventory().countItem(Sencly.WIRE.get());
 
+        String meters=String.format(java.util.Locale.ROOT,"%.1f",dist);
         String text;
         int accent;
         if(same) {
-            text="接线起点已选 · 瞄准另一端右键连接（潜行右键空气取消）";
+            text=tr("wire.start").getString();
             accent=0xffbc54;
         } else if(tooFar) {
-            text=String.format("接线超出跨度 · %.1f / 24.0m", dist);
+            text=tr("wire.far",meters).getString();
             accent=0xff6655;
         } else if(!creative && owned<cost) {
-            text=String.format("接线 %.1f / 24m · 需 %d 铜线（包内仅 %d）", dist, cost, owned);
+            text=tr("wire.short",meters,cost,owned).getString();
             accent=0xff7744;
         } else {
-            text=String.format("接线 %.1f / 24m · 消耗 %d 铜线%s",
-                dist, cost, creative ? "（创造）" : "（包内 " + owned + "）");
+            text=tr("wire.pay",meters,cost,creative?tr("wire.creative"):tr("wire.count",owned)).getString();
             accent=0x66f0c8;
         }
 

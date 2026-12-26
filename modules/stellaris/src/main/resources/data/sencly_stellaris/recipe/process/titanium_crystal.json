@@ -1,0 +1,35 @@
+{
+  "type": "sencly:process",
+  "station": "chemical_reactor",
+  "ticks": 170,
+  "rate": 610,
+  "requires": "titanium_metallurgy",
+  "inputs": [
+    {
+      "id": "sencly:organic_crystal",
+      "count": 2
+    },
+    {
+      "id": "sencly_stellaris:titanium_dust",
+      "count": 2
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:titanium_crystal",
+      "count": 3
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:hydrogen",
+      "amount": 500
+    }
+  ],
+  "window": {
+    "min_k": 400,
+    "max_k": 640,
+    "min_bar": 6,
+    "max_bar": 15
+  }
+}

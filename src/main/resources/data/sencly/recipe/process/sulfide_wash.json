@@ -1,0 +1,39 @@
+{
+  "type": "sencly:process",
+  "station": "wash_plant",
+  "ticks": 105,
+  "rate": 255,
+  "requires": "wet_separation",
+  "inputs": [
+    {
+      "id": "sencly:nickel_sulfide",
+      "count": 4
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:nickel_concentrate",
+      "count": 3
+    },
+    {
+      "id": "sencly:copper_concentrate",
+      "count": 1
+    },
+    {
+      "id": "sencly:sulfur_dust",
+      "count": 1
+    }
+  ],
+  "feeds": [
+    {
+      "id": "minecraft:water",
+      "amount": 750
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:spent_wash",
+      "amount": 700
+    }
+  ]
+}

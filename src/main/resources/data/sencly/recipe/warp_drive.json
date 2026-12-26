@@ -3,7 +3,7 @@
   "station": "orbital_line",
   "requires": "interstellar_logistics",
   "ticks": 200,
-  "rate": 128,
+  "rate": 2600,
   "inputs": [
     {
       "id": "sencly:maglev_motor",

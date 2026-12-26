@@ -1,0 +1,29 @@
+{
+  "type": "sencly:fabrication",
+  "requires": "planetary_logistics",
+  "station": "lithography_array",
+  "inputs": [
+    {
+      "id": "sencly:logic_die",
+      "count": 4
+    },
+    {
+      "id": "sencly:photonic_core",
+      "count": 1
+    },
+    {
+      "id": "sencly:titanium_frame",
+      "count": 1
+    },
+    {
+      "id": "sencly:focus_lens",
+      "count": 2
+    }
+  ],
+  "ticks": 125,
+  "rate": 840,
+  "result": {
+    "id": "sencly:nav_module",
+    "count": 3
+  }
+}

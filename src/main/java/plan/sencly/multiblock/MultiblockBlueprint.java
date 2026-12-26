@@ -3,7 +3,7 @@ package plan.sencly.multiblock;
 import java.util.*;
 
 /**
- * Pure-Java declarative GTNH-style multiblock structure definition & validator.
+ * Pure-Java declarative modular multiblock structure definition & validator.
  * Zero Minecraft runtime dependencies so blueprints and stacking rules can be unit-tested offline.
  *
  * Coordinate convention in local space (controller at local (0, 0, 0), facing = forward/front):
@@ -38,564 +38,246 @@ public final class MultiblockBlueprint {
     public record Pos(int x, int y, int z) {}
 
     public enum Role {
-        AIR("空气", 0),
-        CONTROLLER("主控方块", 1),
-        CASING("标准工业机械方块", 2),
-        GLASS("科研观察玻璃", 3),
-        BASE_CASING("工业机械方块 / 能源仓 / 物料仓", 4),
-        CHEM_CASING("耐腐化工机械方块", 5),
-        LOGISTICS_CASING("钛合金物流结构块", 6),
-        LOGISTICS_BASE("钛合金物流结构块 / 能源仓 / 物料仓", 7),
-        DYSON_CASING("戴森工程结构块", 8),
-        DYSON_BASE("戴森工程结构块 / 能源仓 / 物料仓", 9),
-        POWER_PORT("能源仓", 10),
-        ITEM_PORT("物料仓", 11),
-        HEAT_COIL("同级感应或相位线圈", 12),
-        CLEAN_CASING("气密舱壁", 13),
-        CLEAN_BASE("气密舱壁 / 能源仓 / 物料仓", 14),
-        FILTER("层流过滤器", 15),
-        OPTICS("光路阵列", 16),
-        LINE_RAIL("精装导轨", 17),
-        ARM("精装机械臂", 18),
-        ACCELERATOR("磁加速轨段", 19),
-        MIRROR("聚光镜瓣", 20),
-        BRACE("发射井承力架", 21);
-
-        public final String label;
+        AIR("air"),
+        CONTROLLER("controller"),
+        CASING("machine_casing"),
+        GLASS("research_glass"),
+        BASE_CASING("machine_casing"),
+        CHEM_CASING("chem_casing"),
+        LOGISTICS_CASING("logistics_casing"),
+        LOGISTICS_BASE("logistics_casing"),
+        DYSON_CASING("dyson_casing"),
+        DYSON_BASE("dyson_casing"),
+        POWER_PORT("energy_hatch"),
+        ITEM_PORT("item_hatch"),
+        HEAT_COIL("induction_coil"),
+        CLEAN_CASING("clean_casing"),
+        CLEAN_BASE("clean_casing"),
+        FILTER("clean_filter"),
+        OPTICS("focus_array"),
+        LINE_RAIL("line_rail"),
+        ARM("line_arm"),
+        ACCELERATOR("ejector_rail"),
+        MIRROR("receiver_mirror"),
+        BRACE("silo_brace"),
+        BEAM("load_beam"),
+        LIFT("lift_shaft"),
+        DECK("berth_deck"),
+        GUIDE("guidance_beacon"),
+        CONVEYOR("freight_trunk"),
+        PIPE_RACK("pipe_rack"),
+        BUS("power_spine"),
+        LINING("refractory_lining"),
+        COLUMN("reaction_tray"),
+        CHILLER("cooling_loop"),
+        DUCT("exhaust_duct"),
+        SERVICE("service_panel"),
+        WORK_CELL("work_cell"),
+        CLAMP("keel_clamp"),
+        FIELD("field_coil"),
+        INLET("input_bus"),
+        OUTLET("output_bus"),
+        LIQUID_IN("liquid_inlet"),
+        LIQUID_OUT("liquid_outlet"),
+        GAS_IN("gas_inlet"),
+        GAS_OUT("gas_outlet"),
+        GENERATOR("generator_bus"),
+        MUFFLER("silencer");
+        public final String material;
         public final int colorCode;
-        Role(String label, int colorCode) { this.label = label; this.colorCode = colorCode; }
+        public final String label;
+        Role(String id) {
+            material=id.equals("air")?"minecraft:air":"sencly:"+id;
+            colorCode=ordinal();
+            label="role.sencly."+name().toLowerCase(Locale.ROOT);
+        }
+        public boolean port(){
+            return switch(this) {
+                case POWER_PORT,ITEM_PORT,INLET,OUTLET,LIQUID_IN,LIQUID_OUT,GAS_IN,GAS_OUT,GENERATOR,SERVICE -> true;
+                default -> false;
+            };
+        }
+        public boolean pipe(){return this==LIQUID_IN||this==LIQUID_OUT||this==GAS_IN||this==GAS_OUT;}
     }
 
-    public record Slot(int lx, int ly, int lz, Role role, String preferredBlockId) {}
-
-    public record Mismatch(Pos pos, Role expected, String preferredBlockId, boolean occupied) {}
-
-    public record CheckResult(
-        boolean formed,
-        Facing facing,
-        int tiers,
-        List<Pos> energyHatches,
-        List<Pos> itemHatches,
-        List<Mismatch> mismatches
-    ) {}
-
+    public record Slot(int lx,int ly,int lz,Role role,String preferredBlockId) {
+        public Slot(int x,int y,int z,Role role){this(x,y,z,role,role.material);}
+        public Pos local(){return new Pos(lx,ly,lz);}
+        public Pos place(Pos origin,Facing facing){return facing.toWorld(origin,lx,ly,lz);}
+        public boolean solid(){return role!=Role.AIR;}
+        public Slot shifted(int n){return new Slot(lx,ly+n,lz,role,preferredBlockId);}
+        public boolean material(){return solid()&&role!=Role.CONTROLLER;}
+        /** Current designs have fixed structural ribs and explicit service sockets. */
+        public List<String> options(){
+            return switch(role){
+                case POWER_PORT -> {
+                    int start=POWER.indexOf(preferredBlockId);
+                    yield start<0?List.of(preferredBlockId):POWER.subList(start,POWER.size());
+                }
+                case INLET,OUTLET -> List.of(preferredBlockId,"sencly:item_hatch");
+                case HEAT_COIL -> List.of("sencly:induction_coil","sencly:phase_coil");
+                case DUCT -> List.of("sencly:exhaust_duct","sencly:silencer");
+                case BASE_CASING,LOGISTICS_BASE,DYSON_BASE,CLEAN_BASE ->
+                    List.of(preferredBlockId,"sencly:energy_hatch","sencly:item_hatch");
+                default -> List.of(preferredBlockId);
+            };
+        }
+    }
+    public record Mismatch(Pos pos,Role expected,String preferredBlockId,boolean occupied) {}
+    public record CheckResult(boolean formed,Facing facing,int tiers,List<Pos> energyHatches,
+        List<Pos> itemHatches,List<Mismatch> mismatches,List<Pos> fluidHatches) {
+        public CheckResult(boolean formed,Facing facing,int tiers,List<Pos> energy,List<Pos> items,List<Mismatch> bad){
+            this(formed,facing,tiers,energy,items,bad,List.of());
+        }
+        public CheckResult reject(Pos at,Role wanted,String name){
+            return new CheckResult(false,facing,tiers,List.of(),List.of(),List.of(new Mismatch(at,wanted,name,true)));
+        }
+    }
     @FunctionalInterface
-    public interface BlockProbe {
-        /** Returns the block registry id string (e.g. "minecraft:air", "sencly:machine_casing") at world Pos. */
-        String blockAt(Pos pos);
-    }
+    public interface BlockProbe {String blockAt(Pos pos);}
 
-    private final String id;
-    private final String controllerId;
-    private final List<Slot> baseSlots;       // fixed lower layers including controller layer
-    private final List<Slot> ringSlots;       // optional stackable middle ring (placed at ly = ringBaseY + (tier-1))
-    private final List<Slot> capSlots;        // top cap layer (shifted up by (tiers - 1))
+    public static final int VERSION=2;
+    public static final List<String> POWER=List.of("sencly:energy_hatch","sencly:plant_power_inlet",
+        "sencly:grid_power_inlet","sencly:transit_power_inlet");
+    private final String id,controllerId;
+    private final List<List<Slot>> stages;
+    private final int version;
     private final int maxTiers;
 
-    private MultiblockBlueprint(String id, String controllerId, List<Slot> baseSlots,
-                                List<Slot> ringSlots, List<Slot> capSlots, int maxTiers) {
-        this.id = id;
-        this.controllerId = controllerId;
-        this.baseSlots = List.copyOf(baseSlots);
-        this.ringSlots = List.copyOf(ringSlots);
-        this.capSlots = List.copyOf(capSlots);
-        this.maxTiers = Math.max(1, maxTiers);
+    private MultiblockBlueprint(String id,String controllerId,List<List<Slot>> variants,int version){
+        this.id=id;
+        this.controllerId=controllerId;
+        this.version=version;
+        this.stages=variants.stream().map(List::copyOf).toList();
+        this.maxTiers=stages.size();
+        if(maxTiers<1||maxTiers>4)throw new IllegalArgumentException(id);
     }
-
-    public String id() { return id; }
-    public String controllerId() { return controllerId; }
-    public int maxTiers() { return maxTiers; }
-
-    public String dimensionsLabel() {
-        var blocks=slotsForTiers(1);
-        var xs=blocks.stream().mapToInt(Slot::lx).summaryStatistics();
-        var ys=blocks.stream().mapToInt(Slot::ly).summaryStatistics();
-        var zs=blocks.stream().mapToInt(Slot::lz).summaryStatistics();
+    static MultiblockBlueprint design(String name,String controller,int n,java.util.function.IntFunction<List<Slot>> draw){
+        List<List<Slot>> stages=new ArrayList<>();
+        for(int t=1;t<=n;t++)stages.add(draw.apply(t));
+        return new MultiblockBlueprint("sencly:"+name,"sencly:"+controller,stages,VERSION);
+    }
+    /** Old drafting method. A vertical unit inserted directly under a single movable cap. */
+    public static MultiblockBlueprint createSimple(String id,String controller,List<Slot> base,
+            List<Slot> ring,List<Slot> cap,int count){
+        var stages=new ArrayList<List<Slot>>();
+        for(int t=1;t<=count;t++){
+            var slots=new ArrayList<>(base);
+            for(int i=0;i<t-1;i++)for(var s:ring)slots.add(s.shifted(i));
+            for(var s:cap)slots.add(s.shifted(t-1));
+            stages.add(slots);
+        }
+        return new MultiblockBlueprint(id,controller,stages,1);
+    }
+    public String id(){return id;}
+    public String path(){return id.substring(id.indexOf(':')+1);}
+    public String controllerId(){return controllerId;}
+    public int version(){return version;}
+    public int maxTiers(){return maxTiers;}
+    public List<Slot> slotsForTiers(int n){return stages.get(Math.clamp(n,1,maxTiers)-1);}
+    public List<Integer> layers(int n){return slotsForTiers(n).stream().map(Slot::ly).distinct().sorted().toList();}
+    public String dimensionsLabel(){return dimensions(1);}
+    public String dimensions(int tiers){
+        var slots=slotsForTiers(tiers);
+        var xs=slots.stream().mapToInt(Slot::lx).summaryStatistics();
+        var ys=slots.stream().mapToInt(Slot::ly).summaryStatistics();
+        var zs=slots.stream().mapToInt(Slot::lz).summaryStatistics();
         return (xs.getMax()-xs.getMin()+1)+"×"+(zs.getMax()-zs.getMin()+1)+"×"+(ys.getMax()-ys.getMin()+1);
     }
+    public String footprintLabel(){String s=dimensions(1);return s.substring(0,s.lastIndexOf('×'));}
+    public String tieredDimensionsLabel(int hCount){return footprintLabel()+"×"+hCount;}
+    public MultiblockBlueprint historic(){return HistoricLayouts.get(id);}
+    public Map<String,Integer> materials(int tiers,Integer layer,boolean includeController){
+        var out=new LinkedHashMap<String,Integer>();
+        for(var s:slotsForTiers(tiers))if(s.solid()&&(includeController||s.material())&&(layer==null||s.ly==layer))
+            out.merge(s.preferredBlockId,1,Integer::sum);
+        return Collections.unmodifiableMap(out);
+    }
 
-    /** Horizontal footprint label used by JEI when showing per-tier heights. */
-    public String footprintLabel() {
-        return switch (id) {
-            case "sencly:matrix_tower" -> "4×4";
-            case "sencly:chemical_tower" -> "5×5";
-            default -> "3×3";
+    public static final MultiblockBlueprint MATRIX_TOWER=FactoryShapes.tower(false),
+        CHEMICAL_TOWER=FactoryShapes.tower(true),
+        PLANETARY_TOWER=PortShapes.station(false),
+        INTERSTELLAR_TOWER=PortShapes.station(true),
+        INDUCTION_FURNACE=FactoryShapes.furnace(false),
+        LITHOGRAPHY_ARRAY=FactoryShapes.optics(),
+        ORBITAL_LINE=FactoryShapes.line(),
+        RAIL_EJECTOR=FactoryShapes.ejector(),
+        VERTICAL_SILO=FactoryShapes.silo(),
+        RAY_RECEIVER=FactoryShapes.receiver(),
+        MINING_FIELD=FactoryShapes.mine(),
+        WASH_PLANT=FactoryShapes.washer(),
+        BLAST_STACK=FactoryShapes.furnace(true),
+        REACTION_PLANT=FactoryShapes.reactors(),
+        FRACTIONATOR=FactoryShapes.fractionator(),
+        PROCESSING_ARRAY=FactoryShapes.array(),
+        SHIPYARD=FactoryShapes.shipyard(),
+        FUSION_STATION=FactoryShapes.fusion();
+    public static final List<MultiblockBlueprint> ALL=List.of(MATRIX_TOWER,CHEMICAL_TOWER,
+            INDUCTION_FURNACE,WASH_PLANT,LITHOGRAPHY_ARRAY,SHIPYARD,MINING_FIELD,ORBITAL_LINE,
+            PLANETARY_TOWER,BLAST_STACK,FRACTIONATOR,REACTION_PLANT,PROCESSING_ARRAY,INTERSTELLAR_TOWER,
+            FUSION_STATION,RAIL_EJECTOR,RAY_RECEIVER,VERTICAL_SILO);
+    public static MultiblockBlueprint byId(String id){
+        for(var b:ALL) if(b.id.equals(id)||b.controllerId.equals(id)||b.path().equals(id))return b;
+        return null;
+    }
+    public static boolean isEnergyHatch(String id){return POWER.contains(id)||id.equals("sencly:generator_bus");}
+    public static boolean isItemHatch(String id){
+        return id.equals("sencly:item_hatch")||id.equals("sencly:input_bus")||id.equals("sencly:output_bus");
+    }
+    public static boolean isHatch(String id){return isEnergyHatch(id)||isItemHatch(id);}
+    public static boolean isAir(String id){return id.equals("minecraft:air")||id.equals("minecraft:cave_air")||id.equals("minecraft:void_air");}
+    public static String shellCasingFor(String controller){
+        if(controller.contains("chemical"))return Role.CHEM_CASING.material;
+        if(controller.contains("planetary")||controller.contains("interstellar"))return Role.LOGISTICS_CASING.material;
+        if(controller.contains("rail_ejector")||controller.contains("ray_receiver")||controller.contains("vertical_silo"))return Role.DYSON_CASING.material;
+        return Role.CASING.material;
+    }
+    /** Compatibility predicate for the flexible shells in revision one. */
+    public static boolean matchesRole(Role role,String controller,String actual){
+        return matchesRoleStrict(role,controller,actual)||switch(role){
+            case GLASS -> actual.equals(shellCasingFor(controller))||isHatch(actual);
+            case CASING,CHEM_CASING,LOGISTICS_CASING,DYSON_CASING,BASE_CASING,LOGISTICS_BASE,DYSON_BASE,CLEAN_BASE -> isHatch(actual);
+            default -> false;
         };
     }
-
-    /** Per-tier JEI header: chemical tower is a tapered notched 5x5 base + 3x3 column, never a 5x5 box. */
-    public String tieredDimensionsLabel(int hCount) {
-        return switch (id) {
-            case "sencly:matrix_tower" -> "4×4底+2×2柱+四角 高" + hCount;
-            case "sencly:chemical_tower" -> "5×5底+3×3塔 高" + hCount;
-            default -> footprintLabel() + "×" + hCount;
+    public static boolean matchesRoleStrict(Role role,String controller,String actual){
+        return switch(role){
+            case AIR -> isAir(actual);
+            case CONTROLLER -> controller.equals(actual);
+            case POWER_PORT -> POWER.contains(actual);
+            case HEAT_COIL -> role.material.equals(actual)||actual.equals("sencly:phase_coil");
+            case INLET,OUTLET -> role.material.equals(actual)||actual.equals("sencly:item_hatch");
+            case DUCT -> role.material.equals(actual)||actual.equals("sencly:silencer");
+            default -> role.material.equals(actual);
         };
     }
-
-    /**
-     * Compact DSP-inspired Matrix Lab for the early game (4x4 footprint, 2x2 crown):
-     *   Layer -1 (pad):        4x4 machine_casing pad (lx -1..2, lz -1..2; BASE_CASING so hatches may replace any pad slot)
-     *   Layer  0 (lab):        front-center matrix_lab controller, 3x3 casing/glass chamber with hollow core, plus
-     *                          a two-block service wing at (2,0,1..2), front porch rails at (-1,0,-1)/(2,0,-1) and an
-     *                          open two-cell entry aisle at (0..1,0,-1)
-     *   Extra tiers (2..4):    2x2 central machine_casing column at (lx 0..1, lz 0..1) PLUS four outer 4x4-corner
-     *                          machine_casing posts at (-1/2, y, -1/2) so stacking also adds blocks at all four corners
-     *   Top cap (2x2):          4 machine_casing blocks at (lx 0..1, lz 0..1), centred over the 4x4 base (total 4x4x3..6)
-     */
-    public static final MultiblockBlueprint MATRIX_TOWER = buildMatrixTower();
-
-    /**
-     * Distinct GTNH Chemical Plant silhouette (not a 5x5 box): wide notched lower reaction vessel with a slender
-     * 3x3 fractionating column rising from its centre; stackable 1..4 tiers, 3..6 layers tall.
-     *   Layer -1 (base, 5x5 minus corners): 21x machine_casing cross-platform (base slots accept energy/item hatches)
-     *   Layer  0 (vessel, 5x5 minus corners): front-centre controller, chem_casing side/back pillars, glass inspection
-     *                           windows on the four straight faces, open 3x3 reaction chamber inside; the 4 outer corners are free
-     *   Extra tiers (2..4):     3x3 column ring: 4 corner chem_casing + 4 research_glass walls + hollow centre air
-     *   Top cap (3x3):          8 chem_casing crown + 1 centre machine_casing exhaust vent
-     */
-    public static final MultiblockBlueprint CHEMICAL_TOWER = buildChemicalTower();
-
-    /**
-     * Compact DSP-inspired Planetary Logistics Station ("little nail / mini spire"): NO pedestal, directly 3x3 on the ground.
-     *   Layer  0 (hub):         front-center planetary_tower controller, 3x3 hub (4 corners logistics_casing, 4 glass walls,
-     *                           hollow core) - footprint starts right at the controller level (hatches may replace any shell slot)
-     *   Layers 1..2 (shaft):    3x3 glass shaft: 4 logistics_casing corner pylons + 4 glass walls + hollow lift core
-     *   Layer  3 (dish deck):   3x3 launch-dish rim of 8 logistics_casing perimeter + open 1x1 drone bay in the centre
-     *   Layer  4 (spire):       1x1 central logistics_casing antenna mast above the bay (total height 5 layers, 3x3 footprint)
-     */
-    public static final MultiblockBlueprint PLANETARY_TOWER = buildPlanetaryTower();
-
-    /**
-     * Distinct GTNH/DSP Starport-style 7x7x8 Interstellar Logistics Tower (ILS):
-     *   Layer -1:       7x7 logistics base (hatches may replace any base slot)
-     *   Layer  0:       7x7 outer ring: controller front-centre, casing corners/pillars, glass windows, 5x5 hollow transit hall
-     *   Layer  1:       5x5 stepped ring (casing corners, glass walls, 3x3 open core)
-     *   Layers 2..4:    3x3 glass spire shaft (4 corner casing pylons, open 1x1 lift core)
-     *   Layer  5:       5x5 orbital launch deck rim (16 casing blocks, open 3x3 vessel bay)
-     *   Layer  6:       3x3 crown: 4 casing beacon pylons + open centre
-     */
-    public static final MultiblockBlueprint INTERSTELLAR_TOWER = buildInterstellarTower();
-
-    // Patterns run from the controller's left to its right, front to rear, bottom to top.
-    // Whitespace is outside the machine. A dot is a real clearance that must stay empty.
-    public static final MultiblockBlueprint INDUCTION_FURNACE = pattern("induction_furnace",
-        "EBI/BBB/BBB", "SCS/G.G/SSS", "HHH/H.H/HHH", "SGS/G.G/SGS");
-    public static final MultiblockBlueprint LITHOGRAPHY_ARRAY = pattern("lithography_array",
-        "QEQIQ/QQQQQ/QQQQQ", "KGCGK/G...G/KGGGK", "KGGGK/O...O/KGGGK", "KFFFK/KGGGK/KFFFK");
-    public static final MultiblockBlueprint ORBITAL_LINE = pattern("orbital_line",
-        "EJI/JJJ/JJJ/JJJ/JJJ/JJJ/JJJ",
-        "LCL/LRL/LRL/LRL/LRL/LRL/LRL",
-        "G.G/A.A/ . /A.A/ . /A.A/G.G",
-        "LLL/ . / . /LLL/ . / . /LLL");
-
-    /** Seven-section inclined, twin-rail accelerator. The muzzle sits over the last segment. */
-    public static final MultiblockBlueprint RAIL_EJECTOR = pattern("rail_ejector",
-        " YYY /YYYYY/ YYY /YYYYY/ YYY /YYYYY/ YYY ",
-        " DCD /DX.XD/ X.X /DD.DD/ D.D /DD.DD/ D.D ",
-        " G.G / ... / ... / X.X / X.X / D.D / D.D ",
-        "     /     /     / ... / ... / X.X / D.D ",
-        "     /     /     /     /     / ... / X.X ");
-    /** Three stepped rings and an open optical axis, not a launch tower. */
-    public static final MultiblockBlueprint RAY_RECEIVER = pattern("ray_receiver",
-        "  YYY  /  YYY  /  YYY  /  YYY  /  YYY  /       /       ",
-        "  DCD  /  GGG  /  DGD  /  G.G  /  DGD  /       /       ",
-        "       /       /  MMM  /  M.M  /  MMM  /       /       ",
-        "       /  MMM  / M   M / M . M / M   M /  MMM  /       ",
-        "  MMM  / M   M /M     M/M  .  M/M     M/ M   M /  MMM  ");
-    /** Open launch tube and four braced towers with service galleries. */
-    public static final MultiblockBlueprint VERTICAL_SILO = pattern("vertical_silo",
-        "YYYYY/YYYYY/YYYYY/YYYYY/YYYYY",
-        "DDCDD/D...D/G...G/D...D/DDGDD",
-        "V   V/ ... / ... / ... /V   V",
-        "V   V/ ... / ... / ... /V   V",
-        "VDDDV/D...D/D...D/D...D/VDDDV",
-        "V   V/ ... / ... / ... /V   V",
-        "V   V/ ... / ... / ... /V   V",
-        "VGGGV/G...G/G...G/G...G/VGGGV",
-        " DDD /D...D/D...D/D...D/ DDD ");
-
-    public static MultiblockBlueprint createSimple(String id, String controllerId,
-                                                   List<Slot> baseSlots, List<Slot> ringSlots,
-                                                   List<Slot> capSlots, int maxTiers) {
-        return new MultiblockBlueprint(id, controllerId, baseSlots, ringSlots, capSlots, maxTiers);
-    }
-
-    private static MultiblockBlueprint buildMatrixTower() {
-        List<Slot> base = new ArrayList<>();
-        // Layer -1: compact 4x4 pad (lx -1..2, lz -1..2) for the early-game lab. Hatches may replace any pad slot.
-        for (int lz = -1; lz <= 2; lz++) {
-            for (int lx = -1; lx <= 2; lx++) {
-                base.add(new Slot(lx, -1, lz, Role.BASE_CASING, "sencly:machine_casing"));
-            }
-        }
-        // Layer 0: 3x3 glass lab chamber with canted corners and hollow core (controller at local (0,0,0)).
-        for (int lz = 0; lz <= 2; lz++) {
-            for (int lx = -1; lx <= 1; lx++) {
-                if (lx == 0 && lz == 0) {
-                    base.add(new Slot(lx, 0, lz, Role.CONTROLLER, "sencly:matrix_lab"));
-                } else if (lx == 0 && lz == 1) {
-                    base.add(new Slot(lx, 0, lz, Role.AIR, "minecraft:air"));
-                } else if (Math.abs(lx) == 1 && (lz == 0 || lz == 2)) {
-                    base.add(new Slot(lx, 0, lz, Role.CASING, "sencly:machine_casing"));
-                } else {
-                    base.add(new Slot(lx, 0, lz, Role.GLASS, "sencly:research_glass"));
-                }
-            }
-        }
-        // DSP lab accents inside the 4x4 footprint: a two-block side service wing on the right edge and a
-        // two-rail front porch with an open entry aisle in front of the controller.
-        base.add(new Slot(2, 0, 1, Role.CASING, "sencly:machine_casing"));
-        base.add(new Slot(2, 0, 2, Role.CASING, "sencly:machine_casing"));
-        base.add(new Slot(-1, 0, -1, Role.CASING, "sencly:machine_casing"));
-        base.add(new Slot(2, 0, -1, Role.CASING, "sencly:machine_casing"));
-        base.add(new Slot(0, 0, -1, Role.AIR, "minecraft:air"));
-        base.add(new Slot(1, 0, -1, Role.AIR, "minecraft:air"));
-        // Stackable upper layers (relative y=1,2,3): a 2x2 central column plus four outer-corner posts on the 4x4 pad
-        // corners, so every stacked tier also adds blocks at all four corners (no full 3x3 box above the lab).
-        List<Slot> ring = new ArrayList<>();
-        for (int lz = 0; lz <= 1; lz++) {
-            for (int lx = 0; lx <= 1; lx++) {
-                ring.add(new Slot(lx, 1, lz, Role.CASING, "sencly:machine_casing"));
-            }
-        }
-        ring.add(new Slot(-1, 1, -1, Role.CASING, "sencly:machine_casing"));
-        ring.add(new Slot(2, 1, -1, Role.CASING, "sencly:machine_casing"));
-        ring.add(new Slot(-1, 1, 2, Role.CASING, "sencly:machine_casing"));
-        ring.add(new Slot(2, 1, 2, Role.CASING, "sencly:machine_casing"));
-        // Top cap: compact 2x2 crown (4 machine_casing) centred over the 4x4 base; never a full 3x3 lid.
-        List<Slot> cap = new ArrayList<>();
-        for (int lz = 0; lz <= 1; lz++) {
-            for (int lx = 0; lx <= 1; lx++) {
-                cap.add(new Slot(lx, 1, lz, Role.CASING, "sencly:machine_casing"));
-            }
-        }
-        return new MultiblockBlueprint("sencly:matrix_tower", "sencly:matrix_lab", base, ring, cap, 4);
-    }
-
-    private static MultiblockBlueprint buildChemicalTower() {
-        List<Slot> base = new ArrayList<>();
-        // Layer -1: notched 5x5 platform (5x5 minus the 4 outer corners = 21 slots); hatches may replace any slot.
-        for (int lz = 0; lz <= 4; lz++) {
-            for (int lx = -2; lx <= 2; lx++) {
-                boolean corner = Math.abs(lx) == 2 && (lz == 0 || lz == 4);
-                if (!corner) base.add(new Slot(lx, -1, lz, Role.BASE_CASING, "sencly:machine_casing"));
-            }
-        }
-        // Layer 0: wide lower reaction vessel (notched 5x5 rim) with a hollow 3x3 chamber; corners stay free so the
-        // silhouette reads as a round-bottom flask/flange instead of a solid square hull.
-        for (int lz = 0; lz <= 4; lz++) {
-            for (int lx = -2; lx <= 2; lx++) {
-                boolean corner = Math.abs(lx) == 2 && (lz == 0 || lz == 4);
-                if (corner) continue;
-                boolean inner = Math.abs(lx) <= 1 && lz >= 1 && lz <= 3;
-                if (inner) {
-                    base.add(new Slot(lx, 0, lz, Role.AIR, "minecraft:air"));
-                } else if (lx == 0 && lz == 0) {
-                    base.add(new Slot(lx, 0, lz, Role.CONTROLLER, "sencly:chemical_reactor"));
-                } else if ((Math.abs(lx) == 1 && (lz == 0 || lz == 4)) || (Math.abs(lx) == 2 && lz == 2)) {
-                    base.add(new Slot(lx, 0, lz, Role.GLASS, "sencly:research_glass"));
-                } else {
-                    base.add(new Slot(lx, 0, lz, Role.CHEM_CASING, "sencly:chem_casing"));
-                }
-            }
-        }
-        // Extra tiers: slender 3x3 fractionating column centred over the vessel (4 corner chem_casing + 4 glass walls + air core)
-        List<Slot> ring = new ArrayList<>();
-        for (int lz = 1; lz <= 3; lz++) {
-            for (int lx = -1; lx <= 1; lx++) {
-                if (lx == 0 && lz == 2) {
-                    ring.add(new Slot(lx, 1, lz, Role.AIR, "minecraft:air"));
-                } else if (Math.abs(lx) == 1 && (lz == 1 || lz == 3)) {
-                    ring.add(new Slot(lx, 1, lz, Role.CHEM_CASING, "sencly:chem_casing"));
-                } else {
-                    ring.add(new Slot(lx, 1, lz, Role.GLASS, "sencly:research_glass"));
-                }
-            }
-        }
-        // Top cap: 3x3 chem_casing crown with a central machine_casing exhaust vent (3x3 keeps stack upgrades zero-loss)
-        List<Slot> cap = new ArrayList<>();
-        for (int lz = 1; lz <= 3; lz++) {
-            for (int lx = -1; lx <= 1; lx++) {
-                if (lx == 0 && lz == 2) {
-                    cap.add(new Slot(lx, 1, lz, Role.CASING, "sencly:machine_casing"));
-                } else {
-                    cap.add(new Slot(lx, 1, lz, Role.CHEM_CASING, "sencly:chem_casing"));
-                }
-            }
-        }
-        return new MultiblockBlueprint("sencly:chemical_tower", "sencly:chemical_reactor", base, ring, cap, 4);
-    }
-
-    private static MultiblockBlueprint buildPlanetaryTower() {
-        List<Slot> base = new ArrayList<>();
-        // No 5x5 pedestal: the station stands directly on the ground as a 3x3 tower (lx -1..1, lz 0..2).
-        // Layer 0: 3x3 hub (controller front-centre, casing corners, glass walls, hollow core); hatches may replace any shell slot.
-        for (int lz = 0; lz <= 2; lz++) {
-            for (int lx = -1; lx <= 1; lx++) {
-                if (lx == 0 && lz == 0) {
-                    base.add(new Slot(lx, 0, lz, Role.CONTROLLER, "sencly:planetary_tower"));
-                } else if (lx == 0 && lz == 1) {
-                    base.add(new Slot(lx, 0, lz, Role.AIR, "minecraft:air"));
-                } else if (Math.abs(lx) == 1 && (lz == 0 || lz == 2)) {
-                    base.add(new Slot(lx, 0, lz, Role.LOGISTICS_CASING, "sencly:logistics_casing"));
-                } else {
-                    base.add(new Slot(lx, 0, lz, Role.GLASS, "sencly:research_glass"));
-                }
-            }
-        }
-        // Layers 1..2: slender 3x3 shaft (4 pylon corners + 4 glass faces + hollow lift core)
-        for (int y = 1; y <= 2; y++) {
-            for (int lz = 0; lz <= 2; lz++) {
-                for (int lx = -1; lx <= 1; lx++) {
-                    if (lx == 0 && lz == 1) {
-                        base.add(new Slot(lx, y, lz, Role.AIR, "minecraft:air"));
-                    } else if (Math.abs(lx) == 1 && (lz == 0 || lz == 2)) {
-                        base.add(new Slot(lx, y, lz, Role.LOGISTICS_CASING, "sencly:logistics_casing"));
-                    } else {
-                        base.add(new Slot(lx, y, lz, Role.GLASS, "sencly:research_glass"));
-                    }
-                }
-            }
-        }
-        // Layer 3: 3x3 launch-dish rim (8 casing perimeter + open 1x1 drone bay air) — same compact 3x3 footprint.
-        List<Slot> cap = new ArrayList<>();
-        for (int lz = 0; lz <= 2; lz++) {
-            for (int lx = -1; lx <= 1; lx++) {
-                if (lx == 0 && lz == 1) {
-                    cap.add(new Slot(lx, 3, lz, Role.AIR, "minecraft:air"));
-                } else {
-                    cap.add(new Slot(lx, 3, lz, Role.LOGISTICS_CASING, "sencly:logistics_casing"));
-                }
-            }
-        }
-        // Layer 4: 1x1 antenna mast spike above the bay -> 3x3 footprint, 5 layers tall (y=0..4), no wide base.
-        cap.add(new Slot(0, 4, 1, Role.LOGISTICS_CASING, "sencly:logistics_casing"));
-        return new MultiblockBlueprint("sencly:planetary_tower", "sencly:planetary_tower", base, List.of(), cap, 1);
-    }
-
-    private static MultiblockBlueprint buildInterstellarTower() {
-        String id = "sencly:interstellar_tower";
-        String controllerId = "sencly:interstellar_tower";
-        List<Slot> base = new ArrayList<>();
-        // Layer -1: 7x7 base (lx -3..3, lz 0..6), hatches allowed anywhere
-        for (int lz = 0; lz <= 6; lz++)
-            for (int lx = -3; lx <= 3; lx++)
-                base.add(new Slot(lx, -1, lz, Role.LOGISTICS_BASE, "sencly:logistics_casing"));
-        // Layer 0: 7x7 starport outer ring with controller, glass windows and a hollow 5x5 transit hall
-        for (int lz = 0; lz <= 6; lz++) {
-            for (int lx = -3; lx <= 3; lx++) {
-                boolean edge = Math.abs(lx) == 3 || lz == 0 || lz == 6;
-                if (lx == 0 && lz == 0) {
-                    base.add(new Slot(lx, 0, lz, Role.CONTROLLER, controllerId));
-                } else if (!edge) {
-                    base.add(new Slot(lx, 0, lz, Role.AIR, "minecraft:air"));
-                } else if (Math.abs(lx) == 3 && (lz == 0 || lz == 6)) {
-                    base.add(new Slot(lx, 0, lz, Role.LOGISTICS_CASING, "sencly:logistics_casing"));
-                } else if (lz == 0 || lz == 6 || lz == 3) {
-                    base.add(new Slot(lx, 0, lz, Role.GLASS, "sencly:research_glass"));
-                } else {
-                    base.add(new Slot(lx, 0, lz, Role.LOGISTICS_CASING, "sencly:logistics_casing"));
-                }
-            }
-        }
-        // Layer 1: 5x5 stepped ring (corners casing, glass walls, 3x3 open core)
-        for (int lz = 1; lz <= 5; lz++) {
-            for (int lx = -2; lx <= 2; lx++) {
-                boolean edge = Math.abs(lx) == 2 || lz == 1 || lz == 5;
-                if (!edge) {
-                    base.add(new Slot(lx, 1, lz, Role.AIR, "minecraft:air"));
-                } else if (Math.abs(lx) == 2 && (lz == 1 || lz == 5)) {
-                    base.add(new Slot(lx, 1, lz, Role.LOGISTICS_CASING, "sencly:logistics_casing"));
-                } else {
-                    base.add(new Slot(lx, 1, lz, Role.GLASS, "sencly:research_glass"));
-                }
-            }
-        }
-        // Layers 2..4: 3x3 glass spire shaft (4 corner pylons + open lift core)
-        for (int y = 2; y <= 4; y++) {
-            for (int lz = 2; lz <= 4; lz++) {
-                for (int lx = -1; lx <= 1; lx++) {
-                    if (lx == 0 && lz == 3) {
-                        base.add(new Slot(lx, y, lz, Role.AIR, "minecraft:air"));
-                    } else if (Math.abs(lx) == 1 && (lz == 2 || lz == 4)) {
-                        base.add(new Slot(lx, y, lz, Role.LOGISTICS_CASING, "sencly:logistics_casing"));
-                    } else {
-                        base.add(new Slot(lx, y, lz, Role.GLASS, "sencly:research_glass"));
-                    }
-                }
-            }
-        }
-        // Layer 5: 5x5 orbital launch deck rim with open 3x3 vessel bay
-        for (int lz = 1; lz <= 5; lz++) {
-            for (int lx = -2; lx <= 2; lx++) {
-                boolean edge = Math.abs(lx) == 2 || lz == 1 || lz == 5;
-                if (edge) base.add(new Slot(lx, 5, lz, Role.LOGISTICS_CASING, "sencly:logistics_casing"));
-                else base.add(new Slot(lx, 5, lz, Role.AIR, "minecraft:air"));
-            }
-        }
-        // Layer 6: 3x3 top crown: four casing beacon pylons + open centre (height y -1..6 = 8)
-        List<Slot> cap = new ArrayList<>();
-        for (int lz = 2; lz <= 4; lz++) {
-            for (int lx = -1; lx <= 1; lx++) {
-                boolean corner = Math.abs(lx) == 1 && (lz == 2 || lz == 4);
-                if (corner) cap.add(new Slot(lx, 6, lz, Role.LOGISTICS_CASING, "sencly:logistics_casing"));
-                else cap.add(new Slot(lx, 6, lz, Role.AIR, "minecraft:air"));
-            }
-        }
-        return new MultiblockBlueprint(id, controllerId, base, List.of(), cap, 1);
-    }
-
-    private static MultiblockBlueprint pattern(String name,String... layers) {
-        String id="sencly:"+name;
-        List<Slot> slots=new ArrayList<>();
-        String[] base=layers[0].split("/",-1);
-        int width=base[0].length();
-        for(int y=0;y<layers.length;y++) {
-            String[] rows=layers[y].split("/",-1);
-            if(rows.length!=base.length) throw new IllegalArgumentException(name+" depth");
-            for(int z=0;z<rows.length;z++) {
-                if(rows[z].length()!=width) throw new IllegalArgumentException(name+" width "+y+"/"+z);
-                for(int col=0;col<width;col++) {
-                    int x=col-width/2;
-                    char token=rows[z].charAt(col);
-                    if(token==' ') continue;
-                    slots.add(switch(token) {
-                        case 'C' -> new Slot(x,y-1,z,Role.CONTROLLER,id);
-                        case '.' -> new Slot(x,y-1,z,Role.AIR,"minecraft:air");
-                        case 'B' -> new Slot(x,y-1,z,Role.BASE_CASING,"sencly:machine_casing");
-                        case 'S' -> new Slot(x,y-1,z,Role.CASING,"sencly:machine_casing");
-                        case 'G' -> new Slot(x,y-1,z,Role.GLASS,"sencly:research_glass");
-                        case 'J' -> new Slot(x,y-1,z,Role.LOGISTICS_BASE,"sencly:logistics_casing");
-                        case 'L' -> new Slot(x,y-1,z,Role.LOGISTICS_CASING,"sencly:logistics_casing");
-                        case 'D' -> new Slot(x,y-1,z,Role.DYSON_CASING,"sencly:dyson_casing");
-                        case 'Y' -> new Slot(x,y-1,z,Role.DYSON_BASE,"sencly:dyson_casing");
-                        case 'E' -> new Slot(x,y-1,z,Role.POWER_PORT,"sencly:energy_hatch");
-                        case 'I' -> new Slot(x,y-1,z,Role.ITEM_PORT,"sencly:item_hatch");
-                        case 'H' -> new Slot(x,y-1,z,Role.HEAT_COIL,"sencly:induction_coil");
-                        case 'K' -> new Slot(x,y-1,z,Role.CLEAN_CASING,"sencly:clean_casing");
-                        case 'Q' -> new Slot(x,y-1,z,Role.CLEAN_BASE,"sencly:clean_casing");
-                        case 'F' -> new Slot(x,y-1,z,Role.FILTER,"sencly:clean_filter");
-                        case 'O' -> new Slot(x,y-1,z,Role.OPTICS,"sencly:focus_array");
-                        case 'R' -> new Slot(x,y-1,z,Role.LINE_RAIL,"sencly:line_rail");
-                        case 'A' -> new Slot(x,y-1,z,Role.ARM,"sencly:line_arm");
-                        case 'X' -> new Slot(x,y-1,z,Role.ACCELERATOR,"sencly:ejector_rail");
-                        case 'M' -> new Slot(x,y-1,z,Role.MIRROR,"sencly:receiver_mirror");
-                        case 'V' -> new Slot(x,y-1,z,Role.BRACE,"sencly:silo_brace");
-                        default -> throw new IllegalArgumentException(name+" symbol "+token);
-                    });
-                }
-            }
-        }
-        return createSimple(id,id,slots,List.of(),List.of(),1);
-    }
-
-    /** All energy hatch tiers share the BASE_CASING / *_BASE hatch slot role. */
-    public static boolean isEnergyHatch(String blockId) {
-        return switch (blockId) {
-            case "sencly:energy_hatch", "sencly:energy_hatch_mv", "sencly:energy_hatch_hv", "sencly:energy_hatch_ev" -> true;
+    public boolean accepts(Slot s,String actual){
+        if(version==1)return matchesRole(s.role,controllerId,actual);
+        if(s.preferredBlockId.equals(actual))return true;
+        return switch(s.role){
+            case AIR -> isAir(actual);
+            case POWER_PORT,HEAT_COIL,DUCT,INLET,OUTLET,BASE_CASING,LOGISTICS_BASE,DYSON_BASE,CLEAN_BASE -> s.options().contains(actual);
             default -> false;
         };
     }
 
-    /** Any energy hatch tier or item hatch can be plugged into a casing/window slot like GTNH hatches. */
-    public static boolean isHatch(String blockId) {
-        return isEnergyHatch(blockId) || "sencly:item_hatch".equals(blockId);
-    }
-
-    /** Native casing family of a controller's shell; used for flexible window/casing substitution. */
-    public static String shellCasingFor(String controllerId) {
-        if (controllerId == null) return "sencly:machine_casing";
-        if (controllerId.contains("chemical")) return "sencly:chem_casing";
-        if (controllerId.contains("planetary") || controllerId.contains("interstellar")) return "sencly:logistics_casing";
-        if (controllerId.contains("rail_ejector") || controllerId.contains("ray_receiver") || controllerId.contains("vertical_silo"))
-            return "sencly:dyson_casing";
-        return "sencly:machine_casing";
-    }
-
-    /**
-     * GTNH-style flexible structure predicate used for live formation checks.
-     * Casing positions accept their native casing OR any energy/item hatch anywhere on the shell;
-     * observation windows accept research glass, the native casing (solid-wall build) or a hatch.
-     * The hollow interior must still stay air and the controller block itself is never substituted.
-     */
-    public static boolean matchesRole(Role role, String controllerId, String actualBlockId) {
-        return switch (role) {
-            case AIR -> isAir(actualBlockId);
-            case POWER_PORT -> isEnergyHatch(actualBlockId);
-            case ITEM_PORT -> actualBlockId.equals("sencly:item_hatch");
-            case HEAT_COIL -> actualBlockId.equals("sencly:induction_coil") || actualBlockId.equals("sencly:phase_coil");
-            case CLEAN_CASING -> actualBlockId.equals("sencly:clean_casing");
-            case CLEAN_BASE -> actualBlockId.equals("sencly:clean_casing") || actualBlockId.equals("sencly:energy_hatch") || actualBlockId.equals("sencly:item_hatch");
-            case FILTER -> actualBlockId.equals("sencly:clean_filter");
-            case OPTICS -> actualBlockId.equals("sencly:focus_array");
-            case LINE_RAIL -> actualBlockId.equals("sencly:line_rail");
-            case ARM -> actualBlockId.equals("sencly:line_arm");
-            case ACCELERATOR -> actualBlockId.equals("sencly:ejector_rail");
-            case MIRROR -> actualBlockId.equals("sencly:receiver_mirror");
-            case BRACE -> actualBlockId.equals("sencly:silo_brace");
-
-            case CONTROLLER -> actualBlockId.equals(controllerId);
-            case CASING -> actualBlockId.equals("sencly:machine_casing") || isHatch(actualBlockId);
-            case CHEM_CASING -> actualBlockId.equals("sencly:chem_casing") || isHatch(actualBlockId);
-            case LOGISTICS_CASING -> actualBlockId.equals("sencly:logistics_casing") || isHatch(actualBlockId);
-            case DYSON_CASING -> actualBlockId.equals("sencly:dyson_casing") || isHatch(actualBlockId);
-            case GLASS -> actualBlockId.equals("sencly:research_glass")
-                    || actualBlockId.equals(shellCasingFor(controllerId)) || isHatch(actualBlockId);
-            case BASE_CASING -> actualBlockId.equals("sencly:machine_casing") || isHatch(actualBlockId);
-            case LOGISTICS_BASE -> actualBlockId.equals("sencly:logistics_casing") || isHatch(actualBlockId);
-            case DYSON_BASE -> actualBlockId.equals("sencly:dyson_casing") || isHatch(actualBlockId);
-        };
-    }
-
-    private static boolean isAir(String blockId) {
-        return blockId.equals("minecraft:air") || blockId.equals("minecraft:cave_air") || blockId.equals("minecraft:void_air");
-    }
-
-    /** Exact role predicate kept for the tier-upgrade planner's zero-loss cap reuse arithmetic. */
-    public static boolean matchesRoleStrict(Role role, String controllerId, String actualBlockId) {
-        return switch (role) {
-            case AIR -> isAir(actualBlockId);
-            case POWER_PORT -> isEnergyHatch(actualBlockId);
-            case ITEM_PORT -> actualBlockId.equals("sencly:item_hatch");
-            case HEAT_COIL -> actualBlockId.equals("sencly:induction_coil") || actualBlockId.equals("sencly:phase_coil");
-            case CLEAN_CASING -> actualBlockId.equals("sencly:clean_casing");
-            case CLEAN_BASE -> actualBlockId.equals("sencly:clean_casing") || actualBlockId.equals("sencly:energy_hatch") || actualBlockId.equals("sencly:item_hatch");
-            case FILTER -> actualBlockId.equals("sencly:clean_filter");
-            case OPTICS -> actualBlockId.equals("sencly:focus_array");
-            case LINE_RAIL -> actualBlockId.equals("sencly:line_rail");
-            case ARM -> actualBlockId.equals("sencly:line_arm");
-            case ACCELERATOR -> actualBlockId.equals("sencly:ejector_rail");
-            case MIRROR -> actualBlockId.equals("sencly:receiver_mirror");
-            case BRACE -> actualBlockId.equals("sencly:silo_brace");
-
-            case CONTROLLER -> actualBlockId.equals(controllerId);
-            case CASING -> actualBlockId.equals("sencly:machine_casing");
-            case CHEM_CASING -> actualBlockId.equals("sencly:chem_casing");
-            case LOGISTICS_CASING -> actualBlockId.equals("sencly:logistics_casing");
-            case DYSON_CASING -> actualBlockId.equals("sencly:dyson_casing");
-            case GLASS -> actualBlockId.equals("sencly:research_glass");
-            case BASE_CASING, LOGISTICS_BASE, DYSON_BASE -> matchesRole(role, controllerId, actualBlockId);
-        };
-    }
-
-    /** Returns the full list of slots for a specific stack tier count (1..maxTiers). */
-    public List<Slot> slotsForTiers(int tiers) {
-        int clamped = Math.clamp(tiers, 1, maxTiers);
-        List<Slot> out = new ArrayList<>(baseSlots);
-        for (int extra = 0; extra < clamped - 1; extra++) {
-            for (Slot s : ringSlots) {
-                out.add(new Slot(s.lx, s.ly + extra, s.lz, s.role, s.preferredBlockId));
-            }
+    /** A single mismatched material rules out the entire variant. No missing-list allocation. */
+    boolean possible(Pos origin,Facing facing,int tiers,BlockProbe probe){
+        for(Slot s:slotsForTiers(tiers)){
+            if(!accepts(s,probe.blockAt(s.place(origin,facing))))return false;
         }
-        for (Slot s : capSlots) {
-            out.add(new Slot(s.lx, s.ly + (clamped - 1), s.lz, s.role, s.preferredBlockId));
+        return true;
+    }
+    boolean possible(Pos origin,BlockProbe probe){
+        for(var facing:Facing.values())for(int t=1;t<=maxTiers;t++){
+            if(possible(origin,facing,t,probe))return true;
         }
-        return out;
+        return false;
     }
 
     /** Evaluates one specific facing & tier count. */
     public CheckResult checkOrientation(Pos origin, Facing facing, int tiers, BlockProbe probe) {
-        List<Pos> energy = new ArrayList<>();
+        List<Pos> energy = new ArrayList<>(), fluids=new ArrayList<>();
         List<Pos> items = new ArrayList<>();
         List<Mismatch> bad = new ArrayList<>();
         String heat=null;
@@ -609,15 +291,16 @@ public final class MultiblockBlueprint {
                     continue;
                 }
             }
-            if (matchesRole(s.role, controllerId, actual)) {
+            if (accepts(s,actual)) {
                 if (isEnergyHatch(actual)) energy.add(wp);
-                else if (actual.equals("sencly:item_hatch")) items.add(wp);
+                else if (isItemHatch(actual)) items.add(wp);
+                else if (s.role.pipe()) fluids.add(wp);
             } else {
                 boolean occupied = !matchesRole(Role.AIR, controllerId, actual);
                 bad.add(new Mismatch(wp, s.role, s.preferredBlockId, occupied));
             }
         }
-        return new CheckResult(bad.isEmpty(), facing, tiers, List.copyOf(energy), List.copyOf(items), List.copyOf(bad));
+        return new CheckResult(bad.isEmpty(), facing, tiers, List.copyOf(energy), List.copyOf(items), List.copyOf(bad),List.copyOf(fluids));
     }
 
     /**
@@ -630,107 +313,20 @@ public final class MultiblockBlueprint {
         if (preferredFacing != null) order.add(preferredFacing);
         for (Facing f : Facing.values()) if (!order.contains(f)) order.add(f);
 
-        // First look for any formed structure, preferring tallest valid stack!
-        for (Facing f : order) {
-            for (int tier = maxTiers; tier >= 1; tier--) {
-                CheckResult res = checkOrientation(origin, f, tier, probe);
-                if (res.formed) return res;
-            }
+        // Prefer the longest complete line. Equal variants retain the controller's facing.
+        for(int tier=maxTiers;tier>1;tier--)for(Facing f:order){
+            if(!possible(origin,f,tier,probe))continue;
+            var result=checkOrientation(origin,f,tier,probe);
+            if(result.formed)return result;
         }
-        // Otherwise pick the tier-1 orientation with the fewest mismatches for clean hologram guidance.
-        CheckResult best = null;
-        for (Facing f : order) {
-            CheckResult res = checkOrientation(origin, f, 1, probe);
-            if (best == null || res.mismatches.size() < best.mismatches.size()) best = res;
+        CheckResult best=null;
+        for(Facing f:order){
+            CheckResult result=checkOrientation(origin,f,1,probe);
+            if(result.formed)return result;
+            if(best==null||result.mismatches.size()<best.mismatches.size())best=result;
         }
         return best;
     }
 
-    /** Speed multiplier for stacked towers: Tier 1 = 1.0x, Tier 2 = 1.5x, Tier 3 = 2.0x, Tier 4 = 2.5x. */
-    public static int speedNumerator(int tiers) {
-        return 2 + Math.max(0, tiers - 1); // divide by 2 -> 2/2=1.0x, 3/2=1.5x, 4/2=2.0x, 5/2=2.5x
-    }
-
-    /**
-     * Atomic, zero-loss upgrade plan for raising a formed stackable tower from {@code currentTier}
-     * to {@code currentTier + 1}. Reusable old-cap blocks are lifted up by +1 into the new cap so
-     * zero blocks are lost or duplicated and only the exact net delta items are consumed.
-     */
-    public record TierUpgradePlan(
-        boolean possible,
-        int targetTier,
-        List<Pos> blockedAbove,
-        List<Pos> liftUpByOne,
-        List<Pos> clearToAir,
-        Map<Pos, String> placeBlocks,
-        Map<String, Integer> neededItems
-    ) {}
-
-    public TierUpgradePlan planTierUpgrade(Pos origin, Facing facing, int currentTier, BlockProbe probe) {
-        if (currentTier < 1 || currentTier >= maxTiers || ringSlots.isEmpty()) {
-            return new TierUpgradePlan(false, currentTier, List.of(), List.of(), List.of(), Map.of(), Map.of());
-        }
-        int targetTier = currentTier + 1;
-        Map<String, Slot> oldCapByXZ = new LinkedHashMap<>();
-        for (Slot s : capSlots) {
-            oldCapByXZ.put(s.lx() + "," + s.lz(), new Slot(s.lx(), s.ly() + (currentTier - 1), s.lz(), s.role(), s.preferredBlockId));
-        }
-        Map<String, Slot> newRingByXZ = new LinkedHashMap<>();
-        for (Slot s : ringSlots) {
-            newRingByXZ.put(s.lx() + "," + s.lz(), new Slot(s.lx(), s.ly() + (currentTier - 1), s.lz(), s.role(), s.preferredBlockId));
-        }
-
-        List<Pos> blockedAbove = new ArrayList<>();
-        List<Pos> liftUpByOne = new ArrayList<>();
-        List<Pos> clearToAir = new ArrayList<>();
-        Map<Pos, String> placeBlocks = new LinkedHashMap<>();
-        Map<String, Integer> neededItems = new LinkedHashMap<>();
-
-        for (var entry : oldCapByXZ.entrySet()) {
-            Slot oldCap = entry.getValue();
-            Slot newRing = newRingByXZ.get(entry.getKey());
-            if (newRing == null) {
-                return new TierUpgradePlan(false, targetTier, List.of(), List.of(), List.of(), Map.of(), Map.of());
-            }
-            Pos oldPos = facing.toWorld(origin, oldCap.lx(), oldCap.ly(), oldCap.lz());
-            Pos abovePos = facing.toWorld(origin, oldCap.lx(), oldCap.ly() + 1, oldCap.lz());
-            String aboveActual = probe.blockAt(abovePos);
-            if (!matchesRoleStrict(Role.AIR, controllerId, aboveActual)) {
-                blockedAbove.add(abovePos);
-            }
-            String oldActual = probe.blockAt(oldPos);
-            if (matchesRoleStrict(newRing.role(), controllerId, oldActual)) {
-                // Old cap block already satisfies the new ring role (e.g. 4 corner casings): keep it and place a fresh block above.
-                placeBlocks.put(abovePos, oldCap.preferredBlockId());
-                neededItems.merge(oldCap.preferredBlockId(), 1, Integer::sum);
-            } else {
-                // Old cap block is lifted +1 into the new cap (preserving exact block, zero item loss).
-                liftUpByOne.add(oldPos);
-                if (newRing.role() == Role.AIR) {
-                    clearToAir.add(oldPos);
-                } else {
-                    placeBlocks.put(oldPos, newRing.preferredBlockId());
-                    neededItems.merge(newRing.preferredBlockId(), 1, Integer::sum);
-                }
-            }
-        }
-        // New ring slots that do not overlap the old 2x2 cap footprint (e.g. the rest of the 3x3 ring and the extra
-        // outer-corner posts) also need blocks placed on upgrade. Count them so auto-upgrade is not missing corners.
-        for (var entry : newRingByXZ.entrySet()) {
-            if (oldCapByXZ.containsKey(entry.getKey())) continue;
-            Slot extra = entry.getValue();
-            Pos wp = facing.toWorld(origin, extra.lx(), extra.ly(), extra.lz());
-            String actual = probe.blockAt(wp);
-            if (matchesRole(extra.role(), controllerId, actual)) continue;
-            if (matchesRoleStrict(Role.AIR, controllerId, actual)) {
-                placeBlocks.put(wp, extra.preferredBlockId());
-                neededItems.merge(extra.preferredBlockId(), 1, Integer::sum);
-            } else {
-                blockedAbove.add(wp);
-            }
-        }
-        boolean possible = blockedAbove.isEmpty();
-        return new TierUpgradePlan(possible, targetTier, List.copyOf(blockedAbove), List.copyOf(liftUpByOne),
-            List.copyOf(clearToAir), Collections.unmodifiableMap(placeBlocks), Collections.unmodifiableMap(neededItems));
-    }
+    public static int speedNumerator(int tiers){return 2+Math.clamp(tiers,1,4)-1;}
 }

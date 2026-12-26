@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "mechanization",
+  "ticks": 80,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:roller_set"
+    },
+    "B": {
+      "item": "sencly:steel_gear"
+    },
+    "C": {
+      "item": "sencly:servo_motor"
+    },
+    "D": {
+      "item": "oritech:steel_ingot"
+    }
+  },
+  "result": {
+    "id": "sencly:timing_tensioner",
+    "count": 4
+  }
+}

@@ -2,54 +2,206 @@
   filename: "gravity"
   id: "5100000000000011"
   group: "5900000000000002"
-  order_index: 4
-  icon: { id: "sencly:matrix_green" }
+  order_index: 5
+  icon: { id: "sencly:fusion_station" }
   default_quest_shape: "circle"
   quests: [
     {
-      id: "5200000000001124"
-      x: 0.0d
-      y: 0.0d
-      shape: "hexagon"
-      size: 1.0d
-      dependencies: ["5200000000001101"]
-      icon: { id: "sencly:matrix_purple" }
-      tasks: [{
-        id: "5300000000001124"
-        type: "item"
-        item: { count: 1, id: "sencly:matrix_purple" }
-        count: 1L
-        consume_items: false
-      }]
-    }
-    {
       id: "5200000000001103"
-      x: 2.5d
-      y: 0.0d
+      x: -5.12d
+      y: -2.10d
       shape: "hexagon"
-      dependencies: ["5200000000001124"]
+      size: 1.15d
+      dependencies: ["5200000000001325"]
       icon: { id: "sencly:graviton_lens" }
       tasks: [{
         id: "5300000000001103"
-        type: "item"
-        item: { count: 1, id: "sencly:graviton_lens" }
-        count: 2L
-        consume_items: false
+        type: "sencly:dispatch"
+        proof: "graviton_lens"
+        focus: "sencly:graviton_lens"
       }]
     }
     {
       id: "5200000000001102"
-      x: 5.0d
-      y: 0.0d
+      x: -3.07d
+      y: -2.10d
       shape: "hexagon"
+      size: 1.15d
       dependencies: ["5200000000001103"]
-      icon: { id: "sencly:matrix_green" }
+      icon: { id: "sencly:orbital_data" }
       tasks: [{
         id: "5300000000001102"
-        type: "item"
-        item: { count: 1, id: "sencly:matrix_green" }
-        count: 4L
-        consume_items: false
+        type: "sencly:dispatch"
+        proof: "orbital_data"
+        focus: "sencly:orbital_data"
+      }]
+    }
+    {
+      id: "5200000000001330"
+      x: -1.02d
+      y: -2.10d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001102"]
+      icon: { id: "sencly:fractionator" }
+      tasks: [{
+        id: "5300000000001330"
+        type: "sencly:dispatch"
+        proof: "operate_fractionator"
+        focus: "sencly:fractionator"
+      }]
+    }
+    {
+      id: "5200000000001331"
+      x: 1.02d
+      y: -2.10d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001330"]
+      icon: { id: "sencly:reaction_plant" }
+      tasks: [{
+        id: "5300000000001331"
+        type: "sencly:dispatch"
+        proof: "operate_reaction_plant"
+        focus: "sencly:reaction_plant"
+      }]
+    }
+    {
+      id: "5200000000001332"
+      x: 3.07d
+      y: -2.10d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001331"]
+      icon: { id: "sencly:blast_stack" }
+      tasks: [{
+        id: "5300000000001332"
+        type: "sencly:dispatch"
+        proof: "operate_blast_stack"
+        focus: "sencly:blast_stack"
+      }]
+    }
+    {
+      id: "5200000000001333"
+      x: 5.12d
+      y: -2.10d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001332"]
+      icon: { id: "sencly:fusion_station" }
+      tasks: [{
+        id: "5300000000001333"
+        type: "sencly:dispatch"
+        proof: "order_process_fusion"
+        focus: "sencly:fusion_station"
+      }]
+    }
+    {
+      id: "5200000000001219"
+      x: 5.12d
+      y: 0.00d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001333"]
+      icon: { id: "sencly:superconducting_ring" }
+      tasks: [{
+        id: "5300000000001219"
+        type: "sencly:dispatch"
+        proof: "superconducting_ring"
+        focus: "sencly:superconducting_ring"
+      }]
+    }
+    {
+      id: "5200000000000606"
+      x: 3.07d
+      y: 0.00d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001219"]
+      icon: { id: "sencly:space_warper" }
+      tasks: [{
+        id: "5300000000000606"
+        type: "sencly:dispatch"
+        proof: "space_warper"
+        focus: "sencly:space_warper"
+      }]
+      rewards: [
+        { id: "5400000000000606", type: "item", item: { count: 1, id: "minecraft:golden_carrot" }, count: 8 }
+      ]
+    }
+    {
+      id: "5200000000001334"
+      x: 1.02d
+      y: 0.00d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000000606"]
+      icon: { id: "sencly_stellaris:star_chart" }
+      tasks: [{
+        id: "5300000000001334"
+        type: "sencly:dispatch"
+        proof: "second_system"
+        focus: "sencly_stellaris:star_chart"
+      }]
+    }
+    {
+      id: "5200000000001335"
+      x: -1.02d
+      y: 0.00d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001334"]
+      icon: { id: "sencly:birefringent_grain" }
+      tasks: [{
+        id: "5300000000001335"
+        type: "sencly:dispatch"
+        proof: "birefringent_grain"
+        focus: "sencly:birefringent_grain"
+      }]
+    }
+    {
+      id: "5200000000001220"
+      x: -3.07d
+      y: 0.00d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001335"]
+      icon: { id: "sencly:phase_coil" }
+      tasks: [{
+        id: "5300000000001220"
+        type: "sencly:dispatch"
+        proof: "phase_coil"
+        focus: "sencly:phase_coil"
+      }]
+    }
+    {
+      id: "5200000000001221"
+      x: -5.12d
+      y: 0.00d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001220"]
+      icon: { id: "sencly:stellar_alloy" }
+      tasks: [{
+        id: "5300000000001221"
+        type: "sencly:dispatch"
+        proof: "stellar_alloy"
+        focus: "sencly:stellar_alloy"
+      }]
+    }
+    {
+      id: "5200000000001336"
+      x: -5.12d
+      y: 2.10d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001221"]
+      icon: { id: "sencly:interstellar_tower" }
+      tasks: [{
+        id: "5300000000001336"
+        type: "sencly:dispatch"
+        proof: "stellar_delivery"
+        focus: "sencly:interstellar_tower"
       }]
     }
   ]

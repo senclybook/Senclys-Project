@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "wet_separation",
+  "ticks": 120,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:pump_rotor"
+    },
+    "B": {
+      "item": "sencly:sealed_bearing"
+    },
+    "C": {
+      "item": "sencly:circulation_pump"
+    },
+    "D": {
+      "item": "sencly:reinforced_frame"
+    }
+  },
+  "result": {
+    "id": "sencly:wash_plant",
+    "count": 1
+  }
+}

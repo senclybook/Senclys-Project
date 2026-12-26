@@ -10,21 +10,40 @@ public final class PowerMath {
     public static final int CELL_CAP = 200_000, CELL_TRANSFER = 400;
     public static final int EXCHANGER_CAP = 200_000, EXCHANGER_RATE = 400;
 
-    // Reassign unused shares before touching capability state; one real call per sink.
+    /** Split an integer budget proportionally. The caller rotates the order each tick. */
     static int[] allocateEnergy(int offered, int[] caps) {
-        int remaining = Math.max(0, offered);
-        int[] amounts = new int[caps.length];
-        for (int i = 0; i < caps.length; i++) {
-            int cap = Math.max(0, caps[i]);
-            amounts[i] = Math.min(cap, Math.ceilDiv(remaining, caps.length - i));
-            remaining -= amounts[i];
+        return allocateEnergy(offered,caps,0);
+    }
+    static int[] allocateEnergy(int offered,int[] caps,long epoch){
+        int[] out=new int[caps.length];
+        long total=0;
+        for(int cap:caps)total+=Math.max(cap,0);
+        if(total==0||offered<=0)return out;
+        if(total<=offered){
+            for(int i=0;i<caps.length;i++)out[i]=Math.max(0,caps[i]);
+            return out;
         }
-        for (int i = 0; i < caps.length && remaining > 0; i++) {
-            int extra = Math.min(remaining, Math.max(0, caps[i] - amounts[i]));
-            amounts[i] += extra;
-            remaining -= extra;
+        // Largest remainders, with ties broken by the rotating tick order.
+        // A small request next to a large one must not lose a whole unit to truncation.
+        int left=offered;
+        for(int i=0;i<caps.length;i++)if(caps[i]>0){
+            out[i]=(int)((long)caps[i]*offered/total);
+            left-=out[i];
         }
-        return amounts;
+        if(left==0)return out;
+        long[] fractions=new long[caps.length];
+        for(int i=0;i<caps.length;i++)if(caps[i]>0)fractions[i]=(long)caps[i]*offered%total;
+        java.util.Arrays.sort(fractions);
+        long cutoff=fractions[caps.length-left];
+        int ties=left;
+        for(int i=caps.length-1;fractions[i]>cutoff;i--)ties--;
+        for(int i=0,k=Math.floorMod(epoch,caps.length);i<caps.length;i++,k=(k+1)%caps.length){
+            if(caps[k]<=0)continue;
+            long fraction=(long)caps[k]*offered%total;
+            if(fraction>cutoff)out[k]++;
+            else if(fraction==cutoff&&ties>0){out[k]++;ties--;}
+        }
+        return out;
     }
 
     static int exchangerBudget(long tick, long now, int used) {

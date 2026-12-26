@@ -1,0 +1,29 @@
+{
+  "type": "sencly:process",
+  "station": "vacuum_furnace",
+  "ticks": 110,
+  "rate": 155,
+  "requires": "metallurgy",
+  "inputs": [
+    {
+      "id": "sencly:coke",
+      "count": 3
+    },
+    {
+      "id": "sencly:pitch",
+      "count": 1
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:graphite",
+      "count": 4
+    }
+  ],
+  "window": {
+    "min_k": 1600,
+    "max_k": 2400,
+    "min_bar": 1,
+    "max_bar": 8
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "type": "sencly:process",
+  "station": "sequencer",
+  "ticks": 140,
+  "rate": 120,
+  "requires": "precision",
+  "inputs": [
+    {
+      "id": "sencly:focus_lens",
+      "count": 3
+    },
+    {
+      "id": "sencly:alignment_stage",
+      "count": 1
+    },
+    {
+      "id": "sencly:process_board",
+      "count": 2
+    },
+    {
+      "id": "sencly:crystal_lattice",
+      "count": 2
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:sensor_head",
+      "count": 4
+    }
+  ]
+}

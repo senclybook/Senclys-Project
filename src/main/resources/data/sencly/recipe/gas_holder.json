@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "chemistry",
+  "ticks": 64,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:fluid_tank"
+    },
+    "B": {
+      "item": "sencly:chem_casing"
+    },
+    "C": {
+      "item": "sencly:gas_pipe"
+    },
+    "D": {
+      "item": "sencly:gas_pipe"
+    }
+  },
+  "result": {
+    "id": "sencly:gas_holder",
+    "count": 1
+  }
+}

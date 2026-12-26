@@ -33,19 +33,30 @@ public final class StarshipItem extends Item {
     }
 
     static ItemStack createPacked(int fuel, CompoundTag returnCoords) {
+        return createPacked(fuel, returnCoords, StarshipEntity.MAX_FUEL);
+    }
+
+    static ItemStack createPacked(int fuel, CompoundTag returnCoords, int maxFuel) {
         ItemStack stack = new ItemStack(StellarisItems.STARSHIP.get());
         CompoundTag tag = new CompoundTag();
-        tag.putInt("Fuel", Math.clamp(fuel, 0, StarshipEntity.MAX_FUEL));
+        tag.putInt("Fuel", Math.clamp(fuel, 0, Math.max(StarshipEntity.MAX_FUEL, maxFuel)));
         if (!returnCoords.isEmpty()) tag.put("ReturnCoords", returnCoords.copy());
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
         return stack;
+    }
+
+    public static int readMaxFuel(ItemStack stack) {
+        CustomData cd = stack.get(DataComponents.CUSTOM_DATA);
+        if (cd == null) return StarshipEntity.MAX_FUEL;
+        return cd.copyTag().getBoolean("WarpMod") ? StarshipEntity.MAX_FUEL * 2 : StarshipEntity.MAX_FUEL;
     }
 
     public static int readFuel(ItemStack stack) {
         CustomData cd = stack.get(DataComponents.CUSTOM_DATA);
         if (cd == null) return StarshipEntity.DEFAULT_START_FUEL;
         CompoundTag tag = cd.copyTag();
-        return tag.contains("Fuel") ? Math.clamp(tag.getInt("Fuel"), 0, StarshipEntity.MAX_FUEL)
+        int cap = tag.getBoolean("WarpMod") ? StarshipEntity.MAX_FUEL * 2 : StarshipEntity.MAX_FUEL;
+        return tag.contains("Fuel") ? Math.clamp(tag.getInt("Fuel"), 0, cap)
             : StarshipEntity.DEFAULT_START_FUEL;
     }
 
@@ -67,12 +78,13 @@ public final class StarshipItem extends Item {
         int fuel = readFuel(ctx.getItemInHand());
         float yaw = ctx.getPlayer() != null ? ctx.getPlayer().getYRot() : 0.0f;
         StarshipEntity ship = new StarshipEntity(
-            serverLevel, placePos.getX() + 0.5, placePos.getY() + 0.05, placePos.getZ() + 0.5, yaw, fuel);
+            serverLevel, placePos.getX() + 0.5, placePos.getY() + 0.05, placePos.getZ() + 0.5, yaw, 0);
         ship.restoreAnvilData(ctx.getItemInHand());
         CustomData packed = ctx.getItemInHand().get(DataComponents.CUSTOM_DATA);
         if(packed!=null){
             var data=packed.copyTag();ship.restoreReturnCoords(data.getCompound("ReturnCoords"));ship.hold.load(data);
         }
+        ship.setFuel(fuel);
         if(!ship.hold.claim(operator)){FlightChart.tell(operator,"other");return InteractionResult.FAIL;}
         // Never deploy inside the player (clicking the block under your feet used to spawn the hull around you and
         // push you on top of it). If the clicked spot overlaps a player, slide the ship forward along the look/facing
@@ -110,7 +122,7 @@ public final class StarshipItem extends Item {
         serverLevel.playSound(null, ship.blockPosition(), SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.65f, 1.35f);
         if (ctx.getPlayer() instanceof ServerPlayer sp) {
             if (!sp.isCreative()) ctx.getItemInHand().shrink(1);
-            Sencly.tell(sp,tr("ship.ready",fuel*100/StarshipEntity.MAX_FUEL,FlightChart.key("chart"),FlightChart.key("pulse_drive")));
+            Sencly.tell(sp,tr("ship.ready",ship.getFuel()*100/ship.maxFuel(),FlightChart.key("chart"),FlightChart.key("pulse_drive")));
         }
         return InteractionResult.CONSUME;
     }
@@ -132,8 +144,18 @@ public final class StarshipItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> out, TooltipFlag flag) {
         int fuel = readFuel(stack);
+        int maxFuel = readMaxFuel(stack);
         out.add(Component.translatable("tip.sencly_stellaris.starship").withStyle(ChatFormatting.AQUA));
         out.add(Component.translatable("tip.sencly_stellaris.starship.2",FlightChart.key("chart")).withStyle(ChatFormatting.GRAY));
-        out.add(tr("ship.fuel",fuel*100/StarshipEntity.MAX_FUEL,fuel,StarshipEntity.MAX_FUEL).withStyle(ChatFormatting.GOLD));
+        out.add(tr("ship.fuel",fuel*100/maxFuel,fuel,maxFuel).withStyle(ChatFormatting.GOLD));
+        CustomData cd = stack.get(DataComponents.CUSTOM_DATA);
+        if (cd != null) {
+            CompoundTag tag = cd.copyTag();
+            var mods = new java.util.ArrayList<String>();
+            if (tag.getBoolean("WarpMod")) mods.add(Component.translatable("item.sencly_stellaris.warp_stabilizer").getString());
+            if (tag.getBoolean("CannonMod")) mods.add(Component.translatable("item.sencly_stellaris.pulse_cannon_module").getString());
+            if (tag.getInt("Capacity") >= 128) mods.add(Component.translatable("item.sencly_stellaris.heavy_hold_module").getString());
+            if (!mods.isEmpty()) out.add(Component.literal("★ " + String.join(" · ", mods)).withStyle(ChatFormatting.LIGHT_PURPLE));
+        }
     }
 }

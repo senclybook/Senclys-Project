@@ -93,7 +93,7 @@ final class StellarRenderer{
             float sc=r/94.4f;
             if(visible)OrbitPainter.draw(out,pose,body.system(),d*x,d*y,0,sc,-x,-y,0,time,false);
             if(!home){
-                drawSolarCoronaDisc(out,pose,d*x,d*y,0,r,-x,-y,0);
+                drawSolarCoronaDisc(out,pose,d*x,d*y,0,r,body.star().color(),body.star().corona(),-x,-y,0);
                 drawShadedSphere(out,pose,d*x,d*y,0,r,body.star().color(),body.star().corona(),true,
                     0,1,0,(float)((time%120000)*.0015));
             }
@@ -142,7 +142,7 @@ final class StellarRenderer{
         }
 
         // A server with an unreadable orbit chart still has the static starfield, but no invented planets.
-        List<StarspaceMath.Body> bodies = StarshipNet.clientBodies;
+        List<StarspaceMath.Body> bodies = StarspaceMath.visible(StarshipNet.clientBodies, StarspaceMath.systemOf(camPos.x));
         if (bodies.isEmpty()) {
             source.endBatch(RenderType.debugQuads());
             return;
@@ -187,7 +187,7 @@ final class StellarRenderer{
             float sphereR = body.star() ? (visR * 0.80f) : visR;
             if (body.star()) {
                 // Fog-free multi-layer luminous solar corona disc positioned cleanly behind the Sun center!
-                drawSolarCoronaDisc(quads, p, rx, ry, rz, sphereR, camDirX, camDirY, camDirZ);
+                drawSolarCoronaDisc(quads, p, rx, ry, rz, sphereR, body.coreRgb(), body.bandRgb(), camDirX, camDirY, camDirZ);
             }
 
             drawShadedSphere(quads, p, rx, ry, rz, sphereR, body.coreRgb(), body.bandRgb(),
@@ -224,9 +224,10 @@ final class StellarRenderer{
         source.endBatch(RenderType.debugQuads());
     }
 
-    /** Fog-free smooth concentric radial glow disc behind the Sun so corona shines brightly at any render distance! */
+    /** Fog-free smooth concentric radial glow disc behind the Sun tinted by the star's spectral colors! */
     private static void drawSolarCoronaDisc(VertexConsumer out, PoseStack.Pose pose,
                                             float cx, float cy, float cz, float sunR,
+                                            int coreRgb, int coronaRgb,
                                             float camDirX, float camDirY, float camDirZ) {
         // Position slightly behind Sun center so it wraps around the Sun limb without occluding front faces
         float bx = cx - camDirX * (sunR * 0.18f);
@@ -237,12 +238,14 @@ final class StellarRenderer{
         if (ul < 0.01f) { ux = 1.0f; uz = 0.0f; } else { ux /= ul; uz /= ul; }
         float vx = -camDirY * uz, vy = camDirX * uz - camDirZ * ux, vz = camDirY * ux;
 
+        float cr = ((coreRgb >> 16) & 255) / 255f, cg = ((coreRgb >> 8) & 255) / 255f, cb = (coreRgb & 255) / 255f;
+        float or = ((coronaRgb >> 16) & 255) / 255f, og = ((coronaRgb >> 8) & 255) / 255f, ob = (coronaRgb & 255) / 255f;
         float[] radii = {sunR * 1.12f, sunR * 1.32f, sunR * 1.62f, sunR * 2.05f};
         float[][] cols = {
-            {1.00f, 0.88f, 0.42f, 0.48f},
-            {1.00f, 0.64f, 0.16f, 0.26f},
-            {0.96f, 0.40f, 0.06f, 0.13f},
-            {0.80f, 0.26f, 0.03f, 0.05f}
+            {Mth.lerp(0.35f, cr, 1.0f), Mth.lerp(0.35f, cg, 1.0f), Mth.lerp(0.35f, cb, 1.0f), 0.48f},
+            {Mth.lerp(0.45f, cr, or), Mth.lerp(0.45f, cg, og), Mth.lerp(0.45f, cb, ob), 0.26f},
+            {or, og, ob, 0.14f},
+            {or * 0.80f, og * 0.80f, ob * 0.80f, 0.06f}
         };
         int segs = 32;
         for (int ring = radii.length - 1; ring >= 0; ring--) {
@@ -325,7 +328,7 @@ final class StellarRenderer{
 
                 float rr, gg, bb2;
                 if (emissive) {
-                    // Fine-grained boiling incandescent solar photosphere (white-gold core + fiery amber granulation)
+                    // Fine-grained boiling incandescent photosphere tinted by the star's spectral core & corona colors
                     float mLat = (lat0 + lat1) * 0.5f;
                     float mLon = (lon0 + lon1) * 0.5f;
                     float cell = 0.54f
@@ -334,9 +337,10 @@ final class StellarRenderer{
                         + 0.10f * (float) Math.sin(mLat * 19.0f + mLon * 6.0f + spin * 2.9f)
                         + 0.06f * (float) Math.cos(mLon * 29.0f + mLat * 23.0f);
                     float hot = Mth.clamp(cell, 0.0f, 1.0f);
-                    rr = 1.00f;
-                    gg = Mth.lerp(hot, 0.52f, 0.98f);
-                    bb2 = Mth.lerp(hot * hot, 0.08f, 0.78f);
+                    float peak = hot * hot * 0.42f;
+                    rr = Mth.clamp(Mth.lerp(hot, br, cr) + peak * (1.0f - cr), 0.0f, 1.0f);
+                    gg = Mth.clamp(Mth.lerp(hot, bg, cg) + peak * (1.0f - cg), 0.0f, 1.0f);
+                    bb2 = Mth.clamp(Mth.lerp(hot, bb, cb) + peak * (1.0f - cb), 0.0f, 1.0f);
                 } else {
                     float shade = Mth.clamp(0.24f + 0.78f * Math.max(0.0f, nx * ldx + ny * ldy + nz * ldz), 0.20f, 1.0f);
                     rr = (polar ? Mth.lerp(0.45f, cr, 0.94f) : (band ? br : cr)) * shade;

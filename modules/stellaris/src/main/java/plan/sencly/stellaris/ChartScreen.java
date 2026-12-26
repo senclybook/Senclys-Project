@@ -117,6 +117,10 @@ final class ChartScreen extends Screen {
         label(g,tr(enabled()?"choose":planet.system()!=0&&!view.warp()?"locked":"offline"),181,198,116,enabled()?ICE:AMBER);
         g.pose().popPose();
         if(hover!=null)g.renderTooltip(font,Component.literal(hover.code()+" · ").append(Component.translatable(hover.landscape().key())),mouseX,mouseY);
+        else if(my>=5&&my<21&&mx>=166&&mx<166+atlas.stars().size()*47){
+            int si=(mx-166)/47;
+            g.renderTooltip(font,Component.literal(atlas.stars().get(si).code()+" · ").append(tr("sys_"+si)),mouseX,mouseY);
+        }
         else if(my>=166&&my<=185&&mx>=170)g.renderTooltip(font,tr("estimate"),mouseX,mouseY);
     }
     @Override public boolean mouseClicked(double x,double y,int button){

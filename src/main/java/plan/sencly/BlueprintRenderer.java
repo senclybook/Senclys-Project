@@ -46,14 +46,18 @@ public final class BlueprintRenderer {
             AABB outer = new AABB(origin.getX(), origin.getY(), origin.getZ(),
                 origin.getX() + rotated.sizeX, origin.getY() + rotated.sizeY, origin.getZ() + rotated.sizeZ);
             LevelRenderer.renderLineBox(pose, lines, outer, 0.35f, 0.94f, 0.86f, 0.85f);
-            // Individual cell outlines (green if clear, amber if blocked)
+            // Individual cell outlines (green=clear, blue=already matching, amber=obstructed)
             int limit = Math.min(rotated.cells.size(), 256);
             for (int i = 0; i < limit; i++) {
                 var c = rotated.cells.get(i);
                 BlockPos p = origin.offset(c.dx(), c.dy(), c.dz());
-                boolean clear = mc.level.getBlockState(p).canBeReplaced();
+                var existing = mc.level.getBlockState(p);
+                boolean clear = existing.canBeReplaced();
+                boolean matched = !clear && net.minecraft.core.registries.BuiltInRegistries.BLOCK
+                    .getKey(existing.getBlock()).toString().equals(c.blockId());
                 AABB box = new AABB(p).deflate(0.05);
                 if (clear) LevelRenderer.renderLineBox(pose, lines, box, 0.4f, 0.92f, 0.72f, 0.55f);
+                else if (matched) LevelRenderer.renderLineBox(pose, lines, box, 0.30f, 0.72f, 1.0f, 0.65f);
                 else LevelRenderer.renderLineBox(pose, lines, box, 1.0f, 0.65f, 0.25f, 0.85f);
             }
         } else {

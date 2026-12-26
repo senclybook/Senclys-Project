@@ -68,8 +68,9 @@ public final class StarspaceMath {
     public static List<Body> layout(SectorAtlas atlas){
         var result=new ArrayList<Body>();
         for(var star:atlas.stars()){
+            double starR = star.index() == 2 ? 72 : 118;
             result.add(new Body("star_"+star.index(),star.code(),"","planet.sencly.star",star.x(),135,star.z(),
-                118,188,star.color(),star.corona(),star.color(),true,false));
+                starR,starR+70,star.color(),star.corona(),star.color(),true,false));
             for(var planet:atlas.planets()){
                 if(planet.system()!=star.index())continue;
                 var climate=planet.landscape();
@@ -82,6 +83,15 @@ public final class StarspaceMath {
     }
     public static int systemOf(double x){
         return Math.clamp((int)Math.round(x/(double)SectorAtlas.SYSTEM_GAP),0,SectorAtlas.SYSTEMS-1);
+    }
+
+    /** Deterministic deep-space derelict freighter coordinates for a given star system (2 wrecks per system). */
+    public static List<double[]> derelicts(int system) {
+        int dx = Math.clamp(system, 0, SectorAtlas.SYSTEMS - 1) * SectorAtlas.SYSTEM_GAP;
+        return List.of(
+            new double[]{dx + 620.0, 148.0, 540.0},
+            new double[]{dx - 680.0, 174.0, -590.0}
+        );
     }
     static List<Body> visible(List<Body> all,int system){
         return all.stream().filter(b->systemOf(b.x())==system).toList();

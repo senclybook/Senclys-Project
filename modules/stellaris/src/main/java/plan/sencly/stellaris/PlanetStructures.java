@@ -37,16 +37,29 @@ final class PlanetStructures {
     static void register() {
         NeoForge.EVENT_BUS.addListener((PlayerInteractEvent.RightClickBlock e) -> {
             if (e.isCanceled() || !(e.getEntity() instanceof ServerPlayer sp) || sp.isSpectator()) return;
-            var be = e.getLevel().getBlockEntity(e.getPos());
-            if (!(be instanceof BarrelBlockEntity barrel)) return;
-            var data = barrel.getPersistentData();
-            if (data.getBoolean(TAG_EXO_SALVAGE)) {
-                Research.record(sp.serverLevel(), Research.teamId(sp), "exoplanet_poi");
-            }
-            if (data.getBoolean(TAG_SPACE_SALVAGE)) {
-                Research.record(sp.serverLevel(), Research.teamId(sp), "space_derelict");
-            }
+            recordSalvage(sp, e.getLevel().getBlockEntity(e.getPos()));
         });
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.BlockEvent.BreakEvent e) -> {
+            if (e.isCanceled() || !(e.getPlayer() instanceof ServerPlayer sp) || sp.isSpectator()) return;
+            recordSalvage(sp, e.getLevel().getBlockEntity(e.getPos()));
+        });
+    }
+
+    private static void recordSalvage(ServerPlayer sp, net.minecraft.world.level.block.entity.BlockEntity be) {
+        if (!(be instanceof BarrelBlockEntity barrel)) return;
+        var data = barrel.getPersistentData();
+        if (data.getBoolean(TAG_EXO_SALVAGE)) {
+            if (!Research.hasEvent(sp.serverLevel(), Research.teamId(sp), "exoplanet_poi")) {
+                sp.displayClientMessage(net.minecraft.network.chat.Component.translatable("flight.sencly.poi_found"), true);
+            }
+            Research.record(sp.serverLevel(), Research.teamId(sp), "exoplanet_poi");
+        }
+        if (data.getBoolean(TAG_SPACE_SALVAGE)) {
+            if (!Research.hasEvent(sp.serverLevel(), Research.teamId(sp), "space_derelict")) {
+                sp.displayClientMessage(net.minecraft.network.chat.Component.translatable("flight.sencly.derelict_found"), true);
+            }
+            Research.record(sp.serverLevel(), Research.teamId(sp), "space_derelict");
+        }
     }
 
     static void decorate(WorldGenLevel world, ChunkAccess chunk, SectorAtlas.Planet planet) {
@@ -67,12 +80,12 @@ final class PlanetStructures {
 
         Random rng = new Random(h);
         switch (planet.landscape()) {
-            case GLACIER -> buildGlacierSpire(world, ox, groundY, oz, rng);
-            case BASALT -> buildBasaltVent(world, ox, groundY, oz, rng);
-            case RIFT -> buildRiftWreck(world, ox, groundY, oz, planet.system(), rng);
-            case SALT -> buildSaltPillars(world, ox, groundY, oz, rng);
-            case MESA -> buildMesaPylon(world, ox, groundY, oz, planet.system(), rng);
-            case TUNDRA -> buildTundraPod(world, ox, groundY, oz, planet.system(), rng);
+            case GLACIER -> buildGlacierSpire(world, planet, ox, groundY, oz, rng);
+            case BASALT -> buildBasaltVent(world, planet, ox, groundY, oz, rng);
+            case RIFT -> buildRiftWreck(world, planet, ox, groundY, oz, rng);
+            case SALT -> buildSaltPillars(world, planet, ox, groundY, oz, rng);
+            case MESA -> buildMesaPylon(world, planet, ox, groundY, oz, rng);
+            case TUNDRA -> buildTundraPod(world, planet, ox, groundY, oz, rng);
             default -> {}
         }
     }
@@ -82,7 +95,14 @@ final class PlanetStructures {
         if (y > 1 && y < 370) w.setBlock(bp, state, 2);
     }
 
-    private static void buildGlacierSpire(WorldGenLevel w, int ox, int y, int oz, Random rng) {
+    private static void placeSurfaceCrate(WorldGenLevel w, SectorAtlas.Planet planet, int bx, int bz, Random rng) {
+        int by = PlanetSurface.height(planet, bx, bz) + 1;
+        place(w, bx, by + 1, bz, Blocks.AIR.defaultBlockState());
+        place(w, bx, by + 2, bz, Blocks.AIR.defaultBlockState());
+        placeSalvageCrate(w, bx, by, bz, planet.system(), rng, TAG_EXO_SALVAGE);
+    }
+
+    private static void buildGlacierSpire(WorldGenLevel w, SectorAtlas.Planet planet, int ox, int y, int oz, Random rng) {
         int height = 7 + rng.nextInt(4);
         for (int dy = 0; dy <= height; dy++) {
             int r = dy < 3 ? 2 : dy < height - 2 ? 1 : 0;
@@ -95,10 +115,10 @@ final class PlanetStructures {
                 }
             }
         }
-        placeSalvageCrate(w, ox + 2, y + 1, oz, 0, rng, TAG_EXO_SALVAGE);
+        placeSurfaceCrate(w, planet, ox + 2, oz, rng);
     }
 
-    private static void buildBasaltVent(WorldGenLevel w, int ox, int y, int oz, Random rng) {
+    private static void buildBasaltVent(WorldGenLevel w, SectorAtlas.Planet planet, int ox, int y, int oz, Random rng) {
         for (int dy = 0; dy <= 4; dy++) {
             int r = dy < 2 ? 2 : 1;
             for (int dx = -r; dx <= r; dx++) {
@@ -112,10 +132,10 @@ final class PlanetStructures {
                 }
             }
         }
-        placeSalvageCrate(w, ox - 2, y + 1, oz, 1, rng, TAG_EXO_SALVAGE);
+        placeSurfaceCrate(w, planet, ox - 2, oz, rng);
     }
 
-    private static void buildRiftWreck(WorldGenLevel w, int ox, int y, int oz, int sys, Random rng) {
+    private static void buildRiftWreck(WorldGenLevel w, SectorAtlas.Planet planet, int ox, int y, int oz, Random rng) {
         for (int dx = -2; dx <= 2; dx++) {
             for (int dz = -2; dz <= 2; dz++) {
                 place(w, ox + dx, y, oz + dz, Blocks.POLISHED_DEEPSLATE.defaultBlockState());
@@ -129,10 +149,11 @@ final class PlanetStructures {
         }
         place(w, ox, y + 1, oz - 1, Blocks.SHROOMLIGHT.defaultBlockState());
         place(w, ox, y + 2, oz, Blocks.IRON_BARS.defaultBlockState());
-        placeSalvageCrate(w, ox, y + 1, oz + 1, sys, rng, TAG_EXO_SALVAGE);
+        place(w, ox, y + 2, oz + 1, Blocks.AIR.defaultBlockState());
+        placeSalvageCrate(w, ox, y + 1, oz + 1, planet.system(), rng, TAG_EXO_SALVAGE);
     }
 
-    private static void buildSaltPillars(WorldGenLevel w, int ox, int y, int oz, Random rng) {
+    private static void buildSaltPillars(WorldGenLevel w, SectorAtlas.Planet planet, int ox, int y, int oz, Random rng) {
         int[][] corners = {{-2, -2}, {2, -2}, {-2, 2}, {2, 2}};
         for (int[] c : corners) {
             int h = 4 + rng.nextInt(4);
@@ -142,10 +163,11 @@ final class PlanetStructures {
             }
         }
         place(w, ox, y, oz, Blocks.CALCITE.defaultBlockState());
-        placeSalvageCrate(w, ox, y + 1, oz, 0, rng, TAG_EXO_SALVAGE);
+        place(w, ox, y + 2, oz, Blocks.AIR.defaultBlockState());
+        placeSalvageCrate(w, ox, y + 1, oz, planet.system(), rng, TAG_EXO_SALVAGE);
     }
 
-    private static void buildMesaPylon(WorldGenLevel w, int ox, int y, int oz, int sys, Random rng) {
+    private static void buildMesaPylon(WorldGenLevel w, SectorAtlas.Planet planet, int ox, int y, int oz, Random rng) {
         for (int dy = 0; dy <= 7; dy++) {
             place(w, ox, y + dy, oz, (dy == 7 ? Blocks.SHROOMLIGHT : Blocks.POLISHED_DEEPSLATE).defaultBlockState());
             if (dy < 3) {
@@ -154,20 +176,22 @@ final class PlanetStructures {
                 }
             }
         }
-        placeSalvageCrate(w, ox + 1, y + 1, oz + 1, sys, rng, TAG_EXO_SALVAGE);
+        placeSurfaceCrate(w, planet, ox + 1, oz + 1, rng);
     }
 
-    private static void buildTundraPod(WorldGenLevel w, int ox, int y, int oz, int sys, Random rng) {
+    private static void buildTundraPod(WorldGenLevel w, SectorAtlas.Planet planet, int ox, int y, int oz, Random rng) {
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
                 place(w, ox + dx, y, oz + dz, Blocks.POLISHED_BLACKSTONE.defaultBlockState());
-                if (Math.abs(dx) + Math.abs(dz) == 1) {
+                // Leave front (dz == 1) open so the salvage barrel is immediately visible & clickable!
+                if (Math.abs(dx) + Math.abs(dz) == 1 && dz != 1) {
                     place(w, ox + dx, y + 1, oz + dz, Blocks.DEEPSLATE_BRICKS.defaultBlockState());
                 }
             }
         }
+        place(w, ox, y + 1, oz + 1, Blocks.AIR.defaultBlockState());
         place(w, ox, y + 2, oz, Blocks.SEA_LANTERN.defaultBlockState());
-        placeSalvageCrate(w, ox, y + 1, oz, sys, rng, TAG_EXO_SALVAGE);
+        placeSalvageCrate(w, ox, y + 1, oz, planet.system(), rng, TAG_EXO_SALVAGE);
     }
 
     static void placeSalvageCrate(WorldGenLevel w, int x, int y, int z, int system, Random rng, String markerTag) {

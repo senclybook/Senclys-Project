@@ -255,24 +255,34 @@ final class PlantWork {
         }
         String completed=running;
         plant.itemsPort.stacks=items.after();plant.fluids.commit(media);
+        Map<Item,Integer> bonusProduced = null;
         if(!r.deposit().isEmpty())for(var out:r.products()){
-            int extra=0;
+            int insertedExtra=0;
             if(plant.station.equals("mining_field")){
                 int infLvl=Research.infiniteLevel(world,plant.team,plan.sencly.research.InfiniteTech.Track.MINING_YIELD);
-                if(infLvl>0) extra=plan.sencly.research.InfiniteTech.Track.MINING_YIELD.extraYield(infLvl,world.random.nextInt(100))*batch;
+                int extra=infLvl>0?plan.sencly.research.InfiniteTech.Track.MINING_YIELD.extraYield(infLvl,world.random.nextInt(100))*batch:0;
                 if(extra>0){
-                    var bonus=out.copyWithCount(extra);
-                    for(int slot=PlantStock.OUTPUT;slot<PlantStock.SIZE&&!bonus.isEmpty();slot++){
+                    int remaining=extra;
+                    int maxStack=out.getMaxStackSize();
+                    for(int slot=PlantStock.OUTPUT;slot<PlantStock.SIZE&&remaining>0;slot++){
                         var cur=plant.itemsPort.stacks.get(slot);
-                        if(cur.isEmpty()){plant.itemsPort.stacks.set(slot,bonus.copy());bonus=ItemStack.EMPTY;}
-                        else if(ItemStack.isSameItemSameComponents(cur,bonus)&&cur.getCount()<cur.getMaxStackSize()){
-                            int add=Math.min(bonus.getCount(),cur.getMaxStackSize()-cur.getCount());
-                            cur.grow(add);bonus.shrink(add);
+                        if(cur.isEmpty()){
+                            int add=Math.min(remaining,maxStack);
+                            plant.itemsPort.stacks.set(slot,out.copyWithCount(add));
+                            remaining-=add;
+                        } else if(ItemStack.isSameItemSameComponents(cur,out)&&cur.getCount()<cur.getMaxStackSize()){
+                            int add=Math.min(remaining,cur.getMaxStackSize()-cur.getCount());
+                            cur.grow(add);remaining-=add;
                         }
+                    }
+                    insertedExtra=extra-remaining;
+                    if(insertedExtra>0){
+                        if(bonusProduced==null)bonusProduced=new HashMap<>();
+                        bonusProduced.merge(out.getItem(),insertedExtra,Integer::sum);
                     }
                 }
             }
-            FreightOrders.mine(world,plant.team,plant.getBlockPos(),out,out.getCount()*batch+extra);
+            FreightOrders.mine(world,plant.team,plant.getBlockPos(),out,out.getCount()*batch+insertedExtra);
         }
         if(!r.products().isEmpty()&&r.inputs().size()==1){
             for(var feed:items.used())FreightOrders.processed(world,plant.team,plant.getBlockPos(),
@@ -286,9 +296,9 @@ final class PlantWork {
         Research.record(world,plant.team,DispatchGuide.operation(ResourceLocation.parse(completed)));
         for(var out:r.products()){
             Research.produced(world,plant.team,out);
-            FactoryTelemetry.produced(world,plant.team,out.getItem(),out.getCount()*batch);
+            int extraCount=bonusProduced==null?0:bonusProduced.getOrDefault(out.getItem(),0);
+            FactoryTelemetry.produced(world,plant.team,out.getItem(),out.getCount()*batch+extraCount);
         }
-        if(r.generator())FactoryTelemetry.power(world,plant.team,r.rate(),r.rate());
         if(plant.station.equals("shipyard"))Research.record(world,plant.team,"ground_test");
         if(GridSettings.get(world).service&&r.discharges().stream().anyMatch(ProcessFluids::gas)
                 &&plant.fluids.exhaustBackedUp()&&!plant.quiet){

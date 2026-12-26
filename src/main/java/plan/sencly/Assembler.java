@@ -389,6 +389,8 @@ final class Assembler extends Machine {
             plan.sencly.research.Research.produced(world,researchTeam,cargo);
             plan.sencly.research.Research.record(world,researchTeam,"assembled");
             FreightOrders.consumed(world,researchTeam,grid);
+            for(var used:grid)if(!used.isEmpty())FactoryTelemetry.consumed(world,researchTeam,used.getItem(),used.getCount());
+            FactoryTelemetry.produced(world,researchTeam,cargo.getItem(),cargo.getCount());
         }
         missing=ItemStack.EMPTY;
         state=cost==0?"craft":"powered";

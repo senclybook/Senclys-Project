@@ -41,7 +41,7 @@ final class FlightRoute {
         int slot=emergency||!known?0:FlightChart.target(pilot,atlas);
         var destination=atlas.slot(slot);
         if(slot>0&&!FlightChart.exists(pilot,destination)){warn(pilot,"unavailable");return;}
-        if(destination.system()==1&&!pilot.isCreative()&&!Research.isUnlocked(pilot,Stellaris.TECH_GRAVITY)){
+        if(destination.system()>=1&&!pilot.isCreative()&&!Research.isUnlocked(pilot,Stellaris.TECH_GRAVITY)){
             warn(pilot,"warp_locked");return;
         }
         var spawn=StarspaceMath.exitSpawnPos(bodies,dim,destination.dimension());
@@ -64,7 +64,7 @@ final class FlightRoute {
             return false;
         boolean legacy=Stellaris.EXTERNAL_MOD_ID.equals(from.dimension().location().getNamespace());
         boolean invalid=GalaxyData.usableFlightSeed(pilot.server).isEmpty();
-        boolean far=WorldAtlas.system(from,ship.getX())==1;
+        boolean far=WorldAtlas.system(from,ship.getX())>=1;
         boolean stranded=ship.getFuel()<220||far&&pilot.getInventory().countItem(Sencly.WARPER.get())==0;
         if(!legacy&&!invalid&&!stranded&&!pilot.isCreative())return false;
         var home=pilot.server.overworld();
@@ -73,13 +73,13 @@ final class FlightRoute {
         int before=ship.hold.integrity;
         boolean done=false;
         try{
-            if(!legacy&&!invalid&&!pilot.isCreative())ship.hold.integrity=Math.max(1,before-25);
+            if(!legacy&&!invalid&&!pilot.isCreative()){ship.hold.integrity=Math.max(1,before-25);ship.syncHoldState();}
             if(saved!=null)done=ship.transferWithPilot(pilot,home,new Vec3(saved[0],StarspaceMath.REENTRY_ALTITUDE,saved[1]),
                 ship.getYRot(),18,ship.getFuel(),90);
             if(!done)done=ship.transferWithPilot(pilot,home,new Vec3(spawn.getX()+.5,StarspaceMath.REENTRY_ALTITUDE,spawn.getZ()+.5),
                 ship.getYRot(),18,ship.getFuel(),90);
             if(done&&pilot.getVehicle() instanceof StarshipEntity arrived)arrived.hold.cancelReceipt();
-        }finally{if(!done)ship.hold.integrity=before;}
+        }finally{if(!done){ship.hold.integrity=before;ship.syncHoldState();}}
         return done;
     }
     void spaceTick(ServerLevel space,ServerPlayer pilot){

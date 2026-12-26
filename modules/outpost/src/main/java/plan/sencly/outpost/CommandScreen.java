@@ -43,9 +43,14 @@ public final class CommandScreen extends Screen {
         incoming=null; active=null; remaining=0;
     }
 
+    private static boolean supportedClient(net.minecraft.world.level.Level level) {
+        return level != null && (level.dimension() == Level.OVERWORLD
+            || level.dimension().location().toString().startsWith(plan.sencly.SectorAtlas.PREFIX));
+    }
+
     @SubscribeEvent public static void update(ClientTickEvent.Post event) {
         var mc=Minecraft.getInstance();
-        if (mc.level==null || mc.player==null || mc.level.dimension()!=Level.OVERWORLD) {
+        if (mc.level==null || mc.player==null || !supportedClient(mc.level)) {
             incoming=null; active=null; remaining=0;
             return;
         }
@@ -265,14 +270,16 @@ public final class CommandScreen extends Screen {
     }
 
     private static void cells(GuiGraphics g,int x,int y,int n,int color) {
-        for (int i=0;i<3;i++) g.fill(x+i*10,y,x+8+i*10,y+4,i<n?color:LINE);
+        int total=Math.max(3,Math.min(5,n));
+        int step=total>3?8:10, w=total>3?6:8;
+        for (int i=0;i<total;i++) g.fill(x+i*step,y,x+w+i*step,y+4,i<n?color:LINE);
     }
 
     @SubscribeEvent public static void hud(RenderGuiEvent.Post event) {
         var mc=Minecraft.getInstance();
         var f=active;
         if (mc.level==null || mc.player==null || f==null || remaining<=0 || mc.screen!=null || mc.options.hideGui
-            || mc.level.dimension()!=Level.OVERWORLD || !mc.player.isAlive() || mc.player.isSpectator()
+            || !supportedClient(mc.level) || !mc.player.isAlive() || mc.player.isSpectator()
             || SenclyHooks.isCutsceneActive() || mc.player.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(f.front()))>1600) return;
         var g=event.getGuiGraphics();
         int x=g.guiWidth()-144,y=g.guiWidth()<538?85:9;

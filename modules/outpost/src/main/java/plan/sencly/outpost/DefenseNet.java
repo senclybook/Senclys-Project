@@ -28,7 +28,7 @@ import plan.sencly.Sencly;
 public final class DefenseNet {
     static final int CLOSE=0, OPEN=1, UPDATE=2, LIVE=3, WON=4, STOPPED=5;
     static final int SITE=0, HOSTILE=1, HEAVY=2, READY=3, OFFLINE=4;
-    static final int PEACEFUL=1, KEY=2, SUPPLY=4, LANDING=8, SHORTAGE=16;
+    static final int PEACEFUL=1, KEY=2, SUPPLY=4, LANDING=8, SHORTAGE=16, OFFWORLD=32;
     static final int MAX_BLIPS=96;
     static volatile Frame incoming;
     private record Session(long id, BlockPos front, BlockPos home, long until) {}
@@ -48,7 +48,7 @@ public final class DefenseNet {
             b.writeVarInt(frontStock); b.writeVarInt(homeStock); b.writeVarInt(towers); b.writeVarInt(ready);
             b.writeVarInt(budget); b.writeVarInt(fired); b.writeVarInt(spent); b.writeVarInt(misses); b.writeByte(dots.size());
             for (Dot d : dots) {
-                b.writeByte(d.x); b.writeByte(d.z); b.writeByte(d.kind); b.writeByte(d.ammo); b.writeShort(d.power);
+                b.writeByte(d.x); b.writeByte(d.z); b.writeByte(d.kind); b.writeByte(d.ammo); b.writeVarInt(d.power);
             }
             b.writeUtf(report,96);
         }
@@ -60,7 +60,7 @@ public final class DefenseNet {
             int budget=b.readVarInt(), fired=b.readVarInt(), spent=b.readVarInt(), misses=b.readVarInt(), count=b.readUnsignedByte();
             if (count>MAX_BLIPS) throw new IllegalArgumentException("Invalid radar contact count");
             var dots = new ArrayList<Dot>(count);
-            for (int i=0;i<count;i++) dots.add(new Dot(b.readByte(),b.readByte(),b.readUnsignedByte(),b.readUnsignedByte(),b.readUnsignedShort()));
+            for (int i=0;i<count;i++) dots.add(new Dot(b.readByte(),b.readByte(),b.readUnsignedByte(),b.readUnsignedByte(),b.readVarInt()));
             return new Frame(mode,id,front,flags,wave,waves,seconds,hull,shield,frontStock,homeStock,towers,ready,budget,
                 fired,spent,misses,List.copyOf(dots),b.readUtf(96));
         }
@@ -86,7 +86,7 @@ public final class DefenseNet {
     }
 
     @SubscribeEvent public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar=event.registrar("1");
+        var registrar=event.registrar("2");
         registrar.playToClient(Frame.TYPE,Frame.CODEC,(f,ctx)->incoming=f);
         registrar.playToServer(Order.TYPE,Order.CODEC,(order,ctx)->{
             if (!(ctx.player() instanceof ServerPlayer p)) return;
@@ -138,7 +138,7 @@ public final class DefenseNet {
 
     static void invalidate(ServerLevel level) {
         sessions.entrySet().removeIf(entry->{
-            if (entry.getKey().server!=level.getServer()) return false;
+            if (entry.getKey().serverLevel()!=level) return false;
             close(entry.getKey(),entry.getValue());
             return true;
         });
@@ -149,7 +149,8 @@ public final class DefenseNet {
         sessions.entrySet().removeIf(entry->{
             var p=entry.getKey();
             var s=entry.getValue();
-            if (p.server!=level.getServer() || p.hasDisconnected()) return true;
+            if (p.hasDisconnected()) return true;
+            if (p.serverLevel()!=level) return false;
             if (!valid(p,r,s)) { close(p,s); return true; }
             sendSetup(p,r,s,UPDATE);
             return false;
@@ -161,7 +162,11 @@ public final class DefenseNet {
         if (raid.delay>0) {
             for (var site:raid.approach(level)) dots.add(dot(raid.front,site,SITE));
         } else {
-            for (var h:raid.mobs) dots.add(dot(raid.front,h.blockPosition(),h.getMaxHealth()>10 ? HEAVY : HOSTILE));
+            for (var h:raid.mobs) {
+                int model=h.model();
+                boolean heavy=model==Skimmer.GUARD||model==Skimmer.BREAKER||model==Skimmer.LEADER||model==Skimmer.OVERLORD;
+                dots.add(dot(raid.front,h.blockPosition(),heavy ? HEAVY : HOSTILE));
+            }
         }
         var frame=picture(level,route,0,LIVE,raid.shortage ? SHORTAGE : 0,dots,raid,"");
         for (var p:players) PacketDistributor.sendToPlayer(p,frame);
@@ -179,7 +184,8 @@ public final class DefenseNet {
     private static Frame picture(ServerLevel level,Route r,long id,int mode,int flags,List<Dot> dots,Raid raid,String report) {
         int frontStock=OutpostService.plates(level,r.front);
         int homeStock=level.hasChunkAt(r.home) ? OutpostService.plates(level,r.home) : -1;
-        if (frontStock>0 || homeStock>0) flags|=SUPPLY;
+        if (OutpostService.offworld(level)) flags|=OFFWORLD;
+        if (frontStock>0 || homeStock>0 || OutpostService.hasShieldPower(level,r.front)) flags|=SUPPLY;
         var towers = raid==null ? Raid.scan(level,r.front) : raid.sentries;
         int ready=0, budget=0, count=0;
         for (var tower:towers) {
@@ -190,8 +196,41 @@ public final class DefenseNet {
             count++;
             if (dots.size()<MAX_BLIPS) {
                 var pos=tower.getBlockPos();
-                dots.add(new Dot(pos.getX()-r.front.getX(),pos.getZ()-r.front.getZ(),n>0 ? READY:OFFLINE,
-                    tower.rounds(),tower.getEnergyStored()));
+                dots.add(new Dot(Math.clamp(pos.getX()-r.front.getX(),-32,32),Math.clamp(pos.getZ()-r.front.getZ(),-32,32),
+                    n>0 ? READY:OFFLINE, tower.rounds(), tower.getEnergyStored()));
+            }
+        }
+        for (var laser : OutpostService.scanLasers(level, r.front)) {
+            if (laser.isRemoved()) continue;
+            boolean ok = laser.ready();
+            if (ok) ready++;
+            budget += laser.getEnergyStored() / DefenseTurrets.LaserBE.COST;
+            count++;
+            if (dots.size()<MAX_BLIPS) {
+                var pos=laser.getBlockPos();
+                dots.add(new Dot(Math.clamp(pos.getX()-r.front.getX(),-32,32),Math.clamp(pos.getZ()-r.front.getZ(),-32,32),
+                    ok ? READY:OFFLINE, 99, laser.getEnergyStored()));
+            }
+        }
+        for (var mortar : OutpostService.scanMortars(level, r.front)) {
+            if (mortar.isRemoved()) continue;
+            boolean ok = mortar.ready();
+            if (ok) ready++;
+            budget += Math.min(mortar.shells(), mortar.getEnergyStored() / DefenseTurrets.MortarBE.COST);
+            count++;
+            if (dots.size()<MAX_BLIPS) {
+                var pos=mortar.getBlockPos();
+                dots.add(new Dot(Math.clamp(pos.getX()-r.front.getX(),-32,32),Math.clamp(pos.getZ()-r.front.getZ(),-32,32),
+                    ok ? READY:OFFLINE, mortar.shells(), mortar.getEnergyStored()));
+            }
+        }
+        for (var gen : OutpostService.scanShields(level, r.front)) {
+            if (gen.isRemoved()) continue;
+            boolean ok = gen.getEnergyStored() >= DefenseTurrets.ShieldBE.CHARGE_COST && !level.hasNeighborSignal(gen.getBlockPos());
+            if (dots.size()<MAX_BLIPS) {
+                var pos=gen.getBlockPos();
+                dots.add(new Dot(Math.clamp(pos.getX()-r.front.getX(),-32,32),Math.clamp(pos.getZ()-r.front.getZ(),-32,32),
+                    ok ? READY:OFFLINE, 5, gen.getEnergyStored()));
             }
         }
         int wave=0,waves=0,seconds=0,hull=3,shield=1,shots=0,misses=0;

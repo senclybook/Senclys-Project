@@ -177,7 +177,7 @@ public final class Stellaris {
         if(slot>0){
             var atlas=plan.sencly.WorldAtlas.get(player.server);
             if(atlas==null||!atlas.active(slot)){event.setCanceled(true);FlightChart.tell(player,"unavailable");return;}
-            if(atlas.slot(slot).system()==1&&!Research.isUnlocked(player,TECH_GRAVITY)){
+            if(atlas.slot(slot).system()>=1&&!Research.isUnlocked(player,TECH_GRAVITY)){
                 event.setCanceled(true);FlightChart.tell(player,"warp_locked");return;
             }
         }

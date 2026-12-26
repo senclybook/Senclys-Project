@@ -104,7 +104,7 @@ public final class MultiblockNet {
             if(!(p.serverLevel().getBlockEntity(s.origin) instanceof MultiblockHost host))return;
             if(request.dismantle){
                 SESSIONS.remove(p.getUUID());
-                if(Construction.dismantle(p,s.origin,host))inspect(p,s.origin,host,false);
+                if(Construction.dismantle(p,s.origin,host,s.quote.options()))inspect(p,s.origin,host,false);
                 else open(p,s.origin,host,s.quote.options(),true);
                 return;
             }
@@ -175,7 +175,7 @@ public final class MultiblockNet {
         var stock=quote.supply().available();
         for(String material:totals)bills.add(new Bill(material,quote.plan().required().getOrDefault(material,0),
                 stock.getOrDefault(material,0),quote.plan().excess().getOrDefault(material,0)));
-        boolean canDismantle=quote.plan().lines().stream().anyMatch(l->l.role()!=Role.CONTROLLER&&l.role()!=Role.AIR&&l.state()==State.PRESENT);
+        boolean canDismantle=host.canDismantle()&&quote.plan().lines().stream().anyMatch(l->l.role()!=Role.CONTROLLER&&l.role()!=Role.AIR&&l.state()==State.PRESENT);
         PacketDistributor.sendToPlayer(p,new Hologram(world.dimension().location(),origin,id,quote.bp().id(),
                 op.version(),op.tiers(),op.facing(),op.layer(),op.whole(),quote.supply().crateCount(),quote.buildable(),
                 quote.fault(),quote.gate(),cells,bills,gui,op.palette(),version(host)!=2&&host.blueprint().historic()!=null,canDismantle));

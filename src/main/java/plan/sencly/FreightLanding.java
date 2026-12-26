@@ -86,7 +86,7 @@ final class FreightLanding {
             if(t.vehicle==LogisticsMath.Vehicle.WARP){
                 Research.record(world,team,"stellar_delivery");
                 if(t.orbital&&t.leg==OUTBOUND&&t.from.world().equals(Level.OVERWORLD.location().toString())
-                        &&WorldAtlas.system(world,tower.getBlockPos().getX())==1)
+                        &&WorldAtlas.system(world,tower.getBlockPos().getX())>=1)
                     Research.record(world,team,"solar_trade");
             }
             if(t.vehicle==LogisticsMath.Vehicle.DRONE)Research.record(world,team,"drone_handover");

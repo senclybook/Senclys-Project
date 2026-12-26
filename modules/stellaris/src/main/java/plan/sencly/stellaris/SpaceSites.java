@@ -25,12 +25,11 @@ final class SpaceSites {
         }
         var data=AsteroidBeltData.get(space);
         // 2 deterministic Deep-Space Derelict Freighters per star system for salvage exploration
-        for(int w=0;w<2;w++){
+        var wrecks = StarspaceMath.derelicts(index);
+        for(int w=0;w<wrecks.size();w++){
             int wid=1000+index*4+w;
             if(data.isPlaced(wid))continue;
-            double wx=dx+(w==0?620.0:-680.0);
-            double wy=148.0+w*26.0;
-            double wz=(w==0?540.0:-590.0);
+            double wx=wrecks.get(w)[0], wy=wrecks.get(w)[1], wz=wrecks.get(w)[2];
             if(ship.distanceToSqr(wx,wy,wz)>150*150)continue;
             if(bodies.stream().anyMatch(b->b.distanceTo(wx,wy,wz)<b.atmoRadius()+95))continue;
             placeDerelictFreighter(space,(int)Math.round(wx),(int)Math.round(wy),(int)Math.round(wz),index,atlas.seed()^wid);

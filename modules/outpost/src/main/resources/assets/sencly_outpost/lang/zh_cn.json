@@ -8,7 +8,7 @@
   "config.jade.plugin_sencly_outpost.arc_sentry": "电磁哨塔",
   "block.sencly_outpost.relay": "航路基站",
   "tip.sencly_outpost.relay": "27 格中转仓 · 调度器绑定母港或前哨",
-  "tip.sencly_outpost.command": "前哨再次右键查看雷达。侧面运输带仅抽取磁轨弹。",
+  "tip.sencly_outpost.command": "前哨再次右键查看雷达。侧面运输带仅抽取磁轨弹与高爆迫击炮弹。",
   "entity.sencly_outpost.skimmer": "星潮入侵机",
   "block.sencly_outpost.laser_turret": "热能激光塔",
   "item.sencly_outpost.laser_turret": "热能激光塔",
@@ -22,6 +22,6 @@
   "tip.sencly_outpost.he_shell": "供重型迫击炮井使用，支持航路基站侧面传送带自动补给。",
   "block.sencly_outpost.shield_generator": "行星护盾发生器",
   "item.sencly_outpost.shield_generator": "行星护盾发生器",
-  "tip.sencly_outpost.shield": "200,000 FE 高压储能 · 战斗中自动展开护盾穹顶并维持最高 5 层能量护盾",
+  "tip.sencly_outpost.shield": "200,000 FE 高压储能 · 20 格护盾穹顶，战斗中自动维持最高 5 层能量护盾",
   "status.sencly_outpost.shield": "行星护盾发生器 · 储能 %s / %s FE"
 }

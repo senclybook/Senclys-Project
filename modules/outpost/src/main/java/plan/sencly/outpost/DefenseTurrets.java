@@ -46,7 +46,7 @@ public final class DefenseTurrets {
     private DefenseTurrets() {}
 
     public static final DeferredBlock<LaserBlock> LASER_BLOCK = ArcSentry.BLOCKS.registerBlock("laser_turret", LaserBlock::new,
-        BlockBehaviour.Properties.of().strength(3.5F, 9.0F).sound(SoundType.METAL).lightLevel(s -> 6).pushReaction(PushReaction.BLOCK));
+        BlockBehaviour.Properties.of().strength(3.5F, 9.0F).sound(SoundType.METAL).noOcclusion().lightLevel(s -> 6).pushReaction(PushReaction.BLOCK));
     public static final DeferredItem<BlockItem> LASER_ITEM = ArcSentry.ITEMS.registerItem("laser_turret",
         p -> new BlockItem(LASER_BLOCK.get(), p) {
             @Override public void appendHoverText(ItemStack s, TooltipContext c, List<Component> out, TooltipFlag f) {
@@ -55,7 +55,7 @@ public final class DefenseTurrets {
         });
 
     public static final DeferredBlock<MortarBlock> MORTAR_BLOCK = ArcSentry.BLOCKS.registerBlock("mortar_silo", MortarBlock::new,
-        BlockBehaviour.Properties.of().strength(4.0F, 10.0F).sound(SoundType.METAL).pushReaction(PushReaction.BLOCK));
+        BlockBehaviour.Properties.of().strength(4.0F, 10.0F).sound(SoundType.METAL).noOcclusion().pushReaction(PushReaction.BLOCK));
     public static final DeferredItem<BlockItem> MORTAR_ITEM = ArcSentry.ITEMS.registerItem("mortar_silo",
         p -> new BlockItem(MORTAR_BLOCK.get(), p) {
             @Override public void appendHoverText(ItemStack s, TooltipContext c, List<Component> out, TooltipFlag f) {
@@ -71,7 +71,7 @@ public final class DefenseTurrets {
         });
 
     public static final DeferredBlock<ShieldBlock> SHIELD_BLOCK = ArcSentry.BLOCKS.registerBlock("shield_generator", ShieldBlock::new,
-        BlockBehaviour.Properties.of().strength(4.0F, 12.0F).sound(SoundType.METAL).lightLevel(s -> 10).pushReaction(PushReaction.BLOCK));
+        BlockBehaviour.Properties.of().strength(4.0F, 12.0F).sound(SoundType.METAL).noOcclusion().lightLevel(s -> 10).pushReaction(PushReaction.BLOCK));
     public static final DeferredItem<BlockItem> SHIELD_ITEM = ArcSentry.ITEMS.registerItem("shield_generator",
         p -> new BlockItem(SHIELD_BLOCK.get(), p) {
             @Override public void appendHoverText(ItemStack s, TooltipContext c, List<Component> out, TooltipFlag f) {
@@ -97,8 +97,13 @@ public final class DefenseTurrets {
 
     // ---- Thermal Laser Turret ----
     public static final class LaserBlock extends Block implements EntityBlock {
+        private static final net.minecraft.world.phys.shapes.VoxelShape BASE = Block.box(0, 0, 0, 16, 9, 16);
+        private static final net.minecraft.world.phys.shapes.VoxelShape OUTLINE = net.minecraft.world.phys.shapes.Shapes.or(
+            BASE, Block.box(3, 9, 3, 13, 15, 13));
         LaserBlock(Properties p) { super(p); }
         @Override public LaserBE newBlockEntity(BlockPos pos, BlockState state) { return new LaserBE(pos, state); }
+        @Override protected net.minecraft.world.phys.shapes.VoxelShape getShape(BlockState s, net.minecraft.world.level.BlockGetter l, BlockPos p, net.minecraft.world.phys.shapes.CollisionContext c) { return OUTLINE; }
+        @Override protected net.minecraft.world.phys.shapes.VoxelShape getCollisionShape(BlockState s, net.minecraft.world.level.BlockGetter l, BlockPos p, net.minecraft.world.phys.shapes.CollisionContext c) { return BASE; }
         @Override protected InteractionResult useWithoutItem(BlockState s, Level l, BlockPos pos, Player p, BlockHitResult hit) {
             if (p instanceof ServerPlayer sp && l.getBlockEntity(pos) instanceof LaserBE be) {
                 sp.displayClientMessage(Component.translatable("status.sencly_outpost.laser", be.energy, LaserBE.CAPACITY), true);
@@ -120,21 +125,25 @@ public final class DefenseTurrets {
         boolean engage(ServerLevel level, Raid raid) {
             long now = level.getGameTime();
             if (!ready() || now - lastShot < COOLDOWN) return false;
-            Vec3 origin = Vec3.atCenterOf(worldPosition).add(0, 0.55, 0);
+            Vec3 origin = Vec3.atCenterOf(worldPosition).add(0, 0.32, 0);
             Skimmer target = null;
             for (Skimmer m : raid.mobs) {
-                if (!m.isAlive()) continue;
+                if (!m.isAlive() || m.level() != level || m.invulnerableTime > 10) continue;
                 Vec3 aim = m.position().add(0, m.getBbHeight() * 0.5, 0);
                 if (aim.distanceToSqr(origin) > RADIUS * RADIUS) continue;
-                if (level.clip(new ClipContext(origin, aim, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, m)).getType() != HitResult.Type.MISS) continue;
+                var clip = level.clip(new ClipContext(origin, aim, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, m));
+                if (clip.getType() != HitResult.Type.MISS && !clip.getBlockPos().equals(worldPosition)) continue;
                 target = m;
                 break;
             }
             if (target == null) { focusHits = 0; lastTargetId = -1; return false; }
-            if (target.getId() == lastTargetId) focusHits = Math.min(3, focusHits + 1);
-            else { lastTargetId = target.getId(); focusHits = 0; }
-            float dmg = switch (focusHits) { case 0 -> 4f; case 1 -> 7f; case 2 -> 11f; default -> 15f; };
+            int nextFocus = target.getId() == lastTargetId ? Math.min(3, focusHits + 1) : 0;
+            float dmg = switch (nextFocus) { case 0 -> 4f; case 1 -> 7f; case 2 -> 11f; default -> 15f; };
+            if (!target.hurt(level.damageSources().inFire(), dmg)) return false;
+            lastTargetId = target.getId();
+            focusHits = nextFocus;
             energy -= COST;
+            raid.spent += COST;
             lastShot = now;
             setChanged();
 
@@ -146,7 +155,6 @@ public final class DefenseTurrets {
                 level.sendParticles(i % 2 == 0 ? ParticleTypes.FLAME : ParticleTypes.ELECTRIC_SPARK,
                     origin.x + delta.x * f, origin.y + delta.y * f, origin.z + delta.z * f, 1, 0, 0, 0, 0);
             }
-            target.hurt(level.damageSources().inFire(), dmg);
             level.playSound(null, worldPosition, SoundEvents.BLAZE_SHOOT, SoundSource.BLOCKS, 0.45f, 1.55f + focusHits * 0.15f);
             for (var p : raid.nearby(level)) Research.record(level, Research.teamId(p), "laser_defense");
             return true;
@@ -215,11 +223,12 @@ public final class DefenseTurrets {
             Vec3 origin = Vec3.atCenterOf(worldPosition).add(0, 1.0, 0);
             Skimmer primary = null;
             for (Skimmer m : raid.mobs) {
-                if (!m.isAlive()) continue;
+                if (!m.isAlive() || m.level() != level || m.invulnerableTime > 10) continue;
                 if (m.position().distanceToSqr(origin) <= RADIUS * RADIUS) { primary = m; break; }
             }
             if (primary == null) return false;
             energy -= COST;
+            raid.spent += COST;
             magazine.shrink(1);
             if (magazine.isEmpty()) magazine = ItemStack.EMPTY;
             lastShot = now;
@@ -309,6 +318,7 @@ public final class DefenseTurrets {
         boolean chargeShield(ServerLevel level, Raid raid) {
             if (isRemoved() || level.hasNeighborSignal(worldPosition) || energy < CHARGE_COST) return false;
             energy -= CHARGE_COST;
+            raid.spent += CHARGE_COST;
             setChanged();
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
             level.sendParticles(ParticleTypes.END_ROD, worldPosition.getX() + 0.5, worldPosition.getY() + 1.5, worldPosition.getZ() + 0.5,
@@ -321,10 +331,10 @@ public final class DefenseTurrets {
         @Override public int receiveEnergy(int n, boolean sim) {
             int gain = Math.min(Math.max(0, n), CAPACITY - energy);
             if (!sim && gain > 0) {
-                boolean wasLow = energy < CHARGE_COST;
+                int oldBucket = energy / CHARGE_COST;
                 energy += gain;
                 setChanged();
-                if (wasLow && energy >= CHARGE_COST && level instanceof ServerLevel sl) {
+                if (energy / CHARGE_COST != oldBucket && level instanceof ServerLevel sl) {
                     sl.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
                 }
             }

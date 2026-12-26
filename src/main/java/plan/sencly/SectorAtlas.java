@@ -60,15 +60,17 @@ public final class SectorAtlas {
         int code=random.nextInt(900)+100;
         var a=new Star(0,prefix(random)+code,1100+random.nextInt(281),0xffcc75,0xff8d50,3+random.nextInt(2));
         var b=new Star(1,prefix(random)+(100+(code+351)%900),1540+random.nextInt(551),0xc7efff,0x76b8ff,4+random.nextInt(2));
-        var c=new Star(2,"NS-"+(100+(code+703)%900),2400+random.nextInt(401),0xa8d8ff,0xb678ff,5);
-        this.stars=List.of(a,b,c);
-        var all=new ArrayList<Planet>();var active=new ArrayList<Planet>();
-        var map=new LinkedHashMap<String,Planet>();
         int near=2+random.nextInt(3),far=2+random.nextInt(3);
-        double theta=random.nextDouble()*Math.PI*2, phi=random.nextDouble()*Math.PI*2, psi=random.nextDouble()*Math.PI*2;
+        double theta=random.nextDouble()*Math.PI*2, phi=random.nextDouble()*Math.PI*2;
         var climates=new ArrayList<>(List.of(Landscape.RIFT,Landscape.GLACIER,Landscape.SALT,
                 Landscape.BASALT,Landscape.MESA,Landscape.TUNDRA));
         Collections.shuffle(climates,random);
+        // Draw System 2 (Neutron Star) AFTER System 0/1 random sequence so v2 saves preserve identical home/second systems!
+        var c=new Star(2,"NS-"+(100+(code+703)%900),2400+random.nextInt(401),0xa8d8ff,0xb678ff,5);
+        double psi=random.nextDouble()*Math.PI*2;
+        this.stars=List.of(a,b,c);
+        var all=new ArrayList<Planet>();var active=new ArrayList<Planet>();
+        var map=new LinkedHashMap<String,Planet>();
         for(int slot=0;slot<=SLOTS;slot++){
             int sys=slot<=4?0:slot<=8?1:2;
             Star star=sys==0?a:sys==1?b:c;

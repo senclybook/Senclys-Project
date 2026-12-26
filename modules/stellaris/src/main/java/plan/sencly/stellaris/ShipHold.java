@@ -77,12 +77,14 @@ final class ShipHold extends SimpleContainer {
             if(integrity>=maxIntegrity()){FlightChart.tell(p,"sound");return true;}
             integrity=Math.min(maxIntegrity(),integrity+35);
             if(!p.isCreative())stack.shrink(1);
+            ship.syncHoldState();
             FlightChart.tell(p,"repaired",integrity);
         }else if(modWarp){
             if(!plan.sencly.research.ProcessAccess.authorized(p,id))return true;
             if(warpStabilizer){FlightChart.tell(p,"module_installed");return true;}
             if(!p.isCreative())stack.shrink(1);
             warpStabilizer=true;
+            ship.syncHoldState();
             Research.record(p.serverLevel(),Research.teamId(p),"ship_refit");
             FlightChart.tell(p,"warp_mod_done");
         }else if(modCannon){
@@ -90,6 +92,7 @@ final class ShipHold extends SimpleContainer {
             if(pulseCannon){FlightChart.tell(p,"module_installed");return true;}
             if(!p.isCreative())stack.shrink(1);
             pulseCannon=true;
+            ship.syncHoldState();
             Research.record(p.serverLevel(),Research.teamId(p),"ship_refit");
             FlightChart.tell(p,"cannon_mod_done");
         }else if(size>0){
@@ -98,6 +101,7 @@ final class ShipHold extends SimpleContainer {
             if(!p.isCreative())stack.shrink(1);
             capacity=size;
             if(capacity>=128)integrity=Math.max(integrity,150);
+            ship.syncHoldState();
             Research.record(p.serverLevel(),Research.teamId(p),"ship_refit");
             FlightChart.tell(p,"capacity",size);
         }else{
@@ -111,6 +115,7 @@ final class ShipHold extends SimpleContainer {
         if(n<=0||now-lastImpact<40||p!=null&&p.isCreative())return;
         lastImpact=now;
         integrity=Math.max(1,integrity-n);
+        ship.syncHoldState();
         if(p!=null)FlightChart.tell(p,"impact",integrity);
     }
     void cancelReceipt(){landing=departedFrom=-1;departed=null;}
@@ -159,7 +164,7 @@ final class ShipHold extends SimpleContainer {
                         Research.record(world,team,"sample_return");
                         FlightChart.tell(pilot,"samples",from.code());
                     }else FlightChart.tell(pilot,"missing_sample");
-                    if(from!=null&&from.system()==1&&!isEmpty())Research.record(world,team,"manual_far_return");
+                    if(from!=null&&from.system()>=1&&!isEmpty())Research.record(world,team,"manual_far_return");
                 }
             }
             landing=-1;
@@ -201,11 +206,13 @@ final class ShipHold extends SimpleContainer {
         var slots=NonNullList.withSize(9,ItemStack.EMPTY);
         ContainerHelper.loadAllItems(tag.getCompound("Manifest"),slots,ship.registryAccess());
         for(int i=0;i<9;i++)setItem(i,slots.get(i));
+        ship.syncHoldState();
     }
     void duplicateTo(ShipHold to){
         to.owner=owner;to.auto=auto;to.integrity=integrity;to.capacity=capacity;
         to.warpStabilizer=warpStabilizer;to.pulseCannon=pulseCannon;
         to.departed=departed;to.departedFrom=departedFrom;to.landing=landing;
         for(int i=0;i<9;i++)to.setItem(i,getItem(i).copy());
+        to.ship.syncHoldState();
     }
 }

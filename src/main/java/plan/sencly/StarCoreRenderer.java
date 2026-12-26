@@ -29,7 +29,9 @@ public final class StarCoreRenderer implements BlockEntityRenderer<Substation.Un
 
     @Override
     public AABB getRenderBoundingBox(Substation.Unit unit) {
-        return new AABB(unit.getBlockPos()).inflate(10.0);
+        return unit instanceof Substation.StarUnit star && star.formed
+            ? new AABB(unit.getBlockPos()).inflate(10.0)
+            : new AABB(unit.getBlockPos());
     }
 
     @Override

@@ -158,11 +158,19 @@ public final class TieredPower {
     // ==================== Shared Generator Base ====================
     abstract static class GeneratorBE extends BlockEntity implements IEnergyStorage {
         protected int stored, lastOutput;
+        protected java.util.UUID team;
         private boolean dispatching;
         private long transferTick = Long.MIN_VALUE;
         private int sentThisTick;
 
         GeneratorBE(BlockEntityType<?> type, BlockPos pos, BlockState state) { super(type, pos, state); }
+
+        void bind(net.minecraft.server.level.ServerPlayer sp) {
+            if (team == null) {
+                var id = plan.sencly.research.Research.teamId(sp);
+                if (id != null) { team = id; setChanged(); }
+            }
+        }
 
         abstract int capacity();
         abstract int pushRate();
@@ -201,6 +209,7 @@ public final class TieredPower {
                     dispatching = false;
                 }
             }
+            if (made > 0 || sent > 0) FactoryTelemetry.power(world, team, made, sent);
             if (made > 0 && sent == 0) setChanged();
         }
 
@@ -219,6 +228,7 @@ public final class TieredPower {
 
         @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider reg) {
             super.loadAdditional(tag, reg);
+            team = tag.hasUUID("Team") ? tag.getUUID("Team") : null;
             stored = Math.clamp(tag.getInt("Energy"), 0, capacity());
             lastOutput = Math.max(0, tag.getInt("LastOut"));
             transferTick = tag.getLong("TransferTick");
@@ -227,6 +237,7 @@ public final class TieredPower {
 
         @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider reg) {
             super.saveAdditional(tag, reg);
+            if (team != null) tag.putUUID("Team", team);
             tag.putInt("Energy", stored);
             tag.putInt("LastOut", lastOutput);
             tag.putLong("TransferTick", transferTick);
@@ -241,8 +252,12 @@ public final class TieredPower {
         @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level l, BlockState s, BlockEntityType<T> t) {
             return l.isClientSide || t != WIND_TYPE.get() ? null : (w, p, st, be) -> ((WindBE) be).tickServer((ServerLevel) w);
         }
+        @Override public void setPlacedBy(Level l, BlockPos pos, BlockState s, net.minecraft.world.entity.LivingEntity o, ItemStack st) {
+            if (o instanceof net.minecraft.server.level.ServerPlayer sp && l.getBlockEntity(pos) instanceof GeneratorBE be) be.bind(sp);
+        }
         @Override protected InteractionResult useWithoutItem(BlockState s, Level l, BlockPos pos, Player p, BlockHitResult h) {
             if (!l.isClientSide && l.getBlockEntity(pos) instanceof WindBE be) {
+                if (p instanceof net.minecraft.server.level.ServerPlayer sp) be.bind(sp);
                 p.displayClientMessage(Component.translatable("message.sencly.wind_turbine.status",
                     be.lastOutput, pos.getY(), be.stored, WIND_CAP), true);
             }
@@ -275,8 +290,12 @@ public final class TieredPower {
         @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level l, BlockState s, BlockEntityType<T> t) {
             return l.isClientSide || t != SOLAR_TYPE.get() ? null : (w, p, st, be) -> ((SolarBE) be).tickServer((ServerLevel) w);
         }
+        @Override public void setPlacedBy(Level l, BlockPos pos, BlockState s, net.minecraft.world.entity.LivingEntity o, ItemStack st) {
+            if (o instanceof net.minecraft.server.level.ServerPlayer sp && l.getBlockEntity(pos) instanceof GeneratorBE be) be.bind(sp);
+        }
         @Override protected InteractionResult useWithoutItem(BlockState s, Level l, BlockPos pos, Player p, BlockHitResult h) {
             if (!l.isClientSide && l.getBlockEntity(pos) instanceof SolarBE be) {
+                if (p instanceof net.minecraft.server.level.ServerPlayer sp) be.bind(sp);
                 p.displayClientMessage(Component.translatable("message.sencly.solar_panel.status",
                     be.lastOutput, be.stored, SOLAR_CAP), true);
             }
@@ -308,10 +327,14 @@ public final class TieredPower {
         @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level l, BlockState s, BlockEntityType<T> t) {
             return l.isClientSide || t != THERMAL_TYPE.get() ? null : (w, p, st, be) -> ((ThermalBE) be).tickServer((ServerLevel) w);
         }
+        @Override public void setPlacedBy(Level l, BlockPos pos, BlockState s, net.minecraft.world.entity.LivingEntity o, ItemStack st) {
+            if (o instanceof net.minecraft.server.level.ServerPlayer sp && l.getBlockEntity(pos) instanceof GeneratorBE be) be.bind(sp);
+        }
         @Override protected ItemInteractionResult useItemOn(ItemStack stack, BlockState s, Level l, BlockPos pos,
                 Player p, InteractionHand hand, BlockHitResult hit) {
             if (thermalBurnTicks(stack) <= 0) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
             if (!l.isClientSide && l.getBlockEntity(pos) instanceof ThermalBE be) {
+                if (p instanceof net.minecraft.server.level.ServerPlayer sp) be.bind(sp);
                 int accepted = stack.getCount() - be.insertItem(0, stack, false).getCount();
                 if (accepted == 0) p.displayClientMessage(Component.translatable("message.sencly.coal_generator.full"), true);
                 else {
@@ -354,8 +377,10 @@ public final class TieredPower {
             if (remaining <= 0) {
                 int ticks = thermalBurnTicks(fuel);
                 if (ticks <= 0) return 0;
+                var consumed = fuel.getItem();
                 fuel.shrink(1);
                 remaining = ticks;
+                FactoryTelemetry.consumed(world, team, consumed, 1);
                 UtilityFeedback.burn(world, worldPosition, true);
             }
             remaining--;

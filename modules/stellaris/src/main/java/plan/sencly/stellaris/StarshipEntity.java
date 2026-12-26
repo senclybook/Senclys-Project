@@ -83,6 +83,10 @@ public final class StarshipEntity extends Entity {
         SynchedEntityData.defineId(StarshipEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> DATA_ROLL =
         SynchedEntityData.defineId(StarshipEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_MODULES =
+        SynchedEntityData.defineId(StarshipEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_INTEGRITY =
+        SynchedEntityData.defineId(StarshipEntity.class, EntityDataSerializers.INT);
 
     private byte inputForward, inputStrafe, inputVertical;
     private boolean inputPulse;
@@ -125,9 +129,23 @@ public final class StarshipEntity extends Entity {
         builder.define(DATA_SPEED, 0);
         builder.define(DATA_REENTRY, 0);
         builder.define(DATA_ROLL, 0);
+        builder.define(DATA_MODULES, 0);
+        builder.define(DATA_INTEGRITY, 100);
+    }
+
+    void syncHoldState() {
+        int bits = (hold.warpStabilizer ? 1 : 0) | (hold.pulseCannon ? 2 : 0) | (hold.capacity >= 128 ? 4 : 0);
+        entityData.set(DATA_MODULES, bits);
+        entityData.set(DATA_INTEGRITY, hold.integrity);
     }
 
     public int maxFuel() { return hold.warpStabilizer ? MAX_FUEL * 2 : MAX_FUEL; }
+    public boolean hasWarpStabilizer() { return (entityData.get(DATA_MODULES) & 1) != 0; }
+    public boolean hasPulseCannon() { return (entityData.get(DATA_MODULES) & 2) != 0; }
+    public boolean hasHeavyHold() { return (entityData.get(DATA_MODULES) & 4) != 0; }
+    public int clientMaxFuel() { return hasWarpStabilizer() ? MAX_FUEL * 2 : MAX_FUEL; }
+    public int clientIntegrity() { return entityData.get(DATA_INTEGRITY); }
+    public int clientMaxIntegrity() { return hasHeavyHold() ? 150 : 100; }
     public int getFuel() { return entityData.get(DATA_FUEL); }
     public void setFuel(int fuel) { entityData.set(DATA_FUEL, Mth.clamp(fuel, 0, maxFuel())); }
     public boolean isPulseActive() { return entityData.get(DATA_PULSE); }
@@ -314,14 +332,14 @@ public final class StarshipEntity extends Entity {
             FlightChart.tell(sp,"full");
             return;
         }
-        ItemStack shipItem = StarshipItem.createPacked(getFuel(), encodedReturnCoords());
+        ItemStack shipItem = StarshipItem.createPacked(getFuel(), encodedReturnCoords(), maxFuel());
         net.minecraft.world.item.component.CustomData.update(DataComponents.CUSTOM_DATA,shipItem,hold::save);
         if (hasCustomName()) shipItem.set(DataComponents.CUSTOM_NAME, getCustomName());
         if (anvilCost > 0) shipItem.set(DataComponents.REPAIR_COST, anvilCost);
         inventory.setItem(freeSlot, shipItem);
         inventory.setChanged();
         level().playSound(null, blockPosition(), SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.PLAYERS, 0.8f, 1.1f);
-        FlightChart.tell(sp,"stowed", getFuel()*100/MAX_FUEL);
+        FlightChart.tell(sp,"stowed", getFuel()*100/maxFuel());
         discard();
     }
 
@@ -400,8 +418,8 @@ public final class StarshipEntity extends Entity {
         if (inSpace) {
             if (pulsing) {
                 Vec3 pulseDir = look;
-                // Gentle target lock guidance toward planet under reticle
-                var bodies = StarshipNet.serverBodies(pilot.server);
+                // Gentle target lock guidance toward planet under reticle (current star system only)
+                var bodies = StarspaceMath.visible(StarshipNet.serverBodies(pilot.server), StarspaceMath.systemOf(getX()));
                 var locked = StarspaceMath.targetUnderReticle(bodies, getX(), getY(), getZ(), look.x, look.y, look.z, 10.0);
                 if (locked.isPresent() && locked.get().landable()) {
                     var target = locked.get();
@@ -496,7 +514,9 @@ public final class StarshipEntity extends Entity {
     /** The beam only extracts valid asteroid material with a clear, protected path. */
     public boolean fireMiningLaser(ServerPlayer pilot) {
         if (!(level() instanceof ServerLevel sl) || laserCooldown > 0) return false;
-        if (!pilot.isCreative() && getFuel() < 4) {
+        if (!isInStarSpace() && !hold.pulseCannon) return false;
+        int cost = hold.warpStabilizer ? 2 : 4;
+        if (!pilot.isCreative() && getFuel() < cost) {
             if (warnCooldown == 0) {
                 warnCooldown = 40;
                 FlightChart.tell(pilot,"laser_low");
@@ -504,7 +524,7 @@ public final class StarshipEntity extends Entity {
             return false;
         }
         laserCooldown = hold.pulseCannon ? 2 : 4;
-        if (!pilot.isCreative()) setFuel(getFuel() - (hold.warpStabilizer ? 2 : 4));
+        if (!pilot.isCreative()) setFuel(getFuel() - cost);
 
         Vec3 look = Vec3.directionFromRotation(pilot.getXRot(), pilot.getYRot()).normalize();
         Vec3 start = position().add(0, 1.15, 0).add(look.scale(2.2));
@@ -537,6 +557,8 @@ public final class StarshipEntity extends Entity {
         }
         sl.playSound(null, blockPosition(), SoundEvents.BEACON_AMBIENT, SoundSource.PLAYERS, 0.35f, 1.85f);
 
+        // In planetary atmosphere, Pulse Cannon engages hostile mobs without griefing terrain/bases.
+        if (!isInStarSpace()) return true;
         if (hit.getType() != HitResult.Type.BLOCK) return false;
         BlockPos pos = hit.getBlockPos();
         if (!sl.mayInteract(pilot, pos)) return false;
@@ -740,7 +762,7 @@ public final class StarshipEntity extends Entity {
     boolean transferWithPilot(ServerPlayer pilot, ServerLevel dest, Vec3 pos, float yaw, float pitch,
                                    int fuel, int reentryTicks) {
         transitionCooldown = 65;
-        StarshipEntity nextShip = new StarshipEntity(dest, pos.x, pos.y, pos.z, yaw, fuel);
+        StarshipEntity nextShip = new StarshipEntity(dest, pos.x, pos.y, pos.z, yaw, 0);
         Vec3 arrival = nextShip.safeTransitArrival(dest, pos);
         if (arrival == null) {
             FlightChart.tell(pilot,"clearance");
@@ -749,6 +771,7 @@ public final class StarshipEntity extends Entity {
         nextShip.setPos(arrival.x, arrival.y, arrival.z);
         nextShip.returnCoords.putAll(returnCoords);
         hold.duplicateTo(nextShip.hold);
+        nextShip.setFuel(fuel);
         nextShip.setCustomName(getCustomName());
         nextShip.anvilCost = anvilCost;
         nextShip.setXRot(pitch);

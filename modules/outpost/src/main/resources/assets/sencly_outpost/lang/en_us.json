@@ -8,7 +8,7 @@
   "config.jade.plugin_sencly_outpost.arc_sentry": "Arc Sentry",
   "block.sencly_outpost.relay": "Route Relay",
   "tip.sencly_outpost.relay": "27 slots · Bind a hub or an outpost with the dispatcher.",
-  "tip.sencly_outpost.command": "Use it again to plan a defense. Side belts extract rounds only.",
+  "tip.sencly_outpost.command": "Use it again to plan a defense. Side belts extract coil rounds & HE shells only.",
   "entity.sencly_outpost.skimmer": "Tide Skimmer",
   "block.sencly_outpost.laser_turret": "Thermal Laser Turret",
   "item.sencly_outpost.laser_turret": "Thermal Laser Turret",
@@ -22,6 +22,6 @@
   "tip.sencly_outpost.he_shell": "Ammo for Heavy Mortar Silo; auto-extracted from Relay side belts.",
   "block.sencly_outpost.shield_generator": "Planetary Shield Generator",
   "item.sencly_outpost.shield_generator": "Planetary Shield Generator",
-  "tip.sencly_outpost.shield": "200,000 FE capacitor · Projects shield dome & recharges up to 5 energy shields in combat",
+  "tip.sencly_outpost.shield": "200,000 FE capacitor · 20-block shield dome & auto-recharges up to 5 energy shields",
   "status.sencly_outpost.shield": "Planetary Shield Generator · %s / %s FE"
 }

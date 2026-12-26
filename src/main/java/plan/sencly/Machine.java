@@ -296,7 +296,7 @@ class Machine extends BlockEntity {
         if(!head.isEmpty()) {
             p.getInventory().placeItemBackInInventory(head);
             head=ItemStack.EMPTY;
-            if((this instanceof Splitter || this instanceof Sorter) && !cargo.isEmpty()) {
+            if((this instanceof Splitter || this instanceof PrioritySplitter || this instanceof Sorter) && !cargo.isEmpty()) {
                 head=cargo;
                 cargo=ItemStack.EMPTY;
             }

@@ -27,6 +27,7 @@ final class FreightTicket{
     Delay delay=Delay.NONE;
     String lane;
     long start,finish;
+    int speedBonus;
     boolean external,orbital;
     CourierEntity visual;
 
@@ -42,7 +43,12 @@ final class FreightTicket{
     }
     static FreightTicket tower(long number,Vehicle v,TowerBE a,int i,TowerBE b,int j,CargoLot lot,
             ItemStack carrier,long now){
+        return tower(number,v,a,i,b,j,lot,carrier,now,0);
+    }
+    static FreightTicket tower(long number,Vehicle v,TowerBE a,int i,TowerBE b,int j,CargoLot lot,
+            ItemStack carrier,long now,int speedBonusPct){
         var t=new FreightTicket(number,null,v,a.address(),carrier);
+        t.speedBonus=Math.max(0,speedBonusPct);
         t.home=dock(a,-1);
         t.route(Leg.OUTBOUND,a.address(),i,t.home,b.address(),j,dock(b,1),lot,now);
         t.lane=a.bays.rules[i].lane;
@@ -58,7 +64,9 @@ final class FreightTicket{
     void route(Leg next,FreightAddress a,int i,BlockPos origin,FreightAddress b,int j,BlockPos dest,CargoLot cargo,long now){
         dismiss();
         leg=next;from=a;sourceSlot=i;this.origin=origin;to=b;targetSlot=j;destination=dest;
-        start=now;finish=now+vehicle.duration(a.distance(b));load=cargo;delay=Delay.NONE;
+        int baseDur=vehicle.duration(a.distance(b));
+        int dur=speedBonus>0?Math.max(20,(int)Math.round(baseDur*100.0/(100.0+speedBonus))):baseDur;
+        start=now;finish=now+dur;load=cargo;delay=Delay.NONE;
     }
     void dismiss(){
         if(visual!=null&&!visual.isRemoved())visual.discard();
@@ -78,6 +86,7 @@ final class FreightTicket{
         t.putInt("Withdraw",sourceSlot);t.putInt("Unload",targetSlot);t.putBoolean("External",external);t.putBoolean("OrbitalFE",orbital);
         t.putLong("Pad",home.asLong());t.putLong("Departure",origin.asLong());t.putLong("Arrival",destination.asLong());
         t.putString("Lane",lane);t.putLong("Start",start);t.putLong("Finish",finish);
+        if(speedBonus>0)t.putInt("SpeedBonus",speedBonus);
         if(!carrier.isEmpty())t.put("Carrier",carrier.save(lookup));
         if(!load.empty())t.put("Cargo",load.save(lookup));
         return t;
@@ -95,6 +104,7 @@ final class FreightTicket{
             row.home=BlockPos.of(tag.getLong("Pad"));row.origin=BlockPos.of(tag.getLong("Departure"));
             row.destination=BlockPos.of(tag.getLong("Arrival"));
             row.start=tag.getLong("Start");row.finish=tag.getLong("Finish");
+            row.speedBonus=Math.max(0,tag.getInt("SpeedBonus"));
             row.leg=Leg.valueOf(tag.getString("Leg"));row.delay=Delay.valueOf(tag.getString("Delay"));
             row.load=CargoLot.load(lookup,tag.getCompound("Cargo"));
             if(row.finish<row.start||row.load.empty()!=(row.leg==Leg.HOME)

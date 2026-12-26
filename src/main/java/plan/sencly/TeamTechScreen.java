@@ -102,7 +102,14 @@ public final class TeamTechScreen extends Screen {
     }
 
     private int cols(){ return tab==CAT_PERSONAL ? 6 : tab==CAT_INFINITE ? 2 : 4; }
-    private int colStep(){ return (w-6)/cols(); }
+    private int personalHeaderW(){ return Math.min(118, w / 4); }
+    private int colStep(){
+        if(tab==CAT_PERSONAL) return (w - 14 - personalHeaderW()) / 6;
+        return (w - 6) / cols();
+    }
+    private int cardWidth(){
+        return tab==CAT_PERSONAL ? colStep() - 4 : colStep() - 8;
+    }
 
     @Override public void tick(){
         if(noticeTicks>0) noticeTicks--;
@@ -161,7 +168,10 @@ public final class TeamTechScreen extends Screen {
         }
     }
 
-    private int left(Node n){return x+6+colStep()*n.col();}
+    private int left(Node n){
+        if(tab==CAT_PERSONAL) return x + 10 + personalHeaderW() + colStep() * n.col();
+        return x + 6 + colStep() * n.col();
+    }
     private int top(Node n){
         if(tab==CAT_PERSONAL) return y+44+((h-94)/5)*n.row();
         if(tab==CAT_INFINITE) return y+54+((h-108)/2)*n.row();
@@ -224,13 +234,14 @@ public final class TeamTechScreen extends Screen {
     @Override public boolean mouseClicked(double mx,double my,int key){
         if(key!=0) return false;
         if(in(mx,my,x+w-20,y,20,20)){onClose();return true;}
-        if(tab==CAT_TECH && in(mx,my,x+198,y,64,20)) { page(mx<x+218?-1:1);return true; }
+        if(tab==CAT_TECH && in(mx,my,x+198,y,64,20)) { page(mx<x+230?-1:1);return true; }
         if(in(mx,my,x,y,195,20)){
             tab=Math.min(2,(int)(mx-x)/65);
             selectNext();
             return true;
         }
-        for(var n:visible()) if(in(mx,my,left(n),top(n),colStep()-8,boxHeight())){
+        int cw=cardWidth();
+        for(var n:visible()) if(in(mx,my,left(n),top(n),cw,boxHeight())){
             long now=System.currentTimeMillis();
             boolean dbl=n.id().equals(lastClickId) && now-lastClickAt<320;
             lastClickId=n.id();
@@ -292,7 +303,7 @@ public final class TeamTechScreen extends Screen {
     }
 
     private void drawConnector(GuiGraphics g, Node parent, Node child, int color){
-        int bh=boxHeight(), bw=colStep()-8;
+        int bh=boxHeight(), bw=cardWidth();
         int pa=left(parent), pb=top(parent), ca=left(child), cb=top(child);
         if(parent.row()==child.row() && child.col()==parent.col()+1){
             int mid=(cb+cb+bh)/2;
@@ -350,12 +361,19 @@ public final class TeamTechScreen extends Screen {
         }
         var list=visible();
         if(wide){
-            long count=list.stream().filter(Node::done).count();
             int barW=84,barX=x+w-barW-8,barY=y+33;
-            fitLabel(g,local("count",count,list.size()),barX,y+23,barW,DIM);
-            g.fill(barX,barY,barX+barW,barY+3,0xff1c3244);
-            int filled=list.isEmpty()?0:(int)(barW*count/list.size());
-            if(filled>0) g.fill(barX,barY,barX+filled,barY+3,ACTIVE);
+            if(tab==CAT_INFINITE){
+                long totalLv=list.stream().mapToLong(Node::rank).sum();
+                fitLabel(g,local("total_lv",totalLv),barX,y+23,barW,GOLD);
+                g.fill(barX,barY,barX+barW,barY+3,0xff1c3244);
+                if(totalLv>0) g.fill(barX,barY,barX+barW,barY+3,GOLD);
+            } else {
+                long count=list.stream().filter(Node::done).count();
+                fitLabel(g,local("count",count,list.size()),barX,y+23,barW,DIM);
+                g.fill(barX,barY,barX+barW,barY+3,0xff1c3244);
+                int filled=list.isEmpty()?0:(int)(barW*count/list.size());
+                if(filled>0) g.fill(barX,barY,barX+filled,barY+3,ACTIVE);
+            }
         }
 
         // Subtle tech-grid dots
@@ -376,10 +394,34 @@ public final class TeamTechScreen extends Screen {
         }
 
         // Render node cards with crisp item icons & animated researchable pulse
-        int bh=boxHeight(), bw=colStep()-8;
+        int bh=boxHeight(), bw=cardWidth();
         float pulse=0.5f+0.5f*(float)Math.sin(System.currentTimeMillis()/260.0);
         int pulseBorder=lerpColor(0xff2aa9a5,0xff8cfff3,pulse);
         Node hovered=null;
+        if(tab==CAT_PERSONAL){
+            int hw=personalHeaderW()-4;
+            int[] donePerRow=new int[5];
+            Node[] rowSample=new Node[5];
+            for(var n:list){
+                if(n.row()>=0 && n.row()<5){
+                    if(rowSample[n.row()]==null) rowSample[n.row()]=n;
+                    if(n.done()) donePerRow[n.row()]++;
+                }
+            }
+            for(int rIdx=0;rIdx<5;rIdx++){
+                Node sample=rowSample[rIdx];
+                if(sample==null) continue;
+                int ry=top(sample);
+                g.fill(x+6,ry,x+6+hw,ry+bh,0xff0f2030);
+                g.fill(x+6,ry,x+8,ry+bh,donePerRow[rIdx]>=6?ACTIVE:LINE);
+                int iconY=ry+(bh-16)/2;
+                g.renderItem(iconStack(sample.icon()),x+10,iconY);
+                String trackName=tr("perk."+sample.title(),0).getString().replaceAll("\\s*0\\s*$","").trim();
+                fitLabel(g,trackName,x+29,ry+Math.max(4,(bh-22)/2),hw-27,TEXT);
+                fitLabel(g,donePerRow[rIdx]+" / 6",x+29,ry+Math.max(15,(bh-22)/2+12),hw-27,donePerRow[rIdx]>=6?ACTIVE:DIM);
+            }
+        }
+        String[] romans={"I","II","III","IV","V","VI"};
         for(var n:list){
             int a=left(n),b=top(n),r=a+bw,d=b+bh;
             boolean researchable=!n.done() && n.ready() && canPay(n) && view.canSubmit();
@@ -391,6 +433,16 @@ public final class TeamTechScreen extends Screen {
             g.fill(a,b,r,d,border);
             g.fill(a+1,b+1,r-1,d-1,focus?0xff174357:n.done()?OK_BG:researchable?0xff12364a:CARD);
             g.fill(a,b,a+3,d,state);
+            if(tab==CAT_PERSONAL){
+                int tx=a+6, tw=bw-9;
+                String tierTag=n.col()>=0&&n.col()<romans.length?romans[n.col()]:Integer.toString(n.col()+1);
+                String mark=n.done()?"✓":researchable?"★":!n.ready()?"·":"";
+                fitLabel(g,tierTag+(mark.isEmpty()?"":" "+mark),tx,b+4,tw,state);
+                if(bh>=32) fitLabel(g,n.localDetail(),tx,b+(bh-8)/2,tw,n.done()?ACTIVE:TEXT);
+                String price=n.done()?local("done"):cost(n);
+                fitLabel(g,price,tx,d-12,tw,n.done()?ACTIVE:!canPay(n)?GOLD:DIM);
+                continue;
+            }
             // Icon badge on left inside card
             int iconY=b+(bh-16)/2;
             g.fill(a+6,iconY-1,a+24,iconY+17,0xff0b1926);
@@ -400,12 +452,20 @@ public final class TeamTechScreen extends Screen {
                 fitLabel(g,n.localTitle(),tx,b+(bh-9)/2,tw,state);
                 continue;
             }
-            fitLabel(g,n.localTitle(),tx,b+4,tw,TEXT);
+            fitLabel(g,n.localTitle(),tx,b+4,tw,tab==CAT_INFINITE?GOLD:TEXT);
+            if(tab==CAT_INFINITE && bh>=58){
+                int dy=b+19;
+                for(var line:font.getSplitter().splitLines(n.localDetail(),Math.max(40,tw),net.minecraft.network.chat.Style.EMPTY)){
+                    if(dy>d-24) break;
+                    g.drawString(font,line.getString(),tx,dy,DIM,false);
+                    dy+=10;
+                }
+            }
             String status=local(inLab(n)?"running":n.done()?"done":!n.ready()?"locked":!canPay(n)?"poor":researchable?"ready":"offline");
             fitLabel(g,status,tx,d-13,Math.min(tw,48),state);
             String price=cost(n);
-            if(!price.isEmpty()&&bh>=40)fitLabel(g,price,tx,b+(bh-8)/2,tw,DIM);
-            else if(font.width(price)<=tw-52)label(g,price,tx+52,d-13,tw-52,DIM);
+            if(tab!=CAT_INFINITE && !price.isEmpty()&&bh>=40)fitLabel(g,price,tx,b+(bh-8)/2,tw,DIM);
+            else if(font.width(price)<=tw-52)label(g,price,tx+52,d-13,tw-52,tab==CAT_INFINITE?GOLD:DIM);
         }
 
         // Footer detail & research submission bar

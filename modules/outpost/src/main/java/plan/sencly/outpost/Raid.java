@@ -233,7 +233,8 @@ public final class Raid {
             }
             if (mobs.isEmpty()) {
                 if (wave == waves().length) {
-                    finish(level,r,tr("raid.secure",surge?5:3,surge?3:1),true);
+                    int cores = offworld ? (surge ? 5 : 2) : (surge ? 3 : 1);
+                    finish(level,r,tr("raid.secure",surge?5:3,cores),true);
                     return;
                 }
                 delay = 36;

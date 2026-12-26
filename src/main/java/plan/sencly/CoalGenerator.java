@@ -73,10 +73,17 @@ final class CoalGenerator {
             return (world, pos, block, entity) -> ((Engine) entity).tick((ServerLevel) world);
         }
 
+        @Override public void setPlacedBy(Level level, BlockPos pos, BlockState state, net.minecraft.world.entity.LivingEntity owner, ItemStack stack) {
+            if (owner instanceof net.minecraft.server.level.ServerPlayer sp && level.getBlockEntity(pos) instanceof Engine engine) {
+                engine.bind(sp);
+            }
+        }
+
         @Override protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level,
                 BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
             if (!valid(stack)) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
             if (!level.isClientSide && level.getBlockEntity(pos) instanceof Engine engine) {
+                if (player instanceof net.minecraft.server.level.ServerPlayer sp) engine.bind(sp);
                 int accepted = stack.getCount() - engine.insertItem(0, stack, false).getCount();
                 if (accepted == 0) player.displayClientMessage(Component.translatable("message.sencly.coal_generator.full"), true);
                 else {
@@ -106,6 +113,7 @@ final class CoalGenerator {
 
     static final class Engine extends BlockEntity implements IEnergyStorage, IItemHandler {
         private ItemStack fuel = ItemStack.EMPTY;
+        private java.util.UUID team;
         private int stored, remaining;
         private long lastGenerated = Long.MIN_VALUE;
         private boolean dispatching;
@@ -125,6 +133,13 @@ final class CoalGenerator {
         }
 
         Engine(BlockPos pos, BlockState state) { super(TYPE.get(), pos, state); }
+
+        void bind(net.minecraft.server.level.ServerPlayer sp) {
+            if (team == null) {
+                var id = plan.sencly.research.Research.teamId(sp);
+                if (id != null) { team = id; setChanged(); }
+            }
+        }
 
         private void report(Player player) {
             player.displayClientMessage(Component.translatable("message.sencly.coal_generator.status",
@@ -148,8 +163,10 @@ final class CoalGenerator {
             boolean generated = stored <= CAPACITY - RATE && (remaining > 0 || !fuel.isEmpty()) && !powered;
             if (generated) {
                 if (remaining == 0) {
+                    var consumed = fuel.getItem();
                     fuel.shrink(1);
                     remaining = BURN_TICKS;
+                    FactoryTelemetry.consumed(world, team, consumed, 1);
                 }
                 remaining--;
                 stored += RATE;
@@ -175,6 +192,7 @@ final class CoalGenerator {
                     dispatching = false;
                 }
             }
+            if (generated || sent > 0) FactoryTelemetry.power(world, team, generated ? RATE : 0, sent);
             if (generated && sent == 0) setChanged();
         }
 
@@ -212,6 +230,7 @@ final class CoalGenerator {
 
         @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.loadAdditional(tag, registries);
+            team = tag.hasUUID("Team") ? tag.getUUID("Team") : null;
             transferTick = tag.getLong("TransferTick");
             sentThisTick = Math.clamp(tag.getInt("Sent"), 0, RATE);
             stored = Math.clamp(tag.getInt("Energy"), 0, CAPACITY);
@@ -223,6 +242,7 @@ final class CoalGenerator {
 
         @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.saveAdditional(tag, registries);
+            if (team != null) tag.putUUID("Team", team);
             tag.putLong("TransferTick", transferTick);
             tag.putInt("Sent", sentThisTick);
             tag.putInt("Energy", stored);

@@ -278,7 +278,8 @@ final class PowerLinks extends SavedData {
             for(var entry:chunk.getBlockEntities().entrySet()){
                 var target=entry.getKey();
                 if((entry.getValue() instanceof PoleNode)!=poles || at.equals(target) || at.distSqr(target)>25 || entry.getValue().isRemoved()) continue;
-                if(!poles && !BuiltInRegistries.BLOCK.getKey(entry.getValue().getBlockState().getBlock()).getNamespace().equals("sencly"))continue;
+                String ns=BuiltInRegistries.BLOCK.getKey(entry.getValue().getBlockState().getBlock()).getNamespace();
+                if(!poles && !ns.equals("sencly") && !ns.equals("sencly_outpost"))continue;
                 result.add(target);
             }
         }

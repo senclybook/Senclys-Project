@@ -113,10 +113,16 @@ public final class WorkshopGear {
         Shell(Properties props,Type type,String id){super(EVA,type,props.durability(type.getDurability(48)));this.id=id;}
         @Override public void appendHoverText(ItemStack stack,TooltipContext ctx,List<Component> tips,TooltipFlag flag){
             super.appendHoverText(stack,ctx,tips,flag);
-            if(stack.is(CHEST.get()))tips.add(Component.literal(new FieldKit.Battery(stack).getEnergyStored()+" / "+RIG_CAPACITY+" FE")
-                .withStyle(net.minecraft.ChatFormatting.AQUA));
-            if(stack.is(VECTOR_JETPACK.get()))tips.add(Component.literal(new FieldKit.Battery(stack).getEnergyStored()+" / "+VECTOR_CAPACITY+" FE")
-                .withStyle(net.minecraft.ChatFormatting.AQUA));
+            if(stack.is(CHEST.get())){
+                tips.add(Component.literal(new FieldKit.Battery(stack).getEnergyStored()+" / "+RIG_CAPACITY+" FE")
+                    .withStyle(net.minecraft.ChatFormatting.AQUA));
+                WorkshopGear.condition(stack,tips);
+            }
+            if(stack.is(VECTOR_JETPACK.get())){
+                tips.add(Component.literal(new FieldKit.Battery(stack).getEnergyStored()+" / "+VECTOR_CAPACITY+" FE")
+                    .withStyle(net.minecraft.ChatFormatting.AQUA));
+                WorkshopGear.condition(stack,tips);
+            }
             ItemHints.append(tips,id);
         }
     }

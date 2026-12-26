@@ -73,9 +73,16 @@ final class FlightInstruments{
         draw(gg,topText,topX+9,48,topW-18,0xffe6faff);
 
         // 3. Left flight gauges (auto-fit width so Chinese/ASCII telemetry never clips at any GUI scale)
-        int fuelPct = ship.getFuel() * 100 / StarshipEntity.MAX_FUEL;
+        int maxFuel = ship.clientMaxFuel();
+        int fuelPct = Math.min(100, ship.getFuel() * 100 / Math.max(1, maxFuel));
         String fuelLine=tr("fuel",fuelPct);
-        String cabinLine=tr("cabin");
+        int hullPct = Math.min(100, ship.clientIntegrity() * 100 / Math.max(1, ship.clientMaxIntegrity()));
+        var modTags = new java.util.ArrayList<String>();
+        if (ship.hasWarpStabilizer()) modTags.add(tr("mod_warp"));
+        if (ship.hasPulseCannon()) modTags.add(tr("mod_cannon"));
+        if (ship.hasHeavyHold()) modTags.add(tr("mod_hold"));
+        String cabinLine=tr("cabin") + " · " + tr("hull", hullPct)
+            + (modTags.isEmpty() ? "" : " · " + String.join("/", modTags));
         String statusLine;
         int statusCol;
         if (inSpace) {
@@ -96,7 +103,7 @@ final class FlightInstruments{
         gg.fill(lx + 8, ly + 19, lx + 8 + barW, ly + 25, 0xFF1A2838);
         gg.fill(lx + 8, ly + 19, lx + 8 + (barW * fuelPct / 100), ly + 25,
             fuelPct < 15 ? 0xFFFF5544 : 0xFF39D9C8);
-        draw(gg,cabinLine,lx+8,ly+31,lw-16,0xff7fffd4);
+        draw(gg,cabinLine,lx+8,ly+31,lw-16,hullPct<35?0xffffaa55:0xff7fffd4);
         draw(gg,statusLine,lx+8,ly+45,lw-16,statusCol);
 
         // 4. Center reticle + 3D-to-2D projected planet markers inside star_space
@@ -139,10 +146,12 @@ final class FlightInstruments{
             return;
         }
 
+        int curSys = StarspaceMath.systemOf(eye.x);
+        var visible = StarspaceMath.visible(StarshipNet.clientBodies, curSys);
         var locked = StarspaceMath.targetUnderReticle(
-            StarshipNet.clientBodies, eye.x, eye.y, eye.z, look.x, look.y, look.z, 11.0);
+            visible, eye.x, eye.y, eye.z, look.x, look.y, look.z, 11.0);
 
-        for (StarspaceMath.Body b : StarshipNet.clientBodies) {
+        for (StarspaceMath.Body b : visible) {
             Vec3 rel = new Vec3(b.x() - eye.x, b.y() - eye.y, b.z() - eye.z);
             double z = rel.dot(look);
             double x = rel.dot(right);
@@ -193,10 +202,11 @@ final class FlightInstruments{
             gg.drawString(font, label, px, py, mCol, false);
         }
 
-        // Physical observation deck beacon.
-        Vec3 deckRel = new Vec3(StarspaceMath.DECK_X - eye.x, StarspaceMath.DECK_Y - eye.y, StarspaceMath.DECK_Z - eye.z);
+        // Physical observation deck beacon (all star systems).
+        double deckX = StarspaceMath.DECK_X + curSys * (double) plan.sencly.SectorAtlas.SYSTEM_GAP;
+        Vec3 deckRel = new Vec3(deckX - eye.x, StarspaceMath.DECK_Y - eye.y, StarspaceMath.DECK_Z - eye.z);
         double dzDeck = deckRel.dot(look);
-        if (dzDeck>18.0&&eye.x<plan.sencly.SectorAtlas.SYSTEM_GAP*.5) {
+        if (dzDeck > 18.0) {
             double dxDeck = deckRel.dot(right);
             double dyDeck = deckRel.dot(up);
             double ndcX = dxDeck / (dzDeck * tanHalfY * aspect);
@@ -210,6 +220,26 @@ final class FlightInstruments{
                 String dTag=tr("station",Math.round(deckRel.length()));
                 gg.drawString(font, dTag, sx - font.width(dTag) / 2, sy + 7, dCol, true);
             }
+        }
+
+        // Derelict Freighter distress beacons for the current star system!
+        boolean pulseBeacon = (System.currentTimeMillis() / 450L) % 2L == 0L;
+        for (double[] dPos : StarspaceMath.derelicts(curSys)) {
+            Vec3 dRel = new Vec3(dPos[0] - eye.x, dPos[1] - eye.y, dPos[2] - eye.z);
+            double dzD = dRel.dot(look);
+            if (dzD <= 14.0) continue;
+            double ndcX = dRel.dot(right) / (dzD * tanHalfY * aspect);
+            double ndcY = dRel.dot(up) / (dzD * tanHalfY);
+            if (Math.abs(ndcX) > 0.94 || Math.abs(ndcY) > 0.90) continue;
+            int sx = (int) ((ndcX * 0.5 + 0.5) * w);
+            int sy = (int) ((0.5 - ndcY * 0.5) * h);
+            int bCol = pulseBeacon ? 0xFFFFAA33 : 0xFFCC7722;
+            gg.fill(sx - 3, sy - 3, sx + 4, sy - 2, bCol);
+            gg.fill(sx - 3, sy + 3, sx + 4, sy + 4, bCol);
+            gg.fill(sx - 3, sy - 3, sx - 2, sy + 4, bCol);
+            gg.fill(sx + 3, sy - 3, sx + 4, sy + 4, bCol);
+            String dTag = tr("derelict", Math.round(dRel.length()));
+            gg.drawString(font, dTag, sx - font.width(dTag) / 2, sy + 6, bCol, true);
         }
 
         // Right-side locked target telemetry card (auto-fit width + live Space Warper count!)

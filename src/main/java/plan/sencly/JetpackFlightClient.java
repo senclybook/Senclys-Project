@@ -44,6 +44,18 @@ public final class JetpackFlightClient {
             PacketDistributor.sendToServer(new JetpackFlight.Input(JetpackFlight.press,down));
             sent = down;
         }
+        // Vector Jetpack Mk.II client-smooth Hover-Build Mode (preserves WASD strafing with zero rubberband!)
+        if (!down && mc.screen == null && mc.isWindowActive() && p.isShiftKeyDown() && !p.onGround()
+                && JetpackFlight.allowed(p)) {
+            var worn = Jetpack.equipped(p);
+            if (worn.is(WorkshopGear.VECTOR_JETPACK.get()) && !WorkshopGear.wornOut(worn)
+                    && new FieldKit.Battery(worn).getEnergyStored() >= WorkshopGear.VECTOR_HOVER_COST) {
+                var v = p.getDeltaMovement();
+                p.setDeltaMovement(v.x, Math.max(-0.012, Math.min(0.025, v.y * 0.25)), v.z);
+                p.resetFallDistance();
+                if (!p.isInvisible() && p.tickCount % 3 == 0) exhaust(p);
+            }
+        }
         // One paid pulse at most per tick. Never replay delayed thrust after releasing jump.
         if (active && JetpackFlight.pulses > 0) {
             JetpackFlight.pulses--;

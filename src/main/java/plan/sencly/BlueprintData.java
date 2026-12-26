@@ -63,10 +63,18 @@ public final class BlueprintData {
         return Collections.unmodifiableMap(counts);
     }
 
+    private static final Set<String> MULTIBLOCK_CONTROLLERS = Set.of(
+        "matrix_lab", "chemical_reactor", "ore_washer", "alloy_smelter", "arc_furnace",
+        "assembly_bay", "vacuum_refinery", "cryo_separator", "mining_field", "shipyard",
+        "fusion_station", "induction_furnace", "lithography_array", "orbital_line",
+        "logistics_tower", "interstellar_tower", "rail_ejector", "vertical_silo",
+        "ray_receiver", "stellar_generator"
+    );
+
     public static boolean allowedBlock(String blockId) {
         if (blockId == null || !blockId.startsWith("sencly:")) return false;
         String path = blockId.substring("sencly:".length());
-        if (path.endsWith("_deposit") || path.equals("meteoric_ore")) return false;
+        if (path.endsWith("_deposit") || path.equals("meteoric_ore") || MULTIBLOCK_CONTROLLERS.contains(path)) return false;
         // Allow belts, splitters, sorters, miners, assemblers, cables, poles, tanks, pipes, casings, hatches, lamps
         return true;
     }

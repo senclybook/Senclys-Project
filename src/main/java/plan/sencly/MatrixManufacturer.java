@@ -207,26 +207,28 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
             progress = 0;
             progressCarry = 0;
         }
-        int mult = formed ? MultiblockBlueprint.speedNumerator(tiers) : 1; // 2=1.0x, 3=1.5x, 4=2.0x, 5=2.5x
-        if (level instanceof ServerLevel sl) {
-            int labLvl = Research.infiniteLevel(sl, researchTeam, plan.sencly.research.InfiniteTech.Track.LAB_OVERCLOCK);
-            mult = plan.sencly.research.InfiniteTech.Track.LAB_OVERCLOCK.scale(mult, labLvl);
-        }
+        int baseMult = formed ? MultiblockBlueprint.speedNumerator(tiers) : 1; // 2=1.0x, 3=1.5x, 4=2.0x, 5=2.5x
+        int bonus = level instanceof ServerLevel sl
+            ? plan.sencly.research.InfiniteTech.Track.LAB_OVERCLOCK.bonusPercent(
+                Research.infiniteLevel(sl, researchTeam, plan.sencly.research.InfiniteTech.Track.LAB_OVERCLOCK))
+            : 0;
+        int step = baseMult * (100 + bonus); // denominator 200: exact +20% per LAB_OVERCLOCK level with zero truncation
         // A casing can be removed between the periodic checks. Never commit a batch on a broken tower.
-        if (progress + (progressCarry + mult) / 2 >= batch.ticks() && level instanceof ServerLevel server) {
+        if (progress + (progressCarry + step) / 200 >= batch.ticks() && level instanceof ServerLevel server) {
             if (!checkAndUpdate(server).formed() && !batch.product().equals("sencly:power_data")) {
                 WorkshopVisual.set(level, worldPosition, false);
                 return;
             }
-            mult = formed ? MultiblockBlueprint.speedNumerator(tiers) : 1;
-            int labLvl = Research.infiniteLevel(server, researchTeam, plan.sencly.research.InfiniteTech.Track.LAB_OVERCLOCK);
-            mult = plan.sencly.research.InfiniteTech.Track.LAB_OVERCLOCK.scale(mult, labLvl);
+            baseMult = formed ? MultiblockBlueprint.speedNumerator(tiers) : 1;
+            bonus = plan.sencly.research.InfiniteTech.Track.LAB_OVERCLOCK.bonusPercent(
+                Research.infiniteLevel(server, researchTeam, plan.sencly.research.InfiniteTech.Track.LAB_OVERCLOCK));
+            step = baseMult * (100 + bonus);
         }
         energy -= RATE;
         WorkshopVisual.set(level, worldPosition, true);
-        progressCarry += mult;
-        progress += progressCarry / 2;
-        progressCarry %= 2;
+        progressCarry += step;
+        progress += progressCarry / 200;
+        progressCarry %= 200;
         if (progress >= batch.ticks()) {
             for (var input : batch.inputs().entrySet()) {
                 int need = input.getValue();
@@ -349,7 +351,7 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
         progressCarry = 0;
         for (Batch batch : RECIPES) if (batch.product().equals(running)) {
             progress = Math.clamp(tag.getInt("Progress"), 0, batch.ticks()-1);
-            progressCarry = Math.clamp(tag.getInt("ProgressCarry"), 0, 1);
+            progressCarry = Math.clamp(tag.getInt("ProgressCarry"), 0, 199);
             break;
         }
     }

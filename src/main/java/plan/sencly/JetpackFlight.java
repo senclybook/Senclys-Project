@@ -100,17 +100,21 @@ final class JetpackFlight {
         ItemStack worn = Jetpack.equipped(p);
         Hold h = held.get(p);
         if (h == null && worn.is(WorkshopGear.VECTOR_JETPACK.get()) && p.isShiftKeyDown() && !p.onGround()
-                && allowed(p) && !WorkshopGear.wornOut(worn)) {
+                && allowed(p)) {
+            if (WorkshopGear.wornOut(worn)) {
+                if (p.tickCount % 40 == 0)
+                    p.displayClientMessage(net.minecraft.network.chat.Component.translatable("gear.sencly.worn"), true);
+                return;
+            }
             if (new FieldKit.Battery(worn).spend(WorkshopGear.VECTOR_HOVER_COST)) {
-                var v = p.getDeltaMovement();
-                p.setDeltaMovement(v.x, Math.max(-0.015, Math.min(0.03, v.y * 0.35)), v.z);
-                p.hurtMarked = true;
                 p.resetFallDistance();
                 if (p.tickCount % 4 == 0) {
                     p.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.SOUL_FIRE_FLAME,
                         p.getX(), p.getY() + 0.4, p.getZ(), 2, 0.18, 0.05, 0.18, 0.01);
                 }
                 plan.sencly.research.Research.record(p.serverLevel(), plan.sencly.research.Research.teamId(p), "vector_flight");
+            } else if (p.tickCount % 40 == 0) {
+                p.displayClientMessage(net.minecraft.network.chat.Component.translatable("gear.sencly.low_power"), true);
             }
             return;
         }

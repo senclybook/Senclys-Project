@@ -105,11 +105,83 @@ public final class OutpostService {
         if (missing(level,route.home) || storage(level,route.front) == null) { tell(p,tr("raid.lost")); return; }
         if (surge && !p.getOffhandItem().is(Sencly.CORE.get())) { tell(p,tr("raid.need_core")); return; }
         if (!Raid.canDeploy(level,route.front)) { tell(p,tr("raid.no_ground")); return; }
-        if (!takePlate(route,level)) { tell(p,tr("raid.no_plate")); return; }
-        route.activeRaid = new Raid(route.front,surge,p.getUUID(),offworld(level));
+        boolean gridStart = false;
+        if (!takePlate(route,level)) {
+            gridStart = consumeShieldStartup(level, route.front);
+            if (!gridStart) { tell(p,tr("raid.no_plate")); return; }
+        }
+        var raid = new Raid(route.front,surge,p.getUUID(),offworld(level));
+        if (gridStart) {
+            raid.spent += DefenseTurrets.ShieldBE.CHARGE_COST;
+            plan.sencly.research.Research.record(level, plan.sencly.research.Research.teamId(p), "shield_online");
+        }
+        route.activeRaid = raid;
         Relay.refresh(level,route,route.front);
         DefenseNet.invalidate(level);
         tell(p,tr(surge?"raid.surge_on":"raid.started"));
+    }
+
+    static java.util.List<DefenseTurrets.LaserBE> scanLasers(ServerLevel level, BlockPos front) {
+        var out = new java.util.ArrayList<DefenseTurrets.LaserBE>();
+        if (front == null) return out;
+        int r = DefenseTurrets.LaserBE.RADIUS;
+        for (int cx = (front.getX()-r)>>4; cx <= (front.getX()+r)>>4; cx++)
+            for (int cz = (front.getZ()-r)>>4; cz <= (front.getZ()+r)>>4; cz++) {
+                var chunk = level.getChunkSource().getChunkNow(cx, cz);
+                if (chunk == null) continue;
+                for (var pos : chunk.getBlockEntitiesPos())
+                    if (pos.distSqr(front) <= r*r && chunk.getBlockEntity(pos) instanceof DefenseTurrets.LaserBE be) out.add(be);
+            }
+        return out;
+    }
+
+    static java.util.List<DefenseTurrets.MortarBE> scanMortars(ServerLevel level, BlockPos front) {
+        var out = new java.util.ArrayList<DefenseTurrets.MortarBE>();
+        if (front == null) return out;
+        int r = DefenseTurrets.MortarBE.RADIUS;
+        for (int cx = (front.getX()-r)>>4; cx <= (front.getX()+r)>>4; cx++)
+            for (int cz = (front.getZ()-r)>>4; cz <= (front.getZ()+r)>>4; cz++) {
+                var chunk = level.getChunkSource().getChunkNow(cx, cz);
+                if (chunk == null) continue;
+                for (var pos : chunk.getBlockEntitiesPos())
+                    if (pos.distSqr(front) <= r*r && chunk.getBlockEntity(pos) instanceof DefenseTurrets.MortarBE be) out.add(be);
+            }
+        return out;
+    }
+
+    static java.util.List<DefenseTurrets.ShieldBE> scanShields(ServerLevel level, BlockPos front) {
+        var out = new java.util.ArrayList<DefenseTurrets.ShieldBE>();
+        if (front == null) return out;
+        int r = DefenseTurrets.ShieldBE.RADIUS;
+        for (int cx = (front.getX()-r)>>4; cx <= (front.getX()+r)>>4; cx++)
+            for (int cz = (front.getZ()-r)>>4; cz <= (front.getZ()+r)>>4; cz++) {
+                var chunk = level.getChunkSource().getChunkNow(cx, cz);
+                if (chunk == null) continue;
+                for (var pos : chunk.getBlockEntitiesPos())
+                    if (pos.distSqr(front) <= r*r && chunk.getBlockEntity(pos) instanceof DefenseTurrets.ShieldBE be) out.add(be);
+            }
+        return out;
+    }
+
+    static boolean hasShieldPower(ServerLevel level, BlockPos front) {
+        for (var gen : scanShields(level, front)) {
+            if (!gen.isRemoved() && !level.hasNeighborSignal(gen.getBlockPos())
+                    && gen.getEnergyStored() >= DefenseTurrets.ShieldBE.CHARGE_COST) return true;
+        }
+        return false;
+    }
+
+    private static boolean consumeShieldStartup(ServerLevel level, BlockPos front) {
+        for (var gen : scanShields(level, front)) {
+            if (!gen.isRemoved() && !level.hasNeighborSignal(gen.getBlockPos())
+                    && gen.getEnergyStored() >= DefenseTurrets.ShieldBE.CHARGE_COST) {
+                gen.energy -= DefenseTurrets.ShieldBE.CHARGE_COST;
+                gen.setChanged();
+                level.sendBlockUpdated(gen.getBlockPos(), gen.getBlockState(), gen.getBlockState(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+                return true;
+            }
+        }
+        return false;
     }
 
     static Container storage(ServerLevel level, BlockPos pos) {

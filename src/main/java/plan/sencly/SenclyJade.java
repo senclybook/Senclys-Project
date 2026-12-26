@@ -25,6 +25,7 @@ public final class SenclyJade implements IWailaPlugin {
         registry.registerBlockDataProvider(TankReadout.INSTANCE, LiquidTank.Reservoir.class);
         registry.registerBlockDataProvider(PumpReadout.INSTANCE, LiquidPipes.Motor.class);
         registry.registerBlockDataProvider(WarehouseReadout.INSTANCE, Warehouse.Stock.class);
+        registry.registerBlockDataProvider(SubstationReadout.INSTANCE, Substation.Unit.class);
         registry.registerBlockDataProvider(HatchReadout.INSTANCE, plan.sencly.multiblock.MultiblockBlocks.EnergyHatchBE.class);
         registry.registerBlockDataProvider(HatchReadout.INSTANCE, plan.sencly.multiblock.MultiblockBlocks.ItemHatchBE.class);
     }
@@ -300,6 +301,33 @@ public final class SenclyJade implements IWailaPlugin {
         }
     }
 
+    private enum SubstationReadout implements IBlockComponentProvider, IServerDataProvider<BlockAccessor> {
+        INSTANCE;
+        @Override public ResourceLocation getUid() { return ResourceLocation.fromNamespaceAndPath("sencly", "substation"); }
+        @Override public void appendServerData(net.minecraft.nbt.CompoundTag data, BlockAccessor target) {
+            if (target.getBlockEntity() instanceof Substation.Unit unit) {
+                var info = new net.minecraft.nbt.CompoundTag();
+                unit.writeJade(info);
+                data.put("SenclySubstation", info);
+            }
+        }
+        @Override public void appendTooltip(ITooltip tip, BlockAccessor target, IPluginConfig config) {
+            var info = target.getServerData().getCompound("SenclySubstation");
+            if (info.isEmpty()) return;
+            if (info.getBoolean("Transformer")) {
+                tip.add(Component.translatable("grid.sencly.transformer",
+                    info.getInt("InV"), info.getInt("OutV"), info.getInt("Sent"), info.getString("Face"))
+                    .withStyle(ChatFormatting.AQUA));
+            } else {
+                boolean formedStar = info.getBoolean("Star") && info.getBoolean("Formed");
+                tip.add(Component.translatable(formedStar ? "grid.sencly.star_reactor" : "grid.sencly.generation",
+                    info.getInt("Gen"), info.getInt("Sent"), info.getInt("FE"), info.getInt("Fuel"))
+                    .withStyle(formedStar ? ChatFormatting.GOLD : ChatFormatting.AQUA));
+                tip.add(tr("dock.buffer", info.getInt("FE"), info.getInt("Cap")));
+            }
+        }
+    }
+
     private enum HatchReadout implements IBlockComponentProvider, IServerDataProvider<BlockAccessor> {
         INSTANCE;
         @Override public ResourceLocation getUid() { return ResourceLocation.fromNamespaceAndPath("sencly", "multiblock_hatch"); }
@@ -356,6 +384,7 @@ public final class SenclyJade implements IWailaPlugin {
         registry.registerBlockComponent(TankReadout.INSTANCE, LiquidTank.TankBlock.class);
         registry.registerBlockComponent(PumpReadout.INSTANCE, LiquidPipes.Pump.class);
         registry.registerBlockComponent(WarehouseReadout.INSTANCE, Warehouse.WarehouseBlock.class);
+        registry.registerBlockComponent(SubstationReadout.INSTANCE, Substation.Plant.class);
         registry.registerBlockComponent(HatchReadout.INSTANCE, plan.sencly.multiblock.MultiblockBlocks.EnergyHatchBlock.class);
         registry.registerBlockComponent(HatchReadout.INSTANCE, plan.sencly.multiblock.MultiblockBlocks.ItemHatchBlock.class);
         registry.registerBlockComponent(new Readout("deposit"),Industry.Deposit.class);
@@ -397,6 +426,10 @@ public final class SenclyJade implements IWailaPlugin {
                 tip.add(sorter.mode().copy().withStyle(ChatFormatting.AQUA));
                 tip.add(tr("info.sort"));
                 if(m.blocked) tip.add(tr("info.outlet").withStyle(ChatFormatting.GOLD));
+            } else if(m instanceof PrioritySplitter ps) {
+                tip.add(ps.mode().copy().withStyle(ChatFormatting.AQUA));
+                if(m.blocked) tip.add(tr("info.outlet").withStyle(ChatFormatting.GOLD));
+                tip.add(Component.translatable("tip.sencly.priority_splitter.2").withStyle(ChatFormatting.GRAY));
             } else if(m instanceof Splitter s) {
                 tip.add(s.mode().copy().withStyle(ChatFormatting.AQUA));
                 if(m.blocked) tip.add(tr("info.outlet").withStyle(ChatFormatting.GOLD));

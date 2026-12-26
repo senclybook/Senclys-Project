@@ -50,9 +50,8 @@ final class PrioritySplitter extends Machine {
 
     void configure(ItemStack offhand) {
         if (!offhand.isEmpty()) {
-            filter = offhand.getItem();
-        } else if (filter != Items.AIR) {
-            filter = Items.AIR;
+            Item next = offhand.getItem();
+            filter = (filter == next) ? Items.AIR : next;
         } else {
             inputPriority = (inputPriority + 1) % 5;
         }
@@ -104,7 +103,7 @@ final class PrioritySplitter extends Machine {
     }
 
     private boolean canPushIndex(int index, Direction out) {
-        if (index < 2) return true;
+        if (index < 2 || (outputPriority > 0 && index == outputPriority - 1)) return true;
         BlockPos pos = worldPosition.relative(out);
         return level.hasChunkAt(pos) && level.getBlockEntity(pos) instanceof Machine m && m.belt;
     }
@@ -199,11 +198,15 @@ final class PrioritySplitter extends Machine {
         return Component.translatable("priority.sencly.mode." + Math.clamp(code, 0, 4));
     }
 
+    Component mode() {
+        Component flt = filter == Items.AIR ? tr("sorter.empty") : filter.getDescription();
+        return Component.translatable("priority.sencly.status",
+            prioLabel(outputPriority), prioLabel(inputPriority), flt);
+    }
+
     @Override
     void describe(Player p) {
-        Component flt = filter == Items.AIR ? tr("sorter.empty") : filter.getDescription();
-        p.displayClientMessage(Component.translatable("priority.sencly.status",
-            prioLabel(outputPriority), prioLabel(inputPriority), flt), true);
+        p.displayClientMessage(mode(), true);
     }
 
     @Override

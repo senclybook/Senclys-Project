@@ -157,7 +157,10 @@ final class FreightMarket{
                 b.bays.rules[book.j].minimum))return;
         int slot=book.vehicle.vessel()?SLOT_VESSELS:SLOT_DRONES;
         var carrier=a.getItem(slot).copyWithCount(1);
-        var job=FreightTicket.tower(db.nextId(),book.vehicle,a,book.i,b,book.j,book.cargo,carrier,now);
+        int infSpeed=a.getLevel() instanceof net.minecraft.server.level.ServerLevel sl
+            ? plan.sencly.research.Research.infiniteLevel(sl,a.factoryTeam(),plan.sencly.research.InfiniteTech.Track.LOGISTICS_SPEED) : 0;
+        int speedPct=plan.sencly.research.InfiniteTech.Track.LOGISTICS_SPEED.bonusPercent(infSpeed);
+        var job=FreightTicket.tower(db.nextId(),book.vehicle,a,book.i,b,book.j,book.cargo,carrier,now,speedPct);
         if(!a.bays.take(book.i,book.cargo))return;
         a.removeItem(slot,1);
         if(book.vehicle==Vehicle.WARP)a.removeItem(SLOT_WARP,2);
@@ -175,6 +178,9 @@ final class FreightMarket{
         if(m==null||m.vehicle!=t.vehicle||!a.bays.take(m.i,m.lot))return false;
         a.debit(m.vehicle.landing(),false);a.dispatch=now;a.bays.rules[m.i].served=now;b.bays.rules[m.j].served=now;
         a.setChanged();b.setChanged();t.lane=a.bays.rules[m.i].lane;
+        int infSpeed=a.getLevel() instanceof net.minecraft.server.level.ServerLevel sl
+            ? plan.sencly.research.Research.infiniteLevel(sl,a.factoryTeam(),plan.sencly.research.InfiniteTech.Track.LOGISTICS_SPEED) : 0;
+        t.speedBonus=Math.max(t.speedBonus,plan.sencly.research.InfiniteTech.Track.LOGISTICS_SPEED.bonusPercent(infSpeed));
         t.route(FreightTicket.Leg.BACKHAUL,a.address(),m.i,t.destination,b.address(),m.j,t.home,m.lot,now);
         db.reserve(t.to,t.targetSlot,t.load.amount());
         return true;

@@ -224,14 +224,17 @@ class ProcessPlant extends BaseContainerBlockEntity implements IEnergyStorage,Wo
         if(old!=work.state){
             if(work.active()&&!quiet&&old!=PlantWork.Status.WORKING&&old!=PlantWork.Status.BROWNOUT)FactoryMute.sound(world,worldPosition,net.minecraft.sounds.SoundEvents.COPPER_BULB_TURN_ON,.23F,.6F);
         }
+        int exported=0;
         if(this instanceof Structure multi&&multi.isEnergyProducer()&&canExtract()&&energy>0)
             for(var p:MultiblockHost.boundEnergyHatches(multi)){
                 if(!world.hasChunkAt(p)||!(world.getBlockEntity(p) instanceof MultiblockBlocks.EnergyHatchBE e))continue;
                 int budget=e.extractEnergy(Math.min(64000,energy),true);
                 if(budget<=0)continue;
                 int used=PowerGrid.distribute(world,p,budget);
-                if(used>0)e.extractEnergy(used,false);
+                if(used>0){e.extractEnergy(used,false);exported+=used;}
             }
+        int genTick=work.state==PlantWork.Status.GENERATING?work.generation:0;
+        if(genTick>0||exported>0)FactoryTelemetry.power(world,team,genTick,exported);
     }
     void writeJade(CompoundTag tag){
         tag.putString("Mode",work.state.key());tag.putInt("FE",energy);tag.putInt("Heat",work.kelvin);

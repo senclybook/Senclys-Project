@@ -148,6 +148,24 @@ final class Substation {
                 Component.translatable("grid.sencly.transformer",GridPhysics.voltage(inputTier()),GridPhysics.voltage(outputTier()),lastSent,out().getName()):
                 Component.translatable("grid.sencly.generation",effectiveGeneration(),lastSent,energy,fuel.getStackInSlot(0).getCount()),true);
         }
+        void writeJade(CompoundTag info){
+            info.putBoolean("Transformer",transformer());
+            if(transformer()){
+                info.putInt("InV",GridPhysics.voltage(inputTier()));
+                info.putInt("OutV",GridPhysics.voltage(outputTier()));
+                info.putInt("Sent",lastSent);
+                info.putString("Face",out().getName());
+            }else{
+                info.putInt("Gen",effectiveGeneration());
+                info.putInt("Sent",lastSent);
+                info.putInt("FE",energy);
+                info.putInt("Cap",capacity());
+                info.putInt("Fuel",fuel.getStackInSlot(0).getCount());
+                info.putInt("Burn",burn);
+                info.putBoolean("Star",generation==48000);
+                info.putBoolean("Formed",reactorFormed());
+            }
+        }
         boolean transformer(){return generation==0;}
         Direction out(){return getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING);}
         int inputTier(){return transformer()?mode/2+mode%2:-1;}
@@ -256,10 +274,19 @@ final class Substation {
             front = MultiblockVisual.front(state);
         }
 
+        private final IItemHandler fuelInsertOnly = new IItemHandler() {
+            @Override public int getSlots() { return fuel.getSlots(); }
+            @Override public ItemStack getStackInSlot(int slot) { return fuel.getStackInSlot(slot); }
+            @Override public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) { return fuel.insertItem(slot, stack, simulate); }
+            @Override public ItemStack extractItem(int slot, int amount, boolean simulate) { return ItemStack.EMPTY; }
+            @Override public int getSlotLimit(int slot) { return fuel.getSlotLimit(slot); }
+            @Override public boolean isItemValid(int slot, ItemStack stack) { return fuel.isItemValid(slot, stack); }
+        };
+
         @Override public UUID factoryTeam() { return team; }
         @Override public MultiblockBlueprint blueprint() { return MultiblockBlueprint.ARTIFICIAL_STAR; }
         @Override public MultiblockBlueprint.Facing preferredFacing() { return front; }
-        @Override public IItemHandler multiblockItems() { return formed && !isRemoved() ? fuel : null; }
+        @Override public IItemHandler multiblockItems() { return formed && !isRemoved() ? fuelInsertOnly : null; }
         @Override public int receiveMultiblockEnergy(int maxReceive, boolean simulate) { return 0; }
         @Override public boolean isEnergyProducer() { return true; }
         @Override public int extractMultiblockEnergy(int maxExtract, boolean simulate) { return extractEnergy(maxExtract, simulate); }
@@ -269,11 +296,20 @@ final class Substation {
         @Override int maxExport() { return formed ? REACTOR_EXPORT : super.maxExport(); }
 
         @Override public MultiblockBlueprint.CheckResult checkAndUpdate(ServerLevel world) {
+            if (!world.hasChunksAt(worldPosition.offset(-9, -4, -9), worldPosition.offset(9, 10, 9))) {
+                nextCheck = world.getGameTime() + 20;
+                return new MultiblockBlueprint.CheckResult(formed, front, 1, java.util.List.of(), java.util.List.of(), java.util.List.of());
+            }
+            boolean wasFormed = formed;
             var res = MultiblockHost.validateAndBind(world, worldPosition, MultiblockBlueprint.ARTIFICIAL_STAR, front);
             boolean changed = formed != res.formed() || front != res.facing();
             formed = res.formed();
             front = res.facing();
             nextCheck = world.getGameTime() + (formed ? 80 : 25);
+            if (!wasFormed && formed) {
+                var center = MultiblockHost.toBlockPos(front.toWorld(MultiblockHost.toPos(worldPosition), 0, 3, 4));
+                world.playSound(null, center, net.minecraft.sounds.SoundEvents.BEACON_ACTIVATE, net.minecraft.sounds.SoundSource.BLOCKS, 1.0f, 1.15f);
+            }
             if (changed) {
                 setChanged();
                 world.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
@@ -352,6 +388,10 @@ final class Substation {
 
         @Override public ClientboundBlockEntityDataPacket getUpdatePacket() {
             return ClientboundBlockEntityDataPacket.create(this);
+        }
+
+        @Override public void onDataPacket(net.minecraft.network.Connection net, ClientboundBlockEntityDataPacket pkt, HolderLookup.Provider lookup) {
+            handleUpdateTag(pkt.getTag(), lookup);
         }
     }
 }

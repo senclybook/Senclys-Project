@@ -28,7 +28,8 @@ final class FlightStores {
         String id=BuiltInRegistries.ITEM.getKey(item.getItem()).toString();
         boolean cell=id.equals("sencly:energy_cell");
         var vessel=id.equals("sencly:liquid_drum")?FluidUtil.getFluidHandler(item.copyWithCount(1)).orElse(null):null;
-        int room=StarshipEntity.MAX_FUEL-ship.getFuel();
+        int maxFuel=ship.maxFuel();
+        int room=maxFuel-ship.getFuel();
         int stored=cell?TieredPower.getCellEnergy(item):0;
         int supplied=cell?stored/FE_PER_UNIT:value(id);
         if(vessel!=null){
@@ -39,7 +40,7 @@ final class FlightStores {
             supplied=liquid.getAmount();
         }
         if(!cell&&supplied==0)return false;
-        if(room<=0){FlightChart.tell(player,"full");return true;}
+        if(room<=0){FlightChart.tell(player,"tank_full");return true;}
         if(cell&&supplied<=0){FlightChart.tell(player,"low_cell",FE_PER_UNIT);return true;}
         if(!cell&&supplied>room&&!player.isCreative()&&!player.isShiftKeyDown()){
             FlightChart.tell(player,"vent",room,supplied-room);return true;
@@ -59,7 +60,7 @@ final class FlightStores {
         }
         ship.setFuel(ship.getFuel()+accepted);
         player.serverLevel().playSound(null,ship.blockPosition(),SoundEvents.BUCKET_EMPTY,SoundSource.PLAYERS,.8f,1.2f);
-        FlightChart.tell(player,"fuel",accepted,ship.getFuel(),StarshipEntity.MAX_FUEL);
+        FlightChart.tell(player,"fuel",accepted,ship.getFuel(),maxFuel);
         return true;
     }
 }

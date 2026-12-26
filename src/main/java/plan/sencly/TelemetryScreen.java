@@ -143,10 +143,14 @@ public final class TelemetryScreen extends Screen {
             g.drawCenteredString(font, Component.translatable(tabKeys[i]), tx + 40, top + 7, tab == i ? CYAN : DIM);
         }
         String teamBadge = view.teamName().isEmpty() ? "" : view.teamName();
-        if (!teamBadge.isEmpty()) g.drawString(font, teamBadge, left + 248, top + 7, DIM, false);
+        int maxTeamW = W - 266;
+        if (!teamBadge.isEmpty()) {
+            if (font.width(teamBadge) > maxTeamW) teamBadge = font.plainSubstrByWidth(teamBadge, Math.max(0, maxTeamW - font.width("…"))) + "…";
+            g.drawString(font, teamBadge, left + 248, top + 7, DIM, false);
+        }
         g.drawString(font, "×", left + W - 13, top + 7, TEXT, false);
 
-        if (tab == 0) renderProduction(g);
+        if (tab == 0) renderProduction(g, mx, my);
         else if (tab == 1) renderPower(g);
         else renderStations(g);
 
@@ -156,7 +160,7 @@ public final class TelemetryScreen extends Screen {
         g.drawString(font, Component.translatable("telemetry.sencly.footer"), left + 8, top + H - 13, DIM, false);
     }
 
-    private void renderProduction(GuiGraphics g) {
+    private void renderProduction(GuiGraphics g, int mx, int my) {
         g.drawString(font, Component.translatable("telemetry.sencly.prod.header"), left + 10, top + 30, CYAN, false);
         String[] sortKeys = {"telemetry.sencly.sort.all", "telemetry.sencly.sort.prod", "telemetry.sencly.sort.cons", "telemetry.sencly.sort.net"};
         g.fill(left + W - 96, top + 26, left + W - 8, top + 41, 0xff19354a);
@@ -177,11 +181,15 @@ public final class TelemetryScreen extends Screen {
             return;
         }
         int peak = rows.stream().mapToInt(r -> Math.max(r.producedPerMin(), r.consumedPerMin())).max().orElse(1);
+        ItemRow hoveredRow = null;
+        ItemStack hoveredStack = ItemStack.EMPTY;
         for (int i = 0; i < maxVisible && scroll + i < rows.size(); i++) {
             ItemRow r = rows.get(scroll + i);
             int ry = top + 46 + i * 20;
-            g.fill(left + 8, ry, left + W - 8, ry + 19, (i & 1) == 0 ? ROW : ROW_ALT);
+            boolean over = mx >= left + 8 && mx < left + W - 8 && my >= ry && my < ry + 19;
+            g.fill(left + 8, ry, left + W - 8, ry + 19, over ? 0xff1a364d : (i & 1) == 0 ? ROW : ROW_ALT);
             ItemStack st = icon(r.itemId());
+            if (over) { hoveredRow = r; hoveredStack = st; }
             g.renderItem(st, left + 10, ry + 1);
             String name = st.getHoverName().getString();
             if (font.width(name) > 102) name = font.plainSubstrByWidth(name, 96) + "…";
@@ -200,6 +208,13 @@ public final class TelemetryScreen extends Screen {
             g.drawString(font, "-" + r.consumedPerMin() + "/m", left + 266, ry + 5, AMBER, false);
             int net = r.producedPerMin() - r.consumedPerMin();
             g.drawString(font, (net >= 0 ? "+" : "") + net, left + 324, ry + 5, net > 0 ? GREEN : net < 0 ? ROSE : DIM, false);
+        }
+        if (hoveredRow != null) {
+            int net = hoveredRow.producedPerMin() - hoveredRow.consumedPerMin();
+            g.renderComponentTooltip(font, List.of(
+                hoveredStack.getHoverName(),
+                Component.literal("§b+" + hoveredRow.producedPerMin() + "/m  §6-" + hoveredRow.consumedPerMin() + "/m  §f(" + (net >= 0 ? "+" : "") + net + "/m)")
+            ), mx, my);
         }
     }
 

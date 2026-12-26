@@ -32,7 +32,7 @@ public final class ShieldDomeRenderer implements BlockEntityRenderer<DefenseTurr
 
     @Override
     public void render(DefenseTurrets.ShieldBE be, float partial, PoseStack pose, MultiBufferSource buffer, int light, int overlay) {
-        if (be.getLevel() == null || be.energy < DefenseTurrets.ShieldBE.CHARGE_COST) return;
+        if (be.getLevel() == null || be.energy < DefenseTurrets.ShieldBE.CHARGE_COST || be.getLevel().hasNeighborSignal(be.getBlockPos())) return;
         float t = be.getLevel().getGameTime() + partial;
         float chargeRatio = Math.min(1.0f, (float) be.energy / DefenseTurrets.ShieldBE.CAPACITY);
         int alpha = (int) (75 + 95 * chargeRatio);

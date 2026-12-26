@@ -155,6 +155,11 @@ final class BlueprintTool extends Item {
     }
 
     @Override
+    public InteractionResult onItemUseFirst(ItemStack stack, UseOnContext ctx) {
+        return useOn(ctx);
+    }
+
+    @Override
     public InteractionResult useOn(UseOnContext ctx) {
         Level level = ctx.getLevel();
         if (level.isClientSide || !(ctx.getPlayer() instanceof ServerPlayer sp)) return InteractionResult.sidedSuccess(level.isClientSide);
@@ -219,6 +224,8 @@ final class BlueprintTool extends Item {
                             po = ps.outputPriority;
                             pi = ps.inputPriority;
                             if (ps.filter != Items.AIR) filter = BuiltInRegistries.ITEM.getKey(ps.filter).toString();
+                        } else if (m instanceof Assembler asm && !asm.recipeId.isEmpty()) {
+                            filter = asm.recipeId;
                         }
                     }
                     cells.add(new BlueprintData.Cell(x - minX, y - minY, z - minZ, id, facing, extract, filter, po, pi));
@@ -311,12 +318,28 @@ final class BlueprintTool extends Item {
                         var rl = ResourceLocation.tryParse(c.filter());
                         if (rl != null) ps.filter = BuiltInRegistries.ITEM.get(rl);
                     }
+                } else if (m instanceof Assembler a) {
+                    a.claimFor(sp);
+                    if (!c.filter().isEmpty()) {
+                        var rl = ResourceLocation.tryParse(c.filter());
+                        if (rl != null) a.choose(rl);
+                    }
                 }
                 m.sync();
             } else if (be instanceof ProcessPlant plant) {
                 plant.claim(sp);
             } else if (be instanceof Substation.Unit unit) {
                 unit.claim(sp);
+            } else if (be instanceof CoalGenerator.Engine eng) {
+                eng.bind(sp);
+            } else if (be instanceof TieredPower.GeneratorBE gen) {
+                gen.bind(sp);
+            } else if (be instanceof Warehouse.Stock stock) {
+                if (team != null) {
+                    stock.getPersistentData().putUUID("BuilderTeam", team);
+                    stock.setChanged();
+                    if (stock.hub()) FreightOrders.connect(sp, stock, false);
+                }
             }
         }
         Research.record(level, team, "blueprint_pasted");

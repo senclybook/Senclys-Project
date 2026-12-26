@@ -17,7 +17,7 @@
       tasks: [{
         id: "5300000000001401"
         type: "sencly:dispatch"
-        proof: "tech.automated_sails+sail_service"
+        proof: "tech.automated_sails"
         focus: "sencly:rail_ejector"
       }]
     }

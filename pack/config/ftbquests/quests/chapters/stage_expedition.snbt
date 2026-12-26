@@ -206,7 +206,7 @@
       tasks: [{
         id: "5300000000001372"
         type: "sencly:dispatch"
-        proof: "order_process_repair_extractor_mk3|order_process_repair_eva_chest|order_process_repair_jetpack"
+        proof: "order_process_repair_extractor_mk3|order_process_repair_eva_chest|order_process_repair_jetpack|order_process_repair_vector_jetpack"
         focus: "sencly:service_kit"
       }]
     }

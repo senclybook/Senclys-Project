@@ -145,7 +145,7 @@ abstract class OrbitalUnit extends BaseContainerBlockEntity implements IEnergySt
             if(!intact(world)||!sky(world))return false;
             boolean sent=kind==Kind.SILO?project.rocket():project.launch(world.getGameTime(),auto);
             if(!sent)return false;
-            consume();data.setDirty();progress=0;
+            consume();FactoryTelemetry.consumed(world,ownerTeam,fuel(),1);data.setDirty();progress=0;
             Research.record(world,ownerTeam,kind==Kind.SILO?"rocket_inserted":"sail_launched");
             if(kind==Kind.SILO&&project.built()>0)Research.record(world,ownerTeam,"node_online");
             if(kind==Kind.EJECTOR&&project.launched>project.quota&&auto)Research.record(world,ownerTeam,"sail_service");
@@ -184,6 +184,7 @@ abstract class OrbitalUnit extends BaseContainerBlockEntity implements IEnergySt
         else result.grow(1);
         focused-=PHOTON_FE;
         Research.produced(world,ownerTeam,stock.get(OUTPUT));
+        FactoryTelemetry.produced(world,ownerTeam,ProductionParts.item("critical_photon"),1);
     }
     void stopped(){
         lastDraw=lastOutput=ports=0;
@@ -195,7 +196,7 @@ abstract class OrbitalUnit extends BaseContainerBlockEntity implements IEnergySt
         int delivered=plan.sencly.research.InfiniteTech.Track.RAY_FOCUS.scale(given.delivered(watts),rayLvl);
         int gain=Math.min(receiverRoom(world),delivered);
         if(gain<=0){stopped();return 0;}
-        if(lensTicks<=0&&countFuel()>0){consume();lensTicks=LENS_DURATION_TICKS;}
+        if(lensTicks<=0&&countFuel()>0){consume();FactoryTelemetry.consumed(world,ownerTeam,fuel(),1);lensTicks=LENS_DURATION_TICKS;}
         if(lensTicks>0)lensTicks--;
         ports=peers;lastDraw=watts;lastOutput=gain;
         if(photons)capture(world,gain);else { energy+=gain; FactoryTelemetry.power(world,ownerTeam,gain,lastOutput); }

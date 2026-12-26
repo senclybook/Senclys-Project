@@ -205,8 +205,12 @@ final class Construction {
         return true;
     }
 
-    /** Safely packs all placed structure blocks (except controller) back to the player without losing items. */
+    /** Safely packs all placed structure blocks (except controller) back to linked crates or player inventory. */
     static boolean dismantle(ServerPlayer actor,BlockPos origin,MultiblockHost host){
+        return dismantle(actor,origin,host,null);
+    }
+
+    static boolean dismantle(ServerPlayer actor,BlockPos origin,MultiblockHost host,Options selected){
         var w=actor.serverLevel();
         if(!w.getServer().isSameThread()||!equipped(actor)||!actor.blockPosition().closerThan(origin,10)
                 ||!mayEdit(actor,origin)||w.getBlockEntity(origin)!=host||!LOCK.add(w))return false;
@@ -221,9 +225,10 @@ final class Construction {
                 return false;
             }
             var check=host.checkAndUpdate(w);
-            var bp=activeDesign(host);
-            var facing=check.formed()?check.facing():host.preferredFacing();
-            int tiers=check.formed()?check.tiers():bp.maxTiers();
+            var bp=selected!=null&&selected.version()==1&&host.blueprint().historic()!=null
+                ?host.blueprint().historic():activeDesign(host);
+            var facing=check.formed()?check.facing():(selected!=null?selected.facing():host.preferredFacing());
+            int tiers=check.formed()?check.tiers():(selected!=null?Math.clamp(selected.tiers(),1,bp.maxTiers()):bp.maxTiers());
             var targets=new ArrayList<BlockPos>();
             var drops=new LinkedHashMap<net.minecraft.world.item.Item,Integer>();
             for(var slot:bp.slotsForTiers(tiers)){
@@ -233,6 +238,9 @@ final class Construction {
                 String id=blockIdAt(w,at);
                 if(MultiblockBlueprint.isAir(id)||!bp.accepts(slot,id))continue;
                 if(!mayEdit(actor,at))continue;
+                var be=w.getBlockEntity(at);
+                if(be instanceof MultiblockBlocks.ItemHatchBE ih&&!ih.available(origin))continue;
+                if(be instanceof MultiblockBlocks.EnergyHatchBE eh&&!eh.available(origin))continue;
                 var state=w.getBlockState(at);
                 if(NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(w,at,state,actor)).isCanceled())continue;
                 targets.add(at);
@@ -243,6 +251,7 @@ final class Construction {
                 actor.displayClientMessage(Component.translatable("build.sencly.dismantle_empty"),true);
                 return false;
             }
+            var supply=new SiteSupply(actor,origin);
             for(var at:targets){
                 w.setBlock(at,Blocks.AIR.defaultBlockState(),Block.UPDATE_ALL);
             }
@@ -253,7 +262,8 @@ final class Construction {
                     while(left>0){
                         int n=Math.min(left,max);
                         var stack=new net.minecraft.world.item.ItemStack(e.getKey(),n);
-                        if(!actor.addItem(stack))actor.drop(stack,false);
+                        supply.depositToCrates(stack);
+                        if(!stack.isEmpty()&&!actor.addItem(stack))actor.drop(stack,false);
                         left-=n;
                     }
                 }

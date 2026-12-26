@@ -74,7 +74,7 @@ public final class Relay {
         }
         @Override public Station newBlockEntity(BlockPos pos, BlockState state) { return new Station(pos,state); }
         @Override protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
-            refresh(level, Route.get(level.getServer().overworld()), pos);
+            refresh(level, Route.get(level), pos);
         }
     }
 

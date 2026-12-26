@@ -33,7 +33,7 @@ final class Splitter extends Machine {
         if(!head.isEmpty() && !cargo.isEmpty()) return false;
         // Adjacent junctions have no belt arrows. Only connect a painted
         // outlet to an unpainted inlet, never two bidirectional ports.
-        if(source instanceof Splitter && (from==port(0) || from==port(1))) return false;
+        if((source instanceof Splitter || source instanceof PrioritySplitter) && (from==port(0) || from==port(1))) return false;
         if(!source.belt) return accept(item);
         // Other belts push in fixed tick order. Yield to an earlier ready
         // input, not to an empty belt or a belt in a non-ticking chunk.

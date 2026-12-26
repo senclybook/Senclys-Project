@@ -141,19 +141,22 @@ public final class StarshipClient {
                 ship.getId(), fwd, strafe, vert, pulse, mc.player.getYRot(), mc.player.getXRot()
             ));
 
-            if (ship.isInStarSpace()) {
+            if (ship.isInStarSpace() || ship.hasPulseCannon()) {
+                int cadence = ship.hasPulseCannon() ? 2 : 4;
                 if (mc.options.keyAttack.isDown()) {
-                    if (clientLaserTick++ % 4 == 0) {
+                    if (clientLaserTick++ % cadence == 0) {
                         PacketDistributor.sendToServer(new StarshipNet.StarshipAction(
                             ship.getId(), StarshipNet.ACTION_MINING_LASER));
                     }
                 } else {
                     clientLaserTick = 0;
                 }
-                if (warp) {
-                    PacketDistributor.sendToServer(new StarshipNet.StarshipAction(
-                        ship.getId(), StarshipNet.ACTION_WARP_JUMP));
-                }
+            } else {
+                clientLaserTick = 0;
+            }
+            if (ship.isInStarSpace() && warp) {
+                PacketDistributor.sendToServer(new StarshipNet.StarshipAction(
+                    ship.getId(), StarshipNet.ACTION_WARP_JUMP));
             }
         }
 

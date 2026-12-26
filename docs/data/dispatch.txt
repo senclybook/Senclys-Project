@@ -39,7 +39,7 @@ w7 circuit *|指令有了去处|A path for signals|把装配台接到电路工�
 ?811 energy_substrate -|留给下一班|For the next shift|备一份动力基底给换班的研究员。输入带堆满一种材料时，把不同原料分开送。|Carry an energy substrate for the next shift. Separate the feeds if one material keeps crowding out the others.
 ?809 matrix_lab lab_run|熄灯后的实验|After hours|给队伍排入课题，让通电的研究塔在研究模式下跑到结题。你离开车间时，它也能替你工作。|Queue a study and finish it in a powered tower in research mode. The lab can keep going while you are elsewhere.
 ?1205 induction_coil -|备用线圈|Spare windings|给熔炼班留一只感应线圈。换炉衬前先看工艺要求，尤其是整圈一致的工序。|Carry an induction coil. Check the process before changing a lining, especially when all coils must match.
-@workshop w1 main flight_computer|Ⅰ-C　把沙子送上天|I-B   Sand into orbit|让硅料从炉膛走到洁净间。带上本厂制造的飞控，去选一个能回得来的目的地。|Take silicon from the furnace to the cleanroom. Build your own avionics and pick a destination within reach.
+@workshop w1 main flight_computer|Ⅰ-C　把沙子送上天|I-C   Sand into orbit|让硅料从炉膛走到洁净间。带上本厂制造的飞控，去选一个能回得来的目的地。|Take silicon from the furnace to the cleanroom. Build your own avionics and pick a destination within reach.
 >812
 w14 micro_crystal *|干净的脉冲|A clean pulse|让装配台交出微晶。把第一批留给控制器，别让它们全进了研究塔。|Assemble microcrystals. Reserve a batch for controllers before feeding the lab.
 w15 processor *|把指令串起来|A longer instruction|供电稳定后完成一批处理器。普通控制器也有用，把它们留在旧产线上。|Complete a processor batch under steady power. The older controllers still have work on the original line.
@@ -59,7 +59,7 @@ w15 processor *|把指令串起来|A longer instruction|供电稳定后完成一
 ?806 crystal_lattice -|校准片|Reference lattice|留一份晶格给装配工位校准。它是制造课题持续开工时很容易见底的备料。|Keep a crystal lattice for calibration. Long research runs drain this stock surprisingly fast.
 ?813 structure_substrate -|一摞空白基底|A blank substrate|备一份结构基底。样本塔和装配工位都在吃料时，先给控制器留出一批。|Carry a structural substrate. When the lab and the assembler draw together, reserve a batch for controllers.
 ?1122 matrix_lab tech.parallel_lab|一层一项|One floor per study|研究多层并行。给塔加层，安排不同课题同时运行。一项工作只会占用一条研究通道。|Unlock Parallel Research. Extra floors can work on different subjects together. A study only uses one research channel.
-@research 8 main !starship|Ⅰ-D　空舱出发，满载归来|I-C   An empty hold outbound|你是新航线的第一位驾驶员。从母星车间出发，带一份有产地记录的样本回来。|Be the first pilot on a new route. Build at home and return with an offworld sample bearing its place of origin.
+@research 8 main !starship|Ⅰ-D　空舱出发，满载归来|I-D   An empty hold outbound|你是新航线的第一位驾驶员。从母星车间出发，带一份有产地记录的样本回来。|Be the first pilot on a new route. Build at home and return with an offworld sample bearing its place of origin.
 >1213
 1123 !star_chart tech.orbital_survey|给天空编号|Numbers in the sky|完成航线测绘研究。存档里的行星各有编号，地图上的矿带、天气和地表都来自同一份勘测档案。|Complete Route Survey. Each planet has a code. The chart, climate and surface deposits all use the same survey.
 815 !star_chart survey|先画回程|Plot the return first|用星图确认一个目的地。首班尽量挑同星系、有钛源的邻星。给回程留够推进剂，再决定把多少设备装进货舱。|Confirm a destination on the chart. A nearby titanium source makes a good first stop. Budget fuel for the return before loading equipment.
@@ -141,10 +141,10 @@ w15 processor *|把指令串起来|A longer instruction|供电稳定后完成一
 ?1346 service_kit node_repaired|检修窗口|A service window|等节点效率下降时，用检修包修复它。可以在轨道页手动操作，也可以让服务仓处理。|Repair a worn node with a service kit. Use the orbital console or let a service port handle it.
 @stellar 13 main artificial_star_core|Ⅴ　恒星纪元|V   Stellar Era|戴森云已点亮，现在把微缩恒星锁进地面磁环反应堆，用深空无限研究让整个星区永续运转。|The swarm is lit. Confine a miniature star on the ground and push the sector into repeatable deep-space optimization.
 >1344
-1401 rail_ejector tech.automated_sails+sail_service|无人值守的戴森云|Unattended swarm|研究自动补帆，让电磁轨道弹射器在太阳帆退役后自动补射，保持轨道光度恒定。|Research automated sails and let the rail ejector replace retired sails automatically.
+1401 rail_ejector tech.automated_sails|无人值守的戴森云|Unattended swarm|研究自动补帆，让电磁轨道弹射器在太阳帆退役后自动补射，保持轨道光度恒定。|Research automated sails so rail ejectors automatically replace retired solar sails.
 1402 logistics_vessel tech.logistics_autonomy|双程满载的船队|Loaded both ways|研究远航调配，开放星际货船返程配载，让跨星系干线彻底告别空舱返航。|Research freight autonomy to enable loaded return legs across star systems.
 1403 artificial_star_core tech.artificial_star+artificial_star_core|掌中恒星核心|Core of a miniature sun|研究人造恒星，在精装线制造出人造恒星核心，为终局多方块反应堆备好点火炉心。|Research Artificial Star and fabricate an artificial star core for the endgame reactor.
-1404 stellar_generator star_reactor|九阶磁环·人造恒星反应堆|Artificial Star Reactor|按 JEI 或投影蓝图搭建 9×9×9 人造恒星反应堆，投入反物质燃料棒并网发电，释放 192,000 FE/t 的恒星功率。|Assemble the 9x9x9 Artificial Star multiblock reactor, load antimatter fuel rods, and deliver 192,000 FE/t to the grid.
+1404 stellar_generator star_reactor|九阶磁环·人造恒星反应堆|Artificial Star Reactor|按 JEI 或投影蓝图搭建 9×9×9 人造恒星反应堆，投入反物质燃料棒并从 4 组发电母线分接远航电缆并网，释放 192,000 FE/t 的恒星功率。|Assemble the 9x9x9 Artificial Star multiblock reactor, load antimatter fuel rods, and run transit cables from its 4 generator buses to export 192,000 FE/t.
 1405 deep_space_data infinite_research|迈入无尽纪元|Into the infinite era|按 T 打开科技树，切换至「无限研究」分页，消耗深空成果完成首次深空超频。~从今往后，采矿、运力、射线聚焦与矩阵算力将随你的星区无限增长。|Open the tech tree with T, switch to Infinite Research, and complete your first repeatable deep-space upgrade.~Mining, logistics, ray focus, and lab speed now scale without ceiling.
 @stage_materials 2 side transformer|专项　从手摇到并网|Contracts   From cranks to cables|让停电变成可以预料的事。照顾好启动电源，再把高负载迁到独立干线。|Plan for a dark shift. Keep a startup source ready and give heavy loads a separate feeder.
 >1
@@ -178,11 +178,11 @@ w3 coil -|绕组备件|A spare winding|备一只线圈。做研究样本和配�
 >1301
 301 miner_mk2 electric_drill|让矿机接上电|A powered drill|用电动矿机完成一次带电采掘。停机时先看电量，料箱塞满也会让钻头停下。|Run a powered extraction with an electric drill. Check its charge first and then the space in the output bin.
 302 timing_belt timed_delivery|同步带交接|Timed handoff|让同步带把货直接送入末端设备。混接旧带时，慢段前的积压能帮你找出值得升级的位置。|Deliver from a timed belt directly into an endpoint. On mixed lines, the queue behind the slower stretch shows where to upgrade.
+1411 priority_splitter priority_routed|优先与过滤分流|Priority routing|放置优先分流合流器：空手潜行右键切换优先出口，副手持样本用调度器潜行右键设过滤，让主线永不缺料、余料自动溢出。|Place a Priority Splitter: empty-hand sneak-right-click cycles output priority, terminal sneak-right-click sets offhand filter or input priority.
 303 miner_mk3 field_drill|钻头集群|The drill cluster|把集群采掘头投入带电生产。优先挑储量高又有空地的矿点，给配套分拣机留地方。|Run an electric batch with a cluster drill. Choose a rich seam with room for sorting equipment.
 305 maglev_belt maglev_delivery|满速通过|Fast through the turn|让磁轨输送带完成末端交付。先换最忙的一段，弯道附近的拥堵比直线更容易看清。|Deliver into a machine or bin from a magnetic belt. Upgrade the busiest segment first. Queues are easiest to spot near corners.
 1350 pair_loader paired|同车同行|A shared seat|让成对装载机把两份同类货物装成一件并送出。不同批次的来源标记可能让它们无法配对。|Dispatch a parcel from the pair loader. It joins identical goods. Lots with different origin marks may have to travel separately.
 1351 pair_unloader unpaired|拆包入库|Split on arrival|让拆包机送出还原的货物。下游来不及取走时，未送出的部分留在机内。|Deliver unpacked items from the unloader. Slow receivers leave the rest safely inside.
-1411 priority_splitter priority_routed|优先与过滤分流|Priority routing|放置优先分流合流器：空手潜行右键切换优先出口，副手持样本用调度器潜行右键设过滤，让主线永不缺料、余料自动溢出。|Place a Priority Splitter: empty-hand sneak-right-click cycles output priority, terminal sneak-right-click sets offhand filter or input priority.
 >9
 906 warehouse process_at_mine|矿区先炼|Smelt at the mine|完成一票在矿区加工的短驳单。让自动冶炼炉靠近发货台，把冶炼后的金属送进货台。|Complete a short haul processed at the mine. Put the smelter near the shipping dock and load finished metal.
 15 smelter process_on_arrival|到厂再炼|Smelt on arrival|再签收一票到厂加工的短驳单。原矿先运到收货仓，让附近的自动冶炼炉吃掉带单号的料。|Close an order processed on arrival. Ship raw ore and run the marked lot through a smelter near the warehouse.
@@ -230,7 +230,7 @@ w9 create:crushed_raw_iron -|留下碎铁|A sample of crushed iron|拿一份碎�
 1370 eva_chest eva_test|全套舱外试验|Full suit check|穿齐舱外服，用充好的机动背甲起飞。面罩能接入随身目镜，磁靴和隔热腿甲各自负责着陆与热防护。|Wear the full EVA suit and launch with the powered chest rig. The helmet relays a carried visor. Boots help on landing and leggings shield against heat.
 >819
 1371 extractor_mk3 order_process_pulse_upgrade|穿过尘雾|Through the dust|让装备台装上脉冲采掘头。高阶工具扩大了作业范围，依然需要维修和补电。|Fit the pulse head at a service bench. Its longer reach still depends on regular repairs and power.
-1372 service_kit order_process_repair_extractor_mk3/order_process_repair_eva_chest/order_process_repair_jetpack|把旧装备带回来|Bring it back worn|让装备台完成一次脉冲开采器、机动背甲或喷气背包的维修。电量和磨损分开处理，修好后再去充电。|Repair a pulse extractor, powered chest rig or jetpack at the bench. A repair restores durability. Recharge separately.
+1372 service_kit order_process_repair_extractor_mk3/order_process_repair_eva_chest/order_process_repair_jetpack/order_process_repair_vector_jetpack|把旧装备带回来|Bring it back worn|让装备台完成一次脉冲开采器、机动背甲或喷气背包的维修。电量和磨损分开处理，修好后再去充电。|Repair a pulse extractor, powered chest rig or jetpack at the bench. A repair restores durability. Recharge separately.
 1420 vector_jetpack vector_flight|伊卡洛斯矢量背包|Vector Jetpack Mk.II|制作矢量飞行背包（120,000 FE 超大续航），空中潜行即可开启零坠落悬停施工模式，高空铺设多方块与观星台再无压力。|Craft the Vector Jetpack Mk.II (120,000 FE) and hold Sneak mid-air to enter Hover-Build stabilization mode.
 >1
 5 sencly_outpost:relay front_online|安全区之外|Beyond the safe zone|用调度器给母港和前哨设好站点。这里只记录绑定，波次要等你主动开启。和平模式也能布置补给线。|Bind a home station and an outpost with the terminal. This only registers the sites. Waves wait for your signal and supply lines work on Peaceful.
@@ -297,4 +297,5 @@ w17 particle_container *|粒子容器|A particle chamber|让装配台完成粒�
 >802
 1412 factory_blueprint blueprint_pasted|整线复制粘贴|Copy and paste lines|制作产线蓝图册，右键两点框选传送带与机器，潜行右键空气旋转朝向，潜行右键地面一键按库存复刻整条产线。|Craft a Factory Blueprint, right-click two corners to copy a line, sneak-use in air to rotate, and sneak-right-click ground to build from inventory.
 1413 structure_projector site_packed|一键打包拆解|One-click dismantle|手持结构投影仪对准已建多方块主控打开控制台，双击「一键拆解」即可无损回收全部结构方块，迁移厂区再无负担。|Inspect a multiblock with the Structure Projector and double-click Dismantle to safely pack every structure block back into your inventory.
+>1
 1414 terminal telemetry_opened|全厂实时看板|Factory telemetry|按下 P 键打开全厂生产与电网统计面板，实时查看各物品每分钟产出与消耗、各星区电网负载及货站告警。|Press P to open the Factory Telemetry dashboard for real-time items/min, per-dimension grid load, and station alerts.

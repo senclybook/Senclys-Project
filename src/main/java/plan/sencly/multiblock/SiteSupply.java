@@ -124,6 +124,32 @@ final class SiteSupply {
         for(Cell c:slots)if(!ItemStack.matches(c.inv.getItem(c.index),c.before))return false;
         return true;
     }
+    /** Deposits dismantled items into linked construction crates first; shrinks {@code stack} by deposited count. */
+    void depositToCrates(ItemStack stack){
+        if(stack.isEmpty()||sources.isEmpty())return;
+        for(var crate:sources){
+            if(stack.isEmpty())return;
+            if(!owns(player,crate)||!player.level().hasChunkAt(crate.getBlockPos())
+                    ||player.level().getBlockEntity(crate.getBlockPos())!=crate)continue;
+            boolean changed=false;
+            for(int pass=0;pass<2&&!stack.isEmpty();pass++){
+                for(int i=0;i<crate.getContainerSize()&&!stack.isEmpty();i++){
+                    var cur=crate.getItem(i);
+                    if(pass==0){
+                        if(cur.isEmpty()||!ItemStack.isSameItemSameComponents(cur,stack))continue;
+                        int room=Math.min(cur.getMaxStackSize(),crate.getMaxStackSize(stack))-cur.getCount();
+                        if(room<=0)continue;
+                        int add=Math.min(room,stack.getCount());
+                        cur.grow(add);stack.shrink(add);changed=true;
+                    }else if(cur.isEmpty()){
+                        int add=Math.min(stack.getMaxStackSize(),Math.min(crate.getMaxStackSize(stack),stack.getCount()));
+                        crate.setItem(i,stack.copyWithCount(add));stack.shrink(add);changed=true;
+                    }
+                }
+            }
+            if(changed)crate.setChanged();
+        }
+    }
     void apply(boolean commit){
         if(free)return;
         for(Cell c:slots)if(!ItemStack.matches(c.before,c.after))c.inv.setItem(c.index,(commit?c.after:c.before).copy());

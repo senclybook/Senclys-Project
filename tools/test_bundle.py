@@ -72,7 +72,7 @@ class ReleaseTests(unittest.TestCase):
                 for texture in textures:
                     self.assertEqual(source.read(texture.relative_to(bundle.ROOT).as_posix()),
                                      texture.read_bytes())
-                self.assertIn("docs/qa/dsp-stage-checklist.md", source.namelist())
+                self.assertIn("docs/qa/acceptance.md", source.namelist())
                 for mirror in ("config/ftbquests/quests", "kubejs/server_scripts"):
                     for path in sorted((bundle.PACK / mirror).rglob("*")):
                         if not path.is_file():

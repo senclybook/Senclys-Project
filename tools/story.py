@@ -160,9 +160,16 @@ def render():
             if e.col == 0:
                 source = at.get(e.parents[0]) if e.parents else None
                 start, direction = (0, 1) if source is None else (source[0], -source[2])
-            at[e.id] = start + direction * e.col, e.row, direction
+                y = e.row
+                # Keep local side jobs on the outer side of their anchor row.
+                # A branch can start in the middle of the main route.
+                if source and e.optional and not ch.topic:
+                    y = source[1] + (-1 if source[1] == 0 else 1)
+                    lo, hi = min(v[0] for v in at.values()), max(v[0] for v in at.values())
+                    direction = 1 if start <= (lo + hi) / 2 else -1
+            at[e.id] = start + direction * e.col, y, direction
         mid_x = (min(p[0] for p in at.values()) + max(p[0] for p in at.values())) / 2
-        mid_y = max(p[1] for p in at.values()) / 2
+        mid_y = (min(p[1] for p in at.values()) + max(p[1] for p in at.values())) / 2
         for e in records:
             a, b, _ = at[e.id]
             lines.append(step_text(e, (a-mid_x)*2.05, (b-mid_y)*2.1))

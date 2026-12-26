@@ -14,7 +14,7 @@ import traceback
 
 from qa import harness as h, metrics
 import candidate_data
-import run_java_tests
+import catalog
 
 b = h.b
 CHECKS = ("build", "python", "java", "industry", "story", "art", "probes", "runtime", "resume", "upgrade",
@@ -94,6 +94,7 @@ class Report:
                 if key not in log:
                     raise RuntimeError(f"Absent test marker {key}")
             live = candidate_data.validate_runtime_index(dst / "runtime.json")
+            catalog.capture(live, dst)
             return {"world": messages, "counts": {k: len(v) for k, v in live.items() if isinstance(v, (list, dict))}}
         return messages
 

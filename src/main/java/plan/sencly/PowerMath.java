@@ -19,12 +19,29 @@ public final class PowerMath {
         long total=0;
         for(int cap:caps)total+=Math.max(cap,0);
         if(total==0||offered<=0)return out;
-        int left=(int)Math.min(total,offered),start=Math.floorMod(epoch,caps.length);
-        for(int i=0;i<caps.length&&left>0;i++){
-            int k=(start+i)%caps.length;
+        if(total<=offered){
+            for(int i=0;i<caps.length;i++)out[i]=Math.max(0,caps[i]);
+            return out;
+        }
+        // Largest remainders, with ties broken by the rotating tick order.
+        // A small request next to a large one must not lose a whole unit to truncation.
+        int left=offered;
+        for(int i=0;i<caps.length;i++)if(caps[i]>0){
+            out[i]=(int)((long)caps[i]*offered/total);
+            left-=out[i];
+        }
+        if(left==0)return out;
+        long[] fractions=new long[caps.length];
+        for(int i=0;i<caps.length;i++)if(caps[i]>0)fractions[i]=(long)caps[i]*offered%total;
+        java.util.Arrays.sort(fractions);
+        long cutoff=fractions[caps.length-left];
+        int ties=left;
+        for(int i=caps.length-1;fractions[i]>cutoff;i--)ties--;
+        for(int i=0,k=Math.floorMod(epoch,caps.length);i<caps.length;i++,k=(k+1)%caps.length){
             if(caps[k]<=0)continue;
-            out[k]=(int)((long)caps[k]*left/total);
-            total-=caps[k];left-=out[k];
+            long fraction=(long)caps[k]*offered%total;
+            if(fraction>cutoff)out[k]++;
+            else if(fraction==cutoff&&ties>0){out[k]++;ties--;}
         }
         return out;
     }

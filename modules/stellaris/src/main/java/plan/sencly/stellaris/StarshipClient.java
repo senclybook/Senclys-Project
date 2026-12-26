@@ -25,11 +25,11 @@ public final class StarshipClient {
     private StarshipClient() {}
 
     static final KeyMapping KEY_CHART=new KeyMapping("key.sencly_stellaris.chart",InputConstants.Type.KEYSYM,
-        InputConstants.KEY_N,"key.categories.sencly");
+        InputConstants.KEY_H,"key.categories.sencly");
     static final KeyMapping KEY_PULSE = new KeyMapping(
         "key.sencly_stellaris.pulse_drive",
         InputConstants.Type.KEYSYM,
-        InputConstants.KEY_G,
+        InputConstants.KEY_Z,
         "key.categories.sencly"
     );
 

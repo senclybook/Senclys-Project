@@ -277,7 +277,7 @@ public final class StarshipEntity extends Entity {
             if (getPassengers().isEmpty()) {
                 if (sp.startRiding(this) && sp.getVehicle() == this) {
                     StarshipNet.syncPlayer(sp);
-                    FlightChart.tell(sp,"boarding");
+                    FlightChart.tell(sp,"boarding",FlightChart.key("chart"),FlightChart.key("pulse_drive"));
                 }
                 return InteractionResult.CONSUME;
             }

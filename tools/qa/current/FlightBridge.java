@@ -28,7 +28,6 @@ public final class FlightBridge {
         if(!ship.interact(p,InteractionHand.MAIN_HAND).consumesAction()||p.getVehicle()!=ship)
             throw new AssertionError("boarding");
         FlightChart.active(p,slot);
-        FlightChart.open(p);
     }
     public static void chart(ServerPlayer p){FlightChart.open(p);}
     public static ItemStack packed(ServerPlayer p){

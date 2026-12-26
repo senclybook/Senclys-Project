@@ -339,7 +339,8 @@ final class FactoryShapes {
             for(int x=-3;x<=3;x++)for(int z=1;z<=7;z++){
                 int b=Math.abs(z-4),a=Math.abs(x);
                 if(Math.max(a,b)==2&&a+b<=3)p.at(x,4,z,BEAM);
-                if((Math.max(a,b)==3||a+b==4)&&a+b<=4)p.at(x,5,z,BEAM);
+                // Continue the ribs under the outer diagonal facets, including all four tips.
+                if((Math.max(a,b)==3&&a+b<=5)||a+b==4)p.at(x,5,z,BEAM);
             }
             p.post(0,4,3,6,BUS);p.at(0,7,4,OPTICS);
             p.face(3);p.at(0,0,0,GENERATOR);

@@ -18,6 +18,9 @@ public final class ServerProbe {
     private static FreightProbe freight;
     private static boolean lineDone;
     private static BoundaryProbe remote;
+    private static OrderProbe orders;
+    private static GeneratorProbe generation;
+    private static FluidLine pipes;
 
     @SubscribeEvent
     public static void start(ServerStartedEvent event){
@@ -47,13 +50,16 @@ public final class ServerProbe {
                 if(PHASE.equals("runtime")){
                     line=new EarlyLine(world);
                     GridProbe.inspect(world);
+                    OrbitProbe.inspect(world);
                     ChemistryProbe.inspect(world);
                     ShipyardProbe.assemble(world,new net.minecraft.core.BlockPos(48,236,21),TEAM);
                 }
                 freight=new FreightProbe(world,PHASE.equals("resume"));
+                if(line==null){generation=new GeneratorProbe(world);pipes=new FluidLine(world);}
                 return;
             }
             ticks++;
+            if(generation!=null){generation.tick();pipes.tick();}
             if(line!=null){
                 if(!lineDone)lineDone=line.tick(ticks);
                 if(!freight.step(ticks,lineDone))return;
@@ -62,7 +68,12 @@ public final class ServerProbe {
                     if(!freight.resume(ticks))return;
                     remote=new BoundaryProbe(freight);
                 }
-                if(!remote.tick())return;
+                if(orders==null){
+                    if(!remote.tick())return;
+                    orders=new OrderProbe(world);
+                }
+                if(!orders.tick())return;
+                require(generation.done()&&pipes.done(),"shortened generator or fluid run");
             }
             world.setChunkForced(0,0,false);
             active=false;

@@ -79,7 +79,7 @@ final class FlightInstruments{
         String statusLine;
         int statusCol;
         if (inSpace) {
-            statusLine=tr(ship.isPulseActive()?"burst":"standby");
+            statusLine=tr(ship.isPulseActive()?"burst":"standby",FlightChart.key("pulse_drive"));
             statusCol = ship.isPulseActive() ? 0xFF66F8FF : 0xFFB8D4E6;
         } else {
             int climbPct = (int) Math.round(StarspaceMath.atmosphereFactor(ship.getY()) * 100.0);
@@ -108,7 +108,8 @@ final class FlightInstruments{
         gg.fill(cx, cy + 6, cx + 1, cy + 13, retCol);
 
         // Controls legend in its own bar under the telemetry (the old bottom hint sat behind the hotbar/waypoint HUD).
-        String hint=tr(inSpace?"space_hint":"surface_hint");
+        String hint=tr(inSpace?"space_hint":"surface_hint",FlightChart.key("chart"),
+                FlightChart.key("pulse_drive"),FlightChart.key("warp_jump"));
 
 
         int hw=Math.min(w-8,font.width(hint)+16);
@@ -227,7 +228,7 @@ final class FlightInstruments{
             r3 = net.minecraft.network.chat.Component.translatable(t.resourceNote()).getString();
             c3 = 0xFFAAD8E8;
             if (t.landable()) {
-                r4=warpers>0?tr("approach",warpers):tr("ordinary");
+                r4=warpers>0?tr("approach",warpers,FlightChart.key("warp_jump")):tr("ordinary");
                 c4 = warpers > 0 ? 0xFF7BFFB0 : 0xFFE6D48A;
             } else {
                 r4=tr("avoid");
@@ -236,7 +237,7 @@ final class FlightInstruments{
         } else {
             r1=tr("reticle");
             c1 = 0xFFB8D4E6;
-            r2=tr("drive",warpers);
+            r2=tr("drive",warpers,FlightChart.key("pulse_drive"),FlightChart.key("warp_jump"));
             c2 = 0xFF66F0FF;
             r3=tr("beam");
             c3 = 0xFFA8C8D8;

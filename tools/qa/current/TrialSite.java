@@ -23,7 +23,7 @@ final class TrialSite {
         var controller=entity(level,pos);
         var host=(MultiblockHost)controller;
         var tag=saved(level,pos);
-        tag.putUUID("Team",team);
+        tag.putUUID("Team",team);tag.putUUID("OwnerTeam",team);
         tag.putUUID("ResearchTeam",team);
         restore(level,pos,tag);
         stamp(host,MultiblockBlueprint.VERSION);

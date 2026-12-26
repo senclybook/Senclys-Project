@@ -59,6 +59,7 @@ final class FlightChart {
         }
         return 0;
     }
+    static Component key(String action){return Component.keybind("key.sencly_stellaris."+action);}
     static void tell(ServerPlayer p,String key,Object... args){
         p.sendSystemMessage(Component.translatable("flight.sencly."+key,args));
     }

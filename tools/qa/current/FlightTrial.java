@@ -29,7 +29,10 @@ final class FlightTrial {
             }
             return;
         }
-        if(!course)return;
+        if(!course){
+            if(leg<2&&++ticks%40==0)PilotKeys.chart();
+            return;
+        }
         int vertical=0;boolean pulse=false;
         if(ship.isInStarSpace()){
             var atlas=WorldAtlas.client();

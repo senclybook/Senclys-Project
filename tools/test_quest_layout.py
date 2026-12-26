@@ -41,7 +41,7 @@ class ChapterLayout(unittest.TestCase):
         for name, suffixes in routes.items():
             chapter = (ROOT / CHAPTERS / (name + ".snbt")).read_text(encoding="utf-8")
             for n in suffixes:
-                self.assertIn(f'id: "5200000000000{n:03d}"', chapter, name)
+                self.assertIn(f'id: "520000000000{n:04d}"', chapter, name)
         factory = (ROOT / CHAPTERS / "stage_starcore.snbt").read_text(encoding="utf-8")
         for n in (8, 9):
             self.assertIn(f'id: "6200000000000{n:03d}"', factory)

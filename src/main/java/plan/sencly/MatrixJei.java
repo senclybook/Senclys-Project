@@ -200,7 +200,7 @@ public final class MatrixJei implements IModPlugin {
         BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse("sencly_stellaris:starship")).ifPresent(ship ->
             registration.addIngredientInfo(List.of(new ItemStack(ship), new ItemStack(Sencly.WARPER.get())),
                 VanillaTypes.ITEM_STACK,
-                tr("jei.flight")));
+                tr("jei.flight",net.minecraft.network.chat.Component.keybind("key.sencly_stellaris.chart"))));
         registration.addIngredientInfo(
             List.of(new ItemStack(DysonSwarm.RAIL_EJECTOR.get()), new ItemStack(DysonSwarm.VERTICAL_SILO.get()),
                 new ItemStack(DysonSwarm.RAY_RECEIVER.get()), new ItemStack(DysonSwarm.SOLAR_SAIL.get()),

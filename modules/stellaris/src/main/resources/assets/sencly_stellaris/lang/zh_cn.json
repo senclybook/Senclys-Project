@@ -14,7 +14,7 @@
   "tip.sencly_stellaris.orbital_thruster": "经热试车的轨道推进组件。",
   "tip.sencly_stellaris.orbital_thruster.2": "在船坞装入推进段。同系首航可直接飞行。",
   "tip.sencly_stellaris.starship": "运输船 · 长途出发前检查燃料、货舱和返程余量。",
-  "tip.sencly_stellaris.starship.2": "空手登舱 · N 星图 · 停泊时用扳手检查货舱。",
+  "tip.sencly_stellaris.starship.2": "空手登舱 · %s 星图 · 停泊时用扳手检查货舱。",
   "tip.sencly_stellaris.raw_titanium": "在星图标记含钛邻星，用目镜定位露天矿。",
   "tip.sencly_stellaris.raw_titanium.2": "先把带产地记录的样品运回母星，保留返航凭证。",
   "tip.sencly_stellaris.titanium_dust": "提纯后的粉料，等待烧结成锭。",

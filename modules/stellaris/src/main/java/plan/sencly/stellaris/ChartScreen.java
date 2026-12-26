@@ -110,7 +110,7 @@ final class ChartScreen extends Screen {
         label(g,tr("reserve",cost,view.fuel()<0?"—":Integer.toString(view.fuel())),174,170,130,
             view.fuel()<cost&&view.fuel()>=0?AMBER:GREEN);
         label(g,tr("origin",from.code()),10,191,149,AMBER);
-        label(g,tr("hint"),10,205,149,FAINT);
+        label(g,tr("hint",FlightChart.key("chart")),10,205,149,FAINT);
         boolean over=mx>=173&&mx<305&&my>=191&&my<214;
         g.fill(173,191,305,214,enabled()?(over?0xff286975:0xff184658):0xff192a3b);
         label(g,tr(enabled()?"choose":planet.system()!=0&&!view.warp()?"locked":"offline"),181,198,116,enabled()?ICE:AMBER);

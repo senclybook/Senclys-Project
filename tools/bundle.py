@@ -37,7 +37,7 @@ def bundle():
                 continue
             recipe_fixture = path.suffix in {".json", ".mcmeta"} and path.is_relative_to(
                 ROOT / "tools/audit-regression/factory-recipes")
-            if recipe_fixture or path.is_relative_to(ROOT / "tools/onboarding/fixtures") or path.suffix in {".py", ".java", ".md", ".txt", ".csv", ".tsv", ".png", ".patch", ".cjs"}:
+            if recipe_fixture or path.suffix in {".py", ".java", ".md", ".txt", ".csv", ".tsv", ".png", ".patch", ".cjs"}:
                 files.append(path)
     source_folders = [
         (ROOT / spec.rel_root / "src") if spec.rel_root != "." else (ROOT / "src")
@@ -59,8 +59,10 @@ def bundle():
     for script in sorted((PACK / "kubejs").rglob("*.js")):
         patch.append((script, script.relative_to(PACK).as_posix()))
     patch.append((ROOT / "mods.lock.json", "mods.lock.json"))
-    patch.append((ROOT / "README.md", "README-0.3.0.md"))
-    archive("update-from-0.2.0", patch)
+    patch.append((ROOT / "README.md", "README.md"))
+    patch.append((ROOT / "docs/qa/upgrade.md", "升级与回退.md"))
+    patch.append((ROOT / "docs/data/rename.tsv", "旧件对照.tsv"))
+    archive("update-from-9640e10", patch)
 
 
 if __name__ == "__main__":

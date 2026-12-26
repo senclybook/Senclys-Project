@@ -224,7 +224,7 @@ public final class Stellaris {
         if(!FlightChart.exists(player,dest)||!destinationLoaded(player.server,StarspaceMath.STAR_SPACE_ID)){
             FlightChart.tell(player,"unavailable");return;
         }
-        FlightChart.tell(player,"ready",dest.code(),plan.sencly.SectorAtlas.cruiseCost(atlas.slot(0),dest)*2);
+        FlightChart.tell(player,"ready",dest.code(),plan.sencly.SectorAtlas.cruiseCost(atlas.slot(0),dest)*2,FlightChart.key("chart"));
     }
     private int showAdmin(CommandSourceStack source,boolean init){
         var server=source.getServer();

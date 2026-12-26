@@ -110,7 +110,7 @@ public final class StarshipItem extends Item {
         serverLevel.playSound(null, ship.blockPosition(), SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.65f, 1.35f);
         if (ctx.getPlayer() instanceof ServerPlayer sp) {
             if (!sp.isCreative()) ctx.getItemInHand().shrink(1);
-            Sencly.tell(sp,tr("ship.ready",fuel*100/StarshipEntity.MAX_FUEL));
+            Sencly.tell(sp,tr("ship.ready",fuel*100/StarshipEntity.MAX_FUEL,FlightChart.key("chart"),FlightChart.key("pulse_drive")));
         }
         return InteractionResult.CONSUME;
     }
@@ -133,7 +133,7 @@ public final class StarshipItem extends Item {
     public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> out, TooltipFlag flag) {
         int fuel = readFuel(stack);
         out.add(Component.translatable("tip.sencly_stellaris.starship").withStyle(ChatFormatting.AQUA));
-        out.add(Component.translatable("tip.sencly_stellaris.starship.2").withStyle(ChatFormatting.GRAY));
+        out.add(Component.translatable("tip.sencly_stellaris.starship.2",FlightChart.key("chart")).withStyle(ChatFormatting.GRAY));
         out.add(tr("ship.fuel",fuel*100/StarshipEntity.MAX_FUEL,fuel,StarshipEntity.MAX_FUEL).withStyle(ChatFormatting.GOLD));
     }
 }

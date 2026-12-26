@@ -9,7 +9,7 @@
     {
       id: "5200000000001125"
       x: -5.12d
-      y: -4.20d
+      y: -1.05d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001336"]
@@ -24,7 +24,7 @@
     {
       id: "5200000000001104"
       x: -3.07d
-      y: -4.20d
+      y: -1.05d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001125"]
@@ -39,7 +39,7 @@
     {
       id: "5200000000001340"
       x: -1.02d
-      y: -4.20d
+      y: -1.05d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001104"]
@@ -54,7 +54,7 @@
     {
       id: "5200000000001105"
       x: 1.02d
-      y: -4.20d
+      y: -1.05d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001340"]
@@ -69,7 +69,7 @@
     {
       id: "5200000000001107"
       x: 3.07d
-      y: -4.20d
+      y: -1.05d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001105"]
@@ -84,7 +84,7 @@
     {
       id: "5200000000001106"
       x: 5.12d
-      y: -4.20d
+      y: -1.05d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001107"]
@@ -99,7 +99,7 @@
     {
       id: "5200000000001341"
       x: 5.12d
-      y: -2.10d
+      y: 1.05d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001106"]
@@ -114,7 +114,7 @@
     {
       id: "5200000000001342"
       x: 3.07d
-      y: -2.10d
+      y: 1.05d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001341"]
@@ -129,7 +129,7 @@
     {
       id: "5200000000001108"
       x: 1.02d
-      y: -2.10d
+      y: 1.05d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001342"]
@@ -144,7 +144,7 @@
     {
       id: "5200000000001109"
       x: -1.02d
-      y: -2.10d
+      y: 1.05d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001108"]
@@ -159,7 +159,7 @@
     {
       id: "5200000000001110"
       x: -3.07d
-      y: -2.10d
+      y: 1.05d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001109"]
@@ -174,7 +174,7 @@
     {
       id: "5200000000001343"
       x: -5.12d
-      y: -2.10d
+      y: 1.05d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001110"]
@@ -189,7 +189,7 @@
     {
       id: "5200000000001344"
       x: -5.12d
-      y: 0.00d
+      y: 3.15d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001343"]
@@ -204,7 +204,7 @@
     {
       id: "5200000000001111"
       x: -3.07d
-      y: 2.10d
+      y: 3.15d
       shape: "circle"
       optional: true
       dependencies: ["5200000000001110"]
@@ -219,7 +219,7 @@
     {
       id: "5200000000001345"
       x: -1.02d
-      y: 2.10d
+      y: 3.15d
       shape: "circle"
       optional: true
       dependencies: ["5200000000001111"]
@@ -234,7 +234,7 @@
     {
       id: "5200000000001346"
       x: 3.07d
-      y: 4.20d
+      y: -3.15d
       shape: "circle"
       optional: true
       dependencies: ["5200000000001107"]

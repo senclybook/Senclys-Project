@@ -44,6 +44,7 @@ final class ShipProbe {
             if(wait<40)return false;
             plan.sencly.research.TeamSeed.prepare(p.serverLevel(),team,"gravity_matrix");
             p.getInventory().add(new ItemStack(Sencly.WARPER.get(),2));
+            p.teleportTo(p.serverLevel(),pad.getX()+.5,pad.getY()+1,pad.getZ()-4.5,0,8);
             var refit=FlightBridge.deploy(p,pad,FlightBridge.packed(p));
             FlightBridge.board(p,refit,5);
             next();

@@ -197,7 +197,7 @@ final class Construction {
             var at=snapshot.getPos();
             var now=w.getBlockState(at);
             now.onPlace(w,at,snapshot.getState(),false);
-            w.markAndNotifyBlock(at,null,snapshot.getState(),now,Block.UPDATE_ALL,512);
+            w.markAndNotifyBlock(at,w.getChunkAt(at),snapshot.getState(),now,Block.UPDATE_ALL,512);
         }
         host.checkAndUpdate(w);
         w.playSound(null,origin,SoundEvents.BEACON_ACTIVATE,SoundSource.BLOCKS,.45F,1.4F);

@@ -140,6 +140,13 @@ public final class StarshipEntity extends Entity {
 
     @Override
     public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps) {
+        if (distanceToSqr(x, y, z) > 4096.0) {
+            setPos(x, y, z);
+            setYRot(yRot);
+            setXRot(xRot);
+            this.lerpSteps = 0;
+            return;
+        }
         this.lerpX = x;
         this.lerpY = y;
         this.lerpZ = z;
@@ -462,6 +469,10 @@ public final class StarshipEntity extends Entity {
         if(inSpace)vel=route.approachLimit(pilot,vel);
         setDeltaMovement(vel);
         move(MoverType.SELF, vel);
+        if (level() instanceof ServerLevel sl) {
+            positionRider(pilot, Entity::setPos);
+            sl.getChunkSource().move(pilot);
+        }
         if(horizontalCollision&&vel.horizontalDistanceSqr()>.94)hold.impact(pilot,inSpace?12:6);
         if(verticalCollision&&vel.y<-.89)hold.impact(pilot,5);
         fallDistance = 0.0f;
@@ -640,6 +651,10 @@ public final class StarshipEntity extends Entity {
         float face=(float)Math.toDegrees(Math.atan2(fromTarget.x,-fromTarget.z));
         float pitch=(float)Math.toDegrees(Math.asin(fromTarget.y));
         setYRot(face);setXRot(pitch);targetYaw=face;targetPitch=pitch;
+        positionRider(pilot, Entity::setPos);
+        sl.getChunkSource().move(pilot);
+        this.hasImpulse = true;
+        pilot.connection.send(new net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket(this));
         pilot.connection.teleport(destX,destY+SEAT_Y,destZ,face,pitch);
         StarshipNet.syncPlayer(pilot);
         warpCooldown = 60;

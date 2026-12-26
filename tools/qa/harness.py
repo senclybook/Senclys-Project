@@ -24,7 +24,7 @@ RUNTIME = Path(os.getenv("SENCLY_SERVER", b.CACHE / "server-21.1.211")).resolve(
 OLD = b.CACHE / ("legacy-" + BASE[:7])
 JAVA = b.JDK / "bin/java.exe"
 JAVAC = b.JDK / "bin/javac.exe"
-CLIENT_ONLY = {"embeddium", "appleskin", "invtweaks", "mousetweaks", "controlling", "searchables",
+CLIENT_ONLY = {"embeddium", "appleskin", "mousetweaks", "controlling", "searchables",
                "moreoverlays", "jecharacters", "jeresources", "findme"}
 MAX_LOG = 3800
 
@@ -238,9 +238,10 @@ def client(dst, actor, port, opening):
     local = dst / "trial-1.21.1.jar"
     shutil.copyfile(original, local)
     (dst / "natives").mkdir()
+    width, height, scale = (1120, 684, 2) if actor == 0 else (1440, 900, 3)
     b.install_pack_files(dst, "version:3955\nlang:zh_cn\npauseOnLostFocus:false\nonboardAccessibility:false\n"
                          "renderDistance:5\nsimulationDistance:5\nsoundCategory_master:0.0\n"
-                         "maxFps:45\nguiScale:2\nenableVsync:false\nfullscreen:false\n")
+                         f"maxFps:45\nguiScale:{scale}\nenableVsync:false\nfullscreen:false\n")
     phase = (dst / ".sencly-qa").read_text("utf-8")
     user = ("Freighter", "Navigator")[actor]
     variables = {"natives_directory": dst / "natives", "launcher_name": "LocalTrial", "launcher_version": "1",
@@ -256,7 +257,7 @@ def client(dst, actor, port, opening):
             vm.append(argument)
     args = [profile["mainClass"], "--version", local.stem, "--gameDir", dst, "--assetsDir", b.GAME / "assets",
             "--assetIndex", profile["assets"], "--username", user, "--accessToken", "0",
-            "--width", "1120", "--height", "684", *profile["arguments"]["game"][-10:]]
+            "--width", str(width), "--height", str(height), *profile["arguments"]["game"][-10:]]
     return launch(dst, [JAVA, *vm, *args])
 
 

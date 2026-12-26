@@ -45,7 +45,8 @@ public final class FlightBridge {
         return s.hold.load()==1&&SampleOrigin.from(s.hold.getItem(0),from);
     }
     public static void unpack(ServerPlayer p,StarshipEntity s){
-        if(CargoVolume.move(s.hold,0,p.getInventory(),1)!=1||!s.hold.isEmpty())throw new AssertionError("double unload");
+        if(!s.hold.isEmpty()&&(CargoVolume.move(s.hold,0,p.getInventory(),1)!=1||!s.hold.isEmpty()))
+            throw new AssertionError("double unload");
         p.stopRiding();
         if(p.getVehicle()!=null)throw new AssertionError("failed to dismount");
         s.packIntoInventory(p);

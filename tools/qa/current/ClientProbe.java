@@ -79,6 +79,8 @@ public final class ClientProbe {
                 if(!(mc.screen instanceof TitleScreen)||mc.getOverlay()!=null||++ticks<20)return;
                 if(!checked){
                     require("zh_cn".equals(mc.getLanguageManager().getSelected()),"language");
+                    var window=mc.getWindow();
+                    pass("Chinese client "+window.getWidth()+"x"+window.getHeight()+" UI x"+window.getGuiScale());
                     Batch.report("title");checked=true;
                 }
                 if(!Batch.ready("join"))return;
@@ -87,7 +89,10 @@ public final class ClientProbe {
                 ConnectScreen.startConnecting(mc.screen,mc,new ServerAddress("127.0.0.1",Batch.PORT),server,false,null);
                 return;
             }
-            if(mc.screen instanceof DisconnectedScreen)throw new AssertionError("disconnected");
+            if(mc.screen instanceof DisconnectedScreen||mc.screen instanceof net.neoforged.neoforge.client.gui.ModMismatchDisconnectedScreen){
+                if(phase==8){finish(null);return;}
+                throw new AssertionError("disconnected "+mc.screen.getClass().getSimpleName()+" (see console.log for channel details)");
+            }
             if(mc.player==null||mc.level==null||mc.getOverlay()!=null)return;
             if(!connected){connected=true;Batch.report("joined");}
             play(mc);

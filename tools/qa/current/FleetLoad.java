@@ -28,7 +28,7 @@ final class FleetLoad {
     private final RunMeter meter=new RunMeter();
     private final FreightNetwork book;
     private int built,peak,recovered,draining,tick,delivery,wait;
-    private boolean occupied,cut,restored,loaded,traffic;
+    private boolean forced,occupied,cut,restored,loaded,traffic;
     private long debits,charged,removed,departures;
     private final long[] issued=new long[4],collected=new long[4];
     private final long duration=Batch.SOAK*1000L;
@@ -43,11 +43,19 @@ final class FleetLoad {
         return new BlockPos(512+448*(d%2)+16*(i%20/4),244,512+208*(d/2)+16*(i%4));
     }
     boolean prepare(){
+        if(!forced){
+            for(int i=0;i<N;i++){
+                var p=start(i);int cx=p.getX()>>4,cz=p.getZ()>>4;
+                for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++)w.setChunkForced(cx+dx,cz+dz,true);
+            }
+            forced=true;return false;
+        }
         if(built<N){
-            int i=built++;var p=start(i);
-            var team=crew.teams()[i%4];
-            w.setChunkForced(p.getX()>>4,p.getZ()>>4,true);
+            int i=built;var p=start(i);
             w.getChunkAt(p);
+            if(!w.shouldTickBlocksAt(ChunkPos.asLong(p)))return false;
+            built++;
+            var team=crew.teams()[i%4];
             var port=ports[i]=(TowerBE)TrialSite.draw(w,p.offset(8,4+i%20,3),PLANETARY_TOWER,1,team);
             require(port.online(),"offline port "+i);
             lines[i]=new FieldLine(w,p,team,i);

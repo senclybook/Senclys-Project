@@ -1,13 +1,9 @@
 package plan.sencly;
 
 import java.util.*;
-import com.mojang.blaze3d.platform.InputConstants;
 import dev.ftb.mods.ftbquests.client.ClientQuestFile;
 import mezz.jei.api.gui.IRecipeLayoutDrawable;
-import mezz.jei.api.gui.inputs.IJeiUserInput;
 import mezz.jei.api.recipe.RecipeIngredientRole;
-import mezz.jei.api.runtime.IJeiKeyMapping;
-import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -16,17 +12,9 @@ import plan.sencly.MultiblockJei.Entry;
 import static plan.sencly.Fixture.*;
 import static plan.sencly.multiblock.MultiblockBlueprint.*;
 
-/** Read each JEI input slot, then interact with an actual registered recipe layout. */
+/** Read each JEI input slot, then interact with the live rendered RecipesGui layout on screen. */
 final class JeiProbe {
     private static int time,page;
-    private static IRecipeLayoutDrawable<Entry> tower;
-    private static final IJeiUserInput CLICK=new IJeiUserInput(){
-        public InputConstants.Key getKey(){return InputConstants.Type.MOUSE.getOrCreate(0);}
-        public int getModifiers(){return 0;}
-        public boolean isSimulate(){return false;}
-        public boolean is(KeyMapping k){return false;}
-        public boolean is(IJeiKeyMapping k){return false;}
-    };
     private static void check(IRecipeLayoutDrawable<Entry> layout,Map<String,Integer> expected){
         Map<String,Integer> actual=new HashMap<>();
         for(var slot:layout.getRecipeSlotsView().getSlotViews(RecipeIngredientRole.INPUT)){
@@ -42,6 +30,24 @@ final class JeiProbe {
         var result=manager.createRecipeLayoutDrawable(category,target,api.getJeiHelpers().getFocusFactory().getEmptyFocusGroup())
             .orElseThrow(()->new AssertionError("invalid layout "+target.blueprint().path()));
         result.setPosition(0,0);return result;
+    }
+    @SuppressWarnings("unchecked")
+    private static IRecipeLayoutDrawable<Entry> shown(Minecraft mc)throws Exception{
+        require(mc.screen!=null,"JEI screen not open");
+        var layoutsField=mc.screen.getClass().getDeclaredField("layouts");
+        layoutsField.setAccessible(true);
+        Object layouts=layoutsField.get(mc.screen);
+        var listField=layouts.getClass().getDeclaredField("recipeLayoutsWithButtons");
+        listField.setAccessible(true);
+        var list=(List<?>)listField.get(layouts);
+        require(!list.isEmpty(),"no rendered JEI recipe layout");
+        Object first=list.getFirst();
+        var active=(IRecipeLayoutDrawable<?>)first.getClass().getMethod("recipeLayout").invoke(first);
+        require(active.getRecipe() instanceof Entry,"unexpected displayed JEI recipe "+active.getRecipe());
+        return (IRecipeLayoutDrawable<Entry>)active;
+    }
+    private static boolean click(Minecraft mc,double x,double y){
+        return mc.screen.mouseClicked(x,y,0)&&mc.screen.mouseReleased(x,y,0);
     }
     private static void show(MultiblockBlueprint bp,int tiers,Map<Role,String> choice){
         var api=MatrixJei.runtime;
@@ -62,8 +68,7 @@ final class JeiProbe {
         }
         require(manager.createRecipeLookup(MatrixJei.MATRIX_TYPE).get().count()==6,"matrix tiers");
         require(manager.createRecipeLookup(MatrixJei.COMPAT_TYPE).get().findAny().isPresent(),"compatibility tab empty");
-        tower=layout(Entry.build(CHEMICAL_TOWER,3,SiteProbe.option()));
-        check(tower,SiteProbe.bill());
+        check(layout(Entry.build(CHEMICAL_TOWER,3,SiteProbe.option())),SiteProbe.bill());
         RunningBook.inspect(ClientQuestFile.INSTANCE,mc.level,LiveRecipes.expected());
         pass("JEI "+recipes.size()+" stage-specific bills, process categories, compatibility, six matrices and live client quest graph");
     }
@@ -88,18 +93,23 @@ final class JeiProbe {
             }
             case 3 -> {
                 ClientProbe.shot("chemical-three");
-                require(tower.getInputHandler().handleMouseDragged(66,78,CLICK.getKey(),73,14),"drag ignored");
-                require(tower.getInputHandler().handleMouseScrolled(68,79,0,1),"zoom ignored");
-                require(tower.getInputHandler().handleInput(99,141,CLICK),"cut ignored");
-                require(tower.getInputHandler().handleInput(99,141,CLICK),"second cut ignored");
-                check(tower,SiteProbe.bill());
+                var live=shown(mc);
+                var rect=live.getRect();
+                double ox=rect.getX(),oy=rect.getY();
+                require(mc.screen.mouseDragged(ox+66,oy+78,0,73,14),"drag ignored");
+                require(mc.screen.mouseScrolled(ox+68,oy+79,0,1),"zoom ignored");
+                require(click(mc,ox+99,oy+141),"cut ignored");
+                require(click(mc,ox+99,oy+141),"second cut ignored");
+                check(live,SiteProbe.bill());
             }
             case 4 -> {
                 ClientProbe.shot("chemical-slice");
-                require(tower.getInputHandler().handleInput(244,141,CLICK),"pin ignored");
+                var live=shown(mc);
+                var rect=live.getRect();
+                require(click(mc,rect.getX()+244,rect.getY()+141),"pin ignored");
                 var pin=AssemblyView.saved(CHEMICAL_TOWER);
                 require(pin!=null&&pin.tiers()==3&&pin.mode()==AssemblyView.SLICE&&pin.yaw()!=147&&pin.zoom()>1
-                    &&pin.choices().equals(tower.getRecipe().palette()),"drawing lost selection "+pin);
+                    &&pin.choices().equals(live.getRecipe().palette()),"drawing lost selection "+pin);
                 show(PLANETARY_TOWER,1,Map.of());
             }
             case 5 -> {ClientProbe.shot("planetary-jei");show(INTERSTELLAR_TOWER,1,Map.of());}

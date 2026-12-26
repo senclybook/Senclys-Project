@@ -30,7 +30,7 @@ def bundle(verified=None):
         build()
     else:
         import release_check
-        release_check.verify(verified)
+        report = release_check.verify(verified)
     for name in modules:
         validate_module(DIST / name)
 
@@ -66,6 +66,24 @@ def bundle(verified=None):
     patch.append((ROOT / "README.md", "README.md"))
     patch.append((ROOT / "docs/qa/upgrade.md", "升级与回退.md"))
     patch.append((ROOT / "docs/data/rename.tsv", "旧件对照.tsv"))
+    if verified is not None:
+        # Generate the per-side file list from what actually joined the local server.
+        import build as b
+        from qa import harness
+        proof = release_check.report_path(verified).parent
+        server = {path.name for path in (proof / "fleet/mods").glob("*.jar")}
+        expected = {entry["file"] for k, entry in b.LOCK.items() if k not in harness.CLIENT_ONLY}
+        if server != expected | set(modules):
+            raise ValueError("Server dependencies do not match the tested installation")
+        manifest = DIST / f"Sencly-Project-{RELEASE}-files.tsv"
+        lines = ["安装位置\t文件\tSHA-256"]
+        for key, entry in sorted(b.LOCK.items()):
+            side = "双端" if key not in harness.CLIENT_ONLY else "客户端"
+            lines.append(f"{side}\tmods/{entry['file']}\t{entry['sha256']}")
+        for name, checksum in report["release"]["files"].items():
+            lines.append(f"双端\t{name}\t{checksum}")
+        manifest.write_text("\n".join(lines)+"\n", encoding="utf-8-sig")
+        patch.append((manifest, "双端文件清单.tsv"))
     archive("update-from-9640e10", patch)
 
 

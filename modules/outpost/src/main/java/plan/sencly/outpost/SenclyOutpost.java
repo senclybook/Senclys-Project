@@ -19,6 +19,7 @@ import plan.sencly.SenclyHooks;
 public final class SenclyOutpost {
     public SenclyOutpost(IEventBus bus) {
         ArcSentry.register(bus);
+        DefenseTurrets.register(bus);
         Relay.register(bus);
         Skimmer.register(bus);
         SenclyHooks.outpost = new SenclyHooks.Outpost() {

@@ -1,0 +1,20 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "planetary_logistics",
+  "category": "misc",
+  "pattern": [
+    "T T",
+    "TPT",
+    "FAF"
+  ],
+  "key": {
+    "T": { "item": "sencly:titanium_frame" },
+    "P": { "item": "sencly:photonic_core" },
+    "F": { "item": "sencly:alloy_steel" },
+    "A": { "item": "sencly_outpost:arc_sentry" }
+  },
+  "result": {
+    "id": "sencly_outpost:mortar_silo",
+    "count": 1
+  }
+}

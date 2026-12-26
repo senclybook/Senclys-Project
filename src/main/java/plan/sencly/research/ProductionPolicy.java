@@ -23,11 +23,11 @@ public final class ProductionPolicy {
         bind("chemistry","pitch fuel_pellet solar_panel crude_oil synthesis_gas hydrogen silica_slurry distillate heavy_oil spent_wash");
         bind("wet_separation","contact_bed nickel_mesh pump_rotor leach_residue nickel_oxide nickel_ingot sulfur_dust copper_concentrate spent_catalyst oxygen sulfur_dioxide sulfur_trioxide sulfuric_solution nickel_solution copper_solution");
         bind("structure","organic_crystal graphene coolant");
-        bind("precision","jam_alarm photoresist");
+        bind("precision","jam_alarm photoresist sencly_outpost:laser_turret");
         bind("shipbuilding","propellant");
         bind("interstellar_flight","titanium_concentrate");
         bind("titanium_metallurgy","sencly_stellaris:titanium_dust titanium_crystal");
-        bind("orbital_fabrication","carbon_nanotube");
+        bind("orbital_fabrication","carbon_nanotube vector_jetpack");
         bind("distillation","cracking_catalyst light_fraction");
         bind("continuous_chemistry","polymer_catalyst polyethylene ethylene");
         bind("cold_chain","deuterium");
@@ -36,7 +36,8 @@ public final class ProductionPolicy {
         bind("energy","sencly_outpost:arc_sentry");
         bind("flight_gear","thermal_jacket regulator sealed_liner magnetic_sole");
         bind("titanium_metallurgy","extractor_mk3 pulse_head cargo_brace");
-        bind("interstellar_logistics","cargo_carousel");
+        bind("planetary_logistics","sencly_outpost:mortar_silo sencly_outpost:he_shell");
+        bind("interstellar_logistics","cargo_carousel sencly_outpost:shield_generator");
         bind("precision","sensor_head radiator_panel thermal_tile flight_cell heat_exchanger sealed_manifold valve_bank clean_casing");
         bind("structure","insulating_tape process_seal energy_cell energy_exchanger");
         bind("shipbuilding","launch_cradle structural_rib fuel_injector magnetic_nozzle vacuum_joint");

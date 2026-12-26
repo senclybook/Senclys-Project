@@ -9,5 +9,19 @@
   "block.sencly_outpost.relay": "Route Relay",
   "tip.sencly_outpost.relay": "27 slots · Bind a hub or an outpost with the dispatcher.",
   "tip.sencly_outpost.command": "Use it again to plan a defense. Side belts extract rounds only.",
-  "entity.sencly_outpost.skimmer": "Tide Skimmer"
+  "entity.sencly_outpost.skimmer": "Tide Skimmer",
+  "block.sencly_outpost.laser_turret": "Thermal Laser Turret",
+  "item.sencly_outpost.laser_turret": "Thermal Laser Turret",
+  "tip.sencly_outpost.laser": "Grid-powered, ammo-free · 20-block range · Ramping thermal focus (4->15 dmg)",
+  "status.sencly_outpost.laser": "Thermal Laser Turret · %s / %s FE",
+  "block.sencly_outpost.mortar_silo": "Heavy Mortar Silo",
+  "item.sencly_outpost.mortar_silo": "Heavy Mortar Silo",
+  "tip.sencly_outpost.mortar": "Fires HE Shells · 26-block indirect arc · 4.5-block splash AoE",
+  "status.sencly_outpost.mortar": "Heavy Mortar Silo · Shells %s · %s / %s FE",
+  "item.sencly_outpost.he_shell": "HE Mortar Shell",
+  "tip.sencly_outpost.he_shell": "Ammo for Heavy Mortar Silo; auto-extracted from Relay side belts.",
+  "block.sencly_outpost.shield_generator": "Planetary Shield Generator",
+  "item.sencly_outpost.shield_generator": "Planetary Shield Generator",
+  "tip.sencly_outpost.shield": "200,000 FE capacitor · Projects shield dome & recharges up to 5 energy shields in combat",
+  "status.sencly_outpost.shield": "Planetary Shield Generator · %s / %s FE"
 }

@@ -30,9 +30,18 @@ public final class OutpostService {
         return active(r)==null?msg:msg.append(tr("raid.active"));
     }
 
+    static boolean supported(ServerLevel level) {
+        return level.dimension().equals(Level.OVERWORLD)
+            || level.dimension().location().toString().startsWith(plan.sencly.SectorAtlas.PREFIX);
+    }
+
+    static boolean offworld(ServerLevel level) {
+        return level.dimension().location().toString().startsWith(plan.sencly.SectorAtlas.PREFIX);
+    }
+
     public static void interact(Route r, ServerPlayer p, BlockPos pos, boolean shift) {
         ServerLevel level = p.serverLevel();
-        if (!level.dimension().equals(Level.OVERWORLD)) {
+        if (!supported(level)) {
             tell(p,tr("not_home"));
             return;
         }
@@ -54,17 +63,28 @@ public final class OutpostService {
         if (shift) {
             if (!atHome && !atFront) {tell(p,tr("raid.not_bound"));return;}
             var oldFront = r.front;
-            if (atHome) r.home = null;
+            if (atHome || offworld(level)) r.home = null;
             r.front = null;
             Relay.refresh(level,r,pos);
             Relay.refresh(level,r,oldFront);
             r.setDirty();
             tell(p,tr(atHome?"raid.clear_home":"raid.clear_front"));
+        } else if (offworld(level) && r.front == null) {
+            // Standalone exoplanet frontier beacon: binds directly without requiring a 48-80m home barrel!
+            r.home = pos;
+            r.front = pos;
+            plan.sencly.research.Research.record(level,plan.sencly.research.Research.teamId(p),"front_online");
+            Relay.refresh(level,r,pos);
+            r.setDirty();
+            tell(p,tr("raid.relay"));
         } else if (r.home == null) {
             r.home = pos;
             Relay.refresh(level,r,pos);
             r.setDirty();
             tell(p,tr("raid.created",48,80));
+        } else if (atFront) {
+            if (level.getBlockEntity(pos) instanceof Relay.Station) DefenseNet.open(p,r);
+            else start(p,r,p.getOffhandItem().is(Sencly.CORE.get()));
         } else if (atHome) {
             tell(p, status(r));
         } else if (r.front == null) {
@@ -75,9 +95,6 @@ public final class OutpostService {
             Relay.refresh(level,r,pos);
             r.setDirty();
             tell(p,tr(level.getBlockEntity(pos) instanceof Relay.Station?"raid.relay":"raid.barrel"));
-        } else if (atFront) {
-            if (level.getBlockEntity(pos) instanceof Relay.Station) DefenseNet.open(p,r);
-            else start(p,r,p.getOffhandItem().is(Sencly.CORE.get()));
         } else tell(p,status(r).append(tr("raid.reset")));
     }
 
@@ -89,7 +106,7 @@ public final class OutpostService {
         if (surge && !p.getOffhandItem().is(Sencly.CORE.get())) { tell(p,tr("raid.need_core")); return; }
         if (!Raid.canDeploy(level,route.front)) { tell(p,tr("raid.no_ground")); return; }
         if (!takePlate(route,level)) { tell(p,tr("raid.no_plate")); return; }
-        route.activeRaid = new Raid(route.front,surge,p.getUUID());
+        route.activeRaid = new Raid(route.front,surge,p.getUUID(),offworld(level));
         Relay.refresh(level,route,route.front);
         DefenseNet.invalidate(level);
         tell(p,tr(surge?"raid.surge_on":"raid.started"));

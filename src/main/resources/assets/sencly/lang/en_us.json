@@ -2442,5 +2442,17 @@
   "proof.sencly.telemetry_opened": "Press P to open the Factory Telemetry dashboard",
   "proof.sencly.blueprint_pasted": "Paste a factory line using the Factory Blueprint",
   "proof.sencly.priority_routed": "Route an item through a Priority Splitter",
-  "proof.sencly.site_packed": "Pack a multiblock structure with the Projector"
+  "proof.sencly.site_packed": "Pack a multiblock structure with the Projector",
+  "item.sencly.vector_jetpack": "Vector Jetpack Mk.II",
+  "tip.sencly.vector_jetpack": "Icarus-grade titanium vector thruster (120,000 FE). Sneak mid-air for Hover-Build stabilization; EVA suit compatible.",
+  "text.sencly.perk.armor": "Composite Armor %s",
+  "text.sencly.perk.armor.effect": "Max Health +%s",
+  "text.sencly.perk.safe_fall": "Magnetic Fall Dampener %s",
+  "text.sencly.perk.safe_fall.effect": "Safe Fall Distance +%s blocks",
+  "text.sencly.raid.overlord": "Offworld Hive Overlord",
+  "proof.sencly.laser_defense": "Engage raiders with a Thermal Laser Turret",
+  "proof.sencly.mortar_barrage": "Fire an HE Shell from a Heavy Mortar Silo",
+  "proof.sencly.shield_online": "Recharge outpost shields via a Planetary Shield Generator",
+  "proof.sencly.offworld_defense": "Win an offworld defense raid on an exoplanet",
+  "proof.sencly.vector_flight": "Fly or hover using the Vector Jetpack Mk.II"
 }

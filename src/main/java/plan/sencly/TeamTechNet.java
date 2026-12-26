@@ -166,6 +166,8 @@ public final class TeamTechNet {
             case STRIDE -> "sencly:jetpack";
             case DIG -> "sencly:extractor";
             case REACH -> "sencly:wrench";
+            case ARMOR -> "sencly:eva_chest";
+            case SAFE_FALL -> "sencly:eva_boots";
         };
     }
 
@@ -193,11 +195,14 @@ public final class TeamTechNet {
             var t=n.track();
             int current=personal==null?-1:PersonalTech.rank(personal,t);
             int cost=n.tier().cost();
+            String mat=n.tier().matrix();
             List<String> parents=n.rank()==1?List.of():List.of(t.id+"_"+(n.rank()-1));
             nodes.add(new Node(n.id(),t.id,parents,
                 Integer.toString(t.step*n.rank()),iconForPersonal(t),CAT_PERSONAL,n.rank(),t.ordinal(),n.rank()-1,
-                n.tier().matrix().equals("power_data")?cost:0,n.tier().matrix().equals("material_data")?cost:0,
-                n.tier().matrix().equals("fabrication_data")?cost:0,0,0,0,current>=n.rank(),current+1==n.rank()));
+                mat.equals("power_data")?cost:0,mat.equals("material_data")?cost:0,
+                mat.equals("fabrication_data")?cost:0,mat.equals("routing_data")?cost:0,
+                mat.equals("orbital_data")?cost:0,mat.equals("deep_space_data")?cost:0,
+                current>=n.rank(),current+1==n.rank()));
         }
         // Infinite deep-space research tracks (gated on universe_matrix).
         var infLevels=Research.infiniteLevels(p,team);

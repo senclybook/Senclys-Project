@@ -24,7 +24,7 @@ final class CreativeTabs {
             .displayItems((parameters, output) -> {
                 // Get equipped and set up a mine.
                 add(output, "sencly", "terminal", "wrench", "power_cell", "visor", "extractor",
-                    "jetpack", "charging_dock", "visor_mk2", "extractor_mk2", "extractor_mk3", "eva_helmet", "eva_chest", "eva_legs", "eva_boots", "miner", "miner_mk2", "miner_mk3",
+                    "jetpack", "vector_jetpack", "charging_dock", "visor_mk2", "extractor_mk2", "extractor_mk3", "eva_helmet", "eva_chest", "eva_legs", "eva_boots", "miner", "miner_mk2", "miner_mk3",
                     "prism_deposit","meteoric_ore","copper_deposit", "iron_deposit", "coal_deposit", "redstone_deposit");
                 if (BuiltInRegistries.ITEM.containsKey(Industry.RAW_TITANIUM))
                     add(output, "sencly", "titanium_deposit");
@@ -81,7 +81,7 @@ final class CreativeTabs {
                     "line_arm", "ejector_rail", "receiver_mirror", "silo_brace");
                 if (ModList.get().isLoaded("sencly_outpost")) {
                     add(output, "sencly", "star_core");
-                    add(output, "sencly_outpost", "relay", "arc_sentry", "coil_round");
+                    add(output, "sencly_outpost", "relay", "arc_sentry", "coil_round", "laser_turret", "mortar_silo", "he_shell", "shield_generator");
                 }
             }).build());
     }

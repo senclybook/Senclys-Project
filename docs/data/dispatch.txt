@@ -231,12 +231,17 @@ w9 create:crushed_raw_iron -|留下碎铁|A sample of crushed iron|拿一份碎�
 >819
 1371 extractor_mk3 order_process_pulse_upgrade|穿过尘雾|Through the dust|让装备台装上脉冲采掘头。高阶工具扩大了作业范围，依然需要维修和补电。|Fit the pulse head at a service bench. Its longer reach still depends on regular repairs and power.
 1372 service_kit order_process_repair_extractor_mk3/order_process_repair_eva_chest/order_process_repair_jetpack|把旧装备带回来|Bring it back worn|让装备台完成一次脉冲开采器、机动背甲或喷气背包的维修。电量和磨损分开处理，修好后再去充电。|Repair a pulse extractor, powered chest rig or jetpack at the bench. A repair restores durability. Recharge separately.
+1420 vector_jetpack vector_flight|伊卡洛斯矢量背包|Vector Jetpack Mk.II|制作矢量飞行背包（120,000 FE 超大续航），空中潜行即可开启零坠落悬停施工模式，高空铺设多方块与观星台再无压力。|Craft the Vector Jetpack Mk.II (120,000 FE) and hold Sneak mid-air to enter Hover-Build stabilization mode.
 >1
 5 sencly_outpost:relay front_online|安全区之外|Beyond the safe zone|用调度器给母港和前哨设好站点。这里只记录绑定，波次要等你主动开启。和平模式也能布置补给线。|Bind a home station and an outpost with the terminal. This only registers the sites. Waves wait for your signal and supply lines work on Peaceful.
 911 sencly_outpost:coil_round -|值班弹药|A watch supply|愿意参加防守就备一枚磁轨弹。把其余弹药送到前哨，留出一条通向炮位的补给线。|If you plan to defend the site, carry a coil round and route the rest to the sentry line.
 912 sencly_outpost:arc_sentry -|把火力摆在前面|Cover the approach|准备一座前线炮台。给敌人可能接近的方向留出射界，把货仓放在后方。|Carry a sentry for the front. Keep its field of fire clear and place stores behind it.
 6 star_core defense|守到最后|Hold the line|主动发起防守并守到结束。站点缺料时先恢复补给，下一次开战的时间由你决定。|Start a defense and hold until it ends. Restore supply before the next battle. The timing is yours.
 913 star_core stormbreak|风暴过后|After the storm|用星核碎片发起强潮并守住前哨。撤退不会取消之前已签收的货单。|Activate a surge with a core fragment and defend the outpost. Withdrawing never erases completed waybills.
+1421 sencly_outpost:laser_turret laser_defense|聚焦热能光束|Thermal laser|部署热能激光塔，直连电网免弹药拦截，持续锁敌将逐级提升灼烧功率。|Deploy a Thermal Laser Turret powered directly from the grid—no ammo needed, ramping damage on sustained focus.
+1422 sencly_outpost:mortar_silo mortar_barrage|覆盖式火炮支援|Mortar barrage|部署重型迫击炮井并装填高爆炮弹，26 格超远曲射溅射可迅速瓦解重甲卫士集群。|Deploy a Heavy Mortar Silo loaded with HE Shells for 26-block indirect splash artillery against heavy waves.
+1423 sencly_outpost:shield_generator shield_online|行星护盾穹顶|Planetary shield|部署行星护盾发生器并接入高压电网，战斗期间自动充能最多 5 层能量护盾，替代手动补铜板。|Power a Planetary Shield Generator to project an energy dome and auto-recharge up to 5 shield layers in combat.
+1424 sencly_outpost:relay offworld_defense|异星前哨反击战|Offworld defense|在异星矿区放下航路基站并用调度器激活，打退含破盾干扰机与巢穴首领的异星星潮，赢取双倍星核碎片。|Activate an outpost relay on an exoplanet and defeat an offworld swarm with Breakers and Overlords for bonus star cores.
 >1322
 404 sencly_outpost:relay field_supply|和平值守|A quiet watch|把收货站设在前哨附近，让本队货物抵达。边区自持研究也承认这份补给记录，全程可以不开战。|Place a receiving station near the outpost. Deliver team supplies there. Frontier Supply recognizes this receipt without starting a battle.
 >7

@@ -104,7 +104,7 @@ final class FieldKit {
 
     // The same stack data drives the FE capability, hotbar and extraction checks.
     record Battery(ItemStack stack) implements IEnergyStorage {
-        @Override public int getMaxEnergyStored() { return stack.getItem() instanceof Extractor tool ? tool.capacity : stack.getItem() instanceof Jetpack ? Jetpack.CAPACITY : stack.is(WorkshopGear.CHEST.get()) ? WorkshopGear.RIG_CAPACITY : Cell.CAPACITY; }
+        @Override public int getMaxEnergyStored() { return stack.getItem() instanceof Extractor tool ? tool.capacity : stack.getItem() instanceof Jetpack ? Jetpack.CAPACITY : stack.is(WorkshopGear.VECTOR_JETPACK.get()) ? WorkshopGear.VECTOR_CAPACITY : stack.is(WorkshopGear.CHEST.get()) ? WorkshopGear.RIG_CAPACITY : Cell.CAPACITY; }
         @Override public int getEnergyStored() {
             var data=stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY);
             if(stack.getItem() instanceof Cell) return Math.clamp(data.copyTag().getInt("stored"),0,Cell.CAPACITY);

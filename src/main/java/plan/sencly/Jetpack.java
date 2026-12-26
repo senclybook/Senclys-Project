@@ -36,7 +36,7 @@ final class Jetpack extends Item implements Equipable {
 
     static ItemStack equipped(Player player) {
         ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
-        return chest.is(ITEM.get()) || chest.is(WorkshopGear.CHEST.get()) ? chest : ItemStack.EMPTY;
+        return chest.is(ITEM.get()) || chest.is(WorkshopGear.CHEST.get()) || chest.is(WorkshopGear.VECTOR_JETPACK.get()) ? chest : ItemStack.EMPTY;
     }
 
     @Override public EquipmentSlot getEquipmentSlot() { return EquipmentSlot.CHEST; }

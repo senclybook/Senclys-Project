@@ -2444,5 +2444,17 @@
   "proof.sencly.telemetry_opened": "按 P 打开全厂生产与电网统计面板",
   "proof.sencly.blueprint_pasted": "使用产线蓝图册粘贴一次产线",
   "proof.sencly.priority_routed": "使用优先分流合流器完成一次优先/过滤分流",
-  "proof.sencly.site_packed": "使用投影仪一键拆解一次多方块结构"
+  "proof.sencly.site_packed": "使用投影仪一键拆解一次多方块结构",
+  "item.sencly.vector_jetpack": "矢量飞行背包 Mk.II",
+  "tip.sencly.vector_jetpack": "伊卡洛斯级钛合金矢量推进器（120,000 FE）。空中潜行开启零坠落悬停施工，兼容完整舱外服密封。",
+  "text.sencly.perk.armor": "复合材料护甲 %s",
+  "text.sencly.perk.armor.effect": "最大生命值 +%s",
+  "text.sencly.perk.safe_fall": "磁力缓冲减震 %s",
+  "text.sencly.perk.safe_fall.effect": "安全坠落高度 +%s 格",
+  "text.sencly.raid.overlord": "异星巢穴首领",
+  "proof.sencly.laser_defense": "部署并启动热能激光塔拦截敌袭",
+  "proof.sencly.mortar_barrage": "使用重型迫击炮井发射高爆炮弹",
+  "proof.sencly.shield_online": "启动行星护盾发生器为前哨充能护盾",
+  "proof.sencly.offworld_defense": "在异星前哨赢得一次外星黑雾防卫战",
+  "proof.sencly.vector_flight": "穿戴矢量飞行背包 Mk.II 完成动力升空或悬停施工"
 }

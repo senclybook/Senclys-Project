@@ -184,7 +184,8 @@ public final class ArcSentry {
 
         String stateKey() {
             String mode="offline";
-            if (level instanceof ServerLevel sl && sl.dimension() == Level.OVERWORLD) {
+            if (level instanceof ServerLevel sl && (sl.dimension() == Level.OVERWORLD
+                    || sl.dimension().location().toString().startsWith(plan.sencly.SectorAtlas.PREFIX))) {
                 var route = Route.get(sl);
                 if (route.front != null && route.front.distSqr(worldPosition) <= RADIUS * RADIUS) {
                     mode=!sl.hasChunksAt(worldPosition.offset(-1,0,-1),worldPosition.offset(1,0,1))?"unloaded":

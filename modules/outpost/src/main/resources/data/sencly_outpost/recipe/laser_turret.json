@@ -1,0 +1,21 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "precision",
+  "category": "misc",
+  "pattern": [
+    " L ",
+    "CPC",
+    "FAF"
+  ],
+  "key": {
+    "L": { "item": "sencly:focus_lens" },
+    "C": { "item": "sencly:coil" },
+    "P": { "item": "sencly:particle_container" },
+    "F": { "item": "sencly:sealed_frame" },
+    "A": { "item": "sencly_outpost:arc_sentry" }
+  },
+  "result": {
+    "id": "sencly_outpost:laser_turret",
+    "count": 1
+  }
+}

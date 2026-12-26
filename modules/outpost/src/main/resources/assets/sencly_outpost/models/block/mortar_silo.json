@@ -1,0 +1,15 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "sencly:block/carbon",
+    "carbon": "sencly:block/carbon",
+    "alloy": "sencly:block/alloy",
+    "shell": "sencly:block/shell",
+    "amber": "sencly:block/amber"
+  },
+  "elements": [
+    {"from":[0,0,0],"to":[16,5,16],"faces":{"up":{"texture":"#shell"},"down":{"texture":"#carbon"},"north":{"texture":"#carbon"},"east":{"texture":"#carbon"},"south":{"texture":"#carbon"},"west":{"texture":"#carbon"}}},
+    {"from":[2,5,2],"to":[14,12,14],"faces":{"up":{"texture":"#amber"},"down":{"texture":"#carbon"},"north":{"texture":"#alloy"},"east":{"texture":"#alloy"},"south":{"texture":"#alloy"},"west":{"texture":"#alloy"}}},
+    {"from":[4,12,4],"to":[12,16,12],"faces":{"up":{"texture":"#carbon"},"down":{"texture":"#carbon"},"north":{"texture":"#shell"},"east":{"texture":"#shell"},"south":{"texture":"#shell"},"west":{"texture":"#shell"}}}
+  ]
+}

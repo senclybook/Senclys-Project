@@ -252,7 +252,8 @@ public final class Sencly {
                 tell(p,tr("deposit",cell.display(Production.get(p.level()),p.level().getGameTime())));
             return;
         }
-        if (p.level().dimension()!=Level.OVERWORLD) {
+        if (p.level().dimension()!=Level.OVERWORLD
+                && !p.level().dimension().location().toString().startsWith(SectorAtlas.PREFIX)) {
             tell(p,tr("not_home"));
             return;
         }
@@ -284,7 +285,13 @@ public final class Sencly {
         Route route = Route.get(level);
         if (level.getGameTime()%5==0) {
             var outpost = SenclyHooks.outpost;
-            if (outpost != null) outpost.tick(level, route);
+            if (outpost != null) {
+                for (ServerLevel world : event.getServer().getAllLevels()) {
+                    if (world.dimension()==Level.OVERWORLD || world.dimension().location().toString().startsWith(SectorAtlas.PREFIX)) {
+                        outpost.tick(world, Route.get(world));
+                    }
+                }
+            }
         }
         if (level.getGameTime()%20==0) {
             var arrival = SenclyHooks.arrival;

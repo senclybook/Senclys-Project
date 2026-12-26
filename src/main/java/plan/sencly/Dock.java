@@ -15,7 +15,7 @@ final class Dock extends Machine implements IEnergyStorage {
     Dock(BlockPos pos,BlockState state) { super(pos,state); }
 
     static boolean supports(ItemStack s) {
-        return s.getItem() instanceof FieldKit.Extractor || s.getItem() instanceof Jetpack || s.is(WorkshopGear.CHEST.get()) || s.is(FieldKit.CELL.get());
+        return s.getItem() instanceof FieldKit.Extractor || s.getItem() instanceof Jetpack || s.is(WorkshopGear.CHEST.get()) || s.is(WorkshopGear.VECTOR_JETPACK.get()) || s.is(FieldKit.CELL.get());
     }
     @Override boolean accept(ItemStack stack) {
         if(isFuel(stack)) {

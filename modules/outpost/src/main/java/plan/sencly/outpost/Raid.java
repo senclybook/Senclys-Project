@@ -28,18 +28,26 @@ public final class Raid {
     static final int[] WAVES = {2, 3, 4};
     static final int[] SURGE = {3, 4, 5, 6, 8};
     private final UUID commander;
-    public final boolean surge;
+    public final boolean surge, offworld;
     public int shots, spent, breaches, plates = 1;
     final List<ArcSentry.Battery> sentries = new ArrayList<>();
+    final List<DefenseTurrets.LaserBE> lasers = new ArrayList<>();
+    final List<DefenseTurrets.MortarBE> mortars = new ArrayList<>();
+    final List<DefenseTurrets.ShieldBE> shields = new ArrayList<>();
     final BlockPos front;
     public final List<Skimmer> mobs = new ArrayList<>();
     public int wave = 0, hull = 3, shield = 1, ticks = 0, delay = 40, lifetime = 0;
     boolean shortage;
 
     Raid(BlockPos front, boolean surge, UUID commander) {
+        this(front, surge, commander, false);
+    }
+
+    Raid(BlockPos front, boolean surge, UUID commander, boolean offworld) {
         this.front = front;
         this.surge = surge;
         this.commander = commander;
+        this.offworld = offworld;
     }
 
     int[] waves() { return surge ? SURGE : WAVES; }
@@ -60,12 +68,35 @@ public final class Raid {
         return sentries;
     }
 
+    private void scanAux(ServerLevel level) {
+        lasers.clear(); mortars.clear(); shields.clear();
+        int x=front.getX(), z=front.getZ(), radius=DefenseTurrets.MortarBE.RADIUS;
+        for (int cx=(x-radius)>>4;cx<=(x+radius)>>4;cx++) for (int cz=(z-radius)>>4;cz<=(z+radius)>>4;cz++) {
+            var chunk=level.getChunkSource().getChunkNow(cx,cz);
+            if (chunk == null || !level.shouldTickBlocksAt(ChunkPos.asLong(cx,cz))) continue;
+            for (var pos:chunk.getBlockEntitiesPos()) {
+                double d2 = pos.distSqr(front);
+                if (d2 > radius*radius) continue;
+                var be = chunk.getBlockEntity(pos, LevelChunk.EntityCreationType.CHECK);
+                if (be instanceof DefenseTurrets.LaserBE l && d2 <= DefenseTurrets.LaserBE.RADIUS*DefenseTurrets.LaserBE.RADIUS) lasers.add(l);
+                else if (be instanceof DefenseTurrets.MortarBE m) mortars.add(m);
+                else if (be instanceof DefenseTurrets.ShieldBE s && d2 <= DefenseTurrets.ShieldBE.RADIUS*DefenseTurrets.ShieldBE.RADIUS) shields.add(s);
+            }
+        }
+    }
+
     private void defend(ServerLevel level) {
-        if (sentries.isEmpty()) return;
+        if (sentries.isEmpty() && lasers.isEmpty() && mortars.isEmpty()) return;
         var center = Vec3.atCenterOf(front);
         mobs.sort(Comparator.comparingDouble(h -> h.position().distanceToSqr(center)));
         for (var sentry:sentries) {
             if (level.shouldTickBlocksAt(ChunkPos.asLong(sentry.getBlockPos())) && sentry.engage(level,this)) shots++;
+        }
+        for (var laser:lasers) {
+            if (level.shouldTickBlocksAt(ChunkPos.asLong(laser.getBlockPos())) && laser.engage(level,this)) shots++;
+        }
+        for (var mortar:mortars) {
+            if (level.shouldTickBlocksAt(ChunkPos.asLong(mortar.getBlockPos())) && mortar.engage(level,this)) shots++;
         }
     }
 
@@ -112,14 +143,16 @@ public final class Raid {
             if (h == null) continue;
             h.moveTo(start.getX() + 0.5, start.getY(), start.getZ() + 0.5, 0, 0);
             h.addTag(TAG);
-            boolean leader = surge && wave == SURGE.length && i == 0;
-            boolean guard = surge && wave >= 3 && i % 3 == 0;
-            boolean runner = surge && wave >= 2 && !guard && (i & 1) == 1;
-            double speed = leader ? .145 : guard ? .16 : runner ? .235 : .18;
-            int health = leader ? 56 : guard ? 26 : 8;
-            h.model(leader?Skimmer.LEADER:guard?Skimmer.GUARD:runner?Skimmer.RUNNER:Skimmer.PATROL);
-            if (leader) {
-                h.setCustomName(tr("raid.leader"));
+            boolean overlord = offworld && surge && wave == SURGE.length && i == 0;
+            boolean leader = !overlord && surge && wave == SURGE.length && i == 0;
+            boolean breaker = !overlord && !leader && offworld && wave >= 2 && i % 3 == 1;
+            boolean guard = !overlord && !leader && !breaker && (surge || offworld) && wave >= 3 && i % 3 == 0;
+            boolean runner = !overlord && !leader && !breaker && !guard && (surge || offworld) && wave >= 2 && (i & 1) == 1;
+            double speed = overlord ? .14 : leader ? .145 : breaker ? .22 : guard ? .16 : runner ? .235 : .18;
+            int health = overlord ? 90 : leader ? 56 : breaker ? 20 : guard ? 26 : (offworld ? 12 : 8);
+            h.model(overlord?Skimmer.OVERLORD:leader?Skimmer.LEADER:breaker?Skimmer.BREAKER:guard?Skimmer.GUARD:runner?Skimmer.RUNNER:Skimmer.PATROL);
+            if (overlord || leader) {
+                h.setCustomName(tr(overlord ? "raid.overlord" : "raid.leader"));
                 h.setCustomNameVisible(true);
             }
             h.setYRot((float)Math.toDegrees(Math.atan2(start.getX()-front.getX(),front.getZ()-start.getZ())));
@@ -150,10 +183,20 @@ public final class Raid {
         if (ticks % 4 == 0 || lifetime == 120) {
             sentries.clear();
             sentries.addAll(scan(level,front));
+            scanAux(level);
         }
-        if (++ticks % 16 == 0 && shield < 3) {
-            shortage = !OutpostService.takePlate(r, level);
-            if (!shortage) { shield++; plates++; }
+        if (++ticks % 16 == 0) {
+            int maxShield = shields.isEmpty() ? 3 : DefenseTurrets.ShieldBE.MAX_ENERGY_SHIELDS;
+            if (shield < maxShield) {
+                boolean chargedByGrid = false;
+                for (var gen : shields) {
+                    if (gen.chargeShield(level, this)) { shield++; chargedByGrid = true; shortage = false; break; }
+                }
+                if (!chargedByGrid && shield < 3) {
+                    shortage = !OutpostService.takePlate(r, level);
+                    if (!shortage) { shield++; plates++; }
+                }
+            }
         }
         if (delay > 0) {
             if (delay <= 12 && delay % 4 == 0) for (var entry : approach(level))
@@ -171,7 +214,8 @@ public final class Raid {
                 if (!h.isAlive()) { it.remove(); continue; }
                 if (h.position().distanceToSqr(Vec3.atCenterOf(front)) <= 2.25 * 2.25) {
                     breaches++;
-                    if (shield > 0) shield--; else hull--;
+                    int impact = h.model() == Skimmer.BREAKER ? 2 : 1;
+                    if (shield > 0) shield = Math.max(0, shield - impact); else hull--;
                     level.sendParticles(ParticleTypes.ELECTRIC_SPARK, h.getX(), h.getY() + 1, h.getZ(), 14, 0.4, 0.4, 0.4, 0.2);
                     h.discard();
                     it.remove();
@@ -220,7 +264,12 @@ public final class Raid {
                 plan.sencly.research.Research.record(level,plan.sencly.research.Research.teamId(player),"defense");
             if (!winners.isEmpty()) {
                 var recipient = winners.stream().filter(p -> p.getUUID().equals(commander)).findFirst().orElse(winners.getFirst());
-                Sencly.give(recipient, new ItemStack(Sencly.CORE.get(), surge ? 3 : 1));
+                int cores = offworld ? (surge ? 5 : 2) : (surge ? 3 : 1);
+                Sencly.give(recipient, new ItemStack(Sencly.CORE.get(), cores));
+                if (offworld) {
+                    for (var player : winners) if (!player.isSpectator() && player.isAlive())
+                        plan.sencly.research.Research.record(level, plan.sencly.research.Research.teamId(player), "offworld_defense");
+                }
                 if (surge) {
                     for(var player:winners)if(!player.isSpectator()&&player.isAlive())
                         plan.sencly.research.Research.record(level,plan.sencly.research.Research.teamId(player),"stormbreak");

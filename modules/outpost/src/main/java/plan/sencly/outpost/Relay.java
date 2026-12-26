@@ -60,9 +60,9 @@ public final class Relay {
         var state = level.getBlockState(pos);
         if (!state.is(BLOCK.get())) return;
         int role = 0;
-        if (level.dimension() == Level.OVERWORLD) {
-            if (pos.equals(route.home)) role = 1;
-            else if (pos.equals(route.front)) role = route.activeRaid == null ? 2 : 3;
+        if (level.dimension() == Level.OVERWORLD || level.dimension().location().toString().startsWith(plan.sencly.SectorAtlas.PREFIX)) {
+            if (pos.equals(route.front)) role = route.activeRaid == null ? 2 : 3;
+            else if (pos.equals(route.home)) role = 1;
         }
         if (role != state.getValue(ROLE)) level.setBlock(pos, state.setValue(ROLE,role), Block.UPDATE_CLIENTS);
     }
@@ -88,7 +88,9 @@ public final class Relay {
                 return inventory().insertItem(slot,stack,simulate);
             }
             @Override public ItemStack extractItem(int slot,int count,boolean simulate) {
-                return getStackInSlot(slot).is(ArcSentry.ROUND.get()) ? inventory().extractItem(slot,count,simulate) : ItemStack.EMPTY;
+                var st = getStackInSlot(slot);
+                return (st.is(ArcSentry.ROUND.get()) || st.is(DefenseTurrets.HE_SHELL.get()))
+                    ? inventory().extractItem(slot,count,simulate) : ItemStack.EMPTY;
             }
         };
         private String log = "";

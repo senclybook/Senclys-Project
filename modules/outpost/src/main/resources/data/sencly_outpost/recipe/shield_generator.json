@@ -1,0 +1,21 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "interstellar_logistics",
+  "category": "misc",
+  "pattern": [
+    " P ",
+    "TCT",
+    "GMG"
+  ],
+  "key": {
+    "P": { "item": "sencly:photonic_core" },
+    "T": { "item": "sencly:titanium_frame" },
+    "C": { "item": "sencly:casimir_crystal" },
+    "G": { "item": "sencly:grid_cell" },
+    "M": { "item": "sencly:maglev_motor" }
+  },
+  "result": {
+    "id": "sencly_outpost:shield_generator",
+    "count": 1
+  }
+}

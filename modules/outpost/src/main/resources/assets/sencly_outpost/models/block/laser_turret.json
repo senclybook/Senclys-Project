@@ -1,0 +1,16 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "sencly:block/alloy",
+    "carbon": "sencly:block/carbon",
+    "alloy": "sencly:block/alloy",
+    "amber": "sencly:block/amber",
+    "lamp": "sencly:block/lamp"
+  },
+  "elements": [
+    {"from":[0,0,0],"to":[16,4,16],"faces":{"up":{"texture":"#alloy"},"down":{"texture":"#carbon"},"north":{"texture":"#carbon"},"east":{"texture":"#carbon"},"south":{"texture":"#carbon"},"west":{"texture":"#carbon"}}},
+    {"from":[3,4,3],"to":[13,9,13],"faces":{"up":{"texture":"#alloy"},"down":{"texture":"#carbon"},"north":{"texture":"#alloy"},"east":{"texture":"#alloy"},"south":{"texture":"#alloy"},"west":{"texture":"#alloy"}}},
+    {"from":[5,9,5],"to":[11,15,11],"faces":{"up":{"texture":"#amber"},"down":{"texture":"#carbon"},"north":{"texture":"#amber"},"east":{"texture":"#amber"},"south":{"texture":"#amber"},"west":{"texture":"#amber"}}},
+    {"from":[6,11,1],"to":[10,14,15],"faces":{"up":{"texture":"#lamp"},"down":{"texture":"#lamp"},"north":{"texture":"#lamp"},"east":{"texture":"#carbon"},"south":{"texture":"#lamp"},"west":{"texture":"#carbon"}},"shade":false,"light_emission":14}
+  ]
+}

@@ -44,11 +44,13 @@ gate	sencly:graphene	structure
 gate	sencly:coolant	structure
 gate	sencly:jam_alarm	precision
 gate	sencly:photoresist	precision
+gate	sencly_outpost:laser_turret	precision
 gate	sencly:propellant	shipbuilding
 gate	sencly:titanium_concentrate	interstellar_flight
 gate	sencly_stellaris:titanium_dust	titanium_metallurgy
 gate	sencly:titanium_crystal	titanium_metallurgy
 gate	sencly:carbon_nanotube	orbital_fabrication
+gate	sencly:vector_jetpack	orbital_fabrication
 gate	sencly:cracking_catalyst	distillation
 gate	sencly:light_fraction	distillation
 gate	sencly:polymer_catalyst	continuous_chemistry
@@ -66,7 +68,10 @@ gate	sencly:magnetic_sole	flight_gear
 gate	sencly:extractor_mk3	titanium_metallurgy
 gate	sencly:pulse_head	titanium_metallurgy
 gate	sencly:cargo_brace	titanium_metallurgy
+gate	sencly_outpost:mortar_silo	planetary_logistics
+gate	sencly_outpost:he_shell	planetary_logistics
 gate	sencly:cargo_carousel	interstellar_logistics
+gate	sencly_outpost:shield_generator	interstellar_logistics
 gate	sencly:sensor_head	precision
 gate	sencly:radiator_panel	precision
 gate	sencly:thermal_tile	precision

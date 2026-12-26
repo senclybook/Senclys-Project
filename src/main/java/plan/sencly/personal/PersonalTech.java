@@ -38,17 +38,21 @@ public final class PersonalTech {
     private static final String ROOT = "sencly_personal";
 
     public enum Track {
-        STRIDE("stride", () -> Attributes.MOVEMENT_SPEED, 5),
-        DIG("dig", () -> Attributes.BLOCK_BREAK_SPEED, 15),
-        REACH("reach", () -> Attributes.BLOCK_INTERACTION_RANGE, 1);
+        STRIDE("stride", () -> Attributes.MOVEMENT_SPEED, 5, false),
+        DIG("dig", () -> Attributes.BLOCK_BREAK_SPEED, 15, false),
+        REACH("reach", () -> Attributes.BLOCK_INTERACTION_RANGE, 1, true),
+        ARMOR("armor", () -> Attributes.MAX_HEALTH, 2, true),
+        SAFE_FALL("safe_fall", () -> Attributes.SAFE_FALL_DISTANCE, 2, true);
 
         public final String id;
         final Supplier<Holder<Attribute>> attribute;
         public final int step;
-        Track(String id,Supplier<Holder<Attribute>> attribute,int step) {
+        public final boolean flat;
+        Track(String id,Supplier<Holder<Attribute>> attribute,int step,boolean flat) {
             this.id = id;
             this.attribute = attribute;
             this.step = step;
+            this.flat = flat;
         }
         public Component effect(int rank) { return tr("perk."+id+".effect",step*rank); }
         public Component title(int rank) { return tr("perk."+id,rank); }
@@ -60,7 +64,6 @@ public final class PersonalTech {
                 instance.removeModifier(key);
                 return;
             }
-            boolean flat = this == REACH;
             instance.addOrUpdateTransientModifier(new AttributeModifier(key,
                     flat ? rank * step : rank * step / 100.0,
                     flat ? AttributeModifier.Operation.ADD_VALUE : AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
@@ -71,7 +74,10 @@ public final class PersonalTech {
     public static final List<Tier> TIERS = List.of(
             new Tier("power_data",4),
             new Tier("material_data",8),
-            new Tier("fabrication_data",8));
+            new Tier("fabrication_data",8),
+            new Tier("routing_data",10),
+            new Tier("orbital_data",12),
+            new Tier("deep_space_data",12));
 
     public record Node(Track track, int rank) {
         public String id() { return track.id + "_" + rank; }

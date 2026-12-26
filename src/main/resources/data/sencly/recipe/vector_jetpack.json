@@ -1,0 +1,21 @@
+{
+  "type": "sencly:research_shaped",
+  "requires": "orbital_fabrication",
+  "category": "equipment",
+  "pattern": [
+    "TPT",
+    "MEM",
+    "TCT"
+  ],
+  "key": {
+    "T": { "item": "sencly:titanium_frame" },
+    "P": { "item": "sencly:photonic_core" },
+    "M": { "item": "sencly:maglev_motor" },
+    "E": { "item": "sencly:eva_chest" },
+    "C": { "item": "sencly:carbon_nanotube" }
+  },
+  "result": {
+    "id": "sencly:vector_jetpack",
+    "count": 1
+  }
+}

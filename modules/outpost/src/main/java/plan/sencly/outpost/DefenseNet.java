@@ -94,7 +94,7 @@ public final class DefenseNet {
             if (session==null || order.id!=session.id) return;
             sessions.remove(p);
             if (order.plan!=3 && order.plan!=5) return;
-            var r=Route.get(p.server.overworld());
+            var r=Route.get(p.serverLevel());
             if (!valid(p,r,session)) return;
             OutpostService.start(p,r,order.plan==5);
         });
@@ -103,7 +103,7 @@ public final class DefenseNet {
     private static boolean valid(ServerPlayer p,Route r,Session session) {
         var level=p.serverLevel();
         return session.front.equals(r.front) && session.home.equals(r.home) && r.activeRaid==null
-            && p.isAlive() && !p.isSpectator() && p.mayBuild() && level.dimension()==Level.OVERWORLD
+            && p.isAlive() && !p.isSpectator() && p.mayBuild() && OutpostService.supported(level)
             && level.getGameTime()<session.until && p.distanceToSqr(Vec3.atCenterOf(r.front))<=36
             && p.getMainHandItem().is(Sencly.TERMINAL.get()) && level.mayInteract(p,r.front)
             && OutpostService.storage(level,r.front) instanceof Relay.Station;

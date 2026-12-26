@@ -101,7 +101,7 @@ public final class TeamTechScreen extends Screen {
         rowHeight=(h-88)/5;
     }
 
-    private int cols(){ return tab==CAT_PERSONAL ? 3 : tab==CAT_INFINITE ? 2 : 4; }
+    private int cols(){ return tab==CAT_PERSONAL ? 6 : tab==CAT_INFINITE ? 2 : 4; }
     private int colStep(){ return (w-6)/cols(); }
 
     @Override public void tick(){
@@ -163,13 +163,13 @@ public final class TeamTechScreen extends Screen {
 
     private int left(Node n){return x+6+colStep()*n.col();}
     private int top(Node n){
-        if(tab==CAT_PERSONAL) return y+44+((h-94)/3)*n.row();
+        if(tab==CAT_PERSONAL) return y+44+((h-94)/5)*n.row();
         if(tab==CAT_INFINITE) return y+54+((h-108)/2)*n.row();
         if(rowHeight<47) return y+44+rowHeight*(n.row()%5);
         return y+54+rowHeight*(n.row()%5);
     }
     private int boxHeight(){
-        if(tab==CAT_PERSONAL) return (h-94)/3-6;
+        if(tab==CAT_PERSONAL) return (h-94)/5-6;
         if(tab==CAT_INFINITE) return (h-108)/2-10;
         return rowHeight-(rowHeight<47?6:18);
     }

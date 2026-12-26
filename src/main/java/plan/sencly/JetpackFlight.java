@@ -96,7 +96,24 @@ final class JetpackFlight {
 
     private static void tick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer p)) return;
+        // Vector Jetpack Mk.II Hover-Build Mode: sneak in mid-air without holding jump to stabilize altitude!
+        ItemStack worn = Jetpack.equipped(p);
         Hold h = held.get(p);
+        if (h == null && worn.is(WorkshopGear.VECTOR_JETPACK.get()) && p.isShiftKeyDown() && !p.onGround()
+                && allowed(p) && !WorkshopGear.wornOut(worn)) {
+            if (new FieldKit.Battery(worn).spend(WorkshopGear.VECTOR_HOVER_COST)) {
+                var v = p.getDeltaMovement();
+                p.setDeltaMovement(v.x, Math.max(-0.015, Math.min(0.03, v.y * 0.35)), v.z);
+                p.hurtMarked = true;
+                p.resetFallDistance();
+                if (p.tickCount % 4 == 0) {
+                    p.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.SOUL_FIRE_FLAME,
+                        p.getX(), p.getY() + 0.4, p.getZ(), 2, 0.18, 0.05, 0.18, 0.01);
+                }
+                plan.sencly.research.Research.record(p.serverLevel(), plan.sencly.research.Research.teamId(p), "vector_flight");
+            }
+            return;
+        }
         if (h == null) return;
         if (!h.valid(p)) {
             end(p,h);
@@ -110,13 +127,16 @@ final class JetpackFlight {
             end(p,h);
             return;
         }
-        if (!new FieldKit.Battery(h.pack).spend(h.pack.is(WorkshopGear.CHEST.get())?WorkshopGear.RIG_COST:Jetpack.COST)) {
+        boolean vector = h.pack.is(WorkshopGear.VECTOR_JETPACK.get());
+        int cost = vector ? WorkshopGear.VECTOR_COST : h.pack.is(WorkshopGear.CHEST.get()) ? WorkshopGear.RIG_COST : Jetpack.COST;
+        if (!new FieldKit.Battery(h.pack).spend(cost)) {
             end(p,h);
             return;
         }
         if(!h.launched){
             var team=plan.sencly.research.Research.teamId(p);
             plan.sencly.research.Research.record(p.serverLevel(),team,"powered_lift");
+            if(vector)plan.sencly.research.Research.record(p.serverLevel(),team,"vector_flight");
             if(WorkshopGear.sealed(p))plan.sencly.research.Research.record(p.serverLevel(),team,"eva_test");
         }
         if(!h.launched||Math.floorMod(p.tickCount-h.start,20)==0)WorkshopGear.wear(h.pack,p);
@@ -127,16 +147,27 @@ final class JetpackFlight {
         double actualY = p.getKnownMovement().y;
         if (actualY >= -0.08) p.resetFallDistance();
         boost(p);
+        if (vector && p.tickCount % 3 == 0) {
+            p.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.SOUL_FIRE_FLAME,
+                p.getX(), p.getY() + 0.35, p.getZ(), 3, 0.22, 0.08, 0.22, 0.02);
+        }
         PacketDistributor.sendToPlayer(p,new Pulse(h.press));
     }
 
-    static double lift(double y) {
-        // Do not dampen a normal jump or externally applied upward impulse.
-        return Math.max(y, Math.min(0.31,y + 0.145));
+    static double lift(double y, boolean vector) {
+        double cap = vector ? 0.42 : 0.31;
+        double step = vector ? 0.175 : 0.145;
+        return Math.max(y, Math.min(cap, y + step));
     }
 
+    static double lift(double y) { return lift(y, false); }
+
     static void boost(Player p) {
+        boolean vector = Jetpack.equipped(p).is(WorkshopGear.VECTOR_JETPACK.get());
         var v = p.getDeltaMovement();
-        p.setDeltaMovement(v.x,p.onGround() ? Math.max(.31,v.y) : lift(v.y),v.z);
+        double vy = p.onGround() ? Math.max(vector ? 0.42 : 0.31, v.y) : lift(v.y, vector);
+        double hx = vector ? Math.clamp(v.x * 1.08, -0.72, 0.72) : v.x;
+        double hz = vector ? Math.clamp(v.z * 1.08, -0.72, 0.72) : v.z;
+        p.setDeltaMovement(hx, vy, hz);
     }
 }

@@ -29,10 +29,14 @@ public final class WorkshopGear {
             List.of(new ArmorMaterial.Layer(ResourceLocation.parse("sencly:eva"))),2F,.05F));
     static final DeferredItem<Shell> HELMET=shell("eva_helmet",Type.HELMET);
     static final DeferredItem<Shell> CHEST=shell("eva_chest",Type.CHESTPLATE);
+    static final DeferredItem<Shell> VECTOR_JETPACK=shell("vector_jetpack",Type.CHESTPLATE);
     static final DeferredItem<Shell> LEGS=shell("eva_legs",Type.LEGGINGS);
     static final DeferredItem<Shell> BOOTS=shell("eva_boots",Type.BOOTS);
     static final int RIG_CAPACITY=24000;
     static final int RIG_COST=60;
+    static final int VECTOR_CAPACITY=120000;
+    static final int VECTOR_COST=35;
+    static final int VECTOR_HOVER_COST=10;
 
     private static DeferredItem<Shell> shell(String id,Type type){
         return Sencly.ITEMS.registerItem(id,p->new Shell(p,type,id));
@@ -40,15 +44,16 @@ public final class WorkshopGear {
     static void register(IEventBus bus){
         MATERIALS.register(bus);
         bus.addListener((RegisterCapabilitiesEvent event)->event.registerItem(Capabilities.EnergyStorage.ITEM,
-            (stack,ctx)->new FieldKit.Battery(stack),CHEST.get()));
+            (stack,ctx)->new FieldKit.Battery(stack),CHEST.get(),VECTOR_JETPACK.get()));
         NeoForge.EVENT_BUS.addListener(WorkshopGear::fall);
         NeoForge.EVENT_BUS.addListener(WorkshopGear::heat);
         NeoForge.EVENT_BUS.addListener(WorkshopGear::hold);
     }
     public static boolean insulated(Player p){return p.getItemBySlot(EquipmentSlot.LEGS).is(LEGS.get());}
     public static boolean sealed(Player p){
+        var chest=p.getItemBySlot(EquipmentSlot.CHEST);
         return insulated(p)&&gripping(p)&&p.getItemBySlot(EquipmentSlot.HEAD).is(HELMET.get())
-            &&p.getItemBySlot(EquipmentSlot.CHEST).is(CHEST.get());
+            &&(chest.is(CHEST.get())||chest.is(VECTOR_JETPACK.get()));
     }
     public static boolean gripping(Player p){return p.getItemBySlot(EquipmentSlot.FEET).is(BOOTS.get());}
     private static void fall(LivingFallEvent event){
@@ -90,7 +95,8 @@ public final class WorkshopGear {
             var repaired=source.copyWithCount(1);repaired.setDamageValue(0);return repaired;
         }
         boolean laser=product.getItem() instanceof FieldKit.Extractor&&source.getItem() instanceof FieldKit.Extractor;
-        boolean rig=product.is(CHEST.get())&&source.is(Jetpack.ITEM.get());
+        boolean rig=(product.is(CHEST.get())&&source.is(Jetpack.ITEM.get()))
+            ||(product.is(VECTOR_JETPACK.get())&&(source.is(CHEST.get())||source.is(Jetpack.ITEM.get())));
         boolean lens=source.getItem() instanceof FieldKit.Visor&&product.getItem() instanceof FieldKit.Visor;
         if(!laser&&!rig&&!lens)return product;
         var next=product.copy();
@@ -108,6 +114,8 @@ public final class WorkshopGear {
         @Override public void appendHoverText(ItemStack stack,TooltipContext ctx,List<Component> tips,TooltipFlag flag){
             super.appendHoverText(stack,ctx,tips,flag);
             if(stack.is(CHEST.get()))tips.add(Component.literal(new FieldKit.Battery(stack).getEnergyStored()+" / "+RIG_CAPACITY+" FE")
+                .withStyle(net.minecraft.ChatFormatting.AQUA));
+            if(stack.is(VECTOR_JETPACK.get()))tips.add(Component.literal(new FieldKit.Battery(stack).getEnergyStored()+" / "+VECTOR_CAPACITY+" FE")
                 .withStyle(net.minecraft.ChatFormatting.AQUA));
             ItemHints.append(tips,id);
         }

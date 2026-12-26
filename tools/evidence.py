@@ -71,6 +71,11 @@ stellar_delivery +freight_return +second_system space_warper
 freight_processed +freight_return +order_process_raw_titanium_sort
 front_online sencly_outpost:relay
 stormbreak +front_online sencly_outpost:arc_sentry sencly_outpost:coil_round
+laser_defense +front_online sencly_outpost:laser_turret
+mortar_barrage +front_online sencly_outpost:mortar_silo sencly_outpost:he_shell
+shield_online +front_online sencly_outpost:shield_generator
+offworld_defense +front_online +alien_landing sencly_outpost:relay sencly_outpost:laser_turret
+vector_flight vector_jetpack
 orbit_design @rail_ejector
 sail_launched +orbit_design solar_sail
 node_online @vertical_silo carrier_rocket

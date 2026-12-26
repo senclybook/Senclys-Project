@@ -37,12 +37,12 @@ public final class PersonalTechTest {
         CompoundTag foreign = new CompoundTag();
         foreign.putInt("otherMod", 99);
         player.put(Player.PERSISTED_NBT_TAG, foreign);
-        check(PersonalTech.nodes().stream().map(PersonalTech.Node::id).distinct().count() == 9, "nodes");
+        check(PersonalTech.nodes().stream().map(PersonalTech.Node::id).distinct().count() == 30, "nodes");
         for (Track track : Track.values()) {
             check(PersonalTech.rank(player, track) == 0, "initial rank");
             AttributeInstance attr = new AttributeInstance(track.attribute.get(), ignored -> {});
             attr.setBaseValue(2);
-            for (int i = 1; i <= 3; i++) {
+            for (int i = 1; i <= PersonalTech.TIERS.size(); i++) {
                 PersonalTech.Node node = new PersonalTech.Node(track, i);
                 var item = BuiltInRegistries.ITEM.getOptional(ResourceLocation.fromNamespaceAndPath("sencly", node.tier().matrix())).orElseThrow();
                 int cost = node.tier().cost();
@@ -58,7 +58,7 @@ public final class PersonalTechTest {
                 check(rank == i && PersonalTech.rank(other, track) == 0 && other.isEmpty(), "round-trip & isolation");
                 check(player.getCompound(Player.PERSISTED_NBT_TAG).getInt("otherMod") == 99, "preserve other data");
                 for (int j = 0; j < 5; j++) track.apply(attr, rank);
-                double expected = 2 + i * switch (track) { case STRIDE -> 0.1; case DIG -> 0.3; case REACH -> 1; };
+                double expected = 2 + i * (track.flat ? track.step : 2.0 * track.step / 100.0);
                 check(attr.getModifiers().size() == 1 && Math.abs(attr.getValue() - expected) < 1e-6, "non-stacking " + node.id());
                 AttributeInstance fresh = new AttributeInstance(track.attribute.get(), ignored -> {});
                 fresh.load(attr.save());
@@ -67,7 +67,7 @@ public final class PersonalTechTest {
                 check(Math.abs(fresh.getValue() - expected) < 1e-6, "restored value");
             }
         }
-        for (Track track : Track.values()) check(PersonalTech.rank(player, track) == 3, "retain other branches");
+        for (Track track : Track.values()) check(PersonalTech.rank(player, track) == PersonalTech.TIERS.size(), "retain other branches");
         other.putString(Player.PERSISTED_NBT_TAG, "invalid");
         check(PersonalTech.rank(other, Track.DIG) < 0, "reject malformed save");
     }

@@ -262,10 +262,15 @@ public final class TieredPower {
             if (o instanceof net.minecraft.server.level.ServerPlayer sp && l.getBlockEntity(pos) instanceof GeneratorBE be) be.bind(sp);
         }
         @Override protected InteractionResult useWithoutItem(BlockState s, Level l, BlockPos pos, Player p, BlockHitResult h) {
+            if (!p.getMainHandItem().isEmpty()) return InteractionResult.PASS;
             if (!l.isClientSide && l.getBlockEntity(pos) instanceof WindBE be) {
                 if (p instanceof net.minecraft.server.level.ServerPlayer sp) be.bind(sp);
-                p.displayClientMessage(Component.translatable("message.sencly.wind_turbine.status",
-                    be.lastOutput, pos.getY(), be.stored, WIND_CAP), true);
+                var msg = Component.translatable("message.sencly.wind_turbine.status",
+                    be.lastOutput, pos.getY(), be.stored, WIND_CAP);
+                if (l.hasNeighborSignal(pos)) {
+                    msg = msg.append(" · ").append(Component.translatable("plant.sencly.state.paused"));
+                }
+                p.displayClientMessage(msg, true);
             }
             return InteractionResult.sidedSuccess(l.isClientSide);
         }
@@ -300,10 +305,15 @@ public final class TieredPower {
             if (o instanceof net.minecraft.server.level.ServerPlayer sp && l.getBlockEntity(pos) instanceof GeneratorBE be) be.bind(sp);
         }
         @Override protected InteractionResult useWithoutItem(BlockState s, Level l, BlockPos pos, Player p, BlockHitResult h) {
+            if (!p.getMainHandItem().isEmpty()) return InteractionResult.PASS;
             if (!l.isClientSide && l.getBlockEntity(pos) instanceof SolarBE be) {
                 if (p instanceof net.minecraft.server.level.ServerPlayer sp) be.bind(sp);
-                p.displayClientMessage(Component.translatable("message.sencly.solar_panel.status",
-                    be.lastOutput, be.stored, SOLAR_CAP), true);
+                var msg = Component.translatable("message.sencly.solar_panel.status",
+                    be.lastOutput, be.stored, SOLAR_CAP);
+                if (l.hasNeighborSignal(pos)) {
+                    msg = msg.append(" · ").append(Component.translatable("plant.sencly.state.paused"));
+                }
+                p.displayClientMessage(msg, true);
             }
             return InteractionResult.sidedSuccess(l.isClientSide);
         }
@@ -374,8 +384,12 @@ public final class TieredPower {
         @Override int pushRate() { return THERMAL_PUSH; }
 
         void report(Player p) {
-            p.displayClientMessage(Component.translatable("message.sencly.thermal_generator.status",
-                lastOutput, stored, THERMAL_CAP, fuel.getCount(), remaining), true);
+            var msg = Component.translatable("message.sencly.thermal_generator.status",
+                lastOutput, stored, THERMAL_CAP, fuel.getCount(), remaining);
+            if (level != null && level.hasNeighborSignal(worldPosition)) {
+                msg = msg.append(" · ").append(Component.translatable("plant.sencly.state.paused"));
+            }
+            p.displayClientMessage(msg, true);
         }
 
         @Override int produce(ServerLevel world) {
@@ -446,10 +460,19 @@ public final class TieredPower {
             if (o instanceof net.minecraft.server.level.ServerPlayer sp && l.getBlockEntity(pos) instanceof GeneratorBE be) be.bind(sp);
         }
         @Override protected InteractionResult useWithoutItem(BlockState s, Level l, BlockPos pos, Player p, BlockHitResult h) {
+            if (!p.getMainHandItem().isEmpty()) return InteractionResult.PASS;
             if (!l.isClientSide && l.getBlockEntity(pos) instanceof GeothermalBE be) {
                 if (p instanceof net.minecraft.server.level.ServerPlayer sp) be.bind(sp);
-                p.displayClientMessage(Component.translatable("message.sencly.geothermal.status",
-                    be.lastOutput, be.stored, GEO_CAP), true);
+                var msg = Component.translatable("message.sencly.geothermal.status",
+                    be.lastOutput, be.stored, GEO_CAP);
+                BlockState below = l.getBlockState(pos.below());
+                if (!below.is(Industry.GEOTHERMAL_VENT.get()) && !below.is(net.minecraft.world.level.block.Blocks.MAGMA_BLOCK)) {
+                    msg = msg.append(" · ").append(Component.translatable("message.sencly.geothermal.no_vent"));
+                }
+                if (l.hasNeighborSignal(pos)) {
+                    msg = msg.append(" · ").append(Component.translatable("plant.sencly.state.paused"));
+                }
+                p.displayClientMessage(msg, true);
             }
             return InteractionResult.sidedSuccess(l.isClientSide);
         }

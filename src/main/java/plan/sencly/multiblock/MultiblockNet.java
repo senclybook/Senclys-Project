@@ -3,6 +3,7 @@ package plan.sencly.multiblock;
 import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
@@ -100,8 +101,15 @@ public final class MultiblockNet {
         registrar.playToServer(Request.TYPE,Request.CODEC,(request,ctx)->{
             if(!(ctx.player() instanceof ServerPlayer p)||!Construction.equipped(p))return;
             var s=SESSIONS.get(p.getUUID());
-            if(s==null||request.session!=s.token||!s.valid(p)||s.at==p.serverLevel().getGameTime())return;
-            if(!(p.serverLevel().getBlockEntity(s.origin) instanceof MultiblockHost host))return;
+            if(s==null||!s.valid(p)){
+                p.displayClientMessage(Component.translatable("build.sencly.target"),true);
+                return;
+            }
+            if(request.session!=s.token||s.at==p.serverLevel().getGameTime())return;
+            if(!(p.serverLevel().getBlockEntity(s.origin) instanceof MultiblockHost host)){
+                p.displayClientMessage(Component.translatable("build.sencly.target"),true);
+                return;
+            }
             if(request.dismantle){
                 SESSIONS.remove(p.getUUID());
                 if(Construction.dismantle(p,s.origin,host,s.quote.options()))inspect(p,s.origin,host,false);
@@ -120,7 +128,7 @@ public final class MultiblockNet {
         boolean valid(ServerPlayer p){
             var world=p.serverLevel();
             return p.isAlive()&&!p.isSpectator()&&world.dimension().location().equals(level)
-                &&p.blockPosition().closerThan(origin,10)&&world.hasChunkAt(origin)
+                &&p.blockPosition().closerThan(origin,Construction.RANGE)&&world.hasChunkAt(origin)
                 &&world.getGameTime()>=at&&world.getGameTime()-at<2400;
         }
     }
@@ -131,7 +139,7 @@ public final class MultiblockNet {
         Session s=SESSIONS.get(p.getUUID());
         if(s!=null&&s.valid(p)&&p.serverLevel().getBlockEntity(s.origin) instanceof MultiblockHost h)
             open(p,s.origin,h,s.quote.options(),true);
-        else p.displayClientMessage(net.minecraft.network.chat.Component.translatable("build.sencly.target"),true);
+        else p.displayClientMessage(Component.translatable("build.sencly.target"),true);
     }
     static void confirm(ServerPlayer p,BlockPos origin,MultiblockHost host){
         var s=SESSIONS.remove(p.getUUID());
@@ -158,7 +166,7 @@ public final class MultiblockNet {
     }
     private static void open(ServerPlayer p,BlockPos origin,MultiblockHost host,Options req,boolean gui){
         var world=p.serverLevel();
-        if(!world.hasChunkAt(origin)||!p.blockPosition().closerThan(origin,10))return;
+        if(!world.hasChunkAt(origin)||!p.blockPosition().closerThan(origin,Construction.RANGE))return;
         var quote=Construction.survey(p,origin,host,req);
         var op=quote.options();
         long id=world.random.nextLong();

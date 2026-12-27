@@ -134,6 +134,7 @@ final class JetpackFlight {
         boolean vector = h.pack.is(WorkshopGear.VECTOR_JETPACK.get());
         int cost = vector ? WorkshopGear.VECTOR_COST : h.pack.is(WorkshopGear.CHEST.get()) ? WorkshopGear.RIG_COST : Jetpack.COST;
         if (!new FieldKit.Battery(h.pack).spend(cost)) {
+            p.displayClientMessage(net.minecraft.network.chat.Component.translatable("gear.sencly.low_power"), true);
             end(p,h);
             return;
         }

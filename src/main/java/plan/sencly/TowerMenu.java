@@ -94,7 +94,8 @@ final class TowerMenu extends AbstractContainerMenu{
         if(force||lastHash!=hash){lastHash=hash;FreightNet.showTower(p,containerId,t);}
     }
     void configure(ServerPlayer p,int i,CompoundTag settings){
-        if(!stillValid(p)||tower==null||!tower.bays.enabled(i)||tower.bays.outbound[i]>0)return;
+        if(!stillValid(p)||tower==null||!tower.bays.enabled(i))return;
+        if(tower.bays.outbound[i]>0){FreightNet.notice(p,"busy");sync(p,true);return;}
         var db=FreightNetwork.get(p.server);
         if(!db.writable())return;
         var policy=tower.bays.rules[i];

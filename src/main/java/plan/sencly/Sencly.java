@@ -219,6 +219,34 @@ public final class Sencly {
                 return;
             }
         }
+        if (!event.isCanceled() && event.getHand() == InteractionHand.MAIN_HAND
+                && event.getEntity().isShiftKeyDown() && !event.getItemStack().isEmpty()) {
+            var level = event.getLevel();
+            var pos = event.getPos();
+            var target = level.getBlockState(pos);
+            var stack = event.getItemStack();
+            if ((target.is(Industry.SORTER.get()) || target.is(Industry.PRIORITY_SPLITTER.get()))
+                    && !stack.is(TERMINAL.get()) && !stack.is(FieldKit.WRENCH.get()) && !stack.is(BlueprintTool.ITEM.get())
+                    && !stack.is(Industry.SORTER.get().asItem()) && !stack.is(Industry.SPLITTER.get().asItem())
+                    && !stack.is(Industry.PRIORITY_SPLITTER.get().asItem())
+                    && LineBuilder.kindOf(stack.getItem()) == null) {
+                event.setCancellationResult(InteractionResult.sidedSuccess(level.isClientSide));
+                event.setCanceled(true);
+                if (!level.isClientSide && event.getEntity() instanceof ServerPlayer sp
+                        && !sp.isSpectator() && sp.mayBuild()
+                        && plan.sencly.multiblock.MultiblockHost.editAllowed(sp, pos)) {
+                    if (level.getBlockEntity(pos) instanceof Sorter sorter) {
+                        sorter.configure(stack);
+                        sorter.sync();
+                        sorter.describe(sp);
+                    } else if (level.getBlockEntity(pos) instanceof PrioritySplitter ps) {
+                        ps.configure(stack);
+                        ps.describe(sp);
+                    }
+                }
+                return;
+            }
+        }
         if (event.isCanceled()||!event.getItemStack().is(TERMINAL.get())) return;
         var state=event.getLevel().getBlockState(event.getPos());
         if(state.getBlock() instanceof Warehouse.WarehouseBlock&&event.getLevel().getBlockEntity(event.getPos()) instanceof Warehouse.Stock stock&&stock.hub()){

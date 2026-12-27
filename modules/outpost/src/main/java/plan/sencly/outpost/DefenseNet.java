@@ -27,8 +27,10 @@ import plan.sencly.Sencly;
 @EventBusSubscriber(modid="sencly_outpost")
 public final class DefenseNet {
     static final int CLOSE=0, OPEN=1, UPDATE=2, LIVE=3, WON=4, STOPPED=5;
-    static final int SITE=0, HOSTILE=1, HEAVY=2, READY=3, OFFLINE=4;
+    static final int SITE=0, HOSTILE=1, HEAVY=2, READY=3, OFFLINE=4, NO_AMMO=5, NO_POWER=6;
+    static final int AMMO_NONE=255;
     static final int PEACEFUL=1, KEY=2, SUPPLY=4, LANDING=8, SHORTAGE=16, OFFWORLD=32;
+    static boolean isDefense(int kind) { return kind >= READY && kind <= NO_POWER; }
     static final int MAX_BLIPS=96;
     static volatile Frame incoming;
     private record Session(long id, BlockPos front, BlockPos home, long until) {}
@@ -181,9 +183,18 @@ public final class DefenseNet {
         return new Dot(Math.clamp(at.getX()-center.getX(),-32,32),Math.clamp(at.getZ()-center.getZ(),-32,32),kind,0,0);
     }
 
+    private static int turretKind(ServerLevel level, BlockPos pos, boolean hasAmmo, int energy, int cost, boolean ready) {
+        if (ready) return READY;
+        if (level.hasNeighborSignal(pos)) return OFFLINE;
+        if (!hasAmmo) return NO_AMMO;
+        if (energy < cost) return NO_POWER;
+        return OFFLINE;
+    }
+
     private static Frame picture(ServerLevel level,Route r,long id,int mode,int flags,List<Dot> dots,Raid raid,String report) {
+        boolean standalone = r.front != null && r.front.equals(r.home);
         int frontStock=OutpostService.plates(level,r.front);
-        int homeStock=level.hasChunkAt(r.home) ? OutpostService.plates(level,r.home) : -1;
+        int homeStock=standalone ? -2 : (level.hasChunkAt(r.home) ? OutpostService.plates(level,r.home) : -1);
         if (OutpostService.offworld(level)) flags|=OFFWORLD;
         if (frontStock>0 || homeStock>0 || OutpostService.hasShieldPower(level,r.front)) flags|=SUPPLY;
         var towers = raid==null ? Raid.scan(level,r.front) : raid.sentries;
@@ -196,8 +207,9 @@ public final class DefenseNet {
             count++;
             if (dots.size()<MAX_BLIPS) {
                 var pos=tower.getBlockPos();
+                int kind=turretKind(level, pos, tower.rounds() > 0, tower.getEnergyStored(), ArcSentry.COST, n > 0);
                 dots.add(new Dot(Math.clamp(pos.getX()-r.front.getX(),-32,32),Math.clamp(pos.getZ()-r.front.getZ(),-32,32),
-                    n>0 ? READY:OFFLINE, tower.rounds(), tower.getEnergyStored()));
+                    kind, tower.rounds(), tower.getEnergyStored()));
             }
         }
         for (var laser : OutpostService.scanLasers(level, r.front)) {
@@ -208,8 +220,9 @@ public final class DefenseNet {
             count++;
             if (dots.size()<MAX_BLIPS) {
                 var pos=laser.getBlockPos();
+                int kind=turretKind(level, pos, true, laser.getEnergyStored(), DefenseTurrets.LaserBE.COST, ok);
                 dots.add(new Dot(Math.clamp(pos.getX()-r.front.getX(),-32,32),Math.clamp(pos.getZ()-r.front.getZ(),-32,32),
-                    ok ? READY:OFFLINE, 99, laser.getEnergyStored()));
+                    kind, AMMO_NONE, laser.getEnergyStored()));
             }
         }
         for (var mortar : OutpostService.scanMortars(level, r.front)) {
@@ -220,8 +233,9 @@ public final class DefenseNet {
             count++;
             if (dots.size()<MAX_BLIPS) {
                 var pos=mortar.getBlockPos();
+                int kind=turretKind(level, pos, mortar.shells() > 0, mortar.getEnergyStored(), DefenseTurrets.MortarBE.COST, ok);
                 dots.add(new Dot(Math.clamp(pos.getX()-r.front.getX(),-32,32),Math.clamp(pos.getZ()-r.front.getZ(),-32,32),
-                    ok ? READY:OFFLINE, mortar.shells(), mortar.getEnergyStored()));
+                    kind, mortar.shells(), mortar.getEnergyStored()));
             }
         }
         for (var gen : OutpostService.scanShields(level, r.front)) {
@@ -229,8 +243,9 @@ public final class DefenseNet {
             boolean ok = gen.getEnergyStored() >= DefenseTurrets.ShieldBE.CHARGE_COST && !level.hasNeighborSignal(gen.getBlockPos());
             if (dots.size()<MAX_BLIPS) {
                 var pos=gen.getBlockPos();
+                int kind=turretKind(level, pos, true, gen.getEnergyStored(), DefenseTurrets.ShieldBE.CHARGE_COST, ok);
                 dots.add(new Dot(Math.clamp(pos.getX()-r.front.getX(),-32,32),Math.clamp(pos.getZ()-r.front.getZ(),-32,32),
-                    ok ? READY:OFFLINE, 5, gen.getEnergyStored()));
+                    kind, AMMO_NONE, gen.getEnergyStored()));
             }
         }
         int wave=0,waves=0,seconds=0,hull=3,shield=1,shots=0,misses=0;

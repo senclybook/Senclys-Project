@@ -63,7 +63,7 @@ public final class SenclyJade implements IWailaPlugin {
                 tip.add(MatrixManufacturer.item(status.getString("LockedProduct")).getDescription()
                     .copy().withStyle(ChatFormatting.YELLOW));
             }
-            if (!research && formed) {
+            if (!research) {
                 var line = Component.literal(status.getInt("FE") + " FE");
                 if (status.contains("Product")) {
                     line.append(" · ").append(MatrixManufacturer.item(status.getString("Product")).getDescription())
@@ -196,8 +196,18 @@ public final class SenclyJade implements IWailaPlugin {
             tip.add(Component.translatable("orbit.sencly.readout",info.getInt("Ring")+1,info.getInt("Sails"),
                 info.getInt("Nodes")).withStyle(ChatFormatting.GOLD));
             tip.add(Component.translatable("orbit.sencly.stock",info.getInt("Fuel"),info.getInt("FE"),info.getInt("Progress")));
-            if(info.getInt("Kind")==2)tip.add(Component.translatable("orbit.sencly.output",info.getInt("Output"),
-                info.getInt("Lens")/20).withStyle(ChatFormatting.AQUA));
+            if(info.getInt("Kind")==2){
+                tip.add(Component.translatable("orbit.sencly.output",info.getInt("Output"),
+                    info.getInt("Lens")/20).withStyle(ChatFormatting.AQUA));
+                if(info.getBoolean("Photons")){
+                    if(info.getBoolean("Full"))
+                        tip.add(Component.translatable("orbit.sencly.beam_full").withStyle(ChatFormatting.RED));
+                    else if(info.getInt("Lens")==0&&info.getInt("Fuel")==0)
+                        tip.add(Component.translatable("orbit.sencly.beam_lens").withStyle(ChatFormatting.GOLD));
+                    else
+                        tip.add(Component.translatable("orbit.sencly.beam_collect").withStyle(ChatFormatting.LIGHT_PURPLE));
+                }
+            }
         }
     }
 
@@ -321,7 +331,7 @@ public final class SenclyJade implements IWailaPlugin {
             if (info.isEmpty()) return;
             if (info.getBoolean("Transformer")) {
                 tip.add(Component.translatable("grid.sencly.transformer",
-                    info.getInt("InV"), info.getInt("OutV"), info.getInt("Sent"), info.getString("Face"))
+                    info.getInt("InV"), info.getInt("OutV"), info.getInt("Sent"), tr("dir." + info.getString("Face")))
                     .withStyle(ChatFormatting.AQUA));
             } else {
                 boolean formedStar = info.getBoolean("Star") && info.getBoolean("Formed");

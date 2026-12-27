@@ -95,6 +95,10 @@ public final class Wreck {
         route.watching.clear();
         route.deferred=false;
         route.setDirty();
+        for(var player:level.players()) {
+            if(!route.awaiting.contains(player.getUUID()) || player.isSpectator() || player.isCreative()) continue;
+            Sencly.tell(player, tr("wreck.start", route.wreck.toShortString()));
+        }
     }
 
     private void place(int x,int y,int z,Block block) {

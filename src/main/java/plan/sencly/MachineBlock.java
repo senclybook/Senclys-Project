@@ -141,25 +141,6 @@ class MachineBlock extends Block implements EntityBlock {
             }
             return ItemInteractionResult.sidedSuccess(level.isClientSide);
         }
-        if((state.is(Industry.SORTER.get()) || state.is(Industry.PRIORITY_SPLITTER.get()))
-                && player.isShiftKeyDown() && !stack.isEmpty()
-                && !stack.is(Sencly.TERMINAL.get()) && !stack.is(FieldKit.WRENCH.get()) && !stack.is(BlueprintTool.ITEM.get())
-                && !stack.is(Industry.SORTER.get().asItem()) && !stack.is(Industry.SPLITTER.get().asItem())
-                && !stack.is(Industry.PRIORITY_SPLITTER.get().asItem())) {
-            if(!level.isClientSide && player instanceof net.minecraft.server.level.ServerPlayer sp
-                    && !sp.isSpectator() && sp.mayBuild()
-                    && plan.sencly.multiblock.MultiblockHost.editAllowed(sp, pos)) {
-                if(level.getBlockEntity(pos) instanceof Sorter sorter) {
-                    sorter.configure(stack);
-                    sorter.sync();
-                    sorter.describe(sp);
-                } else if(level.getBlockEntity(pos) instanceof PrioritySplitter ps) {
-                    ps.configure(stack);
-                    ps.describe(sp);
-                }
-            }
-            return ItemInteractionResult.sidedSuccess(level.isClientSide);
-        }
         return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }
 
@@ -176,8 +157,15 @@ class MachineBlock extends Block implements EntityBlock {
                 sorter.sync();
                 sorter.describe(sp);
             } else if(machine instanceof Assembler asm && player instanceof net.minecraft.server.level.ServerPlayer sp
-                    && !sp.isSpectator() && sp.mayBuild() && (asm.cargo.isEmpty() || sp.isShiftKeyDown())) {
-                AssemblyCatalog.open(sp, asm);
+                    && !sp.isSpectator() && sp.mayBuild()) {
+                if(sp.isShiftKeyDown()) {
+                    if(!asm.cargo.isEmpty() || asm.buffered() > 0) asm.collect(player);
+                    else AssemblyCatalog.open(sp, asm);
+                } else if(asm.cargo.isEmpty()) {
+                    AssemblyCatalog.open(sp, asm);
+                } else {
+                    asm.collect(player);
+                }
             } else {
                 machine.collect(player);
             }

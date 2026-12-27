@@ -34,7 +34,7 @@ public final class DysonLedger{
         final Map<Integer,Node> nodes=new TreeMap<>();
         final NavigableMap<Long,Integer> batches=new TreeMap<>();
         int radius,tilt,longitude,slots,sails,quota=64,issued,selected=-1,support=-1;
-        long operating,launched,rockets,revision=1;
+        long operating,launched,rockets,revision=1,designRevision=1;
         boolean enabled=true,replenish,extend;
         private int lastPower=-1;
         private long nextService=Long.MAX_VALUE;
@@ -46,6 +46,7 @@ public final class DysonLedger{
             slots=DysonMath.sockets(radius);
         }
         void touch(){revision++;lastPower=-1;}
+        void touchDesign(){designRevision++;touch();}
         public int slots(){return slots;}
         public int sails(){return sails;}
         public int built(){int count=0;for(var n:nodes.values())if(n.built())count++;return count;}
@@ -57,11 +58,11 @@ public final class DysonLedger{
             if(!nodes.isEmpty()||sails>0||Math.abs((long)center-radius)>16||inclination< -90||inclination>90)return false;
             this.radius=radius;tilt=inclination;longitude=Math.floorMod(phase,360);
             slots=DysonMath.sockets(radius);selected=support=-1;
-            issued=0;quota=Math.min(quota,capacity());touch();return true;
+            issued=0;quota=Math.min(quota,capacity());touchDesign();return true;
         }
         public void target(int count,boolean automatic){
             quota=Math.clamp(count,0,capacity());replenish=automatic;
-            issued=sails;touch();
+            issued=sails;touchDesign();
         }
         public boolean canLaunch(boolean automatic){
             return enabled&&sails<capacity()&&sails<quota&&(issued<quota||replenish&&automatic);
@@ -80,7 +81,7 @@ public final class DysonLedger{
         }
         public int recoverSails(){
             int refund=sails/3;
-            sails=quota=issued=0;batches.clear();replenish=false;touch();return refund;
+            sails=quota=issued=0;batches.clear();replenish=false;touchDesign();return refund;
         }
         public int nearest(int socket){
             int best=-1,d=slots;
@@ -109,7 +110,7 @@ public final class DysonLedger{
         public boolean designate(int socket,int anchor,boolean keepExtending){
             var quote=quote(socket,anchor);
             if(quote==null||quote.remaining()<=0)return false;
-            selected=socket;support=quote.anchor;extend=keepExtending;touch();return true;
+            selected=socket;support=quote.anchor;extend=keepExtending;touchDesign();return true;
         }
         public Quote pending(){return quote(selected,support);}
         public boolean rocket(){
@@ -138,7 +139,7 @@ public final class DysonLedger{
             if(node==null||nodes.values().stream().anyMatch(n->n.anchor==socket))return -1;
             nodes.remove(socket);
             if(selected==socket||support==socket)selected=support=-1;
-            quota=Math.min(quota,capacity());touch();return node.refund();
+            quota=Math.min(quota,capacity());touchDesign();return node.refund();
         }
         public int power(){
             if(!enabled)return 0;
@@ -197,7 +198,7 @@ public final class DysonLedger{
                 ring.sails=old.sails;ring.quota=old.sails;ring.issued=old.sails;
                 if(old.sails>0)ring.batches.put(time,old.sails);
             }
-            ring.touch();
+            ring.touchDesign();
         }
         return true;
     }

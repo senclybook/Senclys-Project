@@ -120,7 +120,7 @@ public final class TeamTechNet {
             lastOpen.put(p,now);
             if(!Research.isTreeUnlocked(p) && Research.hasPowerSample(p)) Research.unlockTree(p,true);
             if(Research.isTreeUnlocked(p) || Research.nearLab(p)) open(p);
-            else p.displayClientMessage(tr("tech.awaken",Component.keybind("key.sencly.tech_tree")),true);
+            else Sencly.tell(p,tr("tech.awaken",Component.keybind("key.sencly.tech_tree")));
         });
         registrar.playToServer(Request.TYPE,Request.CODEC,(r,ctx)->{
             if(!(ctx.player() instanceof ServerPlayer p) || !r.session.equals(sessions.get(p))) return;

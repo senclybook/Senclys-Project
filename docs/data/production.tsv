@@ -1,6 +1,5 @@
 gate	sencly:vacuum_furnace	energy
 gate	sencly:liquid_drum	energy
-gate	sencly:line_probe	energy
 gate	sencly:coke	energy
 gate	sencly:service_kit	energy
 gate	sencly:coal_tar	energy

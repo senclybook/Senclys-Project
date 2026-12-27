@@ -291,6 +291,7 @@ public final class StarshipEntity extends Entity {
     @Override
     public InteractionResult interact(Player player, InteractionHand hand) {
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+        if (hasPassenger(player)) return InteractionResult.PASS;
         ItemStack stack = player.getItemInHand(hand);
         if (!level().isClientSide && player instanceof ServerPlayer sp) {
             if(!hold.claim(sp)){FlightChart.tell(sp,"other");return InteractionResult.FAIL;}
@@ -637,11 +638,13 @@ public final class StarshipEntity extends Entity {
             route.warn(pilot,"invalid");
             return false;
         }
-        var targetOpt = StarspaceMath.targetUnderReticle(bodies, getX(), getY(), getZ(), look.x, look.y, look.z, 16.0);
+        int curSys = StarspaceMath.systemOf(getX());
+        var targetOpt = StarspaceMath.targetUnderReticle(
+            StarspaceMath.visible(bodies, curSys), getX(), getY(), getZ(), look.x, look.y, look.z, 16.0);
         var atlas=plan.sencly.WorldAtlas.get(pilot.server);
         if(atlas!=null&&pilot.getPersistentData().contains("SenclyCourse")){
             var selected=atlas.find(plan.sencly.SectorAtlas.dimension(FlightChart.target(pilot,atlas)));
-            if(selected.isPresent()&&selected.get().system()!=plan.sencly.WorldAtlas.system(sl,getX()))
+            if(selected.isPresent()&&selected.get().system()!=curSys)
                 targetOpt=StarspaceMath.findByDimension(bodies,selected.get().dimension());
         }
         if (targetOpt.isEmpty() || !targetOpt.get().landable()) {
@@ -697,6 +700,8 @@ public final class StarshipEntity extends Entity {
         pilot.connection.teleport(destX,destY+SEAT_Y,destZ,face,pitch);
         StarshipNet.syncPlayer(pilot);
         warpCooldown = 60;
+        int destSlot = plan.sencly.SectorAtlas.slot(target.dimensionId());
+        if (destSlot >= 0) FlightChart.active(pilot, destSlot);
         sl.sendParticles(ParticleTypes.END_ROD, destX, destY + 0.8, destZ, 32, 1.4, 1.0, 1.4, 0.12);
         sl.playSound(null, blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.0f, 0.85f);
         FlightChart.tell(pilot,"warped",target.label(),Math.round(arriveDist));

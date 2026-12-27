@@ -7,6 +7,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.*;
 import net.minecraft.world.*;
@@ -90,6 +91,7 @@ final class Substation {
             return ItemInteractionResult.sidedSuccess(l.isClientSide);
         }
         @Override protected InteractionResult useWithoutItem(BlockState state,Level l,BlockPos pos,Player player,BlockHitResult hit) {
+            if (!player.getMainHandItem().isEmpty()) return InteractionResult.PASS;
             if(player instanceof ServerPlayer p && l.getBlockEntity(pos) instanceof Unit unit){
                 if(unit.transformer() && p.isShiftKeyDown() && unit.claim(p)) {
                     unit.mode=(unit.mode+1)%6;
@@ -144,9 +146,20 @@ final class Substation {
             return team.equals(key);
         }
         void show(ServerPlayer player){
-            player.displayClientMessage(transformer()?
-                Component.translatable("grid.sencly.transformer",GridPhysics.voltage(inputTier()),GridPhysics.voltage(outputTier()),lastSent,out().getName()):
-                Component.translatable("grid.sencly.generation",effectiveGeneration(),lastSent,energy,fuel.getStackInSlot(0).getCount()),true);
+            MutableComponent msg = transformer()
+                ? Component.translatable("grid.sencly.transformer",GridPhysics.voltage(inputTier()),GridPhysics.voltage(outputTier()),lastSent,Words.tr("dir."+out().getName()))
+                : Component.translatable("grid.sencly.generation",effectiveGeneration(),lastSent,energy,fuel.getStackInSlot(0).getCount());
+            player.displayClientMessage(appendLockNotice(player, msg), true);
+        }
+        protected MutableComponent appendLockNotice(ServerPlayer player, MutableComponent msg){
+            String blockId = BuiltInRegistries.BLOCK.getKey(getBlockState().getBlock()).toString();
+            if(!ProcessAccess.allowed(player.serverLevel(),team,blockId,"")){
+                String gate = ProcessAccess.minimum(blockId);
+                msg = msg.append(" · ").append(gate.isEmpty()
+                    ? Component.translatable("plant.sencly.state.locked")
+                    : Component.translatable("message.sencly.gate", Component.translatable("research.sencly."+gate)));
+            }
+            return msg;
         }
         void writeJade(CompoundTag info){
             info.putBoolean("Transformer",transformer());
@@ -351,8 +364,8 @@ final class Substation {
 
         @Override void show(ServerPlayer player) {
             if (formed) {
-                player.displayClientMessage(Component.translatable("grid.sencly.star_reactor",
-                    effectiveGeneration(), lastSent, energy, fuel.getStackInSlot(0).getCount()), true);
+                player.displayClientMessage(appendLockNotice(player, Component.translatable("grid.sencly.star_reactor",
+                    effectiveGeneration(), lastSent, energy, fuel.getStackInSlot(0).getCount())), true);
             } else {
                 super.show(player);
             }

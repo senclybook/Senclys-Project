@@ -168,24 +168,39 @@ final class LiquidPipes {
                 BlockPos pos,Player player,net.minecraft.world.InteractionHand hand,BlockHitResult hit){
             var medium=net.neoforged.neoforge.fluids.FluidUtil.getFluidContained(stack).orElse(FluidStack.EMPTY);
             if(medium.isEmpty())return net.minecraft.world.ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
-            if(!world.isClientSide&&player.mayBuild()&&world.mayInteract(player,pos)&&world.getBlockEntity(pos) instanceof Motor motor
-                    &&ProcessFluids.gas(medium)==state.is(COMPRESSOR.get())){
-                motor.selected=medium.copyWithAmount(1);motor.setChanged();
-                player.displayClientMessage(Component.translatable("media.sencly.filter",medium.getHoverName()),true);
+            if(!world.isClientSide&&player.mayBuild()&&world.mayInteract(player,pos)&&world.getBlockEntity(pos) instanceof Motor motor){
+                if(ProcessFluids.gas(medium)!=state.is(COMPRESSOR.get())){
+                    player.displayClientMessage(Component.translatable("port.sencly.mismatch"),true);
+                }else{
+                    motor.selected=medium.copyWithAmount(1);motor.setChanged();
+                    player.displayClientMessage(Component.translatable("media.sencly.filter",medium.getHoverName()),true);
+                }
             }
             return net.minecraft.world.ItemInteractionResult.sidedSuccess(world.isClientSide);
         }
         @Override protected InteractionResult useWithoutItem(BlockState state, Level world, BlockPos pos,
                                                               Player player, BlockHitResult hit) {
+            if (!player.getMainHandItem().isEmpty()) return InteractionResult.PASS;
             if(!world.isClientSide&&world.getBlockEntity(pos) instanceof Motor motor){
                 if(player.isShiftKeyDown()&&player.mayBuild()&&world.mayInteract(player,pos)){
-                    motor.selected=FluidStack.EMPTY;motor.setChanged();
+                    motor.selected=FluidStack.EMPTY;
+                    motor.lastFluid=FluidStack.EMPTY;
+                    motor.setChanged();
+                    player.displayClientMessage(Component.translatable("pump.sencly.cleared"),true);
+                    return InteractionResult.sidedSuccess(world.isClientSide);
                 }
                 var medium=motor.buffer.isEmpty()?motor.selected.isEmpty()?motor.lastFluid:motor.selected:motor.buffer;
-                player.displayClientMessage(Component.translatable("media.sencly.flow",
+                var msg=Component.translatable("media.sencly.flow",
                     medium.isEmpty()?"—":medium.getHoverName(),
                     Component.translatable("direction.sencly."+state.getValue(FACING).getName()),
-                    world.getGameTime()-motor.lastTransfer>20?0:motor.lastVolume*2,motor.buffer.getAmount()),true);
+                    world.getGameTime()-motor.lastTransfer>20?0:motor.lastVolume*2,motor.buffer.getAmount());
+                if(!motor.selected.isEmpty()){
+                    msg=msg.append(" · ").append(Component.translatable("pump.sencly.filter_active",motor.selected.getHoverName()));
+                }
+                if(!world.hasNeighborSignal(pos)){
+                    msg=msg.append(" · ").append(Component.translatable("pump.sencly.unpowered"));
+                }
+                player.displayClientMessage(msg,true);
             }
             return InteractionResult.sidedSuccess(world.isClientSide);
         }

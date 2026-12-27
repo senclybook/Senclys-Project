@@ -107,6 +107,7 @@ final class OrbitNet{
         var ring=db.project(ctx.team,star,index,true);
         if(ring==null){tell(p,"no_system");return;}
         var view=OrbitData.layout(ring,true);
+        view.putLong("Revision",ring.designRevision);
         view.putBoolean("Open",opening);view.putUUID("Session",ctx.id);view.putString("Name",star.code());
         view.putInt("Choices",star.orbits());view.putInt("Linked",unit.ring);view.putInt("Kind",unit.kind.ordinal());
         view.putBoolean("AllowAuto",Research.isUnlocked(p,"automated_sails"));
@@ -134,7 +135,8 @@ final class OrbitNet{
         String message="";
         if(m.code!=0){
             if(!unit.checkAndUpdate(p.serverLevel()).formed())return;
-            if(m.version!=ring.revision&&m.code!=1)message="stale";
+            boolean localAction=m.code==1||m.code==10;
+            if(!localAction&&m.version!=ring.designRevision)message="stale";
             else if(m.code!=1&&unit.ring!=m.ring)message="bind_first";
             else message=apply(p,m,unit,ring);
             db.setDirty();
@@ -158,7 +160,7 @@ final class OrbitNet{
                 if(m.second!=0&&!Research.isUnlocked(p,"automated_sails"))return "need_auto";
                 ring.target(m.first,m.second!=0);
             }
-            case 5->{ring.enabled=!ring.enabled;ring.touch();}
+            case 5->{ring.enabled=!ring.enabled;ring.touchDesign();}
             case 6->{
                 var item=ProductionParts.item("service_kit");
                 if(!p.isCreative()&&p.getInventory().countItem(item)<=0)return "kit";
@@ -181,7 +183,7 @@ final class OrbitNet{
                 be.photons=m.first!=0;
                 be.setChanged();return "saved";
             }
-            case 9->{ring.selected=ring.support=-1;ring.extend=false;ring.touch();}
+            case 9->{ring.selected=ring.support=-1;ring.extend=false;ring.touchDesign();}
             default->{return "invalid";}
         }
         Research.record(p.serverLevel(),be.ownerTeam,"orbit_design");

@@ -3,6 +3,7 @@ package plan.sencly;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -30,6 +31,8 @@ final class AssemblyScreen extends Screen {
     private EditBox filter;
     private Button choose;
     private Entry active;
+    private String lastClickId;
+    private long lastClickAt;
     private boolean onlyPowered;
     private String query="";
     static void show(AssemblyCatalog.Open open){
@@ -100,7 +103,16 @@ final class AssemblyScreen extends Screen {
     }
     @Override public boolean mouseClicked(double mx,double my,int button){
         Entry e=hit(mx,my);
-        if(button==0&&e!=null){active=e;return true;}
+        if(button==0&&e!=null){
+            long now=Util.getMillis();
+            String id=e.id.toString();
+            boolean dbl=id.equals(lastClickId)&&now-lastClickAt<=300;
+            lastClickId=id;
+            lastClickAt=now;
+            active=e;
+            if(dbl)confirm();
+            return true;
+        }
         return super.mouseClicked(mx,my,button);
     }
     @Override public boolean keyPressed(int key,int scan,int mods){

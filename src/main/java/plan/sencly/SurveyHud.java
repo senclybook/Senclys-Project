@@ -128,6 +128,10 @@ public final class SurveyHud {
                     case "oil" -> 0xff9cbaee;
                     case "ironsand" -> 0xffc9a795;
                     case "prism" -> 0xfffc8def;
+                    case "fire_ice" -> 0xff6ef0ff;
+                    case "optical_grating" -> 0xffffe066;
+                    case "spiniform" -> 0xff66ffa8;
+                    case "unipolar" -> 0xffe07aff;
                     default -> 0xffeffffe;
                 };
                 waiting.add(new Contact(hit.pos(),deposit.getName().getString(),color,amount,deposit));

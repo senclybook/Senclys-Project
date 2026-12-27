@@ -95,7 +95,7 @@ final class FlightInstruments{
             statusCol = ship.getReentryTicks() > 0 ? 0xFFFFA844 : 0xFFB8D4E6;
         }
         int lw=Math.min(inSpace?(w-24)/2:w-20,Math.max(160,Math.max(font.width(cabinLine),font.width(statusLine))+16));
-        int lx=8,ly=h-85;
+        int lx=8,ly=w<540?h-104:h-85;
         gg.fill(lx, ly, lx + lw, ly + 64, 0x9909131F);
         gg.fill(lx, ly, lx + lw, ly + 1, 0xCC4EE2EC);
         draw(gg,fuelLine,lx+8,ly+7,lw-16,fuelPct<15?0xffff6655:0xff9af4e8);
@@ -182,8 +182,8 @@ final class FlightInstruments{
                 }
             }
 
-            // Off-screen or behind-camera directional edge compass indicator for landable planets!
-            if (!b.landable()) continue;
+            // Off-screen or behind-camera directional edge compass indicator for landable planets & gas giants!
+            if (!b.landable() && !b.gasGiant()) continue;
             double dirX = z > 1.0 ? (x / (z * tanHalfY * aspect)) : x;
             double dirY = z > 1.0 ? (y / (z * tanHalfY)) : y;
             if (Math.abs(dirX) < 1e-4 && Math.abs(dirY) < 1e-4) dirX = 1.0;
@@ -198,9 +198,11 @@ final class FlightInstruments{
                 : (arrow + b.label() + " " + dist + "m");
             int lwTag = font.width(label);
             int px = Mth.clamp((int) ((exNdc * 0.5 + 0.5) * w) - lwTag / 2, 10, Math.max(10, w - lwTag - 10));
-            int py = Mth.clamp((int) ((0.5 - eyNdc * 0.5) * h) - 4, 30, Math.max(30, h - 88));
+            int minY = 82;
+            int maxY = Math.max(minY, w < 540 ? h - 116 : h - 88);
+            int py = Mth.clamp((int) ((0.5 - eyNdc * 0.5) * h) - 4, minY, maxY);
             gg.fill(px - 3, py - 2, px + lwTag + 3, py + 10, 0x88081420);
-            gg.drawString(font, label, px, py, mCol, false);
+            gg.drawString(font, label, px, py, b.gasGiant() ? 0xFFFFD088 : mCol, false);
         }
 
         // Physical observation deck beacon (all star systems).
@@ -279,7 +281,7 @@ final class FlightInstruments{
             c4 = 0xFF7BA4BC;
         }
         int rw=Math.min(w-leftCardW-24,Math.max(177,Math.max(Math.max(font.width(r1),font.width(r2)),Math.max(font.width(r3),font.width(r4)))+16));
-        int rx=w-rw-8,ry=h-85;
+        int rx=w-rw-8,ry=w<540?h-104:h-85;
         gg.fill(rx, ry, rx + rw, ry + 64, 0x9909131F);
         gg.fill(rx, ry, rx + rw, ry + 1, 0xCC4EE2EC);
         draw(gg,r1,rx+8,ry+7,rw-16,c1);

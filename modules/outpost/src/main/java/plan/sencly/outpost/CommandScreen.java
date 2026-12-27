@@ -189,7 +189,7 @@ public final class CommandScreen extends Screen {
         for (var d:f.dots()) {
             double k=r/Math.max(16,Math.hypot(d.x(),d.z()));
             int x=cx+(int)Math.round(d.x()*k), y=cy+(int)Math.round(d.z()*k);
-            if (d.kind()==READY || d.kind()==OFFLINE) {
+            if (isDefense(d.kind())) {
                 int n=large?3:1;
                 g.fill(x-n-1,y-n-1,x+n+2,y+n+2,INK);
                 g.fill(x-n,y-n,x+n+1,y+n+1,d.kind()==READY?SEA:DUSK);
@@ -243,8 +243,11 @@ public final class CommandScreen extends Screen {
         plan(g,269,true,inside(x,y,269,38,84,32));
         text(g,label(surge?"timer":"duration"),181,77,surge?COPPER:SEA);
         g.fill(179,92,354,93,LINE);
-        String home=view.homeStock()<0?label("offline"):Integer.toString(view.homeStock());
-        statistic(g,100,label("sheets"),view.frontStock()+" / "+home,(view.flags()&SUPPLY)==0?RED:TEXT);
+        boolean offworld=(view.flags()&OFFWORLD)!=0;
+        String sheets=view.homeStock()==-2||offworld
+            ? Integer.toString(view.frontStock())
+            : view.frontStock()+" / "+(view.homeStock()<0?label("offline"):Integer.toString(view.homeStock()));
+        statistic(g,100,label("sheets"),sheets,(view.flags()&SUPPLY)==0?RED:TEXT);
         statistic(g,116,label("ready"),view.ready()+" / "+view.towers(),view.ready()==0?COPPER:SEA);
         statistic(g,132,label("budget"),label("rounds",view.budget()),view.budget()>0?TEXT:COPPER);
         String reason=view.reason(surge);
@@ -253,11 +256,35 @@ public final class CommandScreen extends Screen {
         boolean over=inside(x,y,179,166,175,26);
         int accent=surge?COPPER:SEA;
         g.fill(179,166,354,192,reason.isEmpty()?(over?TEXT:accent):SURFACE);
-        center(g,label(reason.isEmpty()?(surge?"launch5":"launch3"):"wait"),266,175,reason.isEmpty()?INK:DUSK);
+        String launchText;
+        if (!reason.isEmpty()) {
+            launchText=label("wait");
+        } else if (offworld) {
+            String key=surge?"launch5_offworld":"launch3_offworld";
+            if (net.minecraft.client.resources.language.I18n.exists("text.sencly.front."+key)) {
+                launchText=label(key);
+            } else {
+                String base=label(surge?"launch5":"launch3");
+                launchText=surge?base.replace("×3","×5"):base.replace("×1","×2");
+            }
+        } else {
+            launchText=label(surge?"launch5":"launch3");
+        }
+        center(g,launchText,266,175,reason.isEmpty()?INK:DUSK);
         g.fill(10,199,356,200,LINE);
         if (hover!=null) {
-            text(g,label("stock",hover.ammo(),hover.power()),12,208,hover.kind()==READY?SEA:COPPER);
-            String state=label(hover.ammo()==0?"ammo":hover.power()<ArcSentry.COST?"power":hover.kind()==READY?"able":"halt");
+            String stock=hover.ammo()==AMMO_NONE
+                ? (net.minecraft.client.resources.language.I18n.exists("text.sencly.front.stock_energy")
+                    ? label("stock_energy",hover.power())
+                    : label("gun")+" / "+hover.power()+" FE")
+                : label("stock",hover.ammo(),hover.power());
+            text(g,stock,12,208,hover.kind()==READY?SEA:COPPER);
+            String state=label(switch (hover.kind()) {
+                case READY -> "able";
+                case NO_AMMO -> "ammo";
+                case NO_POWER -> "power";
+                default -> "halt";
+            });
             right(g,state,353,208,TEXT);
         } else {
             diamond(g,15,212,2,COPPER);text(g,label("pad"),22,208,DUSK);

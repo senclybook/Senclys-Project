@@ -1,5 +1,7 @@
 package plan.sencly.outpost;
 
+import static plan.sencly.Words.tr;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -56,12 +58,15 @@ public final class SentryJade implements IWailaPlugin {
                 tip.add(Component.translatable("tip.sencly_outpost.control").withStyle(ChatFormatting.GRAY));
             } else if (kind.equals("laser")) {
                 tip.add(Component.translatable("status.sencly_outpost.laser", data.getInt("Power"), DefenseTurrets.LaserBE.CAPACITY).withStyle(ChatFormatting.AQUA));
+                if (data.getBoolean("Muted")) tip.add(tr("sentry.muted").withStyle(ChatFormatting.RED));
                 tip.add(Component.translatable("tip.sencly_outpost.laser").withStyle(ChatFormatting.GRAY));
             } else if (kind.equals("mortar")) {
                 tip.add(Component.translatable("status.sencly_outpost.mortar", data.getInt("Rounds"), data.getInt("Power"), DefenseTurrets.MortarBE.CAPACITY).withStyle(ChatFormatting.GOLD));
+                if (data.getBoolean("Muted")) tip.add(tr("sentry.muted").withStyle(ChatFormatting.RED));
                 tip.add(Component.translatable("tip.sencly_outpost.mortar").withStyle(ChatFormatting.GRAY));
             } else if (kind.equals("shield")) {
                 tip.add(Component.translatable("status.sencly_outpost.shield", data.getInt("Power"), DefenseTurrets.ShieldBE.CAPACITY).withStyle(ChatFormatting.AQUA));
+                if (data.getBoolean("Muted")) tip.add(tr("sentry.muted").withStyle(ChatFormatting.RED));
                 tip.add(Component.translatable("tip.sencly_outpost.shield").withStyle(ChatFormatting.GRAY));
             }
         }

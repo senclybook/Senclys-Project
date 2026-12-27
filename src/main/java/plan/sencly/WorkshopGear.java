@@ -111,6 +111,21 @@ public final class WorkshopGear {
     static final class Shell extends ArmorItem {
         final String id;
         Shell(Properties props,Type type,String id){super(EVA,type,props.durability(type.getDurability(48)));this.id=id;}
+        private static boolean powered(ItemStack stack){return stack.is(CHEST.get())||stack.is(VECTOR_JETPACK.get());}
+        @Override public boolean isBarVisible(ItemStack stack){
+            return powered(stack)||super.isBarVisible(stack);
+        }
+        @Override public int getBarWidth(ItemStack stack){
+            if(!powered(stack))return super.getBarWidth(stack);
+            var battery=new FieldKit.Battery(stack);
+            return Math.clamp(Math.round(13f*battery.getEnergyStored()/battery.getMaxEnergyStored()),0,13);
+        }
+        @Override public int getBarColor(ItemStack stack){
+            if(!powered(stack))return super.getBarColor(stack);
+            var battery=new FieldKit.Battery(stack);
+            int low=stack.is(VECTOR_JETPACK.get())?Math.max(VECTOR_COST,VECTOR_CAPACITY/10):Math.max(RIG_COST,RIG_CAPACITY/10);
+            return battery.getEnergyStored()<low?0xff7733:0x24f6dd;
+        }
         @Override public void appendHoverText(ItemStack stack,TooltipContext ctx,List<Component> tips,TooltipFlag flag){
             super.appendHoverText(stack,ctx,tips,flag);
             if(stack.is(CHEST.get())){

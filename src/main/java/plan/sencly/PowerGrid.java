@@ -24,6 +24,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour.Properties;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 
 import net.minecraft.world.level.material.PushReaction;
@@ -121,11 +122,16 @@ final class PowerGrid {
             PipeBlock.PROPERTY_BY_DIRECTION.values().forEach(p -> b.add(p));
         }
 
+        private boolean connectsTo(Level level, BlockState n, BlockPos neighbor, Direction faceOnNeighbor) {
+            if (n.getBlock() instanceof Cable other) return other.tier == tier;
+            if (n.getBlock() instanceof Substation.Plant p && p.generation == 0
+                    && n.getValue(BlockStateProperties.HORIZONTAL_FACING) == faceOnNeighbor) return true;
+            return level.getCapability(Capabilities.EnergyStorage.BLOCK, neighbor, faceOnNeighbor) != null;
+        }
+
         private BlockState connect(BlockState state, Level level, Direction d, BlockPos neighbor) {
             if (!level.hasChunkAt(neighbor)) return state;
-            BlockState n = level.getBlockState(neighbor);
-            boolean connected = n.getBlock() instanceof Cable other?other.tier==tier:
-                level.getCapability(Capabilities.EnergyStorage.BLOCK, neighbor, d.getOpposite()) != null;
+            boolean connected = connectsTo(level, level.getBlockState(neighbor), neighbor, d.getOpposite());
             return state.setValue(PipeBlock.PROPERTY_BY_DIRECTION.get(d), connected);
         }
 
@@ -152,18 +158,19 @@ final class PowerGrid {
             super.onRemove(state,level,pos,next,moved);
         }
         @Override protected InteractionResult useWithoutItem(BlockState state,Level level,BlockPos pos,Player player,BlockHitResult hit) {
+            if (!player.getMainHandItem().isEmpty()) return InteractionResult.PASS;
             if(level instanceof ServerLevel world && player instanceof net.minecraft.server.level.ServerPlayer p)
                 GridPanel.show(world,pos,p);
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
         @Override protected BlockState updateShape(BlockState state, Direction d, BlockState n,
                                                     LevelAccessor world, BlockPos pos, BlockPos neighbor) {
-            if(world instanceof ServerLevel server && server.hasChunkAt(neighbor)){
-                boolean active=n.getBlock() instanceof Cable cable ? cable.tier==tier :
-                    server.getCapability(Capabilities.EnergyStorage.BLOCK,neighbor,d.getOpposite())!=null;
-                if(active!=state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(d)))GridRouter.invalidate(server,pos);
+            if (!(world instanceof Level level) || !level.hasChunkAt(neighbor)) return state;
+            boolean active = connectsTo(level, n, neighbor, d.getOpposite());
+            if (level instanceof ServerLevel server && active != state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(d))) {
+                GridRouter.invalidate(server, pos);
             }
-            return world instanceof Level level ? connect(state, level, d, neighbor) : state;
+            return state.setValue(PipeBlock.PROPERTY_BY_DIRECTION.get(d), active);
         }
     }
 
@@ -208,6 +215,7 @@ final class PowerGrid {
         }
         @Override protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                               Player player, BlockHitResult hit) {
+            if (!player.getMainHandItem().isEmpty()) return InteractionResult.PASS;
             if (level instanceof ServerLevel world && player instanceof net.minecraft.server.level.ServerPlayer p
                     && level.getBlockEntity(pos) instanceof Bank bank){
                 if(player.isShiftKeyDown() && plan.sencly.multiblock.MultiblockHost.editAllowed(p,pos)) {
@@ -254,7 +262,6 @@ final class PowerGrid {
         }
 
         void push(ServerLevel server) {
-            if(tick==server.getGameTime()&&received>0)return;
             int offered = extractEnergy(rate, true);
             if (offered <= 0) return;
             pushing = true;

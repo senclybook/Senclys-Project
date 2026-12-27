@@ -117,6 +117,7 @@ final class GridRouter {
         if(entity instanceof OrbitalUnit receiver&&receiver.isEnergyProducer()
                 ||entity instanceof ProcessPlant.Structure plant&&plant.isEnergyProducer())return 3;
         if(entity instanceof TieredPower.ExchangerBE)return 0;
+        if(entity instanceof TieredPower.GeothermalBE)return 1;
         if(entity instanceof TieredPower.GeneratorBE||entity instanceof CoalGenerator.Engine)return 0;
         return -1;
     }

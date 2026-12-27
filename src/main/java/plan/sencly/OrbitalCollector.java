@@ -149,7 +149,9 @@ public final class OrbitalCollector extends Item {
                 ? tower.getItem(LogisticsTower.SLOT_WARP).getCount() : 0;
 
             boolean delivered = false;
-            for (int slot = 0; slot < FreightSlots.SLOTS && !delivered; slot++) {
+            int offset = Math.floorMod(now / 60, FreightSlots.SLOTS);
+            for (int i = 0; i < FreightSlots.SLOTS && !delivered; i++) {
+                int slot = (offset + i) % FreightSlots.SLOTS;
                 if (!tower.bays.enabled(slot)) continue;
                 var rule = tower.bays.rules[slot];
                 if (rule.mode != Mode.DEMAND) continue;
@@ -193,14 +195,14 @@ public final class OrbitalCollector extends Item {
                     int avail = wantH2 ? best.hydrogen : best.deuterium;
                     var sample = CargoLot.of(new FluidStack(fluid, 1));
                     int room = Math.min(tower.bays.room(slot, sample), Math.max(0, rule.target - tower.bays.cargo(slot).amount()));
-                    int move = Math.min(4000, Math.min(avail, room));
+                    int move = Math.min(FreightSlots.TANK, Math.min(avail, room));
                     if (move < Math.max(500, rule.minimum)) continue;
                     if (!tower.bays.put(slot, CargoLot.of(new FluidStack(fluid, move)))) continue;
                     if (wantH2) best.hydrogen -= move; else best.deuterium -= move;
                 } else {
                     var sample = CargoLot.of(new ItemStack(fireIceItem, 1));
                     int room = Math.min(tower.bays.room(slot, sample), Math.max(0, rule.target - tower.bays.cargo(slot).amount()));
-                    int move = Math.min(16, Math.min(best.fireIce, room));
+                    int move = Math.min(64, Math.min(best.fireIce, room));
                     if (move < Math.max(1, rule.minimum)) continue;
                     if (!tower.bays.put(slot, CargoLot.of(new ItemStack(fireIceItem, move)))) continue;
                     best.fireIce -= move;

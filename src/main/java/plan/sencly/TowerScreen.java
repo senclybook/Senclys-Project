@@ -65,8 +65,8 @@ public final class TowerScreen extends AbstractContainerScreen<TowerMenu>{
         consent=false;dirty=true;
         switch(id){
             case 20->draft.putInt("Mode",Math.floorMod(draft.getInt("Mode")+(button==1?-1:1),3));
-            case 21->draft.putInt("Sample",1);
-            case 22->draft.putInt("Sample",2);
+            case 21->{draft.putInt("Sample",1);apply();}
+            case 22->{draft.putInt("Sample",2);apply();}
             case 23->{draft.putBoolean("Open",!draft.getBoolean("Open"));draft.putBoolean("Consent",true);}
             default->{
                 int field=(id-30)/2;

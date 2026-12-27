@@ -26,6 +26,7 @@ import static plan.sencly.multiblock.MultiblockHost.*;
 final class Construction {
     private Construction(){}
     static final int ALL=-128;
+    static final int RANGE=32;
     private static final Set<ServerLevel> LOCK=Collections.newSetFromMap(new WeakHashMap<>());
     private static final int QUIET=Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE|Block.UPDATE_SUPPRESS_DROPS;
 
@@ -121,7 +122,7 @@ final class Construction {
 
     static boolean commit(ServerPlayer player,BlockPos origin,MultiblockHost host,Quote displayed){
         var world=player.serverLevel();
-        if(!world.getServer().isSameThread()||!equipped(player)||!player.blockPosition().closerThan(origin,10)
+        if(!world.getServer().isSameThread()||!equipped(player)||!player.blockPosition().closerThan(origin,RANGE)
                 ||!mayEdit(player,origin)||world.getBlockEntity(origin)!=host||world.captureBlockSnapshots
                 ||world.restoringBlockSnapshots||!world.capturedBlockSnapshots.isEmpty()||!LOCK.add(world))return false;
         try {
@@ -212,7 +213,7 @@ final class Construction {
 
     static boolean dismantle(ServerPlayer actor,BlockPos origin,MultiblockHost host,Options selected){
         var w=actor.serverLevel();
-        if(!w.getServer().isSameThread()||!equipped(actor)||!actor.blockPosition().closerThan(origin,10)
+        if(!w.getServer().isSameThread()||!equipped(actor)||!actor.blockPosition().closerThan(origin,RANGE)
                 ||!mayEdit(actor,origin)||w.getBlockEntity(origin)!=host||!LOCK.add(w))return false;
         try{
             var team=Research.teamId(actor);

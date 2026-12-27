@@ -144,6 +144,7 @@ public final class MultiblockBlocks {
             return l.isClientSide || t != ENERGY_HATCH_TYPE.get() ? null : (w, p, st, be) -> ((EnergyHatchBE) be).tickServer((ServerLevel) w);
         }
         @Override protected InteractionResult useWithoutItem(BlockState s, Level l, BlockPos pos, Player p, BlockHitResult hit) {
+            if (!p.getMainHandItem().isEmpty()) return InteractionResult.PASS;
             if (!l.isClientSide && l.getBlockEntity(pos) instanceof EnergyHatchBE be) {
                 MultiblockHost host = be.linkedHost();
                 if (host != null && host.isEnergyProducer()) {
@@ -151,7 +152,7 @@ public final class MultiblockBlocks {
                          be.getEnergyStored(),be.getMaxEnergyStored(),be.controllerPos.toShortString()),true);
                 } else {
                     p.displayClientMessage(Component.translatable("message.sencly.energy_hatch.status",
-                        be.stored, be.capacity, be.controllerPos == null ? Component.translatable("port.sencly.unbound") : be.controllerPos.toShortString()), true);
+                        be.stored, be.capacity, host == null ? Component.translatable("port.sencly.unbound") : be.controllerPos.toShortString()), true);
                 }
             }
             return InteractionResult.sidedSuccess(l.isClientSide);
@@ -302,21 +303,27 @@ public final class MultiblockBlocks {
     public static final class ItemHatchBlock extends Block implements EntityBlock {
         public ItemHatchBlock(Properties p) { super(p); }
         @Override public ItemHatchBE newBlockEntity(BlockPos pos, BlockState state) { return new ItemHatchBE(pos, state); }
-@Override protected ItemInteractionResult useItemOn(ItemStack stack,BlockState st,Level level,BlockPos pos,
+        @Override protected ItemInteractionResult useItemOn(ItemStack stack,BlockState st,Level level,BlockPos pos,
                 Player player,net.minecraft.world.InteractionHand hand,BlockHitResult hit){
             if(stack.isEmpty()||stack.getItem() instanceof BlockItem)return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
             if(!(level.getBlockEntity(pos) instanceof ItemHatchBE bus))return ItemInteractionResult.FAIL;
             if(player instanceof ServerPlayer p&&bus.editable(p)){
-                if(bus.wired.pipe())net.neoforged.neoforge.fluids.FluidUtil.interactWithFluidHandler(p,hand,bus.fluids);
-                else if(bus.wired==Role.SERVICE&&bus.delegate()!=null){
-                    ItemStack left=bus.proxy().insertItem(0,stack,false);
+                if(bus.wired.pipe()){
+                    net.neoforged.neoforge.fluids.FluidUtil.interactWithFluidHandler(p,hand,bus.fluids);
+                    bus.setChanged();
+                }else if(bus.wired==Role.SERVICE&&bus.delegate()!=null){
+                    var proxy=bus.proxy();
+                    ItemStack left=stack.copy();
+                    for(int i=0;i<proxy.getSlots()&&!left.isEmpty();i++)left=proxy.insertItem(i,left,false);
                     if(!p.isCreative()&&left.getCount()<stack.getCount())p.setItemInHand(hand,left);
-                }else if(bus.item())bus.filter=stack.copyWithCount(1);
-                bus.setChanged();bus.report(p);
+                    bus.setChanged();
+                }
+                bus.report(p);
             }
             return ItemInteractionResult.sidedSuccess(level.isClientSide);
         }
         @Override protected InteractionResult useWithoutItem(BlockState st,Level level,BlockPos pos,Player player,BlockHitResult hit){
+            if(!player.getMainHandItem().isEmpty())return InteractionResult.PASS;
             if(player instanceof ServerPlayer p&&level.getBlockEntity(pos) instanceof ItemHatchBE bus){
                 if(bus.wired==Role.SERVICE&&bus.linked()!=null&&bus.editable(p))bus.linked().service(p);
                 else {

@@ -12,7 +12,7 @@
 7 handoff short_dock+warehouse_bound|给两头挂上站牌|Name both ends|出发端用短驳货台，收货端用仓库。放下两端或用调度器登记，打开货单选择这条短线。|Register a short-haul dock at the source and a warehouse at the destination by placing them or using the terminal. Select the pair on the waybill.
 8 handoff shuttle_launch|发车铃|Dispatch bell|选铜或铁，决定在矿边还是到厂再炼。把矿接到发货台，给发车留煤。班车带着这票货离开时，发车铃就响了。|Choose iron or copper and decide which end will smelt it. Feed the outbound dock and leave coal for the shuttle. The record appears when your consignment departs.
 9 warehouse short_haul|签收人是我|Signed by the factory|矿边冶炼让货台直接交锭。若送原矿，把收货仓里带单号的那一批送进附近的自动冶炼炉。货到且加工完成，第一张货单才算结清。|Smelt by the mine to deliver ingots. If you ship ore, process the marked lot near the receiving warehouse. The order closes once both delivery and processing are recorded.
-802 assembler assembled|空出工作台|Free up the bench|让装配台独立完成一次作业。它记得你指定的配方，下一批到了就能接着做。若没有动作，查一下模板和供电。|Have the assembler finish a job. A saved recipe lets it pick up the next batch. Check its template and power if it stands idle.
+802 assembler assembled|空出工作台|Free up the bench|先用燃煤发电机带起铸造器炼出首批钢锭，再造出装配台并空手右键选择工单完成一次作业。它记得你指定的配方，下一批到了就能接着做。|Smelt your first steel in a powered foundry, craft an assembler, right-click it empty-handed to pick a job, and finish one cycle.
 w7 circuit *|指令有了去处|A path for signals|把装配台接到电路工位。拿到本队电路的完工记录后，下一台机器就能听懂调度器发来的指令。|Run a circuit order in the assembler. Its completion record clears the controllers that will carry your dispatch signals.
 804 power_data *|点亮实验台|First light|研究站可以独立试制动力样本。空手潜行切到制造模式，接上电，等最右格出现成品。取到身上，打开队伍科技树。|The lab can make power samples on its own. Sneak-use it empty-handed to select manufacturing. Connect power and collect the sample from the rightmost slot to open team research.
 >1
@@ -24,7 +24,7 @@ w7 circuit *|指令有了去处|A path for signals|把装配台接到电路工�
 @sencly 1 main induction_furnace|Ⅰ-B　炉火与回流|I-B   Heat and reflux|给研发部门建一座能轮班的塔。冶金和化工两条线都要给飞行车间供货。|Give the research crew a tower that can work in shifts. Supply the flight shop with metal and polymers.
 >804
 1121 matrix_lab tech.energy|车间的第一张图纸|The first drawing|把动力样本带在身上，完成车间电气研究。拿到图纸再给研究站扩建塔体，投影才会放行。|Carry power samples and complete Workshop Power. This clears the tower extension for construction.
-810 matrix_lab research_tower|向上扩建|Building upward|用结构投影器查看研究站。先把缺件最多的部位交给施工箱，确认塔体成型后再换样本。|Survey the lab with the projector. Stock a construction crate for the larger sections and complete the tower before changing studies.
+810 matrix_lab research_tower|向上扩建|Building upward|用全息结构投影仪查看研究站。先把缺件最多的部位交给施工箱，确认塔体成型后再换样本。|Survey the lab with the projector. Stock a construction crate for the larger sections and complete the tower before changing studies.
 805 material_data *|留一份试样|A witness sample|让研究塔交出第一批材料样本。检查它是否在制造模式，上一批成品是否已经取走。|Produce material samples in the tower. Check manufacturing mode and clear the previous output before starting.
 1202 servo_motor *|皮带不再打滑|Hold the line|用装配台做出伺服电机。让它先接管装卸口，生产组才有依据研究输送同步。|Assemble a servo motor. The completed batch gives research the evidence it needs for Line Synchronization.
 1301 timing_belt tech.mechanization|对准节拍|In step|让团队完成输送同步。矿线继续用辊筒带，只有积压的干线才需要更高的带速。|Complete Line Synchronization. Keep rollers at quiet mines and reserve faster belts for busy trunks.
@@ -158,7 +158,7 @@ w3 coil -|绕组备件|A spare winding|备一只线圈。做研究样本和配�
 902 power_cable scope|接入母线|Read the bus|摸一下车间电缆，打开电网巡检。短时曲线来自实际电流，下面的三幅图用于估计扩建损耗和夜间缺口。|Inspect a workshop cable to open the grid scope. The trace shows live flow. The lower plots project distance losses and night demand.
 903 power_pole -|把杆立在车间中央|At the center of the shop|准备电线杆。把常用机器摆在覆盖范围内，跨厂房的距离再用架空线连接。|Carry a power pole. Group the workshop inside its coverage and use overhead spans between buildings.
 904 wind_turbine -|高处的风|High wind|带一座风力机去开阔高地。留意上方遮挡，选址时把未来屋顶的高度也算进去。|Bring a turbine to open high ground. Allow for the roof you will build later when checking sky access.
-905 energy_exchanger -|会移动的电|Power on the move|带一台能量交换器。切换充放模式，把实际充好电的电池运到下一个还没有电网的站点。|Carry an exchanger. Change its direction and ship charged cells to a site still waiting for its first power line.
+905 energy_exchanger -|会移动的电|Power on the move|带一台能量枢纽。空手潜行右键切换充放模式，把充好电的电池运到下一个还没有电网的站点。|Carry an exchanger. Change its direction and ship charged cells to a site still waiting for its first power line.
 >804
 204 oritech:basic_generator_block -|外接电源|A visiting supplier|备一台外接发电机。从相邻一面接入电缆，巡检读数会告诉你线路实际收到了多少电。|Carry a third-party generator. Connect a face to a cable and inspect the bus to see how much power actually arrived.
 801 oritech:foundry_block -|炉前的替班|A second foundry shift|给早期零件线准备铸造器。把工作台上耗时的重复工序交给它，主装配台还能接新订单。|Carry a foundry for early components. Let it take repetitive jobs and free the assembly table for new orders.
@@ -167,19 +167,19 @@ w3 coil -|绕组备件|A spare winding|备一只线圈。做研究样本和配�
 202 transformer transformed|电压要对上|Match the voltage|让变压站送出电。核对进线的一面和箭头，从低压侧开始试车，转换损耗要算进供电余量。|Send power through a transformer. Check the input and arrow first. Allow for conversion loss when sizing the supply.
 203 gas_turbine gas_power|把馏分送进厂区|Distillate for the plant|给燃气轮机供给合格燃料，接入厂区档负载。发电机真正送出功率才会记录。|Give the gas turbine suitable fuel and connect a plant load. The record appears once power flows.
 205 combined_cycle cycle_power|别浪费余热|Waste heat at work|让联合机组给行星干线送电。下游没消耗时，机组会先填满缓冲，别把它当成断供。|Send combined-cycle power to a regional bus. An idle load lets the generator fill its buffer. It can resume when demand returns.
-1429 geothermal_generator geothermal_power|异星地热发电|Exoplanet geothermal|制作地热发电站并架设在异星地热喷口上方（或岩浆块上），即可零燃料全天候输出 1,200~2,400 FE/t 高压基荷电力。|Place a Geothermal Power Station atop an exoplanet Geothermal Vent (or magma) for 1,200–2,400 FE/t fuel-free baseload power.
+1429 geothermal_generator geothermal_power|异星地热发电|Exoplanet geothermal|制作地热发电站并架设在异星地热喷口上方（或岩浆块上），接入 500 V 厂区干线即可零燃料全天候输出 1,200~2,400 FE/t 基荷电力。|Place a Geothermal Power Station atop an exoplanet Geothermal Vent (or magma) and wire to 500 V plant cable for 1,200–2,400 FE/t fuel-free baseload power.
 @stage_logistics 3 side maglev_belt|专项　货物不能堵在路上|Contracts   Clear the line|从箱底取货，到双向满载。每条支线解决一个让货物停下的原因。|From a chest pickup to a loaded return vessel. Each branch tackles a reason for cargo to stall.
 >2
 11 create:andesite_alloy -|装在轴上的东西|Something for the shaft|准备安山合金，给分流工位扩一条支路。矿区找不到合适的石头时，可以先把原有带子用起来。|Keep andesite alloy for a branch line. If the right stone is far away, reuse the belts you have.
 12 miner ore_produced|矿工可以下班了|The miner clocks out|让矿机自己采出一份料。它只看正下方的矿点，旁边再富也够不到。|Let a drill extract something on its own. It works only the seam immediately below.
 16 splitter diverted|给两条线分货|Two ways out|让一件货从分合器送出去。暂时堵住一条支线，观察另一边会不会继续拿到料。|Pass an item through a splitter. Block one branch briefly and watch whether the other keeps receiving stock.
-17 belt belt_pull|后面也有货|Stock behind you|用调度器潜行点带子，开启后方取货。让它从背后的容器取出货物，箭头要朝外。|Sneak-use the terminal on a belt to enable rear pickup. Point it away from a container and let it pull an item.
-18 sorter filtered|从右边离开|Take the right exit|副手拿样品，潜行用调度器设置分拣机。让命中的一件货从右侧出口送走。|Hold a sample offhand and sneak-use the terminal on the sorter. Send a matching item out of the right-hand exit.
+17 belt belt_pull|后面也有货|Stock behind you|把传送带背靠箱子、熔炉或仓库且箭头朝外放下，会自动开启后方取货（也可用扳手点带顶中心手动开关）。让它从背后的容器取出货物。|Place a belt facing away from a container to enable automatic rear pickup (or toggle with the wrench top-center). Let it pull an item.
+18 sorter filtered|从右边离开|Take the right exit|拿目标物品潜行右键物品筛选器即可设定过滤（空手潜行右键清空，不消耗物品）。让命中的货物从右侧出口送走。|Sneak-right-click the sorter while holding the target item to set its filter (empty-hand sneak-right-click clears). Send a matching item out the right exit.
 808 jam_alarm -|能听见的堵点|When the belt calls|备一只堵料报警器给最忙的带头。将它的红石输出接到上游，让满仓时能及时停机。|Bring a jam alarm to the busiest end of the line. Run its redstone signal upstream to pause a full line.
 >1301
 301 miner_mk2 electric_drill|让矿机接上电|A powered drill|用电动矿机完成一次带电采掘。停机时先看电量，料箱塞满也会让钻头停下。|Run a powered extraction with an electric drill. Check its charge first and then the space in the output bin.
 302 timing_belt timed_delivery|同步带交接|Timed handoff|让同步带把货直接送入末端设备。混接旧带时，慢段前的积压能帮你找出值得升级的位置。|Deliver from a timed belt directly into an endpoint. On mixed lines, the queue behind the slower stretch shows where to upgrade.
-1411 priority_splitter priority_routed|优先与过滤分流|Priority routing|放置优先分流合流器：空手潜行右键切换优先出口，副手持样本用调度器潜行右键设过滤，让主线永不缺料、余料自动溢出。|Place a Priority Splitter: empty-hand sneak-right-click cycles output priority, terminal sneak-right-click sets offhand filter or input priority.
+1411 priority_splitter priority_routed|优先与过滤分流|Priority routing|放置优先分流合流器：空手潜行右键切换优先出口，拿物品潜行右键直接设过滤，让主线永不缺料、余料自动溢出。|Place a Priority Splitter: empty-hand sneak-right-click cycles output priority, held-item sneak-right-click sets filter.
 303 miner_mk3 field_drill|钻头集群|The drill cluster|把集群采掘头投入带电生产。优先挑储量高又有空地的矿点，给配套分拣机留地方。|Run an electric batch with a cluster drill. Choose a rich seam with room for sorting equipment.
 305 maglev_belt maglev_delivery|满速通过|Fast through the turn|让磁轨输送带完成末端交付。先换最忙的一段，弯道附近的拥堵比直线更容易看清。|Deliver into a machine or bin from a magnetic belt. Upgrade the busiest segment first. Queues are easiest to spot near corners.
 1350 pair_loader paired|同车同行|A shared seat|让成对装载机把两份同类货物装成一件并送出。不同批次的来源标记可能让它们无法配对。|Dispatch a parcel from the pair loader. It joins identical goods. Lots with different origin marks may have to travel separately.
@@ -273,7 +273,7 @@ w16 turbine -|涡轮待命|Turbine on standby|留一只涡轮给飞行组。推�
 w12 miner_mk2 *|替下老矿机|Relieve the first drill|在装配台完成电动矿机。准备好供电线再换机，别让后面的炉子断料。|Complete an electric drill at the assembler. Run the power cable before swapping machines to avoid starving the furnace.
 w13 timing_belt *|张紧器上岗|Set the tension|装配同步带。记录来自制造工位，线路末端的速度验收在物流委托里。|Manufacture timed belts. This records the production job. The logistics crew checks actual delivery separately.
 >1121
-w10 structure_projector -|看懂投影|Read the projection|把结构投影器带到主控前。先看地基所在层，再锁定一种缺件，沿标记找到对应位置。|Bring the projector to a controller. Start with the foundation slice and pin a missing part to locate its positions.
+w10 structure_projector -|看懂投影|Read the projection|把全息结构投影仪带到主控前。先看地基所在层，再锁定一种缺件，沿标记找到对应位置。|Bring the projector to a controller. Start with the foundation slice and pin a missing part to locate its positions.
 w11 construction_crate -|把材料放在现场|Stage supplies on site|准备施工箱，给大型蓝图分批备料。确认材料清单和替代方案，再提交施工。|Bring a construction crate for large builds. Stage materials and confirm the substitution plan before committing.
 1203 power_spine *|把母排藏进墙里|The power spine|装配绝缘母排段。它负责结构内部的供能骨架，厂房之间还得铺设对应档位的电缆。|Assemble an insulated power spine. It belongs inside a structure. Run a rated cable between buildings.
 1003 sealed_frame *|把湿气挡在外面|Keep moisture out|完成密封机架装配。把它留给高湿工位和洁净设备，普通仓库用原来的壳体就够了。|Assemble a sealed frame. Save these for wet processing and clean equipment.
@@ -299,6 +299,6 @@ w17 particle_container *|粒子容器|A particle chamber|让装配台完成粒�
 1387 orbital_line parallel_run|并行交件|Parallel delivery|让一条支持并行的制造线同时完成多批订单。检查工位数、输入余量以及能源仓的供电能力。|Complete multiple batches together on a capable fabrication line. Check work cells, available feed and inlet power.
 >802
 1412 factory_blueprint blueprint_pasted|整线复制粘贴|Copy and paste lines|制作产线蓝图册，右键两点框选传送带与机器，潜行右键空气旋转朝向，潜行右键地面一键按库存复刻整条产线。|Craft a Factory Blueprint, right-click two corners to copy a line, sneak-use in air to rotate, and sneak-right-click ground to build from inventory.
-1413 structure_projector site_packed|一键打包拆解|One-click dismantle|手持结构投影仪对准已建多方块主控打开控制台，双击「一键拆解」即可无损回收全部结构方块，迁移厂区再无负担。|Inspect a multiblock with the Structure Projector and double-click Dismantle to safely pack every structure block back into your inventory.
+1413 structure_projector site_packed|一键打包拆解|One-click dismantle|手持全息结构投影仪对准已建多方块主控打开控制台，双击「一键拆解」即可无损回收全部结构方块，迁移厂区再无负担。|Inspect a multiblock with the Structure Projector and double-click Dismantle to safely pack every structure block back into your inventory.
 >1
-1414 terminal telemetry_opened|全厂实时看板|Factory telemetry|按下 P 键打开全厂生产与电网统计面板，实时查看各物品每分钟产出与消耗、各星区电网负载及货站告警。|Press P to open the Factory Telemetry dashboard for real-time items/min, per-dimension grid load, and station alerts.
+1414 terminal telemetry_opened|全厂实时看板|Factory telemetry|从科技树 (`T`) 顶部切到「生产统计」（或按 `P`），实时查看各物品每分钟产出与消耗、各星区电网负载及货站告警。|Switch to Production Stats from the top console bar (or press P) for real-time items/min, per-dimension grid load, and station alerts.

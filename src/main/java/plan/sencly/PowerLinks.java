@@ -41,6 +41,7 @@ final class PowerLinks extends SavedData {
     private static final class Pole extends Block implements EntityBlock {
         @Override public BlockEntity newBlockEntity(BlockPos pos,BlockState state){return new PoleNode(pos,state);}
         @Override protected InteractionResult useWithoutItem(BlockState state,Level level,BlockPos p,Player player,net.minecraft.world.phys.BlockHitResult hit){
+            if (!player.getMainHandItem().isEmpty()) return InteractionResult.PASS;
             if(level instanceof ServerLevel server)player.displayClientMessage(Component.translatable("grid.sencly.pole",
                 nearby(server,p,false).size()),true);
             return InteractionResult.sidedSuccess(level.isClientSide);

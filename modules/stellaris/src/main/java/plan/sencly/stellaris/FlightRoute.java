@@ -32,13 +32,30 @@ final class FlightRoute {
         var bodies=StarshipNet.serverBodies(pilot.server);
         var atlas=WorldAtlas.get(pilot.server);
         if(atlas==null||bodies.isEmpty()){ship.setDeltaMovement(0,-.4,0);warn(pilot,"invalid");return;}
-        boolean known=atlas.find(dim).isPresent();
+        var here=atlas.find(dim);
+        boolean known=here.isPresent();
         boolean home=from.dimension()==Level.OVERWORLD;
         int cost=home&&!pilot.isCreative()?200:0;
         if(ship.getFuel()<cost){
             ship.setDeltaMovement(0,-.5,0);warn(pilot,"low_tank",cost);return;
         }
-        int slot=emergency||!known?0:FlightChart.target(pilot,atlas);
+        int savedCourse=pilot.getPersistentData().contains("SenclyCourse")
+            ?pilot.getPersistentData().getInt("SenclyCourse"):-1;
+        boolean sameExoplanet=!emergency&&known&&!home
+            &&(!atlas.active(savedCourse)||savedCourse==here.get().slot());
+        int slot;
+        if(emergency||!known){
+            slot=0;
+        }else if(sameExoplanet){
+            int curSlot=here.get().slot(),curSys=here.get().system();
+            slot=atlas.planets().stream()
+                .filter(p->p.system()==curSys&&p.slot()!=curSlot&&FlightChart.exists(pilot,p))
+                .mapToInt(SectorAtlas.Planet::slot)
+                .findFirst()
+                .orElse(0);
+        }else{
+            slot=FlightChart.target(pilot,atlas);
+        }
         var destination=atlas.slot(slot);
         if(slot>0&&!FlightChart.exists(pilot,destination)){warn(pilot,"unavailable");return;}
         if(destination.system()>=1&&!pilot.isCreative()&&!Research.isUnlocked(pilot,Stellaris.TECH_GRAVITY)){
@@ -55,7 +72,7 @@ final class FlightRoute {
                 if(old==null)ship.returnCoords.remove(dim);else ship.returnCoords.put(dim,old);
             }
         }
-        if(left)FlightChart.active(pilot,slot);
+        if(left&&!sameExoplanet)FlightChart.active(pilot,slot);
         if(left)FlightChart.tell(pilot,!known||emergency?"evacuated":"launched",destination.code());
     }
     boolean recover(ServerPlayer pilot){

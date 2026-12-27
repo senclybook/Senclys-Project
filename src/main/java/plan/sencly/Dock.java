@@ -11,8 +11,12 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
 
 /** One charging cradle. The shared cargo slot preserves the complete stack, including its battery. */
 final class Dock extends Machine implements IEnergyStorage {
-    static final int LIMIT=8000, FUEL=4000, RATE=500;
+    static final int LIMIT=80000, FUEL=4000, RATE=500;
     Dock(BlockPos pos,BlockState state) { super(pos,state); }
+
+    private static int stepRate(FieldKit.Battery item) {
+        return Math.max(RATE, item.getMaxEnergyStored() / 24);
+    }
 
     static boolean supports(ItemStack s) {
         return s.getItem() instanceof FieldKit.Extractor || s.getItem() instanceof Jetpack || s.is(WorkshopGear.CHEST.get()) || s.is(WorkshopGear.VECTOR_JETPACK.get()) || s.is(FieldKit.CELL.get());
@@ -39,7 +43,8 @@ final class Dock extends Machine implements IEnergyStorage {
                 if(!takeFuel()) return;
                 charge=FUEL;
             }
-            int received=item.receiveEnergy(Math.min(charge,RATE),false);
+            int stepRate=stepRate(item);
+            int received=item.receiveEnergy(Math.min(charge,stepRate),false);
             charge-=received;
             if(received>0)milestone("charged");
             if(received>0) MachineFx.CHARGE.pulse(level,worldPosition,direction(),
@@ -57,7 +62,7 @@ final class Dock extends Machine implements IEnergyStorage {
         if(!supports(cargo)) return tr("dock.input");
         var item=new FieldKit.Battery(cargo);
         if(item.getEnergyStored()==item.getMaxEnergyStored()) return tr("dock.ready");
-        return charge==0?tr("dock.supply"):tr("dock.active",Production.number(RATE*20/STEP));
+        return charge==0?tr("dock.supply"):tr("dock.active",Production.number(stepRate(item)*20/STEP));
     }
     Component energy() {
         if(!supports(cargo)) return tr("dock.buffer",charge,LIMIT);

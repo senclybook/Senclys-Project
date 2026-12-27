@@ -17,7 +17,7 @@ public final class ProductionPolicy {
         }
     }
     static {
-        bind("energy","vacuum_furnace liquid_drum line_probe coke service_kit coal_tar mixed_tailings");
+        bind("energy","vacuum_furnace liquid_drum coke service_kit coal_tar mixed_tailings");
         bind("mechanization","sealed_bearing iron_concentrate nickel_concentrate recovery_pellet");
         bind("metallurgy","reduction_nozzle graphite pure_silicon sponge_silicon washed_sand");
         bind("chemistry","pitch fuel_pellet solar_panel crude_oil synthesis_gas hydrogen silica_slurry distillate heavy_oil spent_wash");

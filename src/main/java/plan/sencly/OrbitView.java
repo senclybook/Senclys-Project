@@ -36,9 +36,10 @@ public final class OrbitView{
     public static SkyEpoch.State sky(){return skyState;}
     public static void clear(){tracks=List.of();local=-1;skyState=SkyEpoch.State.EMPTY;}
     static void delta(CompoundTag data){
-        int system=data.getInt("System");
+        int system=data.contains("System",Tag.TAG_INT)?data.getInt("System"):local;
         var copy=new TreeMap<Integer,Track>();
-        if(local==system&&!data.getBoolean("Reset"))for(var r:tracks)copy.put(r.id,r);
+        boolean reset=system!=local||data.getBoolean("Reset");
+        if(!reset)for(var r:tracks)copy.put(r.id,r);
         for(var row:data.getList("Changed",Tag.TAG_COMPOUND)){
             var track=Track.read((CompoundTag)row);
             if(track.sails==0&&track.vertices.isEmpty())copy.remove(track.id);
@@ -57,6 +58,6 @@ public final class OrbitView{
                 data.getInt("SkySlots"),
                 data.getInt("SkyCollectors"),
                 data.getBoolean("SkyStar"));
-        }
+        }else if(reset)skyState=SkyEpoch.State.EMPTY;
     }
 }

@@ -20,9 +20,13 @@ final class FreightSlots {
         String filter="",lane="1";
         boolean publicLane;
         long served;
+        private final SupplyBalance.Retained receipt=new SupplyBalance.Retained();
+        boolean singleDemand(){return mode==Mode.DEMAND&&!publicLane&&!filter.isEmpty();}
         Rule(boolean tank){target=tank?TANK:64;minimum=tank?250:1;}
         boolean accepts(String commodity){return filter.isEmpty()||filter.equals(commodity);}
         void set(int slot,int mode,int weight,int threshold,int keep,int batch,String route,String id,boolean open){
+            boolean tracked=singleDemand();
+            String previousLane=lane,previousFilter=filter;
             boolean tank=slot>=GOODS;
             int cap=tank?TANK:64;
             this.mode=Mode.byOrdinal(mode);
@@ -37,6 +41,7 @@ final class FreightSlots {
             var key=ResourceLocation.tryParse(tank?id:LegacyNames.canonical(id));
             if(key!=null&&!id.isBlank()&&(tank?BuiltInRegistries.FLUID.containsKey(key):
                     BuiltInRegistries.ITEM.containsKey(key)))filter=key.toString();
+            if(!tracked||!singleDemand()||!previousLane.equals(lane)||!previousFilter.equals(filter))receipt.clear();
         }
         CompoundTag save(){
             var t=new CompoundTag();
@@ -56,6 +61,39 @@ final class FreightSlots {
     final FluidStack[] contents=new FluidStack[TANKS];
     final int[] outbound=new int[SLOTS];
     final LogisticsTower.TowerBE port;
+    private int credited;
+    void clearReceipts(){
+        for(var rule:rules)rule.receipt.clear();
+        credited=0;
+    }
+    void forget(int slot){
+        if(slot<0||slot>=GOODS)return;
+        rules[slot].receipt.clear();
+        credited&=~(1<<slot);
+    }
+    // Hoppers and shift-click can shrink a stack in place. Visit only slots with live receipts.
+    void observe(){
+        for(int mask=credited;mask!=0;mask&=mask-1){
+            int slot=Integer.numberOfTrailingZeros(mask);
+            var rule=rules[slot];
+            rule.receipt.observe(port.getItem(slot).getCount());
+            if(!rule.singleDemand()||rule.receipt.count()==0)forget(slot);
+        }
+    }
+    void signed(int slot,CargoLot lot){
+        if(slot<0||slot>=count()||lot.liquid()||lot.empty())return;
+        var rule=rules[slot];
+        if(!rule.singleDemand()||!rule.filter.equals(lot.id()))return;
+        rule.receipt.landed(lot.amount(),port.getItem(slot).getCount());
+        credited|=1<<slot;
+    }
+    SupplyBalance balance(int slot,CargoLot cargo,int moving){
+        var rule=rules[slot];
+        if(slot>=count()||!rule.singleDemand())return SupplyBalance.of(0,0,0,0);
+        boolean matches=rule.filter.equals(cargo.id());
+        int cap=matches?cargo.limit():BuiltInRegistries.ITEM.get(ResourceLocation.parse(rule.filter)).getDefaultMaxStackSize();
+        return SupplyBalance.of(Math.min(rule.target,cap),matches?cargo.amount():0,rule.receipt.count(),moving);
+    }
     private final EnumMap<Role,IFluidHandler> pipes=new EnumMap<>(Role.class);
     final IFluidHandler direct=new Manifold(null,null);
     FreightSlots(LogisticsTower.TowerBE port){
@@ -104,11 +142,25 @@ final class FreightSlots {
         return true;
     }
     void save(CompoundTag tag,HolderLookup.Provider reg){
-        for(int i=0;i<SLOTS;i++)tag.put("Policy"+i,rules[i].save());
+        observe();
+        for(int i=0;i<SLOTS;i++){
+            var policy=rules[i].save();
+            int retained=rules[i].receipt.count();
+            if(retained>0)policy.putInt("Retained",retained);
+            tag.put("Policy"+i,policy);
+        }
         for(int i=0;i<TANKS;i++)if(!contents[i].isEmpty())tag.put("Medium"+i,contents[i].save(reg));
     }
     void load(CompoundTag tag,HolderLookup.Provider reg){
-        for(int i=0;i<SLOTS;i++)if(tag.contains("Policy"+i))rules[i].load(i,tag.getCompound("Policy"+i));
+        clearReceipts();
+        for(int i=0;i<SLOTS;i++)if(tag.contains("Policy"+i)){
+            var policy=tag.getCompound("Policy"+i);
+            var rule=rules[i];
+            rule.load(i,policy);
+            if(i>=count()||!rule.singleDemand()||!rule.filter.equals(cargo(i).id()))continue;
+            rule.receipt.restore(policy.getInt("Retained"),port.getItem(i).getCount());
+            if(rule.receipt.count()>0)credited|=1<<i;
+        }
         for(int i=0;i<tanks();i++){
             var f=FluidStack.parseOptional(reg,tag.getCompound("Medium"+i));
             contents[i]=!f.isEmpty()&&ProcessFluids.gas(f)==(i%2==1)?f.copyWithAmount(Math.min(TANK,f.getAmount())):FluidStack.EMPTY;
@@ -116,6 +168,7 @@ final class FreightSlots {
     }
     /** Legacy filter remains a real item accessible in the service slot. */
     void migrate(CompoundTag t,ItemStack filter){
+        clearReceipts();
         String id=filter.isEmpty()?"":BuiltInRegistries.ITEM.getKey(filter.getItem()).toString();
         for(int i=0;i<6;i++){
             rules[i].set(i,t.getInt("Mode"),2,64,0,t.getBoolean("BulkOnly")?16:1,

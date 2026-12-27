@@ -117,6 +117,8 @@ def step_text(entry, x, y):
         lines.extend(['      shape: "hexagon"', '      size: 1.15d'])
     if entry.parents:
         lines.append("      dependencies: [" + ", ".join(map(quoted, entry.parents)) + "]")
+        if len(entry.parents) > 1:
+            lines.append('      dependency_requirement: "all_completed"')
     lines.extend([f'      icon: {{ id: "{entry.focus}" }}', '      tasks: [{', f'        id: "{tid}"'])
     if entry.proof != "-":
         lines.extend(['        type: "sencly:dispatch"', f'        proof: "{entry.proof}"',
@@ -143,6 +145,9 @@ def render():
     for step in steps.values():
         key = f"  quest.{step.id}"
         title = "随身物品 · 保留实物" if step.proof == "-" else "队伍记录 · 点图标查工艺"
+        if len(step.parents) > 1:
+            # A prerequisite on another page has no visible line into this quest.
+            title = "前置任务 · " + " ＋ ".join(steps[q].title[0] for q in step.parents)
         lines.extend([f"{key}.title: {quoted(step.title[0])}", f"{key}.quest_subtitle: {quoted(title)}",
                       f"{key}.quest_desc: ["])
         lines += ["    " + quoted(line) for line in step.body[0].split("~")]
@@ -156,11 +161,19 @@ def render():
         at = {}
         # A connected next row folds back at the last node, independent branches read left to right.
         direction = 1
+        joined_rows = 0
         for e in records:
             if e.col == 0:
                 source = at.get(e.parents[0]) if e.parents else None
                 start, direction = (0, 1) if source is None else (source[0], -source[2])
-                y = e.row
+                y = e.row - joined_rows
+                # Two local branches meet at the free corner of their rows and columns.
+                if source and len(e.parents) == 2 and not e.optional:
+                    other = at.get(e.parents[1])
+                    if (other and source[1] < other[1] == y - 1
+                            and not any(pos[:2] == (start, y - 1) for pos in at.values())):
+                        y = other[1]
+                        joined_rows += 1
                 # Keep local side jobs on the outer side of their anchor row.
                 # A branch can start in the middle of the main route.
                 if source and e.optional and not ch.topic:

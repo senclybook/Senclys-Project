@@ -25,25 +25,38 @@ final class ShuttleOrder {
     Item loading(){return remote?spec.raw():spec.product();}
     boolean mutable(){return ticket==0&&!arrived;}
     boolean complete(){return arrived&&accepted>=loadSize()&&made>=rawGoal();}
+    /** The origin owns extraction evidence, the route owns totals. Never rewind the ticket watermark. */
+    void endpoints(UUID src,UUID dest){
+        boolean moved=!Objects.equals(origin,src);
+        if(moved)mined=made=0;
+        if(moved||!Objects.equals(target,dest))completed=units=0;
+        origin=src;target=dest;
+    }
     void configure(ShuttleSpec next,int count,int keep,boolean atDestination,UUID src,UUID dest,boolean loop){
         if(!mutable())return;
-        if(!spec.equals(next)||!Objects.equals(origin,src))mined=made=0;
-        if(!spec.equals(next)||!Objects.equals(origin,src)||!Objects.equals(target,dest)
-                ||repeat!=loop||remote!=atDestination){completed=units=0;}
+        endpoints(src,dest);
+        if(!spec.equals(next))mined=made=0;
+        if(!spec.equals(next)||repeat!=loop||remote!=atDestination)completed=units=0;
         if(remote!=atDestination)made=0;
-        origin=src;target=dest;remote=atDestination;spec=next;repeat=loop;
+        remote=atDestination;spec=next;repeat=loop;
         quantity=Math.clamp(count,1,next.maximum(remote));reserve=Math.clamp(keep,0,4096);
         mined=Math.min(mined,rawGoal());made=Math.min(made,mined);
     }
+    boolean expects(FreightTicket flight){
+        if(flight==null||arrived||ticket<=lastTicket||ticket!=flight.id||!id.equals(flight.order))return false;
+        if(flight.external||flight.vehicle!=LogisticsMath.Vehicle.SHUTTLE||flight.leg!=FreightTicket.Leg.OUTBOUND)return false;
+        return flight.base.equals(flight.from)&&team.equals(flight.from.team())&&team.equals(flight.to.team())
+            &&flight.from.seal().equals(origin)&&flight.to.seal().equals(target)&&!origin.equals(target)
+            &&flight.load.item().is(loading())&&flight.load.amount()==loadSize();
+    }
     boolean sign(FreightTicket flight){
-        if(ticket<=0||ticket!=flight.id||arrived||!flight.load.item().is(loading())
-                ||flight.load.item().getCount()!=loadSize()||!team.equals(flight.to.team()))return false;
+        if(!expects(flight))return false;
         arrived=true;accepted=loadSize();deliveredAt=flight.to;
         status=remote?Status.LOCAL_PROCESS:Status.SIGNED;
         return true;
     }
     boolean finish(long now){
-        if(!complete()||ticket<=0||ticket==lastTicket)return false;
+        if(!complete()||ticket<=lastTicket)return false;
         lastTicket=ticket;
         completed=completed==Long.MAX_VALUE?completed:completed+1;
         units=units>Long.MAX_VALUE-accepted?Long.MAX_VALUE:units+accepted;

@@ -12,7 +12,7 @@ import tempfile
 import time
 import traceback
 
-from qa import harness as h, metrics
+from qa import harness as h, metrics, vm_usage
 import candidate_data
 import catalog
 
@@ -24,12 +24,20 @@ PASSED, FAILED, SKIPPED, PENDING = "通过", "失败", "跳过", "未运行"
 
 
 class Report:
-    def __init__(self, mode, seconds):
+    def __init__(self, mode, seconds, world_cache=None):
         b.CACHE.mkdir(exist_ok=True)
         self.root = Path(tempfile.mkdtemp(prefix="qa-", dir=b.CACHE))
+        self.trials = h.trial_root(self.root, world_cache)
+        memory = vm_usage.available()
         self.data = {"mode": mode, "seconds": seconds, "minecraft": "1.21.1", "neoforge": "21.1.211",
                      "locale": "zh_cn", "hardware": metrics.hardware(),
+                     "test_jvm": {"initial_profile": vm_usage.profile(memory),
+                                  "reserve_mib": vm_usage.reserve_mib(),
+                                  "available_ram_mib": memory[0] if memory else None,
+                                  "available_commit_mib": memory[1] if memory else None},
                      "checks": {k: {"state": PENDING} for k in CHECKS}}
+        if self.trials != self.root:
+            self.data["diagnostic_worlds"] = self.trials.relative_to(b.CACHE).as_posix()
         self.checks = self.data["checks"]
         print(self.root, flush=True)
         self.save()
@@ -84,10 +92,11 @@ class Report:
 
     def live(self, current, resume=False):
         phase = "resume" if resume else "runtime"
-        dst = h.folder(self.root, phase, current)
+        dst = h.folder(self.trials, phase, current)
         if resume:
             source = self.checks["runtime"].get("origin", self.root.name)
-            shutil.copytree(b.CACHE / source / "runtime/trial", dst / "trial")
+            prior = self.trials if source == self.root.name else release_check.report_path(b.CACHE / source).parent
+            shutil.copytree(prior / "runtime/trial", dst / "trial")
         args = () if resume else ("-Dsencly.test.personal=true", "-Dsencly.test.research=true")
         messages = h.verdict(dst, h.dedicated(dst, phase, extra=args), limit=330)
         if not resume:
@@ -105,8 +114,9 @@ def verify(args):
     resumed = release_check.verify(args.resume, complete=False) if args.resume else None
     mode = "candidate" if args.candidate or resumed else args.only or "daily"
     seconds = args.seconds
-    report = Report(mode, seconds)
+    report = Report(mode, seconds, getattr(args, "world_cache", None))
     root = report.root
+    trials = report.trials
     wanted = set(CHECKS)
     if mode != "candidate":
         wanted = {
@@ -163,22 +173,22 @@ def verify(args):
             if "resume" in wanted and report.ok("runtime"):
                 report.step("resume", lambda: report.live(current, True))
         if "upgrade" in wanted and not report.ok("upgrade"):
-            report.step("upgrade", lambda: h.upgrade(root, current, report.compile(legacy=True)))
+            report.step("upgrade", lambda: h.upgrade(trials, current, report.compile(legacy=True)))
         if "clients" in wanted:
             if mode == "candidate" and not report.ok("runtime", "resume", "upgrade"):
                 return
             do_intro = mode == "candidate" and not report.ok("opening")
             try:
-                report.step("clients", lambda: h.fleet(root, current, seconds, opening=do_intro))
+                report.step("clients", lambda: h.fleet(trials, current, seconds, opening=do_intro))
             finally:
-                if do_intro and (root / "signals/title.0").exists():
+                if do_intro and (trials / "signals/title.0").exists():
                     report.mark("opening", PASSED, "helm/screenshots")
-                elif do_intro and (root / "helm/CLIENT-FAIL").exists():
+                elif do_intro and (trials / "helm/CLIENT-FAIL").exists():
                     report.mark("opening", FAILED, "helm/CLIENT-FAIL")
             if report.ok("clients"):
-                report.step("metrics", lambda: metrics.summarize(root, seconds))
+                report.step("metrics", lambda: metrics.summarize(trials, seconds))
         elif "opening" in wanted:
-            report.step("opening", lambda: h.opening_trial(root, current))
+            report.step("opening", lambda: h.opening_trial(trials, current))
 
     batch()
     report.save()
@@ -196,7 +206,10 @@ def main():
     modes.add_argument("--only", choices=["offline", "server", "upgrade", "opening", "fleet"],
                        help="Targeted diagnostics. Server and client diagnostics reuse the last staged build")
     parser.add_argument("--seconds", type=int, default=1800, help="Shorter diagnostics only with --only fleet")
+    parser.add_argument("--world-cache", type=Path, help="Optional .build/worlds-NAME for isolated live diagnostics")
     args = parser.parse_args()
+    if args.world_cache is not None and args.only not in {"server", "upgrade", "opening", "fleet"}:
+        parser.error("--world-cache is available only for targeted live diagnostics")
     if args.seconds < 90 or (args.only != "fleet" and args.seconds != 1800):
         parser.error("Only fleet diagnostics allow a shorter run (at least 90 seconds)")
     if os.getenv("SENCLY_CORE_ONLY") == "1":

@@ -16,7 +16,7 @@ final class FreightLanding {
     static void refund(FreightNetwork db,FreightTicket t,long now){
         if(!t.delivering())return;
         db.unsignExternal(t);
-        db.reserve(t.to,t.targetSlot,-t.load.amount());
+        db.releaseInbound(t);
         t.route(REFUND,t.to,t.targetSlot,t.destination,t.from,t.sourceSlot,t.origin,t.load,now);
         db.setDirty();
     }
@@ -41,6 +41,8 @@ final class FreightLanding {
     }
     private static boolean shuttle(ServerLevel level,FreightNetwork db,FreightTicket t,Warehouse.Stock warehouse,long now){
         if(t.leg==HOME)return true;
+        var order=db.orders.find(t.base.team(),t.order);
+        if(t.delivering()&&(order==null||!order.expects(t)))return waitFor(db,t,now,CHANGED);
         var inbound=t.delivering()?db.orders.marked(level,t):t.load;
         if(!FreightOrders.store(warehouse,inbound.item(),true))return waitFor(db,t,now,CAPACITY);
         warehouse.setChanged();
@@ -77,7 +79,7 @@ final class FreightLanding {
         if(tower.energy<cost)return waitFor(db,t,now,POWER);
         var inbound=db.orders.marked(world,t);
         if(!bays.put(i,inbound))return waitFor(db,t,now,CAPACITY);
-        db.reserve(t.to,i,-t.load.amount());
+        if(db.releaseInbound(t))bays.signed(i,inbound);
         tower.debit(cost,false);tower.tripsTotal++;rule.served=now;tower.setChanged();
         if(!t.external){
             UUID team=t.to.team();
@@ -92,7 +94,8 @@ final class FreightLanding {
             if(t.vehicle==LogisticsMath.Vehicle.DRONE)Research.record(world,team,"drone_handover");
             if(inbound.liquid())Research.record(world,team,inbound.gas()?"gas_delivery":"liquid_delivery");
             if(t.sample(world)){
-                db.orders.proof(team,inbound);
+                // Re-shipping a stamped sample must not revive a consumed proof.
+                if(!inbound.same(t.load))db.orders.proof(team,inbound);
                 Research.record(world,team,"freight_return");
             }
             if(world.dimension()==Level.OVERWORLD){

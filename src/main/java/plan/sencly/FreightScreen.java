@@ -189,7 +189,7 @@ final class FreightScreen extends Screen{
             int full=step==0?goal:step==1?goods:load;
             int n=edited?0:switch(step){
                 case 0->actual.getInt("Mined");case 1->actual.getInt("Made")*route.output()/route.input();
-                case 2->actual.getLong("Ticket")==0?0:load;
+                case 2->actual.getInt(signed?"Accepted":"Moving");
                 default->signed&&actual.getInt("Made")>=goal?load:0;
             };
             int x=9+75*i;int color=n>=full?TEAL:n==0?FAINT:AMBER;
@@ -197,7 +197,9 @@ final class FreightScreen extends Screen{
             ui.text(num(Math.min(n,full)+" / "+full),x,160,66,ICE);
             ui.bar(x,172,68,n,full,color);
         }
-        ui.text(route.mill()?f("loading",load,(remote?route.raw():route.product()).getDescription(),
+        boolean tracked=!edited&&actual.contains("Missing")&&(actual.getLong("Ticket")>0||actual.getBoolean("Loop"));
+        ui.text(tracked?f("dispatch_balance",actual.getInt("Accepted"),actual.getInt("Moving"),actual.getInt("Missing")):
+            route.mill()?f("loading",load,(remote?route.raw():route.product()).getDescription(),
             item("sencly:"+route.station(),false),FreightOrders.RADIUS):
             f(remote?"remote_help":"local_help",FreightOrders.RADIUS,LogisticsMath.SHORT_RANGE),9,182,295,FAINT);
         if(mutable)button(5,8,198,88,edited?"commit":"apply",edited?AMBER:TEAL);

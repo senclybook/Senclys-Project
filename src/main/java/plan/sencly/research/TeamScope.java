@@ -29,6 +29,7 @@ final class TeamScope {
             dev.ftb.mods.ftbteams.api.event.TeamEvent.PLAYER_CHANGED.register(e -> {
                 ServerPlayer p = e.getPlayer();
                 if (p == null) return;
+                plan.sencly.OrbitNet.invalidate(p);
                 // A result computed for the old team must never remain available.
                 if (p.containerMenu instanceof CraftingMenu) p.closeContainer();
                 p.inventoryMenu.slotsChanged(p.inventoryMenu.getSlot(1).container);

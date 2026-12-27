@@ -62,7 +62,7 @@
       tasks: [{
         id: "5300000000001404"
         type: "sencly:dispatch"
-        proof: "star_reactor"
+        proof: "star_reactor+orbital_grid+stellar_delivery"
         focus: "sencly:stellar_generator"
       }]
     }

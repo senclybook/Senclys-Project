@@ -1,0 +1,67 @@
+"""Keep repeat diagnostic worlds independent from staged jars and candidate evidence."""
+import importlib.util
+from pathlib import Path
+import sys
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+
+class TrialRootTest(unittest.TestCase):
+    def setUp(self):
+        tools = Path(__file__).resolve().parent
+        root = tools.parent / ".build"
+        root.mkdir(exist_ok=True)
+        work = Path(self.enterContext(tempfile.TemporaryDirectory(dir=root)))
+        self.base = work / ".build"
+        self.report = self.base / "qa-localrun"
+        self.report.mkdir(parents=True)
+        self.cache = self.base / "worlds-lab"
+        build = SimpleNamespace(CACHE=self.base, JDK=work, STAGE=self.base / "stage")
+        spec = importlib.util.spec_from_file_location("qa_test_harness", tools / "qa/harness.py")
+        self.h = importlib.util.module_from_spec(spec)
+        with patch.dict(sys.modules, build=build, candidate_data=SimpleNamespace()), patch.object(sys, "path", sys.path.copy()):
+            spec.loader.exec_module(self.h)
+
+    def test_no_override_leaves_report_and_stage_unchanged(self):
+        self.assertEqual(self.h.trial_root(self.report), self.report)
+        self.assertEqual(self.h.b.STAGE, self.base / "stage")
+        self.assertFalse(self.cache.exists())
+
+    def test_diagnostics_do_not_reuse_a_previous_world(self):
+        one = self.h.trial_root(self.report, self.cache)
+        self.assertEqual(one, self.cache / self.report.name)
+        (one / "trial").mkdir()
+        with self.assertRaises(FileExistsError):
+            self.h.trial_root(self.report, self.cache)
+        another = self.base / "qa-other"
+        another.mkdir()
+        later = self.h.trial_root(another, self.cache)
+        self.assertNotEqual(later, one)
+        self.assertTrue((one / "trial").is_dir())
+        self.assertFalse((later / "trial").exists())
+        self.assertFalse((self.report / "trial").exists())
+
+    def test_rejects_traversal_foreign_staging_and_report_locations(self):
+        for wrong in (self.base.parent / "worlds-lab", self.base, self.base / "stage",
+                      self.report, self.report / "worlds-nested", self.cache / ".." / "worlds-lab"):
+            with self.subTest(path=wrong), self.assertRaises(ValueError):
+                self.h.trial_root(self.report, wrong)
+        self.assertFalse(self.cache.exists())
+        with self.assertRaises(ValueError):
+            self.h.trial_root(self.base / "stage", self.cache)
+
+    def test_rejects_redirected_directory_without_link_permissions(self):
+        old = Path.resolve
+        def resolve(path, *args, **kwargs):
+            if path == self.cache:
+                return self.report
+            return old(path, *args, **kwargs)
+        with patch.object(Path, "resolve", resolve), self.assertRaises(ValueError):
+            self.h.trial_root(self.report, self.cache)
+        self.assertFalse(self.cache.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

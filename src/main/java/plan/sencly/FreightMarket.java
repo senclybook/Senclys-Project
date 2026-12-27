@@ -110,8 +110,11 @@ final class FreightMarket{
         int infSpeed=a.getLevel() instanceof net.minecraft.server.level.ServerLevel sl
             ? plan.sencly.research.Research.infiniteLevel(sl,a.factoryTeam(),plan.sencly.research.InfiniteTech.Track.LOGISTICS_SPEED) : 0;
         int payload=plan.sencly.research.InfiniteTech.Track.LOGISTICS_SPEED.scale(basePayload,infSpeed);
+        // Samples can acquire a receipt on landing. Check stackability using the destination form.
+        var incoming=current.empty()||!v.vessel()?cargo:
+            db.orders.quote((ServerLevel)b.getLevel(),v,a.address(),b.address(),cargo);
         int n=LogisticsMath.amount(cargo.amount()-a.bays.outbound[i],src.reserve,current.amount(),dst.target,
-            b.bays.room(j,cargo),pending,Math.max(src.minimum,dst.minimum),payload);
+            b.bays.room(j,incoming),pending,Math.max(src.minimum,dst.minimum),payload);
         if(n<1)return null;
         long demandScore=LogisticsMath.priority(dst.priority,dst.served,now);
         long supplyScore=LogisticsMath.priority(src.priority,src.served,now);
@@ -195,7 +198,7 @@ final class FreightMarket{
             ? plan.sencly.research.Research.infiniteLevel(sl,a.factoryTeam(),plan.sencly.research.InfiniteTech.Track.LOGISTICS_SPEED) : 0;
         t.speedBonus=Math.max(t.speedBonus,plan.sencly.research.InfiniteTech.Track.LOGISTICS_SPEED.bonusPercent(infSpeed));
         t.route(FreightTicket.Leg.BACKHAUL,a.address(),m.i,t.destination,b.address(),m.j,t.home,m.lot,now);
-        db.reserve(t.to,t.targetSlot,t.load.amount());
+        db.bookInbound(t);
         return true;
     }
 }

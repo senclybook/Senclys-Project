@@ -20,6 +20,13 @@ final class TeamProgress extends SavedData {
         final Map<String, Integer> infinite = new LinkedHashMap<>();
         CompoundTag personal = new CompoundTag();
         boolean treeUnlocked;
+
+        // An import can grant queued research directly or via a prerequisite.
+        // Keep every other paid job in its current lane order, with its remaining time.
+        boolean retireImportedJobs() {
+            advanced.keySet().removeIf(known::contains);
+            return work.keySet().removeIf(known::contains);
+        }
     }
     Entry entry(UUID key) { return teams.computeIfAbsent(key, ignored -> new Entry()); }
 
@@ -31,10 +38,11 @@ final class TeamProgress extends SavedData {
     }
 
     boolean adopt(UUID key, Set<String> old) {
-        if (old.isEmpty() || legacyOwner != null) return false;
+        if (!valid || key == null || old.isEmpty() || legacyOwner != null) return false;
         var e = entry(key);
         e.known.addAll(old);
         ResearchTree.importPrerequisites(e.known);
+        e.retireImportedJobs();
         e.treeUnlocked = true;
         legacyOwner = key;
         setDirty();
@@ -42,6 +50,7 @@ final class TeamProgress extends SavedData {
     }
 
     boolean migrate(UUID player, UUID key, CompoundTag old) {
+        if (!valid || key == null || player == null) return false;
         if (migrated.containsKey(player)) return true;
         boolean changed = false;
         for (var track : PersonalTech.Track.values()) if (PersonalTech.rank(old, track) < 0) return false;
@@ -103,6 +112,11 @@ final class TeamProgress extends SavedData {
             int schema=tag.getInt("Version");
             if (schema<1 || schema>4 || !tag.contains("Teams",Tag.TAG_COMPOUND)
                     || !tag.contains("Imported",Tag.TAG_COMPOUND)) return result;
+            if (tag.contains("LegacyOwner")) {
+                if (!tag.hasUUID("LegacyOwner")) return result;
+                result.legacyOwner = tag.getUUID("LegacyOwner");
+            }
+            boolean repaired = false;
             var records = tag.getCompound("Teams");
             for (String id : records.getAllKeys()) {
                 UUID key = UUID.fromString(id);
@@ -125,8 +139,10 @@ final class TeamProgress extends SavedData {
                         if(!(tagJob instanceof CompoundTag job))return result;
                         String name = job.getString("Key");
                         int ticks = job.getInt("Ticks");
-                        if (name.isBlank() || ticks < 1 || ticks > 72000 || entry.known.contains(name) ||
-                                entry.work.putIfAbsent(name,ticks)!=null) return result;
+                        if (name.isBlank() || ticks < 1 || ticks > 72000 || entry.work.putIfAbsent(name,ticks)!=null)
+                            return result;
+                        // Only the recorded importer could have acquired a paid node outside the lab.
+                        if (entry.known.contains(name) && !key.equals(result.legacyOwner)) return result;
                     }
                 }
                 if (schema>=4 && record.contains("Infinite", Tag.TAG_COMPOUND)) {
@@ -138,11 +154,9 @@ final class TeamProgress extends SavedData {
                         if (lvl > 0 && InfiniteTech.byId(track) != null) entry.infinite.put(track, lvl);
                     }
                 }
-                if (schema<3) {
-                    ResearchTree.importPrerequisites(entry.known);
-                    // An ancestor granted by the migration must never complete a second time.
-                    entry.work.keySet().removeAll(entry.known);
-                }
+                if (schema<3) ResearchTree.importPrerequisites(entry.known);
+                if (schema<3 || key.equals(result.legacyOwner))
+                    repaired |= entry.retireImportedJobs();
                 for (var node : ResearchTree.NODES.values())
                     if (entry.known.contains(node.id()) && !entry.known.containsAll(node.parents())) return result;
                 if(entry.known.contains("parallel_fabrication")&&!entry.known.contains("throughput")
@@ -158,13 +172,9 @@ final class TeamProgress extends SavedData {
                 if (!result.teams.containsKey(owner)) return result;
                 result.migrated.put(UUID.fromString(id),owner);
             }
-            if (tag.contains("LegacyOwner")) {
-                if(!tag.hasUUID("LegacyOwner"))return result;
-                result.legacyOwner = tag.getUUID("LegacyOwner");
-                if (!result.teams.containsKey(result.legacyOwner)) return result;
-            }
+            if (result.legacyOwner != null && !result.teams.containsKey(result.legacyOwner)) return result;
             result.valid = true;
-            if(schema<4)result.setDirty();
+            if(schema<4 || repaired)result.setDirty();
         } catch (IllegalArgumentException invalid) { result.valid = false; }
         return result;
     }

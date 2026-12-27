@@ -231,10 +231,12 @@ public final class LogisticsTower {
             disconnect();
             team=key;getPersistentData().remove("PortSeal");portId=null;
             oldReceipt=0;
+            bays.clearReceipts();
             for(var policy:bays.rules)policy.publicLane=false;
             setChanged();return true;
         }
         void freshAddress(){
+            bays.clearReceipts();
             getPersistentData().remove("PortSeal");portId=null;
         }
         FreightAddress address(){
@@ -396,6 +398,23 @@ public final class LogisticsTower {
             data.putInt("Supply",supply);data.putInt("Demand",demand);data.putInt("Trips",tripsTotal);
         }
         @Override public int getContainerSize() { return SIZE; }
+        @Override public void setChanged(){
+            if(bays!=null)bays.observe();
+            super.setChanged();
+        }
+        @Override public void setItem(int slot,ItemStack stack){
+            if(slot>=0&&slot<CARGO_SLOTS&&!ItemStack.isSameItemSameComponents(getItem(slot),stack))bays.forget(slot);
+            super.setItem(slot,stack);
+        }
+        @Override public ItemStack removeItemNoUpdate(int slot){
+            var removed=super.removeItemNoUpdate(slot);
+            if(!removed.isEmpty())bays.forget(slot);
+            return removed;
+        }
+        @Override public void clearContent(){
+            super.clearContent();
+            bays.clearReceipts();
+        }
         @Override protected NonNullList<ItemStack> getItems() { return items; }
         @Override protected void setItems(NonNullList<ItemStack> contents) { items = contents; }
         @Override protected Component getDefaultName(){return getBlockState().getBlock().getName();}

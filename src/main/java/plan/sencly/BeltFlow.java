@@ -12,6 +12,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ChunkLevel;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -19,13 +20,228 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.event.level.ChunkEvent;
+import net.neoforged.neoforge.event.level.ChunkTicketLevelUpdatedEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
-/** Publish the final visual state of each belt once per tick, only to viewers of its chunk.
- * Chunk starts, parcels and component-bearing stacks retain the ordinary block entity codec. */
-final class BeltFlow {
+/** Only belts with work get a scheduled pulse. Visual changes are batched separately per chunk. */
+@EventBusSubscriber(modid="sencly")
+public final class BeltFlow {
     private BeltFlow(){}
+    private static final Map<ServerLevel,Clock> clocks=new IdentityHashMap<>();
+    static final class State{
+        long due=Long.MAX_VALUE;
+        boolean sleeping,running;
+        int stalled;
+        BlockPos watching;
+    }
+    private static final class Clock{
+        final TreeMap<Long,LinkedHashSet<Machine>> pulses=new TreeMap<>();
+        final Long2ObjectOpenHashMap<ReferenceOpenHashSet<Machine>> waiting=new Long2ObjectOpenHashMap<>();
+        final Long2ObjectOpenHashMap<Set<BlockPos>> borders=new Long2ObjectOpenHashMap<>();
+        final Long2ObjectOpenHashMap<LogisticsTower.TowerBE> ports=new Long2ObjectOpenHashMap<>();
+        long last=Long.MIN_VALUE;
+        boolean processing;
+
+        void cancel(Machine belt){
+            var s=belt.flow;
+            if(s.due!=Long.MAX_VALUE){
+                var group=pulses.get(s.due);
+                if(group!=null&&group.remove(belt)&&group.isEmpty())pulses.remove(s.due);
+                s.due=Long.MAX_VALUE;
+            }
+            if(s.watching!=null){
+                long key=s.watching.asLong();
+                var group=waiting.get(key);
+                if(group!=null&&group.remove(belt)&&group.isEmpty()){
+                    waiting.remove(key);
+                    long chunk=ChunkPos.asLong(s.watching);
+                    var edge=borders.get(chunk);
+                    if(edge!=null&&edge.remove(s.watching)&&edge.isEmpty())borders.remove(chunk);
+                }
+                s.watching=null;
+            }
+            s.sleeping=false;
+        }
+        void schedule(Machine belt,long earliest){
+            var s=belt.flow;
+            if(s.running||belt.isRemoved())return;
+            long due=earliest;
+            while(!TransportClock.due(due,belt.rate))due++;
+            if(s.due<=due)return;
+            cancel(belt);
+            if(belt.cargo.isEmpty()&&belt.head.isEmpty()&&!belt.extract){s.sleeping=true;return;}
+            s.due=due;
+            pulses.computeIfAbsent(due,k->new LinkedHashSet<>()).add(belt);
+        }
+        void watch(Machine belt,Direction side){
+            var s=belt.flow;
+            var at=belt.getBlockPos().relative(side);
+            s.sleeping=true;s.watching=at;
+            waiting.computeIfAbsent(at.asLong(),k->new ReferenceOpenHashSet<>()).add(belt);
+            long chunk=ChunkPos.asLong(at);
+            if(chunk!=ChunkPos.asLong(belt.getBlockPos()))
+                borders.computeIfAbsent(chunk,k->new HashSet<>()).add(at);
+        }
+        void signal(ServerLevel world,BlockPos pos){
+            if(waiting.isEmpty())return;
+            var receivers=waiting.get(pos.asLong());
+            if(receivers==null)return;
+            long now=world.getGameTime();
+            // Detach before scheduling. A whole backed-up run can drain in the same pulse.
+            for(var belt:receivers.toArray(Machine[]::new)){
+                cancel(belt);
+                belt.flow.stalled=0;
+                schedule(belt,now+(belt.lastStep==now||last==now&&!processing?1:0));
+            }
+        }
+        void step(ServerLevel world,Machine belt,long now){
+            var s=belt.flow;
+            var pos=belt.getBlockPos();
+            if(belt.isRemoved()||!world.hasChunkAt(pos)||world.getBlockEntity(pos)!=belt)return;
+            if(!world.shouldTickBlocksAt(ChunkPos.asLong(pos))){
+                schedule(belt,now+20);return;
+            }
+            s.running=true;
+            try{belt.tick();}finally{s.running=false;}
+            if(belt.isRemoved())return;
+            if(belt.head.isEmpty()&&belt.cargo.isEmpty()){
+                s.stalled=0;
+                if(belt.extract)watch(belt,belt.direction().getOpposite());
+                else s.sleeping=true;
+                return;
+            }
+            if(!belt.blocked)s.stalled=0;
+            else if(++s.stalled>=2){
+                watch(belt,belt.direction());return;
+            }
+            schedule(belt,now+1);
+        }
+        void run(ServerLevel world){
+            long now=world.getGameTime();
+            if(last==now||!world.tickRateManager().runsNormally())return;
+            last=now;processing=true;
+            try{
+                while(!pulses.isEmpty()&&pulses.firstKey()<=now){
+                    var group=pulses.pollFirstEntry();
+                    for(var belt:group.getValue()){
+                        if(belt.flow.due!=group.getKey())continue;
+                        belt.flow.due=Long.MAX_VALUE;
+                        // Never replay missed steps after a chunk pause.
+                        if(TransportClock.due(now,belt.rate))step(world,belt,now);
+                        else schedule(belt,now+1);
+                    }
+                }
+            }finally{processing=false;}
+        }
+    }
+    private static Clock clock(ServerLevel level){return clocks.computeIfAbsent(level,k->new Clock());}
+    static void attach(Machine belt){
+        if(!(belt.getLevel() instanceof ServerLevel world)||belt.isRemoved())return;
+        var driver=clock(world);
+        driver.cancel(belt);belt.flow.stalled=0;
+        driver.schedule(belt,world.getGameTime());
+        driver.signal(world,belt.getBlockPos());
+    }
+    static void detach(Machine belt){
+        if(!(belt.getLevel() instanceof ServerLevel world))return;
+        var driver=clocks.get(world);
+        if(driver!=null){driver.cancel(belt);driver.signal(world,belt.getBlockPos());}
+    }
+    static void signal(ServerLevel world,BlockPos changed){
+        var driver=clocks.get(world);
+        if(driver!=null)driver.signal(world,changed);
+    }
+    /** Resolve ready belt outputs before splitters consume inputs. Belt-only levels use the post hook. */
+    static void beforeMachines(ServerLevel level){
+        var driver=clocks.get(level);
+        if(driver!=null)driver.run(level);
+    }
+    @SubscribeEvent public static void finishLevel(LevelTickEvent.Post event){
+        if(event.getLevel() instanceof ServerLevel level)beforeMachines(level);
+    }
+    @SubscribeEvent public static void unload(LevelEvent.Unload event){
+        if(event.getLevel() instanceof ServerLevel level){clocks.remove(level);pending.remove(level);}
+    }
+    private static void resume(ServerLevel level,long chunk){
+        var driver=clocks.get(level);
+        if(driver==null)return;
+        var positions=driver.borders.remove(chunk);
+        if(positions!=null)for(var pos:positions)driver.signal(level,pos);
+    }
+    @SubscribeEvent public static void loaded(ChunkEvent.Load event){
+        if(!(event.getLevel() instanceof ServerLevel level))return;
+        long chunk=event.getChunk().getPos().toLong();
+        level.getServer().execute(()->resume(level,chunk));
+    }
+    @SubscribeEvent public static void activated(ChunkTicketLevelUpdatedEvent event){
+        // Chunks can start ticking again without a load event at simulation distance.
+        if(ChunkLevel.isBlockTicking(event.getOldTicketLevel())||!ChunkLevel.isBlockTicking(event.getNewTicketLevel()))return;
+        var level=event.getLevel();
+        long chunk=event.getChunkPos();
+        var holder=event.getChunkHolder();
+        if(holder==null)return;
+        level.getServer().execute(()->{
+            var driver=clocks.get(level);
+            if(driver==null||!driver.borders.containsKey(chunk))return;
+            holder.getTickingChunkFuture().thenAcceptAsync(result->{
+                if(result.isSuccess())resume(level,chunk);
+            },level.getServer());
+        });
+    }
+    static void ports(ServerLevel world,LogisticsTower.TowerBE tower,List<BlockPos> old,List<BlockPos> next){
+        var driver=clock(world);
+        for(var p:old){driver.ports.remove(p.asLong(),tower);driver.signal(world,p);}
+        for(var p:next){driver.ports.put(p.asLong(),tower);driver.signal(world,p);}
+    }
+    private static int batch(ServerLevel world,BlockPos pos){
+        if(!world.hasChunkAt(pos))return 0;
+        var tower=world.getBlockEntity(pos) instanceof LogisticsTower.TowerBE direct?direct:clock(world).ports.get(pos.asLong());
+        return tower!=null&&tower.online()?tower.transferLimit():0;
+    }
+    static int pullLimit(Machine belt,BlockPos from){
+        var level=(ServerLevel)belt.getLevel();
+        int source=batch(level,from),dest=batch(level,belt.getBlockPos().relative(belt.direction()));
+        return source>0&&dest>0?Math.min(source,dest):Math.max(1,Math.max(source,dest));
+    }
+    static boolean forward(Machine belt,long time){
+        var load=belt.head;
+        if(load.getCount()<=1)return belt.push(load,time);
+        var level=(ServerLevel)belt.getLevel();
+        var to=belt.getBlockPos().relative(belt.direction());
+        if(!level.hasChunkAt(to))return false;
+        var endpoint=level.getBlockEntity(to);
+        if(endpoint instanceof Machine next){
+            if(!belt.push(load,time))return false;
+            if(next.belt)return true;
+            // A splitter or a processor accepts one physical item per successful push.
+            load.shrink(1);
+        }else{
+            var side=endpoint instanceof AbstractFurnaceBlockEntity?Direction.UP:belt.direction().getOpposite();
+            var handler=level.getCapability(Capabilities.ItemHandler.BLOCK,to,side);
+            if(handler==null)return false;
+            // A group from a faster tower can arrive several belts later at a slower one.
+            // Cap the whole insertion, including when the helper visits several empty bays.
+            int limit=batch(level,to);
+            int offered=limit>0?Math.min(limit,load.getCount()):load.getCount();
+            var rest=ItemHandlerHelper.insertItemStacked(handler,load.copyWithCount(offered),false);
+            int accepted=offered-rest.getCount();
+            if(accepted<=0)return false;
+            belt.delivered(true);
+            if(accepted==load.getCount())return true;
+            load.shrink(accepted);
+        }
+        belt.sync();
+        return false;
+    }
     private static final int LIMIT=512;
     private static final Map<ServerLevel,Long2ObjectOpenHashMap<ReferenceOpenHashSet<Machine>>> pending=new WeakHashMap<>();
     private static final StreamCodec<RegistryFriendlyByteBuf,Item> ITEM=ByteBufCodecs.registry(Registries.ITEM);
@@ -79,6 +295,10 @@ final class BeltFlow {
         event.registrar("1").playToClient(Pulse.TYPE,codec,(msg,ctx)->msg.apply(ctx.player().level()));
     }
     static void queue(ServerLevel level,Machine belt){
+        var driver=clock(level);
+        belt.flow.stalled=0;
+        driver.schedule(belt,level.getGameTime()+1);
+        driver.signal(level,belt.getBlockPos());
         long key=ChunkPos.asLong(belt.getBlockPos());
         pending.computeIfAbsent(level,k->new Long2ObjectOpenHashMap<>())
                 .computeIfAbsent(key,k->new ReferenceOpenHashSet<>()).add(belt);
@@ -108,7 +328,8 @@ final class BeltFlow {
         }
     }
     private static boolean simple(ItemStack stack){
-        return stack.isEmpty()||stack.getCount()==1&&stack.getComponentsPatch().isEmpty();
+        // A whole group occupies one visual cell. Keep component-rich cargo on the full codec.
+        return stack.isEmpty()||stack.getComponentsPatch().isEmpty();
     }
     private static void send(ServerLevel w,ChunkPos pos,List<Cell> cells){
         PacketDistributor.sendToPlayersTrackingChunk(w,pos,new Pulse(w.dimension().location(),pos,w.getGameTime(),cells));

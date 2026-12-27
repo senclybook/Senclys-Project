@@ -44,7 +44,6 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.wrapper.InvWrapper;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredItem;
 import plan.sencly.LogisticsMath.Mode;
@@ -176,7 +175,10 @@ public final class LogisticsTower {
         }
 
         @Override protected void onRemove(BlockState s, Level l, BlockPos pos, BlockState next, boolean moving) {
-            if (!l.isClientSide && !next.is(this)) Containers.dropContentsOnDestroy(s, next, l, pos);
+            if (!l.isClientSide && !next.is(this)){
+                if(l.getBlockEntity(pos) instanceof TowerBE t)t.bays.dropExtra(l,pos);
+                Containers.dropContentsOnDestroy(s, next, l, pos);
+            }
             super.onRemove(s, l, pos, next, moving);
         }
 
@@ -232,7 +234,7 @@ public final class LogisticsTower {
             team=key;getPersistentData().remove("PortSeal");portId=null;
             oldReceipt=0;
             bays.clearReceipts();
-            for(var policy:bays.rules)policy.publicLane=false;
+            for(var policy:bays.rules){policy.publicLane=false;policy.steadySupply=false;policy.remainder=0;}
             setChanged();return true;
         }
         void freshAddress(){
@@ -254,10 +256,20 @@ public final class LogisticsTower {
         }
         void disconnect(){
             if(level instanceof ServerLevel server&&portId!=null)FreightNetwork.disconnect(server.getServer(),portId,this);
+            if(level instanceof ServerLevel server&&!beltPorts.isEmpty()){
+                BeltFlow.ports(server,this,beltPorts,List.of());beltPorts=List.of();
+            }
             Arrays.fill(bays.outbound,0);
+            marketDirty=true;
         }
         int energy,orbital;
         private int freightTier=1,freightCells;
+        private List<BlockPos> beltPorts=List.of();
+        int freightTier(){return freightTier;}
+        int transferLimit(){return freightTier>=3?64:freightTier==2?32:8;}
+        private boolean marketDirty=true;
+        int wakeAtEnergy=Integer.MAX_VALUE;
+        private int routeAccess=-1;
         private long lastBatch=Long.MIN_VALUE;
         private int departures;
 
@@ -290,7 +302,7 @@ public final class LogisticsTower {
         }
         @Override public void fromOrbit(UUID owner,int accepted){
             if(isInterstellar()&&formed&&owner!=null&&owner.equals(team)&&accepted>0){
-                orbital=Math.min(energy,orbital+accepted);setChanged();
+                orbital=Math.min(energy,orbital+accepted);energyChanged();
             }
         }
         boolean debit(int cost,boolean interstellar){
@@ -298,12 +310,18 @@ public final class LogisticsTower {
             boolean certified=interstellar&&cost>0&&orbital>=cost;
             energy-=cost;
             orbital=certified?orbital-cost:Math.min(energy,orbital);
-            setChanged();
+            energyChanged();
             return certified;
+        }
+        // Charging a buffer changes neither its supply nor its neighbours' inventories.
+        // Only a newly affordable route needs to rejoin the exchange.
+        private void energyChanged(){
+            if(energy>=wakeAtEnergy)marketDirty=true;
+            if(level!=null)level.blockEntityChanged(worldPosition);
         }
         int tripsTotal;
         private MultiblockBlueprint.Facing lastFacing = MultiblockBlueprint.Facing.NORTH;
-        private int tickCounter;
+        private long lastTick=Long.MIN_VALUE;
         TowerBE(BlockPos pos, BlockState state) { super(TYPE.get(), pos, state); lastFacing=MultiblockVisual.front(state); }
 
         boolean isInterstellar() {
@@ -339,12 +357,19 @@ public final class LogisticsTower {
 
         @Override public MultiblockBlueprint.CheckResult checkAndUpdate(ServerLevel server) {
             var res = MultiblockHost.validateAndBind(server, worldPosition, blueprint(), lastFacing);
+            if(res.formed()&&(beltPorts.isEmpty()||lastFacing!=res.facing()||freightTier!=res.tiers())){
+                var next=res.itemHatches().stream().map(MultiblockHost::toBlockPos).toList();
+                BeltFlow.ports(server,this,beltPorts,next);
+                beltPorts=next;
+            }
             boolean changed = formed != res.formed() || missingCount != res.mismatches().size();
             formed = res.formed();
             missingCount = res.mismatches().size();
             lastFacing = res.facing();
             boolean port=formed&&isInterstellar()&&MultiblockHost.version(this)==MultiblockBlueprint.VERSION;
-            freightTier=port?res.tiers():1;
+            int tier=port?res.tiers():1;
+            if(tier!=freightTier)marketDirty=true;
+            freightTier=tier;
             freightCells=port?TierBenefits.freightCells(MultiblockHost.toPos(worldPosition),lastFacing,
                 pos->MultiblockHost.blockIdAt(server,MultiblockHost.toBlockPos(pos))):0;
             MultiblockVisual.setFormed(server, worldPosition, formed,lastFacing);
@@ -355,15 +380,33 @@ public final class LogisticsTower {
         @Override public net.neoforged.neoforge.fluids.capability.IFluidHandler multiblockFluids(
                 MultiblockBlueprint.Role role){return online()?bays.face(role):null;}
         @Override public boolean canDismantle(){return bays.empty();}
+        @Override public void onChunkUnloaded(){disconnect();super.onChunkUnloaded();}
         @Override public void setRemoved(){disconnect();super.setRemoved();}
+        private void broadcastOffer(ServerLevel server){
+            marketDirty=false;
+            FreightNetwork.get(server.getServer()).advertise(this);
+        }
         void tickServer(ServerLevel server){
-            if(tickCounter++>0&&Math.floorMod(server.getGameTime()+worldPosition.asLong(),20)!=0)return;
+            long tick=server.getGameTime();
+            // Re-advertise after crossing the simulation-distance boundary, even without an unload.
+            if(lastTick!=tick-1)marketDirty=true;
+            boolean check=lastTick!=tick-1||Math.floorMod(tick+worldPosition.asLong(),20)==0;
+            lastTick=tick;
+            if(!check){
+                if(marketDirty&&online())broadcastOffer(server);
+                return;
+            }
             checkAndUpdate(server);
             if(!online()){WorkshopVisual.set(server,worldPosition,false);disconnect();return;}
             long now=server.getServer().overworld().getGameTime();
+            if(Math.floorMod(now+worldPosition.asLong(),20)==0&&FreightNetwork.get(server.getServer()).writable())
+                bays.supply();
             WorkshopVisual.set(server,worldPosition,dispatch!=Long.MIN_VALUE&&now>=dispatch&&now-dispatch<40);
-            var dispatch=FreightNetwork.get(server.getServer());
-            dispatch.advertise(this);
+            // A research unlock can make a sleeping lane usable without an inventory change.
+            int access=(Research.isTeamUnlocked(server,team,"expedition")?1:0)
+                |(isInterstellar()&&Research.isTeamUnlocked(server,team,"gravity_matrix")?2:0)
+                |(Research.isTeamUnlocked(server,team,"logistics_autonomy")?4:0);
+            if(marketDirty||routeAccess!=access){routeAccess=access;broadcastOffer(server);}
             int pct=(int)Math.clamp(100L*energy/Math.max(1,maxEnergy()),0,100);
             String st="ok";
             if(pct<15) st="low_power";
@@ -398,28 +441,41 @@ public final class LogisticsTower {
             data.putInt("Supply",supply);data.putInt("Demand",demand);data.putInt("Trips",tripsTotal);
         }
         @Override public int getContainerSize() { return SIZE; }
+        void displayStack(int slot,ItemStack stack){items.set(slot,stack);}
         @Override public void setChanged(){
+            marketDirty=true;
             if(bays!=null)bays.observe();
             super.setChanged();
+            if(level instanceof ServerLevel server&&beltPorts!=null)
+                for(var pos:beltPorts)BeltFlow.signal(server,pos);
         }
         @Override public void setItem(int slot,ItemStack stack){
-            if(slot>=0&&slot<CARGO_SLOTS&&!ItemStack.isSameItemSameComponents(getItem(slot),stack))bays.forget(slot);
+            if(slot>=0&&slot<CARGO_SLOTS){
+                if(!stack.isEmpty()&&!bays.compatible(slot,stack))return;
+                if(bays.extra(slot)==0&&!ItemStack.isSameItemSameComponents(getItem(slot),stack))bays.forget(slot);
+            }
             super.setItem(slot,stack);
         }
         @Override public ItemStack removeItemNoUpdate(int slot){
             var removed=super.removeItemNoUpdate(slot);
-            if(!removed.isEmpty())bays.forget(slot);
+            if(!removed.isEmpty()){
+                if(slot>=0&&slot<CARGO_SLOTS&&bays.extra(slot)>0)bays.observe();
+                else bays.forget(slot);
+                marketDirty=true;
+            }
             return removed;
         }
         @Override public void clearContent(){
+            bays.clearExtra();
             super.clearContent();
-            bays.clearReceipts();
+            bays.clearReceipts();marketDirty=true;
         }
         @Override protected NonNullList<ItemStack> getItems() { return items; }
         @Override protected void setItems(NonNullList<ItemStack> contents) { items = contents; }
         @Override protected Component getDefaultName(){return getBlockState().getBlock().getName();}
         @Override public boolean canPlaceItem(int slot, ItemStack stack) {
-            if(slot>=0&&slot<CARGO_SLOTS)return bays.valid(slot,CargoLot.of(stack))&&bays.outbound[slot]==0;
+            if(slot>=0&&slot<CARGO_SLOTS)return bays.valid(slot,CargoLot.of(stack))&&bays.outbound[slot]==0
+                &&bays.compatible(slot,stack)&&bays.stock(slot)<bays.rules[slot].target;
             if(slot==SLOT_DRONES)return stack.is(DRONE.get());
             if(slot==SLOT_VESSELS)return isInterstellar()&&stack.is(VESSEL.get());
             return slot==SLOT_WARP&&isInterstellar()&&stack.is(Sencly.WARPER.get());
@@ -457,16 +513,24 @@ public final class LogisticsTower {
         };
         @Override public IItemHandler serviceIntake(){return online()?fleet:null;}
         private final IItemHandler port = new IItemHandler() {
-            private final InvWrapper inv = new InvWrapper(TowerBE.this);
             @Override public int getSlots() { return bays.count(); }
-            @Override public ItemStack getStackInSlot(int slot) { return cargoAccessible(slot) ? getItem(slot) : ItemStack.EMPTY; }
-            @Override public int getSlotLimit(int slot) { return getMaxStackSize(); }
+            @Override public ItemStack getStackInSlot(int slot) { return cargoAccessible(slot) ? bays.cargo(slot).item() : ItemStack.EMPTY; }
+            @Override public int getSlotLimit(int slot) { return slot>=0&&slot<getSlots()?bays.rules[slot].target:0; }
             @Override public boolean isItemValid(int slot, ItemStack stack) { return canPlaceItemThroughFace(slot,stack,null); }
             @Override public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
-                return isItemValid(slot,stack) ? inv.insertItem(slot, stack, simulate) : stack;
+                if(stack.isEmpty()||!isItemValid(slot,stack))return stack;
+                var incoming=CargoLot.of(stack);
+                int n=Math.min(Math.min(stack.getCount(),transferLimit()),bays.room(slot,incoming));
+                if(n<=0||!simulate&&!bays.put(slot,incoming.count(n)))return stack;
+                return stack.copyWithCount(stack.getCount()-n);
             }
             @Override public ItemStack extractItem(int slot, int amount, boolean simulate) {
-                return (cargoAccessible(slot) && amount > 0) ? inv.extractItem(slot, Math.min(amount,bays.available(slot)), simulate) : ItemStack.EMPTY;
+                if(!cargoAccessible(slot)||amount<=0)return ItemStack.EMPTY;
+                var stock=bays.cargo(slot);
+                int n=Math.min(Math.min(amount,transferLimit()),Math.min(stock.limit(),bays.available(slot)));
+                if(n<=0)return ItemStack.EMPTY;
+                var taken=stock.count(n);
+                return simulate||bays.take(slot,taken)?taken.item():ItemStack.EMPTY;
             }
         };
 
@@ -475,7 +539,7 @@ public final class LogisticsTower {
             long now=level.getGameTime();
             int used=receivedTick==now?received:0;
             int accepted=Math.clamp(Math.min(amount,maxInputRate()-used),0,maxEnergy()-energy);
-            if(!simulate&&accepted>0){energy+=accepted;received=used+accepted;receivedTick=now;setChanged();}
+            if(!simulate&&accepted>0){energy+=accepted;received=used+accepted;receivedTick=now;energyChanged();}
             return accepted;
         }
         @Override public int extractEnergy(int amount, boolean simulate) { return 0; }
@@ -487,6 +551,7 @@ public final class LogisticsTower {
         @Override protected AbstractContainerMenu createMenu(int id,Inventory inv){return new TowerMenu(id,inv,this);}
         @Override protected void loadAdditional(CompoundTag tag,HolderLookup.Provider reg){
             super.loadAdditional(tag,reg);
+            marketDirty=true;routeAccess=-1;lastTick=Long.MIN_VALUE;wakeAtEnergy=Integer.MAX_VALUE;
             items=NonNullList.withSize(SIZE,ItemStack.EMPTY);
             ContainerHelper.loadAllItems(tag,items,reg);
             team=tag.hasUUID("Team")?tag.getUUID("Team"):null;portId=null;
@@ -505,6 +570,7 @@ public final class LogisticsTower {
         }
         @Override protected void saveAdditional(CompoundTag tag,HolderLookup.Provider reg){
             super.saveAdditional(tag,reg);
+            bays.observe();
             ContainerHelper.saveAllItems(tag,items,reg);
             tag.putInt("FreightSchema",2);
             if(team!=null)tag.putUUID("Team",team);

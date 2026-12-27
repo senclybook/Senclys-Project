@@ -52,6 +52,7 @@ public final class ServerProbe {
                 if(PHASE.equals("runtime")){
                     line=new EarlyLine(world);
                     GridProbe.inspect(world);
+                    WarehouseFeed.inspect(world);
                     finale=new FinaleProbe(world,OrbitProbe.inspect(world));
                     ChemistryProbe.inspect(world);
                     WorkshopProbe.inspect(world);

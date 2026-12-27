@@ -167,7 +167,7 @@ def validate_module(path):
         raise ValueError(f"Unknown module JAR: {path.name}")
     with ZipFile(path) as jar:
         names = jar.namelist()
-        forbidden = {"Smoke", "SentryTrial", "Showcase", "ShipProbe", "JeiProbe", "Fixture", "RunningBook",
+        forbidden = {"Smoke", "SentryTrial", "WarehouseFeed", "RelayOrderProbe", "FieldCamera", "SkyportTrial", "Showcase", "ShipProbe", "JeiProbe", "Fixture", "RunningBook",
                      "LegacyWrite", "UpgradeRead", "LiveRecipes", "ServerProbe", "FleetLoad", "TeamSeed"}
         for name in names:
             if name.startswith("plan/sencly/") and name.endswith(".class"):

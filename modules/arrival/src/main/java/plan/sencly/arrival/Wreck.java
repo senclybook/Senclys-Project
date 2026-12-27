@@ -4,6 +4,7 @@ import static plan.sencly.Words.tr;
 
 import plan.sencly.Route;
 import plan.sencly.Sencly;
+import plan.sencly.Warehouse;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -72,6 +73,11 @@ public final class Wreck {
         return best;
     }
 
+    static Component arrivalNotice(ServerLevel level,Route route) {
+        boolean missing=route.signalOnly || level.hasChunkAt(route.wreck) && !Sencly.isWreckContainer(level,route);
+        return tr(missing?"wreck.signal":"wreck.start",route.wreck.toShortString());
+    }
+
     static void land(ServerLevel level,Route route) {
         if(!route.deferred || route.wreck==null) return;
         boolean present=false;
@@ -86,10 +92,13 @@ public final class Wreck {
             }
         }
         if(!present || !level.hasChunkAt(route.wreck)) return;
-        if(!route.signalOnly && open(level.getBlockState(route.wreck))) {
+        if(!route.signalOnly) {
             var wreck=new Wreck(level,route.wreck);
-            wreck.place(0,0,0,Blocks.BARREL);
-            wreck.hull();
+            if(wreck.place(0,0,0,Warehouse.CRATE.get()) && level.getBlockEntity(route.wreck) instanceof Warehouse.Stock stock) {
+                stock.getPersistentData().putBoolean(Sencly.WRECK_SALVAGE,true);
+                stock.setChanged();
+                wreck.hull();
+            } else route.signalOnly=true;
         }
         route.pendingArrival.clear();
         route.watching.clear();
@@ -97,20 +106,20 @@ public final class Wreck {
         route.setDirty();
         for(var player:level.players()) {
             if(!route.awaiting.contains(player.getUUID()) || player.isSpectator() || player.isCreative()) continue;
-            Sencly.tell(player, tr("wreck.start", route.wreck.toShortString()));
+            Sencly.tell(player,arrivalNotice(level,route));
         }
     }
 
-    private void place(int x,int y,int z,Block block) {
+    private boolean place(int x,int y,int z,Block block) {
         var p=base.offset(x,y,z);
         if(!world.hasChunkAt(p) || !world.getWorldBorder().isWithinBounds(p) ||
-            !open(world.getBlockState(p)) || world.getBlockEntity(p)!=null) return;
+            !open(world.getBlockState(p)) || world.getBlockEntity(p)!=null) return false;
         var state=block.defaultBlockState();
         if(state.hasProperty(BlockStateProperties.FACING))
             state=state.setValue(BlockStateProperties.FACING,Direction.NORTH);
         if(state.hasProperty(BlockStateProperties.HORIZONTAL_FACING))
             state=state.setValue(BlockStateProperties.HORIZONTAL_FACING,Direction.NORTH);
-        world.setBlock(p,state,Block.UPDATE_CLIENTS);
+        return world.setBlock(p,state,Block.UPDATE_CLIENTS);
     }
     private void brace(int x,int z,int top) {
         for(int y=top;y>=-4;y--) {
@@ -194,14 +203,15 @@ public final class Wreck {
         for(var player:level.players()) {
             if(!route.awaiting.contains(player.getUUID()) || player.isSpectator()) continue;
             double d=player.position().distanceTo(target.getCenter());
-            if(loaded && d<=4 && !level.getBlockState(target).is(Blocks.BARREL)) {
+            if(loaded && d<=4 && !Sencly.isWreckContainer(level,route)) {
                 Sencly.recover(player,route);
                 continue;
             }
             double dx=target.getX()+.5-player.getX(),dz=target.getZ()+.5-player.getZ();
             int angle=Math.floorMod((int)Math.round(Math.atan2(dx,-dz)*4/Math.PI),8);
             var dir=tr("bearing."+angle);
-            var msg=d<5?tr("wreck.near"):tr("wreck.track",dir,(int)Math.ceil(d),target.toShortString());
+            var msg=d<5 && loaded && Sencly.isWreckContainer(level,route)
+                ? tr("wreck.near") : tr("wreck.track",dir,(int)Math.ceil(d),target.toShortString());
             player.displayClientMessage(msg,true);
         }
     }

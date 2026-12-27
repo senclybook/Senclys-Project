@@ -82,8 +82,12 @@ final class ShipProbe {
             require(p.getInventory().countItem(Sencly.WARPER.get())==1,"outward warp inventory");
             FlightBridge.chart(p);next();
         }else if(leg==8&&ship.isInStarSpace()&&WorldAtlas.system(w,ship.getX())==0){
+            require(Batch.ready("home-course."+actor)&&FlightBridge.targetsHome(p),
+                "return chart did not select the origin system's home planet");
             require(p.getInventory().countItem(Sencly.WARPER.get())==0,"inward warp inventory");
             next();
+        }else if(leg==8&&wait>=160&&Batch.ready("home-course."+actor)){
+            require(FlightBridge.targetsHome(p),"return chart selected a different system");
         }else if(leg==9&&w.dimension()==Level.OVERWORLD&&Batch.ready("jump-home."+actor)){
             require(ship.distanceToSqr(pad.getCenter())<=16,"lost old pad after redeploy");
             FlightBridge.unpack(p,ship);

@@ -156,11 +156,17 @@ class Machine extends BlockEntity {
     String speed(Production rules) { return period(rules)==40?"0.5":String.valueOf(20/period(rules)); }
 
     static boolean isFuel(ItemStack stack) { return stack.is(Items.COAL)||stack.is(Items.CHARCOAL); }
+    static boolean mayUseWarehouse(Warehouse.Stock stock,java.util.UUID team) {
+        var owner=stock.owner();
+        return owner==null || owner.equals(team);
+    }
     void refuel() {
         if(takeFuel()) charge=PER_COAL;
     }
     boolean takeFuel() {
-        var source=level.getCapability(Capabilities.ItemHandler.BLOCK,worldPosition.above(),Direction.DOWN);
+        var above=worldPosition.above();
+        if(level.getBlockEntity(above) instanceof Warehouse.Stock stock && !mayUseWarehouse(stock,operator)) return false;
+        var source=level.getCapability(Capabilities.ItemHandler.BLOCK,above,Direction.DOWN);
         if(source==null) return false;
         for(int i=0;i<source.getSlots();i++) {
             if(isFuel(source.getStackInSlot(i)) && isFuel(source.extractItem(i,1,false))) return true;

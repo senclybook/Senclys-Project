@@ -3,7 +3,6 @@ package plan.sencly;
 import java.util.*;
 import net.minecraft.core.*;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.Container;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.block.Block;
@@ -17,7 +16,7 @@ final class EarlyLine {
     final List<Machine> line=new ArrayList<>();
     final List<OreCell> ore=new ArrayList<>();
     final ServerLevel level;
-    final Container east,south;
+    final Warehouse.Stock east,south;
     final Machine turn;
     final BlockPos gap=pos(8,7);
     int diverted,loose,cut,first,steady;
@@ -53,8 +52,9 @@ final class EarlyLine {
         for(int x=4;x<9;x++)add(x,7,Industry.BELT.get(),EAST);
         turn=add(9,7,Industry.BELT.get(),EAST);
         add(10,7,Industry.SPLITTER.get(),EAST);
-        east=(Container)place(world,pos(11,7),"minecraft:barrel");
-        south=(Container)place(world,pos(10,8),"minecraft:barrel");
+        east=(Warehouse.Stock)place(world,pos(11,7),"sencly:warehouse");
+        south=(Warehouse.Stock)place(world,pos(10,8),"sencly:warehouse");
+        require(east.getContainerSize()==54 && south.getContainerSize()==54,"two industrial split destinations");
     }
     private int mined(){
         return ore.stream().mapToInt(cell->10000-cell.left(Production.STANDARD,level.getGameTime())).sum();

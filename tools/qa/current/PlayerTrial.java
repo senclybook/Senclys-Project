@@ -23,13 +23,34 @@ public final class PlayerTrial {
         try{advance(s);}catch(Throwable e){stopped=true;finish(s,e);}
     }
     private static void next(){phase++;ticks=0;}
+    // Read a small header through each actual loader. Tests must still be able to
+    // read the backing jars after the flight, without preloading any shutdown classes.
+    private static void checkModuleReaders() throws java.io.IOException {
+        for(Class<?> type:List.of(MinecraftServer.class,io.netty.channel.Channel.class,PlayerTrial.class)){
+            String entry=type.getName().replace('.','/')+".class";
+            try(var in=type.getModule().getResourceAsStream(entry)){
+                if(in==null || in.read()!=0xca || in.read()!=0xfe || in.read()!=0xba || in.read()!=0xbe)
+                    throw new java.io.IOException("Missing class header");
+            }catch(java.io.IOException e){
+                throw new java.io.IOException("Cannot read "+entry+" in "+type.getModule(),e);
+            }
+        }
+    }
     private static void advance(MinecraftServer s)throws Exception{
         if(phase==0){
-            guard(s);Batch.guard();Batch.signal("join");next();return;
+            guard(s);Batch.guard();checkModuleReaders();Batch.signal("join");next();return;
         }
         if(phase==11){
-            if(!Batch.both("done")&&++ticks<400)return;
-            require(Batch.both("done"),"missing final client data");
+            require(++ticks<1200,"timeout waiting for final client data or disconnects");
+            if(!Batch.both("done")||s.getPlayerList().getPlayerCount()!=0)return;
+            Batch.signal("empty-server");
+            next();return;
+        }
+        if(phase==12){
+            // Keep processing network/leave events before the normal save and shutdown.
+            require(s.getPlayerList().getPlayerCount()==0,"connection reappeared during shutdown");
+            if(++ticks<40)return;
+            pass("All eight connections left before final server save");
             stopped=true;finish(s,null);return;
         }
         require(phase==10||++ticks<24000,"stage timed out "+phase);
@@ -88,11 +109,16 @@ public final class PlayerTrial {
             }
             case 9 -> {
                 if(!fleet.prepare())return;
+                // Discard world-generation buffers before starting the timer. The measured
+                // interval is left entirely to the collector chosen for this run.
+                if(Boolean.getBoolean("sencly.qa.lean"))System.gc();
                 Batch.signal("soak");next();
             }
             case 10 -> {
                 require(players.getPlayerCount()==8,"lost connection during stress run");
+                if(s.getTickCount()%1200==0)checkModuleReaders();
                 if(!fleet.tick())return;
+                checkModuleReaders();
                 Batch.signal("complete");next();
             }
             default -> throw new AssertionError("unknown stage "+phase);

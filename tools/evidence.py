@@ -12,7 +12,7 @@ mine_copper miner copper_deposit
 mine_iron miner iron_deposit
 ore_produced +mine_iron
 belt_delivery belt +ore_produced
-belt_pull belt minecraft:barrel
+belt_pull belt warehouse
 timed_delivery timing_belt +ore_produced
 maglev_delivery maglev_belt +ore_produced
 belt_probe line_probe belt

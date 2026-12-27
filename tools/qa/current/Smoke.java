@@ -9,7 +9,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.*;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.world.level.storage.LevelResource;
@@ -46,7 +45,7 @@ final class Smoke {
             var route=Route.get(w);
             if(route.wreck==null)return;
             var target=route.wreck;
-            if(route.deferred)require(!w.getBlockState(target).is(Blocks.BARREL),"wreck already present during opening");
+            if(route.deferred)require(!w.getBlockState(target).is(Warehouse.CRATE.get()),"wreck already present during opening");
             pending=route.deferred;
             wreck=target;
             if(recover&&!claimed){
@@ -112,7 +111,7 @@ final class Smoke {
             if(start==0)start=Util.getMillis()-ms;
             if(ms>850&&ms<5000&&mc.gameRenderer.getMainCamera().getPosition().y>mc.player.getY()+12)air=true;
             if(shot<CUTS.length&&ms>=CUTS[shot]){
-                require(pending&&target!=null&&OpeningCue.target.equals(target)&&!mc.level.getBlockState(target).is(Blocks.BARREL),
+                require(pending&&target!=null&&OpeningCue.target.equals(target)&&!mc.level.getBlockState(target).is(Warehouse.CRATE.get()),
                         "premature wreck or stale coordinates "+target);
                 ClientProbe.shot((session==0?"intro-":"skip-")+SHOTS[shot++]);
             }
@@ -122,7 +121,7 @@ final class Smoke {
             }
         }else if(start>0){
             if(last==0)last=Util.getMillis();
-            if(pending||target==null||!mc.level.getBlockState(target).is(Blocks.BARREL)||++settle<18)return false;
+            if(pending||target==null||!mc.level.getBlockState(target).is(Warehouse.CRATE.get())||++settle<18)return false;
             require(!OpeningCue.pending&&!mc.options.hideGui&&mc.gameRenderer.getMainCamera().getPosition()
                 .distanceTo(mc.player.getEyePosition())<1.0,"HUD or camera not restored");
             require(air&&OpeningCue.target.equals(target),"actual world flyover");

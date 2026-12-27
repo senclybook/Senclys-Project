@@ -67,16 +67,27 @@ def render(match, rows, seen):
     return block.replace(old[0], replacement) if old else block + replacement
 
 
+def strictly_after(owner, gate, parents):
+    """Prove the reward requires this gate through ordinary single-parent links."""
+    path = set()
+    while owner in parents:
+        owner = parents[owner]
+        if owner in path:
+            return False
+        path.add(owner)
+    return gate in path
+
+
 def plan(root):
     rows = load(root / 'docs/data/quest-rewards.csv')
     base, mirror = root / 'pack' / CHAPTERS, root / CHAPTERS
     files = sorted(p.name for p in base.glob('*.snbt'))
     require(files and files == sorted(p.name for p in mirror.glob('*.snbt')), 'chapter lists differ')
     changes, seen, ids = {}, set(), Counter()
-    totals = Counter()
-    for slots in rows.values():
+    payouts, parents, gates = defaultdict(Counter), {}, []
+    for owner, slots in rows.items():
         for _, item, n in slots:
-            totals[item] += n
+            payouts[item][owner] += n
     for name in files:
         path, other = base / name, mirror / name
         raw = path.read_bytes()
@@ -86,19 +97,26 @@ def plan(root):
         text = text.replace(newline, '\n')
         require('\r' not in text and text.count('\n    {\n') == len(QUEST.findall(text)),
                 f'unrecognized quest layout: {name}')
-        # Conservative: even *all* payouts combined must fall short of every
-        # inventory target. The stack preview is distinct from the task count.
-        for tasks in re.findall(r'tasks: \[([^\]]+)\]', text):
-            for item in re.findall(r'\bitem: \{[^}]*\bid: "([^"]+)"', tasks):
-                threshold = re.search(r'\bcount: (\d+)L', tasks)
-                need = int(threshold[1]) if threshold else 1
-                require(totals[item] < need, f'{item} payouts {totals[item]} meet gate {need}')
+        for match in QUEST.finditer(text):
+            block, quest = match[0], match[1]
+            # Multiple prerequisites and custom dependency modes are deliberately
+            # left unproven. Their payouts still count against the stockpile limit.
+            deps = [line for line in block.splitlines() if 'depend' in line]
+            if len(deps) == 1 and (parent := re.fullmatch(r'      dependencies: \["([56]2[0-9A-F]{14})"\]', deps[0])):
+                parents[quest] = parent[1]
+            for tasks in re.findall(r'tasks: \[([^\]]+)\]', block):
+                for item in re.findall(r'\bitem: \{[^}]*\bid: "([^"]+)"', tasks):
+                    threshold = re.search(r'\bcount: (\d+)L', tasks)
+                    gates.append((quest, item, int(threshold[1]) if threshold else 1))
         updated = QUEST.sub(lambda match: render(match, rows, seen), text)
         ids.update(ID.findall(updated))
         if updated != text:
             changes[path] = changes[other] = updated.replace('\n', newline).encode('utf-8')
     require(not rows.keys() - seen, f'missing quests: {sorted(rows.keys() - seen)}')
     require(all(n == 1 for n in ids.values()), 'duplicate chapter, quest, task or reward ID')
+    for gate, item, need in gates:
+        available = sum(n for owner, n in payouts[item].items() if not strictly_after(owner, gate, parents))
+        require(available < need, f'{gate}: {item} payouts {available} meet gate {need}')
     return changes, len(rows), sum(map(len, rows.values()))
 
 

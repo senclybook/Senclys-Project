@@ -82,11 +82,24 @@ class FlightContracts(unittest.TestCase):
             self.assertIn(self.steps[parent].proof, reactor.proof.split("+"))
 
     def test_optional_warehouse_start(self):
-        for number, item in ((102, "minecraft:chest"), (103, "minecraft:barrel")):
+        for number, item in ((102, "sencly:handoff"), (103, "sencly:warehouse")):
             step = self.steps[quest(number)]
             self.assertTrue(step.optional)
             self.assertEqual((step.chapter, step.focus, step.proof), ("guide", item, "-"))
             self.assertIn("54 格工业仓库 Mk.I", step.body[0])
+            task = story.step_text(step, 0, 0)
+            self.assertIn(f'id: "{story.code(str(number), "3")}"', task)
+            self.assertIn(f'item: {{ count: 1, id: "{item}" }}', task)
+            self.assertIn("count: 1L", task)
+            self.assertIn("consume_items: false", task)
+        for parent, child in ((1, 103), (103, 105), (105, 101), (101, 102)):
+            self.assertEqual(self.steps[quest(child)].parents, (quest(parent),))
+        self.assertIn("舱灯下的应急物资箱", self.steps[quest(1)].body[0])
+        self.assertIn(self.steps[quest(103)].title[0], self.steps[quest(3)].body[0])
+        self.assertIn("短驳货台", self.steps[quest(102)].body[0])
+        for s in self.steps.values():
+            if s.chapter == "guide":
+                self.assertNotRegex(s.body[0], "木桶|木箱|应急桶|临时货箱")
         self.assertNotIn("采运手册", story.SOURCE.read_text(encoding="utf-8"))
 
     def test_existing_progress_and_reward_ids_survive(self):

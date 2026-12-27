@@ -2,25 +2,25 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "pattern": [
-    "ABA",
-    "CDC",
-    "EEE"
+    "ICI",
+    "RWR",
+    "SSS"
   ],
   "key": {
-    "A": {
+    "I": {
       "item": "minecraft:iron_ingot"
     },
-    "B": {
+    "C": {
       "item": "minecraft:copper_ingot"
     },
-    "C": {
-      "item": "minecraft:barrel"
-    },
-    "D": {
+    "R": {
       "item": "minecraft:redstone"
     },
-    "E": {
-      "tag": "minecraft:wooden_slabs"
+    "W": {
+      "item": "sencly:warehouse"
+    },
+    "S": {
+      "item": "minecraft:stone_slab"
     }
   },
   "result": {

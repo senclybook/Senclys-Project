@@ -156,11 +156,16 @@ def server_available():
             and eula.is_file() and bool(re.search(r"^eula=true\s*$", eula.read_text("utf-8-sig"), re.M)))
 
 
-def launch(dst, args):
+def launch(dst, args, *, background=False):
     print(f"\nStarting {dst.name} ({dst})", flush=True)
+    startup = None
+    if background and sys.platform == "win32":
+        startup = subprocess.STARTUPINFO()
+        startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        startup.wShowWindow = 7  # SW_SHOWMINNOACTIVE: leave the user's foreground window alone.
     with (dst / "console.log").open("wb") as output:
         return subprocess.Popen(args, cwd=dst, stdout=output, stderr=output, stdin=subprocess.DEVNULL,
-                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), startupinfo=startup)
 
 
 def local_port():
@@ -181,7 +186,7 @@ def dedicated(dst, phase, port=0, extra=()):
         "motd=Isolated candidate\nmax-players=12\nview-distance=5\nsimulation-distance=5\n"
         "sync-chunk-writes=true\ndifficulty=peaceful\nmax-tick-time=120000\n"
         "generate-structures=false\n", encoding="ascii")
-    return launch(dst, [JAVA, *vm_usage.jvm_args(),
+    return launch(dst, [JAVA, *vm_usage.jvm_args(phase=phase),
                         "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Dsencly.qa=" + phase, *extra,
                         "@libraries/net/neoforged/neoforge/21.1.211/win_args.txt", "nogui"])
 
@@ -202,6 +207,29 @@ def stop(process):
         process.wait(timeout=20)
 
 
+def check_console(dst):
+    """A probe can write PASS before the final server shutdown has actually succeeded."""
+    fleet_server = dst.name == "fleet"
+    stopping = saved = False
+    with (dst / "console.log").open(encoding="utf-8", errors="replace") as log:
+        for line in log:
+            if ("/ERROR]" in line and "KubeJS" in line) or re.search(r"with [1-9]\d* failed recipes", line):
+                raise RuntimeError(f"{dst.name} KubeJS failure: {line[:320].strip()}")
+            if not fleet_server:
+                continue
+            if line.rstrip().endswith("Stopping server"):
+                stopping, saved = True, False
+            if stopping and line.rstrip().endswith("All dimensions are saved"):
+                saved = True
+            if (re.search(r"\bException stopping (?:the )?server\b", line) or "java.lang.NoClassDefFoundError:" in line
+                    or 'Exception in thread "Netty Server IO' in line
+                    or stopping and re.search(r"/(?:ERROR|FATAL)\]|\bException in thread\b|"
+                                              r"[\w.$]+(?:Exception|Error)\b|[Ff]ailed to (?:save|stop|close)", line)):
+                raise RuntimeError(f"Server did not shut down cleanly: {line[:420].strip()}")
+    if fleet_server and not saved:
+        raise RuntimeError(f"Missing final all-dimensions save after Stopping server\n{tail(dst)}")
+
+
 def verdict(dst, process, limit=260, marker="SERVER"):
     try:
         result = process.wait(timeout=limit)
@@ -214,11 +242,7 @@ def verdict(dst, process, limit=260, marker="SERVER"):
         reason = problem.read_text("utf-8")[-MAX_LOG:] if problem.exists() else tail(dst)
         raise RuntimeError(f"{dst.name} exited with {result}\n{reason}")
     if dst.name != "baseline":
-        errors = [line[:320] for line in (dst / "console.log").read_text("utf-8", errors="replace").splitlines()
-                  if ("/ERROR]" in line and "KubeJS" in line)
-                  or re.search(r"with [1-9]\d* failed recipes", line)]
-        if errors:
-            raise RuntimeError(f"{dst.name} KubeJS failure: {errors[0]}")
+        check_console(dst)
     summary = record.read_text("utf-8").strip()
     if not summary:
         raise RuntimeError(f"empty result for {dst}")
@@ -250,22 +274,40 @@ def upgrade(root, current, old):
 
 def client(dst, actor, port, opening):
     """Use the local PCL libraries, a fresh profile and no account credentials."""
+    phase = (dst / ".sencly-qa").read_text("utf-8").strip()
+    fleet_client = phase == "fleet"
+    heap = vm_usage.heap_args(dst, phase)
     profile, original = b.profile()
     local = dst / "trial-1.21.1.jar"
     shutil.copyfile(original, local)
     (dst / "natives").mkdir()
     width, height, scale = (1120, 684, 2) if actor == 0 else (1440, 900, 3)
-    b.install_pack_files(dst, "version:3955\nlang:zh_cn\npauseOnLostFocus:false\nonboardAccessibility:false\n"
-                         "renderDistance:5\nsimulationDistance:5\nsoundCategory_master:0.0\n"
-                         f"maxFps:45\nguiScale:{scale}\nenableVsync:false\nfullscreen:false\n")
-    phase = (dst / ".sencly-qa").read_text("utf-8")
+    options = ("version:3955\nlang:zh_cn\npauseOnLostFocus:false\nonboardAccessibility:false\n"
+               "renderDistance:5\nsimulationDistance:5\nsoundCategory_master:0.0\n"
+               f"maxFps:45\nguiScale:{scale}\nenableVsync:false\nfullscreen:false\n")
+    if heap:
+        options += "mipmapLevels:0\nclouds:false\ngraphicsMode:0\n"
+    b.install_pack_files(dst, options)
+    if fleet_client:
+        # Keep the early loader window from consuming the background startup request.
+        fml = dst / "config/fml.toml"
+        if not fml.exists():
+            fml.write_text("earlyWindowControl = false\n", encoding="utf8")
+    if heap:
+        renderer = dst / "config/embeddium-options.json"
+        if not renderer.exists():
+            renderer.write_text(json.dumps({"advanced": {"use_advanced_staging_buffers": False,
+                                                          "cpu_render_ahead_limit": 1},
+                                            "performance": {"chunk_builder_threads": 1}}), encoding="utf8")
     user = ("Freighter", "Navigator")[actor]
     variables = {"natives_directory": dst / "natives", "launcher_name": "LocalTrial", "launcher_version": "1",
                  "classpath": os.pathsep.join(map(str, b.libraries(profile) + [local])), "version_name": local.stem,
                  "library_directory": b.LIB, "classpath_separator": os.pathsep}
-    vm = [*vm_usage.jvm_args(actor),
+    vm = [*vm_usage.jvm_args(actor, phase=phase), *heap,
           "-Dfile.encoding=UTF-8", "-Dsencly.qa=" + phase, f"-Dsencly.port={port}", f"-Dsencly.actor={actor}",
           "-Dsencly.opening=" + str(opening).lower()]
+    if fleet_client:
+        vm.extend([f"-Dsencly.window.width={width}", f"-Dsencly.window.height={height}"])
     for argument in profile["arguments"]["jvm"]:
         if isinstance(argument, str):
             for name, value in variables.items():
@@ -274,7 +316,9 @@ def client(dst, actor, port, opening):
     args = [profile["mainClass"], "--version", local.stem, "--gameDir", dst, "--assetsDir", b.GAME / "assets",
             "--assetIndex", profile["assets"], "--username", user, "--accessToken", "0",
             "--width", str(width), "--height", str(height), *profile["arguments"]["game"][-10:]]
-    return launch(dst, [JAVA, *vm, *args])
+    command = [JAVA, *vm, *args]
+    # Camera probes still provide a two-argument launch callback.
+    return launch(dst, command, background=True) if fleet_client else launch(dst, command)
 
 
 def opening_trial(root, current):
@@ -311,16 +355,20 @@ def fleet(root, current, seconds=1800, opening=True):
                 raise RuntimeError(f"{loc.name} exited unexpectedly with {proc.returncode}\n{tail(loc)}")
         now = time.monotonic()
         silence = seconds + 300 if "soak" in seen and "drain" not in seen else 840
+        if "empty-server" in seen:
+            silence = 90
         if now - last > silence or now - start > seconds + 2600:
             raise RuntimeError("QA timeout at " + str(sorted(seen)) + "\n" + "\n".join(tail(loc)[-1300:] for loc in active))
         time.sleep(1)
 
     try:
         for actor, label in enumerate(("helm", "wing")):
+            vm_usage.wait_for_headroom(actor, poll)
             dst = folder(root, "fleet", current, server=False, label=label)
             active[dst] = client(dst, actor, port, actor == 0 and opening)
             while f"title.{actor}" not in seen:
                 poll()
+        vm_usage.wait_for_headroom(2, poll)
         srv = folder(root, "fleet", current)
         active[srv] = dedicated(srv, "fleet", port, (f"-Dsencly.port={port}", f"-Dsencly.soak={seconds}"))
         while any(p.poll() is None for p in active.values()):

@@ -15,6 +15,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import plan.sencly.Warehouse;
 import static java.lang.Math.*;
 
 /** Local, view-space geometry. All panels use the active resource pack's block models. */
@@ -78,7 +79,7 @@ final class Cab {
                 panel(LIGHT,s*1.72f,-1.43f,z,.095f,.105f,.72f);
                 panel(FRAME,s*2.54f,.48f,z,.36f,4.38f,1.55f);
                 panel(i%2==0?COPPER:CASING,s*2.07f,-.81f,z,.87f,1.12f,1.27f);
-                panel(Blocks.BARREL,s*2.11f,.29f,z,.95f,.99f,1.23f);
+                panel(Warehouse.CRATE.get(),s*2.11f,.29f,z,.95f,.99f,1.23f);
                 panel(RIB,s*2.1f,.03f,z+.63f,1f,3.12f,.16f);
                 panel(PAINT,s*2.1f,.25f,z+.72f,1.04f,.55f,.064f);
                 panel(HEAT,s*2.1f,1.14f,z+.72f,.44f,.16f,.08f);

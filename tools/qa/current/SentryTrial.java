@@ -18,14 +18,13 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import org.lwjgl.glfw.GLFW;
 import plan.sencly.outpost.*;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 /** Only included in the disposable client. No arbitrary commands, external worlds or persistent saves. */
 final class SentryTrial {
     private static final BlockPos FRONT = new BlockPos(6,214,6);
-    private static final BlockPos HOME = FRONT.west(48);
+    private static final BlockPos HOME = FRONT.east(48);
     private static final Direction[] SIDES = { Direction.NORTH,Direction.EAST,Direction.SOUTH,Direction.WEST };
     private static volatile boolean clientReady, ordered, finished;
     private static volatile int phase, wave, shots;
@@ -41,22 +40,18 @@ final class SentryTrial {
     static void click(ServerPlayer p,BlockPos pos) { click(p,pos,false); }
 
     static void click(ServerPlayer p,BlockPos pos,boolean sneak) {
-        // The local player may have opened the guide or inspected the barrel between waves.
+        // Re-equip the terminal after inspecting a supply station.
         p.getInventory().selected=0;
         p.setShiftKeyDown(sneak);
         p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Sencly.TERMINAL.get()));
         var hit=new BlockHitResult(Vec3.atCenterOf(pos),Direction.UP,pos,false);
         var event=new PlayerInteractEvent.RightClickBlock(p,InteractionHand.MAIN_HAND,pos,hit);
         NeoForge.EVENT_BUS.post(event);
-        if(!event.isCanceled()) throw new AssertionError("terminal click");
+        check(event.isCanceled(),"terminal did not handle "+pos+" sneak="+sneak);
     }
     static Machine place(ServerLevel l,BlockPos pos,MachineBlock block) {
         l.setBlockAndUpdate(pos,block.defaultBlockState().setValue(MachineBlock.FACING,Direction.EAST));
         return (Machine)l.getBlockEntity(pos);
-    }
-    static BarrelBlockEntity barrel(ServerLevel l,BlockPos pos) {
-        l.setBlockAndUpdate(pos,Blocks.BARREL.defaultBlockState());
-        return (BarrelBlockEntity)l.getBlockEntity(pos);
     }
     private static void capture(Minecraft mc,String file) {
         Screenshot.grab(mc.gameDirectory,file+".png",mc.getMainRenderTarget(),c->{});
@@ -115,14 +110,20 @@ final class SentryTrial {
         }
     }
 
-    private static void componentChecks(ServerLevel l,ServerPlayer player,Route r) {
-        var front=barrel(l,FRONT);
-        var base=barrel(l,HOME);
+    private static ItemStack componentChecks(ServerLevel l,ServerPlayer player,Route r) {
+        put(l,HOME.below(),Blocks.POLISHED_DEEPSLATE);
+        put(l,HOME,Relay.BLOCK.get());
+        put(l,FRONT,Relay.BLOCK.get());
+        var base=(Relay.Station)l.getBlockEntity(HOME);
         player.setItemInHand(InteractionHand.OFF_HAND,ItemStack.EMPTY);
+        player.teleportTo(l,HOME.getX()+.5,HOME.getY()+1,HOME.getZ()+.5,0,75);
         click(player,HOME);
+        player.teleportTo(l,FRONT.getX()+3.55,FRONT.getY(),FRONT.getZ()+3.64,136f,15f);
         click(player,FRONT);
-        click(player,FRONT);
-        check(r.front.equals(FRONT) && r.home.equals(HOME) && r.activeRaid==null,"legacy barrels link and reject empty defense");
+        var restored=Route.load(r.save(new net.minecraft.nbt.CompoundTag(),l.registryAccess()),l.registryAccess());
+        check(FRONT.equals(restored.front) && HOME.equals(restored.home),"relay endpoints survive NBT");
+        RelayOrderProbe.start(player,r,false);
+        check(FRONT.equals(r.front) && HOME.equals(r.home) && r.activeRaid==null,"linked relays reject empty defense");
         base.setItem(0,new ItemStack(Sencly.createItem("copper_sheet"),16));
         var pos=FRONT.east(4);
         var gun=gun(l,pos);
@@ -133,9 +134,9 @@ final class SentryTrial {
             && !ammo.isItemValid(0,new ItemStack(Items.IRON_NUGGET))
             && ammo.insertItem(0,rounds,true).isEmpty() && ammo.getStackInSlot(0).isEmpty()
             && energy.receiveEnergy(400,true)==256 && energy.getEnergyStored()==0,"sentry sided capability and simulation are non-mutating");
-        click(player,FRONT);
+        RelayOrderProbe.start(player,r,false);
         var defense=OutpostService.active(r);
-        check(defense!=null && !defense.surge && base.getItem(0).getCount()==15,"old front starts normal defense from loaded home stock");
+        check(defense!=null && !defense.surge && base.getItem(0).getCount()==15,"relay draws from the home reserve when the front has no plates");
         defense.delay=1;
         defense.tick(l,r);
         check(defense.mobs.size()==2,"classic opening still contains two opponents");
@@ -182,12 +183,19 @@ final class SentryTrial {
         check(r.activeRaid==null && !far.isAlive() && r.wins==0 && r.front.equals(FRONT),"abort clears only the encounter and preserves stations");
         put(l,pos.west(),Blocks.AIR);
         put(l,pos,Blocks.AIR);
+        // The decommissioned gun must drop its complete magazine. Reuse that exact
+        // stack in the next phase so a missing drop cannot be hidden by a refill.
+        var drops=l.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+            new net.minecraft.world.phys.AABB(pos).inflate(1),e->e.getItem().is(ArcSentry.ROUND.get()));
+        check(drops.size()==1 && drops.getFirst().getItem().getCount()==64,"decommissioning returned the full magazine");
+        var recovered=drops.getFirst().getItem().copy();
+        drops.getFirst().discard();
         check(energy.receiveEnergy(1,false)==0 && !ammo.insertItem(0,rounds,false).isEmpty(),"removed battery rejects stale capabilities");
         // Exercise five-wave failure without waiting out a real thirty-second timer.
         player.setItemInHand(InteractionHand.OFF_HAND,new ItemStack(Sencly.CORE.get()));
-        click(player,FRONT);
+        RelayOrderProbe.start(player,r,true);
         var timed=OutpostService.active(r);
-        check(timed!=null && timed.surge,"barrel shortcut selects the strong tide");
+        check(timed!=null && timed.surge,"strong defense accepted with key");
         timed.delay=1;
         timed.tick(l,r);
         timed.lifetime=1;
@@ -195,7 +203,14 @@ final class SentryTrial {
         check(r.activeRaid==null && r.wins==0 && timed.mobs.isEmpty(),"uncleared strong tide times out without loot");
         click(player,FRONT,true);
         player.setShiftKeyDown(false);
-        check(r.front==null && r.home.equals(HOME),"dismantling a legacy front keeps the hub");
+        check(r.front==null && r.home.equals(HOME),"unlinking the forward relay keeps the hub");
+        player.teleportTo(l,HOME.getX()+.5,HOME.getY()+1,HOME.getZ()+.5,0,75);
+        click(player,HOME,true);
+        player.setShiftKeyDown(false);
+        check(r.front==null && r.home==null && r.activeRaid==null,"sneak use can unlink the old home");
+        check(base.countItem(Sencly.createItem("copper_sheet"))>0,"remaining plates stay at the industrial supply station");
+        Fixture.pass("Two relay inventories, route NBT, empty stock, sentry controls, recovered magazine, abort, timeout and unlink");
+        return recovered;
     }
 
     private static void setup(ServerLevel l,ServerPlayer player,Route r) {
@@ -210,17 +225,22 @@ final class SentryTrial {
         originalTime=l.getDayTime();
         player.teleportTo(l,FRONT.getX()+3.55,FRONT.getY(),FRONT.getZ()+3.64,136f,15f);
         floor(l);
-        componentChecks(l,player,r);
+        var magazine=componentChecks(l,player,r);
+        // Rebind the same two stations via actual player events and operate the console.
+        click(player,HOME);
+        check(HOME.equals(r.home) && r.front==null && r.activeRaid==null,
+            "first relay registers as home without starting a raid");
+        player.teleportTo(l,FRONT.getX()+3.55,FRONT.getY(),FRONT.getZ()+3.64,136f,15f);
         for (String name: new String[]{"arc_sentry","coil_round","relay"})
             check(l.getRecipeManager().byKey(ResourceLocation.parse("sencly_outpost:"+name)).isPresent(),"live outpost recipe: "+name);
-        put(l,FRONT,Relay.BLOCK.get());
         var station=(Relay.Station)l.getBlockEntity(FRONT);
         click(player,FRONT);
         check(r.front.equals(FRONT) && r.home.equals(HOME) && r.activeRaid==null && station.getContainerSize()==27,
-            "dispatcher binds new station to existing barrel without auto-launch");
+            "dispatcher binds station to the home terminal without auto-launch");
+        Fixture.pass("Terminal connected two relay sites 48 blocks apart");
         var plates=new ItemStack(Sencly.createItem("copper_sheet"),24);
         station.setItem(0,plates);
-        station.setItem(1,new ItemStack(ArcSentry.ROUND.get(),64));
+        station.setItem(1,magazine);
         var side=l.getCapability(Capabilities.ItemHandler.BLOCK,FRONT,Direction.SOUTH);
         var bottom=l.getCapability(Capabilities.ItemHandler.BLOCK,FRONT,Direction.DOWN);
         check(side.extractItem(0,1,true).isEmpty() && side.extractItem(1,1,true).getCount()==1 && bottom.extractItem(0,1,true).getCount()==1,

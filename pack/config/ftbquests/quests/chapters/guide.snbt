@@ -216,11 +216,11 @@
       shape: "circle"
       optional: true
       dependencies: ["5200000000000001"]
-      icon: { id: "minecraft:barrel" }
+      icon: { id: "sencly:warehouse" }
       tasks: [{
         id: "5300000000000103"
         type: "item"
-        item: { count: 1, id: "minecraft:barrel" }
+        item: { count: 1, id: "sencly:warehouse" }
         count: 1L
         consume_items: false
       }]
@@ -274,11 +274,11 @@
       shape: "circle"
       optional: true
       dependencies: ["5200000000000101"]
-      icon: { id: "minecraft:chest" }
+      icon: { id: "sencly:handoff" }
       tasks: [{
         id: "5300000000000102"
         type: "item"
-        item: { count: 1, id: "minecraft:chest" }
+        item: { count: 1, id: "sencly:handoff" }
         count: 1L
         consume_items: false
       }]

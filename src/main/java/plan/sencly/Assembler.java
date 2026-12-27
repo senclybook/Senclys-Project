@@ -12,6 +12,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingInput;
@@ -289,6 +290,13 @@ final class Assembler extends Machine {
         }
         super.collect(p);
     }
+    private Container overheadInput() {
+        var above=level.getBlockEntity(worldPosition.above());
+        // Construction, handoff and relay inventories share Stock but have their own routing rules.
+        if(above instanceof Warehouse.Stock stock && stock.getBlockState().is(Warehouse.BLOCK.get())
+                && mayUseWarehouse(stock,researchTeam==null?operator:researchTeam)) return stock;
+        return above instanceof BarrelBlockEntity legacy ? legacy : null;
+    }
     @Override void process(long time) {
         if(!cargo.isEmpty()) {
             if(push(cargo,time)) { cargo.shrink(1); sync(); }
@@ -317,10 +325,9 @@ final class Assembler extends Machine {
         progress+=STEP;
         if(progress<ticks) return;
         progress=0;
-        BarrelBlockEntity barrel=level.getBlockEntity(worldPosition.above()) instanceof BarrelBlockEntity b?b:null;
-        int barrelSize=barrel==null?0:barrel.getContainerSize();
-        int total=SLOTS+barrelSize;
-        if(buffered()==0 && (barrel==null || barrel.isEmpty())) {
+        var supply=overheadInput();
+        int total=SLOTS+(supply==null?0:supply.getContainerSize());
+        if(buffered()==0 && (supply==null || supply.isEmpty())) {
             note("feed",ItemStack.EMPTY);
             return;
         }
@@ -334,7 +341,7 @@ final class Assembler extends Machine {
         var stocks=new ItemStack[total];
         int[] counts=new int[total];
         for(int i=0;i<total;i++) {
-            stocks[i]=i<SLOTS?input.get(i):barrel.getItem(i-SLOTS);
+            stocks[i]=i<SLOTS?input.get(i):supply.getItem(i-SLOTS);
             counts[i]=stocks[i].getCount();
         }
         var ingredientCells=new ArrayList<Integer>();
@@ -379,9 +386,13 @@ final class Assembler extends Machine {
             input.get(i).shrink(take[i]);
             if(input.get(i).isEmpty()) input.set(i,ItemStack.EMPTY);
         }
-        if(barrel!=null) {
-            for(int i=0;i<barrelSize;i++) if(take[SLOTS+i]>0) barrel.removeItem(i,take[SLOTS+i]);
-            barrel.setChanged();
+        if(supply!=null) {
+            boolean used=false;
+            for(int i=SLOTS;i<total;i++) if(take[i]>0) {
+                supply.removeItem(i-SLOTS,take[i]);
+                used=true;
+            }
+            if(used) supply.setChanged();
         }
         energy-=cost;
         cargo=out;

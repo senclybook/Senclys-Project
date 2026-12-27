@@ -19,7 +19,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
@@ -146,8 +145,10 @@ public final class DrawingProbe {
             var machine=(Machine)entity(world,seam.above().relative(dir,i));
             require(machine.direction()==dir&&OWNER.equals(machine.operator)&&!machine.extract,"orientation "+turn+"/"+i);
         }
-        var fuel=(Container)place(world,seam.above(2).relative(dir,2),"minecraft:barrel");
-        fuel.setItem(0,new ItemStack(Items.COAL));
+        var fuel=(Warehouse.Stock)place(world,seam.above(2).relative(dir,2),"sencly:warehouse");
+        require(fuel.getContainerSize()==54 && fuel.isEmpty(),"industrial overhead store "+turn);
+        fuel.getPersistentData().putUUID("BuilderTeam",OWNER);
+        fuel.setItem(53,new ItemStack(Items.COAL));
     }
 
     void verify(){

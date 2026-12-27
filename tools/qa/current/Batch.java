@@ -31,9 +31,17 @@ final class Batch {
     static void recover(net.minecraft.server.level.ServerPlayer player,Route route){
         var w=player.server.overworld();
         var p=route.wreck;
-        require(w.getBlockState(p).is(net.minecraft.world.level.block.Blocks.BARREL),"missing salvage barrel "+p);
+        require(w.getBlockState(p).is(Warehouse.CRATE.get()) && w.getBlockEntity(p) instanceof Warehouse.Stock supply
+            && supply.getPersistentData().getBoolean(Sencly.WRECK_SALVAGE),"missing marked rescue crate "+p);
         player.teleportTo(w,p.getX()+.5,p.getY()+.5,p.getZ()-1.8,0,15);
-        require(Sencly.recover(player,route)&&!Sencly.recover(player,route),"salvage receipt repeated");
+        int prior=player.getInventory().countItem(Warehouse.ITEM.get());
+        var hit=new net.minecraft.world.phys.BlockHitResult(p.getCenter(),net.minecraft.core.Direction.NORTH,p,false);
+        var event=new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock(
+            player,net.minecraft.world.InteractionHand.MAIN_HAND,p,hit);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(event);
+        require(event.isCanceled() && route.enrolled.contains(player.getUUID())
+            && !Sencly.recover(player,route),"salvage receipt failed or repeated");
+        require(player.getInventory().countItem(Warehouse.ITEM.get())==prior+1,"one starter warehouse per crew member");
         require(player.getInventory().countItem(FieldKit.WRENCH.get())==1
             &&player.getInventory().countItem(FieldKit.LASER.get())==1
             &&(player.getInventory().countItem(FieldKit.VISOR.get())==1

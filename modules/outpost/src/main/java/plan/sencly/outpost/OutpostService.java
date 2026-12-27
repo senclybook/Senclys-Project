@@ -49,7 +49,7 @@ public final class OutpostService {
             tell(p,tr("raid.denied"));
             return;
         }
-        if (!level.hasChunkAt(pos) || storage(level,pos) == null) {
+        if (r!=Route.get(level) || storage(level,pos)==null) {
             tell(p,tr("raid.aim"));
             return;
         }
@@ -65,12 +65,20 @@ public final class OutpostService {
             var oldFront = r.front;
             if (atHome || offworld(level)) r.home = null;
             r.front = null;
+            DefenseNet.invalidate(level);
             Relay.refresh(level,r,pos);
             Relay.refresh(level,r,oldFront);
             r.setDirty();
             tell(p,tr(atHome?"raid.clear_home":"raid.clear_front"));
-        } else if (offworld(level) && r.front == null) {
-            // Standalone exoplanet frontier beacon: binds directly without requiring a 48-80m home barrel!
+        } else if (atFront) {
+            if (r.home==null) {tell(p,tr("raid.lost"));return;}
+            DefenseNet.open(p,r);
+        } else if (atHome) {
+            tell(p,status(r));
+        } else if (r.home==null && r.front!=null) {
+            tell(p,tr("raid.lost"));
+        } else if (offworld(level) && r.front==null && r.home==null) {
+            // Standalone exoplanet frontier beacon: binds directly without requiring a distant home station!
             r.home = pos;
             r.front = pos;
             plan.sencly.research.Research.record(level,plan.sencly.research.Research.teamId(p),"front_online");
@@ -82,25 +90,22 @@ public final class OutpostService {
             Relay.refresh(level,r,pos);
             r.setDirty();
             tell(p,tr("raid.created",48,80));
-        } else if (atFront) {
-            if (level.getBlockEntity(pos) instanceof Relay.Station) DefenseNet.open(p,r);
-            else start(p,r,p.getOffhandItem().is(Sencly.CORE.get()));
-        } else if (atHome) {
-            tell(p, status(r));
         } else if (r.front == null) {
+            // An old home remains usable on its original route, but cannot anchor a new one.
+            if (!(storage(level,r.home) instanceof Relay.Station)) {tell(p,tr("raid.aim"));return;}
             double d = Math.hypot(pos.getX() - r.home.getX(), pos.getZ() - r.home.getZ());
             if (d < 48 || d > 80) {tell(p,tr("raid.distance",48,80,Math.round(d)));return;}
             r.front = pos;
             plan.sencly.research.Research.record(level,plan.sencly.research.Research.teamId(p),"front_online");
             Relay.refresh(level,r,pos);
             r.setDirty();
-            tell(p,tr(level.getBlockEntity(pos) instanceof Relay.Station?"raid.relay":"raid.barrel"));
+            tell(p,tr("raid.relay"));
         } else tell(p,status(r).append(tr("raid.reset")));
     }
 
     static void start(ServerPlayer p, Route route, boolean surge) {
         var level = p.serverLevel();
-        if (active(route) != null || route.home == null || route.front == null) return;
+        if (route!=Route.get(level) || active(route) != null || route.home == null || route.front == null) return;
         if (level.getDifficulty() == Difficulty.PEACEFUL) { tell(p,tr("raid.peace")); return; }
         if (missing(level,route.home) || storage(level,route.front) == null) { tell(p,tr("raid.lost")); return; }
         if (surge && !p.getOffhandItem().is(Sencly.CORE.get())) { tell(p,tr("raid.need_core")); return; }
@@ -248,7 +253,11 @@ public final class OutpostService {
     static Container storage(ServerLevel level, BlockPos pos) {
         if (pos == null || !level.hasChunkAt(pos)) return null;
         var be = level.getBlockEntity(pos);
-        if (be instanceof BarrelBlockEntity barrel) return barrel;
+        if (be==null || be.isRemoved()) return null;
+        if (be instanceof BarrelBlockEntity barrel) {
+            var route=Route.get(level);
+            return pos.equals(route.home) || pos.equals(route.front) ? barrel : null;
+        }
         if (be instanceof Relay.Station relay) return relay;
         return null;
     }
@@ -260,12 +269,12 @@ public final class OutpostService {
 
     static boolean takePlate(Route r, ServerLevel level) {
         for (BlockPos pos : new BlockPos[]{r.front, r.home}) {
-            Container barrel = storage(level,pos);
-            if (barrel == null) continue;
-            for (int slot = 0; slot < barrel.getContainerSize(); slot++) {
-                if (barrel.getItem(slot).is(Sencly.createItem("copper_sheet"))) {
-                    barrel.removeItem(slot, 1);
-                    barrel.setChanged();
+            Container depot = storage(level,pos);
+            if (depot == null) continue;
+            for (int slot = 0; slot < depot.getContainerSize(); slot++) {
+                if (depot.getItem(slot).is(Sencly.createItem("copper_sheet"))) {
+                    depot.removeItem(slot, 1);
+                    depot.setChanged();
                     if (r.front != null) {
                         level.sendParticles(ParticleTypes.END_ROD, r.front.getX() + 0.5, r.front.getY() + 1.2, r.front.getZ() + 0.5, 7, 0.35, 0.1, 0.35, 0.02);
                     }
@@ -289,6 +298,7 @@ public final class OutpostService {
             var oldFront = r.front;
             if (missing(level, r.home)) r.home = null;
             r.front = null;
+            DefenseNet.invalidate(level);
             Relay.refresh(level,r,oldFront);
             r.setDirty();
             for(ServerPlayer p:level.players())tell(p,tr("raid.removed").append(" ").append(status(r)));

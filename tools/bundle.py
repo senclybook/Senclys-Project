@@ -35,6 +35,10 @@ def bundle(verified=None):
         validate_module(DIST / name)
 
     files = [ROOT / n for n in ("README.md", "mods.lock.json", ".gitignore", "modules/stellaris/README.md")]
+    # The optional client artwork has two editable data archives. Only include
+    # these named inputs in source, never locally built mods or player packs.
+    parts = ROOT / "tools/art/white_orange/frontier/parts"
+    files.extend(parts / name for name in ("fieldwork.zip", "hulls.zip", "revision.json"))
     for folder in (ROOT / "tools", ROOT / "docs"):
         for path in sorted(folder.rglob("*")):
             if "__pycache__" in path.parts or not path.is_file():

@@ -55,10 +55,12 @@ public final class UpgradeRead {
         var player=player(w);
         player.getInventory().load(data.getList("Inventory",Tag.TAG_COMPOUND));
         for(int k=0;k<2;k++){
-            var chest=(Container)entity(w,storage(k));
+            var chest=(Warehouse.Stock)entity(w,storage(k));
+            require(chest.getContainerSize()==54,"warehouse retained both banks");
             for(int i=0;i<27;i++){
                 int j=k*27+i;var name=names.get(j);
-                item(chest.getItem(i),name,1+j%7);
+                item(chest.getItem(j),name,1+j%7);
+                require(chest.getItem((1-k)*27+i).isEmpty(),"no duplicate migrated stack");
                 if(j<30)item(player.getInventory().getItem(j),name,1+j%7);
             }
             chest.setChanged();

@@ -95,11 +95,12 @@ public final class LegacyWrite {
         require(names.size()==54,"mapping count");
         var player=player(w);
         for(int k=0;k<2;k++){
-            var chest=(Container)place(w,storage(k),"minecraft:barrel");
+            var chest=(Container)place(w,storage(k),"sencly:warehouse");
+            require(chest.getContainerSize()==54,"industrial migration depot");
             for(int i=0;i<27;i++){
                 int j=k*27+i;
                 var item=stack(names.get(j),1+j%7);
-                chest.setItem(i,item.copy());
+                chest.setItem(k*27+i,item.copy());
                 if(j<30)player.getInventory().setItem(j,item);
             }
             chest.setChanged();

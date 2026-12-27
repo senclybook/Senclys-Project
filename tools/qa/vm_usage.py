@@ -6,10 +6,13 @@ import ctypes as ct
 from functools import cache
 import os
 from pathlib import Path
+import re
+import shutil
 import sys
 import time
 
 _WINDOWS = sys.platform == "win32"
+_BUILD = Path(__file__).resolve().parents[2] / ".build"
 _MIB = 1024 * 1024
 _ROLES = ("helm", "wing", "fleet")
 _HEAPS = {"default": (2560, 2304, 3456), "compact": (2048, 1792, 2048), "lean": (1216, 1152, 1472)}
@@ -90,20 +93,94 @@ def guard(memory, extra=0):
         _warn("Low Windows memory headroom. Check vm.csv before adding more JVMs.")
 
 
-def jvm_args(actor=None):
+def mapped_clients():
+    """Automatic low-memory selection never opts into writing heap files."""
+    return (os.getenv("SENCLY_QA_COMPACT", "").strip().lower() == "lean"
+            and os.getenv("SENCLY_QA_MAPPED_HEAP", "").strip().lower() == "clients")
+
+
+def startup_budget():
+    """Commit in MiB for the remaining launches, including native graphics allocations."""
+    if mapped_clients():
+        return 3450, 2340, 2220
+    return (4550, 3060, 1750) if profile(None) == "lean" else (5620, 3740, 2350)
+
+
+def wait_for_headroom(index, poll):
+    """Keep checking existing children while Windows commit recovers between launches."""
+    reserve = reserve_mib()
+    if not reserve:
+        return
+    wait = max(0, int(os.getenv("SENCLY_QA_START_WAIT") or 0))
+    if not wait and not mapped_clients():
+        return  # Retain the regular per-JVM initial heap check.
+    extra = startup_budget()[index] if wait else (1750, 1750, 1550)[index]
+    deadline = time.monotonic() + wait
+    note = 0
+    while True:
+        memory = available()
+        if memory is None or memory[1] >= reserve + extra:
+            return
+        now = time.monotonic()
+        if memory[1] < reserve or now >= deadline:
+            guard(memory, extra)
+        if now >= note:
+            print(f"QA {_ROLES[index]} queued: {memory[1]} MiB commit available, "
+                  f"need {reserve + extra} MiB", flush=True)
+            note = now + 30
+        poll()
+
+
+def heap_args(folder: Path, phase: str):
+    """File-backed heaps are restricted to newly created, marked fleet client directories."""
+    if phase != "fleet" or not mapped_clients() or folder.name == "fleet":
+        return []
+    trial = folder.parent
+    base = trial.parent
+    if re.fullmatch(r"worlds-[a-zA-Z0-9_-]+", base.name):
+        # trial_root keeps the evidence directory beside this optional diagnostic cache.
+        base = base.parent
+        report = base / trial.name
+        if not report.is_dir() or report.resolve() != report:
+            raise ValueError("Missing fleet report for diagnostic world cache")
+    marker = folder / ".sencly-qa"
+    if (folder.name not in _ROLES[:2] or not folder.is_absolute() or folder.resolve() != folder
+            or base != _BUILD or not re.fullmatch(r"qa-[a-z0-9_]{8}", trial.name)
+            or not marker.is_file() or marker.is_symlink() or marker.read_text("utf8").strip() != phase):
+        raise ValueError("Mapped heaps require a dedicated fleet client directory")
+    # Leave two GiB for worlds and logs, in addition to both clients that still need to start.
+    needed = sum(_HEAPS["lean"][_ROLES.index(folder.name):2]) + 2048
+    if shutil.disk_usage(folder).free < needed * _MIB:
+        raise RuntimeError(f"Mapped fleet trial needs at least {needed} MiB free on its test drive")
+    scratch = folder / "heap"
+    scratch.mkdir(exist_ok=False)
+    return [f"-XX:AllocateHeapAt={scratch}", f"-Djava.io.tmpdir={scratch}",
+            "-Xlog:gc+heap=info:file=heap.log:uptime:filesize=512K,filecount=2"]
+
+
+def jvm_args(actor=None, *, phase=None):
     """Select a fresh budget at every launch. A separate server uses the third column."""
     index = 2 if actor is None else actor
     memory = available()
     selected = profile(memory)
     heap = _HEAPS[selected][index]
-    initial = {"default": 384, "compact": 256, "lean": 160}[selected]
+    mapped = phase == "fleet" and mapped_clients()
+    initial = 384 if mapped and actor is None else {"default": 384, "compact": 256, "lean": 160}[selected]
     cpu = (5 if selected == "default" else 4) - (actor is not None)
     guard(memory, initial)
     if memory is not None:
         print(f"QA JVM {_ROLES[index]}: {selected} heap {heap} MiB, "
               f"RAM {memory[0]} MiB, commit {memory[1]} MiB available", flush=True)
     args = [f"-Xms{initial}M", f"-Xmx{heap}M", f"-XX:ActiveProcessorCount={cpu}"]
-    if selected != "default":
+    if mapped:
+        args.extend(["-Dsencly.qa.lean=true", "-Xlog:gc:file=gc.log:uptime"])
+        if actor is None:
+            # Keep the server on a regular G1 heap. Log loader errors locally during shutdown.
+            return [*args, "-XX:+UseG1GC", "-Xlog:exceptions=info:file=exceptions.log:time,level:filecount=3,filesize=2M"]
+        args.extend(["-XX:MinHeapFreeRatio=6", "-XX:MaxHeapFreeRatio=14", "-XX:ReservedCodeCacheSize=112M",
+                     "-Dorg.lwjgl.system.allocator=system", "-Djava.util.concurrent.ForkJoinPool.common.parallelism=2",
+                     "-XX:TieredStopAtLevel=1"])
+    elif selected != "default":
         args.extend(["-XX:MinHeapFreeRatio=15", "-XX:MaxHeapFreeRatio=35"])
     if selected == "lean":
         args.extend(["-XX:CICompilerCount=2", "-Djdk.nio.maxCachedBufferSize=262144",

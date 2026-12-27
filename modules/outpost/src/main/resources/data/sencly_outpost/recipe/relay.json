@@ -5,7 +5,7 @@
   "key": {
     "R": {"item":"minecraft:redstone"},
     "C": {"item":"minecraft:copper_ingot"},
-    "B": {"item":"minecraft:barrel"},
+    "B": {"item":"sencly:warehouse"},
     "I": {"item":"minecraft:iron_ingot"}
   },
   "result": {"id":"sencly_outpost:relay","count":1}

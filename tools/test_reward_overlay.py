@@ -20,7 +20,7 @@ class RewardTest(unittest.TestCase):
 
     def test_claim_and_idempotency(self):
         self.assertEqual(overlay.plan(self.root), ({}, 79, 83))
-        # Simulate the old barrel quest; only reward lines should change.
+        # A legacy claim must keep its reward ID when the starter kit is restored.
         expected = {}
         for prefix in ('pack', '.'):
             p = self.root / prefix / overlay.CHAPTERS / 'guide.snbt'
@@ -30,6 +30,34 @@ class RewardTest(unittest.TestCase):
             p.write_bytes(text.replace(old, '      rewards: [{ id: "5400000000000102", type: "xp", xp: 10 }]\n')
                           .replace('\n', '\r\n' if b'\r\n' in expected[p] else '\n').encode())
         self.assertEqual(overlay.plan(self.root)[0], expected)
+
+    def test_warehouse_and_dock_keep_their_claims(self):
+        rows = overlay.load(self.csv)
+        self.assertEqual(rows['5200000000000103'], [
+            ('5400000000000102', 'sencly:miner', 1), ('5401000000000102', 'sencly:belt', 8)])
+        self.assertEqual(rows['5200000000000102'], [('5400000000000101', 'sencly:warehouse', 1)])
+        self.assertEqual(overlay.plan(self.root)[0], {})
+
+    def test_warehouse_payout_requires_an_unbroken_parent_chain(self):
+        files = [self.root / prefix / overlay.CHAPTERS / 'guide.snbt' for prefix in ('pack', '.')]
+        original = files[0].read_text(encoding='utf-8')
+        link = '      dependencies: ["5200000000000103"]\n'
+        self.assertEqual(original.count(link), 1)
+        for alternative in ('', '      dependencies: ["5200000000000001"]\n',
+                            '      dependencies: ["5200000000000103", "5200000000000001"]\n'
+                            '      dependency_requirement: "one_completed"\n',
+                            link + '      dependency_requirement: "one_started"\n'):
+            with self.subTest(alternative=alternative):
+                for path in files:
+                    path.write_text(original.replace(link, alternative), encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, 'sencly:warehouse payouts 1 meet gate 1'):
+                    overlay.plan(self.root)
+
+    def test_early_warehouse_reward_still_counts(self):
+        # An unrelated reward cannot borrow the later dock's exemption.
+        self.csv.write_bytes(self.csv.read_bytes().replace(b'create:mechanical_press,1,', b'sencly:warehouse,1,', 1))
+        with self.assertRaisesRegex(ValueError, 'sencly:warehouse payouts 1 meet gate 1'):
+            overlay.plan(self.root)
 
     def test_refuse_moved_claim(self):
         self.csv.write_bytes(self.csv.read_bytes().replace(b'5400000000000102', b'5400000000009999'))

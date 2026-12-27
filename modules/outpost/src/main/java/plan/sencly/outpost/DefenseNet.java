@@ -10,14 +10,17 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import plan.sencly.Route;
@@ -34,7 +37,14 @@ public final class DefenseNet {
     static boolean isDefense(int kind) { return kind >= READY && kind <= NO_POWER; }
     static final int MAX_BLIPS=96;
     static volatile Frame incoming;
-    private record Session(long id, BlockPos front, BlockPos home, long until) {}
+    // A quote belongs to the actual inventories shown, even if a replacement is the same block type.
+    record Session(long id, BlockPos front, BlockPos home, long until, ResourceKey<Level> dimension,
+                   Container frontStore, Container homeStore) {
+        Session(ServerLevel level,Route route) {
+            this(level.random.nextLong(),route.front,route.home,level.getGameTime()+2400,level.dimension(),
+                OutpostService.storage(level,route.front),OutpostService.storage(level,route.home));
+        }
+    }
     private static final Map<ServerPlayer,Session> sessions = new WeakHashMap<>();
     private DefenseNet() {}
 
@@ -103,18 +113,21 @@ public final class DefenseNet {
         });
     }
 
-    private static boolean valid(ServerPlayer p,Route r,Session session) {
+    static boolean valid(ServerPlayer p,Route r,Session session) {
         var level=p.serverLevel();
-        return session.front.equals(r.front) && session.home.equals(r.home) && r.activeRaid==null
+        return level.dimension().equals(session.dimension) && r==Route.get(level)
+            && r.front!=null && r.home!=null && r.front.equals(session.front) && r.home.equals(session.home) && r.activeRaid==null
             && p.isAlive() && !p.isSpectator() && p.mayBuild() && OutpostService.supported(level)
             && level.getGameTime()<session.until && p.distanceToSqr(Vec3.atCenterOf(r.front))<=36
             && p.getMainHandItem().is(Sencly.TERMINAL.get()) && level.mayInteract(p,r.front)
-            && OutpostService.storage(level,r.front) instanceof Relay.Station;
+            && session.frontStore!=null && session.frontStore==OutpostService.storage(level,r.front)
+            && (session.homeStore==null ? !level.hasChunkAt(r.home)
+                : session.homeStore==OutpostService.storage(level,r.home));
     }
 
     static void open(ServerPlayer p,Route r) {
         var level=p.serverLevel();
-        var s = new Session(level.random.nextLong(),r.front,r.home,level.getGameTime()+2400);
+        var s = new Session(level,r);
         if (!valid(p,r,s)) {Sencly.tell(p,tr("raid.approach"));return;}
         sessions.put(p,s);
         sendSetup(p,r,s,OPEN);
@@ -141,10 +154,17 @@ public final class DefenseNet {
 
     static void invalidate(ServerLevel level) {
         sessions.entrySet().removeIf(entry->{
-            if (entry.getKey().serverLevel()!=level) return false;
+            if (!entry.getValue().dimension.equals(level.dimension())) return false;
             close(entry.getKey(),entry.getValue());
             return true;
         });
+    }
+
+    @SubscribeEvent public static void changedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (event.getEntity() instanceof ServerPlayer p) {
+            var old=sessions.remove(p);
+            if (old!=null) close(p,old);
+        }
     }
 
     static void tick(ServerLevel level,Route r) {

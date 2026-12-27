@@ -17,6 +17,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
@@ -206,13 +207,31 @@ public final class Sencly {
         p.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.sencly.recovered"),false);
     }
 
+    public static final String WRECK_SALVAGE = "SenclyWreckSalvage";
+
+    /** Container type only. A route or a generated salvage marker must identify the site. */
+    public static boolean isSalvageContainer(BlockState state) {
+        return state.is(Warehouse.CRATE.get()) || state.is(Blocks.BARREL);
+    }
+
+    public static boolean isWreckContainer(ServerLevel level, Route route) {
+        var at=route.wreck;
+        if(at==null || route.deferred || route.signalOnly || level.dimension()!=Level.OVERWORLD || !level.hasChunkAt(at)) return false;
+        var state=level.getBlockState(at);
+        // Original wrecks predate the marker. A player crate replacing the hatch must stay ordinary storage.
+        return state.is(Blocks.BARREL) || (state.is(Warehouse.CRATE.get())
+            && level.getBlockEntity(at) instanceof Warehouse.Stock stock
+            && stock.getPersistentData().getBoolean(WRECK_SALVAGE));
+    }
+
     private void useBlock(PlayerInteractEvent.RightClickBlock event) {
         if(event.getHand()==net.minecraft.world.InteractionHand.MAIN_HAND && event.getEntity() instanceof ServerPlayer player
             && event.getLevel().dimension()==Level.OVERWORLD && !event.isCanceled() &&
-            event.getLevel().getBlockState(event.getPos()).is(Blocks.BARREL)) {
+            isSalvageContainer(event.getLevel().getBlockState(event.getPos()))) {
             var r=Route.get(player.server.overworld());
             var arrival = SenclyHooks.arrival;
-            if (arrival != null && arrival.onBarrelClick(player, event.getPos(), r)) {
+            if (arrival != null && event.getPos().equals(r.wreck) && isWreckContainer(player.serverLevel(),r)
+                    && arrival.onBarrelClick(player, event.getPos(), r)) {
                 event.setCanceled(true);
                 event.setCancellationResult(InteractionResult.SUCCESS);
                 return;
@@ -253,8 +272,13 @@ public final class Sencly {
             if(event.getEntity() instanceof ServerPlayer sp)FreightOrders.connect(sp,stock,true);
             return;
         }
+        // Only the server knows whether this is a saved endpoint. Leave ordinary storage alone.
         boolean barrel = state.is(Blocks.BARREL);
-        if (barrel && !event.getEntity().isShiftKeyDown()) return;
+        if (barrel) {
+            if (event.getHand()!=InteractionHand.MAIN_HAND || !(event.getEntity() instanceof ServerPlayer player)) return;
+            var route=Route.get(player.serverLevel());
+            if (!event.getPos().equals(route.home) && !event.getPos().equals(route.front)) return;
+        }
         if(!barrel && !(state.getBlock() instanceof SenclyHooks.Station) &&
             !(state.getBlock() instanceof MachineBlock) &&
             !(state.getBlock() instanceof Industry.Deposit)) return;

@@ -131,9 +131,9 @@ public final class ArtTrial {
     }
     static void yard(ServerLevel w,int width){
         point(w,width,0,-2,Blocks.CRAFTING_TABLE);
-        point(w,width,0,-1,Blocks.BARREL);
+        point(w,width,0,-1,Warehouse.BLOCK.get());
         point(w,width,1,-1,Blocks.LANTERN);
-        point(w,-width,0,-3,Blocks.BARREL);
+        point(w,-width,0,-3,Warehouse.BLOCK.get());
         for(int t:new int[]{-1,1}){
             int x=t*(width-1);
             point(w,x,0,4,Blocks.STONE_BRICK_WALL);

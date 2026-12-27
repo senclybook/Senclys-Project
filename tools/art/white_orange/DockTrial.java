@@ -103,9 +103,9 @@ public final class DockTrial {
         }
         for(int z=-6;z<=-r-1;z++)for(int x=-1;x<=1;x++)point(w,q+x,-1,z,x==0?Blocks.SMOOTH_STONE:Blocks.POLISHED_ANDESITE);
         point(w,q+r+2,0,-3,Blocks.CRAFTING_TABLE);
-        point(w,q+r+2,0,-2,Blocks.BARREL);
+        point(w,q+r+2,0,-2,Warehouse.BLOCK.get());
         point(w,q+r+2,1,-2,Blocks.LANTERN);
-        point(w,q-r-2,0,-4,Blocks.BARREL);
+        point(w,q-r-2,0,-4,Warehouse.BLOCK.get());
         for(int c:new int[]{-1,1}){
             int x=q+c*(r+1);
             point(w,x,0,4,Blocks.STONE_BRICK_WALL);

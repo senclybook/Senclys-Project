@@ -19,11 +19,17 @@ final class FlightTrial {
             if(mc.screen.getClass().getSimpleName().equals("ChartScreen")){
                 var screen=mc.screen;
                 if(++chart==10&&leg==2){
-                    require(screen.mouseClicked((screen.width-312)/2+193,(screen.height-222)/2+13,0),"no tab for home system");
+                    // Star count varies by seed. Click inside the first tab, never the second star.
+                    var atlas=WorldAtlas.client();
+                    require(atlas!=null&&!atlas.stars().isEmpty(),"no chart on return");
+                    int first=128+Math.max(32,180/atlas.stars().size())/2;
+                    require(screen.mouseClicked((screen.width-312)/2+first,(screen.height-222)/2+13,0),
+                        "no tab for home system");
                 }
                 if(chart>=25){
                     ClientProbe.shot("chart-"+leg);
                     require(screen.mouseClicked((screen.width-312)/2+240,(screen.height-222)/2+203,0),"course unavailable");
+                    if(leg==2)Batch.report("home-course");
                     chart=0;course=true;wait=0;
                 }
             }

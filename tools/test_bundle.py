@@ -3,12 +3,14 @@ import json
 import os
 from pathlib import Path
 import struct
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import call, patch
 from zipfile import ZipFile
 
-# Satisfy build.py's import-time JDK check; no subprocess runs in these tests.
+# Only the Python art checks run in subprocesses. No compiler or game starts.
 with TemporaryDirectory() as home, patch.dict(os.environ, JAVA_HOME=home):
     javac = Path(home) / "bin/javac.exe"
     javac.parent.mkdir()
@@ -18,6 +20,26 @@ with TemporaryDirectory() as home, patch.dict(os.environ, JAVA_HOME=home):
 
 
 class ReleaseTests(unittest.TestCase):
+    def check_art_export(self, source, art):
+        """The published sources must build the resource packs without local dist or PCL."""
+        icons = "src/main/resources/assets/sencly/models/item/"
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            for name in source.namelist():
+                if name.startswith(art) or (name.startswith(icons) and name.endswith(".json")):
+                    source.extract(name, root)
+            for archive in ("fieldwork.zip", "hulls.zip"):
+                with ZipFile(root / art / "parts" / archive) as data:
+                    self.assertIsNone(data.testzip())
+                    self.assertFalse(any(n.lower().endswith((".jar", ".class", ".exe", ".dll"))
+                                         for n in data.namelist()))
+            for args in (["test_frontier.py"], ["rebuild.py", "--resources-only", "--check"]):
+                result = subprocess.run([sys.executable, "-B", root / art / args[0], *args[1:]],
+                                        cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=90)
+                self.assertEqual(result.returncode, 0, result.stdout.decode("utf-8", errors="replace"))
+            self.assertFalse((root / "dist").exists())
+            self.assertEqual(len(list((root / ".build/frontier-release").glob("*.zip"))), 3)
+
     @patch.dict(os.environ, SENCLY_CORE_ONLY="1")
     def test_core_only_bundle_rejected_before_build(self):
         with patch.object(bundle, "build") as build, patch.object(bundle, "archive") as archive:
@@ -73,6 +95,13 @@ class ReleaseTests(unittest.TestCase):
                     self.assertEqual(source.read(texture.relative_to(bundle.ROOT).as_posix()),
                                      texture.read_bytes())
                 self.assertIn("docs/qa/acceptance.md", source.namelist())
+                art = "tools/art/white_orange/frontier/"
+                self.assertEqual({n for n in source.namelist() if n.startswith(art+"parts/")},
+                                 {art+"parts/"+n for n in ("revision.json", "hulls.zip", "fieldwork.zip")})
+                for name in ("rebuild.py", "viewer/FreightFinish.java", "gear/equipment.py",
+                             "parts/revision.json", "parts/hulls.zip", "parts/fieldwork.zip"):
+                    self.assertEqual(source.read(art+name), (bundle.ROOT/art/name).read_bytes())
+                self.check_art_export(source, art)
                 for mirror in ("config/ftbquests/quests", "kubejs/server_scripts"):
                     for path in sorted((bundle.PACK / mirror).rglob("*")):
                         if not path.is_file():
@@ -86,6 +115,7 @@ class ReleaseTests(unittest.TestCase):
                     self.assertEqual(source.read(fixture.relative_to(bundle.ROOT).as_posix()),
                                      fixture.read_bytes())
             with ZipFile(next(bundle.DIST.glob("*-update-*.zip"))) as update:
+                self.assertFalse(any(n.startswith(art) or n.endswith(".zip") for n in update.namelist()))
                 self.assertEqual([n for n in update.namelist() if n.endswith(".jar")],
                                  ["mods/" + bundle.MOD, "mods/" + builder.OUTPOST, "mods/" + builder.STELLAR])
                 self.assertEqual(update.read("mods/" + bundle.MOD), jar.read_bytes())

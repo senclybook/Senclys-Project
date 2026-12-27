@@ -207,6 +207,95 @@ def ports():
         model(name, frame, "decal", decal=textured("port_" + name))
 
 
+def depots():
+    """Warehouse drawer banks and a top-loading field crate. All sides are usable."""
+    common = dict(paint="minecraft:block/orange_concrete", snow="minecraft:block/white_concrete",
+                  rail="minecraft:block/polished_andesite", rotor="sencly:block/warehouse_bottom",
+                  lid="sencly:block/warehouse_top", seal="minecraft:block/light_blue_concrete")
+
+    def save(name, boxes):
+        # Remove fully buried faces. Keep the actual exterior at the 16-pixel
+        # boundary so tiled banks share their silhouette without a light gap.
+        edges = ((1, 1), (1, 0), (2, 0), (2, 1), (0, 1), (0, 0))
+        contact = [set() for _ in boxes]
+        for i, box in enumerate(boxes):
+            lo, hi = box["from"], box["to"]
+            assert all(0 <= a < b <= 16 for a, b in zip(lo, hi)), (name, box)
+            for j, other in enumerate(boxes):
+                if i == j:
+                    continue
+                left, right = other["from"], other["to"]
+                assert any(hi[k] <= left[k] or right[k] <= lo[k] for k in range(3)), (name, i, j)
+                for side, (axis, positive) in zip(SIDES, edges):
+                    if (hi if positive else lo)[axis] != (left if positive else right)[axis]:
+                        continue
+                    plane = [k for k in range(3) if k != axis]
+                    if all(left[k] < hi[k] and right[k] > lo[k] for k in plane):
+                        contact[i].add(j)
+                    if all(left[k] <= lo[k] and right[k] >= hi[k] for k in plane):
+                        box["faces"].pop(side, None)
+        reached, todo = set(), [0]
+        while todo:
+            index = todo.pop()
+            reached.add(index)
+            todo.extend(contact[index] - reached)
+        assert len(reached) == len(boxes), name
+        model(name, [b for b in boxes if b["faces"]], "rail", **common)
+
+    def post(y, top, tex):
+        for x in (0, 13.5):
+            for z in (0, 13.5):
+                body.append(part(x, y, z, x+2.5, top, z+2.5, tex))
+
+    def wrap(u, v, d, U, V, D, paint, glow=0):
+        # Identical marking on all four loading faces. Depth inwards from the edge.
+        for a,b in [(d,D),(16-D,16-d)]:
+            body.append(part(u,v,a,U,V,b,paint,glow))
+            body.append(part(a,v,u,b,V,U,paint,glow))
+
+    for field in (False, True):
+        body = [part(0,0,0,16,1,16,"carbon",down="rotor"),
+                part(0,1,0,16,2,16,"rail"),
+                part(2.5,2,2.5,13.5,14,13.5,"titan")]
+        post(2, 3, "carbon")
+        post(3, 11, "paint" if field else "snow")
+        post(11, 13, "snow" if field else "paint")
+        post(13, 14, "carbon")
+        wrap(2.5,2,1.5,13.5,14,2.5,"carbon")
+        if field:
+            # Recessed wall, two side clasps and a square blue locator.
+            wrap(3,3,1,13,10,1.5,"rail")
+            wrap(2.5,10,.5,13.5,11,1.5,"paint")
+            wrap(3,11,1,13,13.5,1.5,"snow")
+            for a in (3.5, 10.5):
+                wrap(a,5,.5,a+2,10,1,"carbon")
+                wrap(a,6,0,a+2,8,.5,"snow")
+            wrap(6,4,.5,10,8.5,1,"titan")
+            wrap(7,5,0,9,7.5,.5,"seal",5)
+            body.append(part(0,14,0,16,15,16,"snow",up="lid_logistics"))
+            # Separate clamp bars continue over the lid with matching end caps.
+            for x in (1,12):
+                body.append(part(x,15,0,x+3,16,16,"paint"))
+                for z in (1,13):
+                    body.append(part(x+3 if x==1 else x-1,15,z,
+                                     x+4 if x==1 else x,16,z+2,"carbon"))
+            body.append(part(6,15,5,10,15.5,11,"carbon"))
+            body.append(part(7,15.5,6,9,16,10,"seal",5))
+            save("construction_crate", body)
+        else:
+            for y in (2.5, 6, 9.5):
+                wrap(3,y,.5,13,y+3,1.5,"titan")
+                wrap(5.5,y+1,0,10.5,y+2,.5,"snow")
+            wrap(3,12.5,1,13,13.5,1.5,"alloy")
+            wrap(6.5,12.5,.5,9.5,13.5,1,"seal",3)
+            body.append(part(0,14,0,16,15,16,"snow",up="lid"))
+            for x in (0,13):
+                body.append(part(x,15,0,x+3,16,16,"rail"))
+                for z in (0,13):
+                    body.append(part(3 if x==0 else 11,15,z,5 if x==0 else 13,16,z+3,"paint"))
+            save("warehouse", body)
+
+
 def trusses():
     for name, pillar, center, cap in [
         ("load_beam", "alloy", "rib", "titan"), ("lift_shaft", "titan", "climb", "apron"),
@@ -240,7 +329,6 @@ def trusses():
         part(.25, y, .25, 15.75, y+2, 15.75, "titan", up="perforated") for y in (0, 4, 9, 14)])
     for name, lid, edge, center in [
         ("silencer", "perforated", "blue", "louver"),
-        ("construction_crate", "lid_logistics", "amber", "panel_logistics"),
         ("handoff", "mark", "aqua", "hatch"),
     ]:
         body = [tile(.5, .5, .5, 15.5, 15.5, 15.5, center, up=lid, down="carbon"),
@@ -503,6 +591,7 @@ def generate(destination=SOURCE):
     ]:
         skin(*args)
     trusses()
+    depots()
     ports()
     liquids()
     consoles()

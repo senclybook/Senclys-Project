@@ -21,8 +21,8 @@ import static plan.sencly.Fixture.*;
 @EventBusSubscriber(modid="sencly",value=Dist.CLIENT)
 public final class ClientProbe {
     private static final BeltSight sight=new BeltSight();
-    private static boolean started,opening,joined,checked,stopped,connected,profiling;
-    private static int phase,ticks,frames,step;
+    private static boolean started,opening,joined,checked,stopped,connected,profiling,released;
+    private static int phase,ticks,frames,step,resizeTicks;
     private static long last;
     private static final StringBuilder frameTimes=new StringBuilder("unix_ms,frame_us\n");
     private static final ArrayList<Observer> observers=new ArrayList<>();
@@ -62,6 +62,27 @@ public final class ClientProbe {
             frame.writeToFile(Path.of("screenshots",name+".png"));
         }
     }
+    private static boolean readyForScreens(Minecraft mc) {
+        if(!Batch.FLEET)return true;
+        var window=mc.getWindow();
+        int width=Integer.getInteger("sencly.window.width",0);
+        int height=Integer.getInteger("sencly.window.height",0);
+        if(width<=0||height<=0)return true;
+        if(window.getWidth()==width&&window.getHeight()==height
+                &&mc.getMainRenderTarget().width==width&&mc.getMainRenderTarget().height==height
+                &&window.getGuiScaledHeight()>=240){
+            resizeTicks=0;
+            return true;
+        }
+        // A minimized splash can hand Windows a zero-size drawable. Reallocate
+        // Minecraft's actual offscreen render target, without restoring or
+        // activating the OS window or stealing focus from the player.
+        require(++resizeTicks<60,"test display did not reach "+width+"x"+height);
+        window.setWidth(width);
+        window.setHeight(height);
+        mc.resizeDisplay();
+        return false;
+    }
     @SubscribeEvent(priority=EventPriority.LOWEST) public static void tick(ClientTickEvent.Post event){
         if(!Batch.CLIENT||stopped)return;
         var mc=Minecraft.getInstance();
@@ -70,6 +91,7 @@ public final class ClientProbe {
                 Batch.guard();started=true;opening=Boolean.getBoolean("sencly.opening");
                 require(Batch.USERS[Batch.ACTOR].equals(mc.getUser().getName()),"unexpected player");
             }
+            if(!readyForScreens(mc))return;
             if(opening){
                 if(!Smoke.tick(mc))return;
                 opening=false;
@@ -81,6 +103,8 @@ public final class ClientProbe {
                     require("zh_cn".equals(mc.getLanguageManager().getSelected()),"language");
                     var window=mc.getWindow();
                     pass("Chinese client "+window.getWidth()+"x"+window.getHeight()+" UI x"+window.getGuiScale());
+                    // Release temporary loader data before bringing up another local JVM.
+                    if(Boolean.getBoolean("sencly.qa.lean"))System.gc();
                     Batch.report("title");checked=true;
                 }
                 if(!Batch.ready("join"))return;
@@ -128,7 +152,10 @@ public final class ClientProbe {
                 }
             }
             case 5 -> {
-                if(Batch.ready("observers")){phase++;step=0;return;}
+                if(Batch.ready("observers")){
+                    if(Boolean.getBoolean("sencly.qa.lean"))System.gc();
+                    phase++;step=0;return;
+                }
                 FlightTrial.tick(mc);
             }
             case 6 -> {
@@ -137,10 +164,15 @@ public final class ClientProbe {
                     for(var peer:observers)peer.tick();
                     if(observers.size()<6||observers.stream().anyMatch(p->!p.loaded()))return;
                 }
-                Batch.report("peers");phase++;
+                Batch.report("peers");phase++;step=0;
             }
             case 7 -> {
                 for(var peer:observers)peer.tick();
+                if(!released&&last==0&&Boolean.getBoolean("sencly.qa.lean")&&Batch.ready("districts-ready")){
+                    released=true;
+                    if(!Batch.ready("soak"))System.gc();
+                    Batch.report("settled");
+                }
                 if(!profiling&&last==0&&Batch.ready("soak")){profiling=true;shot("load-empty");}
                 if(profiling&&step==0&&Batch.ready("loaded-field")){shot("load-flow");step=1;}
                 if(profiling&&Batch.ready("drain"))profiling=false;
@@ -152,7 +184,15 @@ public final class ClientProbe {
                     Batch.report("done");phase++;step=0;
                 }
             }
-            case 8 -> {if(++step>=8)finish(null);}
+            case 8 -> {
+                if(++step<8)return;
+                // Use the normal leave-world path, then let the server observe zero connections.
+                for(var peer:observers)peer.close();
+                observers.clear();
+                mc.level.disconnect();
+                mc.disconnect(new TitleScreen());
+                finish(null);
+            }
             default -> throw new AssertionError("phase "+phase);
         }
     }

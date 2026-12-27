@@ -1,7 +1,5 @@
 package plan.sencly.arrival;
 
-import static plan.sencly.Words.tr;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -31,7 +29,7 @@ public final class SenclyArrival {
                 }
                 route.watching.remove(p.getUUID());
                 if (!route.deferred) {
-                    Sencly.tell(p, tr("wreck.start",route.wreck.toShortString()));
+                    Sencly.tell(p,Wreck.arrivalNotice(p.server.overworld(),route));
                 }
             }
 

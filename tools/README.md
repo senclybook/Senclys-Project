@@ -11,6 +11,7 @@
 | 化工、冶金和装备 | `data/*/recipe`、KubeJS 工单及对应的机器实现 | `python -B tools/catalog.py --write` |
 | 任务文字、目标、依赖和奖励 | `docs/data/dispatch.txt`、`quest-rewards.csv` | `python -B tools/story.py --apply`，随后更新索引 |
 | 部件和机器表面 | `tools/art` 中的原始绘制与模型生成代码 | `python -B tools/art/generate.py --write` |
+| 星港与前线客户端外观 | [独立美术工程](art/white_orange/frontier/README.md)中的模型、装备、基站及成型显示 | `python -B tools/art/white_orange/frontier/rebuild.py --check` |
 | 玩家索引与旧件对照 | 上述来源和 LegacyNames | `python -B tools/catalog.py --write` |
 
 需要新增任务时，源稿可以使用三栏「定义、中文标题、中文描述」，沿用竖线分隔。换行用 `~`。配方用量由 JEI 展示，完成状态交给 DispatchTask 和对应的服务端事件。根目录与 `pack` 中的任务和服务端脚本必须同步。
@@ -23,6 +24,10 @@
 - 定点重现可以用 `--only server`、`--only upgrade`、`--only opening` 或 `--only fleet`。这些模式复用最近一次构建。仅联机诊断可附加 `--seconds 180` 缩短负载阶段。
 
 - 断点续测使用 `python -B tools/verify.py --resume .build/qa-目录名`。输入和发行物都没有变动时才可接续，旧目录保留证据。
+
+测试工业仓储时，`--only server` 检查装配台、自动续煤和蓝图的四个朝向，`--only opening` 检查应急物资箱、两个航路基站和五波防守。测试命令只使用临时世界。
+
+需要额外检查美术时，先按[外观工程说明](art/white_orange/frontier/README.md)生成资源。用 `python -B tools/art/white_orange/skyport/skyport.py --compile-only` 编译云港场景。去掉该参数会在隔离目录建图，再由新角色进入导出的副本验证仓储与供弹。脚本不会安装存档。
 
 ## 交付
 

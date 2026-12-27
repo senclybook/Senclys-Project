@@ -7,10 +7,10 @@
   ],
   "key": {
     "A": {
-      "item": "minecraft:chest"
+      "item": "sencly:warehouse"
     },
     "B": {
-      "item": "minecraft:barrel"
+      "item": "create:iron_sheet"
     },
     "C": {
       "item": "sencly:machine_frame"

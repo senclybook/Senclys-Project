@@ -30,6 +30,9 @@ public final class FlightBridge {
         FlightChart.active(p,slot);
     }
     public static void chart(ServerPlayer p){FlightChart.open(p);}
+    public static boolean targetsHome(ServerPlayer p){
+        return FlightChart.target(p,WorldAtlas.get(p.server))==0;
+    }
     public static ItemStack packed(ServerPlayer p){
         var bag=p.getInventory();
         for(int i=0;i<bag.getContainerSize();i++)if(bag.getItem(i).is(StellarisItems.STARSHIP.get()))

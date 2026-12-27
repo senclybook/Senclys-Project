@@ -57,7 +57,7 @@ enum MachineFx {
         long column=ChunkPos.asLong(pos);
         Budget budget=budgets.computeIfAbsent(level,ignored -> new Budget());
         if(budget.visible(column,now)) {
-            // Vent at the output lip: inputs such as the barrel often cover the top.
+            // Keep exhaust visible when the overhead warehouse covers the machine.
             double x=pos.getX()+.5+face.getStepX()*.54;
             double z=pos.getZ()+.5+face.getStepZ()*.54;
             double y=pos.getY()+(this==DRILL?.36:.83);

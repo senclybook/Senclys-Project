@@ -1,0 +1,33 @@
+{
+  "revision": "55ed56b5d61d4175d428a2187b618452dc4b0dc9",
+  "modules": {
+    "sencly-core-0.3.0.jar": "575ad94408aafcbc72af205da33a6a929c81cc9d654dee2631e9bc06eac75906",
+    "sencly-arrival-0.3.0.jar": "aba63f75264d49090817c037accc47f6a4cbb890d3284b4a04ebf649ac0345e0",
+    "sencly-outpost-0.3.0.jar": "14c469b0c0f02663cac14d12907626378f3f7d871817dcdd7a17874f1d552d85",
+    "sencly-stellaris-0.1.0.jar": "49b695afd380106a30dc50f682859cfc47f83743d7655aa7fe7eedef6c6a5cc5"
+  },
+  "class_order": {
+    "7220": "plan/senclydocks/SentrySupport$Track.class",
+    "7221": "plan/senclydocks/SentrySupport.class",
+    "7807": "plan/senclydocks/FreightFinish$Catalog.class",
+    "7808": "plan/senclydocks/FreightFinish$Cell.class",
+    "7809": "plan/senclydocks/FreightFinish$Drive.class",
+    "7810": "plan/senclydocks/FreightFinish$Facade.class",
+    "7811": "plan/senclydocks/FreightFinish$Skin.class",
+    "7812": "plan/senclydocks/FreightFinish.class",
+    "7813": "plan/senclydocks/SiteReadout$1.class",
+    "7814": "plan/senclydocks/SiteReadout$Key.class",
+    "7815": "plan/senclydocks/SiteReadout$Layout.class",
+    "7816": "plan/senclydocks/SiteReadout$Pattern.class",
+    "7817": "plan/senclydocks/SiteReadout$Station.class",
+    "7818": "plan/senclydocks/SiteReadout.class",
+    "7819": "plan/senclydocks/WorkLights.class"
+  },
+  "outputs": {
+    "sencly-docks-white-orange.jar": "6bf672178c4f435d71a1936747bbbf88c9030073605ef7e45111fdd0cf7e2049",
+    "Sencly-Industry-1.21.1.zip": "864e07fc854fc40749ae2d706da80999ce768612ecafd1bba30a929d22ea5d36",
+    "Sencly-Frontier-1.21.1.zip": "3781f508fa3927804287512da1e3adffb62551940682a719907df95d262e75a8",
+    "Sencly-Tools-1.21.1.zip": "8e10391337b277eb4d69eb754c37e8bcb1dd200dcaef8122ac35e91a2f8111b6",
+    "Sencly-Main-Art-1.21.1.zip": "b00d51bfddfe30fa0cd2c9e5bfa35ab17358594d0908f4e369f54414753c6d53"
+  }
+}

@@ -28,7 +28,10 @@ final class FleetLoad {
     private final RunMeter meter=new RunMeter();
     private final FreightNetwork book;
     private int built,peak,recovered,draining,tick,delivery,wait;
-    private boolean forced,occupied,cut,restored,loaded,traffic;
+    private boolean cut,restored,loaded,traffic;
+    private final List<ChunkPos> districts=new ArrayList<>();
+    private final List<ChunkPos> claimed=new ArrayList<>();
+    private int queued,seated,transfer;
     private long debits,charged,removed,departures;
     private final long[] issued=new long[4],collected=new long[4];
     private final long duration=Batch.SOAK*1000L;
@@ -43,12 +46,23 @@ final class FleetLoad {
         return new BlockPos(512+448*(d%2)+16*(i%20/4),244,512+208*(d/2)+16*(i%4));
     }
     boolean prepare(){
-        if(!forced){
+        if(districts.isEmpty()){
+            // The 900 overlapping requests cover 210 distinct chunks. Give generation time
+            // to finish each batch before adding another, and later return only our own tickets.
+            var chunks=new LinkedHashSet<ChunkPos>();
             for(int i=0;i<N;i++){
-                var p=start(i);int cx=p.getX()>>4,cz=p.getZ()>>4;
-                for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++)w.setChunkForced(cx+dx,cz+dz,true);
+                var p=new ChunkPos(start(i));
+                for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++)chunks.add(new ChunkPos(p.x+dx,p.z+dz));
             }
-            forced=true;return false;
+            require(chunks.size()==210,"district footprint changed");
+            districts.addAll(chunks);
+        }
+        if(queued<districts.size()){
+            for(int i=0;i<3&&queued<districts.size();i++){
+                var p=districts.get(queued++);
+                if(w.setChunkForced(p.x,p.z,true))claimed.add(p);
+            }
+            return false;
         }
         if(built<N){
             int i=built;var p=start(i);
@@ -67,8 +81,9 @@ final class FleetLoad {
             if(built%20==0)System.out.println("QA industrial district "+built/20+" ready");
             return false;
         }
-        if(!occupied){
-            for(int j=0;j<crew.players().size();j++){
+        if(seated<crew.players().size()){
+            if(transfer++%12==0){
+                int j=seated++;
                 var p=crew.players().get(j);
                 var loc=start(j<2?j*20:20*(j%5)+12).offset(7,3,0);
                 for(var cell:BlockPos.betweenClosed(loc.offset(-1,-1,-1),loc.offset(1,-1,1)))
@@ -77,9 +92,11 @@ final class FleetLoad {
                 p.fallDistance=0;
                 meter.attach(p);
             }
-            occupied=true;
+            return false;
         }
-        if(++wait<160)return false;
+        boolean lean=Boolean.getBoolean("sencly.qa.lean");
+        if(wait==200&&lean)Batch.signal("districts-ready");
+        if(++wait<(lean?400:160)||lean&&!Batch.both("settled"))return false;
         for(int i=0;i<N;i++)require(ports[i].online()&&w.shouldTickBlocksAt(ChunkPos.asLong(start(i))),"inactive site "+i);
         pass("100 formed towers, 1,000 physical drones and 5,000 belts + 5,000 power cables loaded");
         return true;
@@ -176,8 +193,8 @@ final class FleetLoad {
         for(int i=0;i<N;i++){
             var line=lines[i];line.verify(false);
             input+=line.supply;output+=line.use;loss+=line.loss;
-            var p=start(i);w.setChunkForced(p.getX()>>4,p.getZ()>>4,false);
         }
+        for(var p:claimed)require(w.setChunkForced(p.x,p.z,false),"lost forced chunk "+p);
         require(departures==delivery&&departures>0&&loss>0,"no closed deliveries");
         var totals="peak="+peak+"\nreconnected_peak="+recovered+"\ntrips="+delivery+"\nreceived="+Arrays.stream(collected).sum()
             +"\nwire_input="+input+"\nwire_output="+output+"\nwire_loss="+loss+"\nstation_input="+charged

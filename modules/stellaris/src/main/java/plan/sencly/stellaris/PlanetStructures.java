@@ -14,13 +14,14 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import plan.sencly.PlanetSurface;
 import plan.sencly.SectorAtlas;
+import plan.sencly.Sencly;
+import plan.sencly.Warehouse;
 import plan.sencly.research.Research;
 
 /**
@@ -77,8 +78,8 @@ final class PlanetStructures {
     }
 
     private static void recordSalvage(ServerPlayer sp, net.minecraft.world.level.block.entity.BlockEntity be) {
-        if (!(be instanceof BarrelBlockEntity barrel)) return;
-        var data = barrel.getPersistentData();
+        if (be == null || !Sencly.isSalvageContainer(be.getBlockState())) return;
+        var data = be.getPersistentData();
         if (data.getBoolean(TAG_EXO_SALVAGE)) {
             if (!Research.hasEvent(sp.serverLevel(), Research.teamId(sp), "exoplanet_poi")) {
                 sp.displayClientMessage(net.minecraft.network.chat.Component.translatable("flight.sencly.poi_found"), true);
@@ -123,7 +124,7 @@ final class PlanetStructures {
 
     private static void place(WorldGenLevel w, int x, int y, int z, BlockState state) {
         BlockPos bp = new BlockPos(x, y, z);
-        if (y > 1 && y < 370) w.setBlock(bp, state, 2);
+        if (y > 1 && y < 370 && !w.getBlockState(bp).hasBlockEntity()) w.setBlock(bp, state, 2);
     }
 
     private static void placeSurfaceCrate(WorldGenLevel w, SectorAtlas.Planet planet, int bx, int bz, Random rng) {
@@ -221,7 +222,7 @@ final class PlanetStructures {
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
                 place(w, ox + dx, y, oz + dz, Blocks.POLISHED_BLACKSTONE.defaultBlockState());
-                // Leave front (dz == 1) open so the salvage barrel is immediately visible & clickable!
+                // Leave the front (dz == 1) open for access to the salvage crate.
                 if (Math.abs(dx) + Math.abs(dz) == 1 && dz != 1) {
                     place(w, ox + dx, y + 1, oz + dz, Blocks.DEEPSLATE_BRICKS.defaultBlockState());
                 }
@@ -234,22 +235,26 @@ final class PlanetStructures {
 
     static void placeSalvageCrate(WorldGenLevel w, int x, int y, int z, int system, Random rng, String markerTag) {
         BlockPos bp = new BlockPos(x, y, z);
-        w.setBlock(bp, Blocks.BARREL.defaultBlockState(), 2);
-        if (w.getBlockEntity(bp) instanceof BarrelBlockEntity barrel) {
-            barrel.getPersistentData().putBoolean(markerTag, true);
-            barrel.setItem(0, item("sencly:service_kit", 2 + rng.nextInt(3)));
-            barrel.setItem(1, item("sencly:circuit", 3 + rng.nextInt(5)));
-            barrel.setItem(2, item("sencly:fuel_pellet", 4 + rng.nextInt(6)));
-            barrel.setItem(3, item("sencly_stellaris:titanium_ingot", 4 + rng.nextInt(5)));
+        if (w.isOutsideBuildHeight(bp) || !w.getWorldBorder().isWithinBounds(bp)) return;
+        var before = w.getBlockState(bp);
+        // Decoration may cut into its own spire. A live freighter must only occupy empty space.
+        if (before.hasBlockEntity() || (w instanceof ServerLevel && !before.isAir())) return;
+        if (!w.setBlock(bp, Warehouse.CRATE.get().defaultBlockState(), 2)) return;
+        if (w.getBlockEntity(bp) instanceof Warehouse.Stock crate && crate.getBlockState().is(Warehouse.CRATE.get())) {
+            crate.getPersistentData().putBoolean(markerTag, true);
+            crate.setItem(0, item("sencly:service_kit", 2 + rng.nextInt(3)));
+            crate.setItem(1, item("sencly:circuit", 3 + rng.nextInt(5)));
+            crate.setItem(2, item("sencly:fuel_pellet", 4 + rng.nextInt(6)));
+            crate.setItem(3, item("sencly_stellaris:titanium_ingot", 4 + rng.nextInt(5)));
             if (system >= 1) {
-                barrel.setItem(4, item("sencly:space_warper", 1 + rng.nextInt(2)));
-                barrel.setItem(5, item("sencly:star_core", 1));
+                crate.setItem(4, item("sencly:space_warper", 1 + rng.nextInt(2)));
+                crate.setItem(5, item("sencly:star_core", 1));
             }
             if (system >= 2) {
-                barrel.setItem(6, item("sencly:quantum_core", 1));
-                barrel.setItem(7, item("sencly:antimatter_fuel_rod", 1));
+                crate.setItem(6, item("sencly:quantum_core", 1));
+                crate.setItem(7, item("sencly:antimatter_fuel_rod", 1));
             }
-            barrel.setChanged();
+            crate.setChanged();
         }
     }
 

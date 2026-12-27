@@ -6,7 +6,7 @@
       "conditions": {
         "items": [
           {
-            "items": "sencly:machine_frame"
+            "items": "minecraft:iron_ingot"
           }
         ]
       }

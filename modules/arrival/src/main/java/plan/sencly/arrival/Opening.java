@@ -102,7 +102,7 @@ public final class Opening {
             yaw=player.getYRot(); pitch=player.getXRot();
             var to=OpeningCue.target.getCenter().subtract(player.position());
             bearing=to.horizontalDistanceSqr()<.01?yaw:(float)toDegrees(atan2(-to.x,to.z));
-            clearance=flightClearance(player.getEyePosition());
+            clearance=flightClearance(mc.level,player.getEyePosition());
         }
         long ms=elapsed();
         if(ms>=LENGTH || (ms>500 && (abs(yaw-player.getYRot())>8 || abs(pitch-player.getXRot())>8))) {
@@ -135,7 +135,8 @@ public final class Opening {
     public static boolean airborne() { return frame && time<6.52f; }
     // Sample the approach once. Lift the entire path above nearby ridges and tree crowns
     // so it never snaps between different column heights as the camera descends.
-    private static double flightClearance(Vec3 origin) {
+    private static double flightClearance(Level level,Vec3 origin) {
+        if(level==null) return 0;
         var back=Vec3.directionFromRotation(0,bearing).reverse();
         double extra=0;
         for(int i=0;i<=12;i++) {
@@ -143,8 +144,8 @@ public final class Opening {
             double t=1-i/12.0;
             for(int x=-1;x<=1;x++) for(int z=-1;z<=1;z++) {
                 var p=eye.offset(x,0,z);
-                if(!world.hasChunkAt(p)) continue;
-                int top=world.getHeight(Heightmap.Types.WORLD_SURFACE,p.getX(),p.getZ());
+                if(!level.hasChunkAt(p)) continue;
+                int top=level.getHeight(Heightmap.Types.WORLD_SURFACE,p.getX(),p.getZ());
                 extra=max(extra,top+3-origin.y-(7+46*(1-t*t)));
             }
         }

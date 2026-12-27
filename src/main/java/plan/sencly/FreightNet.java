@@ -185,7 +185,7 @@ final class FreightNet{
     }
     static void register(IEventBus bus){
         bus.addListener((RegisterPayloadHandlersEvent event)->{
-            var r=event.registrar("7");
+            var r=event.registrar("8");
             r.playToClient(Panel.TYPE,Panel.CODEC,(m,c)->c.enqueueWork(()->FreightScreen.receive(m)));
             r.playToClient(FlightVisuals.TYPE,FlightVisuals.CODEC,(m,c)->c.enqueueWork(()->FreightArcRenderer.receive(m)));
             r.playToServer(Control.TYPE,Control.CODEC,(m,c)->{

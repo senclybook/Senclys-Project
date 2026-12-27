@@ -29,7 +29,7 @@ final class UtilityFeedback {
                 || event.getSound()==null || event.getNewVolume()<=0) return;
         var sound=event.getSound().value();
         float volume=event.getOriginalVolume(),pitch=event.getOriginalPitch();
-        boolean formed=sound==SoundEvents.BEACON_POWER_SELECT && volume==.45f && pitch==1.6f;
+        boolean formed=sound==SoundEvents.BEACON_POWER_SELECT && (volume==.45f || volume==.36f) && pitch==1.6f;
         boolean built=sound==SoundEvents.BEACON_ACTIVATE && volume==.45f && pitch==1.4f;
         boolean pasted=sound==SoundEvents.BEACON_ACTIVATE && volume==.5f && pitch==1.5f;
         if(!formed&&!built&&!pasted)return;

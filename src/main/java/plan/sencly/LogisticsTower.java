@@ -292,12 +292,14 @@ public final class LogisticsTower {
         }
         boolean canDepart(long now){
             return LogisticsMath.canDispatchAt(dispatch,now)
-                ||dispatch==now&&lastBatch==now&&departures<freightTier;
+                ||now>=lastBatch&&now-lastBatch<=2&&departures<freightTier;
         }
         boolean depart(Vehicle vehicle,FreightAddress target,long now){
             boolean certified=debit(dispatchCost(vehicle,target),vehicle==Vehicle.WARP);
-            departures=lastBatch==now?departures+1:1;
-            lastBatch=dispatch=now;
+            boolean continuing=now>=lastBatch&&now-lastBatch<=2&&departures<freightTier;
+            departures=continuing?departures+1:1;
+            if(!continuing)lastBatch=now;
+            dispatch=now;
             return certified;
         }
         @Override public void fromOrbit(UUID owner,int accepted){

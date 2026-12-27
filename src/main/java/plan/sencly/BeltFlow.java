@@ -82,7 +82,7 @@ public final class BeltFlow {
             s.due=due;
             pulses.computeIfAbsent(due,k->new LinkedHashSet<>()).add(belt);
         }
-        void watch(Machine belt,Direction side){
+        void watch(ServerLevel world,Machine belt,Direction side,long now){
             var s=belt.flow;
             var at=belt.getBlockPos().relative(side);
             s.sleeping=true;s.watching=at;
@@ -90,6 +90,15 @@ public final class BeltFlow {
             long chunk=ChunkPos.asLong(at);
             if(chunk!=ChunkPos.asLong(belt.getBlockPos()))
                 borders.computeIfAbsent(chunk,k->new HashSet<>()).add(at);
+            // Non-belt endpoints (multiblock hatches, double chests, external mod inventories)
+            // may change stock without firing a neighbor signal at `at`. Poll gently every 20t
+            // while keeping immediate wakeups via `waiting` and 0-tick sleep on belt interiors.
+            if(world.hasChunkAt(at)&&!(world.getBlockEntity(at) instanceof Machine other&&other.belt)){
+                long fallback=now+20;
+                while(!TransportClock.due(fallback,belt.rate))fallback++;
+                s.due=fallback;
+                pulses.computeIfAbsent(fallback,k->new LinkedHashSet<>()).add(belt);
+            }
         }
         void signal(ServerLevel world,BlockPos pos){
             if(waiting.isEmpty())return;
@@ -107,6 +116,7 @@ public final class BeltFlow {
             var s=belt.flow;
             var pos=belt.getBlockPos();
             if(belt.isRemoved()||!world.hasChunkAt(pos)||world.getBlockEntity(pos)!=belt)return;
+            if(s.watching!=null)cancel(belt);
             if(!world.shouldTickBlocksAt(ChunkPos.asLong(pos))){
                 schedule(belt,now+20);return;
             }
@@ -115,13 +125,13 @@ public final class BeltFlow {
             if(belt.isRemoved())return;
             if(belt.head.isEmpty()&&belt.cargo.isEmpty()){
                 s.stalled=0;
-                if(belt.extract)watch(belt,belt.direction().getOpposite());
+                if(belt.extract)watch(world,belt,belt.direction().getOpposite(),now);
                 else s.sleeping=true;
                 return;
             }
             if(!belt.blocked)s.stalled=0;
             else if(++s.stalled>=2){
-                watch(belt,belt.direction());return;
+                watch(world,belt,belt.direction(),now);return;
             }
             schedule(belt,now+1);
         }

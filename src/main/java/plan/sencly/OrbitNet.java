@@ -75,29 +75,31 @@ final class OrbitNet{
     }
     private static SkyEpoch.State evaluateSky(ServerLevel level,UUID team,OrbitData data){
         if(team==null)return SkyEpoch.State.EMPTY;
-        int totalSails=0,totalNodes=0;
+        int totalSails=0,totalNodes=0,totalSlots=0;
         if(data.writable()){
             for(var entry:data.ledger.projects.entrySet()){
                 if(!team.equals(entry.getKey().team()))continue;
-                totalSails+=entry.getValue().sails();
-                totalNodes+=entry.getValue().built();
+                var ring=entry.getValue();
+                totalSails+=ring.sails();
+                totalNodes+=ring.built();
+                totalSlots+=ring.slots();
             }
         }
-        int collectors=OrbitalCollector.Data.get(level.getServer()).totalCount(team);
+        var server=level.getServer();
+        int liveFlights=FreightNetwork.get(server).activeFlights(team);
+        int collectors=OrbitalCollector.Data.get(server).totalCount(team);
         return SkyEpoch.evaluate(
             Research.hasEvent(level,team,"research_tower"),
-            Research.isTeamUnlocked(level,team,"orbital_survey"),
-            Research.hasEvent(level,team,"ground_test")||Research.hasEvent(level,team,"shipyard"),
-            Research.isTeamUnlocked(level,team,"interstellar_flight"),
+            Research.hasEvent(level,team,"survey"),
+            Research.hasEvent(level,team,"ground_test"),
+            Research.hasEvent(level,team,"orbit_departure"),
             Research.hasEvent(level,team,"alien_landing"),
-            Research.hasEvent(level,team,"planetary_tower")||Research.isTeamUnlocked(level,team,"planetary_logistics"),
-            Research.hasEvent(level,team,"interstellar_tower")||Research.isTeamUnlocked(level,team,"interstellar_logistics"),
+            Research.hasEvent(level,team,"drone_handover"),
             Research.hasEvent(level,team,"second_system"),
             Research.hasEvent(level,team,"neutron_system"),
-            Research.isTeamUnlocked(level,team,"dyson_swarm"),
-            Research.isTeamUnlocked(level,team,"antimatter_engineering"),
+            Research.hasEvent(level,team,"stellar_delivery"),
             Research.hasEvent(level,team,"star_reactor"),
-            totalSails,totalNodes,collectors);
+            liveFlights,totalSails,totalNodes,totalSlots,collectors);
     }
     private static void sync(ServerPlayer p,OrbitData data){
         var team=Research.teamId(p);int system=WorldAtlas.system(p.serverLevel(),p.getX());
@@ -117,9 +119,11 @@ final class OrbitNet{
         if(reset||!changed.isEmpty()||skyChanged){
             var t=new CompoundTag();t.putBoolean("SkyUpdate",true);
             t.putBoolean("Reset",reset);t.putInt("System",system);t.put("Changed",changed);
-            t.putInt("SkyStage",sky.stage());t.putInt("SkyFlags",sky.flags());
-            t.putInt("SkySystems",sky.systems());t.putInt("SkySails",sky.sails());
-            t.putInt("SkyNodes",sky.nodes());t.putInt("SkyCollectors",sky.collectors());
+            t.putInt("SkyStage",sky.stage());t.putInt("SkySat",sky.satellites());
+            t.putInt("SkyArc",sky.ringArcs());t.putInt("SkyFlights",sky.activeFlights());
+            t.putInt("SkyLanes",sky.visitedLanes());t.putInt("SkySails",sky.sails());
+            t.putInt("SkyNodes",sky.builtNodes());t.putInt("SkySlots",sky.totalSlots());
+            t.putInt("SkyCollectors",sky.collectors());t.putBoolean("SkyStar",sky.starReactor());
             PacketDistributor.sendToPlayer(p,new View(t));
             int announced=prevAnnounced;
             if(!reset&&sky.stage()>prevAnnounced&&sky.stage()>0){

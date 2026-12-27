@@ -13,11 +13,15 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
 /**
- * Pure client-side, zero-Mixin, zero-TPS "Sky Evolution" (天穹演进) celestial dome renderer.
- * Dynamically evolves the surface sky across 6 civilization epochs synchronized via {@link OrbitView}:
- * 1. Survey satellites  2. Low-orbit ring & drydock with dusk terminator port lights
- * 3. Planetary freight streams  4. Solar sail band & interstellar star-lanes
- * 5. Dual-inclination Dyson lattice  6. Endgame stellar aurora & singularity halo
+ * Pure client-side, zero-Mixin, zero-TPS "Sky Evolution" (天穹演进) renderer driven 1-to-1 by REAL player
+ * achievements and live world counts from {@link OrbitView#sky()}:
+ * - Exact satellite count from real built Research Tower / Chart Survey / Shipyard Test
+ * - Orbital ring growing strictly in 1/3 -> 2/3 -> 3/3 construction arcs as real logistics come online
+ * - Exact live in-flight freight streaks (0 in-flight = 0 streaks) & exact deployed Orbital Collector trails
+ * - Star-lanes ONLY for genuinely visited exoplanets & star systems (0 visited = 0 lanes)
+ * - Solar sail band ONLY when real unexpired sails > 0, scaling dynamically with live sail count
+ * - Dyson structural arc ONLY when real completed nodes > 0, closing segment-by-segment by real completion %
+ * - Endgame Stellar Aurora ONLY after actually building & running the 9x9x9 Artificial Star Reactor
  */
 @EventBusSubscriber(modid = "sencly", value = Dist.CLIENT)
 public final class SkyEvolutionRenderer {
@@ -44,7 +48,7 @@ public final class SkyEvolutionRenderer {
         if (SectorAtlas.SPACE.equals(mc.level.dimension().location().toString())) return;
 
         SkyEpoch.State sky = OrbitView.sky();
-        if (sky.flags() == 0) return;
+        if (!sky.anyVisible()) return;
 
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         float rainFade = Math.clamp(1.0f - mc.level.getRainLevel(partial) * 0.85f, 0.0f, 1.0f);
@@ -65,22 +69,25 @@ public final class SkyEvolutionRenderer {
             PoseStack.Pose mat = pose.last();
             VertexConsumer out = buffers.getBuffer(RenderType.debugQuads());
 
-            if (sky.has(SkyEpoch.FLAG_ORBIT_RING)) {
-                drawOrbitRingAndDrydock(out, mat, time, sunX, sunY, night, rainFade, fine);
+            if (sky.ringArcs() > 0) {
+                drawOrbitRingAndDrydock(out, mat, time, sunX, sunY, night, rainFade, fine, sky.ringArcs());
             }
-            if (sky.has(SkyEpoch.FLAG_BEACONS)) {
-                drawSurveySatellites(out, mat, time, night, rainFade, fine);
+            if (sky.satellites() > 0) {
+                drawSurveySatellites(out, mat, time, night, rainFade, fine, sky.satellites());
             }
-            if (sky.has(SkyEpoch.FLAG_FREIGHT)) {
-                drawFreightStreams(out, mat, time, night, rainFade, fine, sky.collectors());
+            if (sky.activeFlights() > 0 || sky.collectors() > 0) {
+                drawLiveFreightAndCollectors(out, mat, time, night, rainFade, fine, sky.activeFlights(), sky.collectors());
             }
-            if (sky.has(SkyEpoch.FLAG_STAR_LANES)) {
-                drawSailBandAndStarLanes(out, mat, time, sunX, sunY, night, rainFade, fine, sky.systems(), sky.sails());
+            if (sky.sails() > 0) {
+                drawLiveSolarSailBand(out, mat, time, night, rainFade, fine, sky.sails());
             }
-            if (sky.has(SkyEpoch.FLAG_DYSON_LATTICE)) {
-                drawDysonLattice(out, mat, time, sunX, sunY, night, rainFade, fine, sky.nodes());
+            if (sky.visitedLanes() > 0) {
+                drawVisitedStarLanes(out, mat, time, night, rainFade, fine, sky.visitedLanes(), sky.activeFlights() > 0);
             }
-            if (sky.has(SkyEpoch.FLAG_STELLAR_AURORA)) {
+            if (sky.builtNodes() > 0) {
+                drawRealDysonArc(out, mat, time, night, rainFade, fine, sky.builtNodes(), sky.dysonCompletion());
+            }
+            if (sky.starReactor()) {
                 drawStellarAurora(out, mat, time, night, rainFade, fine);
             }
         } finally {
@@ -89,16 +96,16 @@ public final class SkyEvolutionRenderer {
         }
     }
 
-    // ---- Stage 1: High-altitude orbital survey beacons ----
+    // ---- 1. Exact count of real orbital survey satellites (1..3) ----
     private static void drawSurveySatellites(VertexConsumer out, PoseStack.Pose mat, double time,
-                                             float night, float rainFade, boolean fine) {
-        int count = fine ? 5 : 3;
+                                             float night, float rainFade, boolean fine, int count) {
+        int n = Math.clamp(count, 1, 3);
         float alphaBase = (0.28f + 0.68f * night) * rainFade;
-        for (int i = 0; i < count; i++) {
-            double inc = Math.toRadians(28 + i * 19);
-            double lon = Math.toRadians(i * 72 + 15);
-            double speed = 0.00055 + i * 0.00014;
-            double theta = i * 1.45 + time * speed;
+        for (int i = 0; i < n; i++) {
+            double inc = Math.toRadians(30 + i * 24);
+            double lon = Math.toRadians(i * 118 + 15);
+            double speed = 0.00055 + i * 0.00016;
+            double theta = i * 2.1 + time * speed;
             Vec3 p = orbitPoint(theta, inc, lon, 108.0);
             if (p.y < 6.0) continue;
             Vec3 tail = orbitPoint(theta - (fine ? 0.075 : 0.05), inc, lon, 108.0);
@@ -112,17 +119,23 @@ public final class SkyEvolutionRenderer {
         }
     }
 
-    // ---- Stage 2: Low-orbit ring & orbital shipyard with planetary shadow terminator lights ----
+    // ---- 2. Orbital Drydock & real 1/3 -> 2/3 -> 3/3 ring closure with dusk shadow port lights ----
     private static void drawOrbitRingAndDrydock(VertexConsumer out, PoseStack.Pose mat, double time,
-                                                double sunX, double sunY, float night, float rainFade, boolean fine) {
+                                                double sunX, double sunY, float night, float rainFade,
+                                                boolean fine, int ringArcs) {
         double inc = Math.toRadians(22.0);
         double lon = Math.toRadians(18.0);
         double radius = 104.0;
-        int segs = fine ? 84 : 44;
+        double dockTheta = Math.PI * 0.36 + time * 0.00018;
 
-        Vec3 prev = orbitPoint(0.0, inc, lon, radius);
+        // Ring grows outward symmetrically from the real Orbital Drydock: 1/3 -> 2/3 -> full 360 deg
+        double span = ringArcs >= 3 ? Math.PI * 2.0 : (ringArcs == 2 ? Math.PI * 1.33 : Math.PI * 0.66);
+        double startTheta = dockTheta - span * 0.5;
+        int segs = Math.max(12, (int) Math.round((fine ? 84 : 44) * (span / (Math.PI * 2.0))));
+
+        Vec3 prev = orbitPoint(startTheta, inc, lon, radius);
         for (int i = 1; i <= segs; i++) {
-            double theta = (Math.PI * 2.0 * i) / segs;
+            double theta = startTheta + span * i / segs;
             Vec3 cur = orbitPoint(theta, inc, lon, radius);
             Vec3 mid = prev.lerp(cur, 0.5);
             if (mid.y > -4.0) {
@@ -133,7 +146,6 @@ public final class SkyEvolutionRenderer {
                 int tint = blendRgb(STEEL, CYAN, glow);
                 drawRibbon(out, mat, prev, cur, fine ? 0.62 : 0.48, tint, alpha);
 
-                // Terminator port beacon lights ignite smoothly on the dark/dusk half of the orbital ring
                 if (fine && (i % 3 == 0) && glow > 0.35f) {
                     int lamp = (i % 6 == 0) ? GOLD : CYAN;
                     drawStarDot(out, mat, mid, 0.72, lamp, alpha * 0.95f);
@@ -142,8 +154,16 @@ public final class SkyEvolutionRenderer {
             prev = cur;
         }
 
-        // Orbital Drydock station silhouette drifting slowly along the ring
-        double dockTheta = Math.PI * 0.36 + time * 0.00018;
+        // Construction endpoint beacons when ring is still under assembly (arc 1 or 2)
+        if (ringArcs < 3) {
+            float tipAlpha = (0.45f + 0.50f * night) * rainFade;
+            for (double endT : new double[] { startTheta, startTheta + span }) {
+                Vec3 tip = orbitPoint(endT, inc, lon, radius);
+                if (tip.y > 0.0) drawStarDot(out, mat, tip, fine ? 1.25 : 0.95, AMBER, tipAlpha);
+            }
+        }
+
+        // Orbital Drydock silhouette
         Vec3 dock = orbitPoint(dockTheta, inc, lon, radius - 1.5);
         if (dock.y > 4.0) {
             Vec3 ahead = orbitPoint(dockTheta + 0.045, inc, lon, radius - 1.5);
@@ -152,27 +172,24 @@ public final class SkyEvolutionRenderer {
             drawRibbon(out, mat, behind, ahead, fine ? 1.55 : 1.15, STEEL, stationAlpha);
             drawRibbon(out, mat, behind.lerp(dock, 0.25), ahead.lerp(dock, 0.25), fine ? 0.65 : 0.5, CYAN, stationAlpha * 0.9f);
             drawStarDot(out, mat, dock, fine ? 1.6 : 1.2, GOLD, stationAlpha);
-            if (fine) {
-                drawStarDot(out, mat, ahead, 0.95, CYAN, stationAlpha * 0.85f);
-                drawStarDot(out, mat, behind, 0.95, CYAN, stationAlpha * 0.85f);
-            }
         }
     }
 
-    // ---- Stage 3: Bidirectional planetary & orbital collector freight streams ----
-    private static void drawFreightStreams(VertexConsumer out, PoseStack.Pose mat, double time,
-                                           float night, float rainFade, boolean fine, int collectors) {
+    // ---- 3. 1-to-1 live in-flight freight streaks & deployed Orbital Collector trails ----
+    private static void drawLiveFreightAndCollectors(VertexConsumer out, PoseStack.Pose mat, double time,
+                                                     float night, float rainFade, boolean fine,
+                                                     int activeFlights, int collectors) {
         double inc = Math.toRadians(22.0);
         double lon = Math.toRadians(18.0);
-        int ships = fine ? 14 : 7;
-        float alpha = (0.30f + 0.66f * night) * rainFade;
+        float alpha = (0.32f + 0.64f * night) * rainFade;
 
+        int ships = Math.min(activeFlights, fine ? 16 : 8);
         for (int i = 0; i < ships; i++) {
             boolean outbound = (i % 2 == 0);
             double dir = outbound ? 1.0 : -1.0;
             double band = outbound ? 102.5 : 105.5;
             double speed = 0.00085 + (i % 3) * 0.00022;
-            double theta = i * (Math.PI * 2.0 / ships) + dir * time * speed;
+            double theta = i * (Math.PI * 2.0 / Math.max(1, ships)) + dir * time * speed;
             Vec3 p = orbitPoint(theta, inc, lon, band);
             if (p.y < 3.0) continue;
             Vec3 tail = orbitPoint(theta - dir * (fine ? 0.065 : 0.045), inc, lon, band);
@@ -181,46 +198,44 @@ public final class SkyEvolutionRenderer {
             drawStarDot(out, mat, p, fine ? 0.82 : 0.65, ICE, alpha);
         }
 
-        // Extra high-altitude golden-cyan collector trails if gas-giant orbital collectors are deployed
-        if (collectors > 0) {
-            int extra = Math.min(collectors, fine ? 6 : 3);
-            for (int i = 0; i < extra; i++) {
-                double theta = i * 1.12 - time * 0.00042;
-                Vec3 p = orbitPoint(theta, Math.toRadians(48.0), Math.toRadians(105.0), 112.0);
-                if (p.y < 8.0) continue;
-                Vec3 tail = orbitPoint(theta + 0.08, Math.toRadians(48.0), Math.toRadians(105.0), 112.0);
-                drawRibbon(out, mat, tail, p, 0.34, EMERALD, alpha * 0.65f);
-                drawStarDot(out, mat, p, 0.9, GOLD, alpha * 0.95f);
-            }
+        int colCount = Math.min(collectors, fine ? 12 : 6);
+        for (int i = 0; i < colCount; i++) {
+            double theta = i * (Math.PI * 2.0 / Math.max(1, colCount)) - time * 0.00042;
+            Vec3 p = orbitPoint(theta, Math.toRadians(48.0), Math.toRadians(105.0), 112.0);
+            if (p.y < 8.0) continue;
+            Vec3 tail = orbitPoint(theta + 0.08, Math.toRadians(48.0), Math.toRadians(105.0), 112.0);
+            drawRibbon(out, mat, tail, p, 0.34, EMERALD, alpha * 0.68f);
+            drawStarDot(out, mat, p, 0.9, GOLD, alpha * 0.95f);
         }
     }
 
-    // ---- Stage 4: Ecliptic solar sail halo + interstellar star-lanes ----
-    private static void drawSailBandAndStarLanes(VertexConsumer out, PoseStack.Pose mat, double time,
-                                                 double sunX, double sunY, float night, float rainFade,
-                                                 boolean fine, int systems, int sails) {
-        // 4A. Golden ecliptic solar sail shimmer band (scales smoothly with launched sail count)
-        if (sails > 0) {
-            int marks = Math.min(fine ? 54 : 24, 12 + sails / 12);
-            float sailAlpha = (0.28f + 0.62f * night) * rainFade;
-            for (int i = 0; i < marks; i++) {
-                double theta = i * (Math.PI * 2.0 / marks) + time * 0.00048;
-                double inc = Math.toRadians(12.0 + (i % 3) * 4.5);
-                Vec3 p = orbitPoint(theta, inc, Math.toRadians(40.0), 110.0);
-                if (p.y < 5.0) continue;
-                Vec3 ahead = orbitPoint(theta + 0.032, inc, Math.toRadians(40.0), 110.0);
-                int tint = (i % 4 == 0) ? CYAN : GOLD;
-                drawRibbon(out, mat, p, ahead, fine ? 0.42 : 0.30, tint, sailAlpha * 0.78f);
-            }
+    // ---- 4A. Real unexpired Solar Sail shimmer band (scales directly with live sails) ----
+    private static void drawLiveSolarSailBand(VertexConsumer out, PoseStack.Pose mat, double time,
+                                              float night, float rainFade, boolean fine, int sails) {
+        int marks = Math.min(fine ? 64 : 28, Math.max(2, sails / 4));
+        float densityBoost = Math.clamp(0.45f + sails / 300.0f, 0.45f, 1.0f);
+        float sailAlpha = (0.25f + 0.65f * night) * rainFade * densityBoost;
+        for (int i = 0; i < marks; i++) {
+            double theta = i * (Math.PI * 2.0 / marks) + time * 0.00048;
+            double inc = Math.toRadians(12.0 + (i % 3) * 4.5);
+            Vec3 p = orbitPoint(theta, inc, Math.toRadians(40.0), 110.0);
+            if (p.y < 5.0) continue;
+            Vec3 ahead = orbitPoint(theta + 0.032, inc, Math.toRadians(40.0), 110.0);
+            int tint = (i % 4 == 0) ? CYAN : GOLD;
+            drawRibbon(out, mat, p, ahead, fine ? 0.42 : 0.30, tint, sailAlpha * 0.80f);
         }
+    }
 
-        // 4B. Interstellar Star-Lane luminous highways across the night sky (1..3 lanes by discovered systems)
-        int lanes = Math.clamp(systems - 1, 1, 3);
+    // ---- 4B. Interstellar Star-Lanes strictly for genuinely visited star systems (1..3) ----
+    private static void drawVisitedStarLanes(VertexConsumer out, PoseStack.Pose mat, double time,
+                                             float night, float rainFade, boolean fine,
+                                             int visitedLanes, boolean hasLiveTraffic) {
+        int lanes = Math.clamp(visitedLanes, 1, 3);
         float laneVis = (0.14f + 0.82f * night) * rainFade;
         double[][] laneParams = {
-            { 62.0, -35.0, 0.00028 },
-            { 74.0,  58.0, -0.00024 },
-            { 52.0, 138.0, 0.00032 }
+            { 62.0, -35.0,  0.00028 }, // System 0 exoplanets (cyan)
+            { 74.0,  58.0, -0.00024 }, // 2nd star system (gold)
+            { 52.0, 138.0,  0.00032 }  // Exotic neutron / black-hole system (violet)
         };
         int segs = fine ? 36 : 20;
         for (int l = 0; l < lanes; l++) {
@@ -244,50 +259,50 @@ public final class SkyEvolutionRenderer {
                 prev = cur;
             }
 
-            // Warp pulses racing along the star-lane
-            int pulses = fine ? 3 : 1;
-            for (int pIdx = 0; pIdx < pulses; pIdx++) {
-                double frac = ((time * Math.abs(speed) * 4.5 + pIdx * (1.0 / pulses)) % 1.0);
-                if (speed < 0) frac = 1.0 - frac;
-                double theta = 0.18 + (Math.PI - 0.36) * frac;
-                Vec3 pt = orbitPoint(theta, inc, lon, 113.2);
-                Vec3 tail = orbitPoint(theta - Math.signum(speed) * 0.08, inc, lon, 113.2);
-                if (pt.y > 6.0) {
-                    drawRibbon(out, mat, tail, pt, fine ? 0.48 : 0.35, ICE, laneVis * 0.85f);
-                    drawStarDot(out, mat, pt, fine ? 1.35 : 1.0, primary, laneVis * 0.95f);
+            if (hasLiveTraffic) {
+                int pulses = fine ? 2 : 1;
+                for (int pIdx = 0; pIdx < pulses; pIdx++) {
+                    double frac = ((time * Math.abs(speed) * 4.5 + pIdx * (1.0 / pulses)) % 1.0);
+                    if (speed < 0) frac = 1.0 - frac;
+                    double theta = 0.18 + (Math.PI - 0.36) * frac;
+                    Vec3 pt = orbitPoint(theta, inc, lon, 113.2);
+                    Vec3 tail = orbitPoint(theta - Math.signum(speed) * 0.08, inc, lon, 113.2);
+                    if (pt.y > 6.0) {
+                        drawRibbon(out, mat, tail, pt, fine ? 0.48 : 0.35, ICE, laneVis * 0.85f);
+                        drawStarDot(out, mat, pt, fine ? 1.35 : 1.0, primary, laneVis * 0.95f);
+                    }
                 }
             }
         }
     }
 
-    // ---- Stage 5: Dual-inclination Dyson structural lattice & pulsing energy nodes ----
-    private static void drawDysonLattice(VertexConsumer out, PoseStack.Pose mat, double time,
-                                         double sunX, double sunY, float night, float rainFade,
-                                         boolean fine, int builtNodes) {
+    // ---- 5. Real Dyson structural arc closing segment-by-segment by actual builtNodes / totalSlots ----
+    private static void drawRealDysonArc(VertexConsumer out, PoseStack.Pose mat, double time,
+                                         float night, float rainFade, boolean fine,
+                                         int builtNodes, float completion) {
         float vis = (0.24f + 0.68f * night) * rainFade;
-        int rings = fine ? 2 : 1;
-        int segs = fine ? 64 : 32;
+        int rings = (fine && completion >= 0.4f) ? 2 : 1;
+        double span = Math.PI * 2.0 * completion;
         double[] incs = { Math.toRadians(40.0), Math.toRadians(-36.0) };
         double[] lons = { Math.toRadians(65.0), Math.toRadians(145.0) };
 
         for (int r = 0; r < rings; r++) {
             double rad = 109.0 + r * 2.5;
             double spin = time * (r == 0 ? 0.00012 : -0.00010);
+            int segs = Math.max(4, (int) Math.round((fine ? 64 : 32) * completion));
+            int nodeStride = Math.max(1, segs / Math.max(1, Math.min(builtNodes, fine ? 16 : 8)));
             Vec3 prev = orbitPoint(spin, incs[r], lons[r], rad);
             for (int i = 1; i <= segs; i++) {
-                double theta = spin + (Math.PI * 2.0 * i) / segs;
+                double theta = spin + span * i / segs;
                 Vec3 cur = orbitPoint(theta, incs[r], lons[r], rad);
                 Vec3 mid = prev.lerp(cur, 0.5);
                 if (mid.y > 2.0) {
                     float hFade = (float) Math.clamp((mid.y - 2.0) / 14.0, 0.0, 1.0);
-                    drawRibbon(out, mat, prev, cur, fine ? 0.48 : 0.36, GOLD, vis * 0.42f * hFade);
-                    if (i % (fine ? 8 : 6) == 0) {
+                    drawRibbon(out, mat, prev, cur, fine ? 0.50 : 0.38, GOLD, vis * 0.46f * hFade);
+                    if (i % nodeStride == 0) {
                         float pulse = 0.78f + 0.22f * (float) Math.sin(time * 0.08 + i + r * 2.0);
-                        int nodeCol = (builtNodes > 0) ? CYAN : AMBER;
-                        drawStarDot(out, mat, mid, (fine ? 1.55 : 1.15) * pulse, nodeCol, vis * 0.85f * hFade);
-                        if (fine) {
-                            drawStarDot(out, mat, mid, 2.9 * pulse, GOLD, vis * 0.20f * hFade);
-                        }
+                        drawStarDot(out, mat, mid, (fine ? 1.55 : 1.15) * pulse, CYAN, vis * 0.88f * hFade);
+                        if (fine) drawStarDot(out, mat, mid, 2.9 * pulse, GOLD, vis * 0.22f * hFade);
                     }
                 }
                 prev = cur;
@@ -295,7 +310,7 @@ public final class SkyEvolutionRenderer {
         }
     }
 
-    // ---- Stage 6: Endgame Stellar Singularity Aurora curtain across the high sky ----
+    // ---- 6. Endgame Stellar Singularity Aurora (ONLY after operating Artificial Star Reactor) ----
     private static void drawStellarAurora(VertexConsumer out, PoseStack.Pose mat, double time,
                                           float night, float rainFade, boolean fine) {
         float vis = (0.12f + 0.88f * night) * rainFade;
@@ -320,10 +335,7 @@ public final class SkyEvolutionRenderer {
                     float shimmer = 0.65f + 0.35f * (float) Math.sin(az * 2.0 + time * 0.025 + r);
                     int colBot = (r == 0) ? EMERALD : CYAN;
                     int colTop = (r == 0) ? VIOLET : GOLD;
-                    float aBot = vis * 0.24f * shimmer;
-                    float aTop = vis * 0.04f * shimmer;
-                    // Double-sided translucent aurora ribbon segment
-                    emitGradientQuad(out, mat, prevBot, bot, top, prevTop, colBot, aBot, colTop, aTop);
+                    emitGradientQuad(out, mat, prevBot, bot, top, prevTop, colBot, vis * 0.24f * shimmer, colTop, vis * 0.04f * shimmer);
                 }
                 prevBot = bot;
                 prevTop = top;

@@ -48,11 +48,15 @@ public final class OrbitView{
         if(data.contains("SkyStage")){
             skyState=new SkyEpoch.State(
                 data.getInt("SkyStage"),
-                data.getInt("SkyFlags"),
-                Math.max(1,data.getInt("SkySystems")),
+                data.getInt("SkySat"),
+                data.getInt("SkyArc"),
+                data.getInt("SkyFlights"),
+                data.getInt("SkyLanes"),
                 data.getInt("SkySails"),
                 data.getInt("SkyNodes"),
-                data.getInt("SkyCollectors"));
+                data.getInt("SkySlots"),
+                data.getInt("SkyCollectors"),
+                data.getBoolean("SkyStar"));
         }
     }
 }

@@ -22,6 +22,11 @@ final class FreightNetwork extends SavedData{
         int ships=vessels.getOrDefault(port,0);
         return vessel?ships:activeAt(port)-ships;
     }
+    int activeFlights(UUID team){
+        if(team==null)return 0;
+        var set=byTeam.get(team);
+        return set==null?0:set.size();
+    }
     private final Map<Booking,Integer> spaces=new HashMap<>();
     private final List<CompoundTag> quarantine=new ArrayList<>();
     private final List<Set<Long>> frames=new ArrayList<>();

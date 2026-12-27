@@ -1,6 +1,5 @@
 package plan.sencly;
 
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.*;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.*;
@@ -12,7 +11,10 @@ import static plan.sencly.LogisticsTower.*;
 
 /** Physical slots use the normal container protocol. Only the server can accept policy changes. */
 final class TowerMenu extends AbstractContainerMenu{
-    static final int W=314,H=228;
+    static final int W=314,H=228,ROWS=4;
+    // Paging is local. Physical slots 0..15 and the 36 inventory indices never move on the wire.
+    int page;
+    boolean details;
     final TowerBE tower;
     private final Inventory owner;
     private long next;
@@ -25,7 +27,9 @@ final class TowerMenu extends AbstractContainerMenu{
         for(int i=0;i<SIZE;i++){
             final int slot=i;
             addSlot(new Slot(store,slot,x(i),y(i)){
-                @Override public boolean isActive(){return enabled(slot);}
+                @Override public boolean isActive(){
+                    return enabled(slot)&&(tower!=null||slot>=CARGO_SLOTS||!details&&slot/ROWS==page);
+                }
                 @Override public boolean mayPlace(ItemStack stack){
                     if(!enabled(slot)||slot==SLOT_FILTER)return false;
                     if(tower!=null)return tower.canPlaceItem(slot,stack);
@@ -36,6 +40,8 @@ final class TowerMenu extends AbstractContainerMenu{
                     return enabled(slot)&&(slot>=CARGO_SLOTS||tower==null||tower.bays.outbound[slot]==0);
                 }
                 @Override public int getMaxStackSize(){
+                    if(tower!=null&&slot<CARGO_SLOTS)
+                        return Math.max(tower.getItem(slot).getCount(),Math.min(64,tower.bays.rules[slot].target-tower.bays.extra(slot)));
                     return slot==SLOT_DRONES?LogisticsMath.MAX_DRONES:slot==SLOT_VESSELS?LogisticsMath.MAX_VESSELS:64;
                 }
             });
@@ -43,14 +49,32 @@ final class TowerMenu extends AbstractContainerMenu{
         for(int i=0;i<27;i++)addSlot(new Slot(inventory,i+9,8+(i%9)*18,146+i/9*18));
         for(int i=0;i<9;i++)addSlot(new Slot(inventory,i,8+18*i,204));
     }
-    static int x(int slot){return slot<12?10+25*(slot%6):10+40*(slot-12);}
-    static int y(int slot){return slot<12?23+32*(slot/6):112;}
+    static int x(int slot){return slot<CARGO_SLOTS?8:183+33*(slot-CARGO_SLOTS);}
+    static int y(int slot){return slot<CARGO_SLOTS?40+25*(slot%ROWS):148;}
     boolean large(){return tower!=null?tower.isInterstellar():view.getBoolean("Large");}
     boolean enabled(int i){
         if(i==SLOT_FILTER)return getSlot(i).hasItem();
         return i>=0&&(i<8||i==SLOT_DRONES||large()&&i<=SLOT_WARP);
     }
     @Override public boolean stillValid(Player p){return tower==null||p instanceof ServerPlayer sp&&tower.access(sp);}
+    private int deposit(int slot,ItemStack stack,int requested){
+        if(stack.isEmpty()||!tower.canPlaceItem(slot,stack))return 0;
+        var lot=CargoLot.of(stack);
+        int n=Math.min(Math.min(stack.getCount(),requested),tower.bays.room(slot,lot));
+        return n>0&&tower.bays.put(slot,lot.count(n))?n:0;
+    }
+    @Override public void clicked(int slot,int button,ClickType type,Player player){
+        // Vanilla sees only the front stack. Handle deposits that continue behind a full stack.
+        if(tower!=null&&slot>=0&&slot<CARGO_SLOTS&&type==ClickType.PICKUP&&(button==0||button==1)
+                &&stillValid(player)&&!getCarried().isEmpty()&&ItemStack.isSameItemSameComponents(
+                    getCarried(),tower.getItem(slot))){
+            var carried=getCarried();
+            carried.shrink(deposit(slot,carried,button==1?1:carried.getCount()));
+            if(carried.isEmpty())setCarried(ItemStack.EMPTY);
+            return;
+        }
+        super.clicked(slot,button,type,player);
+    }
     @Override public ItemStack quickMoveStack(Player p,int i){
         if(!stillValid(p)||i<0||i>=slots.size())return ItemStack.EMPTY;
         Slot s=getSlot(i);
@@ -62,9 +86,15 @@ final class TowerMenu extends AbstractContainerMenu{
             int gear=stack.is(DRONE.get())?SLOT_DRONES:stack.is(VESSEL.get())?SLOT_VESSELS:
                 stack.is(Sencly.WARPER.get())?SLOT_WARP:-1;
             if(gear<0||!enabled(gear)||!moveItemStackTo(stack,gear,gear+1,false)){
-                for(int k=0;k<(large()?12:8)&&!stack.isEmpty();k++){
+                // Fill matching goods first, then an explicitly filtered empty slot, then free space.
+                for(int pass=0;pass<3&&!stack.isEmpty();pass++)for(int k=0;k<(large()?12:8)&&!stack.isEmpty();k++){
                     var dest=getSlot(k);
-                    if(dest.mayPlace(stack))moveItemStackTo(stack,k,k+1,false);
+                    if(tower==null){
+                        if(pass==0&&dest.mayPlace(stack))moveItemStackTo(stack,k,k+1,false);
+                        continue;
+                    }
+                    int order=dest.hasItem()?0:!tower.bays.rules[k].filter.isEmpty()?1:2;
+                    if(order==pass)stack.shrink(deposit(k,stack,stack.getCount()));
                 }
             }
         }
@@ -82,6 +112,7 @@ final class TowerMenu extends AbstractContainerMenu{
         var t=new CompoundTag();
         var db=FreightNetwork.get(p.server);
         t.putBoolean("Large",tower.isInterstellar());t.putInt("Energy",tower.energy);t.putInt("OrbitalFE",tower.orbital);t.putInt("Trips",tower.tripsTotal);
+        t.putInt("Tier",tower.freightTier());t.putInt("Drones",tower.droneCount());t.putInt("Vessels",tower.vesselCount());
         var address=tower.address();
         t.putInt("Active",db.activeAt(address));
         tower.bays.observe();
@@ -97,13 +128,22 @@ final class TowerMenu extends AbstractContainerMenu{
                 r.putInt("Missing",balance.missing());
             }
             r.putInt("Pending",db.pending(address,i));r.putInt("Held",tower.bays.outbound[i]);
+            r.putInt("Airborne",db.inTransit(address,i));
+            if(i<FreightSlots.GOODS&&!policy.filter.isEmpty())
+                r.putInt("Proven",FactoryTelemetry.steadyProvenRate(tower.factoryTeam(),policy.filter));
             r.putString("Stock",cargo.id());r.putInt("Count",cargo.amount());
             t.put("Slot"+i,r);
         }
         int hash=t.hashCode();
         if(force||lastHash!=hash){lastHash=hash;FreightNet.showTower(p,containerId,t);}
     }
-    void configure(ServerPlayer p,int i,CompoundTag settings){
+    void steady(ServerPlayer p,int i,boolean enabled){
+        if(!stillValid(p)||tower==null||!tower.bays.enabled(i)||!FreightNetwork.get(p.server).writable())return;
+        var policy=tower.bays.rules[i];
+        policy.steady(i,enabled,FactoryTelemetry.steadyProvenRate(tower.factoryTeam(),policy.filter));
+        tower.setChanged();sync(p,true);
+    }
+    void configure(ServerPlayer p,int i,CompoundTag settings,long sampleSlot){
         if(!stillValid(p)||tower==null||!tower.bays.enabled(i))return;
         if(tower.bays.outbound[i]>0){FreightNet.notice(p,"busy");sync(p,true);return;}
         var db=FreightNetwork.get(p.server);
@@ -112,13 +152,15 @@ final class TowerMenu extends AbstractContainerMenu{
         int choice=settings.getInt("Sample");
         String filter=policy.filter;
         var current=tower.bays.cargo(i);
-        if(choice==1){
-            if(!getCarried().isEmpty()){
-                var given=i<12?CargoLot.of(getCarried()):FluidUtil.getFluidContained(getCarried())
+        if(choice==1||choice==3){
+            if(choice==3&&(sampleSlot<SIZE||sampleSlot>=slots.size()))return;
+            var sample=choice==3?getSlot((int)sampleSlot).getItem():getCarried();
+            if(!sample.isEmpty()){
+                var given=i<12?CargoLot.of(sample):FluidUtil.getFluidContained(sample)
                     .map(CargoLot::of).orElse(CargoLot.EMPTY);
                 if(given.empty()||i>=12&&given.gas()!=(i%2==1)){FreightNet.notice(p,"sealed");return;}
                 filter=given.id();
-            }else filter=current.id();
+            }else filter=choice==3?"":current.id();
             if(filter.isBlank()){FreightNet.notice(p,"sample_hint");return;}
         }else if(choice==2)filter="";
         if(!filter.isBlank()&&!current.empty()&&!current.id().equals(filter)){

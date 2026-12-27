@@ -1,6 +1,7 @@
 package plan.sencly;
 
 import java.util.*;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.*;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -8,6 +9,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.*;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -19,6 +21,126 @@ final class FreightNet{
     private record Desk(UUID token,UUID owner,FreightAddress anchor,int bay,long opened){}
     private static final Map<ServerPlayer,Desk> open=new WeakHashMap<>();
     private static final Map<ServerPlayer,Long> last=new WeakHashMap<>();
+    /** A leg is a visual hint only. Neither inventory nor ownership crosses this channel. */
+    record Flight(long id,int vehicleOrdinal,int stage,BlockPos originPos,BlockPos destPos,long startTick,long finishTick){
+        Flight {
+            if(id<=0||vehicleOrdinal<0||vehicleOrdinal>LogisticsMath.Vehicle.WARP.ordinal()
+                    ||stage<0||stage>3||startTick<0||finishTick<=startTick)
+                throw new IllegalArgumentException("Invalid freight visual");
+        }
+        Arc.Point point(double now){
+            return Arc.at(stage,originPos.getX()+.5,originPos.getY()+.5,originPos.getZ()+.5,
+                destPos.getX()+.5,destPos.getY()+.5,destPos.getZ()+.5,startTick,finishTick,now);
+        }
+        boolean live(double now){
+            return now>=startTick&&now<finishTick&&stage==Arc.stage(stage==0,startTick,finishTick,now);
+        }
+    }
+    record FlightVisuals(ResourceLocation dimension,List<Flight> flights) implements CustomPacketPayload{
+        static final Type<FlightVisuals> TYPE=new Type<>(ResourceLocation.parse("sencly:flight_visuals"));
+        FlightVisuals {
+            if(flights.size()>Nearest.LIMIT)throw new IllegalArgumentException("Too many freight visuals");
+            flights=List.copyOf(flights);
+        }
+        static final StreamCodec<RegistryFriendlyByteBuf,FlightVisuals> CODEC=StreamCodec.of((b,m)->{
+            b.writeResourceLocation(m.dimension);b.writeVarInt(m.flights.size());
+            for(var f:m.flights){
+                b.writeVarLong(f.id);b.writeByte(f.vehicleOrdinal);b.writeByte(f.stage);
+                b.writeBlockPos(f.originPos);b.writeBlockPos(f.destPos);
+                b.writeVarLong(f.startTick);b.writeVarLong(f.finishTick);
+            }
+        },b->{
+            var dimension=b.readResourceLocation();
+            int size=b.readVarInt();
+            if(size<0||size>Nearest.LIMIT)throw new IllegalArgumentException("Invalid freight visual count");
+            var rows=new ArrayList<Flight>(size);
+            for(int i=0;i<size;i++)rows.add(new Flight(b.readVarLong(),b.readUnsignedByte(),b.readUnsignedByte(),
+                b.readBlockPos(),b.readBlockPos(),b.readVarLong(),b.readVarLong()));
+            return new FlightVisuals(dimension,rows);
+        });
+        @Override public Type<FlightVisuals> type(){return TYPE;}
+    }
+
+    /** Each viewer retains at most 32 rows. Sort that small subset, never the whole ledger. */
+    static final class Nearest<T>{
+        static final int LIMIT=32,RADIUS=160;
+        private record Entry<T>(double distance,long id,T value){}
+        private final Comparator<Entry<T>> order=Comparator.comparingDouble(Entry<T>::distance).thenComparingLong(Entry::id);
+        private final PriorityQueue<Entry<T>> rows=new PriorityQueue<>(LIMIT,order.reversed());
+        void offer(double distanceSquared,long id,T value){
+            if(!(distanceSquared>=0&&distanceSquared<=RADIUS*RADIUS))return;
+            if(rows.size()==LIMIT){
+                var far=rows.peek();
+                if(distanceSquared>far.distance||distanceSquared==far.distance&&id>=far.id)return;
+                rows.remove();
+            }
+            rows.add(new Entry<>(distanceSquared,id,value));
+        }
+        List<T> sorted(){return rows.stream().sorted(order).map(Entry::value).toList();}
+    }
+
+    /** Both sides evaluate the same continuous flight clock. Stages 1/3/2 are climb, transit and descent. */
+    static final class Arc{
+        record Point(double x,double y,double z){}
+        private static double ease(double t){t=Math.clamp(t,0,1);return t*t*(3-2*t);}
+        private static double fraction(long start,long end,double now){
+            return end<=start?1:Math.clamp((now-start)/(end-(double)start),0,1);
+        }
+        static int stage(boolean local,long start,long end,double now){
+            if(local)return 0;
+            double f=fraction(start,end,now);
+            return f<.22?1:f>=.78?2:3;
+        }
+        static Point at(int stage,double x,double y,double z,double u,double v,double w,long start,long end,double now){
+            double f=fraction(start,end,now),dx=u-x,dy=v-y,dz=w-z;
+            if(stage==0){
+                double peak=Math.max(y,v)+Math.min(51,8+Math.sqrt(dx*dx+dy*dy+dz*dz)*.17);
+                double height=y+(peak-y)*ease(f/.24)-(peak-v)*ease((f-.76)/.24);
+                double horizontal=ease((f-.13)/.74);
+                return new Point(x+dx*horizontal,height,z+dz*horizontal);
+            }
+            double k=switch(stage){
+                case 1->ease(f/.22);
+                case 2->ease((f-.78)/.22);
+                case 3->Math.clamp((f-.22)/.56,0,1);
+                default->throw new IllegalArgumentException("Unknown freight stage");
+            };
+            return new Point(x+dx*k,y+dy*k+(stage==3?38*Math.sin(Math.PI*k):0),z+dz*k);
+        }
+    }
+    private record Viewer(ServerPlayer player,Nearest<Flight> nearest){}
+    static void visuals(MinecraftServer server,Collection<FreightTicket> tickets,long now){
+        var viewers=new HashMap<String,List<Viewer>>();
+        for(var p:server.getPlayerList().getPlayers()){
+            String dim=p.level().dimension().location().toString();
+            viewers.computeIfAbsent(dim,k->new ArrayList<>()).add(new Viewer(p,new Nearest<>()));
+        }
+        for(var t:tickets){
+            if(t.delay!=FreightTicket.Delay.NONE||t.start<0||now<t.start||now>=t.finish)continue;
+            int stage=Arc.stage(t.from.world().equals(t.to.world()),t.start,t.finish,now);
+            var group=viewers.get(switch(stage){case 2->t.to.world();case 3->SectorAtlas.SPACE;default->t.from.world();});
+            if(group==null)continue;
+            var a=t.origin;var b=t.destination;
+            if(stage==1)b=a.above(140);
+            else if(stage==2)a=b.above(140);
+            else if(stage==3){
+                var atlas=WorldAtlas.get(server);
+                if(atlas==null)continue;
+                var first=atlas.find(t.from.world()).orElse(null);var last=atlas.find(t.to.world()).orElse(null);
+                if(first==null||last==null)continue;
+                a=BlockPos.containing(first.x(),first.y(),first.z());
+                b=BlockPos.containing(last.x(),last.y(),last.z());
+            }
+            var flight=new Flight(t.id,t.vehicle.ordinal(),stage,a,b,t.start,t.finish);
+            var at=flight.point(now);
+            for(var viewer:group)viewer.nearest.offer(viewer.player.distanceToSqr(at.x(),at.y(),at.z()),t.id,flight);
+        }
+        for(var group:viewers.values())for(var viewer:group){
+            var visible=viewer.nearest.sorted();
+            if(!visible.isEmpty())PacketDistributor.sendToPlayer(viewer.player,
+                new FlightVisuals(viewer.player.level().dimension().location(),visible));
+        }
+    }
     record Panel(int window,CompoundTag view) implements CustomPacketPayload{
         static final Type<Panel> TYPE=new Type<>(ResourceLocation.parse("sencly:freight_panel"));
         static final StreamCodec<RegistryFriendlyByteBuf,Panel> CODEC=StreamCodec.of((b,m)->{
@@ -56,7 +178,8 @@ final class FreightNet{
         var m=new Control(window,action,index,flight,uuid(s,"Session"),uuid(s,"Key"),uuid(s,"Origin"),uuid(s,"Target"),
             window<0?s.getInt("Material"):s.getInt("Mode"),s.getInt("Priority"),
             window<0?s.getInt("Quantity"):s.getInt("Target"),s.getInt("Reserve"),s.getInt("Batch"),
-            s.getInt("Sample")|(s.getBoolean("Open")?4:0)|(s.getBoolean("Consent")?8:0)|(s.getBoolean("Remote")?16:0)|(s.getBoolean("Loop")?32:0),
+            s.getInt("Sample")|(s.getBoolean("Open")?4:0)|(s.getBoolean("Consent")?8:0)|(s.getBoolean("Remote")?16:0)
+                |(s.getBoolean("Loop")?32:0)|(action==11&&s.getBoolean("SteadySupply")?64:0),
             LogisticsMath.lane(s.getString("Lane")));
         PacketDistributor.sendToServer(m);
     }
@@ -64,6 +187,7 @@ final class FreightNet{
         bus.addListener((RegisterPayloadHandlersEvent event)->{
             var r=event.registrar("7");
             r.playToClient(Panel.TYPE,Panel.CODEC,(m,c)->c.enqueueWork(()->FreightScreen.receive(m)));
+            r.playToClient(FlightVisuals.TYPE,FlightVisuals.CODEC,(m,c)->c.enqueueWork(()->FreightArcRenderer.receive(m)));
             r.playToServer(Control.TYPE,Control.CODEC,(m,c)->{
                 if(c.player() instanceof ServerPlayer p)c.enqueueWork(()->handle(p,m));
             });
@@ -101,7 +225,8 @@ final class FreightNet{
                 var a=menu.tower.address();
                 if(!menu.getCarried().isEmpty())return;
                 p.closeContainer();start(p,a,m.index);
-            }else if(m.action==10)menu.configure(p,m.index,m.fields());
+            }else if(m.action==10)menu.configure(p,m.index,m.fields(),m.flight);
+            else if(m.action==11)menu.steady(p,m.index,(m.flags&64)!=0);
             else if(m.action==0)menu.sync(p,true);
             return;
         }

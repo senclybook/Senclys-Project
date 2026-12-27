@@ -28,11 +28,13 @@ public final class OrbitView{
     }
     private static volatile int local=-1;
     private static volatile List<Track> tracks=List.of();
+    private static volatile SkyEpoch.State skyState=SkyEpoch.State.EMPTY;
     public static int system(){return local;}
     public static List<Track> rings(int system){return system==local?tracks:List.of();}
     public static int sails(){int n=0;for(var t:tracks)n+=t.sails;return n;}
     public static int built(){int n=0;for(var t:tracks)n+=t.built();return n;}
-    public static void clear(){tracks=List.of();local=-1;}
+    public static SkyEpoch.State sky(){return skyState;}
+    public static void clear(){tracks=List.of();local=-1;skyState=SkyEpoch.State.EMPTY;}
     static void delta(CompoundTag data){
         int system=data.getInt("System");
         var copy=new TreeMap<Integer,Track>();
@@ -43,5 +45,14 @@ public final class OrbitView{
             else copy.put(track.id,track);
         }
         tracks=List.copyOf(copy.values());local=system;
+        if(data.contains("SkyStage")){
+            skyState=new SkyEpoch.State(
+                data.getInt("SkyStage"),
+                data.getInt("SkyFlags"),
+                Math.max(1,data.getInt("SkySystems")),
+                data.getInt("SkySails"),
+                data.getInt("SkyNodes"),
+                data.getInt("SkyCollectors"));
+        }
     }
 }

@@ -2576,5 +2576,17 @@
   "message.sencly.geothermal.no_vent": "下方无地热喷口或岩浆块",
   "text.sencly.front.launch5_offworld": "启动强潮  /  星核 ×5",
   "text.sencly.front.launch3_offworld": "启动防守  /  星核 ×2",
-  "text.sencly.front.stock_energy": "供能炮台 / %s FE"
+  "text.sencly.front.stock_energy": "供能炮台 / %s FE",
+  "sky.sencly.label": "天穹奇观",
+  "sky.sencly.detail.0": "隐藏（当前第 %s 阶）",
+  "sky.sencly.detail.1": "简洁画质（当前第 %s 阶）",
+  "sky.sencly.detail.2": "精细画质（当前第 %s 阶）",
+  "sky.sencly.advance": "✦ 天穹演进 · 第 %1$s 阶【%2$s】已点亮！抬头仰望母星星空。",
+  "sky.sencly.advance_bar": "✦ 天穹演进 · 第 %1$s 阶：%2$s",
+  "sky.sencly.stage.1": "近轨测绘卫星群",
+  "sky.sencly.stage.2": "低轨光环与轨道船台",
+  "sky.sencly.stage.3": "行星物流流光带",
+  "sky.sencly.stage.4": "逐日帆带与星际航道",
+  "sky.sencly.stage.5": "戴森双环结构节点",
+  "sky.sencly.stage.6": "恒星奇点 · 天穹极光"
 }

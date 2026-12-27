@@ -26,11 +26,11 @@ public final class ProductionScreen extends Screen {
         while(OPEN.consumeClick()) if(mc.player!=null && mc.screen==null) mc.setScreen(new ProductionScreen());
     }
 
-    static final int W=308,H=226, CYAN=0xff65efda, PALE=0xffd8e7ee, AMBER=0xffffc26c;
+    static final int W=308,H=248, CYAN=0xff65efda, PALE=0xffd8e7ee, AMBER=0xffffc26c;
     int x,y,period;
     boolean infinite,fuel,renew;
     EditBox capacity;
-    Button btnFree,btnStd,btnHard,stock,power,rate,recovery,apply;
+    Button btnFree,btnStd,btnHard,stock,power,rate,recovery,skyDetail,apply;
     ProductionScreen() { super(tr("settings.title")); }
     @Override public boolean isPauseScreen() { return false; }
     private Button button(int dx,int dy,int w,String text,Button.OnPress action) {
@@ -51,8 +51,9 @@ public final class ProductionScreen extends Screen {
         rate=button(100,83,196,"",b->{period=period==5?40:period/2; refresh();});
         power=button(100,106,196,"",b->{fuel=!fuel;refresh();});
         recovery=button(100,129,196,"",b->{renew=!renew;refresh();});
-        button(12,196,91,"cancel",b->onClose());
-        apply=button(108,196,188,"apply",b->save());
+        skyDetail=button(100,152,196,"",b->{OrbitalPreferences.cycle();refresh();});
+        button(12,218,91,"cancel",b->onClose());
+        apply=button(108,218,188,"apply",b->save());
         preset(values.valid()?values:Production.STANDARD);
     }
     @Override public boolean mouseClicked(double mx,double my,int button) {
@@ -77,6 +78,10 @@ public final class ProductionScreen extends Screen {
         rate.setMessage(tr("settings.rate",settings().speed()));
         recovery.active=!infinite;
         recovery.setMessage(tr(infinite?"settings.never":renew?"settings.regen":"settings.spend",OreCell.RECOVERY/1200));
+        if(skyDetail!=null) {
+            int st=OrbitView.sky().stage();
+            skyDetail.setMessage(Component.translatable("sky.sencly.detail."+OrbitalPreferences.detail(),st));
+        }
     }
     int amount() { return capacity.getValue().isEmpty()?0:Integer.parseInt(capacity.getValue()); }
     Production settings() { return new Production(amount(),period,infinite,fuel,renew); }
@@ -97,7 +102,8 @@ public final class ProductionScreen extends Screen {
         if(p.equals(Production.FREE)) g.fill(x+12,y+50,x+104,y+52,CYAN);
         else if(p.equals(Production.STANDARD)) g.fill(x+108,y+50,x+200,y+52,CYAN);
         else if(p.equals(Production.HARD)) g.fill(x+204,y+50,x+296,y+52,AMBER);
-        Component[] labels={tr("settings.capacity"),tr("settings.drill"),tr("settings.power"),tr("settings.renew")};
+        Component[] labels={tr("settings.capacity"),tr("settings.drill"),tr("settings.power"),tr("settings.renew"),
+            Component.translatable("sky.sencly.label")};
         for(int i=0;i<labels.length;i++) g.drawString(font,labels[i],x+13,y+65+i*23,PALE,false);
         Component summary;
         if(!p.valid()) summary=tr("settings.error",Production.number(Production.MAX_ORE));
@@ -109,8 +115,8 @@ public final class ProductionScreen extends Screen {
             int mk3=20/Math.max(Machine.STEP,period/4);
             summary=tr("settings.life",life,period/Machine.STEP,mk2,mk3);
         }
-        g.drawString(font,summary,x+13,y+158,AMBER,false);
-        g.drawString(font,tr("settings.explain"),x+13,y+174,0xffb2c6d6,false);
+        g.drawString(font,summary,x+13,y+180,AMBER,false);
+        g.drawString(font,tr("settings.explain"),x+13,y+196,0xffb2c6d6,false);
         // Preset hover tooltips
         if(btnFree!=null && btnFree.isHovered()) {
             g.renderComponentTooltip(font,java.util.List.of(

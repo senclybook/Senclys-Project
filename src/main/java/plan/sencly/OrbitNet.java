@@ -21,7 +21,7 @@ import plan.sencly.research.Research;
 /** Orbit edits address an authenticated controller. Sky updates are sparse and independent of an open desk. */
 final class OrbitNet{
     private record Session(UUID id,UUID team,java.lang.ref.WeakReference<OrbitalUnit> unit,long opened){}
-    private record Seen(UUID team,int system,long[] revisions){}
+    private record Seen(UUID team,int system,long[] revisions,int skyHash,int announcedStage){}
     private static final Map<ServerPlayer,Session> sessions=new WeakHashMap<>();
     private static final Map<ServerPlayer,Seen> seen=new WeakHashMap<>();
     private static final Map<ServerPlayer,Long> used=new WeakHashMap<>();
@@ -73,21 +73,64 @@ final class OrbitNet{
         for(var player:s.getPlayerList().getPlayers())if(!seen.containsKey(player)
                 ||Math.floorMod(player.getId()+now,20)==0)sync(player,data);
     }
+    private static SkyEpoch.State evaluateSky(ServerLevel level,UUID team,OrbitData data){
+        if(team==null)return SkyEpoch.State.EMPTY;
+        int totalSails=0,totalNodes=0;
+        if(data.writable()){
+            for(var entry:data.ledger.projects.entrySet()){
+                if(!team.equals(entry.getKey().team()))continue;
+                totalSails+=entry.getValue().sails();
+                totalNodes+=entry.getValue().built();
+            }
+        }
+        int collectors=OrbitalCollector.Data.get(level.getServer()).totalCount(team);
+        return SkyEpoch.evaluate(
+            Research.hasEvent(level,team,"research_tower"),
+            Research.isTeamUnlocked(level,team,"orbital_survey"),
+            Research.hasEvent(level,team,"ground_test")||Research.hasEvent(level,team,"shipyard"),
+            Research.isTeamUnlocked(level,team,"interstellar_flight"),
+            Research.hasEvent(level,team,"alien_landing"),
+            Research.hasEvent(level,team,"planetary_tower")||Research.isTeamUnlocked(level,team,"planetary_logistics"),
+            Research.hasEvent(level,team,"interstellar_tower")||Research.isTeamUnlocked(level,team,"interstellar_logistics"),
+            Research.hasEvent(level,team,"second_system"),
+            Research.hasEvent(level,team,"neutron_system"),
+            Research.isTeamUnlocked(level,team,"dyson_swarm"),
+            Research.isTeamUnlocked(level,team,"antimatter_engineering"),
+            Research.hasEvent(level,team,"star_reactor"),
+            totalSails,totalNodes,collectors);
+    }
     private static void sync(ServerPlayer p,OrbitData data){
         var team=Research.teamId(p);int system=WorldAtlas.system(p.serverLevel(),p.getX());
         var old=seen.get(p);
         boolean reset=old==null||!Objects.equals(old.team,team)||old.system!=system;
-        var memo=reset?new Seen(team,system,new long[5]):old;
+        var sky=evaluateSky(p.serverLevel(),team,data);
+        int skyHash=sky.compactHash();
+        boolean skyChanged=reset||skyHash!=old.skyHash;
+        int prevAnnounced=reset?sky.stage():old.announcedStage;
+        long[] revs=reset?new long[5]:old.revisions;
         var changed=new ListTag();
-        if(team!=null&&system>=0&&data.writable())for(int i=0;i<memo.revisions.length;i++){
+        if(team!=null&&system>=0&&data.writable())for(int i=0;i<revs.length;i++){
             var ring=data.ledger.get(team,system,i);
-            if(ring==null||ring.revision==memo.revisions[i])continue;
-            memo.revisions[i]=ring.revision;changed.add(OrbitData.layout(ring,false));
+            if(ring==null||ring.revision==revs[i])continue;
+            revs[i]=ring.revision;changed.add(OrbitData.layout(ring,false));
         }
-        if(reset||!changed.isEmpty()){
+        if(reset||!changed.isEmpty()||skyChanged){
             var t=new CompoundTag();t.putBoolean("SkyUpdate",true);
             t.putBoolean("Reset",reset);t.putInt("System",system);t.put("Changed",changed);
-            PacketDistributor.sendToPlayer(p,new View(t));seen.put(p,memo);
+            t.putInt("SkyStage",sky.stage());t.putInt("SkyFlags",sky.flags());
+            t.putInt("SkySystems",sky.systems());t.putInt("SkySails",sky.sails());
+            t.putInt("SkyNodes",sky.nodes());t.putInt("SkyCollectors",sky.collectors());
+            PacketDistributor.sendToPlayer(p,new View(t));
+            int announced=prevAnnounced;
+            if(!reset&&sky.stage()>prevAnnounced&&sky.stage()>0){
+                announced=sky.stage();
+                var stageName=Component.translatable("sky.sencly.stage."+announced);
+                Sencly.tell(p,Component.translatable("sky.sencly.advance",announced,stageName));
+                p.displayClientMessage(Component.translatable("sky.sencly.advance_bar",announced,stageName),true);
+                p.playNotifySound(net.minecraft.sounds.SoundEvents.BEACON_POWER_SELECT,
+                    net.minecraft.sounds.SoundSource.PLAYERS,0.65f,1.35f);
+            }
+            seen.put(p,new Seen(team,system,revs,skyHash,announced));
         }
     }
     static void tell(ServerPlayer p,String key,Object... args){

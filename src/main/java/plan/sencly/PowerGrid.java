@@ -221,7 +221,8 @@ final class PowerGrid {
                 if(player.isShiftKeyDown() && plan.sencly.multiblock.MultiblockHost.editAllowed(p,pos)) {
                     bank.reserve=(bank.reserve+10)%100;bank.setChanged();
                 }
-                player.displayClientMessage(Component.translatable("grid.sencly.bank",bank.energy,bank.capacity,bank.rate,bank.reserve),true);
+                player.displayClientMessage(Component.translatable("grid.sencly.bank",bank.energy,
+                    bank.getMaxEnergyStored(),bank.transferRate(),bank.reserve),true);
             }
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
@@ -232,6 +233,8 @@ final class PowerGrid {
         final int tier,capacity,rate;
         private int reserve,energy, received, sent;
         private long tick = Long.MIN_VALUE;
+        private long checked=Long.MIN_VALUE,revision;
+        private int grade;
         private boolean pushing;
         Bank(BlockPos pos, BlockState state) {
             super(TYPE.get(),pos,state);
@@ -243,6 +246,17 @@ final class PowerGrid {
         private boolean ready() {
             return !isRemoved() && level instanceof ServerLevel && !pushing;
         }
+        private int grade(){
+            if(isRemoved()||!(level instanceof ServerLevel world)||!world.getServer().isSameThread())return 0;
+            if(checked!=world.getGameTime()||revision!=GridRouter.revision(world)){
+                grade=GridRouter.bankProtocol(world,worldPosition,tier);
+                checked=world.getGameTime();
+                revision=GridRouter.revision(world);
+            }
+            return grade;
+        }
+        private int transferRate(){return GridPhysics.scaled(rate,grade());}
+        private int ceiling(){return GridPhysics.scaled(capacity,grade());}
         private void change(int delta) {
             if (tick != level.getGameTime()) {
                 tick = level.getGameTime();
@@ -253,16 +267,16 @@ final class PowerGrid {
             energy += delta;
             setChanged();
         }
-        int signal() { return energy == 0 ? 0 : 1 + energy * 14 / capacity; }
+        int signal() { return energy == 0 ? 0 : 1 + energy * 14 / getMaxEnergyStored(); }
 
         void writeJade(CompoundTag out) {
             out.putInt("FE", energy);
-            out.putInt("Cap", capacity);
-            out.putInt("Rate", rate);
+            out.putInt("Cap", getMaxEnergyStored());
+            out.putInt("Rate", transferRate());
         }
 
         void push(ServerLevel server) {
-            int offered = extractEnergy(rate, true);
+            int offered = extractEnergy(transferRate(), true);
             if (offered <= 0) return;
             pushing = true;
             try {
@@ -275,22 +289,23 @@ final class PowerGrid {
 
         @Override public int receiveEnergy(int amount, boolean simulate) {
             if (amount <= 0 || !ready()) return 0;
-            int budget = tick == level.getGameTime() ? rate - received : rate;
-            int accepted = Math.min(amount, Math.min(capacity - energy, budget));
+            int budget = transferRate()-(tick == level.getGameTime() ? received : 0);
+            int accepted = Math.max(0,Math.min(amount, Math.min(ceiling() - energy, budget)));
             if (accepted > 0 && !simulate) change(accepted);
             return accepted;
         }
         @Override public int extractEnergy(int amount, boolean simulate) {
             if (amount <= 0 || !ready()) return 0;
-            int budget = tick == level.getGameTime() ? rate - sent : rate;
-            int taken = Math.min(amount, Math.min(Math.max(0,energy-capacity/100*reserve),budget));
+            int budget = transferRate()-(tick == level.getGameTime() ? sent : 0);
+            int taken = Math.max(0,Math.min(amount, Math.min(energy-GridProtocol.reserve(ceiling(),reserve),budget)));
             if (taken > 0 && !simulate) change(-taken);
             return taken;
         }
         @Override public boolean canReceive() { return true; }
         @Override public boolean canExtract() { return true; }
         @Override public int getEnergyStored() { return energy; }
-        @Override public int getMaxEnergyStored() { return capacity; }
+        // Removing a hub stops charging above the base ceiling. The paid surplus can still drain.
+        @Override public int getMaxEnergyStored() { return Math.max(energy,ceiling()); }
 
         @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.saveAdditional(tag, registries);
@@ -303,10 +318,11 @@ final class PowerGrid {
         @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.loadAdditional(tag, registries);
             reserve=Math.clamp(tag.getInt("Reserve"),0,90);
-            energy = Math.clamp(tag.getInt("Energy"), 0, capacity);
+            checked=Long.MIN_VALUE;
+            energy = Math.clamp(tag.getInt("Energy"), 0, GridPhysics.scaled(capacity,3));
             tick = tag.getLong("TransferTick");
-            received = Math.clamp(tag.getInt("Received"), 0, rate);
-            sent = Math.clamp(tag.getInt("Sent"), 0, rate);
+            received = Math.clamp(tag.getInt("Received"), 0, GridPhysics.scaled(rate,3));
+            sent = Math.clamp(tag.getInt("Sent"), 0, GridPhysics.scaled(rate,3));
         }
     }
 }

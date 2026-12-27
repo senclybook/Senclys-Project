@@ -28,6 +28,7 @@ import net.minecraft.world.level.material.PushReaction;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredItem;
 import plan.sencly.Route;
@@ -50,6 +51,8 @@ public final class Relay {
         () -> BlockEntityType.Builder.of(Station::new, BLOCK.get()).build(null));
 
     static void register(IEventBus bus) {
+        bus.addListener((RegisterCapabilitiesEvent event) ->
+            event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, TYPE.get(), (stock,side)->stock));
         bus.addListener((RegisterCapabilitiesEvent event) ->
             event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, TYPE.get(), (stock, side) ->
                 side!=null && side.getAxis().isHorizontal() ? stock.ammo : stock.inventory()));
@@ -78,7 +81,27 @@ public final class Relay {
         }
     }
 
-    public static final class Station extends Warehouse.Stock {
+    public static final class Station extends Warehouse.Stock implements IEnergyStorage, plan.sencly.TieredPower.PriorityLoad {
+        @Override public int distributionPriority() { return OutpostService.priority(this,0); }
+        private static final int CAPACITY=2000;
+        private int signal;
+        boolean pulse() {
+            if (signal<DefensePolicy.RELAY_COST) return false;
+            signal-=DefensePolicy.RELAY_COST;
+            setChanged();
+            return true;
+        }
+        @Override public int receiveEnergy(int request,boolean simulate) {
+            if (!canReceive()) return 0;
+            int n=Math.clamp(request,0,CAPACITY-signal);
+            if(n>0 && !simulate) { signal+=n; setChanged(); }
+            return n;
+        }
+        @Override public boolean canReceive() { return !isRemoved() && getBlockState().getValue(ROLE)>=2 && signal<CAPACITY; }
+        @Override public int getEnergyStored() { return signal; }
+        @Override public int getMaxEnergyStored() { return CAPACITY; }
+        @Override public boolean canExtract() { return false; }
+        @Override public int extractEnergy(int request,boolean simulate) { return 0; }
         // A side-fed belt can draw ammunition without jamming on the shield reserve.
         private final InvWrapper ammo = new InvWrapper(this) {
             @Override public ItemStack getStackInSlot(int slot) { return inventory().getStackInSlot(slot); }
@@ -106,10 +129,12 @@ public final class Relay {
         void record(String line) { log = line; setChanged(); }
         @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registry) {
             super.saveAdditional(tag,registry);
+            tag.putInt("SignalFE",signal);
             if (!log.isEmpty()) tag.putString("LastDefense",log);
         }
         @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registry) {
             super.loadAdditional(tag,registry);
+            signal=Math.clamp(tag.getInt("SignalFE"),0,CAPACITY);
             String line = tag.getString("LastDefense");
             log = line.length() <= 96 ? line : "";
         }

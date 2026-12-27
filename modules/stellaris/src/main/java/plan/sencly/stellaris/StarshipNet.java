@@ -31,6 +31,7 @@ public final class StarshipNet {
     static volatile List<StarspaceMath.Body> clientBodies = List.of();
 
     static void resetClient() {
+        FlightChart.instruments=null;
         clientSeed = 0L;
         WorldAtlas.resetClient();
         clientFirstLabel = "";
@@ -100,7 +101,7 @@ public final class StarshipNet {
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        var reg = event.registrar("5");
+        var reg = event.registrar("6");
         FlightChart.register(reg);
         reg.playToServer(ControlInput.TYPE, ControlInput.CODEC, (msg, ctx) -> ctx.enqueueWork(() -> {
             if (!(ctx.player() instanceof ServerPlayer sp)) return;
@@ -116,6 +117,7 @@ public final class StarshipNet {
             }
         }));
         reg.playToClient(SystemSync.TYPE, SystemSync.CODEC, (msg, ctx) -> {
+            FlightChart.instruments=null;
             clientSeed = msg.seed();
             clientFirstLabel = msg.firstLabel();
             if(msg.firstLabel().isEmpty())WorldAtlas.resetClient();
@@ -133,6 +135,7 @@ public final class StarshipNet {
         }
         String firstLabel=WorldAtlas.bind(player.server,seed.getAsLong()).slot(1).code();
         PacketDistributor.sendToPlayer(player, new SystemSync(seed.getAsLong(), firstLabel));
+        if(player.getVehicle() instanceof StarshipEntity)FlightChart.updateInstruments(player);
     }
 
     static List<StarspaceMath.Body> bodiesFromSync(SystemSync sync) {

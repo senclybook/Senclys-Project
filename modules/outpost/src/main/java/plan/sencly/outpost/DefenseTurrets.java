@@ -113,7 +113,10 @@ public final class DefenseTurrets {
         }
     }
 
-    public static final class LaserBE extends BlockEntity implements IEnergyStorage {
+    public static final class LaserBE extends BlockEntity implements IEnergyStorage, plan.sencly.TieredPower.PriorityLoad {
+        @Override public int distributionPriority() { return OutpostService.priority(this,RADIUS); }
+        private final DefensePolicy.Gate grid=new DefensePolicy.Gate();
+        private final DefensePolicy.Patrol patrol=new DefensePolicy.Patrol();
         static final int CAPACITY = 32_000, COST = 350, COOLDOWN = 8, RADIUS = 20;
         private int energy, focusHits;
         private int lastTargetId = -1;
@@ -125,7 +128,9 @@ public final class DefenseTurrets {
 
         boolean engage(ServerLevel level, Raid raid) {
             long now = level.getGameTime();
-            if (!ready() || now - lastShot < COOLDOWN) return false;
+            if (!ready() || !DefensePolicy.cooled(now,lastShot,
+                    COOLDOWN*DefensePolicy.interval(raid.pressure,false,worldPosition.distSqr(raid.front)))
+                || !patrol.due(now,raid.waveToken,raid.urgent)) return false;
             Vec3 origin = Vec3.atCenterOf(worldPosition).add(0, 0.32, 0);
             Skimmer target = null;
             for (Skimmer m : raid.mobs) {
@@ -137,7 +142,8 @@ public final class DefenseTurrets {
                 target = m;
                 break;
             }
-            if (target == null) { focusHits = 0; lastTargetId = -1; return false; }
+            if (target == null) { patrol.missed(now,5,raid.signal?10:20); focusHits = 0; lastTargetId = -1; return false; }
+            patrol.found();
             int nextFocus = target.getId() == lastTargetId ? Math.min(3, focusHits + 1) : 0;
             float dmg = switch (nextFocus) { case 0 -> 4f; case 1 -> 7f; case 2 -> 11f; default -> 15f; };
             if (!target.hurt(level.damageSources().inFire(), dmg)) return false;
@@ -163,6 +169,7 @@ public final class DefenseTurrets {
 
         @Override public int receiveEnergy(int n, boolean sim) {
             int gain = Math.min(Math.max(0, n), CAPACITY - energy);
+            gain=OutpostService.intake(level,worldPosition,RADIUS,false,grid,gain,sim);
             if (!sim && gain > 0) { energy += gain; setChanged(); }
             return gain;
         }
@@ -207,8 +214,11 @@ public final class DefenseTurrets {
         }
     }
 
-    public static final class MortarBE extends BlockEntity implements IEnergyStorage, IItemHandler {
+    public static final class MortarBE extends BlockEntity implements IEnergyStorage, IItemHandler, plan.sencly.TieredPower.PriorityLoad {
+        @Override public int distributionPriority() { return OutpostService.priority(this,RADIUS); }
         static final int CAPACITY = 32_000, COST = 800, COOLDOWN = 35, RADIUS = 26;
+        private final DefensePolicy.Gate grid=new DefensePolicy.Gate();
+        private final DefensePolicy.Patrol patrol=new DefensePolicy.Patrol();
         private int energy;
         private ItemStack magazine = ItemStack.EMPTY;
         private long lastShot = Long.MIN_VALUE;
@@ -221,14 +231,17 @@ public final class DefenseTurrets {
 
         boolean engage(ServerLevel level, Raid raid) {
             long now = level.getGameTime();
-            if (!ready() || now - lastShot < COOLDOWN) return false;
+            if (!ready() || !DefensePolicy.cooled(now,lastShot,
+                    COOLDOWN*DefensePolicy.interval(raid.pressure,false,worldPosition.distSqr(raid.front)))
+                || !patrol.due(now,raid.waveToken,raid.urgent)) return false;
             Vec3 origin = Vec3.atCenterOf(worldPosition).add(0, 1.0, 0);
             Skimmer primary = null;
             for (Skimmer m : raid.mobs) {
                 if (!m.isAlive() || m.level() != level || m.invulnerableTime > 10) continue;
                 if (m.position().distanceToSqr(origin) <= RADIUS * RADIUS) { primary = m; break; }
             }
-            if (primary == null) return false;
+            if (primary == null) { patrol.missed(now,5,raid.signal?10:20); return false; }
+            patrol.found();
             energy -= COST;
             raid.spent += COST;
             magazine.shrink(1);
@@ -262,6 +275,7 @@ public final class DefenseTurrets {
 
         @Override public int receiveEnergy(int n, boolean sim) {
             int gain = Math.min(Math.max(0, n), CAPACITY - energy);
+            gain=OutpostService.intake(level,worldPosition,RADIUS,false,grid,gain,sim);
             if (!sim && gain > 0) { energy += gain; setChanged(); }
             return gain;
         }
@@ -312,7 +326,8 @@ public final class DefenseTurrets {
         }
     }
 
-    public static final class ShieldBE extends BlockEntity implements IEnergyStorage {
+    public static final class ShieldBE extends BlockEntity implements IEnergyStorage, plan.sencly.TieredPower.PriorityLoad {
+        @Override public int distributionPriority() { return OutpostService.priority(this,RADIUS); }
         static final int CAPACITY = 200_000, CHARGE_COST = 20_000, RADIUS = 20, MAX_ENERGY_SHIELDS = 5;
         int energy;
 

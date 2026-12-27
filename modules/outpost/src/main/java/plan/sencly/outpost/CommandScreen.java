@@ -23,7 +23,7 @@ import static plan.sencly.outpost.DefenseNet.*;
 public final class CommandScreen extends Screen {
     private static final int INK=0xff08141f, SURFACE=0xff102535, LINE=0xff294252, SEA=0xff55ebdc,
         DUSK=0xff879fae, TEXT=0xffe7faf6, COPPER=0xffffb75f, RED=0xffff735a, PURPLE=0xffbcacff;
-    static final int W=368,H=226;
+    static final int W=368,H=258;
     private static Frame active;
     private static int remaining;
     private Frame view;
@@ -155,7 +155,7 @@ public final class CommandScreen extends Screen {
         }
     }
 
-    private static Dot radar(GuiGraphics g,Frame f,int cx,int cy,int r,int mx,int my) {
+    private static Dot radar(GuiGraphics g,Frame f,int cx,int cy,int r,int mx,int my,int predicted) {
         boolean large=r>40;
         int half=r/2;
         if (large) for (int i=-r;i<=r;i+=r/4) {
@@ -197,8 +197,9 @@ public final class CommandScreen extends Screen {
                 int dist=(mx-x)*(mx-x)+(my-y)*(my-y);
                 if (dist<min) { min=dist; hover=d; }
             } else if (d.kind()==SITE) {
-                diamond(g,x,y,large?2:1,COPPER);
-                if (large) diamond(g,x,y,1,INK);
+                boolean incoming=!large || (predicted&(1<<d.ammo()))!=0;
+                diamond(g,x,y,large && incoming?3:1,incoming?COPPER:LINE);
+                if (large && incoming) diamond(g,x,y,1,TEXT);
             } else {
                 diamond(g,x,y,d.kind()==HEAVY?3:2,RED);
                 if (d.kind()==HEAVY) diamond(g,x,y,1,TEXT);
@@ -238,7 +239,11 @@ public final class CommandScreen extends Screen {
         right(g,view.front().toShortString(),329,10,DUSK);
         center(g,"×",351,10,inside(x,y,338,4,26,23)?RED:TEXT);
         g.fill(10,36,168,192,0xff0c1e2c);
-        Dot hover=radar(g,view,89,113,64,x,y);
+        int pads=0,selected=0;
+        for(var d:view.dots())if(d.kind()==SITE)pads|=1<<d.ammo();
+        var firstWave=RaidForecast.wave(surge,(view.flags()&OFFWORLD)!=0,1,pads);
+        for(var contact:firstWave)selected|=1<<contact.site();
+        Dot hover=radar(g,view,89,113,64,x,y,selected);
         plan(g,179,false,inside(x,y,179,38,84,32));
         plan(g,269,true,inside(x,y,269,38,84,32));
         text(g,label(surge?"timer":"duration"),181,77,surge?COPPER:SEA);
@@ -293,6 +298,20 @@ public final class CommandScreen extends Screen {
             String line=view.report().isEmpty()?label("hover"):label("last",recap(view.report()));
             right(g,font.plainSubstrByWidth(line,233),355,208,view.report().isEmpty()?DUSK:TEXT);
         }
+        g.fill(10,223,356,224,LINE);
+        if(firstWave.isEmpty())text(g,AlertText.text("lost").getString(),12,236,RED);
+        else {
+            var eta=AlertText.text("first",RaidForecast.seconds(RaidForecast.FIRST));
+            text(g,eta.append("  ").append(AlertText.unit(firstWave.getFirst().model(),firstWave.size())).getString(),12,228,COPPER);
+            right(g,AlertText.text("north").getString(),354,228,DUSK);
+            int col=0;
+            for(var contact:firstWave){
+                int index=contact.site();
+                if((selected&(1<<index))==0)continue;
+                selected&=~(1<<index);
+                text(g,AlertText.bearing(RaidForecast.dx(index),RaidForecast.dz(index)).getString(),12+col++*115,242,TEXT);
+            }
+        }
         g.pose().popPose();
     }
 
@@ -328,7 +347,7 @@ public final class CommandScreen extends Screen {
         g.fill(x,y,x+135,y+68,0xe008141f);
         g.fill(x,y,x+135,y+1,LINE);
         g.fill(x,y,x+Math.min(135,135*f.seconds()/(enemies==0?10:30)),y+1,accent);
-        radar(g,f,x+32,y+35,25,-20,-20);
+        radar(g,f,x+32,y+35,25,-20,-20,0);
         text(g,label(f.waves()==5?"surge":"defend")+" "+f.wave()+"/"+f.waves(),x+64,y+7,TEXT);
         right(g,f.seconds()+"s",x+130,y+7,accent);
         text(g,label(enemies==0?"alarm":"hostile",enemies),x+64,y+19,accent);
@@ -336,5 +355,22 @@ public final class CommandScreen extends Screen {
         text(g,label("hull"),x+64,y+42,COPPER); cells(g,x+80,y+44,f.hull(),COPPER);
         String supply=label((f.flags()&SHORTAGE)!=0?"low":f.towers()==0?"hand":f.ready()==0?"halt":"rounds",f.budget());
         text(g,supply,x+64,y+54,(f.flags()&SHORTAGE)!=0||f.towers()>0&&f.ready()==0?RED:DUSK);
+        int row=y+68;
+        if(enemies==0) {
+            var hits=f.dots().stream().filter(d->d.kind()==SITE).toList();
+            if(!hits.isEmpty()) {
+                var hit=hits.get(Math.floorMod(mc.level.getGameTime()/20L,hits.size()));
+                String info=AlertText.bearing(hit.x(),hit.z()).append("  ")
+                    .append(AlertText.unit(hit.ammo(),(int)hits.stream().filter(h->h.ammo()==hit.ammo()).count())).getString();
+                g.fill(x,row,x+135,row+14,0xe008141f);
+                text(g,mc.font.plainSubstrByWidth(info,127),x+4,row+2,COPPER);
+                row+=14;
+            }
+        }
+        if ((f.flags()&(CORE_FIRST|ARC_FIRST))!=0) {
+            String message=AlertText.text((f.flags()&CORE_FIRST)!=0?"core":"close").getString();
+            g.fill(x,row,x+135,row+14,0xe008141f);
+            text(g,mc.font.plainSubstrByWidth(message,127),x+4,row+2,RED);
+        }
     }
 }

@@ -42,6 +42,11 @@ import net.neoforged.neoforge.registries.DeferredItem;
  * All generators push natively through PowerGrid.distribute (cables + overhead poles + accumulators).
  */
 public final class TieredPower {
+    /** Optional for add-on loads. Return 0..2 only while rationing, or -1 to respect the user's setting. */
+    public interface PriorityLoad {
+        int distributionPriority();
+    }
+
     private TieredPower() {}
 
     static final int WIND_CAP = PowerMath.WIND_CAP, WIND_PUSH = PowerMath.WIND_PUSH;

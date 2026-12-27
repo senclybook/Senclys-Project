@@ -144,7 +144,10 @@ public final class ArcSentry {
         }
     }
 
-    public static final class Battery extends BlockEntity implements IEnergyStorage, IItemHandler {
+    public static final class Battery extends BlockEntity implements IEnergyStorage, IItemHandler, plan.sencly.TieredPower.PriorityLoad {
+        @Override public int distributionPriority() { return OutpostService.priority(this,RADIUS); }
+        private final DefensePolicy.Gate grid=new DefensePolicy.Gate();
+        private final DefensePolicy.Patrol patrol=new DefensePolicy.Patrol();
         private int energy;
         private ItemStack magazine = ItemStack.EMPTY;
         private ItemStack lens = ItemStack.EMPTY;
@@ -212,7 +215,8 @@ public final class ArcSentry {
             long now = sl.getGameTime();
             if (isRemoved() || level != sl || magazine.isEmpty() || energy < COST
                     || worldPosition.distSqr(raid.front) > RADIUS * RADIUS
-                    || (lastShot != Long.MIN_VALUE && now >= lastShot && now-lastShot < COOLDOWN)
+                    || !DefensePolicy.cooled(now,lastShot,COOLDOWN*DefensePolicy.interval(raid.pressure,true,worldPosition.distSqr(raid.front)))
+                    || !patrol.due(now,raid.waveToken,raid.urgent)
                     || !sl.hasChunksAt(worldPosition.offset(-1,0,-1),worldPosition.offset(1,0,1))
                     || sl.hasNeighborSignal(worldPosition)) return false;
             var origin = Vec3.atBottomCenterOf(worldPosition).add(0, PIVOT, 0);
@@ -226,6 +230,7 @@ public final class ArcSentry {
                         BlockPos.containing(path.maxX,path.maxY,path.maxZ))) continue;
                 var trace = new ClipContext(origin, target, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty());
                 if (sl.clip(trace).getType() != HitResult.Type.MISS) continue;
+                patrol.found();
                 // In a surge, approaching skimmers jam normal tracking for the first 1.5 seconds.
                 if (raid.surge && raid.lifetime > (focused()?118:114)) {
                     if (raid.lifetime % 2 == 0) {
@@ -248,6 +253,7 @@ public final class ArcSentry {
                 sl.playSound(null, worldPosition, SoundEvents.TRIDENT_THROW.value(), SoundSource.BLOCKS, .55f, 1.75f);
                 return true;
             }
+            patrol.missed(now,5,raid.signal?10:20);
             return false;
         }
 
@@ -269,6 +275,7 @@ public final class ArcSentry {
         @Override public int receiveEnergy(int amount, boolean simulate) {
             if (!canReceive() || amount <= 0) return 0;
             int accepted = Math.min(CAPACITY - energy, Math.min(256, amount));
+            accepted=OutpostService.intake(level,worldPosition,RADIUS,true,grid,accepted,simulate);
             if (!simulate && accepted > 0) { energy += accepted; setChanged(); }
             return accepted;
         }

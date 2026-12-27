@@ -4,7 +4,7 @@ import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.chat.Component;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -21,8 +21,10 @@ final class GridRouter {
     static final class Index {
         final Map<BlockPos,Circuit> lookup=new HashMap<>();
         final Map<Long,Set<Circuit>> chunks=new HashMap<>();
+        long revision;
         void discard(Circuit c) {
             if(c==null||!c.live)return;
+            revision++;
             c.live=false;
             for(var pos:c.nodes)lookup.remove(pos,c);
             for(long pos:c.chunks){
@@ -32,27 +34,35 @@ final class GridRouter {
         }
     }
     private static Index index(ServerLevel world){ return LEVELS.computeIfAbsent(world,k->new Index()); }
+    static long revision(ServerLevel world){return index(world).revision;}
     static void invalidate(ServerLevel level,BlockPos pos){
         Index ix=LEVELS.get(level);
         if(ix==null)return;
+        ix.revision++;
         ix.discard(ix.lookup.get(pos));
         for(Direction d:Direction.values())ix.discard(ix.lookup.get(pos.relative(d)));
     }
     static void changed(ChunkEvent event){
         if(!(event.getLevel() instanceof ServerLevel world))return;
         Index ix=LEVELS.get(world);if(ix==null)return;
+        ix.revision++;
         Set<Circuit> touched=ix.chunks.get(event.getChunk().getPos().toLong());
         if(touched!=null)List.copyOf(touched).forEach(ix::discard);
     }
     record Socket(BlockPos point,Direction face,int length){}
     static final class Circuit {
         final Set<BlockPos> nodes=new HashSet<>();
+        // Cache positions, never block entities. Re-read mode and direction before crossing a transformer.
+        final Set<BlockPos> transformers=new LinkedHashSet<>();
         final Set<Long> chunks=new HashSet<>();
         final Map<BlockPos,List<Socket>> ports=new LinkedHashMap<>();
         final int tier;
         final GridPhysics.Meter meter;
         boolean live=true,blown,insulated=true;
         BlockPos first;
+        long sampleAt=Long.MIN_VALUE,request,load,primary;
+        long ratedAt=Long.MIN_VALUE,ratedRevision;
+        int grade;
         Circuit(int tier){this.tier=tier;meter=new GridPhysics.Meter(tier);}
         List<Socket> paths(ServerLevel world,BlockPos start){
             if(ports.containsKey(start))return ports.get(start);
@@ -84,7 +94,7 @@ final class GridRouter {
     static Circuit network(ServerLevel world,BlockPos start){
         Index ix=index(world);
         Circuit old=ix.lookup.get(start);
-        if(old!=null)return old;
+        if(old!=null)return rated(world,old);
         if(!world.hasChunkAt(start)||!(world.getBlockState(start).getBlock() instanceof PowerGrid.Cable wire))return null;
         var settings=GridSettings.get(world);
         Circuit c=new Circuit(wire.tier);
@@ -102,13 +112,125 @@ final class GridRouter {
                 var next=pos.relative(direction);
                 c.chunks.add(ChunkPos.asLong(next));
                 if(c.nodes.contains(next)||!world.hasChunkAt(next))continue;
-                if(world.getBlockState(next).getBlock() instanceof PowerGrid.Cable other && other.tier==wire.tier){
+                var neighbor=world.getBlockState(next).getBlock();
+                if(neighbor instanceof PowerGrid.Cable other && other.tier==wire.tier){
                     c.nodes.add(next);q.add(next);
-                }
+                }else if(neighbor instanceof Substation.Plant hub && hub.generation==0)c.transformers.add(next);
             }
         }
         for(long key:c.chunks)ix.chunks.computeIfAbsent(key,k->new HashSet<>()).add(c);
+        return rated(world,c);
+    }
+
+    private static Circuit rated(ServerLevel world,Circuit c){
+        if(!c.transformers.isEmpty()&&(c.ratedAt!=world.getGameTime()||c.ratedRevision!=revision(world))){
+            c.grade=protocol(world,c);
+            c.meter.protocol(c.grade);
+            c.ratedAt=world.getGameTime();
+            c.ratedRevision=revision(world);
+        }
         return c;
+    }
+
+    /** A hub authorizes only the bus on its arrow, never its input or an adjacent parallel bus. */
+    static int protocol(ServerLevel world,Circuit c){
+        int grade=0;
+        for(var pos:c.transformers){
+            if(!world.hasChunkAt(pos)||!(world.getBlockEntity(pos) instanceof Substation.Unit hub)
+                ||!hub.transformer()||hub.outputTier()!=c.tier||!c.nodes.contains(pos.relative(hub.out())))continue;
+            grade=Math.max(grade,hub.protocol(world));
+        }
+        return grade;
+    }
+
+    static int bankProtocol(ServerLevel world,BlockPos pos,int band){
+        int result=0;
+        for(var d:Direction.values()){
+            var cable=pos.relative(d);
+            if(!world.hasChunkAt(cable)||!(world.getBlockState(cable).getBlock() instanceof PowerGrid.Cable wire)
+                ||wire.tier!=band)continue;
+            var c=network(world,cable);
+            if(c!=null)result=Math.max(result,c.grade);
+        }
+        return result;
+    }
+
+    /** Only follow the two matched faces. A cable touching the side of a transformer is a different grid. */
+    private static Circuit opposite(ServerLevel world,Circuit branch,BlockPos pos) {
+        if(!world.hasChunkAt(pos)||!(world.getBlockEntity(pos) instanceof Substation.Unit u)||!u.transformer())return null;
+        var back=pos.relative(u.out().getOpposite());
+        var front=pos.relative(u.out());
+        boolean upstream=branch.nodes.contains(back)&&branch.tier==u.inputTier();
+        if(!upstream&&!(branch.nodes.contains(front)&&branch.tier==u.outputTier()))return null;
+        var other=network(world,upstream?front:back);
+        return other!=null&&other.tier==(upstream?u.outputTier():u.inputTier())?other:null;
+    }
+
+    /** A dark line has no feeder to poll its loads. Only the open scope needs this simulation. */
+    private static long restingLoad(ServerLevel world,Circuit branch,Set<BlockPos> seen){
+        long load=0;
+        for(var socket:branch.paths(world,branch.first)){
+            var pos=socket.point;
+            if(seen.contains(pos)||!world.hasChunkAt(pos))continue;
+            var entity=world.getBlockEntity(pos);
+            if(entity instanceof PowerGrid.Bank||entity instanceof Substation.Unit||entity instanceof TieredPower.ExchangerBE)continue;
+            int band=inputTier(entity);
+            if(band>=0&&band!=branch.tier)continue;
+            var port=world.getCapability(Capabilities.EnergyStorage.BLOCK,pos,socket.face);
+            if(port==null||!port.canReceive())continue;
+            int limit=branch.meter.rating*2;
+            int ask=Math.clamp(port.receiveEnergy(limit,true),0,limit);
+            if(ask>0){seen.add(pos);load+=ask;}
+        }
+        return load;
+    }
+
+    /** The server chooses the starting circuit. No dimension-wide scan, chunk tickets or client coordinates. */
+    static void diagnose(ServerLevel world,Circuit start,BlockPos observer,CompoundTag data){
+        var visited=new LinkedHashSet<Circuit>();
+        var queue=new ArrayDeque<Circuit>();
+        var idleLoads=new HashSet<BlockPos>();
+        visited.add(start);queue.add(rated(world,start));
+        long now=world.getGameTime(),demand=0,generation=0,peak=0;
+        Circuit worst=start;
+        while(!queue.isEmpty()){
+            var line=queue.remove();
+            for(var hub:line.transformers){
+                var next=opposite(world,line,hub);
+                if(next!=null&&visited.add(next))queue.add(next);
+            }
+            var m=line.meter;
+            boolean live=line.sampleAt>=now-1&&line.sampleAt<=now&&!line.blown&&now>=m.tripUntil;
+            long load=live?line.load:restingLoad(world,line,idleLoads);
+            long ask=live?Math.max(line.request,m.used):load;
+            // A blocked or overloaded branch cannot be fixed by adding another generator.
+            if(!line.blown&&now>=m.tripUntil)demand+=Math.min(load,m.rating);
+            if(live)generation+=line.primary;
+            if(ask*worst.meter.rating>peak*m.rating ||
+                    ask*worst.meter.rating==peak*m.rating&&line.first.compareTo(worst.first)<0){
+                peak=ask;worst=line;
+            }
+        }
+        int count=0;
+        BlockPos closest=null;
+        var lookup=index(world).lookup;
+        for(long key:GridSettings.get(world).fuses){
+            BlockPos pos=BlockPos.of(key);
+            if(!visited.contains(lookup.get(pos)))continue;
+            count++;
+            if(closest==null||observer.distSqr(pos)<observer.distSqr(closest)
+                    ||observer.distSqr(pos)==observer.distSqr(closest)&&pos.compareTo(closest)<0)closest=pos;
+        }
+        data.putInt("Branches",visited.size());
+        data.putInt("PeakBand",worst.tier);
+        data.putLong("PeakAt",worst.first.asLong());
+        data.putLong("PeakPct",Math.ceilDiv(peak*100,worst.meter.rating));
+        data.putInt("FuseCount",count);
+        if(closest!=null)data.putLong("FuseAt",closest.asLong());
+        data.putLong("Gap",Math.max(0,demand-generation));
+        data.putLong("Demand",demand);data.putLong("Primary",generation);
+        data.putInt("Limit",start.meter.rating);
+        data.putInt("Protocol",start.grade);
     }
     static int outputTier(BlockEntity entity) {
         if(entity instanceof PowerGrid.Bank b)return b.tier;
@@ -139,7 +261,7 @@ final class GridRouter {
         if(be instanceof TieredPower.ExchangerBE)return 0;
         return -1;
     }
-    private record Consumer(IEnergyStorage handler,Circuit network,int efficiency,int priority,int demand){}
+    private record Consumer(IEnergyStorage handler,Circuit network,int efficiency,int priority,int demand,boolean transformer){}
     private static void endpoint(ServerLevel w,BlockPos source,Map<BlockPos,Consumer> found,Socket link,Circuit c,
                                  int band,boolean bank,int available,GridSettings settings,boolean simulate){
         BlockPos pos=link.point;
@@ -167,7 +289,12 @@ final class GridRouter {
         int demand=Math.clamp(port.receiveEnergy(possible,true),0,possible);
         if(demand<=0)return;
         int group=be instanceof PowerGrid.Bank?3:settings.priority.getOrDefault(pos.asLong(),priority(be));
-        found.put(pos,new Consumer(port,c,efficiency,group,GridPhysics.required(demand,efficiency)));
+        if(be instanceof TieredPower.PriorityLoad load){
+            int emergency=load.distributionPriority();
+            if(emergency>=0&&emergency<=2)group=emergency;
+        }
+        found.put(pos,new Consumer(port,c,efficiency,group,GridPhysics.required(demand,efficiency),
+            be instanceof Substation.Unit u&&u.transformer()));
     }
     static int distribute(ServerLevel w,BlockPos source,BlockPos feeder,int amount,boolean simulate,boolean bank){
         if(amount<=0||!w.getServer().isSameThread()||ROUTING.get()!=null||!w.hasChunkAt(source))return 0;
@@ -205,9 +332,17 @@ final class GridRouter {
                 boolean survey=!simulate&&!bank&&!c.meter.surveyed;
                 int quote=c.meter.rating*2;
                 for(var socket:c.paths(w,next))endpoint(w,source,found,socket,c,c.tier,bank,quote,cfg,simulate);
-                if(survey){
-                    c.meter.surveyed=true;
-                    for(var device:found.values())if(device.network==c&&device.priority<3)c.meter.request(tick,device.demand);
+                if(!simulate&&(survey||c.sampleAt!=tick)){
+                    // Observe battery-only ticks too. Neither an accumulator nor a second transformer
+                    // is a new power plant. Do not count transformer input and final demand twice.
+                    if(c.sampleAt!=tick){c.sampleAt=tick;c.primary=0;}
+                    c.request=c.load=0;
+                    if(survey)c.meter.surveyed=true;
+                    for(var device:found.values())if(device.network==c&&device.priority<3){
+                        if(survey)c.meter.request(tick,device.demand);
+                        c.request+=device.demand;
+                        if(!device.transformer)c.load+=device.demand;
+                    }
                 }
             }
             if(feeder==null && !(unit instanceof Substation.Unit m&&m.transformer())){
@@ -263,6 +398,8 @@ final class GridRouter {
                         else {
                             c.meter.record(tick,debit,moved);
                             c.meter.trace(bank,target.priority==3,unit instanceof TieredPower.SolarBE,debit,moved);
+                            if(!bank&&!(unit instanceof TieredPower.ExchangerBE)
+                                    &&!(unit instanceof Substation.Unit step&&step.transformer()))c.primary+=debit;
                         }
                     }
                     paid+=debit;

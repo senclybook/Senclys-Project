@@ -120,6 +120,7 @@ final class GridConsole{
         data.putInt("Sources",suppliers);data.putInt("Loads",sinks);
         data.putLong("Bank",bank);data.putLong("Storage",storage);
         data.putInt("Daylight",watt);data.putString("State",state(line,now,mismatch));
+        GridRouter.diagnose(w,line,p.blockPosition(),data);
         scopes.put(p,new Scope(scope.id,scope.level,scope.pos,now+100,now));
         PacketDistributor.sendToPlayer(p,new Sample(data));
     }

@@ -15,6 +15,7 @@ import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import plan.sencly.research.Research;
 
@@ -25,39 +26,16 @@ import plan.sencly.research.Research;
 @EventBusSubscriber(modid = "sencly")
 public final class FactoryTelemetry {
     private FactoryTelemetry() {}
-    static final int WINDOW_SECONDS = 60;
-    private static final int MAX_ITEMS = 36, MAX_DIMS = 12, MAX_ALERTS = 32;
+    public static final int WINDOW_SECONDS = SteadyWindow.SECONDS;
+    private static final String ACID = "sencly:sulfuric_solution";
+    /** Targets are net items per game minute, except industrial acid (mB/min). */
+    public static final Map<String, Integer> TARGETS = Map.of(
+        "create:iron_sheet", 60, "sencly:copper_wire", 120,
+        ACID, 6000, "sencly:refined_fuel", 30,
+        "sencly:power_data", 60, "sencly:material_data", 48, "sencly:fabrication_data", 24);
+    private static final int MAX_ITEMS = 512, MAX_DIMS = 12, MAX_ALERTS = 32;
 
     static volatile Snapshot latest;
-
-    private static final class Counter {
-        final int[] produced = new int[WINDOW_SECONDS];
-        final int[] consumed = new int[WINDOW_SECONDS];
-        final long[] stamped = new long[WINDOW_SECONDS];
-
-        void add(long sec, int prod, int cons) {
-            int slot = (int) Math.floorMod(sec, WINDOW_SECONDS);
-            if (stamped[slot] != sec) {
-                stamped[slot] = sec;
-                produced[slot] = 0;
-                consumed[slot] = 0;
-            }
-            produced[slot] += prod;
-            consumed[slot] += cons;
-        }
-
-        int totalProduced(long nowSec) {
-            int sum = 0;
-            for (int i = 0; i < WINDOW_SECONDS; i++) if (nowSec - stamped[i] < WINDOW_SECONDS) sum += produced[i];
-            return sum;
-        }
-
-        int totalConsumed(long nowSec) {
-            int sum = 0;
-            for (int i = 0; i < WINDOW_SECONDS; i++) if (nowSec - stamped[i] < WINDOW_SECONDS) sum += consumed[i];
-            return sum;
-        }
-    }
 
     private static final class PowerWindow {
         long currentSec = Long.MIN_VALUE;
@@ -97,7 +75,7 @@ public final class FactoryTelemetry {
     private record StationEntry(String dim, BlockPos pos, boolean interstellar, String status, int energyPct, long seenSec) {}
 
     private static final class TeamBoard {
-        final Map<String, Counter> items = new HashMap<>();
+        final Map<String, SteadyWindow> items = new HashMap<>();
         final Map<String, PowerWindow> dims = new HashMap<>();
         final Map<String, StationEntry> stations = new HashMap<>();
     }
@@ -109,7 +87,7 @@ public final class FactoryTelemetry {
         String id = BuiltInRegistries.ITEM.getKey(item).toString();
         long sec = level.getServer().overworld().getGameTime() / 20L;
         BOARDS.computeIfAbsent(team, k -> new TeamBoard())
-            .items.computeIfAbsent(id, k -> new Counter()).add(sec, amount, 0);
+            .items.computeIfAbsent(id, k -> new SteadyWindow()).add(sec, amount, 0);
     }
 
     public static void consumed(ServerLevel level, UUID team, Item item, int amount) {
@@ -117,7 +95,22 @@ public final class FactoryTelemetry {
         String id = BuiltInRegistries.ITEM.getKey(item).toString();
         long sec = level.getServer().overworld().getGameTime() / 20L;
         BOARDS.computeIfAbsent(team, k -> new TeamBoard())
-            .items.computeIfAbsent(id, k -> new Counter()).add(sec, 0, amount);
+            .items.computeIfAbsent(id, k -> new SteadyWindow()).add(sec, 0, amount);
+    }
+
+    /** Called only after the plant commits its tanks. Transfers between vessels never count. */
+    static void processFluids(ServerLevel level, UUID team, ProcessRecipe recipe, int batches) {
+        if (team == null || batches <= 0) return;
+        int output = 0, input = 0;
+        for (var f : recipe.discharges()) {
+            if (ACID.equals(BuiltInRegistries.FLUID.getKey(f.getFluid()).toString())) output += f.getAmount() * batches;
+        }
+        for (var f : recipe.feeds()) {
+            if (ACID.equals(BuiltInRegistries.FLUID.getKey(f.getFluid()).toString())) input += f.getAmount() * batches;
+        }
+        if (output == 0 && input == 0) return;
+        BOARDS.computeIfAbsent(team, k -> new TeamBoard()).items.computeIfAbsent(ACID, k -> new SteadyWindow())
+            .add(level.getServer().overworld().getGameTime() / 20L, output, input);
     }
 
     public static void power(ServerLevel level, UUID team, int generated, int delivered) {
@@ -137,9 +130,37 @@ public final class FactoryTelemetry {
             .stations.put(key, new StationEntry(dim, pos.immutable(), interstellar, status, Math.clamp(energyPct, 0, 100), sec));
     }
 
-    public static void clearAll() { BOARDS.clear(); }
+    public static void clearAll() { BOARDS.clear(); latest = null; }
 
-    public record ItemRow(String itemId, int producedPerMin, int consumedPerMin) {}
+    @SubscribeEvent
+    public static void stopped(ServerStoppedEvent event) { clearAll(); }
+
+    /**
+     * Server-thread query. Returns zero until the first ten seconds are verified.
+     * Counts only completed seconds. Does not create a team, update state or grant progress.
+     */
+    public static int steadySeconds(ServerLevel level, UUID team, String material, int targetPerMinute) {
+        if (targetPerMinute <= 0) throw new IllegalArgumentException("Expected positive net rate");
+        if (level == null || team == null || material == null) return 0;
+        var board = BOARDS.get(team);
+        var counter = board == null ? null : board.items.get(material);
+        return counter == null ? 0 : counter.steadySeconds(
+            level.getServer().overworld().getGameTime() / 20L, targetPerMinute);
+    }
+
+    public static boolean sustained(ServerLevel level, UUID team, String material, int targetPerMinute) {
+        return steadySeconds(level, team, material, targetPerMinute) == WINDOW_SECONDS;
+    }
+
+    public static boolean sustained(ServerLevel level, UUID team, String material) {
+        Integer target = material == null ? null : TARGETS.get(material);
+        return target != null && sustained(level, team, material, target);
+    }
+
+    public record ItemRow(String itemId, int producedPerMin, int consumedPerMin, int steadySeconds) {
+        int target() { return TARGETS.getOrDefault(itemId, 0); }
+        int net() { return producedPerMin - consumedPerMin; }
+    }
     public record PowerRow(String dimension, int genPerTick, int deliveredPerTick) {}
     public record AlertRow(String dimension, BlockPos pos, boolean interstellar, String status, int energyPct) {}
 
@@ -164,6 +185,7 @@ public final class FactoryTelemetry {
                 b.writeUtf(r.itemId, 128);
                 b.writeVarInt(r.producedPerMin);
                 b.writeVarInt(r.consumedPerMin);
+                b.writeByte(r.steadySeconds);
             }
             b.writeVarInt(power.size());
             for (var p : power) {
@@ -186,7 +208,7 @@ public final class FactoryTelemetry {
             String teamName = b.readUtf(64);
             int nItems = Math.min(b.readVarInt(), MAX_ITEMS);
             var items = new ArrayList<ItemRow>(nItems);
-            for (int i = 0; i < nItems; i++) items.add(new ItemRow(b.readUtf(128), b.readVarInt(), b.readVarInt()));
+            for (int i = 0; i < nItems; i++) items.add(new ItemRow(b.readUtf(128), b.readVarInt(), b.readVarInt(), b.readUnsignedByte()));
             int nPower = Math.min(b.readVarInt(), MAX_DIMS);
             var power = new ArrayList<PowerRow>(nPower);
             for (int i = 0; i < nPower; i++) power.add(new PowerRow(b.readUtf(128), b.readVarInt(), b.readVarInt()));
@@ -201,7 +223,7 @@ public final class FactoryTelemetry {
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        var reg = event.registrar("1");
+        var reg = event.registrar("2");
         reg.playToClient(Snapshot.TYPE, Snapshot.CODEC, (snap, ctx) -> latest = snap);
         reg.playToServer(Request.TYPE, Request.CODEC, (req, ctx) -> {
             if (!(ctx.player() instanceof ServerPlayer sp) || !sp.isAlive() || sp.isSpectator()) return;
@@ -214,17 +236,30 @@ public final class FactoryTelemetry {
         String name = team == null ? "" : Research.teamName(p);
         if (team != null && open) Research.record(p.serverLevel(), team, "telemetry_opened");
         long nowSec = p.serverLevel().getServer().overworld().getGameTime() / 20L;
+        PacketDistributor.sendToPlayer(p, snapshot(team, name, open, nowSec));
+    }
+
+    static Snapshot snapshot(UUID team, String name, boolean open, long nowSec) {
         var board = team == null ? null : BOARDS.get(team);
         var items = new ArrayList<ItemRow>();
         var power = new ArrayList<PowerRow>();
         var alerts = new ArrayList<AlertRow>();
+        // Keep the core targets searchable even before commissioning or in a very busy factory.
+        for (var target : TARGETS.entrySet()) {
+            var counter = board == null ? null : board.items.get(target.getKey());
+            items.add(counter == null ? new ItemRow(target.getKey(), 0, 0, 0)
+                : new ItemRow(target.getKey(), counter.totalProduced(nowSec), counter.totalConsumed(nowSec),
+                    counter.steadySeconds(nowSec, target.getValue())));
+        }
         if (board != null) {
             for (var e : board.items.entrySet()) {
+                if (TARGETS.containsKey(e.getKey())) continue;
                 int prod = e.getValue().totalProduced(nowSec);
                 int cons = e.getValue().totalConsumed(nowSec);
-                if (prod > 0 || cons > 0) items.add(new ItemRow(e.getKey(), prod, cons));
+                if (prod > 0 || cons > 0) items.add(new ItemRow(e.getKey(), prod, cons, 0));
             }
-            items.sort(Comparator.comparingInt((ItemRow r) -> r.producedPerMin + r.consumedPerMin).reversed());
+            items.subList(TARGETS.size(), items.size()).sort(
+                Comparator.comparingLong((ItemRow r) -> (long) r.producedPerMin + r.consumedPerMin).reversed());
             if (items.size() > MAX_ITEMS) items = new ArrayList<>(items.subList(0, MAX_ITEMS));
 
             for (var e : board.dims.entrySet()) {
@@ -243,7 +278,7 @@ public final class FactoryTelemetry {
                 .thenComparing(AlertRow::dimension));
             if (alerts.size() > MAX_ALERTS) alerts = new ArrayList<>(alerts.subList(0, MAX_ALERTS));
         }
-        PacketDistributor.sendToPlayer(p, new Snapshot(open, name, items, power, alerts));
+        return new Snapshot(open, name, List.copyOf(items), List.copyOf(power), List.copyOf(alerts));
     }
 
     private static int alertSeverity(String status) {

@@ -402,8 +402,7 @@ public final class StarshipEntity extends Entity {
         float yawDiff = Mth.wrapDegrees(targetYaw - getYRot());
         setYRot(getYRot() + yawDiff * 0.32f);
         setXRot(Mth.lerp(0.32f, getXRot(), targetPitch));
-        float desiredRoll = Mth.clamp(-yawDiff * 1.4f - inputStrafe * 18.0f, -35.0f, 35.0f);
-        float nextRoll = Mth.lerp(0.25f, getRollDegrees(), desiredRoll);
+        float nextRoll = StarspaceMath.bank(getRollDegrees(),yawDiff,inputStrafe);
         entityData.set(DATA_ROLL, Math.round(nextRoll * 10.0f));
 
         boolean inSpace = isInStarSpace();
@@ -417,11 +416,12 @@ public final class StarshipEntity extends Entity {
 
         Vec3 vel = getDeltaMovement();
         if (inSpace) {
+            if(tickCount%100==0)FlightChart.updateInstruments(pilot);
+            var bodies = StarspaceMath.visible(StarshipNet.serverBodies(pilot.server), StarspaceMath.systemOf(getX()));
+            var locked = StarspaceMath.targetUnderReticle(bodies, getX(), getY(), getZ(), look.x, look.y, look.z, 11.0);
             if (pulsing) {
                 Vec3 pulseDir = look;
                 // Gentle target lock guidance toward planet under reticle (current star system only)
-                var bodies = StarspaceMath.visible(StarshipNet.serverBodies(pilot.server), StarspaceMath.systemOf(getX()));
-                var locked = StarspaceMath.targetUnderReticle(bodies, getX(), getY(), getZ(), look.x, look.y, look.z, 10.0);
                 if (locked.isPresent() && locked.get().landable()) {
                     var target = locked.get();
                     Vec3 toTarget = new Vec3(target.x() - getX(), target.y() - getY(), target.z() - getZ()).normalize();
@@ -448,6 +448,16 @@ public final class StarshipEntity extends Entity {
                 }
                 if (!pilot.isCreative() && accel.lengthSqr() > 1e-4 && tickCount % 16 == 0) {
                     setFuel(getFuel() - 1);
+                }
+            }
+            // Brake only inward motion. Reverse thrust, strafe and manual course changes remain available.
+            if(locked.isPresent()&&locked.get().landable()){
+                var target=locked.get();
+                var delta=new Vec3(target.x()-getX(),target.y()-getY(),target.z()-getZ());
+                double gap=delta.length()-target.atmoRadius();
+                if(gap<StarspaceMath.APPROACH_RANGE){
+                    Vec3 axis=delta.normalize();
+                    vel=vel.subtract(axis.scale(StarspaceMath.braking(gap,vel.dot(axis))));
                 }
             }
             // Soft altitude envelope in star_space
@@ -755,7 +765,17 @@ public final class StarshipEntity extends Entity {
         new Vec3(0, 4, 0), new Vec3(4, 0, 0), new Vec3(-4, 0, 0),
         new Vec3(0, 0, 4), new Vec3(0, 0, -4), new Vec3(0, -4, 0));
 
+    boolean clearDescent(ServerLevel dest,LandingSurvey.Site site){
+        var foot=new Vec3(site.x()+.5,site.y(),site.z()+.5);
+        var hull=getBoundingBox().move(foot.subtract(position()));
+        var column=hull.expandTowards(0,StarspaceMath.REENTRY_ALTITUDE-site.y()+.85,0);
+        return dest.getEntitiesOfClass(StarshipEntity.class,column).isEmpty()
+            &&!dest.getBlockCollisions(this,column).iterator().hasNext();
+    }
     private Vec3 safeTransitArrival(ServerLevel dest, Vec3 intended) {
+        // A lateral fallback would bypass the verified landing footprint.
+        if(!dest.dimension().equals(STAR_SPACE_KEY))
+            return hasArrivalClearance(dest,intended,.85)?intended:null;
         for (Vec3 offset : TRANSIT_ARRIVAL_OFFSETS) {
             Vec3 candidate = intended.add(offset);
             // The seated pilot's head extends above the hull's collision shape.

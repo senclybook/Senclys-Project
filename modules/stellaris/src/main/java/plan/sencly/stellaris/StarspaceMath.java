@@ -30,6 +30,40 @@ public final class StarspaceMath {
 
     public static final double PLANET_MAX_SPEED = 1.25;       // ~25 m/s atmospheric flight
 
+    // Smoothstep keeps the radial limit continuous at both ends, including boosted pulse flight.
+    static final double APPROACH_RANGE=160;
+    static double approachSpeed(double clearance){
+        double t=Math.clamp(clearance/APPROACH_RANGE,0,1);
+        return .85+(8.5*1.35-.85)*t*t*(3-2*t);
+    }
+    static double braking(double clearance,double closingSpeed){
+        return clearance>=APPROACH_RANGE?0:Math.max(0,closingSpeed-approachSpeed(clearance));
+    }
+    static int arrivalSeconds(double clearance,double closedLastTick,double speed){
+        // Client position interpolation can jump after a teleport. Never exceed the synced hull speed.
+        double closing=Math.min(speed,20*closedLastTick);
+        return closing<.1?-1:Math.max(1,(int)Math.ceil(clearance/closing));
+    }
+    record Caption(int x,int y,int width){}
+    /** Move colliding captions one row at a time. Omit low-priority text when no row fits. */
+    static int captionRow(List<Caption> drawn,int x,int width,int preferred,int top,int bottom){
+        int anchor=Math.clamp(preferred,top,bottom);
+        search:for(int i=0;i<=2*drawn.size();i++){
+            int y=anchor+((i+1)/2)*(i%2==1?-14:14);
+            if(y<top||y>bottom)continue;
+            for(var c:drawn)if(x<c.x+c.width+7&&x+width+7>c.x&&Math.abs(y-c.y)<13)continue search;
+            drawn.add(new Caption(x,y,width));
+            return y;
+        }
+        return -1;
+    }
+    static float bank(float current,float yawError,int strafe){
+        float requested=Math.clamp(-yawError*1.4f-strafe*18f,-35f,35f);
+        boolean neutral=strafe==0&&Math.abs(yawError)<.20f;
+        float next=neutral?current*.68f:current+.25f*(requested-current);
+        return neutral&&Math.abs(next)<.2f?0:next;
+    }
+
     public record Body(
         String id,
         String label,

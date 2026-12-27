@@ -14,6 +14,8 @@ import plan.sencly.research.Research;
 final class FlightRoute {
     private final StarshipEntity ship;
     private int nextWarning;
+    private int nextSurvey;
+    private ServerLevel failedLanding;
     FlightRoute(StarshipEntity ship){this.ship=ship;}
     void warn(ServerPlayer p,String id,Object... args){
         if(ship.tickCount<nextWarning)return;
@@ -85,16 +87,11 @@ final class FlightRoute {
         boolean stranded=ship.getFuel()<220||far&&pilot.getInventory().countItem(Sencly.WARPER.get())==0;
         if(!legacy&&!invalid&&!stranded&&!pilot.isCreative())return false;
         var home=pilot.server.overworld();
-        var spawn=home.getSharedSpawnPos();
-        var saved=ship.returnCoords.get(SectorAtlas.dimension(0));
         int before=ship.hold.integrity;
         boolean done=false;
         try{
             if(!legacy&&!invalid&&!pilot.isCreative()){ship.hold.integrity=Math.max(1,before-25);ship.syncHoldState();}
-            if(saved!=null)done=ship.transferWithPilot(pilot,home,new Vec3(saved[0],StarspaceMath.REENTRY_ALTITUDE,saved[1]),
-                ship.getYRot(),18,ship.getFuel(),90);
-            if(!done)done=ship.transferWithPilot(pilot,home,new Vec3(spawn.getX()+.5,StarspaceMath.REENTRY_ALTITUDE,spawn.getZ()+.5),
-                ship.getYRot(),18,ship.getFuel(),90);
+            done=descend(pilot,home,18);
             if(done&&pilot.getVehicle() instanceof StarshipEntity arrived)arrived.hold.cancelReceipt();
         }finally{if(!done){ship.hold.integrity=before;ship.syncHoldState();}}
         return done;
@@ -118,12 +115,51 @@ final class FlightRoute {
         }
         var dest=pilot.server.getLevel(ResourceKey.create(Registries.DIMENSION,ResourceLocation.parse(target.dimensionId())));
         if(dest==null){warn(pilot,"unavailable");repel(target,1.6);return;}
-        var saved=ship.returnCoords.get(target.dimensionId());
-        double x=PlanetSurface.LANDING_X+.5,z=PlanetSurface.LANDING_Z+.5;
-        if(saved!=null){x=saved[0];z=saved[1];}
-        else if(slot==0){var pad=dest.getSharedSpawnPos();x=pad.getX()+.5;z=pad.getZ()+.5;}
-        if(ship.transferWithPilot(pilot,dest,new Vec3(x,StarspaceMath.REENTRY_ALTITUDE,z),ship.getYRot(),16,ship.getFuel(),90))
-            FlightChart.tell(pilot,"enter",target.label());
+        if(descend(pilot,dest,16))FlightChart.tell(pilot,"enter",target.label());
+        else if(pilot.getVehicle()==ship)repel(target,1.6);
+    }
+    private boolean descend(ServerPlayer pilot,ServerLevel dest,float pitch){
+        if(dest==failedLanding&&ship.tickCount<nextSurvey)return false;
+        var saved=ship.returnCoords.get(dest.dimension().location().toString());
+        var pad=dest.dimension()==Level.OVERWORLD?dest.getSharedSpawnPos()
+            :new BlockPos(PlanetSurface.LANDING_X,PlanetSurface.LANDING_Y,PlanetSurface.LANDING_Z);
+        var preferred=saved==null?pad:BlockPos.containing(saved[0],0,saved[1]);
+        var site=landing(dest,preferred);
+        if(site==null&&(preferred.getX()!=pad.getX()||preferred.getZ()!=pad.getZ()))site=landing(dest,pad);
+        if(site==null){
+            failedLanding=dest;
+            nextSurvey=ship.tickCount+60;
+            if(ship.tickCount>=nextWarning){
+                nextWarning=ship.tickCount+60;
+                pilot.sendSystemMessage(NavText.text("unsafe"));
+            }
+            return false;
+        }
+        failedLanding=null;
+        return ship.transferWithPilot(pilot,dest,new Vec3(site.x()+.5,StarspaceMath.REENTRY_ALTITUDE,site.z()+.5),
+            ship.getYRot(),pitch,ship.getFuel(),90);
+    }
+    LandingSurvey.Site landing(ServerLevel dest,BlockPos pad){
+        if(!dest.getWorldBorder().isWithinBounds(pad))return null;
+        // Prime the requested footprint (at most four chunks). Prefer already loaded alternatives.
+        for(int x=(pad.getX()-4)>>4;x<=((pad.getX()+4)>>4);x++)
+            for(int z=(pad.getZ()-4)>>4;z<=((pad.getZ()+4)>>4);z++)dest.getChunk(x,z);
+        var result=scan(dest,pad);
+        if(result!=null)return result;
+        // The generated pad is centered in a single chunk. With a blocked center no 9x9 area fits
+        // inside that chunk. Open at most one adjoining chunk, without retaining a forced ticket.
+        int step=(pad.getX()&15)<8?16:-16;
+        for(int dx:new int[]{step,-step}){
+            var side=pad.offset(dx,0,0);
+            if(!dest.getWorldBorder().isWithinBounds(side)||dest.hasChunkAt(side))continue;
+            dest.getChunkAt(side);
+            return scan(dest,pad);
+        }
+        return null;
+    }
+    private LandingSurvey.Site scan(ServerLevel dest,BlockPos pad){
+        return LandingSurvey.find(pad.getX(),pad.getZ(),(x,z)->PlanetStructures.landingFloor(dest,x,z),
+            site->ship.clearDescent(dest,site));
     }
     private void repel(StarspaceMath.Body target,double amount){
         var dir=ship.position().subtract(target.x(),target.y(),target.z());

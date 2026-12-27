@@ -112,6 +112,7 @@ public final class OutpostService {
         }
         var raid = new Raid(route.front,surge,p.getUUID(),offworld(level));
         if (gridStart) {
+            raid.plates=0;
             raid.spent += DefenseTurrets.ShieldBE.CHARGE_COST;
             plan.sencly.research.Research.record(level, plan.sencly.research.Research.teamId(p), "shield_online");
         }
@@ -119,6 +120,66 @@ public final class OutpostService {
         Relay.refresh(level,route,route.front);
         DefenseNet.invalidate(level);
         tell(p,tr(surge?"raid.surge_on":"raid.started"));
+        raid.warn(level);
+    }
+
+    private static Raid shortage(Level level,BlockPos pos,int radius) {
+        if (!(level instanceof ServerLevel world) || !supported(world) || !world.getServer().isSameThread()) return null;
+        var raid=active(Route.get(world));
+        return raid!=null && raid.pressure!=DefensePolicy.CLEAR && pos.distSqr(raid.front)<=radius*radius ? raid : null;
+    }
+
+    /** Only the front relay (radius zero) and undercharged shields preempt the normal grid order. */
+    static int priority(net.minecraft.world.level.block.entity.BlockEntity device,int radius) {
+        if(device.isRemoved())return -1;
+        var pos=device.getBlockPos();
+        var raid=shortage(device.getLevel(),pos,radius);
+        if(raid==null)return -1;
+        if(device instanceof Relay.Station station)
+            return DefensePolicy.corePriority(raid.pressure,station.getEnergyStored(),DefensePolicy.RELAY_RESERVE);
+        if(device instanceof DefenseTurrets.ShieldBE shield) {
+            if(raid.shield>=DefenseTurrets.ShieldBE.MAX_ENERGY_SHIELDS || device.getLevel().hasNeighborSignal(pos))return -1;
+            return DefensePolicy.corePriority(raid.pressure,shield.getEnergyStored(),DefenseTurrets.ShieldBE.CHARGE_COST);
+        }
+        return DefensePolicy.weaponPriority(raid.pressure,device instanceof ArcSentry.Battery,pos.distSqr(raid.front));
+    }
+
+    static int intake(Level level, BlockPos pos, int radius, boolean arc, DefensePolicy.Gate gate, int request, boolean simulate) {
+        var raid=shortage(level,pos,radius);
+        if(raid==null)return request;
+        int limit=DefensePolicy.inputLimit(raid.pressure,arc,pos.distSqr(raid.front));
+        return gate.admit(level.getGameTime(),limit,request,simulate);
+    }
+
+    static void allocate(ServerLevel level,Raid raid) {
+        boolean lowSignal=false;
+        raid.signal=false;
+        if (storage(level,raid.front) instanceof Relay.Station station) {
+            raid.signal=station.pulse();
+            if (raid.signal) {
+                raid.spent+=DefensePolicy.RELAY_COST;
+                raid.poweredRelay=true;
+            }
+            // Unwired copper-only outposts keep their original operation.
+            lowSignal=(raid.poweredRelay || station.getEnergyStored()>0)
+                && station.getEnergyStored()<DefensePolicy.RELAY_RESERVE;
+        }
+        boolean wired=false, reserve=false;
+        for(var shield:raid.shields) {
+            if(shield.isRemoved() || !level.shouldTickBlocksAt(net.minecraft.world.level.ChunkPos.asLong(shield.getBlockPos()))
+                    || level.hasNeighborSignal(shield.getBlockPos()))continue;
+            wired=true;
+            if(shield.getEnergyStored()>=DefenseTurrets.ShieldBE.CHARGE_COST) reserve=true;
+        }
+        boolean lowArc=false;
+        for(var tower:raid.sentries) {
+            if(!tower.isRemoved() && tower.rounds()>0 && DefensePolicy.close(true,tower.getBlockPos().distSqr(raid.front))
+                    && tower.getEnergyStored()<ArcSentry.COST*2
+                    && level.shouldTickBlocksAt(net.minecraft.world.level.ChunkPos.asLong(tower.getBlockPos()))
+                    && !level.hasNeighborSignal(tower.getBlockPos())) { lowArc=true; break; }
+        }
+        raid.pressure=DefensePolicy.pressure(wired&&!reserve&&raid.shield<DefenseTurrets.ShieldBE.MAX_ENERGY_SHIELDS,
+            lowSignal,lowArc);
     }
 
     static java.util.List<DefenseTurrets.LaserBE> scanLasers(ServerLevel level, BlockPos front) {

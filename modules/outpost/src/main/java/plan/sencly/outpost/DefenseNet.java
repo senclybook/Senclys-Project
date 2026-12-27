@@ -30,6 +30,7 @@ public final class DefenseNet {
     static final int SITE=0, HOSTILE=1, HEAVY=2, READY=3, OFFLINE=4, NO_AMMO=5, NO_POWER=6;
     static final int AMMO_NONE=255;
     static final int PEACEFUL=1, KEY=2, SUPPLY=4, LANDING=8, SHORTAGE=16, OFFWORLD=32;
+    static final int CORE_FIRST=64, ARC_FIRST=128;
     static boolean isDefense(int kind) { return kind >= READY && kind <= NO_POWER; }
     static final int MAX_BLIPS=96;
     static volatile Frame incoming;
@@ -124,7 +125,7 @@ public final class DefenseNet {
         var sites = new ArrayList<Dot>();
         if (mode!=CLOSE) for (int i=0;i<16;i++) {
             var pos=Raid.locate(level,r.front,i);
-            if (pos!=null) sites.add(dot(r.front,pos,SITE));
+            if (pos!=null) sites.add(new Dot(pos.getX()-r.front.getX(),pos.getZ()-r.front.getZ(),SITE,i,0));
         }
         int flags=(p.getOffhandItem().is(Sencly.CORE.get()) ? KEY : 0)
             | (level.getDifficulty()==Difficulty.PEACEFUL ? PEACEFUL : 0) | (sites.isEmpty() ? 0 : LANDING);
@@ -162,7 +163,9 @@ public final class DefenseNet {
     static void live(ServerLevel level,Route route,Raid raid,List<ServerPlayer> players) {
         var dots=new ArrayList<Dot>();
         if (raid.delay>0) {
-            for (var site:raid.approach(level)) dots.add(dot(raid.front,site,SITE));
+            int i=0;
+            for (var site:raid.predicted()) dots.add(new Dot(site.getX()-raid.front.getX(),site.getZ()-raid.front.getZ(),
+                SITE,RaidForecast.model(raid.surge,raid.offworld,raid.wave+1,i++),0));
         } else {
             for (var h:raid.mobs) {
                 int model=h.model();
@@ -196,7 +199,7 @@ public final class DefenseNet {
         int frontStock=OutpostService.plates(level,r.front);
         int homeStock=standalone ? -2 : (level.hasChunkAt(r.home) ? OutpostService.plates(level,r.home) : -1);
         if (OutpostService.offworld(level)) flags|=OFFWORLD;
-        if (frontStock>0 || homeStock>0 || OutpostService.hasShieldPower(level,r.front)) flags|=SUPPLY;
+        if (frontStock>0 || homeStock>0 || raid==null && OutpostService.hasShieldPower(level,r.front)) flags|=SUPPLY;
         var towers = raid==null ? Raid.scan(level,r.front) : raid.sentries;
         int ready=0, budget=0, count=0;
         for (var tower:towers) {
@@ -212,7 +215,7 @@ public final class DefenseNet {
                     kind, tower.rounds(), tower.getEnergyStored()));
             }
         }
-        for (var laser : OutpostService.scanLasers(level, r.front)) {
+        for (var laser : raid==null ? OutpostService.scanLasers(level, r.front) : raid.lasers) {
             if (laser.isRemoved()) continue;
             boolean ok = laser.ready();
             if (ok) ready++;
@@ -225,7 +228,7 @@ public final class DefenseNet {
                     kind, AMMO_NONE, laser.getEnergyStored()));
             }
         }
-        for (var mortar : OutpostService.scanMortars(level, r.front)) {
+        for (var mortar : raid==null ? OutpostService.scanMortars(level, r.front) : raid.mortars) {
             if (mortar.isRemoved()) continue;
             boolean ok = mortar.ready();
             if (ok) ready++;
@@ -238,7 +241,7 @@ public final class DefenseNet {
                     kind, mortar.shells(), mortar.getEnergyStored()));
             }
         }
-        for (var gen : OutpostService.scanShields(level, r.front)) {
+        for (var gen : raid==null ? OutpostService.scanShields(level, r.front) : raid.shields) {
             if (gen.isRemoved()) continue;
             boolean ok = gen.getEnergyStored() >= DefenseTurrets.ShieldBE.CHARGE_COST && !level.hasNeighborSignal(gen.getBlockPos());
             if (dots.size()<MAX_BLIPS) {
@@ -251,7 +254,9 @@ public final class DefenseNet {
         int wave=0,waves=0,seconds=0,hull=3,shield=1,shots=0,misses=0;
         if (raid!=null) {
             wave=raid.wave+(raid.delay>0?1:0); waves=raid.waves().length;
-            seconds=((raid.delay>0?raid.delay:raid.lifetime)+3)/4;
+            seconds=RaidForecast.seconds(raid.delay>0?raid.delay:raid.lifetime);
+            if (raid.pressure==DefensePolicy.CORE) flags|=CORE_FIRST;
+            if (raid.pressure==DefensePolicy.CLOSE) flags|=ARC_FIRST;
             hull=Math.max(0,raid.hull); shield=raid.shield;
             shots=raid.shots; misses=raid.breaches;
         }

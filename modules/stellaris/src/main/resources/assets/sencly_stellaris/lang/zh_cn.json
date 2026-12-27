@@ -31,5 +31,17 @@
   "tip.sencly_stellaris.pulse_cannon_module.2": "右键停稳的星舰安装",
   "item.sencly_stellaris.heavy_hold_module": "超容货舱扩展舱",
   "tip.sencly_stellaris.heavy_hold_module": "星舰改装：将 64 格货舱扩容至 128 单位，并强化船体结构至 150%",
-  "tip.sencly_stellaris.heavy_hold_module.2": "右键已装 64 格转盘的星舰安装"
+  "tip.sencly_stellaris.heavy_hold_module.2": "右键已装 64 格转盘的星舰安装",
+  "stellaris.sencly.nav.titanium": "含钛矿",
+  "stellaris.sencly.nav.no_titanium": "无钛矿",
+  "stellaris.sencly.nav.ordinary": "未发现珍奇矿",
+  "stellaris.sencly.nav.rare": "珍奇矿 · %s",
+  "stellaris.sencly.nav.fronts": "前哨 %s",
+  "stellaris.sencly.nav.collectors": "本系采集器 %s/%s",
+  "stellaris.sencly.nav.no_giant": "本系无气态星",
+  "stellaris.sencly.nav.gas_only": "仅支持轨道部署，无法着陆",
+  "stellaris.sencly.nav.course": "航线 %s",
+  "stellaris.sencly.nav.holding": "%s m · 暂未接近",
+  "stellaris.sencly.nav.brake": "入轨减速 · 余 %s m · 限速 %s m/s",
+  "stellaris.sencly.nav.unsafe": "未找到干燥平坦的着陆区，已中止再入。"
 }

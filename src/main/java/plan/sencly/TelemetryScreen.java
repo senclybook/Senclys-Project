@@ -136,8 +136,11 @@ public final class TelemetryScreen extends Screen {
             return true;
         }
         if (tab == 0 && inside(rx, ry, W - UNIT_LEFT, 26, UNIT_WIDTH, 16)) {
-            FxSounds.Client.click();
-            perSecond = !perSecond;
+            boolean wantSecond = rx >= W - UNIT_LEFT + UNIT_WIDTH / 2;
+            if (wantSecond != perSecond) {
+                FxSounds.Client.click();
+                perSecond = wantSecond;
+            }
             return true;
         }
         if (tab == 0 && ry >= 26 && ry < 42 && rx >= W - 96 && rx < W - 8) {

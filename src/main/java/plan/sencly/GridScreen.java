@@ -18,6 +18,7 @@ final class GridScreen extends Screen{
     private final ControlDeck ui=new ControlDeck();
     private int age;
     private boolean estimates;
+    private java.util.List<Component> hoverLines;
     private static Component tr(String key,Object...args){return Component.translatable("grid.sencly."+key,args);}
     private GridScreen(CompoundTag data){super(tr("scope"));this.data=data;}
     static void receive(CompoundTag t){
@@ -75,13 +76,15 @@ final class GridScreen extends Screen{
         ui.text(boost==0?tr("diag.basic"):tr("diag.buffer",amps,pct),110,85,183,FAINT);
         ui.text(tr("diag.branches",data.getInt("Branches")),301,85,91,FAINT);
         if(inside(x,y,8,36,125,44))
-            ui.hover=tr("diag.peak",peak,voltage,point("PeakAt")).copy().append("\n").append(tr("diag.peak_help"));
+            hoverLines=java.util.List.of(tr("diag.peak",peak,voltage,point("PeakAt")),tr("diag.peak_help"));
         else if(inside(x,y,137,36,125,44))
-            ui.hover=(fuses>0?tr("diag.fuse",fuses,point("FuseAt")):tr("diag.clear")).copy().append("\n").append(tr("diag.fuse_help"));
+            hoverLines=java.util.List.of(fuses>0?tr("diag.fuse",fuses,point("FuseAt")):tr("diag.clear"),tr("diag.fuse_help"));
         else if(inside(x,y,266,36,125,44))ui.hover=tr("diag.gap_help",demand,generation);
-        else if(inside(x,y,8,83,285,13))ui.hover=boost>0?tr("diag.boost",boost,amps,pct).copy().append("\n").append(tr("diag.boost_help")):tr("diag.boost_help");
+        else if(inside(x,y,8,83,285,13))
+            hoverLines=boost>0?java.util.List.of(tr("diag.boost",boost,amps,pct),tr("diag.boost_help")):java.util.List.of(tr("diag.boost_help"));
     }
     @Override public void render(GuiGraphics g,int x,int y,float delta){
+        hoverLines=null;
         int left=(width-W)/2,top=(height-H)/2;
         int band=data.getInt("Band"),cap=Math.max(GridPhysics.rating(band),data.getInt("Limit"));
         int amps=GridPhysics.current(cap,band);
@@ -164,6 +167,7 @@ final class GridScreen extends Screen{
         Component advice=tip.equals("trip")?tr("tip_trip",data.getInt("Wait")):tr(tip.equals("cooling")?"diag.cooling_help":"tip_"+tip);
         ui.text(advice,8,213,384,tip.equals("ok")?TEAL:tip.equals("blown")||tip.equals("trip")||tip.equals("mismatch")?ROSE:AMBER);
         ui.finish();
-        if(ui.hover!=null)g.renderComponentTooltip(font,java.util.List.of(ui.hover),x,y);
+        if(hoverLines!=null)g.renderComponentTooltip(font,hoverLines,x,y);
+        else if(ui.hover!=null)g.renderComponentTooltip(font,java.util.List.of(ui.hover),x,y);
     }
 }

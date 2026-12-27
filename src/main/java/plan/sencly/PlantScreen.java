@@ -54,8 +54,7 @@ public final class PlantScreen extends AbstractContainerScreen<PlantMenu>{
             case 8 -> ROSE;
             case 9 -> AMBER;
             case 10 -> TEAL;
-            case 7 -> tint;
-            default -> BLUE;
+            default -> tint;
         };
         button(g,x,y,width,14,label,ink,over,!busy);
         if(over)hover=busy?translatable(menu.val(21)>0?"plant.sencly.finish":"plant.sencly.order_busy"):switch(id){

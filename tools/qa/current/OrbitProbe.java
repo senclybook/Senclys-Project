@@ -17,7 +17,7 @@ final class OrbitProbe {
         require(unit.skyClear&&unit.formed,"blocked initial aperture "+at);
         return unit;
     }
-    static void inspect(ServerLevel w){
+    static OrbitalUnit inspect(ServerLevel w){
         var s=w.getServer();
         TeamSeed.prepare(w,PILOT,"dyson_swarm");
         var db=OrbitData.get(s);
@@ -71,6 +71,7 @@ final class OrbitProbe {
             pass("Shared "+first.power()+" FE/t between two apertures, delivered "+paid+
                 " FE, checked midnight, obstruction and reacquisition. Optical efficiency "+noon.efficiency()+
                 "/1000 home, "+c.path.efficiency()+"/1000 on "+body.code());
+            return a;
         }finally{w.setDayTime(time);}
     }
 }

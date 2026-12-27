@@ -84,6 +84,51 @@ class Chain(unittest.TestCase):
         self.assertFalse([j for j in self.g.jobs.values() if j.get("station") in ("orbital_line", "lithography_array",
                          "shipyard", "fusion_station") and ("minecraft:iron_ingot" in industry.costs(j))])
 
+    def test_fabrication_checks_peak_before_discount_and_caps_the_bus(self):
+        line = self.data.sites[work("orbital_line")]
+        buses = self.data.buses
+        self.assertEqual(line.capacity(buses), 8000)
+        self.assertIsNone(line.inlet_upgrade(buses, self.g.jobs[S + "grid_power_inlet"]))
+        for key in (S + "interstellar_tower", SS + "logistics_vessel", S + "superconducting_ring"):
+            with self.subTest(key=key):
+                job = self.g.jobs[key]
+                self.assertLessEqual(job["rate"], line.capacity(buses))
+                self.assertEqual(line.inlet_upgrade(buses, job), S + "grid_power_inlet")
+                self.assertIn(S + "grid_power_inlet", next(e.needs for e in self.g.edges if e.name == key))
+        core = self.g.jobs[S + "artificial_star_core"]
+        large = self.data.sites[industry.station(core)]
+        self.assertEqual(large.tier, 4)
+        self.assertEqual(large.inlet_upgrade(buses, core), S + "transit_power_inlet")
+        # A full-rate port is still needed when the discounted total fits the default hatches.
+        self.assertEqual(large.demand(dict(core, rate=5000)), 3800)
+        self.assertEqual(large.inlet_upgrade(buses, dict(core, rate=5000)), S + "grid_power_inlet")
+        self.assertEqual(large.inlet_upgrade(buses, core, 3), "unattainable power")
+
+    def test_process_inlets_use_discounted_batch_demand_and_combined_rating(self):
+        buses = self.data.buses
+        for order, tier, single, full, extra in (
+            ("nanotube_deposition", 3, 992, 2974, None),
+            ("casimir_reflux", 4, 1125, 4500, S + "plant_power_inlet"),
+        ):
+            with self.subTest(order=order):
+                key = S + "process/" + order
+                recipe = self.g.jobs[key]
+                tower = self.data.sites[work("chemical_reactor", tier)]
+                self.assertEqual(tower.demand(recipe), single)
+                self.assertEqual(tower.demand(recipe, tier), full)
+                self.assertEqual(tower.inlet_upgrade(buses, recipe), extra)
+                self.assertEqual(tower.inlet_upgrade(buses, recipe, 2), S + "plant_power_inlet")
+                needs = next(e.needs for e in self.g.edges if e.name == key)
+                self.assertEqual(needs.intersection(buses), {extra} if extra else set())
+        warper = self.g.jobs[S + "process/warper_continuous"]
+        array = self.data.sites[industry.station(warper)]
+        self.assertEqual(array.capacity(buses), 32000)
+        self.assertIsNone(array.inlet_upgrade(buses, warper, 4))
+        self.assertIsNone(array.inlet_upgrade(buses, dict(warper, rate=32000)))
+        self.assertEqual(array.inlet_upgrade(buses, warper, 8), S + "transit_power_inlet")
+        reactor = self.g.jobs[S + "process/fusion"]
+        self.assertIsNone(self.data.sites[industry.station(reactor)].inlet_upgrade(buses, reactor))
+
     def test_partial_orders_and_irreversible_material_flow(self):
         g = self.g
         uses = candidate_data.classifications(g)

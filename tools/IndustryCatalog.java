@@ -5,6 +5,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 import plan.sencly.GridPhysics;
 import plan.sencly.multiblock.MultiblockBlueprint;
+import plan.sencly.multiblock.TierBenefits;
 import plan.sencly.research.*;
 
 /** Export game-independent definitions from the same classes as the server and JEI. */
@@ -26,6 +27,10 @@ public final class IndustryCatalog {
         }
         for (int band=0;band<4;band++) {
             lines.add("bus\t"+MultiblockBlueprint.POWER.get(band)+"\t"+GridPhysics.rating(band));
+        }
+        int tiers=MultiblockBlueprint.ALL.stream().mapToInt(MultiblockBlueprint::maxTiers).max().orElseThrow();
+        for (int tier=1;tier<=tiers;tier++) {
+            lines.add("saving\t"+tier+"\t"+TierBenefits.saving(tier));
         }
         for (var design:MultiblockBlueprint.ALL) for(int tier=1;tier<=design.maxTiers();tier++) {
             int size=design.materials(tier,null,true).values().stream().mapToInt(Integer::intValue).sum();

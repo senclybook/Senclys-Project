@@ -40,12 +40,17 @@ def signature():
 
 
 def report_path(folder):
-    path = Path(folder).resolve()
+    """Only accept evidence stored directly in the named run, even when resuming it."""
+    path = Path(folder).absolute()
     if path.name == "summary.json":
         path = path.parent
-    if path.parent != b.CACHE.resolve() or not path.name.startswith("qa-"):
+    proof = path / "summary.json"
+    if (path.parent != b.CACHE.resolve() or not path.name.startswith("qa-")
+            or path.is_symlink() or path.resolve() != path
+            or proof.is_symlink() or proof.resolve() != proof
+            or proof.exists() and (not proof.is_file() or proof.stat().st_nlink != 1)):
         raise ValueError("Use a QA result directory under .build")
-    return path / "summary.json"
+    return proof
 
 
 def verify(folder, complete=True):

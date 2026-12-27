@@ -49,6 +49,11 @@ final class FreightProbe {
         require(tower.online(),"port offline "+pos);
         return tower;
     }
+    private static void balance(FreightNetwork db,TowerBE port,int retained,int moving,int missing){
+        int inbound=db.approaching(port.address(),0,port.bays.rules[0]);
+        var actual=port.bays.balance(0,port.bays.cargo(0),inbound);
+        require(actual.equals(new SupplyBalance(16,retained,moving,missing)),"supply mismatch "+actual);
+    }
     private void persistence(){
         var reg=w.registryAccess();
         var snapshot=book.save(new CompoundTag(),reg);
@@ -58,6 +63,7 @@ final class FreightProbe {
         rows.add(rows.get(0).copy());rows.add(new CompoundTag());
         var partial=FreightNetwork.read(snapshot,reg);
         require(partial.count()==1&&partial.unreadable()==2&&partial.pending(receiver.address(),0)==16,"duplicate settlement");
+        balance(partial,receiver,0,16,0);
         snapshot.putInt("Schema",4096);
         var future=FreightNetwork.read(snapshot,reg);
         require(!future.writable()&&snapshot.equals(future.save(new CompoundTag(),reg)),"future ledger damage");
@@ -83,11 +89,13 @@ final class FreightProbe {
             var old=t.to;
             require(book.reroute(w.getServer(),TEAM,id,alternate.address(),0),"same-team reroute");
             require(book.pending(old,0)==0&&book.pending(alternate.address(),0)==16,"booking transfer");
+            balance(book,alternate,0,16,0);
             redirected=true;
             return false;
         }
         if(t!=null||!lineDone)return false;
         if(!gas){
+            balance(book,alternate,16,0,0);
             require(sender.droneCount()==1&&alternate.getItem(0).getCount()==16&&sender.getItem(0).getCount()==12
                     &&Research.hasEvent(w,TEAM,"drone_handover"),"unbalanced item delivery");
             pass("Priority and reserve, duplicate record isolation, receiver demolition, reroute, 16 delivered, 12 held and drone back");
@@ -111,7 +119,13 @@ final class FreightProbe {
             &&alternate.bays.cargo(GAS).amount()==1000&&alternate.getItem(0).getCount()==16
             &&book.pending(alternate.address(),GAS)==0&&book.away(sender.address(),false)==0
             &&Research.hasEvent(w,TEAM,"gas_delivery"),"in-flight refund mismatch");
-        pass("Restart landed one hydrogen load, preserved earlier ore and returned one drone");
+        balance(book,alternate,16,0,0);
+        var withdrawn=alternate.removeItem(0,5);
+        require(withdrawn.getCount()==5&&alternate.getItem(0).getCount()==11,"withdrawal amount");
+        balance(book,alternate,11,0,5);
+        alternate.setItem(0,withdrawn.copyWithCount(alternate.getItem(0).getCount()+withdrawn.getCount()));
+        balance(book,alternate,11,0,0);
+        pass("Restart landed hydrogen and returned a drone. Withdrawal reduced net receipts and manual refill only closed the gap");
         return true;
     }
 }

@@ -23,6 +23,34 @@ class TrialRootTest(unittest.TestCase):
         self.h = importlib.util.module_from_spec(spec)
         with patch.dict(sys.modules, build=build, candidate_data=SimpleNamespace()), patch.object(sys, "path", sys.path.copy()):
             spec.loader.exec_module(self.h)
+            release = importlib.util.spec_from_file_location("qa_test_release", tools / "release_check.py")
+            self.release = importlib.util.module_from_spec(release)
+            release.loader.exec_module(self.release)
+
+    def test_accepts_report_directory_or_summary(self):
+        proof = self.report / "summary.json"
+        proof.write_text("{}", encoding="utf8")
+        self.assertEqual(self.release.report_path(self.report), proof)
+        self.assertEqual(self.release.report_path(proof), proof)
+
+    def test_rejects_shared_or_redirected_reports(self):
+        proof = self.report / "summary.json"
+        for wrong in (self.base / "stage", self.report / "qa-nested", self.report / ".." / self.report.name):
+            with self.subTest(path=wrong), self.assertRaises(ValueError):
+                self.release.report_path(wrong)
+        for link in (self.report, proof):
+            with self.subTest(link=link), patch.object(Path, "is_symlink", lambda p: p == link), self.assertRaises(ValueError):
+                self.release.report_path(self.report)
+        # Exercise the link count on filesystems where creating hard links is restricted.
+        proof.write_text("{}", encoding="utf8")
+        original = Path.stat
+
+        def shared(path, *args, **kwargs):
+            info = original(path, *args, **kwargs)
+            return SimpleNamespace(st_mode=info.st_mode, st_nlink=2) if path == proof else info
+
+        with patch.object(Path, "stat", shared), self.assertRaises(ValueError):
+            self.release.report_path(proof)
 
     def test_no_override_leaves_report_and_stage_unchanged(self):
         self.assertEqual(self.h.trial_root(self.report), self.report)

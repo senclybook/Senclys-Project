@@ -15,7 +15,9 @@ public final class ServerProbe {
     private static int wait, ticks;
     private static boolean active;
     private static EarlyLine line;
+    private static DrawingProbe drawing;
     private static FreightProbe freight;
+    private static FinaleProbe finale;
     private static boolean lineDone;
     private static BoundaryProbe remote;
     private static OrderProbe orders;
@@ -50,8 +52,10 @@ public final class ServerProbe {
                 if(PHASE.equals("runtime")){
                     line=new EarlyLine(world);
                     GridProbe.inspect(world);
-                    OrbitProbe.inspect(world);
+                    finale=new FinaleProbe(world,OrbitProbe.inspect(world));
                     ChemistryProbe.inspect(world);
+                    WorkshopProbe.inspect(world);
+                    drawing=new DrawingProbe(world);
                     ShipyardProbe.assemble(world,new net.minecraft.core.BlockPos(48,236,21),TEAM);
                 }
                 freight=new FreightProbe(world,PHASE.equals("resume"));
@@ -61,8 +65,11 @@ public final class ServerProbe {
             ticks++;
             if(generation!=null){generation.tick();if(generation.running())pipes.tick();}
             if(line!=null){
+                if(finale!=null&&finale.complete(ticks))finale=null;
                 if(!lineDone)lineDone=line.tick(ticks);
                 if(!freight.step(ticks,lineDone))return;
+                require(finale==null,"finale did not settle before restart");
+                drawing.verify();
             }else{
                 if(remote==null){
                     if(!freight.resume(ticks))return;

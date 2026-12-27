@@ -28,7 +28,7 @@ ITEM, TECH, WORK, PROOF = "", "tech:", "work:", "proof:"
 
 def export(java, javac, path):
     relative = [
-        "GridPhysics", "multiblock/MultiblockBlueprint", "multiblock/FactoryShapes",
+        "GridPhysics", "multiblock/MultiblockBlueprint", "multiblock/FactoryShapes", "multiblock/TierBenefits",
         "multiblock/PortShapes", "multiblock/HistoricLayouts", "research/ResearchTree",
         "research/StudyOrders", "research/ProductionPolicy",
     ]
@@ -66,9 +66,45 @@ class Site:
     dimensions: str
     count: int
     parts: dict[str, int]
+    tier_saving: int
 
     def capacity(self, buses):
         return sum(n * buses.get(k, 0) for k, n in self.parts.items())
+
+    def demand(self, job, batch=1):
+        """Normal-mode FE/t for a fresh order at this site's tier, rounded once for the batch."""
+        if batch < 1:
+            raise ValueError("A batch must contain at least one order")
+        if job["station"] == "fusion_station":
+            return 0
+        reduced = job["type"] == S + "fabrication" or job["station"] == "chemical_reactor"
+        percent = 100 - self.tier_saving if reduced else 100
+        return (job["rate"] * batch * percent + 99) // 100
+
+    def inlet_upgrade(self, buses, job, batch=1):
+        """Lowest craftable inlet grade required in addition to the blueprint's default parts."""
+        load = self.demand(job, batch)
+        if not load:
+            return None
+        fabrication = job["type"] == S + "fabrication"
+        ports = [(buses[item], count) for item, count in self.parts.items() if item in buses and count]
+
+        def admits(upgrade):
+            # Fabricator.ready checks one undiscounted unit on a single port. Process plants
+            # can pool all inlets. An unlocked upgrade can replace any number of weaker ports.
+            total = sum(max(rate, upgrade) * count for rate, count in ports)
+            if fabrication:
+                if not any(max(rate, upgrade) >= job["rate"] for rate, _ in ports):
+                    return False
+                total = min(total, 64000)
+            return total >= load
+
+        if admits(0):
+            return None
+        for item, rate in sorted(buses.items(), key=lambda entry: entry[1]):
+            if admits(rate):
+                return item
+        return "unattainable power"
 
 
 @dataclass(frozen=True)
@@ -92,6 +128,7 @@ class Topic:
 class Catalog:
     def __init__(self, source=CATALOG):
         self.products, self.topics, self.sites, self.study, self.buses = {}, {}, {}, {}, {}
+        savings = {}
         for line in source.read_text(encoding="utf8").splitlines():
             kind, key, *args = line.split("\t")
             if kind == "gate":
@@ -102,9 +139,12 @@ class Catalog:
             elif kind == "study":
                 gate, ticks, count, parts = args
                 self.study[key] = Study(key, gate, int(ticks), int(count), items(parts))
+            elif kind == "saving":
+                savings[int(key)] = int(args[0])
             elif kind == "site":
                 controller, tier, gate, dimensions, count, parts = args
-                self.sites[machine(controller, tier)] = Site(key, controller, int(tier), gate, dimensions, int(count), items(parts))
+                self.sites[machine(controller, tier)] = Site(key, controller, int(tier), gate, dimensions,
+                                                            int(count), items(parts), savings[int(tier)])
             elif kind == "bus":
                 self.buses[key] = int(args[0])
             else:
@@ -271,8 +311,8 @@ class ProductionGraph:
                 needs.add(S+"phase_coil")
             if center in self.data.sites:
                 site = self.data.sites[center]
-                if job["rate"] > site.capacity(self.data.buses) and job["station"] != "fusion_station":
-                    needed = next((bus for bus, cap in self.data.buses.items() if cap >= job["rate"]), "unattainable power")
+                needed = site.inlet_upgrade(self.data.buses, job)
+                if needed:
                     needs.add(needed)
             if job["type"] in (S+"process", S+"fabrication", S+"assembly"):
                 if job["type"] == S+"process":

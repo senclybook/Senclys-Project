@@ -302,6 +302,10 @@ bus	sencly:energy_hatch	1000
 bus	sencly:plant_power_inlet	4000
 bus	sencly:grid_power_inlet	16000
 bus	sencly:transit_power_inlet	64000
+saving	1	0
+saving	2	8
+saving	3	16
+saving	4	24
 site	matrix_tower	sencly:matrix_lab	1	energy	5×5×6	94	sencly:energy_hatch*1 sencly:guidance_beacon*1 sencly:input_bus*1 sencly:lift_shaft*3 sencly:load_beam*22 sencly:machine_casing*51 sencly:output_bus*1 sencly:power_spine*3 sencly:research_glass*9 sencly:service_panel*1
 site	matrix_tower	sencly:matrix_lab	2	parallel_lab	5×5×8	136	sencly:energy_hatch*1 sencly:guidance_beacon*1 sencly:input_bus*1 sencly:lift_shaft*5 sencly:load_beam*35 sencly:machine_casing*67 sencly:output_bus*1 sencly:power_spine*5 sencly:research_glass*18 sencly:service_panel*1
 site	matrix_tower	sencly:matrix_lab	3	parallel_lab	5×5×10	178	sencly:energy_hatch*1 sencly:guidance_beacon*1 sencly:input_bus*1 sencly:lift_shaft*7 sencly:load_beam*48 sencly:machine_casing*83 sencly:output_bus*1 sencly:power_spine*7 sencly:research_glass*27 sencly:service_panel*1

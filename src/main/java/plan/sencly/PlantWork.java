@@ -19,10 +19,13 @@ final class PlantWork {
         String key(){return name().toLowerCase(Locale.ROOT);}
     }
     private static final int SERVICE_INTERVAL=36000;
+    private static final int AUTO=0, AUTO_K_PER_TICK=256, AUTO_BAR_PER_TICK=16;
+    private static final int FE_PER_PRESSURE_STEP=12; // One stroke moves up to two bar.
     private static final int[] TEMP={0,298,90,600,1500,2200}, PRESSURE={0,1,4,10,30,100};
     final ProcessPlant plant;
     Status state=Status.IDLE;
-    int progress,shown=-1,mode=1,heatSetting,pressureSetting,batch=1,wear,serviceTicks,kelvin=298,bar=1,draw;
+    int heatSetting=AUTO,pressureSetting=AUTO;
+    int progress,shown=-1,mode=1,batch=1,wear,serviceTicks,kelvin=298,bar=1,draw;
     int burn,generation;
     String selected="",running="";
     boolean parallel=true,held;
@@ -157,23 +160,42 @@ final class PlantWork {
         return ChemicalTower.cost(plant,Math.ceilDiv(r.rate()*count*(mode==0?80:mode==2?130:100),100),jobCost);
     }
     private Status tune(ProcessRecipe r){
-        int target=heatSetting==0?r.window().aimK():TEMP[heatSetting];
-        int psi=pressureSetting==0?r.window().aimBar():PRESSURE[pressureSetting];
+        var result=condition(r.window(),plant.energy,r.generator());
+        if(result==Status.HEAT||result==Status.CONDENSE||result==Status.PRESSURE){
+            plant.energy-=draw;
+            plant.setChanged();
+        }
+        return result;
+    }
+    // Resolve the current recipe every tick. Never save its targets over the operator's dials.
+    // Work starts on the next tick, so a conditioning payment cannot also buy production.
+    Status condition(ProcessRecipe.Window window,int available,boolean generator){
+        draw=0;
+        int target=heatSetting==AUTO?window.aimK():targetK();
+        int psi=pressureSetting==AUTO?window.aimBar():targetBar();
+        int budget=generator?Integer.MAX_VALUE:available;
+        Status result=Status.IDLE;
         if(kelvin!=target){
-            boolean hot=target>kelvin;
-            int step=Math.clamp(target-kelvin,-18,24);
-            if(!r.generator()&&plant.energy<Math.abs(step))return Status.POWER;
-            if(!r.generator()){draw=Math.abs(step);plant.energy-=draw;}
-            kelvin+=step;plant.setChanged();return hot?Status.HEAT:Status.CONDENSE;
-        }
-        if(!r.window().heat(kelvin))return Status.OFFLINE;
+            // A weak supply can pay for a partial automatic ramp, still at one FE per kelvin.
+            int limit=Math.min(AUTO_K_PER_TICK,budget);
+            int step=heatSetting==AUTO?Math.clamp(target-kelvin,-limit,limit):Math.clamp(target-kelvin,-18,24);
+            if(step==0||Math.abs(step)>budget)return Status.POWER;
+            if(!generator)draw=Math.abs(step);
+            kelvin+=step;
+            result=step>0?Status.HEAT:Status.CONDENSE;
+            // Keep manual adjustments sequential, including their safety checks.
+            if(heatSetting!=AUTO||pressureSetting!=AUTO)return result;
+        }else if(!window.heat(kelvin))return Status.OFFLINE;
+
         if(bar!=psi){
-            if(!r.generator()&&plant.energy<12)return Status.POWER;
-            if(!r.generator()){plant.energy-=12;draw=12;}
-            bar+=Math.clamp(psi-bar,-2,2);plant.setChanged();return Status.PRESSURE;
-        }
-        if(!r.window().pressure(bar))return Status.OFFLINE;
-        return Status.IDLE;
+            int strokes=Math.min(pressureSetting==AUTO?AUTO_BAR_PER_TICK/2:1,(budget-draw)/FE_PER_PRESSURE_STEP);
+            if(strokes==0)return result==Status.IDLE?Status.POWER:result;
+            int step=Math.clamp(psi-bar,-2*strokes,2*strokes);
+            if(!generator)draw+=Math.ceilDiv(Math.abs(step),2)*FE_PER_PRESSURE_STEP;
+            bar+=step;
+            if(result==Status.IDLE)result=Status.PRESSURE;
+        }else if(!window.pressure(bar))return Status.OFFLINE;
+        return result;
     }
     private Status select(ServerLevel world,List<RecipeHolder<ProcessRecipe>> recipes){
         shown=-1;
@@ -369,8 +391,8 @@ final class PlantWork {
         carry=Math.clamp(tag.getLong("Carry"),0L,Math.max(0,jobCost-1L));
         batch=Math.clamp(tag.getInt("Batch"),1,8);
         kelvin=tag.contains("Temp")?Math.clamp(tag.getInt("Temp"),1,20000):298;bar=Math.clamp(tag.getInt("Bar"),1,500);
-        heatSetting=Math.clamp(tag.getInt("TargetHeat"),0,TEMP.length-1);
-        pressureSetting=Math.clamp(tag.getInt("TargetBar"),0,PRESSURE.length-1);
+        heatSetting=dial(tag.getInt("TargetHeat"),TEMP);
+        pressureSetting=dial(tag.getInt("TargetBar"),PRESSURE);
         mode=tag.contains("LoadMode")?Math.clamp(tag.getInt("LoadMode"),0,2):1;parallel=!tag.getBoolean("Serial");
         if(!parallel&&batch>1)discardUnpaidBatch();
     }
@@ -383,6 +405,9 @@ final class PlantWork {
         catalystWear.clear();
         var tools=tag.getCompound("Catalysis");
         for(String key:tools.getAllKeys())catalystWear.put(key,Math.clamp(tools.getInt(key),0,10000));
+    }
+    private static int dial(int index,int[] choices){
+        return index>=0&&index<choices.length?index:AUTO;
     }
     int targetK(){return TEMP[heatSetting];}
     int targetBar(){return PRESSURE[pressureSetting];}

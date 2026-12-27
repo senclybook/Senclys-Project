@@ -23,7 +23,7 @@ final class UtilityFeedback {
     private final Gate assembly = new Gate(4);
 
     /** These are the existing post-commit cues in MultiblockVisual, Construction and BlueprintPlacement.
-     * A successful build can emit both formation and commit in one tick. Play a single pair of notes. */
+     * A successful build can emit both formation and commit in one tick. Play one confirmation. */
     @SubscribeEvent public static void assembly(PlayLevelSoundEvent.AtPosition event) {
         if (!(event.getLevel() instanceof ServerLevel level) || event.getSource()!=SoundSource.BLOCKS
                 || event.getSound()==null || event.getNewVolume()<=0) return;
@@ -45,10 +45,15 @@ final class UtilityFeedback {
             event.setCanceled(true);
             return;
         }
-        event.setNewVolume(Math.min(event.getNewVolume(),pasted?.115f:.145f));
-        event.setNewPitch(pasted?1.25f:1.18f);
-        FactoryMute.sound(level,pos,pasted?SoundEvents.NOTE_BLOCK_HAT.value():SoundEvents.AMETHYST_BLOCK_CHIME,
-            pasted?.12f:.16f,pasted?1.65f:formed?1.17f:1.46f);
+        if(pasted){
+            event.setNewVolume(Math.min(event.getNewVolume(),.115f));
+            event.setNewPitch(1.25f);
+            FactoryMute.sound(level,pos,SoundEvents.NOTE_BLOCK_HAT.value(),.12f,1.65f);
+        }else{
+            event.setSound(FxSounds.MULTIBLOCK_FORM);
+            event.setNewVolume(Math.min(event.getNewVolume(),.32f));
+            event.setNewPitch(1f);
+        }
     }
 
     private static final class Gate {

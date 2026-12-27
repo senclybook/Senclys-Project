@@ -59,7 +59,7 @@ final class ProcessJei implements IRecipeCategory<ProcessJei.Card> {
             .addRichTooltipCallback((view,tip)->tip.add(translatable("plant.sencly.vein")));
         if(!r.catalyst().isEmpty())b.addSlot(RecipeIngredientRole.CATALYST,163,21).setStandardSlotBackground()
             .addItemStack(r.catalyst()).addRichTooltipCallback((view,tip)->tip.add(translatable(
-                r.life()>0?"plant.sencly.life":"plant.sencly.reuse",r.life())));
+                !r.launch().isEmpty()?"plant.sencly.rig_reuse":r.life()>0?"plant.sencly.life":"plant.sencly.reuse",r.life())));
         for(int i=0;i<r.products().size();i++)b.addOutputSlot(205+(i%2)*23,21+(i/2)*22)
             .setOutputSlotBackground().addItemStack(r.products().get(i));
         for(int i=0;i<r.feeds().size();i++)fluid(b,r.feeds().get(i),8+29*i,82,true);
@@ -72,7 +72,11 @@ final class ProcessJei implements IRecipeCategory<ProcessJei.Card> {
         g.fill(0,0,254,153,0xff0d2030);g.fill(3,3,251,16,0xff173748);
         text(g,translatable("process.sencly."+card.id().getPath().replace('/','_')),6,5,145,0xffebf8ff);
         if(!r.requires().isEmpty())text(g,translatable("research.sencly."+r.requires()),155,5,93,0xff92dfeb);
-        text(g,Component.literal("▶"),187,29,13,0xffffc16c);
+        if(!r.launch().isEmpty()){
+            text(g,translatable("plant.sencly.delivery"),188,22,62,0xff78f4dd);
+            text(g,translatable("plant.sencly.clearance"),162,51,85,0xffa4d5e4);
+            text(g,translatable("plant.sencly.board"),162,64,85,0xffffc16c);
+        }else text(g,Component.literal("▶"),187,29,13,0xffffc16c);
         if(r.generator())text(g,Component.literal("+"+r.rate()+" FE/t"),193,54,56,0xff5fdcaf);
         if(!r.catalyst().isEmpty())text(g,r.life()>0?Component.literal("×"+r.life()):Component.literal("↺"),162,39,22,0xffffbe78);
         if(!r.deposit().isEmpty())text(g,translatable("plant.sencly.vein"),28,45,124,0xff9dd2dc);
@@ -97,6 +101,8 @@ final class ProcessJei implements IRecipeCategory<ProcessJei.Card> {
         text(g,Component.literal(w.minK()+"–"+w.maxK()+" K     "+w.minBar()+"–"+w.maxBar()+" bar"),6,117,151,0xfff3c382);
         text(g,Component.literal((r.generator()?"+":"")+r.rate()+" FE/t · "+r.ticks()+" t"),147,117,100,0xff6edcc7);
         var total=String.format(Locale.ROOT,"%,d",(long)r.rate()*r.ticks());
-        text(g,translatable(r.generator()?"plant.sencly.yield":"plant.sencly.cost",r.stages(),total),6,134,235,0xffbcd9e4);
+        var cost=r.launch().isEmpty()?translatable(r.generator()?"plant.sencly.yield":"plant.sencly.cost",r.stages(),total)
+                :translatable("plant.sencly.yard_cost",r.inputs().size(),r.inputs().stream().mapToInt(ItemStack::getCount).sum(),total);
+        text(g,cost,6,134,235,0xffbcd9e4);
     }
 }

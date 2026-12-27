@@ -15,7 +15,7 @@ import plan.sencly.research.Research;
 final class PlantWork {
     enum Status {
         STRUCTURE,LOCKED,IDLE,INPUT,PRODUCT,FEED,DRAIN,CATALYST,POWER,UNDERVOLTAGE,HEAT,PRESSURE,CONDENSE,
-        COOLANT,STAGE,DEPOSIT,WORKING,BROWNOUT,PAUSED,GENERATING,BUFFER,SERVICE,OFFLINE,TEST;
+        COOLANT,STAGE,DEPOSIT,WORKING,BROWNOUT,PAUSED,GENERATING,BUFFER,SERVICE,OFFLINE,TEST,BERTH,SHAFT,LAUNCH,MOORED;
         String key(){return name().toLowerCase(Locale.ROOT);}
     }
     private static final int SERVICE_INTERVAL=36000;
@@ -35,6 +35,9 @@ final class PlantWork {
     private Map<Industry.Deposit,BlockPos> deposits=Map.of();
     private long carry;
     private int jobCost;
+    private int retryYard;
+    private boolean launching,moored;
+    private long nextMooringCheck;
     PlantWork(ProcessPlant owner){plant=owner;}
     final net.neoforged.neoforge.items.IItemHandler serviceIntake=new net.neoforged.neoforge.items.IItemHandler(){
         @Override public int getSlots(){return 1;}
@@ -55,7 +58,7 @@ final class PlantWork {
         case WORKING,BROWNOUT,GENERATING,HEAT,CONDENSE,PRESSURE,TEST -> true;
         default -> false;
     };}
-    private void clear(){running="";progress=0;batch=1;carry=0;jobCost=0;}
+    private void clear(){retryYard=0;running="";progress=0;batch=1;carry=0;jobCost=0;}
     // Warm-up may reserve several lines. A fractional payment already belongs to that batch.
     boolean discardUnpaidBatch(){
         if(paid())return false;
@@ -136,11 +139,24 @@ final class PlantWork {
         if(plant.station.equals("shipyard")){
             for(int i=PlantStock.OUTPUT;i<PlantStock.SIZE;i++)if(!plant.itemsPort.stacks.get(i).isEmpty())return Status.PRODUCT;
         }
+        // Do not flash a missing-parts alarm for the next build while the delivered ship is still here.
+        if(!r.launch().isEmpty()&&!paid()){
+            if(world.getGameTime()>=nextMooringCheck){
+                moored=Shipyard.moored(world,plant);
+                nextMooringCheck=world.getGameTime()+20;
+            }
+            if(moored)return Status.MOORED;
+        }
         if(!plant.itemsPort.supplied(r,count))return Status.INPUT;
         if(!plant.itemsPort.tool(r))return Status.CATALYST;
+        if(!r.launch().isEmpty()&&count!=1)return Status.STAGE;
         if(!plant.fluids.supplied(r,count))return Status.FEED;
         if(mode==2&&!plant.cooling)return Status.COOLANT;
         if(demand(r,count)>plant.gridLimit&&!r.generator())return Status.UNDERVOLTAGE;
+        if(!r.launch().isEmpty()&&progress==0){
+            var free=Shipyard.clearance(world,plant);
+            if(free!=Status.IDLE)return free;
+        }
         // Inputs can be removed by a player. Automation cannot fill the product side or drain the feed side.
         // Materialize the full transaction at admission and on commit, never for every intermediate work tick.
         if(progress>0&&progress<r.ticks()*1000)return Status.IDLE;
@@ -241,9 +257,11 @@ final class PlantWork {
     }
     Status advance(ServerLevel world){
         draw=0;
+        if(launching)return Status.LAUNCH;
         if(!plant.access)return Status.LOCKED;
         if(!plant.formed)return Status.STRUCTURE;
         if(held||world.hasNeighborSignal(plant.getBlockPos()))return Status.PAUSED;
+        if(retryYard>0){retryYard--;return state;}
         if(burn>0){
             if(plant.energy>ProcessPlant.CAP-generation)return Status.BUFFER;
             plant.energy+=generation;burn--;draw=generation;plant.setChanged();return Status.GENERATING;
@@ -295,11 +313,16 @@ final class PlantWork {
             plant.setChanged();
         }
         if(progress>=goal){
+            if(!r.launch().isEmpty()){
+                var free=Shipyard.clearance(world,plant);
+                if(free!=Status.IDLE){retryYard=19;return free;}
+            }
             if(!complete(world,r)){
+                if(!r.launch().isEmpty()){retryYard=19;return Status.LAUNCH;}
                 var retry=requirement(world,r,batch);
                 return retry==Status.IDLE?Status.OFFLINE:retry;
             }
-            return Status.WORKING;
+            return r.launch().isEmpty()?Status.WORKING:Status.MOORED;
         }
         if(plant.station.equals("shipyard")&&progress>=goal*9L/10)return Status.TEST;
         return draw<need?Status.BROWNOUT:Status.WORKING;
@@ -313,6 +336,13 @@ final class PlantWork {
         if(!r.deposit().isEmpty()){
             OreCell source=deposit(world,r,batch);
             if(source==null||!source.take(Production.get(world),world.getGameTime(),batch))return false;
+        }
+        if(!r.launch().isEmpty()){
+            if(batch!=1||launching)return false;
+            launching=true;
+            try{
+                if(!Shipyard.launch(world,plant,r))return false;
+            }finally{launching=false;}
         }
         String completed=running;
         plant.itemsPort.stacks=items.after();plant.fluids.commit(media);
@@ -362,7 +392,12 @@ final class PlantWork {
             int extraCount=bonusProduced==null?0:bonusProduced.getOrDefault(out.getItem(),0);
             FactoryTelemetry.produced(world,plant.team,out.getItem(),out.getCount()*completedBatch+extraCount);
         }
-        if(plant.station.equals("shipyard"))Research.record(world,plant.team,"ground_test");
+        if(!r.launch().isEmpty()){
+            nextMooringCheck=0;
+            Research.record(world,plant.team,"ground_test");
+            Research.record(world,plant.team,"starship");
+            if(!plant.quiet)FactoryMute.sound(world,plant.getBlockPos(),FxSounds.SHIP_STOW.get(),.42f,.93f);
+        }
         if(GridSettings.get(world).service&&r.discharges().stream().anyMatch(ProcessFluids::gas)
                 &&plant.fluids.exhaustBackedUp()&&!plant.quiet){
             var pos=plant.getBlockPos();
@@ -397,6 +432,7 @@ final class PlantWork {
         if(!parallel&&batch>1)discardUnpaidBatch();
     }
     void load(CompoundTag tag){
+        nextMooringCheck=0;
         loadBatch(tag);
         serviceTicks=Math.clamp(tag.getInt("Wear"),0,SERVICE_INTERVAL);
         if(plant.station.equals("fusion_station")){

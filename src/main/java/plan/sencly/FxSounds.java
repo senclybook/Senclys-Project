@@ -35,6 +35,17 @@ public final class FxSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> MATRIX_WORK = add("matrix_work");
     public static final DeferredHolder<SoundEvent, SoundEvent> GENERATOR_WORK = add("generator_work");
 
+    public static final DeferredHolder<SoundEvent, SoundEvent> SHIP_IGNITION = add("ship_ignition");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SHIP_PULSE = add("ship_pulse");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SHIP_WARP_CHARGE = add("ship_warp_charge");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SHIP_WARP_BOOM = add("ship_warp_boom");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SHIP_REENTRY = add("ship_reentry");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SHIP_STOW = add("ship_stow");
+    public static final DeferredHolder<SoundEvent, SoundEvent> LASER_BEAM = add("laser_beam");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MULTIBLOCK_FORM = add("multiblock_form");
+    public static final DeferredHolder<SoundEvent, SoundEvent> UI_CLICK = add("ui_click");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TECH_COMPLETE = add("tech_complete");
+
     private FxSounds() {}
 
     private static DeferredHolder<SoundEvent, SoundEvent> add(String name) {
@@ -85,8 +96,7 @@ public final class FxSounds {
             long now=net.minecraft.Util.getMillis();
             if(now<nextClick||muted(pos))return;
             nextClick=now+55;
-            tone(SoundEvents.UI_BUTTON_CLICK.value(),1.34f,.13f);
-            tone(SoundEvents.NOTE_BLOCK_HAT.value(),1.70f,.045f);
+            tone(UI_CLICK.get(),1f,.24f);
         }
 
         private static String key(Component text){
@@ -135,8 +145,7 @@ public final class FxSounds {
                 case "text.sencly.tech.paid","text.sencly.perk.done","infinite.sencly.done","message.sencly.queued_done" -> {
                     if(now>=nextResearch){
                         nextResearch=now+600;
-                        tone(SoundEvents.AMETHYST_BLOCK_CHIME,1.35f,.14f);
-                        tone(SoundEvents.NOTE_BLOCK_PLING.value(),1.65f,.08f);
+                        tone(TECH_COMPLETE.get(),1f,.36f);
                     }
                     yield ControlDeck.TEAL;
                 }

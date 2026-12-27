@@ -453,12 +453,12 @@
       shape: "circle"
       optional: true
       dependencies: ["5200000000001334"]
-      icon: { id: "sencly_stellaris:starship" }
+      icon: { id: "sencly:shipyard" }
       tasks: [{
         id: "5300000000000604"
         type: "sencly:dispatch"
         proof: "manual_far_return"
-        focus: "sencly_stellaris:starship"
+        focus: "sencly:shipyard"
       }]
       rewards: [
         { id: "5400000000000604", type: "item", item: { count: 1, id: "minecraft:golden_carrot" }, count: 8 }
@@ -504,12 +504,12 @@
       shape: "circle"
       optional: true
       dependencies: ["5200000000001425"]
-      icon: { id: "sencly_stellaris:starship" }
+      icon: { id: "sencly:shipyard" }
       tasks: [{
         id: "5300000000001426"
         type: "sencly:dispatch"
         proof: "space_derelict"
-        focus: "sencly_stellaris:starship"
+        focus: "sencly:shipyard"
       }]
     }
     {

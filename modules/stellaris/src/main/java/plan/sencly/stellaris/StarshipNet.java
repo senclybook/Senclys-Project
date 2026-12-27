@@ -82,6 +82,25 @@ public final class StarshipNet {
         @Override public Type<StarshipAction> type() { return TYPE; }
     }
 
+    // A relocation can untrack and re-create even the same ship. Address the pilot directly
+    // before the tracking change so neither F5 state nor audio depends on a stale entity ID.
+    private record Transit(boolean continuing, boolean sound) implements CustomPacketPayload {
+        static final Type<Transit> TYPE = new Type<>(ResourceLocation.parse("sencly_stellaris:pilot_transit"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Transit> CODEC = StreamCodec.of(
+                (b, message) -> { b.writeBoolean(message.continuing()); b.writeBoolean(message.sound()); },
+                b -> new Transit(b.readBoolean(), b.readBoolean()));
+        @Override public Type<Transit> type() { return TYPE; }
+    }
+
+    static void transit(ServerPlayer pilot, boolean sound) {
+        PacketDistributor.sendToPlayer(pilot, new Transit(true, sound));
+    }
+
+    static void finishTransit(ServerPlayer pilot) {
+        if (pilot.connection != null && !pilot.hasDisconnected())
+            PacketDistributor.sendToPlayer(pilot, new Transit(false, false));
+    }
+
     public record SystemSync(long seed, String firstLabel) implements CustomPacketPayload {
         public static final Type<SystemSync> TYPE = new Type<>(ResourceLocation.parse("sencly_stellaris:star_system_sync"));
         public static final StreamCodec<RegistryFriendlyByteBuf, SystemSync> CODEC =
@@ -103,6 +122,8 @@ public final class StarshipNet {
     public static void register(RegisterPayloadHandlersEvent event) {
         var reg = event.registrar("6");
         FlightChart.register(reg);
+        reg.playToClient(Transit.TYPE, Transit.CODEC, (msg, ctx) ->
+                ctx.enqueueWork(() -> StarshipClient.GameEvents.transit(msg.continuing(), msg.sound())));
         reg.playToServer(ControlInput.TYPE, ControlInput.CODEC, (msg, ctx) -> ctx.enqueueWork(() -> {
             if (!(ctx.player() instanceof ServerPlayer sp)) return;
             if (sp.getVehicle() instanceof StarshipEntity ship && ship.getId() == msg.entityId()) {

@@ -12,6 +12,7 @@ import tempfile
 import factory_models
 import logistics_readouts
 import processing_detail
+import starship
 import synthesize_fx
 import working_overlays
 
@@ -36,7 +37,7 @@ def java():
 # Some build hosts only have a JDK and Python. Bind the exporter source (LF
 # normalized) and the ordered set of Ogg bytes to a single reviewed digest.
 # A changed cue OR exporter always requires fresh synthesis, never a silent skip.
-AUDIO_FINGERPRINT = "4c11c5eaa1141629e2fb81218dba87cb962d17c3bf5499d28b8749efd8aadc06"
+AUDIO_FINGERPRINT = "3ae6f6451d39de8958d7a2d6ecac9811b1c92a428c4d5f6c24352440ec647781"
 
 
 def sound_fingerprint(root):
@@ -82,6 +83,7 @@ def render(output, proof=None, export=False):
         fmt = {"separators": (",", ":")} if track == "track" else {"indent": 2}
         meta.write_text(json.dumps(data, **fmt)+"\n", encoding="utf-8")
     factory_models.generate(destination)
+    starship.generate(destination)
     processing_detail.generate()
     logistics_readouts.generate()
     working_overlays.generate()

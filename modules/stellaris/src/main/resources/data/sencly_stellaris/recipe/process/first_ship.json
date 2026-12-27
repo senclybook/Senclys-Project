@@ -1,41 +1,46 @@
 {
   "type": "sencly:process",
   "station": "shipyard",
-  "ticks": 2400,
-  "rate": 860,
+  "launch": "sencly_stellaris:starship",
+  "catalyst": {
+    "id": "sencly:launch_cradle",
+    "count": 1
+  },
+  "ticks": 3200,
+  "rate": 940,
   "requires": "interstellar_flight",
   "inputs": [
     {
       "id": "sencly:keel_section",
-      "count": 2
+      "count": 3
     },
     {
       "id": "sencly:structural_rib",
-      "count": 12
+      "count": 18
     },
     {
       "id": "sencly:hydraulic_clamp",
-      "count": 4
+      "count": 6
     },
     {
       "id": "sencly:alloy_steel",
-      "count": 14
+      "count": 18
     },
     {
       "id": "sencly:propellant_tank",
-      "count": 2
-    },
-    {
-      "id": "sencly:process_seal",
-      "count": 10
-    },
-    {
-      "id": "sencly:valve_bank",
       "count": 4
     },
     {
-      "id": "sencly:vacuum_joint",
+      "id": "sencly:process_seal",
+      "count": 14
+    },
+    {
+      "id": "sencly:valve_bank",
       "count": 6
+    },
+    {
+      "id": "sencly:vacuum_joint",
+      "count": 8
     },
     {
       "id": "sencly:avionics_bay",
@@ -47,23 +52,23 @@
     },
     {
       "id": "sencly:sensor_head",
-      "count": 4
+      "count": 6
     },
     {
       "id": "sencly:process_board",
-      "count": 6
+      "count": 8
     },
     {
       "id": "sencly:thruster_pair",
-      "count": 1
-    },
-    {
-      "id": "sencly:magnetic_nozzle",
       "count": 2
     },
     {
+      "id": "sencly:magnetic_nozzle",
+      "count": 4
+    },
+    {
       "id": "sencly:fuel_injector",
-      "count": 6
+      "count": 8
     },
     {
       "id": "sencly:vector_motor",
@@ -71,7 +76,7 @@
     },
     {
       "id": "sencly:attitude_pack",
-      "count": 1
+      "count": 2
     },
     {
       "id": "sencly:turbine",
@@ -79,7 +84,7 @@
     },
     {
       "id": "sencly:flight_cell",
-      "count": 4
+      "count": 8
     },
     {
       "id": "sencly:alignment_stage",
@@ -87,25 +92,19 @@
     },
     {
       "id": "sencly:heat_shield",
-      "count": 2
-    },
-    {
-      "id": "sencly:thermal_tile",
-      "count": 12
-    },
-    {
-      "id": "sencly:radiator_panel",
       "count": 4
     },
     {
-      "id": "sencly:sealed_frame",
-      "count": 8
-    }
-  ],
-  "products": [
+      "id": "sencly:thermal_tile",
+      "count": 18
+    },
     {
-      "id": "sencly_stellaris:starship",
-      "count": 1
+      "id": "sencly:radiator_panel",
+      "count": 8
+    },
+    {
+      "id": "sencly:sealed_frame",
+      "count": 12
     }
   ],
   "feeds": [

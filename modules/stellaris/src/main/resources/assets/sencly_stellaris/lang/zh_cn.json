@@ -1,8 +1,7 @@
 {
   "item.sencly_stellaris.star_chart": "恒星系星图仪",
   "item.sencly_stellaris.orbital_thruster": "星际推进模块",
-  "item.sencly_stellaris.starship": "远辰星际飞船",
-  "entity.sencly_stellaris.starship": "远辰星际飞船",
+  "entity.sencly_stellaris.starship": "远辰级深空运输舰",
   "key.sencly_stellaris.pulse_drive": "星舰脉冲加速",
   "key.sencly_stellaris.warp_jump": "星舰曲率跃迁",
   "item.sencly_stellaris.raw_titanium": "异星粗钛",
@@ -13,8 +12,6 @@
   "tip.sencly_stellaris.star_chart.2": "优先勘测含钛邻星，带足往返燃料。",
   "tip.sencly_stellaris.orbital_thruster": "已经过点火测试，可装入飞船推进段。",
   "tip.sencly_stellaris.orbital_thruster.2": "在船坞安装。同一星系内首航无需跃迁。",
-  "tip.sencly_stellaris.starship": "出发前检查货舱，带足往返燃料。",
-  "tip.sencly_stellaris.starship.2": "空手登船 · 按 %s 打开星图 · 停稳后用扳手查看货舱",
   "tip.sencly_stellaris.raw_titanium": "在星图标记含钛邻星，用目镜定位露天矿。",
   "tip.sencly_stellaris.raw_titanium.2": "把带产地标记的粗钛带回母星，完成首航取样。",
   "tip.sencly_stellaris.titanium_dust": "烧结精炼钛粉，制成钛锭。",

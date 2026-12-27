@@ -200,7 +200,7 @@ def render():
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--apply", action="store_true", help="Update both tracked copies")
+    p.add_argument("--apply", "--write", action="store_true", help="Update both tracked copies")
     options = p.parse_args()
     for name, text in render().items():
         for base in [ROOT, ROOT / "pack"]:

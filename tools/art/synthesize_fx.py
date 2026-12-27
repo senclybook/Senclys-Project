@@ -115,7 +115,108 @@ _CUES = {
         (139, .25, 26, 58, 186, 178, 34),
     )),
 }
-NAMES = tuple(_CUES)
+# Original diegetic effects. Peak ceiling, integrated energy (dB / 1 second),
+# body length and noise bands (high-pass, low-pass). No sampled material.
+_FLIGHT = {
+    "ship_ignition":    (.50, -20, 1370, (43, 248), (470, 1850)),
+    "ship_pulse":       (.40, -19, 2000, (48, 310), (510, 1960)),
+    "ship_warp_charge": (.42, -22,  695, (82, 420), (410, 2700)),
+    "ship_warp_boom":   (.60, -19, 1680, (33, 190), (305, 1380)),
+    "ship_reentry":     (.52, -19, 2450, (38, 188), (165, 1270)),
+    "ship_stow":        (.49, -24,  810, (94, 370), (640, 2890)),
+    "laser_beam":       (.32, -31,  175, (180, 510), (940, 3380)),
+    "multiblock_form":  (.34, -26,  965, (150, 620), (880, 2460)),
+    "ui_click":         (.23, -38,   78, (240, 820), (1320, 3870)),
+    "tech_complete":    (.33, -26, 1060, (240, 620), (990, 2980)),
+}
+NAMES = (*_CUES, *_FLIGHT)
+
+
+def _ramp(x):
+    x = min(1., max(0., x))
+    return x*x*(3-2*x)
+
+
+def _hit(t, attack, decay):
+    return 0. if t <= 0 else -expm1(-t / attack) * exp(-t / decay)
+
+
+def _jet_sample(name, t, span, low, high):
+    a = tau*t
+    if name == "ship_ignition":
+        # Shaft speeds are phase integrals of two independent start-up curves.
+        rotor = tau*(102*t + 21*expm1(-3.26*t))
+        fan = tau*(348*t + 95*expm1(-2.73*t))
+        valve = _hit(t, .002, .06) * (.38*high + .6*sin(a*189))
+        air = .16*high*_hit(t-.06, .07, .32)
+        body = _ramp((t-.08)/.68) * (.59*sin(rotor) + .26*sin(2*rotor+.3) + .32*low)
+        return (valve + air + body + _hit(t, .12, .84)*(.29*sin(fan) + .07*sin(2*fan))) * _ramp((span-t)/.57)
+    if name == "ship_pulse":
+        # Periodic, free-running coils. Each oscillator and LFO closes in exactly 2 s.
+        drive = 74*a + .12*sin(3*a) + .21*sin(5.5*a)
+        flow = .54*sin(drive) + .28*sin(2*drive) + .14*sin(3*drive+.08*sin(41*a))
+        flow += .08*sin(302*a + 1.7*sin(4.5*a)) + .38*low + .053*high
+        return flow * (.8 + .094*sin(8*a) + .051*sin(15.5*a) + .034*sin(32*a))
+    if name == "ship_warp_charge":
+        u = t/span
+        coil = tau*(68*t + 78*t*u + 120*t*u**3)
+        overtone = 1.51*coil + .43*sin(tau*(9*t + 27*t*t))
+        field = .48*sin(coil) + .21*sin(overtone) + .18*sin(2*coil) + .13*sin(3.02*coil)
+        return (.36*low + .12*high*u + field) * _ramp(u/.85) * _ramp((1-u)/.14)
+    if name == "ship_warp_boom":
+        shock = tau*(45*t - 4.3*expm1(-32*t))
+        reflection = _hit(t-.092,.007,.29) * (.39*low + .31*sin(59*a) + .062*high)
+        rumble = _hit(t, .006, .36)*(.90*sin(shock) + .41*sin(1.97*shock) + .27*low)
+        return rumble + reflection + .24*high*_hit(t,.002,.07) + .11*sin(171*a+.8*sin(2*a))*_hit(t,.02,.28)
+    if name == "ship_reentry":
+        # Turbulent pressure swells against the plates, then a tail of thinner air.
+        air = .76 + .15*sin(a*3.42) + .09*sin(a*7.4+.5*sin(a*1.37))
+        heat = _ramp(t/.58) * _ramp((span-t)/1.37)
+        load = .58*low + .23*high*air + .19*sin(51*a+.73*sin(12*a)) + .09*sin(102*a)
+        return heat*(air*load + .06*sin(332*a-159*t*t)) + .12*high*_hit(t-.11,.24,.63)
+    if name == "ship_stow":
+        ram = _hit(t, .029, .34) * _ramp((.53-t)/.18)
+        wave = ram*(.26*high + .31*low + .32*sin(a*(218-108*t)) + .10*sin(a*(438-222*t)))
+        for dt, strength in ((t-.018,.45),(t-.397,1.),(t-.474,.57)):
+            if dt > 0:
+                latch = tau*(112*dt-.95*expm1(-121*dt))
+                wave += strength*(_hit(dt,.0016,.062)*(.67*sin(latch)+.34*sin(2.7*latch)+.43*low)
+                                  + .46*high*_hit(dt,.0014,.016))
+        return wave
+    if name == "laser_beam":
+        beam = tau*(668*t - 2.2*expm1(-178*t))
+        buzz = sin(beam + .45*sin(136*a)) + .28*sin(beam*2) + .34*sin(334*a)
+        return (.41*buzz + .13*high) * _hit(t,.003,.069) * (.82+.18*sin(43*a)) + .29*low*_hit(t,.002,.052)
+    if name == "ui_click":
+        return _hit(t,.0013,.013)*(.66*sin(a*(1300-4800*t)) + .32*sin(724*a) + .14*high) + .4*low*_hit(t,.001,.008)
+    # A single struck resonator with different partials for a structure lock and a lab receipt.
+    lab = name == "tech_complete"
+    modes = ((493.9, .64), (740.8, .46), (987.9, .31), (1244.5, .24)) if lab else (
+             (293.7, .74), (440.5, .52), (587.3, .33), (879.5, .17))
+    ring = sum(amp*sin(freq*a + .12*sin(2.6*a))*_hit(t,.006 if i<2 else .028,.25-.019*i)
+               for i,(freq,amp) in enumerate(modes))
+    return ring + (.36*low + .21*high)*_hit(t,.002,.038)
+
+
+def _flight_pcm(name):
+    ceiling, energy, ms, lo, hi = _FLIGHT[name]
+    count = round(ms*RATE/1000)
+    rng = Random("farstar/"+name)
+    mix = [_jet_sample(name, i/RATE, ms/1000, x, y)
+           for i, (x, y) in enumerate(zip(_noise(rng, count, *lo), _noise(rng, count, *hi)))]
+    mix = list(_filter(_filter(mix, 31, True), 3600))
+    # Soft edges even at a loop wrap. The pulse envelope itself follows the throttle in ShipAudio.
+    attack = round(.002 * RATE)
+    tail = attack if name == "ship_pulse" else min(round(.065 * RATE), count//4)
+    for i in range(attack):
+        mix[i] *= _ramp(i/attack)
+    for i in range(tail):
+        mix[-1-i] *= _ramp(i/tail)
+    gain = min(ceiling/max(map(abs,mix)), 10**(energy/20)*sqrt(RATE/sum(x*x for x in mix)))
+    data = array("f", (x*gain for x in mix))
+    if sys.byteorder != "little":
+        data.byteswap()
+    return data.tobytes()
 
 
 def _filter(samples, hz, high_pass=False):
@@ -149,6 +250,8 @@ def _glide(count, start, end, glide=26):
 
 
 def _pcm(name):
+    if name in _FLIGHT:
+        return _flight_pcm(name)
     length, peak, energy, layers = _CUES[name]
     mix = [0.] * round(RATE * length / 1000)
     rng = Random(name)

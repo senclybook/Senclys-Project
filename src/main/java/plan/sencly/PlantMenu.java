@@ -65,6 +65,7 @@ final class PlantMenu extends AbstractContainerMenu {
             @Override public boolean mayPlace(ItemStack s){return stock.canPlaceItem(PlantStock.CATALYST,s);}
         });
         for(int i=0;i<4;i++)addSlot(new Slot(stock,PlantStock.OUTPUT+i,210+i*19,58){
+            @Override public boolean isActive(){return !station().equals("shipyard")||hasItem();}
             @Override public boolean mayPlace(ItemStack s){return false;}
         });
         for(int i=0;i<27;i++)addSlot(new Slot(inv,i+9,10+18*(i%9),136+18*(i/9)));

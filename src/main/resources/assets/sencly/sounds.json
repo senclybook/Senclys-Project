@@ -58,5 +58,65 @@
     "sounds": [
       "sencly:generator_work"
     ]
+  },
+  "ship_ignition": {
+    "subtitle": "subtitles.sencly.ship_ignition",
+    "sounds": [
+      "sencly:ship_ignition"
+    ]
+  },
+  "ship_pulse": {
+    "subtitle": "subtitles.sencly.ship_pulse",
+    "sounds": [
+      "sencly:ship_pulse"
+    ]
+  },
+  "ship_warp_charge": {
+    "subtitle": "subtitles.sencly.ship_warp_charge",
+    "sounds": [
+      "sencly:ship_warp_charge"
+    ]
+  },
+  "ship_warp_boom": {
+    "subtitle": "subtitles.sencly.ship_warp_boom",
+    "sounds": [
+      "sencly:ship_warp_boom"
+    ]
+  },
+  "ship_reentry": {
+    "subtitle": "subtitles.sencly.ship_reentry",
+    "sounds": [
+      "sencly:ship_reentry"
+    ]
+  },
+  "ship_stow": {
+    "subtitle": "subtitles.sencly.ship_stow",
+    "sounds": [
+      "sencly:ship_stow"
+    ]
+  },
+  "laser_beam": {
+    "subtitle": "subtitles.sencly.laser_beam",
+    "sounds": [
+      "sencly:laser_beam"
+    ]
+  },
+  "multiblock_form": {
+    "subtitle": "subtitles.sencly.multiblock_form",
+    "sounds": [
+      "sencly:multiblock_form"
+    ]
+  },
+  "ui_click": {
+    "subtitle": "subtitles.sencly.ui_click",
+    "sounds": [
+      "sencly:ui_click"
+    ]
+  },
+  "tech_complete": {
+    "subtitle": "subtitles.sencly.tech_complete",
+    "sounds": [
+      "sencly:tech_complete"
+    ]
   }
 }

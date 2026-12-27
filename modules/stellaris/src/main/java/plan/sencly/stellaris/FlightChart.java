@@ -115,10 +115,7 @@ final class FlightChart {
         if(!hasChart(p)){tell(p,"need_chart");return;}
         var atlas=WorldAtlas.get(p.server);
         if(atlas==null){tell(p,"invalid");return;}
-        int fuel=-1;
-        if(p.getVehicle() instanceof StarshipEntity ship)fuel=ship.getFuel();
-        else for(var stack:p.getInventory().items)
-            if(stack.is(StellarisItems.STARSHIP.get()))fuel=Math.max(fuel,StarshipItem.readFuel(stack));
+        int fuel=p.getVehicle() instanceof StarshipEntity ship?ship.getFuel():-1;
         int available=0;
         for(var body:atlas.planets()){
             if(exists(p,body))available|=1<<body.slot();

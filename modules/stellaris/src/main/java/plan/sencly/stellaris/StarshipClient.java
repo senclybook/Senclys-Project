@@ -3,6 +3,10 @@ package plan.sencly.stellaris;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.CameraType;
+import net.neoforged.neoforge.client.event.CalculateDetachedCameraDistanceEvent;
+import net.neoforged.neoforge.client.event.RenderPlayerEvent;
+import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.minecraft.client.renderer.DimensionSpecialEffects;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -82,6 +86,52 @@ public final class StarshipClient {
     public static final class GameEvents {
         private static float pulseFovBoost = 0.0f;
         private static int clientLaserTick = 0;
+        private static final FlightView<CameraType> view = new FlightView<>();
+
+        static void transit(boolean continuing, boolean warpSound) {
+            var player = Minecraft.getInstance().player;
+            if (continuing) view.transit(player == null ? null : player.getVehicle());
+            else view.finishTransit();
+            if (warpSound) ShipAudio.warp();
+        }
+
+        private static void leaveFlight(Minecraft game) {
+            ShipAudio.engine(null);
+            var previous = view.reset();
+            if (previous != null) game.options.setCameraType(previous);
+        }
+
+        private static void flightView(Minecraft game) {
+            var player = game.player;
+            var seat = player == null ? null : player.getVehicle();
+            var ship = seat instanceof StarshipEntity s ? s : null;
+            if (seat != null && ship == null || player != null && player.isDeadOrDying()) view.finishTransit();
+            var current = game.options.getCameraType();
+            var next = view.update(ship, current, CameraType.THIRD_PERSON_BACK);
+            if (current != next) game.options.setCameraType(next);
+            ShipAudio.engine(ship);
+        }
+
+        @SubscribeEvent
+        public static void follow(CalculateDetachedCameraDistanceEvent event) {
+            var eye = event.getCamera().getEntity();
+            if (eye != null && eye == Minecraft.getInstance().player && eye.getVehicle() instanceof StarshipEntity) {
+                // NeoForge applies the normal wall collision test after this event.
+                float frame = event.isCameraFlipped() ? 10.6f : 14.6f + pulseFovBoost * .078f;
+                event.setDistance(Math.max(frame, event.getDistance()));
+            }
+        }
+
+        @SubscribeEvent
+        public static void handsOnControls(RenderHandEvent event) {
+            var player=Minecraft.getInstance().player;
+            if(player!=null&&player.getVehicle() instanceof StarshipEntity)event.setCanceled(true);
+        }
+
+        @SubscribeEvent
+        public static void enclosedPilot(RenderPlayerEvent.Pre event) {
+            if (event.getEntity().getVehicle() instanceof StarshipEntity) event.setCanceled(true);
+        }
 
         // A normal key release does not clear KeyMapping's click counter. Never replay
         // old clicks after boarding, closing a screen, or crossing into star space.
@@ -107,6 +157,7 @@ public final class StarshipClient {
 
         @SubscribeEvent
         public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+            leaveFlight(Minecraft.getInstance());
             StarshipNet.resetClient();
             pulseFovBoost = 0.0f;
             clientLaserTick = 0;
@@ -116,6 +167,7 @@ public final class StarshipClient {
         @SubscribeEvent
         public static void onClientTick(ClientTickEvent.Post event) {
             var mc = Minecraft.getInstance();
+            flightView(mc);
             boolean open=false;
             while(KEY_CHART.consumeClick())open=true;
             if(open&&mc.player!=null&&mc.player.getVehicle() instanceof StarshipEntity&&mc.screen==null)

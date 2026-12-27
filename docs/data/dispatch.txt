@@ -61,7 +61,7 @@ w15 processor *|把指令串起来|A longer instruction|把微晶元件和电路
 ?806 crystal_lattice -|光晶格|Reference lattice|在工作台做一份光晶格带在身上。挑几片完好的晶圆，下一步就能给研究塔做晶构基片。|Keep a crystal lattice for calibration. Long research runs drain this stock surprisingly fast.
 ?813 structure_substrate -|承力试片|A blank substrate|把光晶格装进晶构基片，带一片去研究塔。给结构矩阵备好承力基片，后面的试验就能接着做。|Carry a structural substrate. When the lab and the assembler draw together, reserve a batch for controllers.
 ?1122 matrix_lab tech.parallel_lab|一层一项|One floor per study|在科技树完成「多层研究」，按投影给研究塔加层。把不同课题分到各层，做飞控时就能同时研究航线。|Unlock Parallel Research. Extra floors can work on different subjects together. A study only uses one research channel.
-@research 8 main !starship|Ⅰ-D　空舱出发，满载归来|I-D   An empty hold outbound|长明号留下的星图上，还有一条没走完的航线。找一颗含钛邻星，造艘能往返的飞船，给母港带回第一批异星矿。|Be the first pilot on a new route. Build at home and return with an offworld sample bearing its place of origin.
+@research 8 main shipyard|Ⅰ-D　空舱出发，满载归来|长明号留下的星图上，还有一条没走完的航线。找一颗含钛邻星，造艘能往返的飞船，给母港带回第一批异星矿。
 >807
 1123 !star_chart tech.orbital_survey|给天空编号|Numbers in the sky|用结构矩阵完成「航线测绘」研究，做一台恒星系星图仪。飞控还在封装时，你就能先看看附近哪颗星球有钛。|Complete Route Survey. Each planet has a code. The chart, climate and surface deposits all use the same survey.
 815 !star_chart survey|锁定含钛邻星|Plot the return first|打开星图，在起始星系挑一颗有钛的邻星，确认它为目的地。先把航程看清楚，飞船一出坞就能照着这条路线走。|Confirm a destination on the chart. A nearby titanium source makes a good first stop. Budget fuel for the return before loading equipment.
@@ -78,8 +78,8 @@ w15 processor *|把指令串起来|A longer instruction|把微晶元件和电路
 1316 attitude_pack *|把船头转回来|Bring the nose around|在定序装配机做好姿控组件。主引擎把船送上天，靠近邻星时就靠这组小喷口调整航向。|Build an attitude pack. Main engines lift you clear. Maneuvering jets line you up for the approach.
 1317 heat_shield *|为归途留一面盾|A shield for the way back|用多轴伺服压机压出复合热盾。等货舱装满异星矿，船底这层盾会替你挡住重返大气时的热浪。|Press the heat shield. On the return leg a loaded hull will face the heat of reentry.
 >1317
-1318 !starship ground_test+starship|船坞亮绿灯|Green across the yard|完成「行星际首航」研究，按船坞提示把各段部件送到位。接通电源、推进剂和氢气，让船坞跑完总装和地面试车。~绿灯一亮，轮到你来掌舵了。|Complete First Flight research and start the yard. Follow the assembly groups, power meter and both feeds. The yard signs off when the completed ship passes its ground test.
-1319 !starship orbit_departure|脱离大气|Clear of the air|在开阔地部署飞船，备足往返燃料。坐进驾驶席向上爬升，越过大气层，星图上的航线就在眼前。|Deploy the ship on open ground and check the manifest before boarding. Climb through the upper boundary to log your departure.
+1318 shipyard ground_test+starship|船坞亮绿灯|完成「行星际首航」研究，把推进试车台放入工装位，向六段总装线的 24 个工位送入部件。接通电源、推进剂和氢气。~留出 9×11×6 的船台净空，试车通过后，远辰级运输舰就停在船坞中央。
+1319 shipyard orbit_departure|脱离大气|备足往返燃料，在船台空手右键登舰。登舰时自动切到外部跟拍，用原版视角键可进入座舱。向上爬升，越过大气层，星图上的航线就在眼前。
 1320 !star_chart alien_landing|第一次落地|First landfall|沿星图飞向邻星，进入大气后慢慢减速。留在驾驶席，等起落架在地面停稳。~舱门外就是你的第一处异星矿区。|Approach the neighbor marked on your chart. Slow down in the atmosphere and stay seated until the ship settles. A flyby leaves no landing record.
 817 !raw_titanium sample_return|带一块星球回家|Postmarked offworld|采一批当地的钛矿或钛铁砂，也可以带走保留产地的精矿。随身带好或装进货舱，亲自驾船飞回母星。~等飞船落稳再下船，母港就在脚下。|Mine local titanium or ironsand. Bring home marked ore or concentrate from that planet in your hold or inventory. Stay aboard until the ship settles at home.
 819 warehouse sample_stored/titanium_alloy|阶段一　航线已通|Stage I   Route proven|把带回的样本放进本队的母星工业仓库，或让产线把它炼成钛合金。~长明号没能飞完的那段航程，你飞完了。下一趟，就让货船替你去吧。|Stock the returned sample in your team's home warehouse. A completed titanium alloy batch also counts if you already used the sample.~The carrier's last unaddressed waybill finally bears a home port stamp.
@@ -310,10 +310,10 @@ w9 create:crushed_raw_iron -|留下碎铁|A sample of crushed iron|拿一份碎�
 602 terminal order_copy|保留这一班|Repeat a run|复制一份短驳单。站点和配置可以沿用，新单从空白进度开始。|Copy a short-haul order. Keep its endpoints and settings while starting with a clean delivery record.
 603 terminal order_pause|等我改好再走|Hold departure|暂停或恢复一份还没有发车的货单。趁这个间隙改线，避免临时转接的仓库被塞满。|Pause or resume an order before it departs. Use the break to reroute without filling a temporary warehouse.
 >1334
-604 !starship manual_far_return|亲自押运的最后一班|One more piloted trip|把货装进飞船货舱，从第二个恒星系亲自带回母星。降落时驾驶员和货物都要在船上。|Load cargo in the ship's hold and pilot it back from the second system. Be seated with freight aboard at touchdown.
+604 shipyard manual_far_return|亲自押运的最后一班|把货装进飞船货舱，从第二个恒星系亲自带回母星。降落时驾驶员和货物都要在船上。
 605 logistics_vessel tech.logistics_autonomy|给船长放假|The pilot gets a break|研究远航调配，给运输船开放返程配载。以后你可以只在想看日出的时候亲自出航。|Complete Freight Autonomy to enable loaded return legs. Save your next personal flight for a sunrise.
 1425 !star_chart exoplanet_poi|异星地表奇观|Exoplanet landmarks|探索异星地表上的冰川晶塔、地热喷口、古代中继塔与失事补给舱，搜寻并打开残骸补给箱回收稀有零件。|Explore alien spires, vents, ancient pylons and crashed pods on exoplanets and salvage their supply crates.
-1426 !starship space_derelict|深空残骸打捞|Deep-space derelicts|在 3D 星际空间巡航搜寻漂浮的失事货舰，登舰打开打捞舱获取跃迁器、星核碎片与高阶部件。|Locate floating derelict freighters in 3D star space and open their salvage vaults for warpers and rare components.
+1426 shipyard space_derelict|深空残骸打捞|在 3D 星际空间巡航搜寻漂浮的失事货舰，登舰打开打捞舱获取跃迁器、星核碎片与高阶部件。
 1427 !pulse_cannon_module ship_refit|星舰模块化改装|Starship modular refit|制作舰载脉冲激光阵列、曲率稳定模块或超容货舱扩展舱，对停稳的星舰右键安装，全面提升火力、续航与载重。|Craft a Pulse Cannon, Warp Stabilizer, or Heavy Hold module and right-click a parked starship to install it.
 1428 !star_chart neutron_system|随机深空奇异星域|Exotic star sectors|每个存档的外恒星系均按种子随机生成红矮星、蓝巨星、中子星与黑洞奇点。跃迁并着陆于任意奇异星系或深空外星系，探索意想不到的高光度环境与珍奇捷径矿脉。|Outer star systems are procedurally rolled per save (Red Dwarfs, Blue Giants, Neutron Stars, Black Holes). Warp and land in an exotic star sector.
 1430 orbital_collector orbital_collector_deployed/orbital_harvest|气态巨星轨道采集|Gas giant harvesting|在星图找到任意星系的气态巨星或冰巨星，驾驶星舰靠近赤道并右键部署轨道采集器；随后在星际港挂出氢气、重氢或可燃冰需求即可全自动星际拉取。|Locate a Gas or Ice Giant on the Star Chart, fly close to its equator and right-click an Orbital Collector, then demand Hydrogen, Deuterium, or Fire Ice at an Interstellar Tower.

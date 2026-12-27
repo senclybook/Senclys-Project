@@ -2,7 +2,7 @@ package plan.sencly;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.*;
-import net.minecraft.world.item.ItemStack;
+import plan.sencly.stellaris.StarshipEntity;
 import net.minecraft.world.level.block.Blocks;
 import plan.sencly.multiblock.*;
 import plan.sencly.research.*;
@@ -12,7 +12,7 @@ import static plan.sencly.multiblock.MultiblockBlueprint.*;
 /** Walkable test decks with clear headroom, entirely within the dedicated trial world. */
 final class Showcase {
     private final MultiblockHost[] reactors=new MultiblockHost[2];
-    private final ItemStack[] vessels=new ItemStack[2];
+    private final StarshipEntity[] vessels=new StarshipEntity[2];
     private static void view(ServerPlayer p,BlockPos feet,float yaw,float pitch){
         var w=p.serverLevel();
         for(var q:BlockPos.betweenClosed(feet.offset(-2,-1,-2),feet.offset(2,-1,2)))
@@ -49,13 +49,12 @@ final class Showcase {
         TrialSite.draw(w,port,INTERSTELLAR_TOWER,1,TEAM);
         TrialSite.draw(w,port.offset(-22,0,2),PLANETARY_TOWER,1,TEAM);
         view(a,port.offset(10,13,-27),25,8);
-        var yard=new BlockPos(44,221,48);
+        var yard=new BlockPos(44,ShipProbe.PAD_HEIGHT+1,48);
         vessels[0]=ShipyardProbe.assemble(w,yard.offset(-27,0,0),Research.teamId(a));
         vessels[1]=ShipyardProbe.assemble(w,yard,Research.teamId(b));
         view(b,yard.offset(12,8,-9),39,18);
     }
     ShipProbe launch(ServerPlayer p,int i){
-        var pad=new BlockPos(i==0?-32:32,ShipProbe.PAD_HEIGHT,-14);
-        return new ShipProbe(p,i,pad,vessels[i]);
+        return new ShipProbe(p,i,vessels[i]);
     }
 }

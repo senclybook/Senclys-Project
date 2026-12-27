@@ -11,7 +11,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
-import static plan.sencly.TransportHull.part;
+import static plan.sencly.WorkshopParts.part;
 
 @EventBusSubscriber(modid="sencly",value=Dist.CLIENT)
 public final class CourierRenderer extends EntityRenderer<CourierEntity>{
@@ -20,7 +20,7 @@ public final class CourierRenderer extends EntityRenderer<CourierEntity>{
         e.registerEntityRenderer(CourierEntity.TYPE.get(),CourierRenderer::new);
     }
     private CourierRenderer(EntityRendererProvider.Context c){super(c);shadowRadius=.55f;}
-    @Override public ResourceLocation getTextureLocation(CourierEntity entity){return METAL;}
+    @Override public ResourceLocation getTextureLocation(CourierEntity entity){return entity.vessel()?TransportHull.TEXTURE:METAL;}
     @Override public void render(CourierEntity courier,float yaw,float partial,PoseStack pose,MultiBufferSource out,int light){
         var actual=courier.point(partial);
         var delta=actual.subtract(courier.getPosition(partial));
@@ -37,17 +37,14 @@ public final class CourierRenderer extends EntityRenderer<CourierEntity>{
     static void hull(PoseStack pose,MultiBufferSource out,int light,double distance,boolean vessel,boolean shuttle,float stage){
         var mc=Minecraft.getInstance();
         int full=LightTexture.FULL_BRIGHT;
-        if(distance>6400){
-            float scale=vessel?2f:.6f;
+        if(vessel){
+            pose.scale(.53f,.53f,.53f);
+            pose.translate(0,-2.14,0);
+            TransportHull.renderFlight(pose,out,light,6,true,.68f,stage,distance*3,false);
+        }else if(distance>6400){
+            float scale=.6f;
             part(mc,pose,out,Blocks.LIGHT_GRAY_CONCRETE,0,0,0,scale,scale*.55f,scale*1.6f,light);
             part(mc,pose,out,Blocks.SEA_LANTERN,0,0,-scale*.85f,scale*.4f,scale*.25f,scale*.2f,full);
-        }else if(vessel){
-            pose.scale(.92f,.92f,.92f);
-            TransportHull.render(pose,out,light,6,true,.82f+.09f*(float)Math.sin(stage*.48f));
-            for(int sign:new int[]{-1,1}){
-                part(mc,pose,out,Blocks.ORANGE_CONCRETE,sign*1.2f,-.54f,0,.54f,.68f,2.85f,light);
-                for(int z=-1;z<=1;z++)part(mc,pose,out,Blocks.GRAY_CONCRETE,sign*1.2f,-.54f,z,.61f,.72f,.10f,light);
-            }
         }else{
             if(shuttle)pose.scale(.76f,.76f,.76f);
             pose.translate(0,Math.sin(stage*.16f)*.035,0);
@@ -62,7 +59,7 @@ public final class CourierRenderer extends EntityRenderer<CourierEntity>{
                     part(mc,pose,out,Blocks.GRAY_CONCRETE,x*.53f,.125f,v*.82f,.29f,.10f,.16f,light);
                     part(mc,pose,out,Blocks.CYAN_CONCRETE,u,.15f,v,.24f,.18f,.25f,light);
                     part(mc,pose,out,Blocks.SEA_LANTERN,u,.044f,v,.16f,.045f,.18f,full);
-                    if(distance<2304)TransportHull.partRot(mc,pose,out,Blocks.BLACK_CONCRETE,
+                    if(distance<2304)WorkshopParts.partRot(mc,pose,out,Blocks.BLACK_CONCRETE,
                         u,.25f,v,.72f,.026f,.07f,light,stage*40*x*z,0,0);
                 }
             }

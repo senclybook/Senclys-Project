@@ -73,6 +73,8 @@ def declarations(graph, external=None):
                        ticks=ticks, rate=rate, stages=job.get("stages", 1),
                        tool=job.get("catalyst", {}).get("id", ""), life=job.get("life", 0),
                        deposit=job.get("deposit", ""), hot=bool(job.get("hot", False)))
+        if "launch" in job:
+            defined["launch"] = job["launch"]
         if "window" in job:
             defined["window"] = job["window"]
         out[key] = defined

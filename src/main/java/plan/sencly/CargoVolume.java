@@ -18,7 +18,6 @@ public final class CargoVolume {
         if(depth>=6||--budget[0]<0||stack.has(DataComponents.CONTAINER_LOOT)
                 ||stack.has(DataComponents.BLOCK_ENTITY_DATA))return UNRATED;
         var key=BuiltInRegistries.ITEM.getKey(stack.getItem());
-        if(key.toString().equals("sencly_stellaris:starship"))return UNRATED;
         long held=0;
         var contents=stack.get(DataComponents.CONTAINER);
         var bundle=stack.get(DataComponents.BUNDLE_CONTENTS);

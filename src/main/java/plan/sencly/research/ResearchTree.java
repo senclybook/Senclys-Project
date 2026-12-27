@@ -70,7 +70,7 @@ public final class ResearchTree {
         new Node("shipbuilding", List.of("lithography", "orbital_survey"),
             new Cost(14,10,8,0,0,0), "flight_computer survey", "sencly:shipyard"),
         new Node("interstellar_flight", List.of("shipbuilding"),
-            new Cost(18,14,10,0,0,0), "orbital_thruster", "sencly_stellaris:starship"),
+            new Cost(18,14,10,0,0,0), "orbital_thruster", "sencly_stellaris:orbital_thruster"),
         new Node("titanium_metallurgy", List.of("interstellar_flight"),
             new Cost(20,14,10,0,0,0), "sample_return", "sencly_stellaris:titanium_alloy"),
         new Node("orbital_fabrication", List.of("titanium_metallurgy"),

@@ -1,0 +1,15 @@
+{
+  "type": "sencly:fabrication",
+  "station": "orbital_line",
+  "requires": "parallel_fabrication",
+  "ticks": 185,
+  "rate": 1650,
+  "inputs": [
+    { "id": "sencly:work_cell", "count": 2 },
+    { "id": "sencly:routing_chip", "count": 1 },
+    { "id": "sencly:line_arm", "count": 1 },
+    { "id": "sencly:titanium_frame", "count": 2 },
+    { "id": "sencly:sealed_manifold", "count": 2 }
+  ],
+  "result": { "id": "sencly:precision_cell", "count": 1 }
+}

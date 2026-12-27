@@ -32,7 +32,7 @@ final class PlantMenu extends AbstractContainerMenu {
                     return i%2==0?BuiltInRegistries.FLUID.getId(medium.getFluid()):medium.getAmount();
                 }
                 return switch(i){
-                    case 0->ProcessMachines.NAMES.indexOf(plant.station);
+                    case 0->ProcessMachines.DEVICES.indexOf(plant.station);
                     case 1->w.state.ordinal();case 2->w.displayedIndex();
                     case 3->plant.energy&32767;case 4->plant.energy>>>15;
                     case 5->w.progress&32767;case 6->w.progress>>>15;
@@ -57,7 +57,7 @@ final class PlantMenu extends AbstractContainerMenu {
         for(int i=0;i<PlantStock.BUILD;i++){
             final int slot=i;
             addSlot(new Slot(stock,i,ix(i),iy(i)){
-                @Override public boolean isActive(){return slot<8||station().equals("shipyard");}
+                @Override public boolean isActive(){return slot<8||ProcessSeries.dock(station());}
                 @Override public boolean mayPlace(ItemStack stack){return isActive()&&stock.canPlaceItem(slot,stack);}
             });
         }
@@ -77,7 +77,7 @@ final class PlantMenu extends AbstractContainerMenu {
     int singleDemand(){return large(FLAGS+1);}
     int demand(){return large(FLAGS+3);}
     int large(int low){return (val(low)&32767)|(val(low+1)<<15);}
-    String station(){return ProcessMachines.NAMES.get(Math.clamp(val(0),0,ProcessMachines.NAMES.size()-1));}
+    String station(){return ProcessMachines.DEVICES.get(Math.clamp(val(0),0,ProcessMachines.DEVICES.size()-1));}
     PlantWork.Status state(){return PlantWork.Status.values()[Math.clamp(val(1),0,PlantWork.Status.values().length-1)];}
     RecipeHolder<ProcessRecipe> shown(){
         var jobs=ProcessPlant.recipes(owner.player.level(),station());
@@ -88,7 +88,9 @@ final class PlantMenu extends AbstractContainerMenu {
         return false;
     }
     boolean hasInput(ItemStack item){
-        for(int i=0;i<8;i++)if(getSlot(i).getItem().is(item.getItem()))return true;
+        var job=shown();
+        for(int i=0;i<8;i++)if(job==null?getSlot(i).getItem().is(item.getItem()):
+            job.value().matchesInput(item,getSlot(i).getItem()))return true;
         return false;
     }
     FluidStack tank(int index){

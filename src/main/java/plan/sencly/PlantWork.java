@@ -94,7 +94,7 @@ final class PlantWork {
             case 0 -> changeOrder(-1);
             case 1 -> changeOrder(1);
             case 2 -> {selected="";shown=-1;clear();}
-            case 3 -> {if(plant.station.equals("fusion_station")||!discardUnpaidBatch())return false;mode=(mode+1)%3;}
+            case 3 -> {if(ProcessSeries.generator(plant.station)||!discardUnpaidBatch())return false;mode=(mode+1)%3;}
             case 4 -> heatSetting=(heatSetting+1)%TEMP.length;
             case 5 -> pressureSetting=(pressureSetting+1)%PRESSURE.length;
             case 6 -> {if(burn>0||!discardUnpaidBatch())return false;parallel=!parallel;}
@@ -132,8 +132,11 @@ final class PlantWork {
     private Status requirement(ServerLevel world,ProcessRecipe r,int count){
         if(!plant.allowed(world,r))return Status.LOCKED;
         if(r.stages()>plant.tiers||plant.channels<count)return Status.STAGE;
+        // One serial-numbered item per repair/upgrade. Never duplicate the first input's NBT across a batch.
+        if(count>1&&WorkshopGear.individual(r))
+            return Status.STAGE;
         if(!r.deposit().isEmpty()&&deposit(world,r,count)==null)return Status.DEPOSIT;
-        if(plant.station.equals("shipyard")){
+        if(ProcessSeries.dock(plant.station)){
             for(int i=PlantStock.OUTPUT;i<PlantStock.SIZE;i++)if(!plant.itemsPort.stacks.get(i).isEmpty())return Status.PRODUCT;
         }
         if(!plant.itemsPort.supplied(r,count))return Status.INPUT;
@@ -301,7 +304,7 @@ final class PlantWork {
             }
             return Status.WORKING;
         }
-        if(plant.station.equals("shipyard")&&progress>=goal*9L/10)return Status.TEST;
+        if(ProcessSeries.dock(plant.station)&&progress>=goal*9L/10)return Status.TEST;
         return draw<need?Status.BROWNOUT:Status.WORKING;
     }
     private boolean complete(ServerLevel world,ProcessRecipe r){
@@ -399,7 +402,7 @@ final class PlantWork {
     void load(CompoundTag tag){
         loadBatch(tag);
         serviceTicks=Math.clamp(tag.getInt("Wear"),0,SERVICE_INTERVAL);
-        if(plant.station.equals("fusion_station")){
+        if(ProcessSeries.generator(plant.station)){
             burn=Math.clamp(tag.getInt("Burn"),0,24000);generation=Math.clamp(tag.getInt("Generation"),0,64000);
         }
         catalystWear.clear();

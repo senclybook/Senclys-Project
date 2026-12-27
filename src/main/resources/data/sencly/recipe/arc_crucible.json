@@ -1,0 +1,15 @@
+{
+  "type": "sencly:fabrication",
+  "station": "orbital_line",
+  "requires": "industrial_furnace",
+  "ticks": 210,
+  "rate": 2300,
+  "inputs": [
+    { "id": "sencly:induction_coil", "count": 2 },
+    { "id": "sencly:refractory_lining", "count": 6 },
+    { "id": "sencly:reduction_nozzle", "count": 2 },
+    { "id": "sencly:heat_exchanger", "count": 2 },
+    { "id": "sencly:grid_power_inlet", "count": 1 }
+  ],
+  "result": { "id": "sencly:arc_crucible", "count": 1 }
+}

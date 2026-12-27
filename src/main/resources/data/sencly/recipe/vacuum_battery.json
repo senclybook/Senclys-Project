@@ -1,0 +1,17 @@
+{
+  "type": "sencly:assembly",
+  "requires": "wet_separation",
+  "ticks": 175,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": { "item": "sencly:vacuum_furnace" },
+    "B": { "item": "sencly:vacuum_furnace" },
+    "C": { "item": "sencly:induction_coil" },
+    "D": { "item": "sencly:exhaust_duct" }
+  },
+  "result": { "id": "sencly:vacuum_battery", "count": 1 }
+}

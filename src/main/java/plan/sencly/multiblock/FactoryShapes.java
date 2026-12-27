@@ -8,7 +8,7 @@ import static plan.sencly.multiblock.MultiblockBlueprint.Role.*;
 /** Floor y=0 sits one block below the controller. Positive z runs into the factory. */
 final class FactoryShapes {
     private FactoryShapes(){}
-    private static final class Plan {
+    static final class Plan {
         final Map<Pos,Role> sites=new LinkedHashMap<>();
         int band;
         void at(int x,int y,int z,Role role){sites.put(new Pos(x,y-1,z),role);}
@@ -52,7 +52,7 @@ final class FactoryShapes {
             return slots;
         }
     }
-    private static MultiblockBlueprint make(String name,int tiers,BiConsumer<Plan,Integer> draw){
+    static MultiblockBlueprint make(String name,int tiers,BiConsumer<Plan,Integer> draw){
         String controller=switch(name){
             case "matrix_tower" -> "matrix_lab";
             case "chemical_tower" -> "chemical_reactor";

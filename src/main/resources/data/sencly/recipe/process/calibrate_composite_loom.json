@@ -1,0 +1,19 @@
+{
+  "type": "sencly:process",
+  "station": "processing_array",
+  "requires": "gravity_matrix",
+  "ticks": 190,
+  "rate": 2950,
+  "inputs": [
+    { "id": "sencly:precision_cell", "count": 1 },
+    { "id": "sencly:line_arm", "count": 4 },
+    { "id": "sencly:hydraulic_clamp", "count": 2 },
+    { "id": "sencly:pressure_frame", "count": 1 },
+    { "id": "sencly:photonic_core", "count": 2 }
+  ],
+  "requires_selection": true,
+  "stages": 2,
+  "products": [
+    { "id": "sencly:composite_loom", "count": 1 }
+  ]
+}

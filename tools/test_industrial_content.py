@@ -54,8 +54,20 @@ class Chain(unittest.TestCase):
             with self.subTest(disabled=link):
                 self.assertNotIn(SS + "starship", self.g.solve({link}))
         edges = self.g.producers[SS + "starship"]
-        self.assertEqual(len(edges), 1)
-        ship = self.g.jobs[edges[0].name]
+        # Only the yard can issue a first ship. A field dock reuses its manifest
+        # and consumes the yard's ground-test proof, even with all technologies known.
+        first = [e for e in edges if "proof:ground_test" not in e.needs]
+        repeat = [e for e in edges if "proof:ground_test" in e.needs]
+        self.assertEqual(len(first), 1)
+        self.assertEqual(len(repeat), 1)
+        self.assertIn(work("shipyard"), first[0].needs)
+        self.assertIn(work("expedition_dock"), repeat[0].needs)
+        self.assertNotIn("proof:ground_test", repeat[0].gives)
+        certificate, = self.g.producers["proof:ground_test"]
+        self.assertIn("proof:order_process_first_ship", certificate.needs)
+        self.assertNotIn("proof:ground_test", self.g.solve({work("shipyard")}))
+        self.assertTrue(first[0].needs - {work("shipyard")} <= repeat[0].needs)
+        ship = self.g.jobs[first[0].name]
         self.assertEqual(ship["station"], "shipyard")
         self.assertEqual(len(ship["inputs"]), 24)
         self.assertEqual(len(set(i["id"] for i in ship["inputs"])), 24)

@@ -28,7 +28,7 @@ ITEM, TECH, WORK, PROOF = "", "tech:", "work:", "proof:"
 
 def export(java, javac, path):
     relative = [
-        "GridPhysics", "multiblock/MultiblockBlueprint", "multiblock/FactoryShapes", "multiblock/TierBenefits",
+        "GridPhysics", "ProcessSeries", "multiblock/WorkshopShapes", "multiblock/MultiblockBlueprint", "multiblock/FactoryShapes", "multiblock/TierBenefits",
         "multiblock/PortShapes", "multiblock/HistoricLayouts", "research/ResearchTree",
         "research/StudyOrders", "research/ProductionPolicy",
     ]
@@ -125,14 +125,47 @@ class Topic:
     icon: str
 
 
+@dataclass(frozen=True)
+class Workcell:
+    key: str
+    source: str
+    stages: int
+    inlet: int
+    programs: tuple[str, ...]
+
+    def accepts(self, key, job):
+        path = key.split(":", 1)[1]
+        if path.startswith("process/calibrate_") or (self.programs and path not in self.programs):
+            return False
+        if job["type"] == "oritech:foundry":
+            return key.startswith(S) and self.key in {"casting_pot", "casting_line"}
+        if job["type"] == "create:pressing":
+            return key == S + "star_alloy" and self.key == "press_train"
+        if job["type"] == S + "assembly":
+            return self.source == "assembler"
+        if job.get("station") != self.source:
+            return False
+        if job["type"] == S + "fabrication":
+            if item_key(job["result"]) == S + self.key:
+                return False
+            heavy = station(job) != machine(self.source)
+            return (self.key == "heavy_fixture") == heavy
+        return job["type"] == S + "process" and job.get("stages", 1) <= self.stages
+
+
 class Catalog:
     def __init__(self, source=CATALOG):
         self.products, self.topics, self.sites, self.study, self.buses = {}, {}, {}, {}, {}
+        self.cells = {}
         savings = {}
         for line in source.read_text(encoding="utf8").splitlines():
             kind, key, *args = line.split("\t")
             if kind == "gate":
                 self.products[key] = args[0]
+            elif kind == "cell":
+                source_id, stages, inlet, programs = args
+                self.cells[key] = Workcell(key, source_id, int(stages), int(inlet),
+                                           () if programs == "*" else tuple(programs.split()))
             elif kind == "tech":
                 parents, costs, proof, icon = args
                 self.topics[key] = Topic(key, parents.split(), list(map(int, costs.split())), proof.split(), icon)
@@ -257,6 +290,10 @@ class ProductionGraph:
             self.add("build/" + key, needs, {key})
             for k in site.parts:
                 self.parts[k].add(site.controller)
+        for cell in self.data.cells.values():
+            if cell.inlet:
+                key = machine(cell.key)
+                self.add("place/" + key, {S + cell.key} | research(self.data.products[S + cell.key]), {key})
         for job in self.jobs.values():
             if "station" not in job:
                 continue
@@ -304,6 +341,7 @@ class ProductionGraph:
             needs.update(research(*(self.data.products.get(k) for k in targets)))
             if job.get("deposit"):
                 needs.add(job["deposit"])
+            base_needs = needs.copy()
             center = station(job)
             if center:
                 needs.add(center)
@@ -323,7 +361,37 @@ class ProductionGraph:
                 targets.update(event(*(k.split(":")[1] for k in products if own(k))))
                 if "station" in job:
                     targets.update(event("operate_" + job["station"]))
+                    if job["station"] == "orbital_line" and center != machine("orbital_line"):
+                        targets.update(event("prototype_" + item_key(job["result"]).replace(":", "_")))
             self.add(key, needs, targets)
+            # Direct mill and kiln jobs already target a hall. Include the extended
+            # hall as well, without requiring construction of the shorter version first.
+            native = self.data.cells.get(job.get("station"))
+            if native and not native.inlet and job["type"] == S + "process" and center == machine(native.key):
+                extended = machine(native.key, 2)
+                self.add("alternative/cell/" + extended + "/" + key, (needs - {center}) | {extended}, targets)
+            for cell in self.data.cells.values():
+                if not cell.accepts(key, job):
+                    continue
+                source_id = cell.source if ":" in cell.source else S + cell.source
+                requires = base_needs | research(self.data.products.get(source_id))
+                if job["type"] == "create:pressing":
+                    self.add("alternative/cell/" + machine(cell.source) + "/" + key,
+                             requires | {machine(cell.source)}, targets | event("operate_" + cell.source))
+                if job.get("hot"):
+                    requires.add(S + "phase_coil")
+                gives = targets - event("operate_" + cell.source)
+                gives.update(event("operate_" + cell.key))
+                # A field unit may consume a team's commissioning proof but never issue one.
+                if cell.source in {"shipyard", "fusion_station"} or cell.key == "heavy_fixture":
+                    proof = ({"shipyard": "ground_test", "fusion_station": "operate_fusion_station"}.get(cell.source)
+                             or "prototype_" + item_key(job["result"]).replace(":", "_"))
+                    requires.update(event(proof))
+                    gives.difference_update(event(proof))
+                tiers = (1,) if cell.inlet else (1, 2)
+                for tier in tiers:
+                    site_key = machine(cell.key, tier)
+                    self.add("alternative/cell/" + site_key + "/" + key, requires | {site_key}, gives)
 
     def _environment(self):
         # Inputs available on the home world. Treat third-party powered products like any other order.

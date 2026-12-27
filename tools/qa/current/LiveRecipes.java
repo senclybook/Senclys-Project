@@ -71,6 +71,20 @@ final class LiveRecipes {
                 out.merge(part(product),product.has("count")?product.get("count").getAsInt():1,Integer::sum);
             }
             if(type.equals("oritech:foundry"))ticks=obj.get("time").getAsInt();
+            if(id.startsWith("sencly:")){
+                var pair=type.equals("oritech:foundry")?List.of("casting_pot","casting_line")
+                    :List.of("servo_press","press_train");
+                for(String target:pair){
+                    var order=ProcessPlant.recipes(world,target).stream().filter(entry->entry.id().equals(h.id()))
+                        .findFirst().orElseThrow(()->new AssertionError("not imported by "+target+" "+id+" "+obj));
+                    var used=new TreeMap<String,Integer>();
+                    var made=new TreeMap<String,Integer>();
+                    order.value().inputs().forEach(stack->add(used,stack));
+                    order.value().products().forEach(stack->add(made,stack));
+                    require(order.value().requiresSelection()&&in.equals(used)&&out.equals(made),
+                        "mismatched external order "+id+" "+target);
+                }
+            }
         }else{
             for(var ingredient:r.getIngredients()){
                 if(ingredient.isEmpty())continue;

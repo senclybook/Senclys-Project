@@ -1,0 +1,17 @@
+{
+  "type": "sencly:assembly",
+  "requires": "precision",
+  "ticks": 200,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": { "item": "sencly:sequencer" },
+    "B": { "item": "sencly:sequencer" },
+    "C": { "item": "sencly:alignment_stage" },
+    "D": { "item": "sencly:process_board" }
+  },
+  "result": { "id": "sencly:sequencing_line", "count": 1 }
+}

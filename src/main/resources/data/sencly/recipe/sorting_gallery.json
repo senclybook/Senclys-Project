@@ -1,0 +1,17 @@
+{
+  "type": "sencly:assembly",
+  "requires": "wet_separation",
+  "ticks": 150,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": { "item": "sencly:mineral_separator" },
+    "B": { "item": "sencly:mineral_separator" },
+    "C": { "item": "sencly:sealed_bearing" },
+    "D": { "item": "sencly:relay_board" }
+  },
+  "result": { "id": "sencly:sorting_gallery", "count": 1 }
+}

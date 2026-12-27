@@ -1,0 +1,13 @@
+{
+  "type": "sencly:process",
+  "station": "roller_mill",
+  "requires": "mechanization",
+  "ticks": 20,
+  "rate": 72,
+  "inputs": [
+    { "id": "minecraft:raw_gold", "count": 1 }
+  ],
+  "products": [
+    { "id": "create:crushed_raw_gold", "count": 2 }
+  ]
+}

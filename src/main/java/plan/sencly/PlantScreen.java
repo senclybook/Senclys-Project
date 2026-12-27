@@ -65,7 +65,7 @@ public final class PlantScreen extends AbstractContainerScreen<PlantMenu>{
     }
     private void controls(GuiGraphics g,ProcessRecipe recipe,boolean dock,int fraction,int mx,int my){
         int x=190,w=95;
-        boolean generator=menu.station().equals("fusion_station");
+        boolean generator=ProcessSeries.generator(menu.station());
         if(settings){
             if(!generator)key(g,3,x,136,46,mx,my,translatable("plant.sencly.mode_"+menu.val(9)),BLUE);
             if(menu.val(14)>1)key(g,6,x+49,136,46,mx,my,translatable(menu.val(12)==1?"plant.sencly.parallel":"plant.sencly.serial"),TEAL);
@@ -125,13 +125,16 @@ public final class PlantScreen extends AbstractContainerScreen<PlantMenu>{
         key(g,1,25,21,15,mx,my,Component.literal("▶"),BLUE);
         key(g,2,42,21,35,mx,my,translatable("plant.sencly.auto"),menu.val(15)==1?TEAL:FAINT);
         var shown=menu.shown();var recipe=shown==null?null:shown.value();
-        boolean dock=menu.station().equals("shipyard");
+        boolean dock=ProcessSeries.dock(menu.station());
         int progress=menu.large(5),goal=recipe==null?1:recipe.ticks()*1000;
         if(recipe!=null&&recipe.generator()&&menu.val(21)>0)progress=Math.max(0,goal-menu.val(21)*1000);
         int fraction=Math.clamp((int)(progress*1000L/goal),0,1000);
-        line(g,shown==null?translatable("plant.sencly.wait"):translatable("process.sencly."+shown.id().getPath().replace('/','_')),
+        line(g,shown==null?translatable("plant.sencly.wait"):WorkcellOrders.title(shown.id(),shown.value()),
                 83,24,141,ICE);
-        line(g,translatable("plant.sencly.stages",menu.val(16),menu.val(13),menu.val(14)),227,24,62,BLUE);
+        var unit=ProcessSeries.get(menu.station());
+        var scale=unit!=null&&!unit.hall()?translatable("plant.sencly.single"):
+            translatable("plant.sencly.stages",menu.val(16),menu.val(13),menu.val(14));
+        line(g,scale,227,24,62,BLUE);
         for(int i=0;i<slotsCount();i++){
             int x=PlantMenu.ix(i),y=PlantMenu.iy(i);
             int group=i/4;
@@ -180,6 +183,8 @@ public final class PlantScreen extends AbstractContainerScreen<PlantMenu>{
         }
         var state=menu.held()?translatable("works.sencly.manual_pause"):translatable("plant.sencly.state."+menu.state().key());
         if(!menu.held()&&recipe!=null){
+            if(menu.state()==PlantWork.Status.LOCKED&&unit!=null&&unit.needsProof())
+                state=translatable("plant.sencly.proof_"+unit.id());
             if(menu.state()==PlantWork.Status.UNDERVOLTAGE)state=translatable("plant.sencly.demand_gap",menu.demand());
             if(menu.state()==PlantWork.Status.STAGE&&recipe.stages()>menu.val(16))
                 state=translatable("plant.sencly.need_stages",recipe.stages());
@@ -213,7 +218,7 @@ public final class PlantScreen extends AbstractContainerScreen<PlantMenu>{
         controls(g,recipe,dock,fraction,mx,my);
         g.pose().popPose();
     }
-    private int slotsCount(){return menu.station().equals("shipyard")?24:8;}
+    private int slotsCount(){return ProcessSeries.dock(menu.station())?24:8;}
     @Override protected void renderLabels(GuiGraphics g,int x,int y){}
     @Override public void render(GuiGraphics g,int x,int y,float dt){
         super.render(g,x,y,dt);if(hover!=null)g.renderTooltip(font,hover,x,y);else renderTooltip(g,x,y);

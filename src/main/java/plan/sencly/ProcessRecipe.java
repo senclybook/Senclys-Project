@@ -15,7 +15,19 @@ import plan.sencly.research.ResearchTree;
 /** Data-pack production order. Pressure and temperature are game controls in whole bar and kelvin. */
 public record ProcessRecipe(String station,String requires,List<ItemStack> inputs,List<ItemStack> products,
         List<FluidStack> feeds,List<FluidStack> discharges,ItemStack catalyst,int life,int stages,
-        int ticks,int rate,Window window,String deposit,boolean requiresSelection) implements Recipe<RecipeInput> {
+        int ticks,int rate,Window window,String deposit,boolean requiresSelection,
+        Map<Item,Ingredient> alternatives) implements Recipe<RecipeInput> {
+    // Only derived assembly and smelting orders carry tag choices. Networked process recipes use exact stacks.
+    public ProcessRecipe(String station,String requires,List<ItemStack> inputs,List<ItemStack> products,
+            List<FluidStack> feeds,List<FluidStack> discharges,ItemStack catalyst,int life,int stages,
+            int ticks,int rate,Window window,String deposit,boolean requiresSelection) {
+        this(station,requires,inputs,products,feeds,discharges,catalyst,life,stages,ticks,rate,window,
+            deposit,requiresSelection,Map.of());
+    }
+    public boolean matchesInput(ItemStack need,ItemStack offered) {
+        var options=alternatives.get(need.getItem());
+        return options!=null?options.test(offered):offered.is(need.getItem());
+    }
     public record Window(int minK,int maxK,int minBar,int maxBar) {
         static final Window AMBIENT=new Window(273,350,1,4);
         static final Codec<Window> CODEC=RecordCodecBuilder.create(i->i.group(
@@ -57,10 +69,10 @@ public record ProcessRecipe(String station,String requires,List<ItemStack> input
     };
     public ProcessRecipe{
         if(!requires.isEmpty()&&!ResearchTree.NODES.containsKey(requires)
-                ||!ProcessMachines.NAMES.contains(station)||feeds.size()>4||discharges.size()>4
-                ||inputs.size()>(station.equals("shipyard")?24:8)||products.size()>4
+                ||!ProcessMachines.DEVICES.contains(station)||feeds.size()>4||discharges.size()>4
+                ||inputs.size()>(ProcessSeries.dock(station)?24:8)||products.size()>4
                 ||inputs.isEmpty()&&feeds.isEmpty()&&deposit.isEmpty()
-                ||products.isEmpty()&&discharges.isEmpty()&&!station.equals("fusion_station")
+                ||products.isEmpty()&&discharges.isEmpty()&&!ProcessSeries.generator(station)
                 ||life>0&&catalyst.isEmpty()||!catalyst.isEmpty()&&catalyst.getCount()!=1)
             throw new IllegalArgumentException("Invalid process "+station+" / "+requires);
         HashSet<Item> used=new HashSet<>();
@@ -75,22 +87,22 @@ public record ProcessRecipe(String station,String requires,List<ItemStack> input
         }
         inputs=inputs.stream().map(ItemStack::copy).toList();products=products.stream().map(ItemStack::copy).toList();
         feeds=feeds.stream().map(FluidStack::copy).toList();discharges=discharges.stream().map(FluidStack::copy).toList();
-        catalyst=catalyst.copy();
+        catalyst=catalyst.copy();alternatives=Map.copyOf(alternatives);
     }
     public boolean accepts(ItemStack stack){
         if(stack.isEmpty())return false;
         if(!catalyst.isEmpty()&&stack.is(catalyst.getItem()))return true;
-        for(var in:inputs)if(stack.is(in.getItem()))return true;
+        for(var in:inputs)if(matchesInput(in,stack))return true;
         return false;
     }
     public boolean accepts(FluidStack stack){
         for(var f:feeds)if(FluidStack.isSameFluidSameComponents(f,stack))return true;
         return false;
     }
-    public boolean generator(){return station.equals("fusion_station");}
+    public boolean generator(){return ProcessSeries.generator(station);}
     @Override public NonNullList<Ingredient> getIngredients(){
         var list=NonNullList.<Ingredient>create();
-        for(var stack:inputs)list.add(Ingredient.of(stack));
+        for(var stack:inputs)list.add(alternatives.getOrDefault(stack.getItem(),Ingredient.of(stack)));
         if(!catalyst.isEmpty())list.add(Ingredient.of(catalyst));
         return list;
     }

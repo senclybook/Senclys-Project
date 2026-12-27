@@ -1,0 +1,15 @@
+{
+  "type": "sencly:fabrication",
+  "station": "orbital_line",
+  "requires": "continuous_chemistry",
+  "ticks": 220,
+  "rate": 1750,
+  "inputs": [
+    { "id": "sencly:titanium_frame", "count": 2 },
+    { "id": "sencly:heat_exchanger", "count": 2 },
+    { "id": "sencly:sealed_manifold", "count": 4 },
+    { "id": "sencly:valve_bank", "count": 2 },
+    { "id": "sencly:routing_chip", "count": 1 }
+  ],
+  "result": { "id": "sencly:pressure_kettle", "count": 1 }
+}

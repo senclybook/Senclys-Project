@@ -238,6 +238,7 @@ final class GridRouter {
         if(entity instanceof EnergyHatchBE h)return h.powerTier();
         if(entity instanceof OrbitalUnit receiver&&receiver.isEnergyProducer()
                 ||entity instanceof ProcessPlant.Structure plant&&plant.isEnergyProducer())return 3;
+        if(entity instanceof ProcessPlant plant&&plant.station.equals("pulse_fusion"))return 1;
         if(entity instanceof TieredPower.ExchangerBE)return 0;
         if(entity instanceof TieredPower.GeothermalBE)return 1;
         if(entity instanceof TieredPower.GeneratorBE||entity instanceof CoalGenerator.Engine)return 0;
@@ -249,7 +250,7 @@ final class GridRouter {
         if(be instanceof MatrixManufacturer || be instanceof Dock)return 0;
         if(be!=null){
             String name=BuiltInRegistries.BLOCK.getKey(be.getBlockState().getBlock()).getPath();
-            if(name.equals("shipyard")||name.equals("fluid_pump")||name.equals("fusion_station"))return 0;
+            if(ProcessSeries.dock(name)||name.equals("fluid_pump")||ProcessSeries.generator(name))return 0;
             if(name.endsWith("_tower")||name.contains("inlet"))return 1;
         }
         return 2;

@@ -80,6 +80,7 @@ public final class ProductionPolicy {
         bind("annihilation_containment","annihilation_sphere antimatter_fuel_rod");
         bind("universe_matrix","deep_space_data");
         bind("artificial_star","artificial_star_core stellar_generator");
+        for(var model:plan.sencly.ProcessSeries.ALL)bind(model.gate(),model.id());
     }
 
     public static Map<String,String> products() { return Collections.unmodifiableMap(GATES); }

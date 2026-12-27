@@ -79,6 +79,48 @@ def player_index(graph, language):
         group = by_chapter[ch.name]
         main = [s for s in group if not s.optional]
         pages.append(f'| {ch.title[0]} | {len(main)} | {len(group)-len(main)} | {main[-1].title[0] if main else "自由选做"} |')
+    small = [v for v in data.cells.values() if v.inlet]
+    halls = [v for v in data.cells.values() if not v.inlet]
+    pages += [
+        "",
+        "## 单机试产与车间扩建",
+        "",
+        f"新增 {len(small)} 台单机和 {len(halls)} 种车间。以下是同一工艺的两种生产方式，原有设备和配方都可以继续用。",
+        "",
+        "普通单机一次做一批，耗时为基础工单的两倍，额定功率为 65% 并向上取整。新车间先建一段开两路，沿主控背面再接一段开四路。每路额定功率为原配方的 90% 并向上取整。开工前按材料、能源仓额定功率和出口余量决定并行数。加工途中供电不足会降速，已开工的批次保留进度。",
+        "",
+        "先在 JEI 中找到目标机器的分类。标有手动选单的工单可以点加号锁定，也可以直接在机器里切换。冷却液要接回流，气体和液体分口走。全息图中标出的活动空间要留给压头、泵杆和托盘。",
+        "",
+        "新设备正面始终显示工艺图标。图标上下两对琥珀短灯表示在等物料、催化剂或出口腾空，红色长灯提示检查供电、科技和工况，扫光亮起表示设备已启动。",
+        "",
+        "| 单方块 | 多方块 | 新设备的解锁研究 | 工序与限制 |",
+        "| --- | --- | --- | --- |",
+    ]
+    for cell in halls + small:
+        if cell.key == "casting_pot":
+            continue  # both new machines share one table entry
+        single, hall = (cell.key, cell.source) if cell.inlet else (cell.source, cell.key)
+        left = name(single, language)
+        if cell.key == "tunnel_kiln":
+            left = name("smelter", language) + "、" + left
+        detail = language["tip.sencly." + cell.key]
+        proof = language.get("plant.sencly.proof_" + cell.key)
+        if proof:
+            detail += "。" + proof
+        elif cell.programs:
+            detail += f"。先在 {cell.stages} 段{name(hall, language)}校准"
+        gate = name("tech:" + data.products["sencly:" + cell.key], language)
+        if cell.key == "casting_line":
+            gate = name("tech:" + data.products["sencly:" + single], language) + " → " + gate
+        pages.append(f"| {left} | {name(hall, language)} | {gate} | {detail} |")
+    pages += [
+        "",
+        "外勤整备机库的工时减半，每路额定功率为 180%。维修和带独立数据的工具升级逐件进行，保留名称、电量等信息。",
+        "",
+        "折叠重装工位的耗时为基础工单的四倍，额定功率为 40%。每种重件须先由本队在足段数的轨道精装线上制成一件。远征复装坞仍收齐原船的 24 项物料和两种燃料。",
+        "",
+        "驻站脉冲聚变机每炉供应 1,200 万 FE，环形聚变电站同等投料可供应 1,800 万 FE。驻站机适合间歇用电，大规模生产优先建设电站。",
+    ]
     pages += [
         "",
         "## 留出多大场地",

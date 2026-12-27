@@ -1,0 +1,16 @@
+{
+  "type": "sencly:fabrication",
+  "station": "orbital_line",
+  "requires": "orbital_fabrication",
+  "ticks": 460,
+  "rate": 4650,
+  "inputs": [
+    { "id": "sencly:launch_cradle", "count": 1 },
+    { "id": "sencly:line_rail", "count": 8 },
+    { "id": "sencly:flight_computer", "count": 2 },
+    { "id": "sencly:hydraulic_clamp", "count": 8 },
+    { "id": "sencly:line_arm", "count": 4 },
+    { "id": "sencly:titanium_frame", "count": 6 }
+  ],
+  "result": { "id": "sencly:expedition_dock", "count": 1 }
+}

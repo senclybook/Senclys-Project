@@ -55,9 +55,9 @@ public final class ServerProbe {
                     WarehouseFeed.inspect(world);
                     finale=new FinaleProbe(world,OrbitProbe.inspect(world));
                     ChemistryProbe.inspect(world);
+                    ShipyardProbe.assemble(world,new net.minecraft.core.BlockPos(48,236,21),TEAM);
                     WorkshopProbe.inspect(world);
                     drawing=new DrawingProbe(world);
-                    ShipyardProbe.assemble(world,new net.minecraft.core.BlockPos(48,236,21),TEAM);
                 }
                 freight=new FreightProbe(world,PHASE.equals("resume"));
                 if(line==null){generation=new GeneratorProbe(world);pipes=new FluidLine(world);}

@@ -56,7 +56,7 @@ final class CreativeTabs {
                     add(output,"sencly",role.material.substring(7));
                 add(output,"sencly","gas_holder","gas_pipe","gas_pump","liquid_drum","gas_cylinder",
                     "banded_deposit","sulfide_deposit","ironsand_deposit","oil_deposit","auriferous_deposit");
-                for(var machine:ProcessMachines.NAMES)if(!machine.equals("chemical_reactor"))add(output,"sencly",machine);
+                for(var machine:ProcessMachines.DEVICES)if(!machine.equals("chemical_reactor"))add(output,"sencly",machine);
                 // Manufacturing components and feedstock.
                 add(output, "sencly", ProductionParts.ALL);
             })

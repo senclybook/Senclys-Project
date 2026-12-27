@@ -1,0 +1,17 @@
+{
+  "type": "sencly:assembly",
+  "requires": "grid_engineering",
+  "ticks": 185,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": { "item": "sencly:electrolyzer" },
+    "B": { "item": "sencly:electrolyzer" },
+    "C": { "item": "sencly:nickel_mesh" },
+    "D": { "item": "sencly:plant_power_inlet" }
+  },
+  "result": { "id": "sencly:electrolysis_hall", "count": 1 }
+}

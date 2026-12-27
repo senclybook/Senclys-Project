@@ -64,7 +64,8 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
                     case "mining_field" -> box.inflate(8,5,8);
                     case "chemical_reactor" -> box.inflate(3,1,3).expandTowards(0,FIRST_RACK+ROWS,0);
                     case "blast_stack" -> box.inflate(1).expandTowards(depth.getStepX()*3,10,depth.getStepZ()*3);
-                    default -> box.inflate(.2);
+                    default -> p.productionHall()
+                        ?box.inflate(3,1,3).expandTowards(depth.getStepX()*9,8,depth.getStepZ()*9):box.inflate(.2);
                 };
             } else if(device instanceof Fabricator m && m.station==2)
                 box=box.inflate(2).expandTowards(16*depth.getStepX(),3,16*depth.getStepZ());
@@ -103,8 +104,11 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
         if(eye.distanceToSqr(origin.getX()+.5,origin.getY()+.5,origin.getZ()+.5)>32*32)return;
         var at=origin;
         var face=style==Trail.HEAT?Direction.UP:v.front;
-        if(device instanceof ProcessPlant p && p.station.equals("blast_stack")) {
-            var flue=origin.relative(v.front.getOpposite(),3).above(9);
+        if(device instanceof ProcessPlant p && (p.station.equals("blast_stack")||p.station.equals("tunnel_kiln")
+                ||p.station.equals("vacuum_battery"))) {
+            int depth=p.station.equals("vacuum_battery")?2:3;
+            int height=p.station.equals("blast_stack")?9:4;
+            var flue=origin.relative(v.front.getOpposite(),depth).above(height);
             if(level.hasChunkAt(flue) && level.getBlockState(flue).is(MultiblockBlocks.KIT.get(Role.DUCT).get())) {
                 at=flue;
             }
@@ -173,26 +177,27 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
         if(plant.design!=null && !state.getValue(WorkshopVisual.FORMED))return;
         if(yard?plant.yardSignal==0:!state.getValue(WorkshopVisual.WORKING))return;
         var v=view(plant);
-        switch(plant.station) {
-            case "blast_stack","vacuum_furnace" -> trail(plant,v,Trail.HEAT);
+        switch(ProcessSeries.source(plant.station)) {
+            case "blast_stack","vacuum_furnace","induction_furnace","refiner","oritech:foundry_block","casting_pot" -> trail(plant,v,Trail.HEAT);
             case "chemical_reactor","fractionator","electrolyzer","reaction_plant","wash_plant" -> trail(plant,v,Trail.MIST);
-            case "fusion_station","sequencer" -> trail(plant,v,Trail.LIGHT);
+            case "fusion_station","sequencer","orbital_line","lithography_array","processing_array","assembler" -> trail(plant,v,Trail.LIGHT);
         }
         long now=level.getGameTime();
         float time=(float)(now%72000)+partial;
+        boolean hall=plant.productionHall();
         boolean mine=plant.station.equals("mining_field"),tower=plant.station.equals("chemical_reactor");
         if(!yard && !mine) {
             var p=plant.getBlockPos();
             var eye=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
             double distance=eye.distanceToSqr(p.getX()+.5,p.getY()+.5,p.getZ()+.5);
             if(distance>(tower?48*48:32*32))return;
-            if(v.surveyed==Long.MIN_VALUE || now<v.surveyed || now>=v.surveyed+(tower?30:10)) {
+            if(!hall&&(v.surveyed==Long.MIN_VALUE || now<v.surveyed || now>=v.surveyed+(tower?30:10))) {
                 boolean first=v.surveyed==Long.MIN_VALUE;
                 v.surveyed=now-(first?Math.floorMod(p.hashCode(),tower?30:10):0);
                 if(tower)survey(plant,v);
                 else v.clearTop=level.isEmptyBlock(p.above());
             }
-            if(tower?(v.negative|v.positive)==0:!v.clearTop)return;
+            if(!hall&&(tower?(v.negative|v.positive)==0:!v.clearTop))return;
         }
         pose.pushPose();
         pose.translate(.5,0,.5);
@@ -202,6 +207,7 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
             dock(plant.yardSignal,time,pose,buffers,light);
         }else if(mine)excavators(time,pose,buffers,light);
         else if(tower)reflux(v,time,pose,buffers,light);
+        else if(hall)WorkshopMotion.render(plant,time,pose,buffers,light);
         else rotor(time,pose,buffers,light);
         pose.popPose();
     }

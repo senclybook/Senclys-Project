@@ -1,0 +1,13 @@
+{
+  "type": "sencly:process",
+  "station": "tunnel_kiln",
+  "requires": "metallurgy",
+  "ticks": 20,
+  "rate": 90,
+  "inputs": [
+    { "id": "minecraft:raw_iron", "count": 1 }
+  ],
+  "products": [
+    { "id": "minecraft:iron_ingot", "count": 1 }
+  ]
+}

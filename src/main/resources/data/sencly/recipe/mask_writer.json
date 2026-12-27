@@ -1,0 +1,15 @@
+{
+  "type": "sencly:fabrication",
+  "station": "lithography_array",
+  "requires": "lithography",
+  "ticks": 200,
+  "rate": 900,
+  "inputs": [
+    { "id": "sencly:focus_array", "count": 1 },
+    { "id": "sencly:clean_filter", "count": 2 },
+    { "id": "sencly:alignment_stage", "count": 2 },
+    { "id": "sencly:logic_die", "count": 2 },
+    { "id": "sencly:sealed_frame", "count": 1 }
+  ],
+  "result": { "id": "sencly:mask_writer", "count": 1 }
+}

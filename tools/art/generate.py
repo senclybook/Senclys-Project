@@ -14,6 +14,7 @@ import logistics_readouts
 import processing_detail
 import synthesize_fx
 import working_overlays
+import workcell_models
 
 
 HERE = Path(__file__).resolve().parent
@@ -82,6 +83,7 @@ def render(output, proof=None, export=False):
         fmt = {"separators": (",", ":")} if track == "track" else {"indent": 2}
         meta.write_text(json.dumps(data, **fmt)+"\n", encoding="utf-8")
     factory_models.generate(destination)
+    workcell_models.generate()
     processing_detail.generate()
     logistics_readouts.generate()
     working_overlays.generate()
@@ -127,7 +129,7 @@ def validate(root):
             raise ValueError(f"Unbound workshop texture: {tile.name}")
     # Every orientation has exactly one live instrument. Catches a missing
     # rotation/working condition and an accidentally emissive standby or fault layer.
-    for name in (*factory_models.LINES, "crusher", "coal_generator"):
+    for name in (*factory_models.LINES, *workcell_models.DEVICES, "crusher", "coal_generator"):
         state = json.loads((root / "blockstates" / (name+".json")).read_text(encoding="utf-8"))
         active, layers = [], []
         for entry in state["multipart"]:
@@ -153,6 +155,10 @@ def validate(root):
                 if not any(p.get("neoforge_data", {}).get("block_light") == 15 for p in parts):
                     raise ValueError((name, "missing live lamp"))
             elif when.get("working") == "false":
+                if name in workcell_models.DEVICES and any(
+                        p["from"][2] < 1.375 and p["from"][1] < 12.5 and p["to"][1] > 6.5
+                        and p["from"][0] < 11.5 and p["to"][0] > 4.5 for p in parts):
+                    raise ValueError((name, "warning covers the workcell engraving"))
                 if any(p.get("neoforge_data", {}).get("block_light") == 15 for p in parts):
                     raise ValueError((name, "live lamp on standby"))
         expected = [None] if name == "coal_generator" else list(factory_models.FACES)

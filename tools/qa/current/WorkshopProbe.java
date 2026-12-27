@@ -31,6 +31,7 @@ final class WorkshopProbe {
         process(world,player,new BlockPos(24,280,4),CHEMICAL_TOWER,3,"nanotube_deposition",992);
         process(world,player,new BlockPos(40,280,4),CHEMICAL_TOWER,4,"casimir_reflux",1125);
         process(world,player,new BlockPos(56,280,4),PROCESSING_ARRAY,4,"warper_continuous",8000);
+        WorkcellProbe.inspect(world,player);
         require(player.getInventory().countItem(Items.COPPER_INGOT)==11,"order selection moved player items");
         pass("Three locked processes: automatic selection excluded, discounted tower 992 / 1125 FE per tick, array 8000, products and discharges checked");
     }

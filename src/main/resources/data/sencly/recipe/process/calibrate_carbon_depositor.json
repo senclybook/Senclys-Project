@@ -1,0 +1,19 @@
+{
+  "type": "sencly:process",
+  "station": "chemical_reactor",
+  "requires": "orbital_fabrication",
+  "ticks": 180,
+  "rate": 1400,
+  "inputs": [
+    { "id": "sencly:bench_reactor", "count": 1 },
+    { "id": "sencly:nickel_mesh", "count": 2 },
+    { "id": "sencly:titanium_frame", "count": 2 },
+    { "id": "sencly:heat_exchanger", "count": 2 },
+    { "id": "sencly:process_seal", "count": 6 }
+  ],
+  "requires_selection": true,
+  "stages": 3,
+  "products": [
+    { "id": "sencly:carbon_depositor", "count": 1 }
+  ]
+}

@@ -63,8 +63,15 @@ final class JeiProbe {
         for(var pair:ProcessJei.TYPES.entrySet()){
             var hits=manager.createRecipeLookup(pair.getValue()).get().toList();
             require(!hits.isEmpty()&&hits.size()==ProcessPlant.recipes(mc.level,pair.getKey()).size(),"JEI missing jobs "+pair.getKey());
-            for(var card:hits)require(manager.createRecipeLayoutDrawable(manager.getRecipeCategory(pair.getValue()),card,
-                api.getJeiHelpers().getFocusFactory().getEmptyFocusGroup()).isPresent(),"JEI layout "+card.id());
+            var category=manager.getRecipeCategory(pair.getValue());
+            boolean chinese="zh_cn".equals(mc.getLanguageManager().getSelected())&&ProcessSeries.get(pair.getKey())!=null;
+            if(chinese)require(!category.getTitle().getString().contains("block.sencly."),"untranslated machine "+pair.getKey());
+            for(var card:hits){
+                if(chinese)require(!WorkcellOrders.title(card.id(),card.recipe()).getString().startsWith("process.sencly."),
+                    "untranslated order "+card.id());
+                require(manager.createRecipeLayoutDrawable(category,card,
+                    api.getJeiHelpers().getFocusFactory().getEmptyFocusGroup()).isPresent(),"JEI layout "+card.id());
+            }
         }
         require(manager.createRecipeLookup(MatrixJei.MATRIX_TYPE).get().count()==6,"matrix tiers");
         require(manager.createRecipeLookup(MatrixJei.COMPAT_TYPE).get().findAny().isPresent(),"compatibility tab empty");

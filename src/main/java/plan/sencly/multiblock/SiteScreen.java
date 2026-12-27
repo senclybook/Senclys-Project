@@ -10,6 +10,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
+import plan.sencly.ControlDeck;
+import plan.sencly.FxSounds;
+import static plan.sencly.ControlDeck.*;
 import plan.sencly.multiblock.MultiblockBlueprint.*;
 import plan.sencly.multiblock.MultiblockNet.*;
 import static plan.sencly.multiblock.AssemblyView.*;
@@ -17,7 +20,7 @@ import static net.minecraft.network.chat.Component.translatable;
 
 /** No client-side inventory reservations. Every option refreshes the server quote. */
 final class SiteScreen extends Screen {
-    private static final int W=312,H=221,INK=0xffe1f1f6,BLUE=0xff8bd9ef,GREEN=0xff71e3b6,AMBER=0xffffc16a;
+    private static final int W=312,H=221;
     private Hologram data;
     private final AssemblyView view=new AssemblyView();
     private int left,top,page;
@@ -31,8 +34,8 @@ final class SiteScreen extends Screen {
     private final Set<String> pinned=new HashSet<>();
     private final List<Component> hoverLines=new ArrayList<>();
     private long sent,dismantleArmed;
-    private record Hit(int x,int y,int w,int h,Runnable action){
-        boolean holds(double u,double v){return x<=u&&u<x+w&&y<=v&&v<y+h;}
+    private record Hit(int x,int y,int w,int h,boolean enabled,Runnable action){
+        boolean holds(double u,double v){return inside(u,v,x,y,w,h);}
     }
     private final List<Hit> hit=new ArrayList<>();
     private SiteScreen(Hologram survey){
@@ -114,6 +117,7 @@ final class SiteScreen extends Screen {
     private void swap(String id){
         var slot=interchangeable.get(id);
         if(slot==null)return;
+        FxSounds.Client.click(data.origin());
         var choices=data.choices();
         // When the generic hatch serves both directions, rotate both rows together.
         for(var base:data.design().slotsForTiers(data.tiers())){
@@ -132,10 +136,8 @@ final class SiteScreen extends Screen {
         change(data.version(),data.tiers(),data.facing(),target,data.whole(),false);
     }
     private void button(GuiGraphics g,int x,int y,int w,Component title,int color,int mx,int my,Runnable command){
-        Hit region=new Hit(x,y,w,15,command);
-        g.fill(x,y,x+w,y+15,region.holds(mx,my)?0xff29546a:0xff1a394c);
-        g.fill(x,y+14,x+w,y+15,color);
-        text(g,title,x+3,y+3,w-6,color);
+        Hit region=new Hit(x,y,w,15,color!=FAINT,command);
+        ControlDeck.button(g,x,y,w,15,title,color,region.holds(mx,my),region.enabled());
         hit.add(region);
     }
     @Override public boolean mouseClicked(double mx,double my,int key){
@@ -143,7 +145,11 @@ final class SiteScreen extends Screen {
             int i=page*7+((int)my-top-39)/18;
             if(i<bills().size()){swap(bills().get(i).id());return true;}
         }
-        if(key==0)for(Hit area:hit)if(area.holds(mx-left,my-top)){area.action.run();return true;}
+        if(key==0)for(Hit area:hit)if(area.holds(mx-left,my-top)){
+            if(area.enabled())FxSounds.Client.click(data.origin());
+            area.action.run();
+            return true;
+        }
         return super.mouseClicked(mx,my,key);
     }
     @Override public boolean mouseDragged(double mx,double my,int key,double dx,double dy){
@@ -159,27 +165,40 @@ final class SiteScreen extends Screen {
         int mx=mouseX-left,my=mouseY-top;hit.clear();hoverLines.clear();
         var bp=data.design();int tiers=data.tiers(),version=data.version(),ly=data.layer();
         boolean whole=data.whole();Facing face=data.facing();
-        g.fill(0,0,width,height,0x95071420);
+        g.fill(0,0,width,height,VEIL);
         g.pose().pushPose();g.pose().translate(left,top,0);
-        g.fill(0,0,W,H,0xff0c1b29);g.renderOutline(0,0,W,H,0xff51798c);
-        g.fill(6,6,9,17,AMBER);
-        text(g,name(bp.controllerId()),13,7,115,INK);
-        text(g,data.delta()?translatable("multiblock.sencly.tier.delta_spec",data.baseTier(),tiers,dimensions):
-            translatable("build.sencly.spec",version,dimensions,tiers,bp.maxTiers()),132,7,172,BLUE);
-        g.fill(7,24,163,143,0xff122d3d);
-        for(int i=11;i<163;i+=12)g.fill(i,24,i+1,143,0xff183747);
-        for(int i=27;i<143;i+=12)g.fill(7,i,163,i+1,0xff183747);
+        frame(g,0,0,W,H,data.delta()?BLUE:TEAL);
+        text(g,name(bp.controllerId()),15,6,113,ICE);
+        var spec=data.delta()?translatable("multiblock.sencly.tier.delta_spec",data.baseTier(),tiers,dimensions):
+            translatable("build.sencly.spec",version,dimensions,tiers,bp.maxTiers());
+        badge(g,132,4,172,spec,data.delta()?BLUE:TEAL);
+        card(g,6,23,158,120,data.delta()?BLUE:TEAL);
+        g.fill(8,25,163,142,WELL);
+        for(int i=15;i<162;i+=12)for(int j=30;j<142;j+=12)g.fill(i,j,i+1,j+1,EDGE);
         view.draw(g,shown,7,25,156,117,mx,my);
         var hovered=view.hovered;
-        text(g,hovered==null?translatable("build.sencly.drag"):name(hovered.preferredBlockId()),7,146,156,hovered==null?BLUE:color(hovered.role()));
-        button(g,7,158,40,translatable(view.mode==DELTA?"multiblock.sencly.tier.delta":"build.sencly.view_"+view.mode),view.mode==DELTA?GREEN:BLUE,mx,my,()->{
+        boolean star=bp.path().equals("artificial_star"),hub=bp.path().equals("interstellar_tower");
+        if(hovered!=null)text(g,name(hovered.preferredBlockId()),7,146,156,ICE);
+        else if((star||hub)&&version==MultiblockBlueprint.VERSION){
+            var slots=star?StarCooling.SOCKETS:TierBenefits.FREIGHT_SOCKETS;
+            int count=sockets(slots,star?Role.CHILLER:Role.WORK_CELL,false);
+            int ink=count<0?FAINT:count==slots.size()?TEAL:BLUE;
+            card(g,7,144,156,13,ink);
+            text(g,translatable(star?"megastructure.sencly.cooling":"megastructure.sencly.parallel",
+                count<0?"?":count,slots.size()),13,146,146,ink);
+            if(inside(mx,my,7,144,156,13)){
+                tierHelp(bp,tiers);
+                hoverLines.add(translatable("build.sencly.drag"));
+            }
+        }else text(g,translatable("build.sencly.drag"),7,146,156,FAINT);
+        button(g,7,158,40,translatable(view.mode==DELTA?"multiblock.sencly.tier.delta":"build.sencly.view_"+view.mode),view.mode==DELTA?TEAL:BLUE,mx,my,()->{
             view.mode=(view.mode+1)%(data.delta()?5:4);
             if(data.delta()){page=0;view.focus="";}
             MultiblockPreviewRenderer.select(data,view.mode,view.focus);
         });
         if(data.delta()&&mx>=7&&mx<47&&my>=158&&my<173)hoverLines.add(translatable("multiblock.sencly.tier.delta_help"));
         button(g,49,158,16,Component.literal("◀"),BLUE,mx,my,()->layer(-1));
-        button(g,67,158,34,translatable("build.sencly.level",ly+2),INK,mx,my,()->layer(1));
+        button(g,67,158,34,translatable("build.sencly.level",ly+2),ICE,mx,my,()->layer(1));
         button(g,103,158,16,Component.literal("▶"),BLUE,mx,my,()->layer(1));
         button(g,121,158,42,translatable("direction.sencly."+face.name().toLowerCase(Locale.ROOT)),AMBER,mx,my,()->{
             Facing next=switch(face){case NORTH->Facing.EAST;case EAST->Facing.SOUTH;case SOUTH->Facing.WEST;case WEST->Facing.NORTH;};
@@ -189,11 +208,11 @@ final class SiteScreen extends Screen {
             ()->change(version,tiers%bp.maxTiers()+1,face,ly,true,false));
         if(mx>=7&&mx<58&&my>=176&&my<191||mx>=7&&mx<305&&my>=5&&my<20)tierHelp(bp,tiers);
         if(data.delta()){
-            button(g,60,176,51,translatable(view.mode==DELTA?"multiblock.sencly.tier.full":"multiblock.sencly.tier.only"),GREEN,mx,my,()->{
+            button(g,60,176,51,translatable(view.mode==DELTA?"multiblock.sencly.tier.full":"multiblock.sencly.tier.only"),TEAL,mx,my,()->{
                 view.mode=view.mode==DELTA?WHOLE:DELTA;view.focus="";page=0;
                 MultiblockPreviewRenderer.select(data,view.mode,view.focus);
             });
-        }else button(g,60,176,51,translatable(whole?"build.sencly.all":"build.sencly.single"),GREEN,mx,my,
+        }else button(g,60,176,51,translatable(whole?"build.sencly.all":"build.sencly.single"),TEAL,mx,my,
             ()->change(version,tiers,face,ly,!whole,false));
         var drawing=saved(bp);
         if(data.history()){
@@ -209,19 +228,24 @@ final class SiteScreen extends Screen {
         }
         var bill=bills();
         int pages=Math.max(1,Math.ceilDiv(bill.size(),7));
-        text(g,translatable("build.sencly.stock",data.crates()),170,25,97,BLUE);
-        button(g,269,21,36,Component.literal((page+1)+" / "+pages),INK,mx,my,()->page=(page+1)%pages);
+        section(g,169,25,98,translatable("build.sencly.stock",data.crates()));
+        button(g,269,21,36,Component.literal((page+1)+" / "+pages),ICE,mx,my,()->page=(page+1)%pages);
+        boolean shortOnParts=bill.stream().anyMatch(b->b.need()>b.available());
+        card(g,167,38,139,127,shortOnParts?AMBER:TEAL);
+        if(bill.isEmpty())center(g,translatable("build.sencly.done"),173,94,126,TEAL);
         for(int i=0;i<7;i++){
             int index=page*7+i;if(index>=bill.size())break;
             var b=bill.get(index);int y=39+i*18;
-            Hit row=new Hit(169,y,136,17,()->{
+            Hit row=new Hit(169,y,136,17,true,()->{
                 view.focus=b.id().equals(view.focus)?"":b.id();
                 MultiblockPreviewRenderer.select(data,view.mode,view.focus);
             });hit.add(row);
-            g.fill(169,y,305,y+17,view.focus.equals(b.id())||row.holds(mx,my)?0xff264659:0xff112839);
+            boolean selected=view.focus.equals(b.id());
+            plate(g,169,y,136,17,selected||row.holds(mx,my)?RAISED:WELL);
+            if(selected)g.fill(169,y,171,y+17,BLUE);
             g.renderItem(new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(b.id()))),170,y);
             boolean flexible=interchangeable.containsKey(b.id());
-            text(g,name(b.id()),188,y+4,flexible?56:64,INK);
+            text(g,name(b.id()),188,y+4,flexible?54:63,ICE);
             if(flexible)text(g,Component.literal(pinned.contains(b.id())?"◆":"↔"),245,y+4,8,pinned.contains(b.id())?AMBER:BLUE);
             if(row.holds(mx,my)){
                 hoverLines.add(name(b.id()));
@@ -233,16 +257,21 @@ final class SiteScreen extends Screen {
                 }
             }
             String number=b.giveBack()>0?"+"+b.giveBack():b.need()+" / "+b.available();
-            text(g,Component.literal(number),254,y+4,49,b.need()>b.available()?AMBER:GREEN);
+            text(g,Component.literal(number),254,y+4,49,b.need()>b.available()?AMBER:TEAL);
         }
         String fault=data.fault();
         Component message=fault.isEmpty()?translatable(data.canBuild()?"build.sencly.ready":"build.sencly.done"):
-            translatable("build.sencly."+fault,translatable("research.sencly."+data.gate()));
-        text(g,message,169,169,135,fault.isEmpty()?GREEN:AMBER);
-        if(data.delta()&&data.canBuild())text(g,translatable("multiblock.sencly.tier.kept",partsToAdd),169,182,136,BLUE);
+            fault.equals("locked")?translatable("build.sencly.locked",translatable("research.sencly."+data.gate())):
+            translatable("build.sencly."+fault);
+        int status=fault.isEmpty()?TEAL:fault.equals("blocked")?AMBER:ROSE;
+        card(g,167,167,139,28,status);
+        text(g,message,173,170,129,status);
+        if(data.delta()&&data.canBuild())text(g,translatable("multiblock.sencly.tier.kept",partsToAdd),173,182,129,BLUE);
         else if(problem!=null)text(g,translatable("build.sencly.point",
-            translatable(PreviewRules.hint(problem.role(),problem.state())),problem.pos().toShortString()),169,182,136,AMBER);
-        else text(g,translatable("build.sencly.keys"),169,182,136,BLUE);
+            translatable(PreviewRules.hint(problem.role(),problem.state())),problem.pos().toShortString()),173,182,129,AMBER);
+        else if(fault.equals("blocked"))text(g,translatable(shortOnParts?"megastructure.sencly.restock":"megastructure.sencly.recheck"),173,182,129,FAINT);
+        else text(g,translatable("build.sencly.keys"),173,182,129,FAINT);
+        if(inside(mx,my,169,168,136,26)&&font.width(message)>129)hoverLines.add(message);
         if(problem!=null&&mx>=169&&mx<305&&my>=168&&my<194){
             hoverLines.add(translatable("build.sencly.point",translatable(PreviewRules.hint(problem.role(),problem.state())),problem.pos().toShortString()));
             hoverLines.add(translatable("build.sencly.hint",translatable("build.sencly."+problem.state().name().toLowerCase(Locale.ROOT)),
@@ -250,14 +279,14 @@ final class SiteScreen extends Screen {
         }
         button(g,7,198,54,translatable("build.sencly.preview"),BLUE,mx,my,this::onClose);
         button(g,63,198,46,translatable("build.sencly.off"),BLUE,mx,my,()->{MultiblockNet.clearPreview();onClose();});
-        button(g,111,198,48,translatable("build.sencly.refresh"),INK,mx,my,()->change(version,tiers,face,ly,whole,false));
+        button(g,111,198,48,translatable("build.sencly.refresh"),ICE,mx,my,()->change(version,tiers,face,ly,whole,false));
         boolean armed=dismantleArmed!=0&&net.minecraft.Util.getMillis()-dismantleArmed<3000;
         if(data.delta()){
-            button(g,161,198,58,translatable("multiblock.sencly.tier.back"),INK,mx,my,
+            button(g,161,198,58,translatable("multiblock.sencly.tier.back"),ICE,mx,my,
                 ()->change(version,data.baseTier(),face,ly,true,false,SitePalette.AUTO));
         }else if(data.canDismantle()){
             button(g,161,198,58,translatable(armed?"build.sencly.dismantle_yes":"build.sencly.dismantle"),
-                armed?0xffff7d68:AMBER,mx,my,()->{
+                armed?ROSE:AMBER,mx,my,()->{
                     long now=net.minecraft.Util.getMillis();
                     if(dismantleArmed!=0&&now-dismantleArmed<3000){
                         dismantleArmed=0;
@@ -269,7 +298,7 @@ final class SiteScreen extends Screen {
                 });
         }
         button(g,221,198,84,translatable(!data.canBuild()?"build.sencly.hold":data.delta()?"multiblock.sencly.tier.confirm":"build.sencly.confirm"),
-            data.canBuild()?GREEN:0xff91aab4,mx,my,()->{if(data.canBuild())change(version,tiers,face,ly,whole,true);});
+            data.canBuild()?BLUE:FAINT,mx,my,()->{if(data.canBuild())change(version,tiers,face,ly,whole,true);});
         g.pose().popPose();
         if(!hoverLines.isEmpty())g.renderComponentTooltip(font,hoverLines,mouseX,mouseY);
     }
@@ -286,25 +315,30 @@ final class SiteScreen extends Screen {
                 hoverLines.add(translatable(key+"interstellar_tower"));
                 hoverLines.add(translatable("megastructure.sencly.freight",tier,TierBenefits.saving(tier)));
                 hoverLines.add(translatable("megastructure.sencly.freight_slots"));
-                sockets(TierBenefits.FREIGHT_SOCKETS,Role.WORK_CELL);
+                sockets(TierBenefits.FREIGHT_SOCKETS,Role.WORK_CELL,true);
             }
             case "artificial_star" -> {
                 hoverLines.add(translatable("megastructure.sencly.star_slots"));
                 hoverLines.add(translatable("megastructure.sencly.star_gain"));
-                sockets(StarCooling.SOCKETS,Role.CHILLER);
+                sockets(StarCooling.SOCKETS,Role.CHILLER,true);
             }
         }
     }
 
-    private void sockets(List<Pos> slots,Role module){
+    private int sockets(List<Pos> slots,Role module,boolean details){
         var world=Minecraft.getInstance().level;
-        if(world==null)return;
+        if(world==null)return -1;
+        int fitted=0;
+        boolean unloaded=false;
         var origin=MultiblockHost.toPos(data.origin());
         for(var slot:slots){
             var p=MultiblockHost.toBlockPos(data.facing().toWorld(origin,slot.x(),slot.y(),slot.z()));
             String state=!world.hasChunkAt(p)?"unloaded":world.getBlockState(p).is(
                 BuiltInRegistries.BLOCK.get(ResourceLocation.parse(module.material)))?"fitted":"empty";
-            hoverLines.add(translatable("megastructure.sencly.socket_"+state,p.toShortString()));
+            if(state.equals("fitted"))fitted++;
+            else if(state.equals("unloaded"))unloaded=true;
+            if(details)hoverLines.add(translatable("megastructure.sencly.socket_"+state,p.toShortString()));
         }
+        return unloaded?-1:fitted;
     }
 }

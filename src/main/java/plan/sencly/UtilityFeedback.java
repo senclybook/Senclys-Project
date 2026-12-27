@@ -6,12 +6,50 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.PlayLevelSoundEvent;
+import plan.sencly.multiblock.MultiblockHost;
 
 /** Server-thread only. No references back to worlds and no saved state. */
+@EventBusSubscriber(modid="sencly")
 final class UtilityFeedback {
     private static final WeakHashMap<ServerLevel, UtilityFeedback> LEVELS = new WeakHashMap<>();
     private final Gate smoke = new Gate(20), exhaust = new Gate(20), ignition = new Gate(100), piston = new Gate(100), rotor = new Gate(100);
+    private final Gate assembly = new Gate(4);
+
+    /** These are the existing post-commit cues in MultiblockVisual, Construction and BlueprintPlacement.
+     * A successful build can emit both formation and commit in one tick. Play a single pair of notes. */
+    @SubscribeEvent public static void assembly(PlayLevelSoundEvent.AtPosition event) {
+        if (!(event.getLevel() instanceof ServerLevel level) || event.getSource()!=SoundSource.BLOCKS
+                || event.getSound()==null || event.getNewVolume()<=0) return;
+        var sound=event.getSound().value();
+        float volume=event.getOriginalVolume(),pitch=event.getOriginalPitch();
+        boolean formed=sound==SoundEvents.BEACON_POWER_SELECT && volume==.45f && pitch==1.6f;
+        boolean built=sound==SoundEvents.BEACON_ACTIVATE && volume==.45f && pitch==1.4f;
+        boolean pasted=sound==SoundEvents.BEACON_ACTIVATE && volume==.5f && pitch==1.5f;
+        if(!formed&&!built&&!pasted)return;
+        var pos=BlockPos.containing(event.getPosition());
+        if(!level.hasChunkAt(pos))return;
+        if(pasted){
+            // A selection's lower corner may be air. Check the operator in that case.
+            if(!BlueprintData.allowedBlock(BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()).toString())
+                    &&level.players().stream().noneMatch(p->p.blockPosition().closerThan(pos,40)
+                        &&(p.getMainHandItem().is(BlueprintTool.ITEM.get())||p.getOffhandItem().is(BlueprintTool.ITEM.get()))))return;
+        }else if(!(level.getBlockEntity(pos) instanceof MultiblockHost))return;
+        if(FactoryMute.muted(level,pos)||!LEVELS.computeIfAbsent(level,k->new UtilityFeedback()).assembly.allow(level,pos)){
+            event.setCanceled(true);
+            return;
+        }
+        event.setNewVolume(Math.min(event.getNewVolume(),pasted?.115f:.145f));
+        event.setNewPitch(pasted?1.25f:1.18f);
+        FactoryMute.sound(level,pos,pasted?SoundEvents.NOTE_BLOCK_HAT.value():SoundEvents.AMETHYST_BLOCK_CHIME,
+            pasted?.12f:.16f,pasted?1.65f:formed?1.17f:1.46f);
+    }
 
     private static final class Gate {
         final HashSet<Long> sections = new HashSet<>();

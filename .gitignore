@@ -14,3 +14,18 @@ __pycache__/
 /天书工程*.json
 /servers.dat*
 /usercache.json
+
+# Local snapshots, retired launchers and temporary downloads
+/archive/legacy-0.2.0/
+/archive/notes-9640e10/
+/downloads/Sencly-*.zip
+*.bundle
+
+# Editor, Python and desktop leftovers
+*.bak
+*.tmp
+*.orig
+*.rej
+*.pyc
+Thumbs.db
+.DS_Store

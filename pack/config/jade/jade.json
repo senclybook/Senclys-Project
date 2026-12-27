@@ -1,0 +1,11 @@
+{
+  "overlay": {
+    "alpha": 0.72,
+    "overlayScale": 0.9,
+    "overlayAnchorX": 1.0,
+    "overlayAnchorY": 0.0,
+    "overlayPosX": 0.98,
+    "overlayPosY": 0.98,
+    "autoScaleThreshold": 0.32
+  }
+}

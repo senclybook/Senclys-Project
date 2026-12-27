@@ -2,6 +2,7 @@
     minimap: {
         enabled: true
         position: "top_left"
-        font_scale: 1.0d
+        scale: 0.8d
+        font_scale: 0.85d
     }
 }

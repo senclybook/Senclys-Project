@@ -1,0 +1,16 @@
+{
+  "arrival.sencly.airlock": "长明号失压，立即离舱！",
+  "arrival.sencly.escape": "运输员已弹射。长明号，收到请回答。",
+  "arrival.sencly.silence": "……长明号？",
+  "arrival.sencly.contact": "地面传来应急信号。",
+  "arrival.sencly.skip": "按 [空格] 可随时跳过空投演出",
+  "arrival.sencly.hatch": "长明号应急残骸 · %sm",
+  "arrival.sencly.near": "右键舱灯下的应急物资箱 · %sm",
+  "arrival.sencly.waiting": "等待空投结束 · %sm",
+  "arrival.sencly.signal": "靠近应急信标签收 · %sm",
+  "arrival.sencly.behind": " · 请转身",
+  "arrival.sencly.above": " · 上方 %sm",
+  "arrival.sencly.below": " · 下方 %sm",
+  "arrival.sencly.received": "已领取开局物资 · 按 %s 打开任务书开始第一条矿线",
+  "arrival.sencly.unbound": "已领取开局物资 · 请在按键设置中绑定任务书"
+}

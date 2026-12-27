@@ -1,12 +1,15 @@
 package plan.sencly.arrival;
 
 import static plan.sencly.Words.tr;
+import static plan.sencly.arrival.WorkshopShade.blend;
+import static plan.sencly.arrival.WorkshopShade.tint;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -28,7 +31,7 @@ import net.neoforged.neoforge.client.event.ScreenEvent;
 public final class WorkshopTitle {
     private static final ResourceLocation ART=ResourceLocation.fromNamespaceAndPath("sencly_arrival","textures/gui/title_orbit.png");
     private static final boolean VANILLA=Boolean.getBoolean("sencly.keepVanillaTitle");
-    private static final int CYAN=0xFF82CABA, WARM=0xFFE9AF76, PAPER=0xFFECEDE1, INK=0xFF0B151A;
+    private static final int BLUE=0xFF92CEED, WARM=0xFFFFC267, PAPER=0xFFFFF4DE;
     private static final int[][] EMBLEM_POINTS={{9,0},{17,4},{17,13},{9,17},{1,13},{1,4},{9,0}};
     private WorkshopTitle() {}
 
@@ -46,9 +49,9 @@ public final class WorkshopTitle {
     public static boolean suppressVanillaSplash(TitleScreen screen) { return screen instanceof WorkshopScreen workshop && workshop.usable; }
     public static boolean paintNativeRow(AbstractWidget widget,GuiGraphics graphics) {
         if(Minecraft.getInstance().screen instanceof WorkshopScreen screen) {
-            Kind kind=screen.skins.get(widget);
-            if(kind!=null) {
-                screen.row(graphics,widget,kind);
+            var skin=screen.skins.get(widget);
+            if(skin!=null) {
+                screen.row(graphics,widget,skin);
                 return true;
             }
         }
@@ -84,10 +87,10 @@ public final class WorkshopTitle {
         // Pixel cell, tilted ring, and warm collection node. Original mark, no game logo assets.
         int[][] points=EMBLEM_POINTS;
         for(int i=1;i<points.length;i++)
-            pixelLine(g,x+points[i-1][0],y+points[i-1][1],x+points[i][0],y+points[i][1],0xFF77A7A3);
-        pixelLine(g,x+2,y+13,x+16,y+5,0xFF3D7779);
-        g.fill(x+7,y+6,x+12,y+11,0xFF355559);
-        g.fill(x+8,y+7,x+11,y+10,0xFF9CE0C7);
+            pixelLine(g,x+points[i-1][0],y+points[i-1][1],x+points[i][0],y+points[i][1],0xFF8DB6D3);
+        pixelLine(g,x+2,y+13,x+16,y+5,0xFF45759B);
+        g.fill(x+7,y+6,x+12,y+11,0xFF334D69);
+        g.fill(x+8,y+7,x+11,y+10,0xFFB1E2FF);
         g.fill(x+14,y+4,x+17,y+7,WARM);
     }
 
@@ -100,7 +103,10 @@ public final class WorkshopTitle {
     }
 
     private static final class WorkshopScreen extends TitleScreen {
-        private final Map<AbstractWidget,Kind> skins=new IdentityHashMap<>();
+        private record Skin(Kind kind, WorkshopLayout.Box box) {}
+        private final Map<AbstractWidget,Skin> skins=new IdentityHashMap<>();
+        private WorkshopLayout.Highlight highlight;
+        private WorkshopLayout.Box primary;
         private final NativeFallbackLogo fallbackLogo;
         private int x,span,header,split;
         private List<WorkshopShade.Band> shade=List.of();
@@ -112,6 +118,8 @@ public final class WorkshopTitle {
         }
         @Override protected void init() {
             skins.clear(); laidOut=false; split=0;
+            highlight=new WorkshopLayout.Highlight();
+            primary=null;
             super.init();
         }
         private void layout() {
@@ -141,7 +149,7 @@ public final class WorkshopTitle {
             fallbackLogo.visible=!usable;
             if(!usable) { shade=List.of(); return; }
             x=plan.x(); span=plan.span(); header=plan.header(); split=plan.split(); subtitle=plan.subtitle();
-            shade=WorkshopShade.bands(Math.min(width,x+span+Math.max(64,width/8)));
+            shade=WorkshopShade.bands(Math.min(width,x+span+Math.max(64,width/7)));
             for(int i=0;i<actions.size();i++) apply(actions.get(i),plan.actions().get(i));
             for(int i=0;i<pair.size();i++) apply(pair.get(i),plan.pair().get(i));
             for(int i=0;i<utilities.size();i++) {
@@ -150,10 +158,11 @@ public final class WorkshopTitle {
             }
         }
         private void apply(AbstractWidget widget,WorkshopLayout.Box box) {
-            place(widget,box.x(),box.y(),box.width(),box.height(),kind(widget));
-        }
-        private void place(AbstractWidget w,int x,int y,int width,int height,Kind kind) {
-            w.setX(x);w.setY(y);w.setWidth(width);w.setHeight(height);skins.put(w,kind);
+            widget.setX(box.x()); widget.setY(box.y());
+            widget.setWidth(box.width()); widget.setHeight(box.height());
+            Kind kind=kind(widget);
+            if(kind==Kind.WORLD) primary=box;
+            skins.put(widget,new Skin(kind,box));
         }
         @Override protected void renderPanorama(GuiGraphics g,float delta) {
             if(!laidOut) layout();
@@ -165,63 +174,103 @@ public final class WorkshopTitle {
             }
             g.fillGradient(0,Math.max(0,height-31),width,height,0x00050C10,0xDC050C10);
         }
+        private WorkshopLayout.Box selected(int mouseX,int mouseY) {
+            boolean keyboard=minecraft.getLastInputType().isKeyboard();
+            for(var entry:skins.entrySet()) {
+                var w=entry.getKey();
+                if(w.visible && w.active && (keyboard ? w.isFocused() : w.isMouseOver(mouseX,mouseY)))
+                    return entry.getValue().box();
+            }
+            return null;
+        }
         @Override public void render(GuiGraphics g,int mouseX,int mouseY,float delta) {
+            if(!laidOut) layout();
+            if(usable) highlight.update(selected(mouseX,mouseY),Util.getMillis(),WorkshopOrbit.REDUCE_MOTION);
             super.render(g,mouseX,mouseY,delta);
             if(!usable) return;
-            var mc=Minecraft.getInstance();
             var title=tr("start.title");
-            int titleX=x+24;
-            emblem(g,x,header);
-            float scale=Math.min(2.0f,(span-24)/(float)Math.max(1,mc.font.width(title)));
+            float zoom=subtitle?Math.clamp(height/400f,1f,1.5f):1f;
+            int inset=Math.round(24*zoom);
+            float scale=Math.min(2.0f*zoom,(span-inset)/(float)Math.max(1,font.width(title)));
             g.pose().pushPose();
-            g.pose().translate(titleX,header-1,0);
+            g.pose().translate(x,header,0);
+            g.pose().scale(zoom,zoom,1);
+            emblem(g,0,0);
+            g.pose().popPose();
+            g.pose().pushPose();
+            g.pose().translate(x+inset,header+(18*zoom-9*scale)/2,0);
             g.pose().scale(scale,scale,1);
-            g.drawString(mc.font,title,0,0,PAPER,true);
+            g.drawString(font,title,0,0,PAPER,true);
             g.pose().popPose();
             if(subtitle) {
-                var sub=tr("start.caption");
-                float subScale=Math.min(1.0f,span/(float)Math.max(1,mc.font.width(sub)));
+                var sub=Component.literal("SENCLY’S PROJECT");
+                float subScale=Math.min(zoom,span/(float)Math.max(1,font.width(sub)));
                 g.pose().pushPose();
-                g.pose().translate(x,header+23,0);
+                g.pose().translate(x,header+23*zoom,0);
                 g.pose().scale(subScale,subScale,1);
-                g.drawString(mc.font,sub,0,0,0xFFAACBC7,true);
+                g.drawString(font,sub,0,0,0xFFACC6DC,true);
                 g.pose().popPose();
-                rule(g,x,header+36,span,0x806D9895);
-                rule(g,x,header+36,16,0xFF91C8BE);
+                int y=header+Math.round(36*zoom);
+                rule(g,x,y,span,0x624C7696);
+                rule(g,x,y,Math.max(14,span/8),0xFFEAB064);
             }
-            if(split>0) rule(g,x+1,split+1,span-2,0x795C7A78);
+            if(split>0) rule(g,x+1,split,span-2,0x644B7191);
+            light(g);
         }
-        private void row(GuiGraphics g,AbstractWidget w,Kind kind) {
-            int l=w.getX(),t=w.getY(),r=l+w.getWidth(),b=t+w.getHeight();
-            boolean primary=kind==Kind.WORLD;
-            boolean hover=w.active&&w.isHovered();
-            boolean focus=w.active&&w.isFocused();
-            int accent=primary?WARM:CYAN;
-            if(primary) {
-                g.fillGradient(l,t,r,b,hover||focus?0xFF865B40:0xFF684632,hover||focus?0xFF52372D:0xFF412C24);
-                rule(g,l,t,r-l,hover||focus?0xFFFFC892:0xFFA77450);
-                rule(g,l,b-1,r-l,0xFF1A1717);
-                g.fill(l,t+1,l+2,b-1,accent);
-                pixelLine(g,r-13,t+(b-t)/2-2,r-11,t+(b-t)/2,0xFFFFDCB5);
-                pixelLine(g,r-11,t+(b-t)/2,r-13,t+(b-t)/2+2,0xFFFFDCB5);
-            } else {
-                int shell=hover||focus?0xE3284146:0x7A101D23;
-                g.fill(l,t,r,b,shell);
-                rule(g,l,b-1,r-l,hover||focus?0xB45C8D87:0x59587978);
-                if(hover||focus) g.fill(l,t,l+2,b,accent);
+
+        private float warmth() {
+            return primary==null ? 0 : Math.clamp((primary.bottom()-highlight.y)/primary.height(),0f,1f);
+        }
+        private void light(GuiGraphics g) {
+            float a=highlight.alpha;
+            if(a<.01f || highlight.height<1) return;
+            int color=blend(BLUE,WARM,warmth());
+            g.pose().pushPose();
+            g.pose().translate(highlight.x-2,highlight.y,1);
+            g.pose().scale(1,highlight.height,1);
+            g.fill(-2,0,4,1,tint(color,.10f*a));
+            g.fill(-1,0,3,1,tint(color,.24f*a));
+            g.fill(0,0,2,1,tint(color,a));
+            g.pose().popPose();
+        }
+
+        private void row(GuiGraphics g,AbstractWidget w,Skin skin) {
+            var box=skin.box();
+            var kind=skin.kind();
+            int l=box.x(),t=box.y(),r=box.right(),b=box.bottom();
+            boolean main=kind==Kind.WORLD;
+            int accent=main?WARM:BLUE;
+            float dx=highlight.x-l, dy=highlight.y+highlight.height/2-(t+b)/2f;
+            float glow=w.active?highlight.alpha*Math.max(0f,1-(dx*dx+dy*dy)/(box.height()*box.height())):0;
+            int top=main?blend(0xEB925724,0xFFA86B2E,glow):blend(0xA620344B,0xDF345778,glow);
+            int bottom=main?blend(0xDB4E2D1B,0xF275421C,glow):blend(0x89102032,0xCF162E45,glow);
+            if(glow>.01f) {
+                g.renderOutline(l-2,t-2,r-l+4,b-t+4,tint(accent,.09f*glow));
+                g.renderOutline(l-1,t-1,r-l+2,b-t+2,tint(accent,.23f*glow));
             }
-            if(focus) {
-                rule(g,l,t,r-l,0xFFBFE7D4);
-                g.fill(r-1,t,r,b,0xFFBFE7D4);
+            g.fillGradient(l,t,r,b,top,bottom);
+            g.renderOutline(l,t,r-l,b-t,tint(accent,(main?.48f:.18f)+.48f*glow));
+            rule(g,l+1,t,r-l-2,tint(0xFFFFFF,.10f+.14f*glow));
+            if(main) {
+                int right=r-12+Math.round(2*glow),mid=t+(b-t)/2;
+                pixelLine(g,right-2,mid-2,right,mid,0xFFFFDE9F);
+                pixelLine(g,right,mid,right-2,mid+2,0xFFFFDE9F);
             }
-            int color=w.active?(primary?0xFFFFEBD2:hover||focus?0xFFE3F2E7:0xFFBDCFCC):0xFF738784;
-            int iconX=l+7, iconY=t+(b-t-8)/2;
-            glyph(g,kind,iconX,iconY,w.active?accent:0xFF61716F);
-            var font=Minecraft.getInstance().font;
-            int max=Math.max(4,w.getWidth()-(primary?35:23));
-            var label=font.width(w.getMessage())<=max?w.getMessage():
-                Component.literal(font.plainSubstrByWidth(w.getMessage().getString(),Math.max(2,max-6))+"…");
-            g.drawString(font,label,l+22,t+(b-t-8)/2,color,false);
+            int color=w.active?(main?PAPER:blend(0xFFCEE0F2,0xFFF2FAFF,glow)):0xFF78899B;
+            boolean icon=box.width()>=68 || (kind!=Kind.OPTIONS && kind!=Kind.QUIT);
+            if(icon) glyph(g,kind,l+7,t+(b-t-8)/2,w.active?accent:0xFF617182);
+            int inset=icon?21:3;
+            int max=Math.max(4,box.width()-inset-(main?18:4));
+            float textScale=Math.clamp(box.height()/(main?25f:22f),1f,1.4f);
+            int limit=(int)(max/textScale);
+            var label=font.width(w.getMessage())<=limit?w.getMessage():
+                Component.literal(font.plainSubstrByWidth(w.getMessage().getString(),Math.max(1,limit-font.width("…")))+"…");
+            float labelX=icon?l+inset+glow*1.5f:(l+r-font.width(label)*textScale)/2;
+            g.pose().pushPose();
+            g.pose().translate(labelX,(t+b-8*textScale)/2,0);
+            g.pose().scale(textScale,textScale,1);
+            g.drawString(font,label,0,0,color,false);
+            g.pose().popPose();
         }
     }
 

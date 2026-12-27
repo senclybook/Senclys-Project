@@ -27,14 +27,17 @@ final class Cab {
     private final Minecraft mc=Minecraft.getInstance();
     private final MultiBufferSource.BufferSource buffer=mc.renderBuffers().bufferSource();
     static void render(RenderLevelStageEvent stage,float t) {
+        if((t>=1.72f && t<=1.87f) || t>=6.34f) return;
         var cab=new Cab();
         var projection=stage.getProjectionMatrix();
         var stack=RenderSystem.getModelViewStack();
         stack.pushMatrix().identity();
         RenderSystem.applyModelViewMatrix();
         try {
-            cab.pose.scale(2/(1.72f*projection.m00()),2/projection.m11(),1);
-            if(t<1.72f || (t>=1.87f && t<6.34f)) RenderSystem.clear(256,Minecraft.ON_OSX);
+            // Preserve the carrier's proportions across FOV and ultrawide displays.
+            float unit=2f/max(projection.m11(),(16f/9f)*projection.m00());
+            cab.pose.scale(unit,unit,1);
+            RenderSystem.clear(256,Minecraft.ON_OSX);
             cab.build(t);
             cab.buffer.endBatch();
         } finally {

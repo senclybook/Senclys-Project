@@ -1,0 +1,33 @@
+{
+  "replace": false,
+  "values": [
+    "sencly:energy_cell",
+    "sencly:eva_boots",
+    "sencly:eva_chest",
+    "sencly:eva_helmet",
+    "sencly:eva_legs",
+    "sencly:extractor",
+    "sencly:extractor_mk2",
+    "sencly:extractor_mk3",
+    "sencly:factory_blueprint",
+    "sencly:freight_pair",
+    "sencly:gas_cylinder",
+    "sencly:jetpack",
+    "sencly:line_probe",
+    "sencly:liquid_drum",
+    "sencly:orbital_collector",
+    "sencly:power_cell",
+    "sencly:service_kit",
+    "sencly:star_core",
+    "sencly:structure_projector",
+    "sencly:terminal",
+    "sencly:vector_jetpack",
+    "sencly:visor",
+    "sencly:visor_mk2",
+    "sencly:wire_spool",
+    "sencly:wrench",
+    {"id": "sencly_stellaris:orbital_thruster", "required": false},
+    {"id": "sencly_stellaris:star_chart", "required": false},
+    {"id": "sencly_stellaris:starship", "required": false}
+  ]
+}

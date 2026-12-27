@@ -1,0 +1,12 @@
+{
+  "costs_limits": {
+    "max_blocks": 64,
+    "exhaustion_per_block": 10.0,
+    "experience_per_block": 0.0
+  },
+  "misc": {
+    "merge_tags_shaped": ["minecraft:dirt", "minecraft:base_stone_overworld"],
+    "prevent_tool_break": 1,
+    "cancel_on_block_break_fail": true
+  }
+}

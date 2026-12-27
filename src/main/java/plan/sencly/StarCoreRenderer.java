@@ -4,12 +4,15 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
@@ -82,25 +85,19 @@ public final class StarCoreRenderer implements BlockEntityRenderer<Substation.Un
         pose.pushPose();
         move(pose,unit.getBlockPos(),center);
 
-        VertexConsumer vc = buffer.getBuffer(RenderType.lightning());
+        // The completed housing has open viewing ports on all four sides.
+        // Rotate the plasma, keeping the silhouette round from every port.
+        pose.pushPose();
+        pose.mulPose(Axis.ZP.rotationDegrees(18));
+        pose.mulPose(Axis.YP.rotationDegrees(t * 1.45f));
+        var shell = detail == NEAR ? Photosphere.CLOSE : detail == MEDIUM ? Photosphere.MID : Photosphere.FAR;
+        shell.draw(buffer.getBuffer(Photosphere.SURFACE), pose.last(), .81f * pulse, active);
+        pose.popPose();
         if (detail == DISTANT) {
-            drawCube(vc,pose.last().pose(),.69f*pulse,255,active?211:150,92,active?205:90);
             pose.popPose();
             return;
         }
-        // Inner incandescent solar core
-        pose.pushPose();
-        pose.mulPose(Axis.YP.rotationDegrees(t * 2.4f));
-        pose.mulPose(Axis.XP.rotationDegrees(t * 1.5f));
-        drawCube(vc, pose.last().pose(), 0.55f * pulse, 255, active ? 248 : 210, active ? 190 : 140, active ? 235 : 155);
-        pose.popPose();
-
-        // Outer golden corona shell
-        pose.pushPose();
-        pose.mulPose(Axis.YP.rotationDegrees(-t * 1.8f));
-        pose.mulPose(Axis.ZP.rotationDegrees(t * 1.1f));
-        drawCube(vc, pose.last().pose(), .73f * pulse, 255, active ? 175 : 130, active ? 60 : 50, active ? 120 : 65);
-        pose.popPose();
+        VertexConsumer vc = buffer.getBuffer(RenderType.lightning());
         if (active && detail == NEAR) {
             // The central optical injector is solid. Echo the pulse on its front lens
             // while keeping the 3D core depth-tested behind the real viewing windows.
@@ -214,8 +211,49 @@ public final class StarCoreRenderer implements BlockEntityRenderer<Substation.Un
         }
     }
 
+    /** Precomputed UV sphere. The seam duplicates positions with independent texture coordinates. */
+    private static final class Photosphere {
+        static final RenderType SURFACE = RenderType.entityCutout(ResourceLocation.fromNamespaceAndPath(
+            "sencly", "textures/entity/industrial_photosphere.png"));
+        static final Photosphere CLOSE = new Photosphere(32, 20);
+        static final Photosphere MID = new Photosphere(24, 16);
+        static final Photosphere FAR = new Photosphere(12, 8);
+
+        private record Point(float x, float y, float z, float u, float v) {}
+        private final Point[] quads;
+
+        Photosphere(int columns, int rows) {
+            quads = new Point[columns * rows * 4];
+            var points = new Point[rows + 1][columns + 1];
+            for (int j = 0; j <= rows; j++) {
+                double lat = Math.PI * j / rows;
+                float y = (float)Math.cos(lat), r = j == rows ? 0 : (float)Math.sin(lat);
+                for (int i = 0; i <= columns; i++) {
+                    double a = Math.PI * 2 * (i % columns) / columns;
+                    points[j][i] = new Point(r * (float)Math.cos(a), y, r * (float)Math.sin(a),
+                        (float)i / columns, (float)j / rows);
+                }
+            }
+            int k = 0;
+            for (int j = 0; j < rows; j++) for (int i = 0; i < columns; i++) {
+                quads[k++] = points[j][i];
+                quads[k++] = points[j][i + 1];
+                quads[k++] = points[j + 1][i + 1];
+                quads[k++] = points[j + 1][i];
+            }
+        }
+
+        void draw(VertexConsumer out, PoseStack.Pose pose, float radius, boolean active) {
+            int color = active ? 0xffffffff : 0xffbc8765;
+            for (var p : quads)
+                out.addVertex(pose, radius * p.x, radius * p.y, radius * p.z).setColor(color)
+                    .setUv(p.u, p.v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT)
+                    .setNormal(pose, p.x, p.y, p.z);
+        }
+    }
+
     private static void drawCube(VertexConsumer vc, Matrix4f m, float r, int red, int green, int blue, int alpha) {
-        // 6 quads for a glowing star core
+        // Small indicator crystals on the dispatch beacon and reaction cell.
         quad(vc, m, -r, -r, r, r, -r, r, r, r, r, -r, r, r, red, green, blue, alpha);
         quad(vc, m, r, -r, -r, -r, -r, -r, -r, r, -r, r, r, -r, red, green, blue, alpha);
         quad(vc, m, -r, r, -r, -r, r, r, r, r, r, r, r, -r, red, green, blue, alpha);
@@ -236,14 +274,28 @@ public final class StarCoreRenderer implements BlockEntityRenderer<Substation.Un
         }
     }
 
+    // Subdivide the near ring's 24 lit sections without changing its 24-sector pulse pattern.
+    private static final float HALF_CHORD = (float)(.5 / Math.cos(Math.PI / NEAR.segments));
+
     private static void drawRing(VertexConsumer vc, Matrix4f m, CoreDetail detail, float radius, float halfH, int r, int g, int b, int a) {
         for (int i=0;i<detail.segments;i++) {
             float x0=detail.x(i)*radius, z0=detail.z(i)*radius;
             float x1=detail.x(i+1)*radius, z1=detail.z(i+1)*radius;
             int alpha=i%6==0 ? a/3 : a;
-            quad(vc, m, x0, -halfH, z0, x1, -halfH, z1, x1, halfH, z1, x0, halfH, z0, r, g, b, alpha);
-            quad(vc, m, x1, -halfH, z1, x0, -halfH, z0, x0, halfH, z0, x1, halfH, z1, r, g, b, alpha);
+            if (detail == NEAR) {
+                float x = (x0 + x1) * HALF_CHORD, z = (z0 + z1) * HALF_CHORD;
+                strip(vc, m, x0, z0, x, z, halfH, r, g, b, alpha);
+                x0 = x;
+                z0 = z;
+            }
+            strip(vc, m, x0, z0, x1, z1, halfH, r, g, b, alpha);
         }
+    }
+
+    private static void strip(VertexConsumer vc, Matrix4f m, float x0, float z0, float x1, float z1,
+                              float halfH, int r, int g, int b, int alpha) {
+        quad(vc, m, x0, -halfH, z0, x1, -halfH, z1, x1, halfH, z1, x0, halfH, z0, r, g, b, alpha);
+        quad(vc, m, x1, -halfH, z1, x0, -halfH, z0, x0, halfH, z0, x1, halfH, z1, r, g, b, alpha);
     }
 
     private static void quad(VertexConsumer vc, Matrix4f m,

@@ -16,6 +16,8 @@ final class FactorySurfaces {
         STEEL=0x8da5b3, SNOW=0xdde9ec, WHITE=0xf9ffff, GLACIER=0x96ffff, SEA=0x24e4ee,
         TEAL=0x007589, NAVY=0x073749, COPPER=0xc6642a, BRONZE=0x703724, SUN=0xffb122,
         GOLD=0xffdf72, HAZARD=0xffc124, GAS=0xb3a2ff;
+    private static final int PEARL=0xf4f4eb, CERAMIC=0xe4e4da, COOL=0xdde1dc, GRAPHITE=0x111927,
+        RAIL=0x233040, ALLOY=0x546679, SATIN=0x9baab3, ORANGE=0xf27d21, TANGERINE=0xfe892d, ICE=0xccfff8;
     final Path output;
     BufferedImage sheet;
     int frame;
@@ -221,7 +223,8 @@ final class FactorySurfaces {
         for(int y=0;y<64;y+=16)band(0,y+1,64,14);
         save("safety");
         frame();plate(5,5,54,54,5,SLATE);
-        band(6,6,52,7);band(6,51,52,7);
+        plate(5,5,54,8,2,ORANGE);plate(5,51,54,8,2,ORANGE);
+        for(int y:new int[]{6,52})bar(14,y,36,2,PEARL);
         for(int x:new int[]{8,53})bar(x,18,3,28,WHITE);
         for(int x=0;x<=10;x++)bar(23+x,22,1,20,x<5?VOID:SNOW);
         for(int j=0;j<9;j++)bar(33+j,22+j,1,2*(10-j),SNOW);
@@ -260,9 +263,11 @@ final class FactorySurfaces {
             if(d==2)color=0x9751dfe6;
             if(d==1)color=0xff000000|(x==1||y==1?STEEL:SLATE);
             if(d==0)color=0xff000000|TI;
-            if(u+v<11)color=0xff000000|(u+v<8?TI:EDGE);
-            if((u==3&&v<7)||(v==3&&u<7))color=0xff000000|GLACIER;
-            if(d==1&&Math.max(u,v)>23)color=0xff000000|SEA;
+            if(u+v<14)color=0xff000000|(u+v<12?PEARL:TI);
+            if(u+v<9)color=0xff000000|(u+v<7?ORANGE:0xe07122);
+            if(u+v<5)color=0xff000000|GRAPHITE;
+            if(d==1&&Math.max(u,v)>20)color=0xff000000|CERAMIC;
+            if(d==2&&Math.max(u,v)>25)color=0xff000000|SEA;
             pixel(x,y,color);
         }
         ImageIO.write(sheet,"png",output.getParent().resolve("research_glass.png").toFile());
@@ -289,37 +294,42 @@ final class FactorySurfaces {
             "gas_outlet","item_hatch","service_panel"};
         for(int i=0;i<names.length;i++){
             boolean out=i==6||i==8||i==10;
-            frame();plate(5,5,54,54,8,SNOW);
+            frame();plate(4,4,56,56,7,PEARL);
+            for(int x:new int[]{8,52})bar(x,22,4,20,ORANGE);
             if(i<5){
-                // Power sockets retain the cable grade in the insulator and the count of contacts.
-                int c=new int[]{COPPER,0x408fea,SEA,GAS,GOLD}[i];
-                plate(9,9,46,42,9,BRONZE);plate(11,11,42,38,8,VOID);
-                for(int y=18;y<=40;y+=6){
-                    bar(9,y,7,3,SUN);bar(48,y,7,3,SUN);
+                // Counted contacts remain legible even without the cable-grade colour.
+                int c=new int[]{ORANGE,0x408fea,SEA,GAS,ICE}[i];
+                plate(9,9,46,43,8,ALLOY);plate(11,11,42,39,7,GRAPHITE);
+                for(int y=18;y<=40;y+=7){
+                    bar(10,y,6,4,TANGERINE);bar(48,y,6,4,TANGERINE);
                 }
-                flash(32,29,SUN);bar(18,9,28,4,c);
-                bar(13,50,38,7,TI);
-                for(int j=0;j<=i;j++)bar(29-i*3+6*j,51,5,5,c);
+                flash(32,30,i==4?ICE:TANGERINE);bar(19,8,26,4,c);
+                plate(12,49,40,10,2,TI);
+                if(i==4){
+                    for(int dx:new int[]{0,13,26})bar(15+dx,52,8,4,c);
+                    for(int y:new int[]{18,35})for(int x:new int[]{19,42})bar(x,y,3,8,SEA);
+                }else for(int j=0;j<=i;j++)bar(29-i*4+8*j,51,6,5,c);
             }else if(i>=7&&i<=10){
                 int c=i<9?SEA:GAS;
-                conduit(32,32,26,c);arrow(32,32,out,out?GOLD:GLACIER);
+                conduit(32,32,25,c);arrow(32,32,out,out?TANGERINE:ICE);
                 if(i<9){
-                    for(int x:new int[]{16,45})bar(x,28,3,9,c);
+                    for(int x:new int[]{17,44})bar(x,28,3,9,c);
                 }else{
-                    for(int x:new int[]{18,45})for(int y:new int[]{26,32,38})round(x,y,2,c);
+                    for(int x:new int[]{18,46})for(int y:new int[]{26,32,38})round(x,y,2,c);
                 }
+                for(int x:new int[]{4,51})bar(x,6,9,5,ORANGE);
             }else if(i==12){
-                plate(10,10,44,44,6,STEEL);plate(12,12,40,40,5,SNOW);
+                plate(10,10,44,44,6,STEEL);plate(12,12,40,40,5,PEARL);
                 for(int x:new int[]{15,48})for(int y:new int[]{16,46})bolt(x,y);
-                vents(20,16,24,3);plate(20,37,24,8,2,TI);bar(24,40,16,2,SUN);
+                vents(20,16,24,3);plate(20,37,24,8,2,TI);bar(24,40,16,2,ORANGE);
             }else{
-                band(7,8,50,7);band(7,49,50,7);
-                plate(9,16,46,32,4,VOID);
-                for(int x:new int[]{12,48})bar(x,22,4,20,EDGE);
+                plate(11,8,42,48,6,RAIL);plate(13,11,38,42,5,GRAPHITE);
+                for(int x:new int[]{14,47})bar(x,22,3,20,ALLOY);
                 if(i==11){
-                    plate(19,21,26,21,3,STEEL);bar(19,26,26,4,VOID);bar(29,22,6,10,SUN);
+                    plate(19,21,26,21,3,STEEL);bar(19,26,26,4,VOID);bar(29,22,6,10,ORANGE);
                 }else{
-                    arrow(32,32,out,out?GOLD:SEA);
+                    arrow(32,32,out,out?TANGERINE:SEA);
+                    bar(22,out?14:47,21,4,out?TANGERINE:SEA);
                 }
             }
             save("port_"+names[i]);
@@ -513,9 +523,191 @@ final class FactorySurfaces {
             }
         }
     }
+    // Large pieces of the fitted hull share these quiet, directionally brushed
+    // finishes. No speckle or painted seams across neighbouring lengths of trim.
+    void stock(int base) {
+        begin(1);
+        for(int y=0;y<64;y++){
+            int coat=mix(base,PEARL,(64-y)*.0009);
+            if(y>43)coat=mix(base,GRAPHITE,(y-43)*.003);
+            bar(0,y,64,1,coat);
+        }
+        bar(0,0,64,1,mix(base,WHITE,.26));
+        bar(0,63,64,1,mix(base,VOID,.25));
+    }
+
+    void cover(String name)throws IOException{
+        int body=name.equals("dyson")?RAIL:name.equals("thermal")?SATIN:PEARL;
+        stock(TI);plate(1,1,62,62,4,body);
+        // Recessed release tab and a short orange registration mark. Leave
+        // the middle of each loose plate quiet so large builds stay readable.
+        bar(13,5,38,2,mix(body,ALLOY,.35));bar(14,7,36,1,COOL);
+        plate(21,46,22,13,3,ALLOY);plate(23,47,18,10,2,GRAPHITE);
+        bar(26,49,12,4,ORANGE);bar(27,49,10,1,0xffb968);
+        for(int x:new int[]{6,57})for(int y:new int[]{6,56})bolt(x,y);
+        switch(name){
+            case "machine" -> {
+                plate(10,14,44,25,4,COOL);vents(16,18,32,3);
+            }
+            case "logistics" -> {
+                for(int x=-14;x<=14;x++){
+                    bar(x+32,15+Math.abs(x)/2,1,5,RAIL);
+                    bar(x+32,24+Math.abs(x)/2,1,6,ORANGE);
+                }
+            }
+            case "chem" -> {
+                plate(10,13,44,28,5,TI);
+                for(int i=0;i<4;i++){
+                    int x=15+9*i;
+                    bar(x,16,6,21,ALLOY);bar(x,22+i*2,6,15-i*2,TEAL);bar(x,20+i*2,6,3,SEA);
+                    bar(x,16,1,21,SATIN);
+                }
+            }
+            case "clean" -> {
+                plate(16,12,32,30,4,CERAMIC);
+                for(int i=0;i<5;i++)for(int j=0;j<5;j++)bar(20+i*5,15+j*5,4,4,i==j?TEAL:SATIN);
+            }
+            case "thermal" -> {
+                plate(8,11,48,31,5,RAIL);
+                for(int j:new int[]{15,23,31}){
+                    plate(12,j,40,7,1,CERAMIC);bar(15,j+5,34,2,ORANGE);
+                }
+            }
+            case "dyson" -> {
+                plate(10,12,44,29,6,ALLOY);plate(13,14,38,25,4,GRAPHITE);
+                for(int x:new int[]{18,40})plate(x,17,6,19,1,CERAMIC);
+                bar(30,18,4,16,TEAL);bar(30,18,4,6,SEA);
+            }
+            case "cell" -> {
+                plate(10,12,44,29,5,TI);plate(15,15,34,22,3,SATIN);
+                for(int x:new int[]{21,29,37})bar(x,19,5,14,RAIL);
+            }
+        }
+        save("cover_"+name);
+    }
+
+    /** Idle console keycaps. A process pictogram is visible before a program
+     * takes over the same recess; no painted moving bars or fake alarms. */
+    void badge(String name,String... rows)throws IOException{
+        stock(GRAPHITE);
+        plate(1,1,62,62,5,ALLOY);plate(3,3,58,58,4,0x0e2534);
+        for(int i=0;i<4;i++)bar(8,12+i*12,48,1,0x193547);
+        for(int y=0;y<rows.length;y++)for(int x=0;x<rows[y].length();x++){
+            char c=rows[y].charAt(x);
+            if(c!='.')bar(10+5*x,7+5*y,5,5,c=='+'?TANGERINE:0x92cfda);
+        }
+        bar(10,55,25,2,ALLOY);bar(42,54,12,3,ORANGE);
+        save("badge_"+name);
+    }
+
+    // A latitude/longitude unwrap evaluated on the unit sphere. Flow and
+    // convection cells meet at the seam and converge at the magnetic poles.
+    void photosphere()throws IOException{
+        int n=128;
+        var sun=new BufferedImage(n,n,BufferedImage.TYPE_INT_RGB);
+        for(int j=0;j<n;j++){
+            double lat=Math.PI*j/(n-1),y=Math.cos(lat),r=Math.sin(lat);
+            for(int i=0;i<n;i++){
+                double phi=Math.PI*2*i/(n-1)+.34*Math.sin(7*y);
+                double x=r*Math.cos(phi),z=r*Math.sin(phi);
+                double flow=Math.sin(9*z+3*y)+Math.sin(11*x-4*z)+Math.cos(12*y+2*x);
+                double belt=Math.sin(23*y+flow+Math.sin(8*x-z));
+                double cell=Math.sin(31*x+3*belt)*Math.sin(35*z+4*y)+Math.cos(37*y+2*flow);
+                double heat=Math.clamp(.54+.10*flow+.16*belt+.083*cell,0,1);
+                int c=heat<.5?mix(0xd84412,SUN,heat*2):mix(SUN,0xfff8ca,heat*2-1);
+                if(Math.abs(cell+flow*.41)<.15)c=mix(c,GOLD,.56);
+                sun.setRGB(i,j,c);
+            }
+        }
+        var dir=Files.createDirectories(output.getParent().resolveSibling("entity"));
+        ImageIO.write(sun,"png",dir.resolve("industrial_photosphere.png").toFile());
+    }
+
+    void badges()throws IOException{
+        badge("stellar_generator","....#....",".#..#..#.","...+++...","..++#++..","##+#.#+##","..++#++..","...+++...",".#..#..#.","....#....");
+        badge("matrix_lab",     "...###...",".#######.","####.####","#...+...#","#..+++..#","#...+...#","#...#...#",".##.#.##.","...###...");
+        badge("chemical_reactor","..#####..","...#.#...","...#.#...","..#..+#..","..#...#..",".#.+++.#.","#..++...#","#.......#",".#######.");
+        badge("induction_furnace",".........","##..+..##","#..++...#","..++++...",".++...++.","..++++...","#...+...#","##.....##",".........");
+        badge("wash_plant",     "...###...",".##...##.",".#..+..#.","#..+++..#","#..+++..#","#.......#",".##...##.",".#.###.#.","...###...");
+        badge("lithography_array","...###...","..#...#..","...###...","....+....","...+.+...","..+...+..",".+.....+.","#########","..#####..");
+        badge("shipyard",       "....#....","...###...","...###...","..##+##..",".###.###.","##.#+#.##","...#.#...","..++..+..",".........");
+        badge("mining_field",   ".#######.","..#####..","...###...","....#....","..##+##..","...#+#...","....+....","....+....","###...###");
+        badge("orbital_line",   "###...###","..#...#..","..##.##..","...+.+...","....+....",".........","##.###.##",".........","#########");
+        badge("planetary_tower","...###...",".##...##.",".#..+..#.","#..+++..#","#.+.+.+.#","#...+...#",".#..+..#.",".##...##.","...###...");
+        badge("interstellar_tower","##.....##","#..+++..#","...+.+...","..++.++..","....+....","....+....","....+....","#.......#","##.....##");
+        badge("blast_stack",    "...###...","...#.#...","..##.##..","..#...#..",".##.+.##.",".#.++..#.",".#..++.#.",".#.....#.",".#######.");
+        badge("fractionator",   "..#####..","..#.+.#..",".##...##.","..#+++#..",".##...##.","..#+++#..",".##...##.","..#.+.#..","..#####..");
+        badge("reaction_plant", ".##...##.","#..#.#..#","#++#.#++#","#..###..#","#..+++..#","#..###..#","#++#.#++#","#..#.#..#",".##...##.");
+        badge("processing_array",".........","###...###","#+#...#+#","###...###","..#####..","###...###","#+#...#+#","###...###",".........");
+        badge("fusion_station", "...###...",".##...##.",".#..+..#.","#..+++..#","..+...+..","#..+++..#",".#..+..#.",".##...##.","...###...");
+        badge("rail_ejector",   "......+++",".......++","....#+..+","...#+...#","..#+...#.",".#+...#..","#....#...","#...#....","####.....");
+        badge("ray_receiver",   "....+....","...+++...","....+....","#...+...#",".#..+..#.","..#####..","....#....","...###...","..#####..");
+        badge("vertical_silo",  "....+....","...+++...","..+++++..","....+....","#...+...#","#...+...#","#.......#","##.....##",".#######.");
+    }
+
+    void industrial()throws IOException{
+        String[] names={"charcoal","alloy","titan","ceramic","enamel","graphite","porcelain",
+            "glass","ocean","marine","arc","reactor","arc_light","copper","bronze","satin"};
+        int[] colors={TI,ALLOY,0xbcc9ca,PEARL,TANGERINE,GRAPHITE,PEARL,
+            0x154159,0x243d51,0x158096,0x63e4f7,0xffdf72,ICE,0xc5602a,0x883f20,COOL};
+        for(int i=0;i<names.length;i++){
+            stock(colors[i]);
+            if(names[i].equals("glass")||names[i].equals("marine")){
+                for(int y=0;y<64;y++){
+                    bar(51-y,y,10,1,mix(colors[i],SEA,.11));bar(64-y,y,2,1,mix(colors[i],ICE,.23));
+                }
+                bar(0,0,64,2,TEAL);bar(0,60,64,4,TI);
+            }
+            save(names[i]);
+        }
+        stock(CERAMIC);plate(0,0,64,64,2,PEARL);
+        for(int x:new int[]{5,58})for(int y:new int[]{5,57})bolt(x,y);
+        bar(12,52,15,2,SATIN);bar(12,55,7,1,SATIN);save("panel");
+        stock(ORANGE);plate(0,0,64,64,2,TANGERINE);
+        for(int x:new int[]{7,56})bolt(x,32);save("lock");
+        stock(RAIL);vents(3,3,58,10);save("louvre");
+        stock(TI);for(int i=0;i<8;i++)plate(i*8,0,6,64,0,ALLOY);save("fin");
+        stock(RAIL);
+        for(int y=0;y<64;y+=8)for(int i=0;i<4;i++)bar(i*16+((y/8)%2)*8,y,7,2,0x415161);
+        save("tread");
+        for(String name:new String[]{"machine","logistics","chem","dyson","clean","thermal","cell"})cover(name);
+        stock(PEARL);
+        plate(0,0,64,64,5,TI);plate(2,2,60,60,4,COOL);plate(5,5,54,54,4,PEARL);
+        for(int x:new int[]{7,56})for(int y:new int[]{7,55})bolt(x,y);
+        plate(14,15,36,33,5,ALLOY);plate(16,17,32,29,4,CERAMIC);bar(21,29,22,5,RAIL);
+        bar(22,30,15,1,GRAPHITE);bar(17,4,30,5,TANGERINE);save("cap");
+        stock(RAIL);
+        for(int y=2;y<64;y+=6){
+            bar(0,y,64,4,ALLOY);bar(0,y,64,1,SATIN);bar(0,y+3,64,1,GRAPHITE);
+        }
+        for(int x:new int[]{4,55})plate(x,0,5,64,1,CERAMIC);
+        save("filter");
+        stock(GRAPHITE);
+        for(int y=0;y<64;y+=8){
+            bar(0,y+1,64,6,0xc35924);bar(0,y+1,64,3,TANGERINE);bar(0,y+1,64,1,0xffb772);
+        }
+        save("winding");
+        stock(0x175164);
+        for(int x=0;x<64;x++)for(int y=0;y<64;y++){
+            int c=x+y<47?0xa9dae4:x+y<51?ICE:x+y>93?0x165a79:x+y>69?0x3b7f96:0x71b8ce;
+            if(x==31||x==32||y==31||y==32)c=RAIL;
+            pixel(x,y,c);
+        }
+        save("mirror");
+        stock(TI);conduit(32,32,30,ORANGE);
+        for(int r=20;r>=0;r--)round(32,32,r,mix(NAVY,SEA,1-r/20.));
+        round(26,23,5,ICE);bar(36,38,5,2,SEA);save("lens");
+        stock(RAIL);
+        for(int x:new int[]{6,39}){plate(x,0,19,64,0,TI);plate(x+3,0,13,64,0,ALLOY);bar(x+4,0,2,64,SATIN);}
+        bar(30,0,4,64,TEAL);bar(30,5,4,20,SEA);save("guide");
+        badges();photosphere();
+    }
+
     public static void main(String[] args)throws IOException {
         Path root=Path.of(args[0],"assets/sencly/textures/block/workshop");
         Files.createDirectories(root);var art=new FactorySurfaces(root);
         art.panels();art.ports();art.plumbing();art.signal();art.readouts();art.mineral();
+        var surfaces=Files.createDirectories(root.resolveSibling("industrial"));
+        new FactorySurfaces(surfaces).industrial();
     }
 }

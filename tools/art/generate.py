@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 
 import factory_models
+import hulls
 import logistics_readouts
 import processing_detail
 import synthesize_fx
@@ -82,6 +83,7 @@ def render(output, proof=None, export=False):
         fmt = {"separators": (",", ":")} if track == "track" else {"indent": 2}
         meta.write_text(json.dumps(data, **fmt)+"\n", encoding="utf-8")
     factory_models.generate(destination)
+    hulls.generate(destination)
     processing_detail.generate()
     logistics_readouts.generate()
     working_overlays.generate()
@@ -179,6 +181,9 @@ def main():
         changed = [path for path in files if content(staging / path) != content(RESOURCES / path)]
         for path in changed:
             target = path.relative_to("assets/sencly")
+            # The freight trunk is a static structural block in the original tower kit.
+            if target.as_posix() in {"industrial/shells.bin", "models/block/freight_trunk.json"}:
+                continue
             if ((target.parts[0] not in {"textures", "models", "blockstates", "sounds"}
                  and target.as_posix() != "sounds.json") or target.name == "refiner.json"
                     or target.name.lower().startswith("freight")):

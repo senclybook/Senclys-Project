@@ -13,8 +13,8 @@
 8 handoff shuttle_launch|发车铃|Dispatch bell|在调度器里选铜或铁，挑好在哪一端冶炼。让货台附近的矿机继续采矿，把原矿或炼好的锭送入货台。~给班车留好煤，装够一车就能听见发车铃。|Choose iron or copper and decide which end will smelt it. Feed the outbound dock and leave coal for the shuttle. The record appears when your consignment departs.
 9 warehouse short_haul|第一车到站|Signed by the factory|选矿边冶炼，班车会把成品锭直接送进仓库。选到厂再炼，就把刚卸下的这批原矿送进收货仓附近的自动冶炼炉。~等货到了、矿也炼好了，这条线就能自己供料了。|Smelt by the mine to deliver ingots. If you ship ore, process the marked lot near the receiving warehouse. The order closes once both delivery and processing are recorded.
 802 assembler assembled|空出工作台|Free up the bench|用燃煤发电机带动铸造器炼出钢锭，搭起装配台。空手右键选一张工单，送进原料让它做完一批，往后就能连续生产同一种零件。|Smelt your first steel in a powered foundry, craft an assembler, right-click it empty-handed to pick a job, and finish one cycle.
-w7 circuit *|给机器装上电路|A path for signals|在装配台选好基础电路板，把铜线变成控制信号。留几块给矩阵研究站，下一次开机就能试制样本了。|Run a circuit order in the assembler. Its completion record clears the controllers that will carry your dispatch signals.
-804 power_data *|点亮实验台|First light|给矩阵研究站接上电，空手潜行右键切到制造模式，先做动力样本。成品从最右格出来，拿上它就能到科技树里点亮第一项研究。|The lab can make power samples on its own. Sneak-use it empty-handed to select manufacturing. Connect power and collect the sample from the rightmost slot to open team research.
+w7 circuit *|给机器装上电路|A path for signals|在装配台选好基础电路板，把铜线变成控制信号。留几块电路板，研究塔制造能量矩阵时会用到。|Run a circuit order in the assembler. Its completion record clears the controllers that will carry your dispatch signals.
+804 power_data *|点亮实验台|First light|给矩阵研究站接上电，空手潜行右键切到制造模式，先做电磁矩阵。成品从最右格出来，拿上它就能到科技树里点亮第一项研究。|The lab can make power samples on its own. Sneak-use it empty-handed to select manufacturing. Connect power and collect the sample from the rightmost slot to open team research.
 >1
 ?103 warehouse -|签收工业仓|Starter warehouse|先把开局领到的 54 格工业仓库 Mk.I 留在背包里。运输处核对后，就能在这里领取 1 台矿机和 8 格传送带。~签收后，把这座仓库放在带子末端接矿。|Keep the 54-slot Industrial Warehouse Mk.I from your starter kit in your inventory to claim one drill and 8 belts.~Place the warehouse at the end of the line to collect ore.
 ?105 minecraft:crafting_table -|随车工位|Mobile workshop|带张工作台去矿区。临时要多铺一段带子，就地补一批，省下往返的路。|Carry a crafting table for line changes at the mine. Save spare planks for the next run of belts.
@@ -23,9 +23,9 @@ w7 circuit *|给机器装上电路|A path for signals|在装配台选好基础�
 ?104 line_probe belt_probe|跟着箭头走|Follow the arrows|手持产线巡检仪，右键点一段传送带。它会顺着箭头找到下游的堵点，改线时就少跑几趟。|Use the line probe on a belt. It follows the exits and reports the last jam downstream.
 @sencly 1 main induction_furnace|Ⅰ-B　炉火与回流|I-B   Heat and reflux|气氛炉开火后，感应炉和化工塔可以分头建。让耐热合金钢和工业塑料片在第一扇舱门上碰头。|Give the research crew a tower that can work in shifts. Supply the flight shop with metal and polymers.
 >804
-1121 matrix_lab tech.energy|车间的第一张图纸|The first drawing|带上动力样本，在科技树完成「车间电气」。现在可以给矩阵研究站搭塔，腾出位置试制下一种样本了。|Carry power samples and complete Workshop Power. This clears the tower extension for construction.
-810 matrix_lab research_tower|向上扩建|Building upward|用全息结构投影仪对准矩阵研究站，跟着投影把塔身搭好。等主控显示成型，就能把材料样本放上生产线。|Survey the lab with the projector. Stock a construction crate for the larger sections and complete the tower before changing studies.
-805 material_data *|塔里的第一份试样|A witness sample|让研究塔在制造模式下做出材料样本。把它和动力样本一起备好，输送、冶金和化工都用得上。|Produce material samples in the tower. Check manufacturing mode and clear the previous output before starting.
+1121 matrix_lab tech.energy|车间的第一张图纸|The first drawing|带上电磁矩阵，在科技树完成「车间电气」。现在可以给矩阵研究站搭塔，准备试制能量矩阵了。|Carry power samples and complete Workshop Power. This clears the tower extension for construction.
+810 matrix_lab research_tower|向上扩建|Building upward|用全息结构投影仪对准矩阵研究站，跟着投影把塔身搭好。等主控显示成型，就能把能量矩阵放上生产线。|Survey the lab with the projector. Stock a construction crate for the larger sections and complete the tower before changing studies.
+805 material_data *|塔里的第一批能量矩阵|A witness sample|让研究塔在制造模式下做出能量矩阵。把它和电磁矩阵一起备好，输送、冶金和化工都用得上。|Produce material samples in the tower. Check manufacturing mode and clear the previous output before starting.
 1202 servo_motor *|更稳的节拍|Hold the line|在装配台做一台伺服电机。它能让滚轮跟上同一个节拍，也为「输送同步」研究铺好路。|Assemble a servo motor. The completed batch gives research the evidence it needs for Line Synchronization.
 1301 timing_belt tech.mechanization|对准节拍|In step|在科技树完成「输送同步」，解锁同步输送带。先换掉矿料排队最久的那一段，看带头的积压慢慢消下去。|Complete Line Synchronization. Keep rollers at quiet mines and reserve faster belts for busy trunks.
 1302 vacuum_furnace operate_vacuum_furnace|气氛炉开工|Seal the furnace|给气氛还原炉接电，试着炼一炉焦，记得给煤焦油接个空罐。~接下来可以先走感应炉的金属线，也可以先走化工塔的塑料线，两边的成品正好拼成一扇舱门。|Finish a controlled furnace cycle. Coking supplies the next reactor, provided its liquid outlet has room.
@@ -39,9 +39,9 @@ w7 circuit *|给机器装上电路|A path for signals|在装配台选好基础�
 812 structure_substrate tech.structure|舱门试装|Metal meets resin|耐热合金钢撑起舱门，工业塑料片封住缝隙。两种材料备齐后，去科技树完成「复合材料」，就能着手造工艺控制板了。|Both samples are on file. Complete Composites so the same assembly crew can handle hot and insulated parts.
 >810
 ?811 energy_substrate -|让阳光接班|For the next shift|在工作台做好储能基片，带一份去厂房顶上。装太阳能板时正好用得上，白天能给车间多添一份电。|Carry an energy substrate for the next shift. Separate the feeds if one material keeps crowding out the others.
-?809 matrix_lab lab_run|熄灯后的实验|After hours|把研究塔切到研究模式，在科技树排好一个课题。接好电，备足样本，等它独立做完研究，夜班也能交给机器了。|Queue a study and finish it in a powered tower in research mode. The lab can keep going while you are elsewhere.
+?809 matrix_lab lab_run|熄灯后的实验|After hours|把研究塔切到研究模式，在科技树排好一个课题。接好电，备足课题所需的矩阵，等它独立做完研究，夜班也能交给机器了。|Queue a study and finish it in a powered tower in research mode. The lab can keep going while you are elsewhere.
 ?1205 induction_coil -|备用线圈|Spare windings|在工作台做好感应线圈组，随身带上一套。等车间要添一座电磁感应炉，就不用再停下来绕线圈了。|Carry an induction coil. Check the process before changing a lining, especially when all coils must match.
-@workshop w1 main flight_computer|Ⅰ-C　把沙子送上天|I-C   Sand into orbit|把矿砂磨成晶圆，再把晶圆做成一台能带你飞出大气层的计算机。制造样本一出塔，就能同时开工做飞控和测航线。|Take silicon from the furnace to the cleanroom. Build your own avionics and pick a destination within reach.
+@workshop w1 main flight_computer|Ⅰ-C　把沙子送上天|I-C   Sand into orbit|把矿砂磨成晶圆，再把晶圆做成一台能带你飞出大气层的计算机。结构矩阵一出塔，就能同时开工做飞控和测航线。|Take silicon from the furnace to the cleanroom. Build your own avionics and pick a destination within reach.
 >812
 w14 micro_crystal *|玻璃里的脉冲|A clean pulse|用装配台做出微晶元件。第一批先留给处理器，后面光刻芯粒也要用到它。|Assemble microcrystals. Reserve a batch for controllers before feeding the lab.
 w15 processor *|把指令串起来|A longer instruction|把微晶元件和电路板送上装配台，做出第一批处理器。给工艺控制板留一份，往后飞控计算机也用得上。|Complete a processor batch under steady power. The older controllers still have work on the original line.
@@ -51,7 +51,7 @@ w15 processor *|把指令串起来|A longer instruction|把微晶元件和电路
 1307 silicon_wafer *|薄到能透光|Thin enough for light|让定序装配机把高纯硅晶棒切成晶圆。给废液接好出口，薄薄的晶圆就能一片接一片送往光刻间。|Slice wafers in a sequencer. Leave room for used wash. The fines in it are worth recovering.
 >1307
 1304 process_board *|让工位听懂指令|A board that lasts|用装配台把晶圆和处理器做成工艺控制板。给后面的精密设备留一批，飞控和航电舱都少不了它。|Produce process boards. Use the assembler now. A sequencer can take over once polymer production starts.
-807 fabrication_data *|制造样本出塔|Production checks in|给研究塔备好原料，切到制造模式，等第一份制造样本出塔。~接下来可以留在这里做飞控，也可以翻到 Ⅰ-D 先测航线。两边都要用制造样本，让塔继续运转吧。|Run fabrication samples in the tower to calibrate the precision stations. Switch back to manufacturing mode first.
+807 fabrication_data *|结构矩阵出塔|Production checks in|给研究塔备好原料，切到制造模式，等第一份结构矩阵出塔。~接下来可以留在这里做飞控，也可以翻到 Ⅰ-D 先测航线。两边都要用结构矩阵，让塔继续运转吧。|Run fabrication samples in the tower to calibrate the precision stations. Switch back to manufacturing mode first.
 1210 vector_motor *|让夹具停得准|Stop on a mark|先完成「厂区输配」和「精密机电」研究，再用装配台做出矢量电机。晶圆进出洁净间时，夹具就能稳稳停在曝光位。|Assemble a vector motor for precision handling. Reliable positioning keeps wafers level as they enter the cleanroom.
 1208 photoresist *|会记住光的涂层|A film that remembers|让化工反应塔把馏分和工业塑料片制成光刻胶。温压交给自动档，等出胶的工夫正好去布置洁净间。|Run a photoresist batch in the tower. If the inputs are present but idle, check the pressure, temperature and distillate level.
 1211 lithography_array operate_lithography_array|洁净间亮灯|Behind a closed door|完成「洁净光刻」研究，照投影搭好洁净光刻间。把晶圆和光刻胶送进去，跑完第一批就能看到芯片上的纹路了。|Finish the cleanroom's first order. Once the filters are in place, check power and exposure positions at the controller.
@@ -59,11 +59,11 @@ w15 processor *|把指令串起来|A longer instruction|把微晶元件和电路
 1213 flight_computer *|飞控封装|A mind for the cockpit|在洁净光刻间把逻辑芯粒封装成飞控计算机。~翻到 Ⅰ-D 看看星图，选好含钛邻星就能和飞控一起开启「船坞总装」研究。|Package the flight computer in a cleanroom. Flight clearance uses the team's manufacturing record. Salvage makes a good spare.
 >1307
 ?806 crystal_lattice -|光晶格|Reference lattice|在工作台做一份光晶格带在身上。挑几片完好的晶圆，下一步就能给研究塔做晶构基片。|Keep a crystal lattice for calibration. Long research runs drain this stock surprisingly fast.
-?813 structure_substrate -|承力试片|A blank substrate|把光晶格装进晶构基片，带一片去研究塔。给制造样本备好承力基片，后面的试验就能接着做。|Carry a structural substrate. When the lab and the assembler draw together, reserve a batch for controllers.
+?813 structure_substrate -|承力试片|A blank substrate|把光晶格装进晶构基片，带一片去研究塔。给结构矩阵备好承力基片，后面的试验就能接着做。|Carry a structural substrate. When the lab and the assembler draw together, reserve a batch for controllers.
 ?1122 matrix_lab tech.parallel_lab|一层一项|One floor per study|在科技树完成「多层研究」，按投影给研究塔加层。把不同课题分到各层，做飞控时就能同时研究航线。|Unlock Parallel Research. Extra floors can work on different subjects together. A study only uses one research channel.
 @research 8 main !starship|Ⅰ-D　空舱出发，满载归来|I-D   An empty hold outbound|长明号留下的星图上，还有一条没走完的航线。找一颗含钛邻星，造艘能往返的飞船，给母港带回第一批异星矿。|Be the first pilot on a new route. Build at home and return with an offworld sample bearing its place of origin.
 >807
-1123 !star_chart tech.orbital_survey|给天空编号|Numbers in the sky|用制造样本完成「航线测绘」研究，做一台恒星系星图仪。飞控还在封装时，你就能先看看附近哪颗星球有钛。|Complete Route Survey. Each planet has a code. The chart, climate and surface deposits all use the same survey.
+1123 !star_chart tech.orbital_survey|给天空编号|Numbers in the sky|用结构矩阵完成「航线测绘」研究，做一台恒星系星图仪。飞控还在封装时，你就能先看看附近哪颗星球有钛。|Complete Route Survey. Each planet has a code. The chart, climate and surface deposits all use the same survey.
 815 !star_chart survey|锁定含钛邻星|Plot the return first|打开星图，在起始星系挑一颗有钛的邻星，确认它为目的地。先把航程看清楚，飞船一出坞就能照着这条路线走。|Confirm a destination on the chart. A nearby titanium source makes a good first stop. Budget fuel for the return before loading equipment.
 >815,1213
 814 shipyard tech.shipbuilding|船台开工令|Cleared for construction|有了 Ⅰ-C 的飞控计算机和选好的含钛邻星，就去科技树完成「船坞总装」。找一片靠近燃料线的空地，把船首朝向开阔处。|Use the avionics and survey records to complete Shipyard research. Keep the approach open and the fuel supply close.
@@ -94,7 +94,7 @@ w15 processor *|把指令串起来|A longer instruction|把微晶元件和电路
 >820
 1321 logistics_drone *|起飞前的清单|Preflight check|精装线交付物流无人机。两座站要有电，货位的物品和线路名也要一致，才会出现可用的任务。|Manufacture a logistics drone. Power both stations and match the cargo and lane names before dispatch.
 1322 planetary_tower drone_handover|把路交给无人机|A drone takes the route|一边供应，一边需求。让无人机带着本队货物落地。迟迟没起飞时，先看保留量和起运量是否还有余地。|Set supply at one end and demand at the other. Have a drone land with your team's cargo. Check reserves and the minimum load if it never departs.
-1101 routing_data *|给调度处的样本|A sample for dispatch|研究货运调度后，让塔运行调度样本工单。送达记录让货站有了调配依据，下一步可以考虑整座矿区。|Research freight dispatch and run a routing study in the tower. Delivery records now inform planning for the entire district.
+1101 routing_data *|给调度处的信息矩阵|A sample for dispatch|研究货运调度后，让研究塔制造信息矩阵。送达记录让货站有了调配依据，下一步可以考虑整座矿区。|Research freight dispatch and run a routing study in the tower. Delivery records now inform planning for the entire district.
 1124 processing_array tech.recovery/tech.throughput|车间投票|The shop floor votes|先研究伴生回收或连续生产，给下一组工位定下方向。回收派盯住尾矿，通量派盯住满载的带头。以后还可以补另一条。|Research either Recovery or Continuous Flow. One crew watches the tailings, the other watches crowded belts. The second choice remains open.
 1323 processing_array operate_processing_array|并着干|Side by side|并列加工阵列完成第一道工序时，调度处就会收到回执。若某个工位空转，查它的进料和冷却余量。|Finish the first array process. Dispatch receives the batch record. Check feed and cooling margins if a cell sits idle.
 1218 warp_drive *|航道的边界|Beyond the district|让精装线完成远航驱动。先装给货船跑同星系的航线，跨系航行还要等导航研究。|Finish a long-range drive on the precision line. Fit it to a local system freighter first. Interstellar passage still needs navigation research.
@@ -106,7 +106,7 @@ w15 processor *|把指令串起来|A longer instruction|把微晶元件和电路
 @gravity 11 main fusion_station|Ⅲ　另一颗恒星|III   Another sun|第一批超导环有两个去处。母星的电站等着点火，远航的船队等着去另一颗恒星。点火和远航可以分头进行。|Rebuild the fuel line for distance. Bring back material unique to the second system for the first orbital framework.
 >1325
 1103 graviton_lens *|引力透镜|A different lens|完成引力透镜压制，给航道定位留下一个光学基准。清洗液满了，最后一次压制也会停。|Press a gravitational lens as a reference for route positioning. A full wash outlet can stop the last stroke.
-1102 orbital_data *|航道校准|Course correction|用收到的异星货物记录研究轨道力学，让研究塔交付轨道样本。~一边给分馏塔和高炉备料，一边让精装线赶制超导环。两组可以同时开工。|Use the offworld freight receipt to research Orbital Mechanics. Complete an orbital study in the tower to start planning a crossing.
+1102 orbital_data *|航道校准|Course correction|用收到的异星货物记录研究轨道力学，让研究塔交付引力矩阵。~一边给分馏塔和高炉备料，一边让精装线赶制超导环。两组可以同时开工。|Use the offworld freight receipt to research Orbital Mechanics. Complete an orbital study in the tower to start planning a crossing.
 1330 fractionator operate_fractionator|一塔多用|Separate cuts|让分馏塔完成一次作业。按馏分分别留罐，再决定重油去发电还是回塔深加工。|Finish a distillation run. Reserve a tank for each cut before choosing between burning heavy oil and returning it for another pass.
 1331 reaction_plant operate_reaction_plant|让回流先走|Reflux first|让连续反应器交出首批产品。检查催化床和回流管的连接，再把余热交给冷却回路。|Run a continuous reactor batch. Check the catalyst bed and reflux connections before sending waste heat to the cooling loop.
 1332 blast_stack operate_blast_stack|热风高炉试车|A long hot blast|完成热风高炉研究，跑完一炉料。问问精装组的超导环出厂了没有，电站在等这两份记录。|Complete a hot-blast batch. Capture the off-gas to keep the furnace moving and reduce fuel demand elsewhere.
@@ -135,7 +135,7 @@ w15 processor *|把指令串起来|A longer instruction|把微晶元件和电路
 1342 critical_photon *|把光装进仓里|A captured photon|研究光子工程，给接收站装上透镜，在光学页切换聚光。留出最右一格，等透镜交出第一份临界光子。|Research Photon Processing. Load a lens and switch the receiver to focusing in Optics. Keep the last slot clear and produce a critical photon.
 1108 antimatter *|另一半物质|The other half|让阵列分离反物质。封存前先保持低温，把回流的热冷却剂和气体分开接走。|Separate antimatter in the array. Keep the process cold and drain hot coolant and gas through separate outlets.
 1109 antimatter_fuel_rod *|锁进磁场|Held in a field|用阵列完成反物质燃料棒封装。它能把母港的能量送去照不到阳光的地方。|Seal antimatter into fuel rods in the array. They carry energy from home to places outside the light.
-1110 deep_space_data *|深空回信|A reply from deep space|交付研究塔的深空样本。让研究员拿它安排远程输能，也可以把补帆和回程配载交给自动系统。|Make deep space samples in the research tower. Spend them on remote power, sail service or automated return cargo.
+1110 deep_space_data *|深空回信|A reply from deep space|交付研究塔的宇宙矩阵。让研究员拿它安排远程输能，也可以把补帆和回程配载交给自动系统。|Make deep space samples in the research tower. Spend them on remote power, sail service or automated return cargo.
 1343 ray_receiver tech.remote_power|夜班也能收货|Deliveries after sunset|完成远程输能研究。中继会改善夜间的接收条件，同一条轨道上的站点仍然需要分享总功率。|Complete Remote Energy. A relay improves reception after dark. Every station on the ring still shares its supply.
 >1343
 1344 interstellar_tower solar_trade|长明号，已签收|Changming, delivery confirmed|让母星的射线接收站用远航电缆直供本队星际港。查看港口电量下的细条，等轨道电足够支付出港费用，再让另一恒星系的港口签收这票货。~你走下船，抬头就能看见下一班的燃料从哪里来。|Run a transit cable from a home receiver to your team's starport. Watch the strip below the energy reading. Cover the outbound cost with orbital power and unload the shipment at your port in the other system.~Step off the ship and look up. You can see what will power the next flight.
@@ -157,7 +157,7 @@ w15 processor *|把指令串起来|A longer instruction|把微晶元件和电路
 4 create:copper_sheet -|一张铜板|A sheet of copper|带一张铜板给卷线工位。压出来的板材也能用来补给前哨，最好从这里开始分流。|Bring copper sheet to the winding bench. Outposts use the same stock. Leave a branch for them.
 w1 create:iron_sheet -|薄板仓|Sheet stock|给机架车间备一张铁板。让压机旁边有地方堆放成品，手摇时就不必来回跑。|Carry an iron sheet for the frame shop. A bin beside the press saves a trip after every stroke.
 w2 copper_wire -|把铜拉开|Draw the copper|带一卷铜线给维修组。早期压板方便，铸造器投产后可以让它接手拉线。|Carry copper wire for repairs. Pressing is convenient early on. The foundry can take over later.
-w3 coil -|绕组备件|A spare winding|备一只线圈。做研究样本和配电机都会用到它，别把小件仓清空。|Keep a coil on hand. Research samples and motors draw from the same small-parts stock.
+w3 coil -|绕组备件|A spare winding|备一只线圈。制作电磁矩阵、能量矩阵和配电机都会用到它，别把小件仓清空。|Keep a coil on hand. Research samples and motors draw from the same small-parts stock.
 >1
 201 coal_generator -|黑启动|Black start|准备一台燃煤发电机。停电后先带动最小的一组设备，让上游有机会恢复供料。|Carry a coal generator. Start a small bank of machines after an outage so upstream feeds can recover.
 902 power_cable scope|接入母线|Read the bus|摸一下车间电缆，打开电网巡检。短时曲线来自实际电流，下面的三幅图用于估计扩建损耗和夜间缺口。|Inspect a workshop cable to open the grid scope. The trace shows live flow. The lower plots project distance losses and night demand.
@@ -167,7 +167,7 @@ w3 coil -|绕组备件|A spare winding|备一只线圈。做研究样本和配�
 >804
 204 oritech:basic_generator_block -|外接电源|A visiting supplier|备一台外接发电机。从相邻一面接入电缆，巡检读数会告诉你线路实际收到了多少电。|Carry a third-party generator. Connect a face to a cable and inspect the bus to see how much power actually arrived.
 801 oritech:foundry_block -|炉前的替班|A second foundry shift|给早期零件线准备铸造器。把工作台上耗时的重复工序交给它，主装配台还能接新订单。|Carry a foundry for early components. Let it take repetitive jobs and free the assembly table for new orders.
-803 matrix_lab -|备用研究席|Room for a second lab|带一台研究站。单机可以补充动力样本，扩成研究塔后再安排并行课题。|Keep a lab ready. A bench can replenish power samples. Expand it into a tower for parallel projects.
+803 matrix_lab -|备用研究席|Room for a second lab|带一台研究站。单机可以补充电磁矩阵，扩成研究塔后再安排并行课题。|Keep a lab ready. A bench can replenish power samples. Expand it into a tower for parallel projects.
 >1301
 202 transformer transformed|电压要对上|Match the voltage|让变压站送出电。核对进线的一面和箭头，从低压侧开始试车，转换损耗要算进供电余量。|Send power through a transformer. Check the input and arrow first. Allow for conversion loss when sizing the supply.
 203 gas_turbine gas_power|把馏分送进厂区|Distillate for the plant|给燃气轮机供给合格燃料，接入厂区档负载。发电机真正送出功率才会记录。|Give the gas turbine suitable fuel and connect a plant load. The record appears once power flows.
@@ -299,7 +299,7 @@ w17 particle_container *|粒子容器|A particle chamber|让装配台完成粒�
 >1108
 1008 processing_array order_process_photon_pair|分离后的氢|After separation|完成光子分离，给伴生氢气留一条回路。主产物进封装，氢气可以重新进入化工区。|Complete photon separation. Reserve an outlet for hydrogen. Send the main product to containment and the gas back to chemistry.
 1009 annihilation_sphere *|装载前的空壳|An empty vessel|精装线制造湮灭约束容器。先让空壳库存跟上，再启用连续燃料封装。|Build a containment sphere on the precision line. Keep a buffer of empty vessels before running fuel packaging continuously.
-1010 rail_ejector tech.automated_sails|托管日落|An unattended sunset|用深空样本研究自动补帆。在轨道页设定补充目标，给弹射器留够后续库存。|Use deep space studies to unlock automatic replenishment. Set a target on the ring and keep the ejector stocked.
+1010 rail_ejector tech.automated_sails|托管日落|An unattended sunset|用宇宙矩阵研究自动补帆。在轨道页设定补充目标，给弹射器留够后续库存。|Use deep space studies to unlock automatic replenishment. Set a target on the ring and keep the ejector stocked.
 1386 rail_ejector sail_service|帆面轮换|Relief sails|让自动弹射实际补上一片退役的帆。配额已满时无需改动，过期后装置会自行恢复工作。|Have the automated ejector replace a retired sail. Once the target is full, it waits for another expiry.
 1387 orbital_line parallel_run|并行交件|Parallel delivery|让一条支持并行的制造线同时完成多批订单。检查工位数、输入余量以及能源仓的供电能力。|Complete multiple batches together on a capable fabrication line. Check work cells, available feed and inlet power.
 >802

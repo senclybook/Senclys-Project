@@ -1,52 +1,53 @@
-"""Regenerate original 16px logistics markings (Pillow); no third-party assets."""
-import argparse
-from pathlib import Path
-from PIL import Image, ImageDraw
-
-ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / "src/main/resources/assets/sencly/textures/block"
+"""Recessed readouts and physical guide rails. Multi-way transfers have no fixed flow arrow."""
+from crusher_detail import Panel, STEEL, EDGE, SHADOW, SEAM, BRASS
+from factory_models import part, tile, machined
 
 
-def panel(name, brushed, ink, markings, check):
-    im = Image.new("RGB", (16, 16), brushed)
-    d = ImageDraw.Draw(im)
-    d.rectangle((0, 0, 15, 15), outline="#5c6870")
-    d.line((0, 15, 15, 15), fill="#141b20")
-    d.rectangle((2, 2, 13, 13), fill=ink, outline="#10171a")
-    for p in [(1, 1), (14, 1), (1, 14), (14, 14)]:
-        d.point(p, fill="#b2b7ad")
-    markings(d)
-    file = OUT / (name + ".png")
-    if check:
-        with Image.open(file) as prior:
-            if prior.mode != im.mode or prior.size != im.size or prior.tobytes() != im.tobytes():
-                raise SystemExit("Out of date: " + str(file))
+def readout(filtered):
+    p = Panel(SEAM)
+    p.bevel(1, 1, 30, 30, STEEL)
+    p.bevel(3, 3, 26, 26, SEAM, SHADOW, EDGE)
+    for x in (3, 28):
+        for y in (3, 28):
+            p.bolt(x, y)
+    if filtered:
+        for x in (7, 11, 15, 19, 23):
+            p.rect(x, 11, 2, 11, 0xc8752a)
+        for y in (11, 16, 21):
+            p.rect(7, y, 18, 2, BRASS)
+        p.bevel(12, 5, 8, 6, 0xffe785)
+        p.rect(11, 24, 10, 2, EDGE)
     else:
-        im.save(file)
+        p.rect(14, 6, 4, 20, 0x26edf1)
+        p.rect(6, 14, 20, 4, 0x26edf1)
+        for x, y in ((16, 7), (16, 25), (7, 16), (25, 16)):
+            p.bevel(x-3, y-2, 6, 5, 0x088698)
+        p.bevel(12, 12, 8, 8, 0xc5ffff)
+    p.save("sorter_readout" if filtered else "junction_readout")
 
 
-def junction(d):
-    # Symmetric three-way glyph. No arrowheads: ports may send or receive.
-    d.line((8, 4, 8, 11), width=2, fill="#67c4be")
-    d.line((4, 8, 11, 8), width=2, fill="#67c4be")
-    for x, y in [(8, 4), (4, 8), (11, 8), (8, 11)]:
-        d.rectangle((x-1, y-1, x+1, y+1), fill="#709e98")
-    d.rectangle((7, 7, 9, 9), fill="#caf2db")
-
-
-def filter_mark(d):
-    # Mesh and item sample, deliberately not a routing arrow.
-    for x in [4, 6, 8, 10, 12]:
-        d.line((x, 6, x, 10), fill="#ac7957")
-    for y in [6, 8, 10]:
-        d.line((4, y, 12, y), fill="#ac7957")
-    d.rectangle((7, 3, 9, 5), fill="#ffe0a0")
-    d.line((6, 12, 10, 12), fill="#ddaa6d")
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true")
-    args = parser.parse_args()
-    panel("junction_readout", "#4a555b", "#202e31", junction, args.check)
-    panel("sorter_readout", "#535049", "#2c211d", filter_mark, args.check)
+def generate():
+    readout(False)
+    readout(True)
+    for name in ("splitter", "priority_splitter", "sorter"):
+        priority = name == "priority_splitter"
+        filtered = name == "sorter"
+        hardware = "winding" if filtered else "titan"
+        body = [part(0, 0, 0, 16, 2, 16, "carbon"),
+                tile(1, 2, 1, 15, 6, 15, "hatch"),
+                part(0, 6, 0, 16, 7.5, 16, "shell"),
+                part(.5, 7.5, .5, 15.5, 8, 15.5, hardware),
+                tile(2, 8, 2, 14, 10, 14, "carbon", up="readout"),
+                part(3, 8, .25, 13, 9.5, 1.75, "lamp", 4),
+                part(14.25, 8, 3, 15.75, 9.5, 13, "amber")]
+        for x in (0, 15):
+            for z in (0, 15):
+                body.append(part(x, 2, z, x+1, 6, z+1, hardware))
+        if priority:
+            body.append(part(.25, 8, 3, 1.75, 9.5, 13, "lamp", 4))
+        if filtered:
+            for x in (3, 6.5, 10):
+                body.append(part(x, 8, 14, x+3, 10, 15.5, "amber"))
+        # BeltRenderer draws its filter sample relative to the shared 10/16 lid.
+        face = "fork" if priority else "sorter_readout" if filtered else "junction_readout"
+        machined(name, body, readout="sencly:block/"+face)

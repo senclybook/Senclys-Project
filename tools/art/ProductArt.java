@@ -15,6 +15,8 @@ public final class ProductArt {
         RIM=0x90b4bd, SHELL=0xc2d5d4, WHITE=0xf2f4da, COPPER=0xc95828, ORANGE=0xf38632,
         YELLOW=0xffce63, SEA=0x146c79, MINT=0x32dfc4, ICE=0xb0fff2, BLUE=0x428ed1,
         IRIS=0x655fc1, LILAC=0xc4adfe, CHERRY=0xbd3747, ROSE=0xff7469, OLIVE=0x87ab67;
+    private static final int FROST=0xf5fcff, CERAMIC=0xd3e3ed, TITANIUM=0x405265, OXIDE=0x783721,
+        AMBER=0xffad42, GILT=0xffe79b, CYAN=0x41e3ef, DEEP=0x215272, INDIGO=0x494781;
     private BufferedImage canvas;
     private Graphics2D pen;
     private final Map<String,BufferedImage> icons=new LinkedHashMap<>();
@@ -170,11 +172,15 @@ public final class ProductArt {
         shard(40,57,8,23,LILAC);line(WHITE,2,12,17,24,17);line(WHITE,2,18,11,18,23);
         finish("birefringent_grain");
         icon();
-        poly(LINE,6,46,10,25,37,10,53,14,58,33,31,55);
-        poly(0x7f9777,9,44,13,27,37,13,50,16,55,32,30,52);
-        poly(0xcaddab,13,27,37,13,50,16,29,34);
-        poly(0x526f5d,30,34,50,16,55,32,30,52);
-        line(WHITE,3,14,28,28,33,46,18);line(OLIVE,2,15,38,24,42);
+        poly(LINE,4,38,10,24,37,8,54,13,61,29,60,38,31,56,6,49);
+        poly(0x65837a,7,38,13,26,38,11,52,16,58,30,57,36,30,53,9,47);
+        poly(0xa4bf97,7,38,13,26,30,32,30,53,9,47);
+        poly(0x456364,30,44,58,28,57,36,30,53);
+        poly(0xd3e6bd,13,26,38,11,52,16,28,31);
+        poly(WHITE,15,25,38,12,42,13,20,27);
+        poly(0x98bda9,34,30,50,20,55,24,36,36);
+        line(FROST,3,12,26,28,31,46,20);line(0xe0edc5,2,13,29,10,39);
+        line(0x617967,2,15,39,22,41);line(WHITE,2,16,42,22,44);
         finish("nickel_ingot");
         icon();
         for(int k=0;k<3;k++){
@@ -190,6 +196,412 @@ public final class ProductArt {
         poly(0x403550,18,41,19,28,29,14,35,21,46,35,43,44,31,47);
         poly(0x796279,20,40,20,29,29,16,24,34);
         line(0xcfafc3,2,21,32,24,26);oval(STEEL,16,45,9,3);finish("pitch");
+    }
+    /** Staggered, sawn plate edges. The star alloy has thinner laminae and an offset key. */
+    private void slab(int x,int y,int c,int lip){
+        poly(LINE,x,y+13,x+17,y,x+53,y,x+53,y+13,x+36,y+26,x,y+26);
+        poly(tone(c,.52),x+3,y+15,x+18,y+3,x+50,y+3,x+50,y+12,x+35,y+23,x+3,y+23);
+        rect(tone(c,.76),x+3,y+15,32,8);
+        poly(c,x+3,y+15,x+18,y+3,x+50,y+3,x+35,y+15);
+        poly(mix(c,FROST,.39),x+7,y+14,x+20,y+4,x+30,y+4,x+17,y+14);
+        line(mix(c,FROST,.65),2,x+4,y+15,x+34,y+15,x+48,y+4);
+        rect(lip,x+4,y+18,9,4);rect(mix(lip,WHITE,.55),x+5,y+18,6,1);
+    }
+    private void metals()throws IOException{
+        icon();
+        slab(4,32,STEEL,COPPER);slab(7,20,STEEL,ORANGE);slab(4,8,RIM,AMBER);
+        line(CERAMIC,2,24,20,32,14);rect(TITANIUM,29,27,7,2);
+        finish("alloy_steel");
+        icon();
+        slab(8,32,INDIGO,IRIS);slab(3,20,IRIS,LILAC);slab(8,8,LILAC,CYAN);
+        poly(INDIGO,24,22,38,11,53,11,39,22);
+        line(CYAN,3,28,21,39,12,45,12);rect(ICE,37,11,6,3);
+        line(LILAC,3,48,28,55,23);rect(CYAN,30,26,8,4);
+        finish("stellar_alloy");
+        icon();
+        for(int j=0;j<2;j++){
+            int x=3+11*j,y=33+11*j;
+            poly(LINE,x,y,x+32,y-28,x+46,y-24,x+46,y-14,x+14,y+15,x,y+10);
+            poly(OXIDE,x+3,y+2,x+33,y-25,x+43,y-22,x+43,y-15,x+13,y+12,x+3,y+8);
+            poly(ORANGE,x+3,y+2,x+33,y-25,x+43,y-22,x+13,y+5);
+            line(AMBER,3,x+6,y,x+33,y-23);line(GILT,2,x+12,y+4,x+39,y-20);
+            for(int k=0;k<3;k++){
+                int a=x+11+12*k,b=y-10*k;
+                oval(LINE,a-4,b-3,8,6);rect(COPPER,a-2,b-2,4,2);
+            }
+        }
+        finish("copper_bus");
+        icon();
+        poly(LINE,6,7,25,7,25,36,28,40,36,40,39,36,39,7,58,7,58,42,43,57,21,57,6,42);
+        poly(0x782c3e,9,12,22,12,22,37,27,43,37,43,42,37,42,12,55,12,55,41,42,54,22,54,9,41);
+        poly(CHERRY,9,19,18,19,18,39,24,46,39,46,46,38,46,19,55,19,55,36,41,50,23,50,9,36);
+        line(ROSE,3,11,22,11,35,22,46);rect(ROSE,47,20,3,15);
+        for(int x:new int[]{6,39}){
+            plate(x,6,19,17,CERAMIC,3);rect(FROST,x+4,10,8,3);
+        }
+        finish("magnet");
+        icon();
+        gearWheel(25,25,22,STEEL);gearWheel(43,43,17,CERAMIC);
+        finish("steel_gear");
+    }
+    private void gearWheel(int x,int y,int r,int c){
+        var original=pen.getTransform();
+        for(int i=0;i<8;i++){
+            pen.rotate(Math.PI/4,x,y);
+            rect(LINE,x-6,y-r,12,13);rect(c,x-4,y-r+2,8,9);
+            rect(mix(c,FROST,.64),x-4,y-r+2,8,3);
+        }
+        pen.setTransform(original);
+        oval(LINE,x-r+5,y-r+5,2*r-10,2*r-10);
+        oval(c,x-r+7,y-r+7,2*r-14,2*r-14);
+        for(int i=0;i<8;i++){
+            pen.rotate(Math.PI/4,x,y);
+            rect(c,x-4,y-r+5,8,6);
+        }
+        pen.setTransform(original);
+        if(r>20)oval(RIM,x-12,y-13,23,22);
+        oval(LINE,x-9,y-9,18,18);oval(r>20?RIM:AMBER,x-7,y-7,14,14);
+        rect(DARK,x-4,y-4,8,8);rect(OXIDE,x-4,y-4,8,2);
+    }
+    /** A loose lead, an axial coil and a split iron core are different silhouettes at slot scale. */
+    private void winding(int x,int y,int w,int turns){
+        rect(LINE,x,y,w,turns*7+4);
+        for(int i=0;i<turns;i++){
+            int row=y+7*i;
+            poly(OXIDE,x+2,row+2,x+w-2,row+2,x+w-2,row+7,x+w-6,row+9,x+6,row+9,x+2,row+7);
+            rect(COPPER,x+3,row+2,w-6,5);rect(ORANGE,x+4,row+2,w-11,4);
+            rect(AMBER,x+6,row+2,w/3,4);rect(GILT,x+7,row+2,4,2);
+        }
+    }
+    private void windings()throws IOException{
+        icon();
+        for(int i=2;i>=0;i--){
+            int y=8+9*i;
+            oval(LINE,4,y,52,30);oval(OXIDE,7,y+3,46,24);
+            oval(ORANGE,7,y+3,46,21);oval(LINE,13,y+7,34,13);
+            line(AMBER,3,9,y+12,15,y+7,23,y+5);rect(GILT,18,y+4,7,3);
+        }
+        oval(OXIDE,17,20,26,8);rect(DARK,21,24,18,4);
+        line(LINE,10,32,34,46,34,54,43,54,55);
+        line(COPPER,5,32,34,46,34,54,43,54,55);line(AMBER,2,33,33,46,33,52,40);
+        rect(YELLOW,52,50,4,7);finish("copper_wire");
+        icon();
+        oval(LINE,8,36,48,23);oval(STEEL,11,37,42,18);
+        winding(10,17,44,5);
+        oval(LINE,8,5,48,20);oval(RIM,11,8,42,14);
+        oval(CERAMIC,12,8,36,11);oval(LINE,20,10,24,9);oval(TITANIUM,24,13,16,4);
+        rect(FROST,14,12,5,3);rect(ORANGE,43,16,6,3);
+        finish("coil");
+        icon();
+        for(int x:new int[]{9,39})plate(x,7,16,50,TITANIUM,3);
+        for(int y:new int[]{5,46}){
+            plate(9,y,46,14,STEEL,3);
+            rect(CERAMIC,14,y+3,28,3);rect(CYAN,28,y+7,8,4);
+        }
+        for(int x:new int[]{4,34}){
+            winding(x,17,26,4);
+            rect(LINE,x+2,28,22,6);rect(SEA,x+3,29,20,4);rect(CYAN,x+6,29,8,3);
+        }
+        finish("magnetic_coil");
+    }
+    /** Rear bearing on the right, grounded mounting foot below, exposed keyed shaft on the left. */
+    private void shaft(int y,int reach){
+        plate(3,y-6,reach,13,STEEL,3);
+        rect(CERAMIC,7,y-3,reach-6,3);rect(TITANIUM,5,y-2,4,6);
+    }
+    private void motors()throws IOException{
+        icon();
+        plate(24,42,29,13,TITANIUM,3);rect(RIM,28,48,19,2);
+        oval(LINE,35,6,26,39);oval(STEEL,38,9,20,33);
+        poly(LINE,20,15,45,6,52,11,53,42,24,55);
+        for(int i=0;i<4;i++){
+            int x=23+6*i,y=17-2*i;
+            poly(OXIDE,x,y,x+6,y-3,x+11,y+4,x+11,y+23,x+7,y+30,x+2,y+33);
+            poly(COPPER,x,y,x+4,y-2,x+9,y+4,x+9,y+21,x+4,y+29);
+            poly(ORANGE,x,y,x+4,y-2,x+9,y+4,x+9,y+12,x,y+15);
+            line(GILT,2,x+3,y+2,x+7,y+6);
+        }
+        line(LINE,6,45,10,52,15,55,27,52,38);
+        line(RIM,3,45,10,52,15,55,27,52,38);
+        oval(LINE,10,15,26,40);oval(RIM,13,18,20,34);
+        oval(CERAMIC,14,18,17,24);oval(LINE,14,24,16,23);oval(STEEL,16,27,11,16);
+        shaft(36,21);finish("motor");
+
+        icon();
+        plate(27,4,22,14,ORANGE,3);rect(GILT,31,8,7,3);
+        plate(14,12,46,40,TITANIUM,3);
+        for(int i=0;i<4;i++)rect(SHADOW,33,19+i*7,24,4);
+        plate(45,11,15,42,CERAMIC,3);
+        rect(COPPER,48,32,9,13);rect(AMBER,48,32,5,13);
+        plate(11,11,27,45,RIM,3);rect(CERAMIC,15,15,18,31);
+        for(int x:new int[]{17,31})for(int y:new int[]{17,49})rivet(x,y);
+        oval(LINE,10,21,23,24);oval(DEEP,13,24,17,18);oval(CYAN,15,26,13,14);
+        shaft(33,20);light(48,19,MINT);finish("servo_motor");
+
+        // Crossed gimbal yokes and their four axis bearings.
+        icon();
+        for(int i=0;i<4;i++){
+            pen.rotate(Math.PI/2,32,32);
+            poly(LINE,17,9,23,4,41,4,47,9,47,26,17,26);
+            poly(STEEL,20,11,24,7,40,7,44,11,44,24,20,24);
+            rect(CERAMIC,24,7,16,8);rect(FROST,25,7,8,3);
+            rect(LINE,27,11,10,11);rect(ORANGE,29,12,6,8);rect(YELLOW,29,12,4,4);
+            rect(LINE,15,15,7,8);rect(BLUE,17,17,4,5);
+        }
+        lens(32,32,19,BLUE);
+        poly(LINE,23,32,32,23,41,32,32,41);
+        poly(ICE,27,32,32,27,37,32,32,37);
+        finish("vector_motor");
+
+        // A floating rotor sits between two open magnetic shoes, without a shaft.
+        icon();
+        for(int i=0;i<2;i++){
+            pen.rotate(Math.PI,32,32);
+            poly(LINE,5,15,16,5,48,5,59,15,59,26,48,26,41,19,23,19,16,26,5,26);
+            poly(INDIGO,8,16,17,8,47,8,56,16,56,23,49,23,42,16,22,16,15,23,8,23);
+            poly(CERAMIC,8,16,17,8,26,8,21,14,13,22,8,22);
+            poly(RIM,40,8,47,8,56,16,56,22,51,22,44,14);
+            line(CYAN,3,17,20,22,15,42,15,47,20);rect(ICE,24,13,10,3);
+            rect(LINE,28,7,8,6);rect(AMBER,30,8,4,4);
+        }
+        oval(LINE,6,21,52,22);oval(DEEP,9,24,46,16);
+        oval(CYAN,9,24,46,12);oval(INDIGO,13,25,38,8);
+        oval(LINE,21,20,22,23);oval(RIM,24,23,16,16);
+        oval(CERAMIC,24,23,14,12);oval(LINE,27,25,10,12);oval(CYAN,29,27,6,8);
+        rect(FROST,29,27,4,3);
+        finish("maglev_motor");
+    }
+    private void laminate(int c){
+        poly(LINE,5,16,13,9,47,9,59,20,59,50,53,56,5,56);
+        poly(tone(c,.48),8,18,14,12,46,12,56,22,56,49,52,53,8,53);
+        poly(c,8,18,14,12,46,12,56,22,56,43,51,48,8,48);
+        line(mix(c,FROST,.55),2,9,43,9,18,14,13,44,13);
+        line(tone(c,.77),3,14,46,50,46,54,42);
+    }
+    private void pins(int x,int y,int n,int pitch){
+        for(int i=0;i<n;i++,x+=pitch){
+            rect(OXIDE,x,y,5,9);rect(AMBER,x,y,5,6);rect(GILT,x,y,2,6);
+        }
+    }
+    private void boards()throws IOException{
+        icon();laminate(0xb58749);
+        poly(0xe3b86f,11,19,16,14,44,14,54,23,54,40,49,44,11,44);
+        for(int i=0;i<3;i++)for(int j=0;j<3;j++){
+            int x=23+6*j,y=21+7*i;
+            rect(GILT,x,y+1,4,4);rect(0x865837,x,y,3,3);
+        }
+        for(int x:new int[]{16,47})for(int y:new int[]{21,39}){
+            rect(GILT,x-3,y-2,7,7);rect(OXIDE,x-3,y-3,6,6);rect(DARK,x-2,y-2,4,4);
+        }
+        line(GILT,2,10,49,48,49);finish("circuit_board");
+
+        icon();laminate(COPPER);
+        poly(ORANGE,10,19,16,14,44,14,54,23,54,41,50,45,10,45);
+        poly(AMBER,10,31,27,14,41,14,10,45);
+        poly(GILT,11,33,30,14,34,14,11,37);
+        poly(COPPER,19,45,47,17,53,23,32,45);
+        line(GILT,2,39,43,52,30);rect(0xd2a767,9,49,40,3);
+        poly(OXIDE,40,12,46,12,56,22,56,28,40,28);
+        poly(GILT,41,12,56,25,41,25);finish("coated_board");
+
+        icon();laminate(0x30705a);
+        for(int i=0;i<3;i++){
+            int y=19+10*i;
+            line(0x8bce74,3,15,y,23,y,28,26+4*i);
+            rect(GILT,13,y-2,5,5);rect(CERAMIC,45,y-1,7,4);
+            line(0x8bce74,2,38,26+4*i,42,y);
+        }
+        rect(LINE,11,47,41,13);pins(14,48,6,6);plate(20,18,23,24,TITANIUM,3);
+        rect(DARK,24,23,14,15);rect(SEA,25,23,11,9);
+        rect(CYAN,25,23,7,4);rect(GILT,34,34,4,4);
+        finish("circuit");
+
+        icon();plate(6,11,52,43,0x704323,3);
+        pins(10,47,7,7);
+        for(int x:new int[]{10,33}){
+            plate(x,6,21,36,CERAMIC,3);rect(LINE,x+3,22,15,11);
+            rect(CHERRY,x+4,25,13,6);rect(AMBER,x+5,25,6,4);
+            rect(RIM,x+6,13,9,5);rect(FROST,x+5,12,8,3);
+            rect(ORANGE,x+4,40,13,4);
+        }
+        finish("relay_board");
+
+        icon();plate(5,13,54,42,DEEP,3);pins(11,48,7,7);
+        for(int x:new int[]{8,43}){
+            plate(x,6,13,42,STEEL,2);
+            for(int y:new int[]{10,21,32}){
+                rect(DARK,x+2,y,9,11);rect(CERAMIC,x+2,y,9,8);
+                rect(FROST,x+3,y,4,5);
+            }
+        }
+        plate(18,15,28,28,DARK,3);
+        line(CYAN,3,22,30,27,30,30,23,34,34,37,28,41,28);
+        rect(ICE,29,21,3,4);light(28,12,ORANGE);finish("process_board");
+
+        icon();
+        poly(LINE,4,36,22,10,60,10,60,27,41,54,4,54);
+        poly(STEEL,7,37,24,13,57,13,57,26,40,51,7,51);
+        poly(OXIDE,7,37,24,13,57,13,57,18,40,42,7,42);
+        for(int i=0;i<3;i++){
+            int x=8+i*11;
+            poly(CHERRY,x,37,x+16,14,x+25,14,x+9,37);
+            line(AMBER,3,x+7,33,x+18,17);rect(GILT,x+16,15,6,3);
+            rect(DARK,x,44,8,7);rect(AMBER,x+1,45,6,5);
+        }
+        line(CERAMIC,2,41,44,55,24);line(ROSE,2,9,39,39,39);
+        finish("energy_substrate");
+        icon();
+        poly(LINE,5,24,24,10,52,10,59,20,59,40,40,54,12,54,5,44);
+        poly(STEEL,8,26,25,13,50,13,56,21,56,39,39,51,14,51,8,43);
+        poly(OXIDE,8,26,25,13,50,13,56,21,56,31,39,43,14,43,8,35);
+        for(int i=0;i<2;i++){
+            int x=16+13*i;
+            line(YELLOW,5,x,37,x+17,16);line(GILT,2,x-2,37,x+15,16);
+        }
+        line(AMBER,5,26,17,41,35);line(GILT,3,18,26,45,26);
+        for(int x:new int[]{16,47})rivet(x,26);
+        rect(CERAMIC,14,44,25,3);line(RIM,2,40,46,54,36);
+        finish("structure_substrate");
+    }
+    private void chipPackage(int shell,int contacts){
+        for(int i=0;i<4;i++){
+            pen.rotate(Math.PI/2,32,32);
+            for(int x=14;x<49;x+=7){
+                rect(LINE,x-2,4,7,12);rect(contacts,x,6,4,9);rect(GILT,x,6,2,6);
+            }
+        }
+        plate(10,10,44,44,shell,3);rect(LINE,16,16,32,32);
+    }
+    private void chips()throws IOException{
+        icon();
+        poly(LINE,4,28,31,5,60,28,60,37,33,60,4,37);
+        poly(INDIGO,7,29,31,9,57,29,57,35,33,56,7,35);
+        poly(BLUE,7,29,31,9,57,29,32,50);
+        for(int i=0;i<3;i++)for(int j=0;j<3;j++){
+            int x=31+7*(i-j),y=18+6*(i+j);
+            poly(i+j<2?ICE:i==j?CYAN:DEEP,x-6,y,x,y-5,x+6,y,x,y+5);
+        }
+        line(LILAC,3,9,34,32,53,54,34);finish("logic_die");
+        icon();chipPackage(SEA,AMBER);
+        plate(16,16,32,32,CERAMIC,3);rect(RIM,23,23,18,18);
+        poly(FROST,21,21,42,21,21,42);rect(GILT,13,13,5,5);
+        rect(TITANIUM,31,36,9,3);finish("processor");
+        icon();chipPackage(0x286352,AMBER);
+        for(int x:new int[]{20,43}){
+            for(int y:new int[]{20,43}){
+                int mid=x<32?27:36;
+                line(MINT,3,x,y,mid,y,mid,30);rect(ICE,x-2,y-2,5,5);
+            }
+            line(CYAN,3,x,32,32,32);
+        }
+        plate(24,24,16,16,SEA,2);rect(CYAN,28,28,8,8);rect(ICE,28,28,5,3);
+        finish("routing_chip");
+        icon();chipPackage(TITANIUM,RIM);
+        for(int i=0;i<4;i++){
+            pen.rotate(Math.PI/2,32,32);
+            poly(LINE,8,8,31,8,31,15,14,31,8,31);
+            poly(CERAMIC,11,11,28,11,28,14,13,28,11,28);
+            rect(AMBER,13,13,6,4);
+        }
+        poly(IRIS,17,32,32,17,47,32,32,47);
+        poly(INDIGO,24,32,32,24,40,32,32,40);
+        line(ICE,4,32,24,32,40);line(CYAN,3,25,32,39,32);
+        finish("stellar_chip");
+    }
+    private void beam(int c,int w,int... path){
+        girder(LINE,w+4,path);girder(tone(c,.62),w,path);
+        int[] lip=path.clone();
+        for(int i=1;i<lip.length;i+=2)lip[i]-=w/4;
+        girder(c,Math.max(w/2,2),lip);
+    }
+    private void girder(int c,int width,int... path){
+        var shape=new java.awt.geom.Path2D.Float();
+        shape.moveTo(path[0],path[1]);
+        for(int i=2;i<path.length;i+=2)shape.lineTo(path[i],path[i+1]);
+        color(c);pen.setStroke(new BasicStroke(width,BasicStroke.CAP_ROUND,BasicStroke.JOIN_BEVEL));
+        pen.draw(shape);
+    }
+    private void frames()throws IOException{
+        // Six different load paths: open corner posts, bolted knees, gasket, flange, truss, cage.
+        icon();
+        beam(STEEL,5,9,43,32,32,55,43);beam(STEEL,5,32,9,32,31);
+        beam(RIM,6,9,19,32,8,55,19);
+        beam(STEEL,6,9,20,9,44,32,55,55,44,55,20);
+        beam(CERAMIC,6,9,19,32,30,55,19);beam(RIM,6,32,30,32,54);
+        line(FROST,2,10,20,27,28);line(CERAMIC,2,53,27,53,41);
+        for(int x:new int[]{9,55})rivet(x,19);
+        rect(AMBER,29,32,6,5);finish("machine_frame");
+
+        icon();
+        beam(TITANIUM,8,15,12,52,12,52,43,15,43,15,12);
+        for(int x:new int[]{10,45})for(int y:new int[]{21,51})
+            beam(RIM,7,x,y,x+7,y-9);
+        beam(STEEL,8,10,21,45,21,45,51,10,51,10,21);
+        for(int x:new int[]{10,45})for(int y:new int[]{21,51}){
+            int dx=x==10?1:-1,dy=y==21?1:-1;
+            poly(LINE,x+18*dx,y,x,y+18*dy,x-5*dx,y+18*dy,x-5*dx,y-5*dy,x+18*dx,y-5*dy);
+            poly(ORANGE,x+14*dx,y,x,y+14*dy,x-3*dx,y+14*dy,x-3*dx,y-3*dy,x+14*dx,y-3*dy);
+            line(GILT,2,x+dx,y+10*dy,x+10*dx,y+dy);rivet(x+dx,y+dy);
+        }
+        finish("reinforced_frame");
+
+        icon();
+        poly(LINE,5,17,17,5,49,5,59,15,59,46,46,59,13,59,5,51);
+        poly(TITANIUM,8,18,19,8,48,8,56,16,56,45,44,56,14,56,8,50);
+        poly(RIM,8,18,19,8,48,8,53,13,46,20);
+        poly(CERAMIC,8,18,43,18,49,24,49,50,43,56,14,56,8,50);
+        poly(LINE,12,26,17,21,40,21,45,26,45,48,40,53,17,53,12,48);
+        poly(MINT,15,27,18,24,39,24,42,27,42,47,39,50,18,50,15,47);
+        rect(DARK,18,28,21,18);rect(STEEL,22,32,17,14);
+        rect(SHADOW,22,32,17,8);rect(ICE,17,24,16,3);
+        for(int y:new int[]{29,41}){
+            plate(7,y,9,9,TITANIUM,2);plate(41,y,9,9,TITANIUM,2);
+        }
+        for(int y:new int[]{21,36})rect(LINE,51,y,4,9);
+        rect(AMBER,23,10,14,4);finish("sealed_frame");
+
+        icon();
+        // The flange remains open in the centre, as do the welded frames.
+        for(int i=0;i<8;i++){
+            pen.rotate(Math.PI/4,32,32);
+            plate(24,4,16,14,TITANIUM,2);
+        }
+        int[] bands={LINE,STEEL,CERAMIC,LINE,ORANGE};
+        int[] widths={17,13,10,9,4};
+        for(int i=0;i<bands.length;i++){
+            color(bands[i]);pen.setStroke(new BasicStroke(widths[i]));
+            int radius=i<2?17:i==2?18:14;
+            pen.drawOval(32-radius,32-radius,2*radius,2*radius);
+        }
+        for(int i=0;i<8;i++){
+            pen.rotate(Math.PI/4,32,32);
+            rivet(32,11);
+        }
+        finish("pressure_frame");
+
+        icon();
+        beam(DEEP,5,14,40,29,9,47,40,14,40);
+        beam(BLUE,5,15,40,9,52,55,52,47,40);
+        beam(CERAMIC,7,9,52,31,11,55,52);
+        beam(RIM,5,18,35,45,35);beam(RIM,5,18,35,31,51,45,35);
+        for(int x:new int[]{9,53}){
+            plate(x-5,46,13,11,STEEL,2);rect(CYAN,x-3,49,8,4);
+        }
+        plate(23,6,17,12,STEEL,2);rect(CYAN,26,9,11,5);rect(ICE,26,9,6,2);
+        finish("titanium_frame");
+
+        icon();
+        beam(INDIGO,7,9,21,24,10,40,10,55,21,55,43,40,54,24,54,9,43,9,21);
+        for(int i=0;i<2;i++){
+            pen.rotate(Math.PI,32,32);
+            beam(STEEL,5,10,20,23,42,41,42,54,20);
+            line(LILAC,3,13,23,24,41,40,41,51,23);
+            poly(LINE,5,15,23,5,42,5,48,11,40,17,25,17,10,26,5,26);
+            poly(CERAMIC,8,17,24,8,40,8,44,11,38,14,24,14,11,22,8,22);
+            line(FROST,2,13,15,24,9,36,9);rect(AMBER,28,9,9,5);
+            plate(4,24,12,19,TITANIUM,2);rect(CYAN,7,27,5,11);rect(ICE,7,27,3,6);
+        }
+        finish("stellar_frame");
     }
     private void concentrates()throws IOException{
         String[] kinds={"iron","copper","nickel","titanium"};
@@ -261,12 +673,18 @@ public final class ProductArt {
             if(k==2){rect(WHITE,24,24,17,5);rect(WHITE,30,18,5,17);}
             finish(names[k]);
         }
-        icon();plate(8,6,48,52,STEEL,3);rect(DARK,14,12,36,40);
-        for(int i=0;i<5;i++){
-            line(OLIVE,3,16,13+9*i,49,13+9*i);
-            line(0xd9e0a4,2,17+7*i,12,17+7*i,51);
+        icon();
+        for(int x:new int[]{13,40})plate(x,4,11,18,AMBER,2);
+        plate(8,12,48,47,TITANIUM,3);rect(DARK,13,18,37,34);
+        for(int i=0;i<4;i++){
+            int x=16+i*8;
+            line(0x77976e,3,x,18,x+3,50);
+            line(0xccdfaa,3,14,22+i*8,48,22+i*8);
+            for(int y=22;y<49;y+=8)rect(WHITE,x,y-1,4,3);
         }
-        for(int y:new int[]{9,52})rect(0xcaddab,10,y,44,3);
+        for(int y:new int[]{10,49}){
+            plate(5,y,54,10,0xb6cea5,2);rivet(11,y+4);rivet(52,y+4);
+        }
         finish("nickel_mesh");
         icon();for(int i=2;i>=0;i--){
             oval(LINE,6,8+5*i,52,36);oval(i==0?0x474957:DARK,9,11+5*i,46,30);
@@ -275,11 +693,15 @@ public final class ProductArt {
         oval(SHELL,20,19,24,16);oval(DARK,23,23,18,11);
         poly(LINE,11,31,26,44,56,46,57,58,26,56,14,47);poly(ORANGE,14,38,26,46,53,49,54,55,28,53);
         finish("insulating_tape");
-        icon();plate(9,8,46,48,0xa15637,3);
+        icon();plate(6,7,52,50,TITANIUM,3);rect(LINE,11,12,43,42);
         for(int i=0;i<3;i++)for(int j=0;j<3;j++){
-            int x=13+13*i,y=13+13*j;plate(x,y,12,12,(i+j)%2==1?0xb16c49:0xd18953,1);
+            int x=12+14*i,y=11+14*j;
+            rect(OXIDE,x,y,12,13);rect((i+j)%2==1?COPPER:0xc97942,x,y,11,10);
+            rect(0xffc580,x,y,11,2);rect(0xfca365,x,y,2,10);
+            rect(YELLOW,x,y,4,3);
         }
-        line(YELLOW,2,12,52,51,52);finish("thermal_tile");
+        for(int x:new int[]{7,49})for(int y:new int[]{8,49})plate(x,y,9,8,RIM,2);
+        finish("thermal_tile");
     }
     private void ring(int r,int c,int core){
         oval(LINE,32-r,32-r,r*2,r*2);
@@ -382,13 +804,21 @@ public final class ProductArt {
             line(LINE,9,x,25,x+12,40);line(ORANGE,4,x,25,x+12,40);
         }
         finish("structural_rib");
-        icon();plate(7,9,50,46,DARK,3);
-        for(int j=0;j<3;j++)for(int i=0;i<4;i++){
-            int x=12+i*10,y=14+j*13;
-            rect(i==1?0x366e9f:0x34567d,x,y,9,12);
-            rect(0x77c1df,x,y,9,2);rect(0x274459,x,y+8,9,2);
+        icon();
+        for(int x:new int[]{4,32}){
+            int slope=x==4?1:-1;
+            int y=slope==1?8:15;
+            poly(LINE,x,y,x+28,y+7*slope,x+28,y+7*slope+42,x,y+42);
+            poly(slope==1?DEEP:TITANIUM,x+3,y+4,x+25,y+7*slope+3,x+25,y+7*slope+38,x+3,y+38);
+            for(int k=0;k<5;k++){
+                int h=y+7+6*k;
+                line(slope==1?BLUE:STEEL,4,x+5,h,x+23,h+5*slope);
+                line(slope==1?ICE:RIM,2,x+5,h-1,x+23,h+5*slope-1);
+            }
         }
-        rect(WHITE,29,11,4,41);rect(ORANGE,52,12,3,40);finish("radiator_panel");
+        plate(27,12,10,45,CERAMIC,2);
+        for(int y:new int[]{13,44})plate(26,y,12,12,ORANGE,2);
+        finish("radiator_panel");
         icon();poly(LINE,5,14,31,5,59,14,54,39,31,60,10,40);
         poly(STEEL,9,16,31,9,55,16,51,37,31,56,13,38);
         for(int j=0;j<3;j++)for(int i=0;i<3-j;i++){
@@ -592,6 +1022,7 @@ public final class ProductArt {
     }
     public static void main(String[] args)throws IOException{
         ProductArt art=new ProductArt(Path.of(args[0],"assets/sencly/textures"));
+        art.metals();art.windings();art.motors();art.boards();art.chips();art.frames();
         art.ore();art.concentrates();art.canisters();art.equipment();art.ship();art.gear();art.armor();
         if(args.length>=2)art.proof(Path.of(args[1]));
         art.pen.dispose();

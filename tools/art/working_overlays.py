@@ -1,23 +1,13 @@
-"""Regenerate crusher and boiler overlays using only Python 3.
-
-Run from the repository root: python tools/art/working_overlays.py [--check]
-The underlying models and inventory sprites remain entirely static.
-"""
-import argparse
+"""Live shutters for the two early working-state machines. See generate.py for export."""
 import json
 import math
-from pathlib import Path
 import struct
 import zlib
 
-ROOT = Path(__file__).resolve().parents[2] / 'src/main/resources/assets/sencly'
+import factory_models as fm
+
 PX = 32
-EPS = 1 / 32  # model units: roughly 2 mm, so a decal never shares a depth plane
-files = {}
-
-
-def document(path, obj):
-    files[path] = (json.dumps(obj, indent=2) + '\n').encode()
+EPS = 1 / 32  # just ahead of the recessed steel; always inside the block
 
 
 def chunk(tag, buf):
@@ -33,75 +23,68 @@ def animation(name, frames, ticks, pixel):
             for x in range(PX):
                 buf.extend(pixel(x, y, f).to_bytes(3, 'big'))
     head = struct.pack('>IIBBBBB', PX, PX * frames, 8, 2, 0, 0, 0)
-    path = f'textures/block/{name}.png'
-    files[path] = (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', head) +
-                   chunk(b'IDAT', zlib.compress(buf, 9)) + chunk(b'IEND', b''))
-    document(path + '.mcmeta', {'animation': {'frametime': ticks, 'interpolate': False}})
+    path = fm.ASSET / "textures/block" / (name+".png")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', head) +
+                     chunk(b'IDAT', zlib.compress(buf, 9)) + chunk(b'IEND', b''))
+    if frames > 1:
+        path.with_suffix(".png.mcmeta").write_text(json.dumps(
+            {"animation": {"frametime": ticks, "interpolate": False}}) + "\n", encoding="utf-8")
 
 
-def decal(face, start, end, material, uv, cull=False):
-    surface = {'texture': '#' + material, 'uv': uv}
-    if cull:
-        surface['cullface'] = face
-    return {'from': start, 'to': end, 'faces': {face: surface}}
+def decal(face, start, end, material, uv=(0, 0, 16, 16), glow=0):
+    element = fm.tile(*start, *end, material, glow, (face,))
+    element["faces"][face]["uv"] = uv
+    return element
 
 
-def side_panels(x, y, w, h, material):
-    """Map a rectangle in the 32px base side texture to its exact 4 visible positions."""
-    a, b = x / 2, (x + w) / 2
-    lo, hi = (PX - y - h) / 2, (PX - y) / 2
-    uv = [a, y / 2, b, (y + h) / 2]
+def side_panels(x, y, w, h, material, light):
+    """The cast fire doors occupy [1,15] on every side. Register UVs to that inset."""
+    scale = 14/PX
+    a, b = 1+x*scale, 1+(x+w)*scale
+    lo, hi = 15-(y+h)*scale, 15-y*scale
+    uv = [x/2, y/2, (x+w)/2, (y+h)/2]
     return [
-        decal('north', [16-b, lo, -EPS], [16-a, hi, 0], material, uv, True),
-        decal('south', [a, lo, 16], [b, hi, 16+EPS], material, uv, True),
-        decal('west', [-EPS, lo, a], [0, hi, b], material, uv, True),
-        decal('east', [16, lo, 16-b], [16+EPS, hi, 16-a], material, uv, True),
+        decal("north", [16-b, lo, 1-EPS], [16-a, hi, 1], material, uv, light),
+        decal("south", [a, lo, 15], [b, hi, 15+EPS], material, uv, light),
+        decal("west", [1-EPS, lo, a], [1, hi, b], material, uv, light),
+        decal("east", [15, lo, 16-b], [15+EPS, hi, 16-a], material, uv, light),
     ]
 
 
 def machine(name, parts, particle, rotates=False):
-    panels = {face['texture'][1:] for p in parts for face in p['faces'].values()}
-    tex = {'particle': 'sencly:block/' + particle}
-    for part in sorted(panels):
-        tex[part] = 'sencly:block/' + part
-    document(f'models/block/{name}_working.json', {
-        'parent': 'minecraft:block/block', 'textures': tex, 'elements': parts,
-    })
-    layers = []
-    for facing in (['north', 'east', 'south', 'west'] if rotates else [None]):
-        base = {'model': 'sencly:block/' + name}
-        when = {}
-        if facing:
-            when['facing'] = facing
-            base['y'] = {'north': 0, 'east': 90, 'south': 180, 'west': 270}[facing]
-        layers.append({'when': when, 'apply': base} if when else {'apply': base})
-        layers.append({'when': dict(when, working='true'),
-                       'apply': dict(base, model=base['model'] + '_working')})
-    document(f'blockstates/{name}.json', {'multipart': layers})
+    materials = {spec["texture"][1:] for box in parts for spec in box["faces"].values()}
+    fm.model(name+"_working", parts, particle,
+             **{key: "sencly:block/"+key for key in materials | {particle} if key not in fm.ALLOYS})
+    if rotates:
+        layers = fm.layer(name) + fm.layer(name+"_working", working="true")
+    else:
+        layers = [{"apply": {"model": "sencly:block/"+name}},
+                  {"when": {"working": "true"}, "apply": {"model": "sencly:block/"+name+"_working"}}]
+    fm.put("blockstates/"+name, {"multipart": layers})
 
 
 def roller(x, y, frame):
-    # Two counter-rotating drums, steel leading teeth and a copper strike band.
-    shift = frame if x < 16 else -frame
-    row = (y - shift) % 12
-    colors = (0x393732, 0x554334, 0xba7741, 0xdda35c, 0x885330, 0x463c35,
-              0x414345, 0x62686a, 0x9da3a1, 0xbbbdaf, 0x73797b, 0x434749)
-    return colors[row]
+    # Opposite belt velocities on the two halves of one sprite. The repeating
+    # pitch divides the strip height exactly, including the last -> first frame.
+    row = (y + (frame if x < 16 else -frame)) % 16
+    if x % 8 == 0:
+        return 0x0a121d
+    return (0x0a121d, 0xffe383, 0xf3a327, 0xbc6023, 0x75321a, 0x361e1c, 0x13212e, 0x25394c,
+            0x41556a, 0xf4ffff, 0xadbfca, 0x829ba8, 0x3a5062, 0x1e3145, 0x142437, 0x0a121d)[row]
 
 
 def crusher():
-    animation('crusher_roller', 12, 2, roller)
+    animation("crusher_roller", 16, 2, roller)
     parts = []
-    for idx, z in enumerate((5, 10)):
-        for i, x in enumerate((4.25, 6.25, 8.25, 10.25)):
-            u, v = idx * 8 + 1, 1 + (i % 2) * 3
-            parts.append(decal('up', [x, 14.5, z + .65], [x + 1.5, 14.5 + EPS, z + 3.35],
-                               'crusher_roller', [u, v, u + 3, v + 5]))
-            if idx == 0:
-                # Visible front faces of the first drum: texture flows upward.
-                parts.append(decal('north', [x, 11, z - .25 - EPS], [x + 1.5, 14, z - .25],
-                                   'crusher_roller', [u + 8, v, u + 11, v + 6]))
-    machine('crusher', parts, 'crusher_guard', rotates=True)
+    for idx, z in enumerate((4.5, 9.5)):
+        u = idx * 8
+        parts.append(decal("up", [4, 14.5, z], [12, 14.5+EPS, z+4],
+                           "crusher_roller", [u, 0, u+8, 8]))
+        parts.append(decal("north", [4, 10.5, z-EPS], [12, 14.5, z],
+                           "crusher_roller", [8-u, 0, 16-u, 8]))
+    parts.append(decal("north", [4, 5.5, .5-EPS], [12, 6.5, .5], "state_4", glow=15))
+    machine("crusher", parts, "crusher_guard", rotates=True)
 
 
 def flywheel(x, y, f):
@@ -109,52 +92,40 @@ def flywheel(x, y, f):
     dx, dy = x-23, y-24
     radius = dx*dx + dy*dy
     if radius > 8:
-        return 0x211f21
+        return 0x07101a
     if radius > 5:
-        return 0x553927
+        return 0x552717
     if radius == 0:
-        return 0xeac182
+        return 0xffdf74
     phase = (round(math.atan2(dy, dx) * 4 / math.pi) - f) % 4
     if radius > 2:
-        return (0xeac182, 0xb67c48, 0x765132, 0x919b9c)[phase]
-    return 0xb67c48 if phase == 0 else 0x253035
+        return (0xffdf74, 0xea8c27, 0x743327, 0x93b3c7)[phase]
+    return 0xea8c27 if phase == 0 else 0x172330
 
 
 def ember(x, y, f):
-    heat = (0, 1, 2, 1, 0, 1, 1, 0)[(f + x//3 + y//3) % 8]
+    crest = (0, 1, 2, 3, 3, 2, 1, 0)[(f + x//3 + y//3) % 8]
     if y in (11, 14):
-        return (0xdd6928, 0xf08b32, 0xffae47)[heat]
-    return (0x82351c, 0x9f401b, 0xb64f22)[heat]
+        return (0xffa528, 0xffce4c, 0xffec8a, 0xfffbd6)[crest]
+    return (0xbd4218, 0xdb5d16, 0xff8b1a, 0xffb840)[crest]
 
 
 def coal_generator():
-    animation('coal_generator_flywheel', 4, 3, flywheel)
-    animation('coal_generator_ember', 8, 5, ember)
-    parts = side_panels(21, 22, 5, 5, 'coal_generator_flywheel')
+    animation("coal_generator_flywheel", 4, 3, flywheel)
+    animation("coal_generator_ember", 8, 4, ember)
+    parts = side_panels(21, 22, 5, 5, "coal_generator_flywheel", 0)
     for y in (10, 13):
-        parts.extend(side_panels(11, y, 10, 2, 'coal_generator_ember'))
-    machine('coal_generator', parts, 'coal_generator')
+        parts.extend(side_panels(11, y, 10, 2, "coal_generator_ember", 15))
+    for side, lo, hi in (
+        ("north", [3, .25, 0], [13, .875, EPS]),
+        ("south", [3, .25, 16-EPS], [13, .875, 16]),
+        ("west", [0, .25, 3], [EPS, .875, 13]),
+        ("east", [16-EPS, .25, 3], [16, .875, 13]),
+    ):
+        parts.append(decal(side, lo, hi, "state_heat", glow=15))
+    machine("coal_generator", parts, "coal_generator")
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--check', action='store_true', help='verify outputs without writing')
-    args = parser.parse_args()
-    crusher()
+def generate():
     coal_generator()
-    for path, data in files.items():
-        target = ROOT / path
-        if args.check:
-            actual = target.read_bytes() if target.is_file() else b''
-            if target.suffix != '.png':
-                actual = actual.replace(b'\r\n', b'\n')
-            if actual != data:
-                raise SystemExit('Missing or outdated: ' + path)
-        else:
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(data)
-    print('Checked' if args.check else 'Generated', len(files), 'machine overlay resources')
-
-
-if __name__ == '__main__':
-    main()
+    crusher()

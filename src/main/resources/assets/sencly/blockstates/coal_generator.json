@@ -1,17 +1,1 @@
-{
-  "multipart": [
-    {
-      "apply": {
-        "model": "sencly:block/coal_generator"
-      }
-    },
-    {
-      "when": {
-        "working": "true"
-      },
-      "apply": {
-        "model": "sencly:block/coal_generator_working"
-      }
-    }
-  ]
-}
+{"multipart":[{"apply":{"model":"sencly:block/coal_generator"}},{"when":{"working":"true"},"apply":{"model":"sencly:block/coal_generator_working"}}]}

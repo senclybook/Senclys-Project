@@ -1,13 +1,14 @@
-// Run from project root: java tools/art/PowerArt.java
+// Power equipment and wiring. The generator supplies a staging directory.
 import java.awt.image.BufferedImage;
 import java.nio.file.*;
 import javax.imageio.ImageIO;
 class PowerArt {
+    static Path folder;
     static BufferedImage tile = new BufferedImage(32,32,BufferedImage.TYPE_INT_RGB);
-    static final int BLACK=0x14191d,SHADOW=0x29323a,IRON=0x48565e,STEEL=0x768891,LIGHT=0xaebdbf,
-        RUST=0x683923,COPPER=0xb46635,GOLD=0xefaf62,BONE=0xffebc1,RED=0xaf392b,
-        TEAL0=0x1b3f4a,TEAL1=0x2d717c,TEAL2=0x58b8b8,TEAL3=0xb2f2ea,
-        SOLAR0=0x132642,SOLAR1=0x1d3f6e,SOLAR2=0x2c5c96,SOLAR3=0x6da8d6,
+    static final int BLACK=0x080e16,SHADOW=0x152133,IRON=0x314459,STEEL=0x849fae,LIGHT=0xe0ebf0,
+        RUST=0x733421,COPPER=0xd97626,GOLD=0xffb933,BONE=0xfff6d1,RED=0xaf392b,
+        TEAL0=0x0c3849,TEAL1=0x008aa7,TEAL2=0x1eebf1,TEAL3=0xc8ffff,
+        SOLAR0=0x0b1727,SOLAR1=0x143d75,SOLAR2=0x2579ae,SOLAR3=0x7ae8ff,
         FIRE0=0x8d2b15,FIRE1=0xd95b1e,FIRE2=0xffa834,FIRE3=0xffe999;
     static void rect(int x,int y,int w,int h,int c){
         for(int i=x;i<x+w;i++) for(int j=y;j<y+h;j++) tile.setRGB(i,j,0xff000000 | c);
@@ -24,14 +25,13 @@ class PowerArt {
         }
     }
     static void save(String id) throws Exception{
-        Path folder=Path.of("src/main/resources/assets/sencly/textures/block");
         Files.createDirectories(folder);
         ImageIO.write(tile,"png",folder.resolve(id+".png").toFile());
     }
     // Dedicated faces so the shared casing/track atlas stays unchanged. 1 texel = 1/32 block.
-    static final int GRAPHITE=0x303235, CAST=0x575e60, EDGE=0x919b9c, POLISH=0xd3dad5,
-        BLACKENED=0x211f21, OXIDE=0x553927, BRASS=0xb67c48, BRIGHT=0xeac182,
-        ENAMEL=0xafb8b1, COOL=0x789390, OIL=0x253035, GLASS=0x2e5260;
+    static final int GRAPHITE=0x152433, CAST=0x4a6274, EDGE=0xa6bfcb, POLISH=0xf9ffff,
+        BLACKENED=0x080f19, OXIDE=0x703724, BRASS=0xd47326, BRIGHT=0xffc845,
+        ENAMEL=0xe1ecf0, COOL=0x97afbd, OIL=0x1a2d3c, GLASS=0x134a5d;
     static void bolt(int cx, int cy) {
         rect(cx-1,cy-1,3,3,GRAPHITE);
         rect(cx-1,cy-1,2,2,EDGE);
@@ -53,7 +53,7 @@ class PowerArt {
     }
     static void coalFaces() throws Exception {
         // Cast fire door, two hinge pins, brass sight-gauge and a sliding ash drawer.
-        housing(CAST,EDGE);
+        housing(ENAMEL,POLISH);
         rect(3,4,1,21,0x566164);rect(28,5,1,21,0x283236);
         rect(4,29,23,1,0x454b4b);
         rim(5,4,22,18,BLACKENED,GRAPHITE,EDGE);
@@ -84,13 +84,13 @@ class PowerArt {
         rect(22,23,3,3,0x897b62);rect(23,23,1,1,0xc9b68e);
         rect(23,24,1,1,GRAPHITE);rect(22,26,3,1,0x59615b);
         save("coal_generator");
-        housing(CAST,EDGE);
+        housing(ENAMEL,POLISH);
         rim(4,4,24,24,BLACK,IRON,STEEL);
         rim(5,5,22,22,STEEL,GRAPHITE,BLACK);
         for(int y=7;y<25;y+=3)slot(6,y,20);
         for(int x:new int[]{8,20}){
-            rim(x,3,4,26,0x4c3730,0x896a50,0x292528);
-            rect(x+1,4,1,22,0xb09777);
+            rim(x,3,4,26,OXIDE,BRASS,BLACKENED);
+            rect(x+1,4,1,22,BRIGHT);
             for(int y:new int[]{5,23}){
                 rim(x-1,y,6,4,POLISH,STEEL,BLACK);
                 rect(x,y+1,1,1,0x262d2d);rect(x+3,y+1,1,1,0x262d2d);
@@ -104,46 +104,17 @@ class PowerArt {
         }
         save("coal_generator_top");
     }
-    static void crusherFaces() throws Exception {
-        // Mapped only to the long upper guards (2:1). Four broad horizontal louvers
-        // and two bearing covers remain legible from the three-quarter item view.
-        housing(CAST,EDGE);
-        rim(2,6,28,20,GRAPHITE,STEEL,BLACK);
-        for(int y=8;y<=20;y+=4)slot(4,y,24);
-        for(int x:new int[]{4,21}){
-            rim(x,10,7,12,BLACK,IRON,GRAPHITE);
-            rim(x+1,11,5,10,POLISH,EDGE,CAST);
-            rim(x+2,13,3,6,BRIGHT,BRASS,OXIDE);
-            rect(x+3,15,1,2,GRAPHITE);
-        }
-        save("crusher_guard");
-        // Narrow rail mapped across its full length. Segment count is conserved at mip 1.
-        rect(0,0,32,32,GRAPHITE);
-        rect(2,1,28,30,BRASS);
-        rect(3,1,4,30,BRIGHT);
-        rect(26,1,3,30,OXIDE);
-        for(int i=0;i<3;i++) for(int x=6;x<26;x++){
-            int y=3+8*i+(x-6)/5;
-            rect(x,y,1,4,GRAPHITE);
-            rect(x,y,1,1,CAST);
-        }
-        for(int y:new int[]{1,27}){
-            rim(3,y,26,4,EDGE,STEEL,BLACK);
-            rect(10,y+1,12,2,GRAPHITE);
-        }
-        save("crusher_rail");
-    }
     static void electricMachineFaces() throws Exception {
         tile = new BufferedImage(32,32,BufferedImage.TYPE_INT_RGB);
         // Wind: sealed transmission housing and service access around the rotor mast.
-        housing(CAST,EDGE);
+        housing(ENAMEL,POLISH);
         rim(6,5,20,22,STEEL,IRON,BLACK);
         for(int y=7;y<=15;y+=4)slot(8,y,16);
         rim(8,19,16,6,EDGE,GRAPHITE,BLACK);
-        rect(13,21,6,2,0x9a8a6d);rect(14,22,4,1,BLACK);
+        rect(13,21,6,2,GOLD);rect(14,22,4,1,BLACK);
         for(int x:new int[]{5,24}) rim(x,7,3,18,LIGHT,STEEL,SHADOW);
         save("wind_turbine");
-        housing(CAST,EDGE);
+        housing(ENAMEL,POLISH);
         rim(4,4,24,24,POLISH,IRON,BLACK);
         rim(5,5,22,22,BLACK,GRAPHITE,STEEL);
         // Tangential blades: one bright pressure edge on each of four separate scoops.
@@ -152,27 +123,27 @@ class PowerArt {
             for(int k=0;k<r;k++){int t=x;x=31-y;y=t;}
             rect(x,y,1,1,j==0?POLISH:j==1?STEEL:0x505a60);
         }
-        rim(12,12,8,8,OXIDE,0x86725c,BLACK);
+        rim(12,12,8,8,OXIDE,COPPER,BLACK);
         rim(14,14,4,4,EDGE,IRON,SHADOW);
         save("wind_turbine_top");
 
         // Thermal: ceramic firebrick around a finned hot core, heavy feed fittings.
-        housing(CAST,EDGE);
+        housing(ENAMEL,POLISH);
         rim(4,5,24,22,IRON,BLACKENED,STEEL);
         for(int x:new int[]{5,23}){
-            rim(x,6,4,18,0xa08462,0x73513a,BLACK);
+            rim(x,6,4,18,GOLD,COPPER,BLACK);
             rim(x-1,7,6,3,EDGE,IRON,BLACK);rim(x-1,20,6,3,EDGE,IRON,BLACK);
         }
-        rim(10,6,12,17,0xa89376,0x745c4d,0x463836);
-        rim(11,7,10,14,0x53504a,0x492f28,BLACK);
+        rim(10,6,12,17,BRIGHT,BRASS,OXIDE);
+        rim(11,7,10,14,STEEL,BLACKENED,BLACK);
         for(int y:new int[]{8,12,16}){
-            rect(12,y,8,2,0x8d5033);rect(14,y,4,1,0xc88756);
-            rect(11,y+2,10,1,0x393738);rect(12,y+2,4,1,0x67645b);
+            rect(12,y,8,2,COPPER);rect(14,y,4,1,GOLD);
+            rect(11,y+2,10,1,IRON);rect(12,y+2,4,1,STEEL);
         }
         rim(10,23,12,3,EDGE,IRON,BLACK);
         save("thermal_generator");
-        housing(CAST,EDGE);
-        rim(4,4,24,24,0xaa9271,0x726047,BLACK);
+        housing(ENAMEL,POLISH);
+        rim(4,4,24,24,GOLD,COPPER,BLACK);
         rim(6,6,20,20,BLACK,GRAPHITE,STEEL);
         for(int y=8;y<23;y+=3)slot(8,y,16);
         for(int x:new int[]{6,22})for(int y:new int[]{6,22}){
@@ -181,32 +152,52 @@ class PowerArt {
         save("thermal_generator_top");
 
         // Exchanger: opposing contacts isolated by separate off-white ceramic ribs.
-        housing(CAST,EDGE);
+        housing(ENAMEL,POLISH);
         rim(5,5,22,22,STEEL,GRAPHITE,BLACK);
         for(int x:new int[]{7,19}){
-            rim(x,7,6,18,0xb7b2a0,0x706f65,BLACK);
+            rim(x,7,6,18,POLISH,STEEL,BLACK);
             for(int y=9;y<23;y+=3){
-                rect(x,y,6,1,0xc8c5b3);rect(x+1,y+1,4,1,0x827f71);
+                rect(x,y,6,1,ENAMEL);rect(x+1,y+1,4,1,IRON);
             }
-            rim(x,14,6,5,0xa98d69,0x79604b,0x392f28);
+            rim(x,14,6,5,BRIGHT,COPPER,OXIDE);
         }
-        rect(13,15,6,3,TEAL0);rect(14,16,4,1,0x759897);
+        rect(13,15,6,3,TEAL0);rect(14,16,4,1,TEAL2);
         save("energy_exchanger");
-        housing(CAST,EDGE);
+        housing(ENAMEL,POLISH);
         rim(5,5,22,22,STEEL,GRAPHITE,BLACK);
         for(int x:new int[]{7,18}){
-            rim(x,8,7,16,0xb9b7a5,0x666b65,BLACK);
-            for(int y=10;y<23;y+=3)rect(x+1,y,5,1,0xb9b7a5);
-            rim(x+1,13,5,6,0xae9879,0x886b50,0x4c3d32);
+            rim(x,8,7,16,ENAMEL,IRON,BLACK);
+            for(int y=10;y<23;y+=3)rect(x+1,y,5,1,ENAMEL);
+            rim(x+1,13,5,6,BRIGHT,BRASS,OXIDE);
         }
-        rect(14,13,4,6,IRON);rect(15,14,2,4,0x759897);
+        rect(14,13,4,6,IRON);rect(15,14,2,4,TEAL2);
         save("energy_exchanger_top");
+
+        // A layered bed of refractory tiles and a clamped, insulated heat well.
+        housing(ENAMEL,POLISH);
+        rim(5,4,22,24,STEEL,GRAPHITE,BLACK);
+        for(int y=6;y<26;y+=5){
+            rim(6,y,20,4,BRIGHT,COPPER,OXIDE);
+            rect(12,y+1,8,2,OXIDE);
+        }
+        for(int x:new int[]{9,20})rim(x,4,3,24,POLISH,IRON,BLACK);
+        rim(12,11,8,10,EDGE,BLACK,CAST);
+        rect(14,12,4,8,GOLD);rect(15,12,2,8,BONE);
+        save("geothermal_generator");
+        housing(ENAMEL,POLISH);
+        for(int y=3;y<29;y++)for(int x=3;x<29;x++){
+            int dx=Math.abs(2*x-31),dy=Math.abs(2*y-31);
+            int d=Math.max(dx,dy)+Math.min(dx,dy)/2;
+            if(d<25)rect(x,y,1,1,d>=22?BLACK:d>=19?GOLD:d>=16?BRASS:d>=13?OXIDE:
+                d>=10?BLACKENED:d>=7?FIRE1:d>=4?FIRE2:FIRE3);
+        }
+        for(int x:new int[]{5,26})for(int y:new int[]{5,26})bolt(x,y);
+        save("geothermal_generator_top");
     }
     public static void main(String[] args) throws Exception {
-        if(args.length > 0 && args[0].equals("--electric-machines")) { electricMachineFaces(); return; }
+        folder=Path.of(args[0],"assets/sencly/textures/block");
         coalFaces();
         if(args.length > 0 && args[0].equals("--coal-only")) return;
-        crusherFaces();
         if(args.length > 0 && args[0].equals("--machine-panels")) return;
         plate();
         rim(6,6,20,20,STEEL,IRON,BLACK);
@@ -239,7 +230,7 @@ class PowerArt {
         rect(22,16,6,3,BLACK); rect(23,17,5,1,GOLD);
         rect(26,16,4,6,BLACK); rect(27,17,2,4,COPPER);
         rect(27,19,2,2,GOLD); rect(27,19,1,1,BONE);
-        Path item=Path.of("src/main/resources/assets/sencly/textures/item");
+        Path item=folder.resolveSibling("item");
         Files.createDirectories(item);
         ImageIO.write(tile,"png",item.resolve("wire_spool.png").toFile());
 
@@ -267,7 +258,7 @@ class PowerArt {
 
         electricMachineFaces();
 
-        // 5. Industrial Energy Cell Item Sprite (32x32 GTNH style, binary alpha, >=2px margin)
+        // 5. Industrial Energy Cell Item Sprite (32x32 binary alpha, >=2px margin)
         tile = new BufferedImage(32,32,BufferedImage.TYPE_INT_ARGB);
         // Top & bottom conductive gold terminals
         rect(11,2,10,4,BLACK); rim(12,3,8,2,BONE,GOLD,RUST);

@@ -10,10 +10,12 @@ import javax.imageio.ImageIO;
  * model kit, subdivided four times. All variation is deterministic and generated from geometry.
  */
 final class FactorySurfaces {
-    private static final int INK=0x121f2e,DECK=0x243748,SHADOW=0x395060,STEEL=0x607f90,
-        RIM=0x95b0b9,SHELL=0xc3d7d6,PAPER=0xf4f1db,TEAL=0x17868d,SEA=0x52e0ca,
-        SKY=0x96f8ee,EMBER=0xc45723,AMBER=0xffa53e,GOLD=0xffdb75,ROSE=0xff6053,
-        IRIS=0x9487ed,ICE=0x94cfff,BLUE=0x478ed5;
+    // Keep geology on its own palette. Machinery uses clean steps, never random grain.
+    private static final int INK=0x121f2e, RIM=0x95b0b9, PAPER=0xf4f1db;
+    private static final int VOID=0x080f19, TI=0x172230, SLATE=0x304356, EDGE=0x637c8d,
+        STEEL=0x8da5b3, SNOW=0xdde9ec, WHITE=0xf9ffff, GLACIER=0x96ffff, SEA=0x24e4ee,
+        TEAL=0x007589, NAVY=0x073749, COPPER=0xc6642a, BRONZE=0x703724, SUN=0xffb122,
+        GOLD=0xffdf72, HAZARD=0xffc124, GAS=0xb3a2ff;
     final Path output;
     BufferedImage sheet;
     int frame;
@@ -41,23 +43,8 @@ final class FactorySurfaces {
     void bar(int x,int y,int w,int h,int c){
         for(int i=x;i<x+w;i++)for(int j=y;j<y+h;j++)pixel(i,j,c);
     }
-    void face(int x,int y,int w,int h,int c,int d){
-        bar(x,y,w,h,INK);
-        if(w<d*2||h<d*2)return;
-        bar(x+d,y+d,w-2*d,h-2*d,c);
-        bar(x+d,y+d,w-2*d,d,mix(c,PAPER,.44));
-        bar(x+d,y+d,d,h-2*d,mix(c,PAPER,.26));
-        bar(x+w-d*2,y+2*d,d,h-3*d,mix(c,INK,.32));
-        bar(x+d,y+h-2*d,w-2*d,d,mix(c,INK,.54));
-    }
     void round(int x,int y,int r,int c){
         for(int i=-r;i<=r;i++)for(int j=-r;j<=r;j++)if(i*i+j*j<=r*r)pixel(x+i,y+j,c);
-    }
-    void pin(int x,int y){
-        round(x,y,3,INK);bar(x-1,y-1,3,3,RIM);bar(x-1,y-1,3,1,SHELL);bar(x-1,y,3,1,SHADOW);
-    }
-    void stripe(int y,int height,int dark,int accent){
-        for(int x=0;x<64;x++)for(int h=0;h<height;h++)pixel(x,y+h,(x+h)%16<8?accent:dark);
     }
     void texture(int base,int amount,int seed){
         Random r=new Random(seed);
@@ -69,202 +56,405 @@ final class FactorySurfaces {
             }
         }
     }
-    void panels()throws IOException{
-        String[] ids={"machine","chem","logistics","dyson","clean","thermal"};
-        int[] base={0x829eac,0x9cb5b4,0xd2ddd9,0x526e83,0xd5e0dc,0x774934};
-        int[] accent={SEA,0x80be68,AMBER,0xe9ba6c,ICE,0xf68a32};
-        for(int i=0;i<ids.length;i++){
-            int b=base[i],c=accent[i];
-            begin(1);texture(b,3,i+37);
-            face(1,1,62,62,mix(b,INK,.18),1);
-            face(5,5,54,54,b,1);
-            for(int x:new int[]{7,54})for(int y:new int[]{7,54})pin(x,y);
-            if(i==0){
-                face(13,15,38,34,STEEL,2);
-                face(18,20,28,24,DECK,1);
-                for(int j=0;j<4;j++)bar(21,23+5*j,21,2,j==0?c:RIM);
-                bar(15,53,28,2,c);
-            }else if(i==1){
-                for(int x:new int[]{18,45}){
-                    round(x,31,11,INK);round(x,31,9,STEEL);round(x,31,7,DECK);
-                    round(x,31,4,c);bar(x-2,30,5,2,INK);
-                }
-                for(int j:new int[]{12,47})face(16,j,32,5,STEEL,1);
-                bar(20,52,24,3,c);
-            }else if(i==2){
-                face(12,16,40,32,SHELL,1);
-                for(int j:new int[]{20,26,32,38})face(16,j,32,5,STEEL,1);
-                for(int j=0;j<3;j++)bar(21+j*8,50,6,5,c);
-                bar(19,10,27,3,c);
-            }else if(i==3){
-                for(int k:new int[]{20,42}){
-                    face(k-6,9,13,46,DECK,1);
-                    face(k-4,13,9,38,c,1);
-                    for(int l=0;l<4;l++)bar(k-3,18+7*l,7,2,SHADOW);
-                }
-                face(16,27,32,9,STEEL,1);bar(24,30,16,3,SKY);
-            }else if(i==4){
-                face(12,11,40,42,SHELL,1);
-                for(int k=0;k<7;k++)bar(16,15+5*k,32,2,mix(b,SHADOW,.65));
-                bar(22,52,20,3,c);
-            }else{
-                for(int j=1;j<5;j++){
-                    bar(5,j*12,54,2,INK);
-                    bar(j%2==0?35:22,j*12-10,2,10,INK);
-                }
-                face(13,22,38,19,DECK,2);bar(19,29,26,5,c);
-            }
-            save("panel_"+ids[i]);
-            begin(1);texture(mix(b,SHELL,.24),2,37+i);
-            face(0,0,64,64,b,1);
-            face(5,5,54,54,mix(b,SHADOW,.13),1);
-            face(10,10,44,44,b,1);
-            for(int j:new int[]{8,55})for(int k:new int[]{8,55})pin(j,k);
-            for(int k:new int[]{18,43}){face(k,19,5,26,STEEL,1);bar(k+1,21,2,8,c);}
-            bar(28,14,8,2,SHADOW);bar(28,48,8,2,SHADOW);bar(27,30,10,4,SHADOW);
-            save("lid_"+ids[i]);
+    // Stepped shoulders leave a 1 px highlight and a separate dark return. Corners
+    // are cut before shading, so the bevel follows both the straight and angled edges.
+    void plate(int x,int y,int w,int h,int cut,int color){
+        int edge=mix(color,WHITE,.49), mid=mix(color,WHITE,.21);
+        int low=mix(color,VOID,.41), heel=mix(color,VOID,.68);
+        for(int j=0;j<h;j++)for(int i=0;i<w;i++){
+            int a=Math.min(i,w-1-i),b=Math.min(j,h-1-j);
+            int d=Math.min(a+b-cut,Math.min(a,b));
+            if(d<0)continue;
+            boolean lit=b<=a ? j==b : i==a;
+            int c=d==0?(lit?edge:heel):d==1?(lit?mid:low):j>=h-4?mix(color,VOID,.16):color;
+            pixel(x+i,y+j,c);
         }
-        begin(1);texture(DECK,5,3);
-        for(int j=0;j<8;j++){
-            bar(0,j*8,64,4,INK);bar(0,j*8+5,64,2,STEEL);
-        }
-        bar(0,0,3,64,SHADOW);bar(61,0,3,64,SHADOW);
-        save("louver");
-        begin(1);texture(SHADOW,4,3);
-        for(int x=0;x<64;x+=16){face(x,-4,16,72,STEEL,2);bar(x+4,0,2,64,RIM);}
-        save("rib");
-        begin(1);texture(DECK,4,1);
-        for(int y=0;y<64;y+=16)stripe(y,9,INK,AMBER);
-        save("safety");
-        begin(1);texture(0x708394,3,913);
-        face(0,0,64,64,0x6a8194,2);face(6,6,52,52,0x5f7586,1);
-        for(int y=9;y<54;y+=6)for(int x=10;x<54;x+=6)bar(x,y,2,2,SHADOW);
-        for(int x:new int[]{5,58})for(int y:new int[]{5,58})pin(x,y);
-        save("apron");
-        begin(1);texture(STEEL,5,48);
-        for(int x:new int[]{4,48})face(x,-1,12,66,DECK,2);
-        for(int y=6;y<64;y+=13)face(8,y,48,7,RIM,1);
-        save("climb");
-        begin(1);texture(0x886549,4,42);
-        for(int x:new int[]{0,13,26,39,52})face(x,-2,12,69,0xbd7448,1);
-        save("winding");
-        begin(1);texture(0x536c73,2,9);face(1,1,62,62,DECK,1);
-        for(int y=4;y<62;y+=7)for(int x=4;x<62;x+=7)face(x,y,6,6,STEEL,1);
-        save("perforated");
-        begin(1);texture(SHADOW,3,45);
-        for(int j=0;j<4;j++){
-            int x=8+j*14;
-            face(x,-4,7,72,INK,1);bar(x+2,0,3,64,j==0||j==3?SHELL:AMBER);
-        }
-        save("mark");
-        begin(1);texture(0x3d616b,2,16);
-        for(int j=4;j<64;j+=9){bar(0,j,64,4,INK);bar(0,j+4,64,2,STEEL);}
-        save("belt_rubber");
     }
-
-    void ports()throws IOException{
-        String[] names={"energy_hatch","plant_power_inlet","grid_power_inlet","transit_power_inlet","generator_bus",
-            "input_bus","output_bus","liquid_inlet","liquid_outlet","gas_inlet","gas_outlet","item_hatch","service_panel"};
-        int[] colors={0xdc945e,ICE,SEA,IRIS,GOLD,0x57d8ad,AMBER,0x5ec3fd,0x5ec3fd,0xc2a6ff,0xc2a6ff,PAPER,0xd5d697};
-        for(int i=0;i<names.length;i++){
-            boolean outward=i==4||i==6||i==8||i==10;
-            int c=colors[i];
-            begin(1);texture(STEEL,2,i);
-            face(0,0,64,64,SHADOW,2);
-            face(4,4,56,56,DECK,2);
-            for(int x:new int[]{9,54})for(int y:new int[]{9,54})pin(x,y);
-            if(i<5){
-                face(10,12,44,40,INK,1);
-                for(int x:new int[]{12,47})for(int y=15;y<49;y+=6)bar(x,y,5,3,c);
-                for(int y=0;y<13;y++)bar(30-y,15+y,12,2,c);
-                bar(21,27,22,5,c);
-                for(int y=0;y<16;y++)bar(34-y,31+y,8,1,c);
-                for(int b=0;b<=Math.min(i,3);b++)bar(29-6*Math.min(i,3)+12*b,53,7,5,c);
-                if(outward)stripe(7,5,INK,c);
-            }else if(i==12){
-                face(9,12,46,38,STEEL,1);
-                bar(15,25,34,11,INK);bar(26,14,11,34,INK);
-                bar(17,27,30,7,c);bar(28,16,7,30,c);
-                stripe(50,7,INK,AMBER);
-            }else {
-                if(i>=7&&i<11){
-                    round(31,31,25,INK);round(31,31,22,c);round(31,31,18,STEEL);
-                    round(31,31,16,INK);
-                    if(i>8){
-                        for(int u:new int[]{5,57})for(int j=0;j<3;j++)bar(u-1,21+j*8,4,5,c);
-                    }
-                }else{
-                    face(9,9,46,46,c,2);face(15,15,34,34,INK,2);
+    void bolt(int x,int y){
+        bar(x-2,y-1,5,4,VOID);bar(x-1,y-2,3,6,VOID);
+        bar(x-1,y-1,3,3,EDGE);bar(x-1,y-1,3,1,SNOW);
+        bar(x-1,y,3,1,TI);bar(x-1,y+3,3,1,STEEL);
+    }
+    void band(int x,int y,int w,int h){
+        bar(x,y-1,w,h+2,VOID);
+        for(int j=0;j<h;j++)for(int i=0;i<w;i++)
+            if(((i+j)/7&1)==0)pixel(x+i,y+j,j==0?GOLD:j==h-1?COPPER:HAZARD);
+    }
+    void vents(int x,int y,int w,int n){
+        for(int k=0;k<n;k++){
+            int j=y+6*k;
+            bar(x,j,w,5,VOID);bar(x,j+3,w-2,2,SLATE);bar(x,j+4,w-3,1,STEEL);
+            bar(x+2,j+1,w-4,1,TI);
+        }
+    }
+    void frame(){
+        begin(1);bar(0,0,64,64,VOID);
+        plate(1,1,62,62,3,SLATE);plate(3,3,58,58,5,TI);
+        for(int x:new int[]{5,58})for(int y:new int[]{5,57})bolt(x,y);
+    }
+    // A vertical separator with an actual meniscus and a recessed gauge on the right.
+    void sight(int x,int y,int w,int h,int level){
+        plate(x,y,w,h,4,VOID);
+        int split=y+level;
+        bar(x+3,y+3,w-6,h-6,NAVY);
+        bar(x+3,split,w-6,y+h-3-split,TEAL);
+        bar(x+3,split,w-6,3,SEA);bar(x+4,split,w-8,1,GLACIER);
+        for(int j=0;j<5;j++)bar(x+w-7,y+5+j*(h-11)/4,5,1,j%2==0?SNOW:STEEL);
+        bar(x+5,y+5,2,h-10,0x53b7ca);bar(x+5,y+6,1,6,WHITE);
+        bar(x+w-9,split+4,2,2,GLACIER);
+    }
+    void conduit(int cx,int cy,int radius,int light){
+        round(cx,cy,radius,VOID);round(cx,cy-1,radius-2,STEEL);
+        round(cx,cy,radius-3,SLATE);round(cx,cy,radius-5,light);
+        round(cx,cy,radius-7,VOID);
+        for(int dx:new int[]{-1,1})for(int dy:new int[]{-1,1}){
+            int dist=(radius-2)*7/10;
+            bar(cx+dist*dx-1,cy+dist*dy-1,3,3,TI);
+            bar(cx+dist*dx-1,cy+dist*dy-1,2,1,WHITE);
+        }
+    }
+    // Large solid icons survive a 16 px mip. Sockets use an up/down axis because
+    // buses can be accessed from any side. No implied north/east conveyor direction.
+    void arrow(int x,int y,boolean up,int c){
+        for(int i=-10;i<=10;i++){
+            int d=Math.abs(i);
+            bar(x+i,y+(up?d-10:5-d),1,6,c);
+        }
+        bar(x-3,up?y-4:y-11,7,16,c);
+    }
+    void flash(int x,int y,int c){
+        for(int j=0;j<13;j++){
+            bar(x+1-j*2/3,y+j-13,8,1,c);
+            bar(x-8+j*2/3,y+12-j,8,1,c);
+        }
+        bar(x-8,y-2,16,4,c);
+    }
+    void optic(int radius,int c){
+        for(int i=-radius;i<=radius;i++){
+            int d=radius-Math.abs(i);
+            bar(32+i,32-d,1,2*d+1,c);
+        }
+    }
+    void skin(String kind,boolean lid){
+        frame();
+        plate(5,5,54,54,8,SNOW);
+        // Common service gap, off-centre latch and serial cuts.
+        bar(5,46,54,2,TI);bar(8,48,48,1,WHITE);
+        bar(12,51,13,3,SLATE);bar(13,51,7,1,VOID);
+        for(int i=0;i<3;i++)bar(43+3*i,51,2,3,EDGE);
+        switch(kind){
+            case "machine" -> {
+                plate(12,11,40,29,5,TI);
+                vents(16,16,32,3);bar(15,35,15,2,STEEL);bar(39,35,9,2,COPPER);
+                for(int x:new int[]{8,53})bar(x,18,3,16,EDGE);
+            }
+            case "thermal" -> {
+                plate(9,10,46,32,5,BRONZE);
+                for(int k=0;k<4;k++){
+                    int y=14+6*k;bar(13,y,38,5,VOID);
+                    bar(14,y,36,3,COPPER);bar(15,y,31,1,SUN);
                 }
-                int d=outward?-1:1;
-                if(i==11){
-                    for(int y=0;y<9;y++)for(int x=0;x<=y;x++){
-                        bar(31-x,18+y,2,1,SEA);bar(31+x,18+y,2,1,SEA);
-                        bar(31-x,44-y,2,1,AMBER);bar(31+x,44-y,2,1,AMBER);
-                    }
+                for(int x:new int[]{17,43})plate(x,8,5,36,1,TI);
+                bar(27,49,10,7,COPPER);bar(27,50,10,2,GOLD);
+            }
+            case "logistics" -> {
+                band(6,37,52,9);plate(14,9,36,26,5,TI);
+                for(int i=0;i<2;i++)for(int x=-11;x<=11;x++)
+                    bar(32+x,12+i*9+Math.abs(x)/2,1,5,i==0?HAZARD:SNOW);
+            }
+            case "chem" -> {
+                plate(9,9,18,35,4,TEAL);sight(11,10,14,33,13);
+                plate(30,14,25,26,4,TI);
+                conduit(42,27,12,SEA);round(42,27,3,TEAL);
+                bar(31,9,18,3,TEAL);bar(30,42,18,2,STEEL);
+            }
+            case "clean" -> {
+                plate(10,9,44,34,7,NAVY);
+                for(int x=0;x<5;x++)for(int y=0;y<4;y++)
+                    bar(15+x*7,13+y*7,6,6,x+y==3?GLACIER:x+y<3?SEA:TEAL);
+                bar(29,47,6,10,SEA);
+            }
+            case "dyson" -> {
+                plate(12,10,40,34,5,TI);
+                conduit(32,27,16,GOLD);round(32,27,6,BRONZE);round(32,27,3,SUN);
+                for(int x:new int[]{7,53})bar(x,15,4,24,COPPER);
+                bar(27,48,10,10,TI);bar(30,48,4,10,SEA);
+            }
+        }
+        if(lid){
+            int c=switch(kind){
+                case "thermal","dyson" -> SUN;
+                case "chem","clean" -> SEA;
+                case "logistics" -> HAZARD;
+                default -> STEEL;
+            };
+            plate(4,4,56,56,8,TI);plate(7,7,50,50,7,SNOW);
+            plate(12,12,40,40,5,EDGE);
+            if(kind.equals("logistics")){
+                band(12,12,40,8);band(12,44,40,8);
+                plate(11,21,42,22,3,TI);bar(17,29,30,5,SNOW);
+                bar(21,29,22,2,VOID);
+            }else if(kind.equals("thermal")||kind.equals("machine")){
+                vents(14,15,36,6);
+                for(int x:new int[]{7,52})bar(x,18,5,28,c);
+            }else{
+                conduit(32,32,20,c);optic(10,c);optic(6,NAVY);
+                for(int y:new int[]{5,52})bar(30,y,5,7,c);
+            }
+        }
+    }
+    void panels()throws IOException{
+        for(String kind:new String[]{"machine","chem","logistics","dyson","clean","thermal"}){
+            skin(kind,false);save("panel_"+kind);
+            skin(kind,true);save("lid_"+kind);
+        }
+        frame();vents(6,6,52,9);
+        for(int x:new int[]{8,53})bar(x,4,3,56,SLATE);
+        save("louver");
+        begin(1);bar(0,0,64,64,VOID);
+        for(int x=0;x<64;x+=16){
+            plate(x+1,0,14,64,2,SLATE);bar(x+3,1,1,62,STEEL);
+            bar(x+9,4,3,56,TI);
+        }
+        save("rib");
+        begin(1);bar(0,0,64,64,TI);
+        for(int y=0;y<64;y+=16)band(0,y+1,64,14);
+        save("safety");
+        frame();plate(5,5,54,54,5,SLATE);
+        band(6,6,52,7);band(6,51,52,7);
+        for(int x:new int[]{8,53})bar(x,18,3,28,WHITE);
+        for(int x=0;x<=10;x++)bar(23+x,22,1,20,x<5?VOID:SNOW);
+        for(int j=0;j<9;j++)bar(33+j,22+j,1,2*(10-j),SNOW);
+        save("apron");
+        frame();vents(13,7,38,9);
+        for(int x:new int[]{7,50})plate(x,1,7,62,1,SNOW);
+        for(int y=5;y<64;y+=12)plate(10,y,44,6,1,STEEL);
+        save("climb");
+        begin(1);bar(0,0,64,64,BRONZE);
+        for(int y=0;y<64;y+=8){
+            bar(0,y,64,1,VOID);bar(0,y+1,64,4,COPPER);
+            bar(0,y+1,64,1,SUN);bar(12,y+1,12,1,GOLD);bar(47,y+2,5,3,BRONZE);
+        }
+        save("winding");
+        begin(1);bar(0,0,64,64,SLATE);
+        for(int y=0;y<64;y+=8)for(int x=(y&8)/2-8;x<64;x+=8){
+            bar(x+1,y+7,5,1,EDGE);bar(x+1,y+2,5,5,VOID);
+            bar(x+2,y+5,3,1,TI);
+        }
+        save("perforated");
+        frame();optic(24,SNOW);optic(19,TI);optic(12,SUN);optic(5,VOID);save("mark");
+        begin(1);bar(0,0,64,64,VOID);
+        for(int y=0;y<64;y+=8)for(int x=0;x<64;x++){
+            int j=(y+Math.abs(32-x)/5)%64;
+            for(int d=0;d<6;d++)pixel(x,(j+d)%64,d==0?EDGE:d==5?INK:TI);
+        }
+        save("belt_rubber");
+        glass();
+    }
+    void glass()throws IOException{
+        sheet=new BufferedImage(64,64,BufferedImage.TYPE_INT_ARGB);
+        for(int y=0;y<64;y++)for(int x=0;x<64;x++){
+            int u=Math.min(x,63-x),v=Math.min(y,63-y),d=Math.min(u,v);
+            int color=0x1437cddc;
+            if(x+y>=29&&x+y<=32 || x+y==36 || x+y==97)color=0x49baffff;
+            if(d==2)color=0x9751dfe6;
+            if(d==1)color=0xff000000|(x==1||y==1?STEEL:SLATE);
+            if(d==0)color=0xff000000|TI;
+            if(u+v<11)color=0xff000000|(u+v<8?TI:EDGE);
+            if((u==3&&v<7)||(v==3&&u<7))color=0xff000000|GLACIER;
+            if(d==1&&Math.max(u,v)>23)color=0xff000000|SEA;
+            pixel(x,y,color);
+        }
+        ImageIO.write(sheet,"png",output.getParent().resolve("research_glass.png").toFile());
+    }
+    void plumbing()throws IOException{
+        frame();plate(6,6,52,52,6,SNOW);
+        sight(17,9,29,46,17);
+        for(int x:new int[]{7,48}){
+            plate(x,10,8,44,3,TEAL);
+            for(int y:new int[]{12,46})plate(x-2,y,12,6,1,SLATE);
+        }
+        save("fluid_tank_detail");
+        frame();plate(5,5,54,54,9,SNOW);conduit(32,32,25,SEA);
+        round(32,32,13,SLATE);round(32,32,10,VOID);
+        save("fluid_port");
+        frame();plate(6,6,52,52,6,SNOW);plate(13,7,38,50,6,TI);
+        for(int x:new int[]{7,52})bar(x,15,5,33,TEAL);
+        arrow(32,29,true,GOLD);bar(29,35,7,14,GOLD);
+        save("fluid_arrow");
+    }
+    void ports()throws IOException{
+        String[] names={"energy_hatch","plant_power_inlet","grid_power_inlet","transit_power_inlet",
+            "generator_bus","input_bus","output_bus","liquid_inlet","liquid_outlet","gas_inlet",
+            "gas_outlet","item_hatch","service_panel"};
+        for(int i=0;i<names.length;i++){
+            boolean out=i==6||i==8||i==10;
+            frame();plate(5,5,54,54,8,SNOW);
+            if(i<5){
+                // Power sockets retain the cable grade in the insulator and the count of contacts.
+                int c=new int[]{COPPER,0x408fea,SEA,GAS,GOLD}[i];
+                plate(9,9,46,42,9,BRONZE);plate(11,11,42,38,8,VOID);
+                for(int y=18;y<=40;y+=6){
+                    bar(9,y,7,3,SUN);bar(48,y,7,3,SUN);
+                }
+                flash(32,29,SUN);bar(18,9,28,4,c);
+                bar(13,50,38,7,TI);
+                for(int j=0;j<=i;j++)bar(29-i*3+6*j,51,5,5,c);
+            }else if(i>=7&&i<=10){
+                int c=i<9?SEA:GAS;
+                conduit(32,32,26,c);arrow(32,32,out,out?GOLD:GLACIER);
+                if(i<9){
+                    for(int x:new int[]{16,45})bar(x,28,3,9,c);
                 }else{
-                    for(int k:new int[]{-7,3})for(int x=-10;x<=10;x++){
-                        int y=31+d*(k+5-Math.abs(x)*3/4);
-                        bar(x+31,y-2,1,5,outward?AMBER:SEA);
-                    }
-                    if(outward)bar(23,5,18,3,AMBER);
-                    else bar(23,55,18,3,SEA);
+                    for(int x:new int[]{18,45})for(int y:new int[]{26,32,38})round(x,y,2,c);
+                }
+            }else if(i==12){
+                plate(10,10,44,44,6,STEEL);plate(12,12,40,40,5,SNOW);
+                for(int x:new int[]{15,48})for(int y:new int[]{16,46})bolt(x,y);
+                vents(20,16,24,3);plate(20,37,24,8,2,TI);bar(24,40,16,2,SUN);
+            }else{
+                band(7,8,50,7);band(7,49,50,7);
+                plate(9,16,46,32,4,VOID);
+                for(int x:new int[]{12,48})bar(x,22,4,20,EDGE);
+                if(i==11){
+                    plate(19,21,26,21,3,STEEL);bar(19,26,26,4,VOID);bar(29,22,6,10,SUN);
+                }else{
+                    arrow(32,32,out,out?GOLD:SEA);
                 }
             }
             save("port_"+names[i]);
         }
         for(int i=0;i<3;i++){
-            int c=i==0?BLUE:i==1?IRIS:AMBER;
-            begin(1);texture(DECK,1,32+i);
-            for(int x=0;x<64;x+=16){
-                bar(x,0,1,64,RIM);bar(x+7,0,3,64,c);bar(x+12,0,2,64,INK);
+            int c=new int[]{SEA,GAS,SUN}[i];
+            begin(1);
+            for(int x=0;x<64;x++){
+                int n=x%32;
+                int color=n==0?VOID:n<4?TI:n<9?mix(c,TI,.36):n<12?WHITE:
+                    n<15?mix(c,WHITE,.45):n<22?c:n<26?mix(c,TI,.54):mix(c,VOID,.26);
+                bar(x,0,1,64,color);
             }
+            for(int y:new int[]{1,56})plate(0,y,64,7,0,SLATE);
             save("tube_"+i);
         }
     }
-    void signal()throws IOException{
-        for(int i=0;i<5;i++){
-            int frames=i==4?8:1;
-            begin(frames);
-            int color=new int[]{STEEL,SKY,AMBER,ROSE,SEA}[i];
-            for(frame=0;frame<frames;frame++){
-                texture(INK,3,2);
-                for(int j=0;j<5;j++){
-                    int x=2+j*13;
-                    bar(x,0,10,64,i==0||i==2&&j%2==1||i==3&&j==2?DECK:color);
-                    bar(x+1,0,8,64,i==0?STEEL:mix(color,PAPER,i==4&&j==frame%5?.8:.19));
-                }
-            }
-            save("state_"+i);
-            begin(frames);
-            for(frame=0;frame<frames;frame++){
-                texture(INK,1,2);
-                face(0,0,64,64,SHADOW,1);bar(4,4,56,56,0x0d2430);
-                for(int j=6;j<60;j+=6)for(int x=6;x<60;x+=6)pixel(x,j,STEEL);
-                bar(8,8,10,3,color);bar(21,8,5,3,STEEL);
-                bar(44,8,12,3,STEEL);
-                switch(i){
-                    case 0->{face(20,18,24,24,STEEL,3);bar(25,23,14,14,DECK);}
-                    case 1->{for(int j=0;j<4;j++)bar(14+j*10,20+j%2*4,7,20-j%2*4,color);}
-                    case 2->{for(int y=0;y<27;y++){
-                        int w=(26-y)*2/3+2;
-                        bar(32-w,17+y,2*w,1,color);bar(32-w,43-y,2*w,1,color);
-                        if(y<11){bar(35-w,20+y,Math.max(0,2*w-6),1,INK);bar(35-w,40-y,Math.max(0,2*w-6),1,INK);}
-                    }}
-                    case 3->{
-                        for(int y=0;y<30;y++)bar(31-y*2/3,15+y,2+y*4/3,1,ROSE);
-                        bar(29,24,6,11,INK);bar(29,38,6,4,INK);
+    // Distinct silhouettes in the same 64px glass, including at the 16px mip.
+    void readouts()throws IOException{
+        for(String shape:new String[]{"flow","route","lab","power"}){
+            for(boolean run:new boolean[]{false,true}){
+                int count=run?8:1;
+                begin(count);
+                for(frame=0;frame<count;frame++){
+                    boolean amber=shape.equals("power")||shape.equals("route");
+                    int tint=run?(amber?SUN:SEA):0x506778;
+                    int dim=run?(amber?BRONZE:TEAL):SLATE;
+                    int lit=run?(amber?GOLD:GLACIER):EDGE;
+                    int wave=4-Math.abs(4-frame);
+                    bar(0,0,64,64,VOID);
+                    plate(1,1,62,62,5,TI);plate(3,3,58,58,4,VOID);
+                    for(int i=0;i<7;i++){
+                        bar(7,8+8*i,50,1,TI);bar(8+8*i,7,1,50,TI);
                     }
-                    default->{
-                        for(int x=0;x<8;x++){
-                            int h=new int[]{6,12,16,9,13,24,19,15}[(x+8-frame)%8];
-                            bar(9+x*6,43-h,4,h,x==frame?PAPER:color);
+                    switch(shape){
+                        case "flow" -> {
+                            for(int i=0;i<3;i++){
+                                int x=9+16*i;
+                                int y=20+i*5-2*(4-Math.abs(4-(frame+i*3)%8));
+                                plate(x,8,14,48,4,dim);
+                                bar(x+3,11,8,41,NAVY);bar(x+3,y,8,52-y,tint);
+                                bar(x+3,y,8,4,lit);bar(x+4,11,2,40,lit);
+                                bar(x+8,y+8,3,3,dim);
+                            }
+                        }
+                        case "route" -> {
+                            for(int i=0;i<2;i++)for(int dx=-19;dx<=19;dx++){
+                                int y=10+i*18+Math.abs(dx)*2/3;
+                                bar(32+dx,y,1,10,i==0&&wave>1?lit:tint);
+                            }
+                            for(int i=0;i<8;i++)
+                                bar(9+i*6,53,4,3,i==frame?lit:dim);
+                        }
+                        case "lab" -> {
+                            int radius=23;
+                            for(int dx=-radius;dx<=radius;dx++){
+                                int h=radius-Math.abs(dx)/2;
+                                int x=32+dx;
+                                bar(x,32-h,1,2*h,dx<0?dim:tint);
+                                bar(x,9+Math.abs(dx)/2,1,23-Math.abs(dx),lit);
+                                bar(x,32-Math.abs(dx)/2-2,1,3,VOID);
+                                bar(x,10+Math.abs(dx)/2,1,3,tint);
+                            }
+                            bar(30,32,4,24,VOID);
+                            for(int i=0;i<4;i++){
+                                int y=49-((i*4+frame*2)%16);
+                                bar(12,y-8,4,2,lit);bar(48,y-8,4,2,lit);
+                            }
+                        }
+                        case "power" -> {
+                            conduit(32,32,25,tint);flash(32,32,lit);
+                            for(int x:new int[]{7,54})bar(x,25-wave,3,14+wave*2,lit);
                         }
                     }
                 }
-                for(int k=0;k<6;k++)bar(9+8*k,50,6,5,i<4||k<=frame?color:SHADOW);
+                save("display_"+shape+(run?"":"_idle"));
             }
-            save("display_"+i);
+        }
+    }
+    void signal()throws IOException{
+        String[] keys={"0","1","2","3","4","heat","heat_idle"};
+        for(int type=0;type<keys.length;type++){
+            boolean hot=type>=5,run=type==4||type==5;
+            int peak=new int[]{SLATE,0x557279,HAZARD,0xff5337,SEA,SUN,0x65737c}[type];
+            String id=keys[type];
+            for(boolean strip:new boolean[]{true,false}){
+                if(strip&&type==6)continue;
+                int count=run?8:1;
+                begin(count);
+                for(frame=0;frame<count;frame++){
+                    // A single wave crossing the light pipe, no full-frame flash on the wrap.
+                    int crest=4-Math.abs(4-frame);
+                    int tint=run?mix(peak,WHITE,crest*.115):peak;
+                    int low=mix(peak,VOID,run?.58:.32);
+                    bar(0,0,64,64,VOID);
+                    if(strip){
+                        bar(0,5,64,54,low);
+                        for(int i=0;i<8;i++){
+                            int phase=Math.floorMod(frame-i,8);
+                            int color=run&&phase==0?WHITE:run&&phase==1?tint:
+                                    run?peak:type==3&&(i==3||i==4)?TI:tint;
+                            bar(i*8,8,7,46,color);
+                            bar(i*8,9,7,10,mix(color,WHITE,run?.6:.12));
+                        }
+                        continue;
+                    }
+                    plate(1,1,62,62,6,TI);
+                    plate(3,3,58,58,5,VOID);
+                    for(int i=0;i<6;i++){
+                        bar(9,9+9*i,46,1,TI);bar(9+9*i,9,1,46,TI);
+                    }
+                    for(int x:new int[]{6,52})for(int y:new int[]{6,50}){
+                        bar(x,y,6,7,tint);bar(x,y+1,6,2,low);
+                    }
+                    if(type==2||type==3){
+                        if(type==2){
+                            bar(21,18,8,28,peak);bar(35,18,8,28,peak);
+                        }else for(int i=0;i<25;i++){
+                            bar(i+16,i+20,8,5,peak);bar(i+16,44-i,8,5,peak);
+                        }
+                    }else if(hot){
+                        for(int i=0;i<3;i++)for(int j=0;j<26;j++){
+                            int offset=(j+frame*2+i*4)%16;
+                            int x=17+12*i+Math.abs(offset-8)/2;
+                            bar(x-2,17+j,9,1,run?BRONZE:SLATE);bar(x,17+j,5,1,tint);
+                        }
+                        bar(14,45,36,4,peak);
+                    }else{
+                        optic(22,low);optic(19,tint);optic(14,VOID);
+                        optic(8+crest,low);optic(6+crest,tint);optic(3+crest,run?WHITE:low);
+                        for(int i=0;i<8;i++)bar(9+6*i,55,4,2,run&&i==frame?WHITE:low);
+                    }
+                }
+                save((strip?"state_":"display_")+id);
+            }
         }
     }
     void mineral()throws IOException{
@@ -326,6 +516,6 @@ final class FactorySurfaces {
     public static void main(String[] args)throws IOException {
         Path root=Path.of(args[0],"assets/sencly/textures/block/workshop");
         Files.createDirectories(root);var art=new FactorySurfaces(root);
-        art.panels();art.ports();art.signal();art.mineral();
+        art.panels();art.ports();art.plumbing();art.signal();art.readouts();art.mineral();
     }
 }

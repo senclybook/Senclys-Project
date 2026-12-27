@@ -138,5 +138,47 @@
     "sha256": "ef858a5718f1e1011944e830601b6049d4d66d87f6aa7ee66ba2d4981692efdd",
     "url": "https://cdn.modrinth.com/data/ItTQpuBn/versions/5BraaKfR/stellaris-1.21-neoforge-1.4.25.jar",
     "side": "both"
+  },
+  "modernui": {
+    "file": "ModernUI-NeoForge-1.21.1-3.13.0.1-universal.jar",
+    "sha256": "258623778012daad6fdd8793add3324b970df62a07c477697c43fe85deef1db6",
+    "url": "https://cdn.modrinth.com/data/3sjzyvGR/versions/eMf1VSQd/ModernUI-NeoForge-1.21.1-3.13.0.1-universal.jar",
+    "side": "client"
+  },
+  "immediatelyfast": {
+    "file": "ImmediatelyFast-NeoForge-1.6.15+1.21.1.jar",
+    "sha256": "7d7b1d7b9f71d5303e42b2fa45f222a5ab06e0ef5982abb6da5dd9cc449b3702",
+    "url": "https://cdn.modrinth.com/data/5ZwdcRci/versions/EJzmEPZV/ImmediatelyFast-NeoForge-1.6.15+1.21.1.jar",
+    "side": "client"
+  },
+  "entityculling": {
+    "file": "entityculling-neoforge-1.12.3-mc1.21.1.jar",
+    "sha256": "a56939ac00f863e561c6e366561ccab75c30456ec35d15ecf754e5a6fa9571c4",
+    "url": "https://cdn.modrinth.com/data/NNAgCjsB/versions/pp9lpd91/entityculling-neoforge-1.12.3-mc1.21.1.jar",
+    "side": "client"
+  },
+  "lithium": {
+    "file": "lithium-neoforge-0.15.4+mc1.21.1.jar",
+    "sha256": "488f33216030c1cb0baa33e59de3d657d08d5795a6c2080c8c8bbbc133fc8757",
+    "url": "https://cdn.modrinth.com/data/gvQqBUqZ/versions/DDUrRVCA/lithium-neoforge-0.15.4+mc1.21.1.jar",
+    "side": "both"
+  },
+  "ftbultimine": {
+    "file": "ftb-ultimine-neoforge-2101.1.9.jar",
+    "sha256": "543e04a01b8c6bb4767db8ef430303082c8843d38864dd651531b7790d2907cc",
+    "url": "https://maven.ftb.dev/releases/dev/ftb/mods/ftb-ultimine-neoforge/2101.1.9/ftb-ultimine-neoforge-2101.1.9.jar",
+    "side": "both"
+  },
+  "constructionsticks": {
+    "file": "ConstructionSticks-1.21.1-1.5.1.jar",
+    "sha256": "de65ed362e6026ede6a9e7de931c190676557d203be3c367c6140e5cdffe526f",
+    "url": "https://cdn.modrinth.com/data/ooyjDLZt/versions/HVUkpyhj/ConstructionSticks-1.21.1-1.5.1.jar",
+    "side": "both"
+  },
+  "elevatormod": {
+    "file": "elevatorid-neoforge-1.21.1-1.11.4.jar",
+    "sha256": "c3908b14549addaa18951c473d2d1f67a3df61bcf5599c6031e71ca5685bf14c",
+    "url": "https://cdn.modrinth.com/data/hi2dSXTu/versions/NKEMiRIu/elevatorid-neoforge-1.21.1-1.11.4.jar",
+    "side": "both"
   }
 }

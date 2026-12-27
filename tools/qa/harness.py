@@ -26,7 +26,8 @@ OLD = b.CACHE / ("legacy-" + BASE[:7])
 JAVA = b.JDK / "bin/java.exe"
 JAVAC = b.JDK / "bin/javac.exe"
 CLIENT_ONLY = {"embeddium", "appleskin", "mousetweaks", "controlling", "searchables",
-               "moreoverlays", "jecharacters", "jeresources", "findme"}
+               "moreoverlays", "jecharacters", "jeresources", "findme",
+               "athena", "modernui", "immediatelyfast", "entityculling"}
 MAX_LOG = 3800
 
 

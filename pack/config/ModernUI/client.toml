@@ -1,0 +1,19 @@
+# Sencly's Project default ModernUI client config:
+# Enable ModernUI's crisp vector text engine while keeping Sencly's custom sci-fi UI frames/tooltips intact.
+[screen]
+	animationDuration = 0
+	blurEffect = false
+	blurWithBackground = false
+	blurRadius = 0
+	inventoryPause = false
+	windowMode = 0
+	framerateInactive = 30
+	framerateMinimized = 0
+	masterVolumeInactive = 0.5
+	masterVolumeMinimized = 0.25
+
+[tooltip]
+	enable = false
+
+[general]
+	ding = false

@@ -17,6 +17,7 @@ JAR_NAME = r"[A-Za-z0-9][A-Za-z0-9._+-]*\.jar"
 CDN_PATHS = {
     "cdn.modrinth.com": r"/data/[A-Za-z0-9]+/versions/[A-Za-z0-9]+/" + JAR_NAME,
     "mediafilez.forgecdn.net": r"/files/[0-9]+/[0-9]+/" + JAR_NAME,
+    "maven.ftb.dev": r"/releases/dev/ftb/mods/[a-z0-9-]+/[0-9.]+/" + JAR_NAME,
 }
 
 

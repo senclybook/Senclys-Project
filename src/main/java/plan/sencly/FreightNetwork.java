@@ -7,6 +7,7 @@ import net.minecraft.nbt.*;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.storage.LevelResource;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import plan.sencly.LogisticsTower.TowerBE;
 
 /** The overworld keeps the sole copy of every flight in all dimensions. No chunk tickets are issued. */
@@ -31,8 +32,11 @@ final class FreightNetwork extends SavedData{
     // Reservations also include staged bookings. Only departed goods count towards supply.
     private record Arrival(FreightAddress dest,int slot,String lane,String item){}
     private final SupplyBalance.Incoming<Arrival> incoming=new SupplyBalance.Incoming<>();
+    // The station display also covers tanks, public lanes and unfiltered demand. These
+    // must never be mistaken for a private order's signed receipts.
+    private final SupplyBalance.Incoming<Booking> airborne=new SupplyBalance.Incoming<>();
+    private final FreightSlots.SteadySupply.Proofs proofs=new FreightSlots.SteadySupply.Proofs();
     private final List<CompoundTag> quarantine=new ArrayList<>();
-    private final List<Set<Long>> frames=new ArrayList<>();
     private final PriorityQueue<Alarm> due=new PriorityQueue<>();
     private final Map<Long,Alarm> alarms=new HashMap<>();
     private final FreightMarket market=new FreightMarket(this);
@@ -46,7 +50,6 @@ final class FreightNetwork extends SavedData{
         }
     }
 
-    FreightNetwork(){for(int i=0;i<4;i++)frames.add(new LinkedHashSet<>());}
     static FreightNetwork get(MinecraftServer s){
         if(!s.isSameThread())throw new IllegalStateException("Freight access outside the server thread");
         var ref=INSTANCES.get(s);var data=ref==null?null:ref.get();
@@ -66,6 +69,21 @@ final class FreightNetwork extends SavedData{
         return data;
     }
     boolean writable(){return unknown==null;}
+    static int provenRate(UUID team,String item){
+        var server=ServerLifecycleHooks.getCurrentServer();
+        if(server==null||!server.isSameThread())return 0;
+        var ref=INSTANCES.get(server);
+        var db=ref==null?null:ref.get();
+        return db==null?0:db.proofs.rate(team,item);
+    }
+    private void certify(long second){
+        for(var team:FactoryTelemetry.monitoredTeams())for(var target:FactoryTelemetry.TARGETS.entrySet()){
+            String item=target.getKey();
+            int old=proofs.rate(team,item);
+            int rate=FactoryTelemetry.sustainableRate(team,item,second,old);
+            if(rate>old&&proofs.record(team,item,rate,target.getValue()))setDirty();
+        }
+    }
     boolean available(){return writable()&&flights.size()<MAX&&last<Long.MAX_VALUE;}
     static void disconnect(MinecraftServer server,FreightAddress key,TowerBE port){
         var ref=INSTANCES.get(server);var db=ref==null?null:ref.get();
@@ -83,6 +101,7 @@ final class FreightNetwork extends SavedData{
     }
     void advertise(TowerBE t){if(writable())market.advertise(t);}
     int pending(FreightAddress dest,int slot){return spaces.getOrDefault(new Booking(dest,slot),0);}
+    int inTransit(FreightAddress dest,int slot){return airborne.count(new Booking(dest,slot));}
     void announce(FreightTicket t){
         if(flights.get(t.id)!=t||!t.delivering()||t.order!=null||t.external||t.load.liquid()
                 ||!t.base.team().equals(t.from.team())||!t.from.team().equals(t.to.team()))return;
@@ -97,10 +116,13 @@ final class FreightNetwork extends SavedData{
     }
     void bookInbound(FreightTicket t){
         reserve(t.to,t.targetSlot,t.load.amount());
+        if(t.targetSlot>=0)airborne.add(t.id,new Booking(t.to,t.targetSlot),t.load.amount());
         announce(t);
     }
     boolean releaseInbound(FreightTicket t){
         reserve(t.to,t.targetSlot,-t.load.amount());
+        airborne.remove(t.id);
+        if(t.targetSlot>=0)market.vacancy(t.to,t.targetSlot);
         return unlist(t);
     }
     void reserve(FreightAddress dest,int slot,int amount){
@@ -124,7 +146,6 @@ final class FreightNetwork extends SavedData{
         var a=new Alarm(when,t.id);
         alarms.put(t.id,a);due.add(a);
     }
-    private Set<Long> frame(long id){return frames.get((int)(id&3L));}
     private void add(FreightTicket t){
         last=Math.max(last,t.id);flights.put(t.id,t);
         active.merge(t.base,1,Integer::sum);
@@ -132,14 +153,14 @@ final class FreightNetwork extends SavedData{
         byTeam.computeIfAbsent(t.base.team(),k->new LinkedHashSet<>()).add(t.id);
         if(t.external&&t.delivering())byTeam.computeIfAbsent(t.to.team(),k->new LinkedHashSet<>()).add(t.id);
         if(t.delivering())bookInbound(t);
-        schedule(t,t.finish);frame(t.id).add(t.id);
+        schedule(t,t.finish);
     }
     void launch(FreightTicket t){
         if(t.id!=nextId()||!available())throw new IllegalStateException("Freight sequence collision");
         add(t);setDirty();
     }
     private void remove(FreightTicket t){
-        t.dismiss();flights.remove(t.id);alarms.remove(t.id);frame(t.id).remove(t.id);
+        t.dismiss();flights.remove(t.id);alarms.remove(t.id);
         active.computeIfPresent(t.base,(key,n)->n<=1?null:n-1);
         if(t.vehicle.vessel())vessels.computeIfPresent(t.base,(key,n)->n<=1?null:n-1);
         for(UUID team:List.of(t.base.team(),t.from.team(),t.to.team())){
@@ -161,14 +182,11 @@ final class FreightNetwork extends SavedData{
         }
         market.tick(now);
         if(now%20==0){
+            certify(now/20);
             orders.tick(s);
             OrbitalCollector.tick(s,market.interstellarTowers(),now);
         }
-        // Only one fourth of the routes need a new position per tick. The client interpolates motion.
-        for(long id:frame(now)){
-            var t=flights.get(id);
-            if(t!=null)CourierEntity.present(s,t,now);
-        }
+        if(now%10==0&&!flights.isEmpty()&&s.getPlayerCount()>0)FreightNet.visuals(s,flights.values(),now);
     }
     boolean recall(MinecraftServer s,UUID team,long id){
         var t=ticket(id);
@@ -214,6 +232,13 @@ final class FreightNetwork extends SavedData{
         ListTag trips=new ListTag();
         for(var flight:flights.values())trips.add(flight.save(reg));
         tag.put("Flights",trips);
+        var rates=new ListTag();
+        for(var proof:proofs.snapshot()){
+            var entry=new CompoundTag();
+            entry.putUUID("Team",proof.team());entry.putString("Item",proof.item());entry.putInt("Rate",proof.rate());
+            rates.add(entry);
+        }
+        if(!rates.isEmpty())tag.put("SteadyProofs",rates);
         var failed=new ListTag();
         for(var original:quarantine)failed.add(original.copy());
         tag.put("Quarantine",failed);
@@ -225,6 +250,12 @@ final class FreightNetwork extends SavedData{
             db.unknown=tag.copy();return db;
         }
         db.last=Math.max(0,tag.getLong("Sequence"));db.orders.load(tag);
+        for(var raw:tag.getList("SteadyProofs",Tag.TAG_COMPOUND)){
+            var entry=(CompoundTag)raw;
+            if(!entry.hasUUID("Team"))continue;
+            String item=entry.getString("Item");
+            db.proofs.record(entry.getUUID("Team"),item,entry.getInt("Rate"),FactoryTelemetry.TARGETS.getOrDefault(item,0));
+        }
         for(var raw:tag.getList("Flights",Tag.TAG_COMPOUND)){
             var row=(CompoundTag)raw;var ticket=FreightTicket.read(reg,row);
             if(ticket==null||db.flights.containsKey(ticket.id)){

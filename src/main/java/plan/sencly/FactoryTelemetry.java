@@ -157,6 +157,20 @@ public final class FactoryTelemetry {
         return target != null && sustained(level, team, material, target);
     }
 
+    /** Read-only, per-save proof. This survives the rolling window and closing the dashboard. */
+    public static int steadyProvenRate(UUID team, String itemId) {
+        if (team == null || itemId == null || !TARGETS.containsKey(itemId)) return 0;
+        return FreightNetwork.provenRate(team, itemId);
+    }
+
+    static Set<UUID> monitoredTeams() { return Collections.unmodifiableSet(BOARDS.keySet()); }
+
+    static int sustainableRate(UUID team, String itemId, long second, int previous) {
+        var board = BOARDS.get(team);
+        var counter = board == null ? null : board.items.get(itemId);
+        return FreightSlots.SteadySupply.prove(counter, second, TARGETS.getOrDefault(itemId, 0), previous);
+    }
+
     public record ItemRow(String itemId, int producedPerMin, int consumedPerMin, int steadySeconds) {
         int target() { return TARGETS.getOrDefault(itemId, 0); }
         int net() { return producedPerMin - consumedPerMin; }

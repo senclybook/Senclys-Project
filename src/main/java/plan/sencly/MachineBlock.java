@@ -89,8 +89,18 @@ class MachineBlock extends Block implements EntityBlock {
 
     @Override public BlockEntity newBlockEntity(BlockPos pos,BlockState state) { return Machine.create(pos,state); }
     @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level l,BlockState state,BlockEntityType<T> type) {
-        if(l.isClientSide || type!=Industry.MACHINE.get()) return null;
-        return (level,pos,s,be)->((Machine)be).tick();
+        if(l.isClientSide || belt || type!=Industry.MACHINE.get()) return null;
+        return (level,pos,s,be)->{
+            BeltFlow.beforeMachines((net.minecraft.server.level.ServerLevel)level);
+            ((Machine)be).tick();
+        };
+    }
+    @Override public void onNeighborChange(BlockState state,net.minecraft.world.level.LevelReader level,BlockPos pos,BlockPos other){
+        if(belt&&level instanceof net.minecraft.server.level.ServerLevel world)BeltFlow.signal(world,other);
+    }
+    @Override protected void neighborChanged(BlockState state,Level level,BlockPos pos,Block block,BlockPos other,boolean moving){
+        super.neighborChanged(state,level,pos,block,other,moving);
+        if(belt&&level instanceof net.minecraft.server.level.ServerLevel world)BeltFlow.signal(world,other);
     }
 
     @Override protected ItemInteractionResult useItemOn(ItemStack stack,BlockState state,Level level,BlockPos pos,

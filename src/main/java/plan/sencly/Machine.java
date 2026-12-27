@@ -27,6 +27,7 @@ class Machine extends BlockEntity {
     final int rate;
     final MotorBuffer drive;
     java.util.UUID operator;
+    final BeltFlow.State flow;
     private boolean legacyDrive;
     private java.util.Set<String> logged;
     void milestone(String key){
@@ -34,7 +35,7 @@ class Machine extends BlockEntity {
         if(logged==null)logged=new java.util.HashSet<>();
         if(!logged.contains(key)&&plan.sencly.research.Research.record(w,operator,key))logged.add(key);
     }
-    private boolean delivered(boolean moved){
+    boolean delivered(boolean moved){
         if(moved&&belt){
             milestone("belt_delivery");
             if(rate==8)milestone("timed_delivery");
@@ -97,11 +98,19 @@ class Machine extends BlockEntity {
     Machine(BlockPos pos,BlockState state) {
         super(Industry.MACHINE.get(),pos,state);
         belt=state.getBlock() instanceof MachineBlock track && track.belt;
+        flow=belt?new BeltFlow.State():null;
         rate=state.is(Industry.TIMING.get()) ? 8 :
             state.is(Industry.MAGLEV.get())||state.is(Industry.PACKER.get())||state.is(Industry.UNPACKER.get())
             ||state.is(Industry.SPLITTER.get())||state.is(Industry.PRIORITY_SPLITTER.get())||state.is(Industry.SORTER.get()) ? 16 : 4;
         product=net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
         drive=state.is(Industry.MINER.get())||state.is(Industry.MINER2.get())||state.is(Industry.MINER3.get())?new MotorBuffer():null;
+    }
+    @Override public void onLoad(){super.onLoad();if(belt)BeltFlow.attach(this);}
+    @Override public void onChunkUnloaded(){if(belt)BeltFlow.detach(this);super.onChunkUnloaded();}
+    @Override public void setRemoved(){if(belt)BeltFlow.detach(this);super.setRemoved();}
+    @Override public void setBlockState(BlockState state){
+        var old=getBlockState();super.setBlockState(state);
+        if(belt&&old!=state)BeltFlow.attach(this);
     }
     Direction direction() { return getBlockState().getValue(MachineBlock.FACING); }
     Component side() {return tr("dir."+direction().getName());}
@@ -213,11 +222,11 @@ class Machine extends BlockEntity {
 
     // Resolve occupied downstream slots first, exactly once per pulse. Iterative even for very long lines.
     private void advance(long time) {
-        if(lastStep==time || !TransportClock.due(time,rate) || !authorized()) return;
+        if(lastStep==time || flow.sleeping || !TransportClock.due(time,rate) || !authorized()) return;
         if(cargo.isEmpty() && head.isEmpty()) { lastStep=time; return; }
         ArrayDeque<Machine> run=new ArrayDeque<>();
         Machine here=this;
-        while(here!=null && here.lastStep!=time && TransportClock.due(time,here.rate) && here.authorized()) {
+        while(here!=null && here.lastStep!=time && !here.flow.sleeping && TransportClock.due(time,here.rate) && here.authorized()) {
             here.lastStep=time;
             run.push(here);
             here=here.head.isEmpty()?null:here.downstream();
@@ -225,7 +234,7 @@ class Machine extends BlockEntity {
         while(!run.isEmpty()) {
             Machine m=run.pop();
             boolean oldBlocked=m.blocked;
-            m.blocked=!m.head.isEmpty() && !m.push(m.head,time);
+            m.blocked=!m.head.isEmpty() && !BeltFlow.forward(m,time);
             if(!m.blocked) {
                 if(m.head.isEmpty() && m.cargo.isEmpty() && !oldBlocked) continue;
                 m.head=m.cargo;
@@ -253,7 +262,7 @@ class Machine extends BlockEntity {
             if(!next.belt) return delivered(next.accept(item));
             next.advance(time);
             if(!next.cargo.isEmpty()) return false;
-            next.cargo=item.copyWithCount(1);
+            next.cargo=belt?item.copy():item.copyWithCount(1);
             next.entry=out;
             next.sync();
             return true;
@@ -281,8 +290,9 @@ class Machine extends BlockEntity {
             && !(be instanceof Warehouse.Stock)) return;
         var source=level.getCapability(Capabilities.ItemHandler.BLOCK,from,furnace?Direction.DOWN:direction());
         if(source==null) return;
+        int limit=BeltFlow.pullLimit(this,from);
         for(int i=0;i<source.getSlots();i++) {
-            var item=source.extractItem(i,1,false);
+            var item=source.extractItem(i,limit,false);
             if(item.isEmpty()) continue;
             cargo=item;
             milestone("belt_pull");

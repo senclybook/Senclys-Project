@@ -1,6 +1,8 @@
 package plan.sencly.arrival;
 
-import static plan.sencly.Words.tr;
+import java.util.ArrayDeque;
+import java.util.HashMap;
+import java.util.HashSet;
 
 import plan.sencly.Route;
 import plan.sencly.Sencly;
@@ -10,120 +12,330 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.stats.Stats;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 /** One shared landmark, one kit per survivor. No explosion, fire, flight or chunk tickets on the server. */
 public final class Wreck {
     private final ServerLevel world;
     private final BlockPos base;
+    private final Direction front;
     private static final Block HULL=Blocks.LIGHT_GRAY_CONCRETE, EDGE=Blocks.GRAY_CONCRETE,
         STRIPE=Blocks.ORANGE_CONCRETE, DECK=Blocks.POLISHED_DEEPSLATE, LAMP=Blocks.SHROOMLIGHT;
     static Block create(String id) {
         return BuiltInRegistries.BLOCK.getOptional(ResourceLocation.fromNamespaceAndPath("create",id)).orElse(EDGE);
     }
-    private Wreck(ServerLevel world,BlockPos base) {this.world=world;this.base=base;}
+    private Wreck(ServerLevel world,BlockPos base,Direction front) {
+        this.world=world;
+        this.base=base;
+        this.front=front;
+    }
 
     private static boolean open(BlockState state) {
         return state.isAir() || state.is(Blocks.SNOW) || state.is(Blocks.SHORT_GRASS)
-            || state.is(Blocks.TALL_GRASS) || state.is(Blocks.FERN);
+            || state.is(Blocks.TALL_GRASS) || state.is(Blocks.FERN) || state.is(Blocks.LARGE_FERN);
     }
-    private static boolean ground(BlockState state) {
+    // A deposit is a safe place to stand. Keep it (and custom platforms) out of the build footprint.
+    private static boolean foundation(BlockState state) {
         return state.is(BlockTags.DIRT) || state.is(BlockTags.SAND) || state.is(BlockTags.BASE_STONE_OVERWORLD)
-            || state.is(Blocks.GRAVEL) || state.is(Blocks.SNOW_BLOCK) || state.is(Blocks.ICE)
-            || state.is(Blocks.TERRACOTTA) || state.is(Blocks.WATER);
+            || state.is(BlockTags.TERRACOTTA) || state.is(Blocks.GRAVEL) || state.is(Blocks.SNOW_BLOCK)
+            || state.is(Blocks.PACKED_ICE) || state.is(Blocks.CLAY) || state.is(Blocks.CALCITE);
     }
-    static BlockPos locate(ServerLevel l,BlockPos origin) {
+
+    private static boolean safeFloor(ServerLevel level,BlockPos floor) {
+        var state=level.getBlockState(floor);
+        return state.getFluidState().isEmpty() && !state.is(BlockTags.LOGS) && !state.is(BlockTags.LEAVES)
+                && !state.is(BlockTags.CAMPFIRES) && !state.is(Blocks.MAGMA_BLOCK) && !state.is(Blocks.CACTUS)
+                && !state.is(Blocks.POWDER_SNOW) && state.isFaceSturdy(level,floor,Direction.UP);
+    }
+
+    /** Feet on dry ground, with two empty blocks. Never request an unloaded column. */
+    private static BlockPos surface(ServerLevel level,BlockPos column) {
+        if(!level.hasChunkAt(column) || !level.getWorldBorder().isWithinBounds(column)) return null;
+        var p=level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,column);
+        if(level.getBlockState(p.below()).is(Blocks.SNOW)) p=p.below();
+        if(!safeFloor(level,p.below()) || p.getY()+2>=level.getMaxBuildHeight() || !open(level.getBlockState(p))
+            || !open(level.getBlockState(p.above()))) return null;
+        return p;
+    }
+    private static boolean walkable(BlockPos from,BlockPos to) {
+        return to!=null && Math.abs(to.getY()-from.getY())<=1;
+    }
+    private static boolean stable(ServerLevel level,BlockPos p) {
+        if(p==null) return false;
+        var state=level.getBlockState(p.below());
+        return foundation(state) && !state.hasBlockEntity();
+    }
+    private static boolean landing(ServerLevel level,BlockPos p) {
+        if(p==null || level.getBlockState(p.below()).is(Blocks.ICE)) return false;
+        int exits=0;
+        for(var side:Direction.Plane.HORIZONTAL)
+            if(walkable(p,surface(level,p.relative(side))) && ++exits>=2) return true;
+        return false;
+    }
+
+    // A tall fern has no collision box. Check the actual sightline independently of foot clearance.
+    private static boolean clearView(ServerLevel level,BlockPos feet,Direction facing) {
+        for(int distance=0;distance<=4;distance++) {
+            var eye=feet.above().relative(facing,distance);
+            if(!level.hasChunkAt(eye) || !level.getBlockState(eye).isAir()) return false;
+        }
+        return true;
+    }
+
+    static BlockPos landingSpot(ServerPlayer player,BlockPos origin) {
+        var level=player.serverLevel();
+        BlockPos nearest=null;
+        // Search at most four blocks beyond the first safe surface for an unobstructed view.
+        int limit=24;
+        for(int radius=0;radius<=limit;radius++) {
+            for(int x=-radius;x<=radius;x++) for(int z=-radius;z<=radius;z++) {
+                if(Math.max(Math.abs(x),Math.abs(z))!=radius) continue;
+                var at=surface(level,origin.offset(x,0,z));
+                if(!landing(level,at)) continue;
+                var delta=at.getBottomCenter().subtract(player.position());
+                if(!level.noCollision(player,player.getBoundingBox().move(delta))) continue;
+                if(nearest==null) {
+                    nearest=at;
+                    limit=Math.min(limit,radius+4);
+                }
+                if(clearView(level,at,player.getDirection())) return at;
+            }
+        }
+        return nearest;
+    }
+
+    /** Choose the initial foothold before the film. Never move returning players. */
+    static void shelter(ServerPlayer player) {
+        var level=player.serverLevel();
+        if(level.dimension()!=Level.OVERWORLD || player.isSpectator() || player.isPassenger()
+                || player.getStats().getValue(Stats.CUSTOM,Stats.PLAY_TIME)>0) return;
+        var origin=player.blockPosition();
+        var at=landingSpot(player,origin);
+        if(at!=null) {
+            if(!at.equals(origin) || !level.noCollision(player))
+                player.teleportTo(at.getX()+.5,at.getY(),at.getZ()+.5);
+            return;
+        }
+        // Ocean-only spawns keep the survivor on the surface for signal-only recovery.
+        if(level.hasChunkAt(origin) && !level.getFluidState(origin).isEmpty()) {
+            var top=level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,origin);
+            if(level.getBlockState(top.below()).is(Blocks.WATER) && open(level.getBlockState(top))
+                    && open(level.getBlockState(top.above()))) player.teleportTo(top.getX()+.5,top.getY(),top.getZ()+.5);
+        }
+    }
+
+    /** Per-search cache only. Re-read every column at touchdown, before placing anything. */
+    private static final class Survey {
+        final ServerLevel level;
+        final HashMap<Long,BlockPos> columns=new HashMap<>();
+        Survey(ServerLevel level) { this.level=level; }
+        BlockPos feet(BlockPos at) {
+            long column=ChunkPos.asLong(at.getX(),at.getZ());
+            if(!columns.containsKey(column)) columns.put(column,surface(level,at));
+            return columns.get(column);
+        }
+    }
+    private enum Shell {
+        FUSELAGE(0), CABIN(12), HATCH(36);
+        final int cost;
+        Shell(int cost) { this.cost=cost; }
+    }
+    private record Step(BlockPos feet,int distance) {}
+    private static final int MAX_WALK=38;
+
+    /** Flood only walkable surface steps. A nearby cliff or the far bank of a river is not a shortcut. */
+    static BlockPos locate(ServerLevel level,BlockPos origin,Direction forward) {
+        var survey=new Survey(level);
+        var directions=new Direction[]{forward,forward.getClockWise(),forward.getCounterClockWise(),forward.getOpposite()};
+        var start=survey.feet(origin);
+        if(start==null) return null;
+        var queue=new ArrayDeque<Step>();
+        var visited=new HashSet<BlockPos>();
+        queue.add(new Step(start,0));
+        visited.add(start);
         BlockPos best=null;
         int low=Integer.MAX_VALUE;
-        // Prefer clear, level ground near spawn. Never dig out a slope or remove existing blocks.
-        for(int r=32;r<=56;r+=8) for(int i=0;i<32;i++) {
-            double a=i*Math.PI/16;
-            var p=origin.offset((int)Math.round(Math.sin(a)*r),0,(int)Math.round(Math.cos(a)*r));
-            if(!l.hasChunkAt(p) || !l.getWorldBorder().isWithinBounds(p)) continue;
-            p=l.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,p);
-            if(l.getBlockState(p.below()).is(Blocks.SNOW)) p=p.below();
-            if(!open(l.getBlockState(p.above(2)))) continue;
-            if(!ground(l.getBlockState(p.below())) || !open(l.getBlockState(p)) ||
-                !open(l.getBlockState(p.above())) || p.getY()+10>=l.getMaxBuildHeight()) continue;
-            int score=(int)Math.abs(p.getY()-origin.getY())*3+r/4;
-            for(int x=-9;x<=9;x+=3) for(int z=-3;z<=9;z+=3) {
-                var at=p.offset(x,0,z);
-                if(!l.hasChunkAt(at)) { score+=400;continue; }
-                int diff=l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,at.getX(),at.getZ())-p.getY();
-                score+=Math.abs(diff)*3+Math.max(0,diff)*3;
-                if(!open(l.getBlockState(at.above(3)))) score+=15;
-                if(l.getBlockState(at.below()).is(Blocks.WATER)) score+=5;
+        while(!queue.isEmpty()) {
+            var step=queue.removeFirst();
+            var p=step.feet();
+            int distance=step.distance();
+            if(distance<MAX_WALK) {
+                for(var side:directions) {
+                    var next=survey.feet(p.relative(side));
+                    if(walkable(p,next) && visited.add(next)) queue.addLast(new Step(next,distance+1));
+                }
             }
-            // Keep the walk-up to the hatch clear, even in a snowy forest.
-            for(int f=1;f<=5;f++) for(int x=-2;x<=2;x++) {
-                var at=p.offset(x,1,-f);
-                if(!l.hasChunkAt(at) || !open(l.getBlockState(at))) score+=14;
+            int dx=p.getX()-origin.getX(),dz=p.getZ()-origin.getZ();
+            int radius=Math.abs(dx)+Math.abs(dz);
+            if(radius<3 || !open(level.getBlockState(p.above(2)))) continue;
+            int score=Math.abs(distance-24)+2*Math.abs(p.getY()-origin.getY())+distance-radius;
+            if(radius<14) score+=(14-radius)*6;
+            int ahead=dx*forward.getStepX()+dz*forward.getStepZ();
+            score+=(radius-ahead)/3;
+            if(score>=low) continue;
+            var wreck=at(survey,p,origin);
+            if(wreck==null) continue;
+            score+=wreck.shell(survey).cost;
+            if(score<low) {
+                best=p;
+                low=score;
+                if(low==0) break;
             }
-            if(score<low) {low=score;best=p;}
         }
-        // Exceptional void/custom terrain: recover at a signal only. No terrain is overwritten.
         return best;
     }
 
-    static Component arrivalNotice(ServerLevel level,Route route) {
+    /** Aim the hatch at the approaching survivor, with a level walk-up on that side. */
+    private static Wreck at(Survey survey,BlockPos p,BlockPos observer) {
+        var level=survey.level;
+        if(!p.equals(survey.feet(p)) || !stable(level,p) || !open(level.getBlockState(p.above(2)))) return null;
+        var facing=Direction.getNearest(observer.getX()-p.getX(),0,observer.getZ()-p.getZ());
+        if(!facing.getAxis().isHorizontal()) facing=Direction.NORTH;
+        for(var side:new Direction[]{facing,facing.getClockWise(),facing.getCounterClockWise(),facing.getOpposite()}) {
+            var step=survey.feet(p.relative(side));
+            if(stable(level,step) && step.getY()==p.getY() && walkable(step,survey.feet(p.relative(side,2))))
+                return new Wreck(level,p,side);
+        }
+        return null;
+    }
+    private BlockPos point(int x,int y,int z) {
+        return base.relative(front.getClockWise(),x).relative(front,-z).above(y);
+    }
+    private boolean fits(Survey survey,int radius,int length,int height) {
+        if(base.getY()+height>=world.getMaxBuildHeight()) return false;
+        for(int z=0;z<=length;z++) for(int x=-radius;x<=radius;x++) {
+            var at=point(x,0,z);
+            var ground=survey.feet(at);
+            if(!walkable(base,ground) || !stable(world,ground) || world.getHeight(Heightmap.Types.WORLD_SURFACE,at.getX(),at.getZ())
+                    >ground.getY()+2) return false;
+        }
+        return true;
+    }
+    private Shell shell(Survey survey) {
+        if(!fits(survey,2,3,4)) return Shell.HATCH;
+        return fits(survey,9,10,10) ? Shell.FUSELAGE : Shell.CABIN;
+    }
+
+    static boolean claim(ServerPlayer player,Route route) {
+        if(!Sencly.recover(player,route)) return false;
+        PacketDistributor.sendToPlayer(player,new OpeningCue.Beacon(route.wreck,OpeningCue.Stage.RECEIVED));
+        return true;
+    }
+
+    static void guide(ServerPlayer player,Route route) {
+        if(player.isSpectator() || player.level().dimension()!=Level.OVERWORLD
+                || !route.awaiting.contains(player.getUUID())) return;
+        var level=player.serverLevel();
         boolean missing=route.signalOnly || level.hasChunkAt(route.wreck) && !Sencly.isWreckContainer(level,route);
-        return tr(missing?"wreck.signal":"wreck.start",route.wreck.toShortString());
+        if(missing && route.wreck.closerToCenterThan(player.position(),4) && claim(player,route)) return;
+        var stage=missing?OpeningCue.Stage.SIGNAL:OpeningCue.Stage.HATCH;
+        PacketDistributor.sendToPlayer(player,new OpeningCue.Beacon(route.wreck,stage));
     }
 
     static void land(ServerLevel level,Route route) {
         if(!route.deferred || route.wreck==null) return;
-        boolean present=false;
+        BlockPos observer=null;
+        boolean watching=false;
         for(var player:level.players()) {
             var id=player.getUUID();
             if(!route.awaiting.contains(id)) continue;
-            present=true;
+            if(observer==null || player.blockPosition().distSqr(route.wreck)<observer.distSqr(route.wreck))
+                observer=player.blockPosition();
             // Wait for all current viewers. A broken connection must not lock salvage forever.
             if(route.pendingArrival.contains(id)) {
                 Long end=route.watching.get(id);
-                if(end==null ? player.tickCount<1200 : level.getGameTime()<end) return;
+                if(end==null ? player.tickCount<1200 : level.getGameTime()<end) watching=true;
             }
         }
-        if(!present || !level.hasChunkAt(route.wreck)) return;
+        if(observer==null) return;
+        if(watching || !level.hasChunkAt(route.wreck)) {
+            // A survivor who skipped can already navigate, but the hatch is still off camera
+            // for everyone until the last viewer has finished.
+            for(var player:level.players()) {
+                var id=player.getUUID();
+                if(!player.isSpectator() && route.awaiting.contains(id) && !route.pendingArrival.contains(id))
+                    PacketDistributor.sendToPlayer(player,new OpeningCue.Beacon(route.wreck,OpeningCue.Stage.WAITING));
+            }
+            return;
+        }
         if(!route.signalOnly) {
-            var wreck=new Wreck(level,route.wreck);
-            if(wreck.place(0,0,0,Warehouse.CRATE.get()) && level.getBlockEntity(route.wreck) instanceof Warehouse.Stock stock) {
-                stock.getPersistentData().putBoolean(Sencly.WRECK_SALVAGE,true);
-                stock.setChanged();
-                wreck.hull();
-            } else route.signalOnly=true;
+            // Terrain may have changed while the other survivors were watching.
+            var survey=new Survey(level);
+            var wreck=at(survey,route.wreck,observer);
+            route.signalOnly=wreck==null || !wreck.placeHatch(wreck.shell(survey));
         }
         route.pendingArrival.clear();
         route.watching.clear();
         route.deferred=false;
         route.setDirty();
-        for(var player:level.players()) {
-            if(!route.awaiting.contains(player.getUUID()) || player.isSpectator() || player.isCreative()) continue;
-            Sencly.tell(player,arrivalNotice(level,route));
+        for(var player:level.players()) guide(player,route);
+    }
+
+    private boolean placeHatch(Shell shell) {
+        if(!place(0,0,0,Warehouse.CRATE.get()) || !(world.getBlockEntity(base) instanceof Warehouse.Stock stock))
+            return false;
+        stock.getPersistentData().putBoolean(Sencly.WRECK_SALVAGE,true);
+        stock.setChanged();
+        if(shell==Shell.FUSELAGE) hull();
+        else if(shell==Shell.CABIN) cabin();
+        else {
+            place(0,1,0,STRIPE);
+            place(0,2,0,Blocks.SEA_LANTERN);
         }
+        return true;
+    }
+    private void cabin() {
+        // A detached rescue hatch remains readable even where a full fuselage would cut into a hill.
+        place(0,2,0,Blocks.SEA_LANTERN);
+        for(int x=-2;x<=2;x++) {
+            for(int z=1;z<=3;z++) {
+                place(x,0,z,DECK);
+                if(z<3 || x<1) place(x,3,z,z==2?STRIPE:HULL);
+                if(Math.abs(x)==2 || z==3) {
+                    place(x,1,z,EDGE);
+                    place(x,2,z,x==0?LAMP:Blocks.CYAN_STAINED_GLASS);
+                }
+            }
+        }
+        for(int x:new int[]{-1,1}) {
+            place(x,0,0,DECK);
+            place(x,1,0,STRIPE);
+            place(x,2,0,EDGE);
+            place(x,3,0,HULL);
+        }
+        place(0,3,0,EDGE);
     }
 
     private boolean place(int x,int y,int z,Block block) {
-        var p=base.offset(x,y,z);
+        var p=point(x,y,z);
         if(!world.hasChunkAt(p) || !world.getWorldBorder().isWithinBounds(p) ||
             !open(world.getBlockState(p)) || world.getBlockEntity(p)!=null) return false;
+        if(world.isOutsideBuildHeight(p) || (y<=0 && world.getBlockState(p.below()).hasBlockEntity())) return false;
+        var cell=new AABB(p);
+        for(var player:world.players()) if(player.getBoundingBox().intersects(cell)) return false;
         var state=block.defaultBlockState();
         if(state.hasProperty(BlockStateProperties.FACING))
-            state=state.setValue(BlockStateProperties.FACING,Direction.NORTH);
+            state=state.setValue(BlockStateProperties.FACING,front);
         if(state.hasProperty(BlockStateProperties.HORIZONTAL_FACING))
-            state=state.setValue(BlockStateProperties.HORIZONTAL_FACING,Direction.NORTH);
+            state=state.setValue(BlockStateProperties.HORIZONTAL_FACING,front);
         return world.setBlock(p,state,Block.UPDATE_CLIENTS);
     }
     private void brace(int x,int z,int top) {
         for(int y=top;y>=-4;y--) {
-            var p=base.offset(x,y,z);
+            var p=point(x,y,z);
             if(!world.hasChunkAt(p) || !open(world.getBlockState(p))) break;
             place(x,y,z,DECK);
         }
@@ -191,28 +403,16 @@ public final class Wreck {
         if(target==null || route.awaiting.isEmpty()) return;
         if(route.deferred) {
             land(level,route);
-            if(route.deferred) return;
+            return;
         }
         boolean loaded=level.hasChunkAt(target);
-        if(loaded) {
-            level.sendParticles(ParticleTypes.CAMPFIRE_SIGNAL_SMOKE,target.getX()+.5,target.getY()+3.3,
-                target.getZ()+.5,6,.18,.5,.18,.035);
-            level.sendParticles(ParticleTypes.END_ROD,target.getX()+.5,target.getY()+1.3,
-                target.getZ()+.5,5,.22,.12,.22,.015);
-        }
         for(var player:level.players()) {
-            if(!route.awaiting.contains(player.getUUID()) || player.isSpectator()) continue;
-            double d=player.position().distanceTo(target.getCenter());
-            if(loaded && d<=4 && !Sencly.isWreckContainer(level,route)) {
-                Sencly.recover(player,route);
-                continue;
-            }
-            double dx=target.getX()+.5-player.getX(),dz=target.getZ()+.5-player.getZ();
-            int angle=Math.floorMod((int)Math.round(Math.atan2(dx,-dz)*4/Math.PI),8);
-            var dir=tr("bearing."+angle);
-            var msg=d<5 && loaded && Sencly.isWreckContainer(level,route)
-                ? tr("wreck.near") : tr("wreck.track",dir,(int)Math.ceil(d),target.toShortString());
-            player.displayClientMessage(msg,true);
+            guide(player,route);
+            if(!loaded || !route.awaiting.contains(player.getUUID()) || player.isSpectator()) continue;
+            level.sendParticles(player,ParticleTypes.CAMPFIRE_SIGNAL_SMOKE,false,target.getX()+.5,target.getY()+3.3,
+                target.getZ()+.5,4,.18,.5,.18,.035);
+            level.sendParticles(player,ParticleTypes.END_ROD,false,target.getX()+.5,target.getY()+1.3,
+                target.getZ()+.5,4,.22,.12,.22,.015);
         }
     }
 }

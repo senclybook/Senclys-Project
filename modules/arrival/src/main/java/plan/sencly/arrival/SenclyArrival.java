@@ -6,7 +6,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import plan.sencly.Route;
-import plan.sencly.Sencly;
 import plan.sencly.SenclyHooks;
 
 @Mod("sencly_arrival")
@@ -16,8 +15,9 @@ public final class SenclyArrival {
         SenclyHooks.arrival = new SenclyHooks.Arrival() {
             @Override
             public void onLogin(ServerPlayer p, Route route) {
+                if (!route.awaiting.contains(p.getUUID())) Wreck.shelter(p);
                 if (route.wreck == null) {
-                    route.wreck = Wreck.locate(p.server.overworld(), p.blockPosition());
+                    route.wreck = Wreck.locate(p.server.overworld(), p.blockPosition(), p.getDirection());
                     route.signalOnly = route.wreck == null;
                     if (route.signalOnly) route.wreck = p.blockPosition().immutable();
                     route.deferred = true;
@@ -28,14 +28,12 @@ public final class SenclyArrival {
                     if (route.deferred) route.pendingArrival.add(p.getUUID());
                 }
                 route.watching.remove(p.getUUID());
-                if (!route.deferred) {
-                    Sencly.tell(p,Wreck.arrivalNotice(p.server.overworld(),route));
-                }
+                if (!route.deferred) Wreck.guide(p, route);
             }
 
             @Override
             public boolean onBarrelClick(ServerPlayer player, BlockPos pos, Route route) {
-                return pos.equals(route.wreck) && Sencly.recover(player, route);
+                return pos.equals(route.wreck) && Wreck.claim(player, route);
             }
 
             @Override

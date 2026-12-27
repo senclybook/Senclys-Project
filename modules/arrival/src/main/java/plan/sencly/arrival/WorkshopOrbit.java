@@ -10,7 +10,7 @@ final class WorkshopOrbit {
     static final int PLATE_WIDTH=1920, PLATE_HEIGHT=1080;
     private static final double STAR_X=1374.9, STAR_Y=450.8;
     private static final double TAU=2.0*Math.PI;
-    private static final boolean REDUCE_MOTION=Boolean.getBoolean("sencly.reduceTitleMotion");
+    static final boolean REDUCE_MOTION=Boolean.getBoolean("sencly.reduceTitleMotion");
 
     // Same fixed focus, separate inclinations and travel speeds. 1920x1080 design coordinates, not GUI or texture dimensions.
     private static final Track INNER=new Track(216,60,-0.39,16300L);
@@ -20,16 +20,12 @@ final class WorkshopOrbit {
 
     private WorkshopOrbit() {}
 
-    // Keep the full UV range. Clip the oversized quad at the framebuffer edges rather
-    // than rounding a source rectangle independently from the moving construction layer.
-    record Plate(int left,int top,int width,int height) {
-        static Plate cover(int w,int h) {
-            if ((long)w*PLATE_HEIGHT < (long)h*PLATE_WIDTH) {
-                int full=(int)Math.round((double)h*PLATE_WIDTH/PLATE_HEIGHT);
-                return new Plate(-(int)Math.round((full-w)*0.75),0,full,h);
-            }
-            int full=(int)Math.round((double)w*PLATE_HEIGHT/PLATE_WIDTH);
-            return new Plate(0,-((full-h)/2),w,full);
+    // Use one scale for the full texture and the moving layer. Fractional crop margins keep
+    // the same optical centre on odd framebuffers and on non-integral GUI scales.
+    record Plate(double left, double top, double scale) {
+        static Plate cover(int w, int h) {
+            double s = Math.max(w / (double) PLATE_WIDTH, h / (double) PLATE_HEIGHT);
+            return new Plate((w - PLATE_WIDTH * s) * .5, (h - PLATE_HEIGHT * s) * .5, s);
         }
     }
 
@@ -45,9 +41,11 @@ final class WorkshopOrbit {
         try {
             g.pose().scale(unit,unit,1);
             g.pose().translate(plate.left,plate.top,0);
-            g.blit(art,0,0,plate.width,plate.height,0f,0f,PLATE_WIDTH,PLATE_HEIGHT,PLATE_WIDTH,PLATE_HEIGHT);
-            var view=new View(g,(double)plate.width/PLATE_WIDTH,(double)plate.height/PLATE_HEIGHT);
-            animate(view,width,height,railRight);
+            g.pose().pushPose();
+            g.pose().scale((float)plate.scale,(float)plate.scale,1);
+            g.blit(art,0,0,PLATE_WIDTH,PLATE_HEIGHT,0f,0f,PLATE_WIDTH,PLATE_HEIGHT,PLATE_WIDTH,PLATE_HEIGHT);
+            g.pose().popPose();
+            animate(new View(g,plate.scale),width,height,railRight);
         } finally {
             g.pose().popPose();
         }
@@ -62,6 +60,7 @@ final class WorkshopOrbit {
         try {
             long ms=REDUCE_MOTION?6800L:Util.getMillis();
             // Far side first: dims the tiny craft as they cross behind the star.
+            dust(view,ms);
             guides(view,ms);
             smallPanels(view,ms,false);
             starActivity(view,ms);
@@ -76,21 +75,34 @@ final class WorkshopOrbit {
         }
     }
 
+    /** Fixed seeds, slow closed paths. No frame-rate-dependent spawning or wrap flashes. */
+    private static void dust(View v,long ms) {
+        for(int i=0;i<36;i++) {
+            double t=phase(ms,47000L+5100L*(i%5),i*.618);
+            double x=1010+(i*193)%871+21*Math.cos(t);
+            double y=58+(i*283)%767+12*Math.sin(t);
+            int alpha=26+(int)(15*Math.sin(phase(ms,9300L,i*.391)));
+            v.dot(x,y,i%4==0?2.8:1.8,(alpha<<24)|(i%6==0?0xFFCE90:0xBCDFF6));
+        }
+    }
+
     private static void guides(View v,long ms) {
+        int glow=(int)(12+12*Math.sin(phase(ms,8200L,.2)));
         // On-screen traces are short separated dashes, never a high-contrast victory ring.
         for(int i=0;i<40;i++) {
             double a=TAU*i/40;
             var p=FRAME.at(a);
-            v.dot(p.x,p.y,2.2,0x286D9CA6);
+            v.dot(p.x,p.y,2.2,((27+glow)<<24)|0x78ACBC);
             if(i%5==0) {
                 var q=FRAME.at(a+0.022);
-                v.dot(q.x,q.y,1.9,0x2B658C9A);
+                v.dot(p.x,p.y,6.5,((5+glow/2)<<24)|0x76D5FF);
+                v.dot(q.x,q.y,1.9,((32+glow)<<24)|0x96BDD6);
             }
         }
         double a=phase(ms,FRAME.period,0.80);
         for(int i=0;i<9;i++) {
             var p=FRAME.at(a-i*0.038);
-            v.dot(p.x,p.y,i<3?3.4:2.1,((62-i*4)<<24)|0x77AAAD);
+            v.dot(p.x,p.y,i<3?3.4:2.1,((54+glow-i*4)<<24)|0x77AAAD);
         }
     }
 
@@ -170,15 +182,15 @@ final class WorkshopOrbit {
         }
     }
 
-    private record View(GuiGraphics g,double sx,double sy) {
+    private record View(GuiGraphics g,double scale) {
         void dot(double x,double y,double size,int color) {
             rect(x-size/2,y-size/2,size,size,color);
         }
         void rect(double x,double y,double w,double h,int color) {
             // Keep moving silhouettes behind the rising foreground platform at far right.
             if (x>1536 && y+h>866-(x-1374)*0.52) return;
-            int l=(int)Math.round((x)*sx),t=(int)Math.round((y)*sy);
-            int r=(int)Math.round((x+w)*sx),b=(int)Math.round((y+h)*sy);
+            int l=(int)Math.round((x)*scale),t=(int)Math.round((y)*scale);
+            int r=(int)Math.round((x+w)*scale),b=(int)Math.round((y+h)*scale);
             g.fill(l,t,Math.max(l+1,r),Math.max(t+1,b),color);
         }
     }

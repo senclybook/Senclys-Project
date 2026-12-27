@@ -25,6 +25,20 @@ final class WorkshopShade {
         return List.copyOf(result);
     }
 
+    static int tint(int rgb, float opacity) {
+        return (Math.clamp(Math.round(opacity * 255), 0, 255) << 24) | (rgb & 0xffffff);
+    }
+
+    static int blend(int from, int to, float amount) {
+        int a = Math.round(amount * 256), b = 256 - a;
+        int rgb = 0;
+        for (int shift = 0; shift <= 24; shift += 8) {
+            int channel = ((from >>> shift & 255) * b + (to >>> shift & 255) * a) >> 8;
+            rgb |= channel << shift;
+        }
+        return rgb;
+    }
+
     private static int alpha(int x, int width) {
         double t = x / (double)width;
         return (int)(243 * (1 - t) * (1 - t));

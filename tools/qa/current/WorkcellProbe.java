@@ -14,6 +14,7 @@ import static net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction
 import static plan.sencly.Fixture.*;
 import static plan.sencly.multiblock.MultiblockHost.toBlockPos;
 import plan.sencly.research.TeamSeed;
+import plan.sencly.research.Research;
 import static plan.sencly.multiblock.MultiblockBlueprint.Role.*;
 
 /** Exercise the real menu, IO, payments and save/load paths. No synthetic recipes or modified research rules. */
@@ -31,8 +32,11 @@ final class WorkcellProbe {
             views+=jobs.size();
             for(var h:jobs){
                 var r=h.value();
-                require(r.station().equals(model.id())&&model.accepts(h.id().getPath(),r.stages()),"wrong device "+h.id());
-                require(model.hall()||r.rate()<=model.inlet(),"unusable rate "+h.id());
+                var tool=r.profile();
+                require(r.station().equals(model.id())&&tool!=null&&tool.machine().equals(model.id())
+                    &&tool.accepts(h.id().getPath(),r.stages()),"wrong device "+h.id());
+                require(tool.hall()||r.rate()<=tool.inlet(),"unusable rate "+h.id());
+                if(tool!=model)require(r.requiresSelection(),"merged order took over an automatic recipe "+h.id());
                 if(h.id().getPath().startsWith("process/loop_")){
                     require(r.requiresSelection(),"unlocked "+h.id());
                     loops.add(h.id().getPath());
@@ -45,10 +49,15 @@ final class WorkcellProbe {
                 inspectOrders(world,plant,model,jobs);
                 admissions+=jobs.size();
                 // All original locked loop orders must run on a second real machine.
-                var selected=jobs.stream().filter(h->h.id().getPath().startsWith("process/loop_")).toList();
-                if(selected.isEmpty())selected=List.of(sample(model,jobs));
+                var selected=new LinkedHashSet<RecipeHolder<ProcessRecipe>>();
+                for(var tool:ProcessSeries.tools(model.id())){
+                    var loopsHere=jobs.stream().filter(h->h.value().profile()==tool
+                        &&h.id().getPath().startsWith("process/loop_")).toList();
+                    if(loopsHere.isEmpty())selected.add(sample(tool,jobs));
+                    else selected.addAll(loopsHere);
+                }
                 for(var h:selected){
-                    if(model.needsProof())commission(world,player,plant,h);
+                    if(h.value().needsProof())commission(world,player,plant,h);
                     run(world,player,plant,h);
                     runs++;
                 }
@@ -58,7 +67,7 @@ final class WorkcellProbe {
                     run(world,player,plant,press);
                     runs++;
                 }
-                if(model.id().equals("tunnel_kiln")){
+                if(model.id().equals("vacuum_battery")){
                     var glass=jobs.stream().filter(h->h.id().getNamespace().equals("minecraft")
                         &&h.value().products().getFirst().is(Items.GLASS)).findFirst().orElseThrow();
                     require(glass.value().requiresSelection(),"unlocked furnace order");
@@ -68,8 +77,11 @@ final class WorkcellProbe {
             }
         }
         require(loops.size()==13,"loop coverage "+loops);
-        require(ProcessPlant.recipes(world,"assembly_hall").size()==world.getRecipeManager()
+        require(ProcessPlant.recipes(world,"sequencing_line").stream()
+            .filter(h->h.value().profile().id().equals("assembly")).count()==world.getRecipeManager()
             .getAllRecipesFor(AssemblyRecipe.TYPE).size(),"missing powered assembly order");
+        require(ProcessMachines.BLOCKS.size()==ProcessMachines.NAMES.size()+13,
+            "only thirteen new machines should be registered");
         pass("Workcells "+ProcessSeries.ALL.size()+" devices, "+views+" live orders, "+buildings+
             " layouts, "+admissions+" IO checks, "+runs+" paid & restored runs, "+loops.size()+" optional loops");
     }
@@ -87,7 +99,7 @@ final class WorkcellProbe {
             String key=p.station+"/"+p.tiers+" "+h.id();
             require(p.isEmpty()&&p.fluids.empty()&&p.work.selected.isEmpty(),"stale trial "+key);
             require(r.stages()<=p.tiers&&r.rate()<=p.gridLimit,"cannot power one batch "+key);
-            if(!model.needsProof())require(p.allowed(world,r),"gated on fully researched team "+key);
+            if(!r.needsProof())require(p.allowed(world,r),"gated on fully researched team "+key);
             if(model.hall()){
                 require(ports.contains(POWER_PORT),"missing power port "+key);
                 if(!r.inputs().isEmpty()||!r.catalyst().isEmpty())require(ports.contains(INLET),"missing item inlet "+key);
@@ -120,29 +132,33 @@ final class WorkcellProbe {
         var p=(ProcessPlant)(bp==null?place(w,pos,"sencly:"+m.id()):TrialSite.draw(w,pos,bp,stage,TEAM));
         if(bp==null)p.team=TEAM;
         require(p.verify(w)&&p.formed&&p.channels==(m.hall()?stage*2:1),"invalid workcell "+m.id());
+        if(m.hall()){
+            var tag=p.getUpdateTag(w.registryAccess());
+            require(tag.getByte("Bays")==stage&&!tag.getBoolean("RearDrive"),"incorrect idle bay count "+m.id());
+        }
         return p;
     }
 
     private static RecipeHolder<ProcessRecipe> sample(ProcessSeries.Model model,List<RecipeHolder<ProcessRecipe>> jobs){
         String name=switch(model.id()){
-            case "casting_pot","casting_line" -> "saw_wire";
-            case "heavy_fixture" -> "transit_cell";
-            case "expedition_dock" -> "first_ship";
+            case "casting_pot","casting" -> "saw_wire";
+            case "heavy_assembly" -> "transit_cell";
+            case "shipbuilding" -> "first_ship";
             case "pulse_fusion" -> "fusion";
             case "roller_mill" -> "mill_iron";
-            case "tunnel_kiln" -> "kiln_crushed_iron";
-            case "sorting_gallery" -> "banded_dry";
+            case "smelting" -> "kiln_crushed_iron";
+            case "separation" -> "banded_dry";
             case "sequencing_line" -> "binder";
             case "press_train" -> "cabin_frame";
             case "vacuum_battery" -> "carbon";
             case "well_cluster" -> "well";
-            case "service_hangar" -> "repair_extractor";
-            case "assembly_hall" -> "paper_assembly";
+            case "repair" -> "repair_extractor";
+            case "assembly" -> "paper_assembly";
             case "bench_reactor" -> "graphene";
-            case "bench_still" -> "fractional_crude";
-            case "pressure_kettle" -> "deuterium";
+            case "distillation" -> "fractional_crude";
+            case "synthesis" -> "deuterium";
             case "precision_cell" -> "bulk_wafer";
-            case "induction_pot" -> "stellar_alloy";
+            case "induction" -> "stellar_alloy";
             case "mask_writer" -> "logic_die";
             case "orbital_bench" -> "superconducting_ring";
             default -> throw new AssertionError("no trial "+model.id());
@@ -156,7 +172,8 @@ final class WorkcellProbe {
         var pos=p.getBlockPos();
         var r=h.value();
         if(r.requiresSelection())require(!p.listed(h),"automatic selection "+key);
-        if(key.equals("sencly:saw_wire"))require(p.jobs().size()==10&&r.requiresSelection()
+        if(key.equals("sencly:saw_wire"))require(p.jobs().stream()
+            .filter(job->job.value().profile()==r.profile()).count()==10&&r.requiresSelection()
             &&r.inputs().size()==1&&r.inputs().getFirst().is(Items.COPPER_INGOT)&&r.inputs().getFirst().getCount()==2
             &&r.products().getFirst().getCount()==12,"lossy foundry conversion");
         player.setPos(pos.north().getCenter());
@@ -164,7 +181,22 @@ final class WorkcellProbe {
         player.containerMenu=menu;
         var request=new OrderSelection(8,h.id());
         require(menu.station().equals(p.station)&&request.apply(player)&&p.listed(h)&&p.isEmpty(),"pin "+key);
-        int batch=WorkshopGear.service(r)?1:p.channels;
+        if(p.station.equals("orbital_bench"))require(menu.wideDeck()==r.dock()&&p.workSlots()==(r.dock()?24:8),
+            "wrong deck for "+h.id());
+        if(p.station.equals("orbital_bench")&&r.dock()){
+            // Leave a part in the last row. Switching to a small job must not strand it
+            // or allow automation to keep filling bays that no longer belong to the order.
+            int last=PlantStock.BUILD-1;
+            var part=r.inputs().get(last).copy();
+            insert(p,last,part.copy());
+            var small=sample(ProcessSeries.get("orbital_bench"),p.jobs());
+            require(new OrderSelection(8,small.id()).apply(player)&&p.workSlots()==8,"narrow deck");
+            require(menu.wideDeck()&&menu.getSlot(last).isActive()&&!menu.getSlot(last).mayPlace(part),
+                "inaccessible or writable extra bay");
+            require(ItemStack.matches(menu.getSlot(last).remove(64),part)&&!menu.wideDeck(),"unload extra bay");
+            require(request.apply(player)&&menu.wideDeck()&&p.isEmpty(),"return to ship order");
+        }
+        int batch=WorkshopGear.individual(r)||!p.work.parallel?1:p.channels;
         int rate=r.rate()*batch;
         require(rate<=p.gridLimit,"insufficient ports "+key+" "+rate+"/"+p.gridLimit);
         var hot=r.discharges().stream().filter(f->f.is(ChemistryProbe.fluid("hot_coolant",1).getFluid())).findFirst();
@@ -249,10 +281,13 @@ final class WorkcellProbe {
     private static void commission(ServerLevel w,ServerPlayer player,ProcessPlant plant,RecipeHolder<ProcessRecipe> order){
         var r=order.value();
         plant.team=NEW_TEAM;
-        require(plant.verify(w)&&!plant.allowed(w,r),"unproved team used "+plant.station);
+        require(plant.verify(w)&&plant.gate(w,r)==ProcessPlant.Gate.PROOF,"unproved team used "+plant.station);
         plant.team=TEAM;
         require(plant.verify(w),"team restore");
-        if(plant.station.equals("heavy_fixture")){
+        var profile=r.profile();
+        if(profile.requiresLine()){
+            if(!plant.allowed(w,r))startLine(w,player,profile);
+        }else if(profile.id().equals("heavy_assembly")){
             require(!plant.allowed(w,r),"premature frame approval");
             var bp=MultiblockBlueprint.ORBITAL_LINE;
             var pos=new BlockPos(24,260,70);
@@ -269,9 +304,9 @@ final class WorkcellProbe {
                 line.tick(w);
             }
             require(ItemStack.matches(line.getItem(Fabricator.OUTPUT),r.products().getFirst()),"prototype "+line.status);
-            var other=plant.jobs().stream().filter(h->!h.id().equals(order.id())).findFirst().orElseThrow();
+            var other=plant.jobs().stream().filter(h->h.value().profile()==profile&&!h.id().equals(order.id())).findFirst().orElseThrow();
             require(!plant.allowed(w,other.value()),"one prototype unlocked another product");
-        }else if(plant.station.equals("pulse_fusion")){
+        }else if(profile.id().equals("pulse_fusion")){
             var pos=new BlockPos(56,258,68);
             var reactor=(ProcessPlant)TrialSite.draw(w,pos,MultiblockBlueprint.FUSION_STATION,1,TEAM);
             require(reactor.verify(w),"fusion structure");
@@ -286,6 +321,28 @@ final class WorkcellProbe {
             require(r.rate()==4000&&r.ticks()==3000&&r.rate()*r.ticks()<fuel.rate()*fuel.ticks(),"field yield");
         }
         require(plant.allowed(w,r),"missing real prototype proof "+plant.station);
+    }
+
+    private static void startLine(ServerLevel w,ServerPlayer player,ProcessSeries.Model tool){
+        int stage=tool.stages();
+        String source=tool.source();
+        int x=switch(source){case "chemical_reactor" -> 24;case "fractionator" -> 44;default -> 64;};
+        var pos=new BlockPos(x,189+stage*20,72);
+        var bp=MultiblockBlueprint.byId("sencly:"+source);
+        var line=(ProcessPlant)TrialSite.draw(w,pos,bp,stage,TEAM);
+        for(var slot:bp.slotsForTiers(stage))if(slot.role()==POWER_PORT
+                &&!slot.preferredBlockId().equals("sencly:grid_power_inlet"))
+            place(w,toBlockPos(TrialSite.world(pos,slot)),"sencly:grid_power_inlet");
+        require(line.verify(w)&&line.tiers==stage,"commissioning line "+source);
+        line.work.parallel=false;
+        var h=sample(ProcessSeries.PROFILES.stream().filter(t->t.source().equals(source)&&t.stages()==1)
+            .findFirst().orElseThrow(),line.jobs());
+        require(!Research.hasEvent(w,TEAM,tool.proof("")),"unpaid commissioning "+source);
+        run(w,player,line,h);
+        for(int n=2;n<=stage;n++)require(Research.hasEvent(w,TEAM,ProcessSeries.commissioned(source,n)),
+            "missing lower stage "+source+"/"+n);
+        require(!Research.hasEvent(w,TEAM,ProcessSeries.commissioned(source,stage+1)),
+            "over-certified "+source);
     }
 
     private static void power(ServerLevel w,ProcessPlant plant,ProcessRecipe r){

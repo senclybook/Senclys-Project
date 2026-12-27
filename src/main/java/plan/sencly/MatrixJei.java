@@ -84,6 +84,7 @@ public final class MatrixJei implements IModPlugin {
 
     // Plain searches narrow the catalog by job. No ingredient, recipe or upstream name is replaced.
     @Override public void registerIngredientAliases(IIngredientAliasRegistration registration) {
+        for(var device:ProcessSeries.ALL)route(registration,"family_"+device.id(),device.id());
         route(registration,"smelting","induction_furnace","induction_coil","phase_coil","alloy_steel","silicon_boule","stellar_alloy");
         route(registration,"precision","lithography_array","clean_filter","clean_casing","focus_array","photoresist","logic_die","flight_computer","quantum_core");
         route(registration,"orbit","orbital_line","line_arm","line_rail","titanium_frame","stellar_frame","warp_drive");

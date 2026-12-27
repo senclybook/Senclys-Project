@@ -1,44 +1,27 @@
 """Industrial workcells. Each faceplate shows the tool in the housing, also with the power off."""
 import factory_models as fm
+import workshop_shells
 from factory_models import part, tile
 from working_overlays import animation
 
 # Controller, service lock, shell, shoulder or upper tool, trim, pixel engraving (11x11).
 # A pair of hinges on a controller folds out when its hall is complete.
 HALLS = {
-    "casting_line": ("heat", "thermal", "belts", "gold", "3fe/202/104/0f8/020/020/42f/501/7ff/000/2aa"),
     "roller_mill": ("", "machine", "belts", "brass", "020/070/020/000/18c/252/294/252/18c/050/104"),
-    "tunnel_kiln": ("heat", "thermal", "arch", "amber", "0f8/104/202/471/451/441/441/7ff/000/222/7ff"),
-    "sorting_gallery": ("", "machine", "drum", "amber", "3fe/202/2da/2da/202/3fe/104/088/070/020/020"),
     "electrolysis_hall": ("flow", "chem", "bars", "aqua", "088/1dc/088/000/2aa/2aa/2aa/202/3fe/000/088"),
     "sequencing_line": ("lab", "clean", "rails", "blue", "700/500/77e/012/012/0fe/090/090/0be/002/00e"),
     "press_train": ("route", "machine", "ram", "amber", "7ff/104/104/1fc/1fc/020/070/020/000/3fe/7ff"),
     "vacuum_battery": ("heat", "thermal", "kiln", "brass", "020/030/070/0e4/0ee/1df/1bb/1b1/0c6/07c/038"),
     "well_cluster": ("flow", "chem", "column", "gold", "020/020/050/050/088/104/142/142/122/084/078"),
-    "service_hangar": ("lab", "clean", "arch", "aqua", "10a/111/191/0fe/038/070/0e0/1c0/380/280/380"),
-    "assembly_hall": ("route", "logistics", "belts", "violet", "3de/252/252/3de/000/3de/252/252/3de/000/3ff"),
 }
 CELLS = {
     "casting_pot": ("heat", "thermal", "bath", "amber", "300/1c0/07c/046/07c/00c/206/202/104/1fc/000"),
     "drum_washer": ("flow", "chem", "drum", "aqua", "0f8/104/222/252/28a/222/104/0f8/000/111/2aa"),
     "bench_reactor": ("flow", "chem", "manifold", "mint", "0f8/050/050/050/088/104/202/3fe/7bf/777/3fe"),
-    "bench_still": ("flow", "chem", "column", "brass", "078/048/04e/048/078/048/0cc/084/1fe/102/1fe"),
-    "pressure_kettle": ("flow", "chem", "gauge", "blue", "0f8/104/202/402/416/428/620/400/000/1fc/0f8"),
-    "arc_crucible": ("heat", "thermal", "kiln", "amber", "030/060/0c0/1fe/00c/018/030/222/222/104/0f8"),
     "precision_cell": ("", "machine", "rails", "brass", "747/401/455/1fc/151/151/151/1fc/010/401/747"),
-    "induction_pot": ("heat", "thermal", "ring", "brass", "222/222/0f8/104/1fc/104/1fc/104/1fc/020/020"),
     "mask_writer": ("lab", "clean", "scope", "blue", "1fc/088/070/020/020/0a8/124/222/000/3fe/1fc"),
     "orbital_bench": ("route", "logistics", "arch", "violet", "1fc/104/104/1fc/020/020/088/104/202/088/3fe"),
-    "heavy_fixture": ("route", "dyson", "ram", "brass", "7ff/401/5fd/529/529/070/222/3fe/202/3fe/401"),
-    "expedition_dock": ("route", "logistics", "arch", "blue", "020/070/070/0f8/1fc/1dc/36e/623/541/422/7ff"),
     "pulse_fusion": ("heat", "dyson", "ring", "gold", "020/1fc/202/555/471/7ff/471/555/202/1fc/020"),
-    "leach_vat": ("flow", "chem", "bath", "mint", "030/060/060/030/000/401/511/6ab/555/401/7ff"),
-    "crystal_puller": ("lab", "clean", "crystal", "aqua", "020/070/0a8/124/222/1fc/124/0a8/070/020/020"),
-    "carbon_depositor": ("heat", "thermal", "bars", "gold", "088/154/222/222/154/088/154/222/222/154/088"),
-    "reflux_skid": ("flow", "chem", "reflux", "aqua", "078/084/102/211/111/091/011/212/102/084/078"),
-    "cryo_cavity": ("lab", "clean", "ring", "aqua", "020/222/124/0a8/070/7ff/070/0a8/124/222/020"),
-    "flux_winder": ("", "dyson", "winder", "violet", "38e/28a/28a/38e/28a/28a/28a/292/222/104/0f8"),
-    "composite_loom": ("route", "logistics", "loom", "blue", "222/115/088/155/222/511/088/155/222/511/088"),
 }
 DEVICES = HALLS | CELLS
 
@@ -98,9 +81,9 @@ def side_tool(tool, skin, trim, right):
     # Structural inner cheek behind all housings and the two feet in front of the drive.
     shape(2.75, 4.5, 1.5, 3.5, 13.5, 15, "carbon")
     shape(.5, 1.5, 0, 3, 3.75, .5, "alloy")
-    if tool in ("ring", "winder", "drum"):
+    if tool in ("ring", "drum"):
         # Octagonal drum, raised end flange and square axle. The broad band belongs to the rotor.
-        band = "perforated" if tool == "drum" else "winding" if skin != "clean" else "tube_0"
+        band = "perforated" if tool == "drum" else "winding"
         shape(.75, 6, 4, 2.75, 12, 14.5, band)
         for lo, hi in ((4.5, 6), (12, 13.5)):
             shape(.75, lo, 5.5, 2.75, hi, 13, "shell")
@@ -112,23 +95,17 @@ def side_tool(tool, skin, trim, right):
             shape(.25, lo, .5, 2.75, hi, 4, "shell", north="rib")
         shape(.75, 7.25, 1, 2.75, 10.75, 4, "titan", north=accent)
         shape(.5, 13.5, 5, 2, 14.5, 13, "titan", up=accent)
-    elif tool in ("column", "reflux", "manifold", "gauge", "bath") and skin == "chem":
-        # Separated inlet and outlet risers. A split column has its return pipe on the rear shoulder.
-        pipes = (("tube_0", "winding") if tool == "column" else
-                 ("tube_1", "tube_0") if tool == "reflux" else ("tube_0", "panel_chem"))
+    elif tool == "manifold":
+        pipes = ("tube_0", "panel_chem")
         shape(.25, 4.5, 1, 2.75, 6, 15, "titan", north="louver")
         shape(.5, 6, .7, 2.75, 12, 3.75, "shell", north=accent)
         shape(.25, 12, 1, 2.75, 13.5, 15, "shell")
         for i, (z, end) in enumerate(((4.25, 8.75), (9.75, 14.5))):
             cover(.5, 6, z, 2.75, 12, end, pipes[i])
             shape(0, 7.25+2*i, z, .5, 8.25+2*i, end, "alloy")
-            height = 16 if tool in ("column", "reflux") and (i == 1 or tool == "column") else 14.5
-            shape(.25, 13.5, z, 2, height, end, "titan", up="louver")
-        if tool in ("bath", "gauge"):
-            shape(0, 7.75, 0, 2.75, 10.5, .7, "alloy", north="hatch")
-        else:
-            shape(.25, 6, .25, 2.5, 7, .7, "titan")
-            shape(.25, 11, .25, 2.5, 12, .7, "titan")
+            shape(.25, 13.5, z, 2, 14.5, end, "titan", up="louver")
+        shape(.25, 6, .25, 2.5, 7, .7, "titan")
+        shape(.25, 11, .25, 2.5, 12, .7, "titan")
     elif skin == "thermal":
         # Broad ceramic bands retain the heating jacket. The vented cheeks are recessed.
         shape(.75, 4.5, 4, 2.75, 13.5, 15, "winding")
@@ -139,12 +116,12 @@ def side_tool(tool, skin, trim, right):
             shape(.25, lo, .25, 2.75, lo+2.75, 1.25, "shell", north="louver")
         shape(.25, 7.25, .75, 2.75, 10.75, 1.25, "alloy", north=accent)
         shape(.5, 13.5, 6, 2, 16, 13.5, "carbon", up="perforated")
-    elif tool in ("crystal", "scope"):
+    elif tool == "scope":
         # White optical enclosure around a recessed aperture and a narrow sapphire reference pane.
         shape(.25, 4.5, 1, 2.75, 6.75, 15, "shell")
         shape(.25, 11.25, 1, 2.75, 13.5, 15, "shell")
         shape(.75, 6.75, 2, 2.75, 11.25, 14, "carbon", north="tube_0")
-        cover(.25, 7.25, 5, .75, 10.75, 12.5, "tube_0" if tool == "crystal" else "panel_clean")
+        cover(.25, 7.25, 5, .75, 10.75, 12.5, "panel_clean")
         for z in (4.25, 12.5):
             shape(0, 6.75, z, .75, 11.25, z+.75, "alloy")
         shape(.5, 7.5, .5, 2.75, 10.5, 2, "titan", north=accent)
@@ -157,9 +134,9 @@ def side_tool(tool, skin, trim, right):
             shape(0, 4.5, z, 1.25, 13.5, z+1.5, "shell")
         shape(0, 5, 0, 2.75, 7.25, 1, "carbon", north="safety")
         shape(0, 11.5, 0, 2.75, 13.5, 1, "shell", north=accent)
-        for lo in ((6.5, 8.5, 10.5) if tool == "loom" else (7.25, 10.25)):
-            shape(0, lo, 3, .75, lo+1, 13.25, "alloy" if tool == "ram" else accent)
-        shape(.25, 13.5, 1, 2, 15.5, 15, "titan", up="belt_rubber" if tool == "loom" else "rib")
+        for lo in (7.25, 10.25):
+            shape(0, lo, 3, .75, lo+1, 13.25, accent)
+        shape(.25, 13.5, 1, 2, 15.5, 15, "titan", up="rib")
     return pieces
 
 
@@ -186,7 +163,7 @@ def housing(name, skin, tool, trim):
             continue
         parts += [
             part(x, 4.5, 1, x+3.5, 13.5, 4, "shell"),
-            part(x+.5, 6, .75, x+3, 12.75, 1, "titan", north="safety" if hall else trim),
+            part(x+.5, 6, .75, x+3, 12.75, 1, "titan", north="safety"),
             part(x+.5, 1.5, 0, x+3, 3.75, .5, "alloy"),
         ]
         if skin in ("chem", "thermal"):
@@ -209,24 +186,24 @@ def housing(name, skin, tool, trim):
 
 def tool_head(tool, trim):
     # Offset the workshop head to clear the moving impeller toward the back left.
-    if tool in ("drum", "ring", "winder"):
+    if tool in ("drum", "ring"):
         metal = "winding" if tool != "drum" else "perforated"
         return [part(8, 15, 5, 10, 16, 13, "titan"), part(13, 15, 5, 15, 16, 13, "titan"),
                 tile(10, 15, 6, 13, 16, 12, metal), part(10, 15, 5, 13, 16, 6, trim),
-                part(10, 15, 12, 13, 16, 13, "alloy" if tool != "winder" else trim)]
-    if tool in ("bars", "rails", "belts", "loom"):
+                part(10, 15, 12, 13, 16, 13, "alloy")]
+    if tool in ("bars", "rails", "belts"):
         lines = []
-        for i in range(3 if tool in ("bars", "loom") else 2):
-            x = 8.5+i*(2 if tool in ("bars", "loom") else 3.75)
+        for i in range(3 if tool == "bars" else 2):
+            x = 8.5+i*(2 if tool == "bars" else 3.75)
             lines.append(part(x, 15, 2, x+1.5, 16, 14, "carbon",
-                              up=trim if tool in ("rails", "loom") else "belt_rubber" if tool == "belts" else "winding"))
+                              up=trim if tool == "rails" else "belt_rubber" if tool == "belts" else "winding"))
         return lines
-    if tool in ("manifold", "column", "bath", "reflux"):
+    if tool in ("manifold", "column", "bath"):
         return [tile(8, 15, 3, 14, 16, 5, "titan"),
                 tile(8, 15, 12, 14, 16, 14, "titan"),
                 part(8.5, 15, 5, 10.5, 16, 12, "tube_0" if tool != "column" else "winding"),
-                part(11.5, 15, 5, 13.5, 16, 12, "tube_1" if tool == "reflux" else trim)]
-    if tool in ("crystal", "gauge", "scope"):
+                part(11.5, 15, 5, 13.5, 16, 12, trim)]
+    if tool == "scope":
         return [part(8, 15, 5, 14, 15.5, 11, "carbon"), tile(9, 15.5, 6, 13, 16, 10, trim),
                 part(11, 15, 11, 12, 16, 14, "alloy")]
     if tool in ("ram", "arch", "kiln"):
@@ -250,6 +227,7 @@ def warning_lamps():
 
 
 def generate():
+    workshop_shells.generate()
     warning_lamps()
     for name, (lock, skin, tool, trim, engraving) in DEVICES.items():
         face(name, engraving, trim)

@@ -131,14 +131,16 @@ class Workcell:
     source: str
     stages: int
     inlet: int
+    host: str
+    gate: str
     programs: tuple[str, ...]
 
     def accepts(self, key, job):
         path = key.split(":", 1)[1]
-        if path.startswith("process/calibrate_") or (self.programs and path not in self.programs):
+        if self.programs and path not in self.programs:
             return False
         if job["type"] == "oritech:foundry":
-            return key.startswith(S) and self.key in {"casting_pot", "casting_line"}
+            return key.startswith(S) and self.key in {"casting_pot", "casting"}
         if job["type"] == "create:pressing":
             return key == S + "star_alloy" and self.key == "press_train"
         if job["type"] == S + "assembly":
@@ -146,26 +148,31 @@ class Workcell:
         if job.get("station") != self.source:
             return False
         if job["type"] == S + "fabrication":
-            if item_key(job["result"]) == S + self.key:
+            if item_key(job["result"]) == S + self.host:
                 return False
             heavy = station(job) != machine(self.source)
-            return (self.key == "heavy_fixture") == heavy
+            return (self.key == "heavy_assembly") == heavy
         return job["type"] == S + "process" and job.get("stages", 1) <= self.stages
 
 
 class Catalog:
     def __init__(self, source=CATALOG):
         self.products, self.topics, self.sites, self.study, self.buses = {}, {}, {}, {}, {}
-        self.cells = {}
+        self.cells, self.tools = {}, {}
         savings = {}
         for line in source.read_text(encoding="utf8").splitlines():
             kind, key, *args = line.split("\t")
             if kind == "gate":
                 self.products[key] = args[0]
-            elif kind == "cell":
-                source_id, stages, inlet, programs = args
-                self.cells[key] = Workcell(key, source_id, int(stages), int(inlet),
-                                           () if programs == "*" else tuple(programs.split()))
+            elif kind in {"cell", "operation"}:
+                source_id, stages, inlet, host, gate, programs = args
+                tool = Workcell(key, source_id, int(stages), int(inlet), host, gate,
+                                () if programs == "*" else tuple(programs.split()))
+                self.tools[key] = tool
+                if (kind == "cell") != (host == key):
+                    raise ValueError("Invalid machine or operation " + key)
+                if kind == "cell":
+                    self.cells[key] = tool
             elif kind == "tech":
                 parents, costs, proof, icon = args
                 self.topics[key] = Topic(key, parents.split(), list(map(int, costs.split())), proof.split(), icon)
@@ -182,6 +189,17 @@ class Catalog:
                 self.buses[key] = int(args[0])
             else:
                 raise ValueError(line)
+
+    def family(self, host):
+        """The original tool takes precedence over later specialisations of the same order."""
+        yield self.cells[host]
+        yield from (tool for tool in self.tools.values() if tool.host == host and tool.key != host)
+
+    def routes(self, key, job):
+        for host in self.cells:
+            tool = next((t for t in self.family(host) if t.accepts(key, job)), None)
+            if tool is not None:
+                yield tool
 
 
 def read_jobs():
@@ -363,6 +381,19 @@ class ProductionGraph:
                     targets.update(event("operate_" + job["station"]))
                     if job["station"] == "orbital_line" and center != machine("orbital_line"):
                         targets.update(event("prototype_" + item_key(job["result"]).replace(":", "_")))
+            # A run on a taller original plant teaches every lower stage. The evidence
+            # never propagates to alternatives on the portable equipment below.
+            if job.get("station") in {"chemical_reactor", "fractionator", "processing_array"}:
+                source = job["station"]
+                for grade in range(max(2, job.get("stages", 1)), 5):
+                    parent = machine(source, grade)
+                    if parent in self.data.sites:
+                        cost = base_needs | {parent}
+                        upgrade = self.data.sites[parent].inlet_upgrade(self.data.buses, job)
+                        if upgrade:
+                            cost.add(upgrade)
+                        self.add("commission/" + parent + "/" + key, cost,
+                                 event(*(f"commission_{source}_{n}" for n in range(2, grade + 1))))
             self.add(key, needs, targets)
             # Direct mill and kiln jobs already target a hall. Include the extended
             # hall as well, without requiring construction of the shorter version first.
@@ -370,27 +401,27 @@ class ProductionGraph:
             if native and not native.inlet and job["type"] == S + "process" and center == machine(native.key):
                 extended = machine(native.key, 2)
                 self.add("alternative/cell/" + extended + "/" + key, (needs - {center}) | {extended}, targets)
-            for cell in self.data.cells.values():
-                if not cell.accepts(key, job):
-                    continue
+            for cell in self.data.routes(key, job):
                 source_id = cell.source if ":" in cell.source else S + cell.source
-                requires = base_needs | research(self.data.products.get(source_id))
+                requires = base_needs | research(self.data.products.get(source_id), cell.gate)
+                if cell.programs:
+                    requires.update(event(f"commission_{cell.source}_{cell.stages}"))
                 if job["type"] == "create:pressing":
                     self.add("alternative/cell/" + machine(cell.source) + "/" + key,
                              requires | {machine(cell.source)}, targets | event("operate_" + cell.source))
                 if job.get("hot"):
                     requires.add(S + "phase_coil")
                 gives = targets - event("operate_" + cell.source)
-                gives.update(event("operate_" + cell.key))
+                gives.update(event("operate_" + cell.host))
                 # A field unit may consume a team's commissioning proof but never issue one.
-                if cell.source in {"shipyard", "fusion_station"} or cell.key == "heavy_fixture":
+                if cell.source in {"shipyard", "fusion_station"} or cell.key == "heavy_assembly":
                     proof = ({"shipyard": "ground_test", "fusion_station": "operate_fusion_station"}.get(cell.source)
                              or "prototype_" + item_key(job["result"]).replace(":", "_"))
                     requires.update(event(proof))
                     gives.difference_update(event(proof))
                 tiers = (1,) if cell.inlet else (1, 2)
                 for tier in tiers:
-                    site_key = machine(cell.key, tier)
+                    site_key = machine(cell.host, tier)
                     self.add("alternative/cell/" + site_key + "/" + key, requires | {site_key}, gives)
 
     def _environment(self):

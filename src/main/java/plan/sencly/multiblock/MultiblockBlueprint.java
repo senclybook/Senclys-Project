@@ -222,22 +222,16 @@ public final class MultiblockBlueprint {
         FUSION_STATION=FactoryShapes.fusion(),
         ARTIFICIAL_STAR=FactoryShapes.artificialStar(),
         ROLLER_MILL=WorkshopShapes.roller(),
-        TUNNEL_KILN=WorkshopShapes.tunnel(),
-        SORTING_GALLERY=WorkshopShapes.sorting(),
         ELECTROLYSIS_HALL=WorkshopShapes.electrolysis(),
         SEQUENCING_LINE=WorkshopShapes.sequencing(),
         PRESS_TRAIN=WorkshopShapes.press(),
         VACUUM_BATTERY=WorkshopShapes.vacuum(),
-        WELL_CLUSTER=WorkshopShapes.well(),
-        SERVICE_HANGAR=WorkshopShapes.hangar(),
-        ASSEMBLY_HALL=WorkshopShapes.assembly(),
-        CASTING_LINE=WorkshopShapes.casting();
+        WELL_CLUSTER=WorkshopShapes.well();
     public static final List<MultiblockBlueprint> ALL=List.of(MATRIX_TOWER,CHEMICAL_TOWER,
             INDUCTION_FURNACE,WASH_PLANT,LITHOGRAPHY_ARRAY,SHIPYARD,MINING_FIELD,ORBITAL_LINE,
             PLANETARY_TOWER,BLAST_STACK,FRACTIONATOR,REACTION_PLANT,PROCESSING_ARRAY,INTERSTELLAR_TOWER,
             FUSION_STATION,RAIL_EJECTOR,RAY_RECEIVER,VERTICAL_SILO,ARTIFICIAL_STAR,
-            ROLLER_MILL,TUNNEL_KILN,SORTING_GALLERY,ELECTROLYSIS_HALL,SEQUENCING_LINE,PRESS_TRAIN,VACUUM_BATTERY,
-            WELL_CLUSTER,SERVICE_HANGAR,ASSEMBLY_HALL,CASTING_LINE);
+            ROLLER_MILL,ELECTROLYSIS_HALL,SEQUENCING_LINE,PRESS_TRAIN,VACUUM_BATTERY,WELL_CLUSTER);
     /** Existing revision-two stacks can grow from their original roof or loading bay. */
     private static final Map<String,List<MultiblockBlueprint>> ANCHORS=Map.of(
         CHEMICAL_TOWER.id,List.of(CHEMICAL_TOWER,FactoryShapes.tower(true,2),FactoryShapes.tower(true,3),FactoryShapes.tower(true,4)),

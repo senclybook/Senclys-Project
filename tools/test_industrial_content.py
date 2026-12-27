@@ -31,7 +31,10 @@ class Chain(unittest.TestCase):
         self.assertFalse([s for s in self.data.sites if s not in wave])
         self.assertFalse(candidate_data.unproven(g, self.steps, wave)[:10])
         self.assertFalse([k for k, missing in g.missing(wave)
-                          if k != "sencly:process/acid_return" and not k.startswith("alternative/")], list(g.missing(wave))[:12])
+                          if not k.startswith("alternative/") and not (
+                              (k == "sencly:process/acid_return" or
+                               k.startswith("commission/") and k.endswith("/sencly:process/acid_return"))
+                              and set(missing) == {"sencly:sulfuric_acid"})], list(g.missing(wave))[:12])
         for name in ("recovery", "throughput"):
             self.assertIn("tech:parallel_fabrication", g.solve({"tech:" + name}))
         self.assertNotIn("tech:parallel_fabrication", g.solve({"tech:recovery", "tech:throughput"}))
@@ -61,7 +64,7 @@ class Chain(unittest.TestCase):
         self.assertEqual(len(first), 1)
         self.assertEqual(len(repeat), 1)
         self.assertIn(work("shipyard"), first[0].needs)
-        self.assertIn(work("expedition_dock"), repeat[0].needs)
+        self.assertIn(work("orbital_bench"), repeat[0].needs)
         self.assertNotIn("proof:ground_test", repeat[0].gives)
         certificate, = self.g.producers["proof:ground_test"]
         self.assertIn("proof:order_process_first_ship", certificate.needs)

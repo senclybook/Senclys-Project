@@ -26,6 +26,17 @@ final class ProcessJei implements IRecipeCategory<ProcessJei.Card> {
         for(String id:ProcessMachines.DEVICES)
             TYPES.put(id,RecipeType.create("sencly",id.equals("chemical_reactor")?"chemical_reaction":"process_"+id,Card.class));
     }
+    static boolean showOrders(String station){
+        var api=MatrixJei.runtime;
+        var level=Minecraft.getInstance().level;
+        var type=TYPES.get(station);
+        if(api==null||level==null||type==null)return false;
+        var category=api.getRecipeManager().getRecipeCategory(type);
+        var cards=ProcessPlant.recipes(level,station).stream().map(h->new Card(h.id(),h.value())).toList();
+        if(category==null||cards.isEmpty())return false;
+        api.getRecipesGui().showRecipes(category,cards,List.of());
+        return true;
+    }
     static void categories(IRecipeCategoryRegistration registry){
         for(String id:TYPES.keySet())registry.addRecipeCategories(new ProcessJei(id,registry.getJeiHelpers().getGuiHelper()));
     }
@@ -78,7 +89,9 @@ final class ProcessJei implements IRecipeCategory<ProcessJei.Card> {
         boolean single=model!=null&&!model.hall();
         g.fill(0,0,254,153,0xff0d2030);g.fill(3,3,251,16,0xff173748);
         text(g,WorkcellOrders.title(card.id(),r),6,5,145,0xffebf8ff);
-        if(!r.requires().isEmpty())text(g,translatable("research.sencly."+r.requires()),155,5,93,0xff92dfeb);
+        boolean extra=r.profile()!=null&&r.profile().additional();
+        String gate=extra?r.profile().gate():r.requires();
+        if(!gate.isEmpty())text(g,translatable("research.sencly."+gate),155,5,93,0xff92dfeb);
         text(g,Component.literal("▶"),187,29,13,0xffffc16c);
         if(r.generator())text(g,Component.literal("+"+r.rate()+" FE/t"),193,54,56,0xff5fdcaf);
         if(!r.catalyst().isEmpty())text(g,r.life()>0?Component.literal("×"+r.life()):Component.literal("↺"),162,39,22,0xffffbe78);
@@ -94,11 +107,13 @@ final class ProcessJei implements IRecipeCategory<ProcessJei.Card> {
                 translatable("plant.sencly."+(gas&&liquid?"feed_both":gas?"feed_gas":"feed_liquid"));
             text(g,hint,6,48,150,0xff9dd2dc);
         }
-        if(model!=null&&model.needsProof()){
-            if(r.inputs().size()<=8)text(g,translatable("plant.sencly.proof_"+name),6,62,166,0xffffbe78);
-            else text(g,translatable("plant.sencly.proof_"+name),163,63,87,0xffffbe78);
+        if(r.needsProof()){
+            if(r.inputs().size()<=8)text(g,r.proofHint(),6,62,166,0xffffbe78);
+            else text(g,r.proofHint(),163,63,87,0xffffbe78);
         }else if(r.requiresSelection()&&r.inputs().size()<=8)
-            text(g,translatable("plant.sencly.requires_selection"),6,62,150,0xffffbe78);
+            text(g,extra&&!r.requires().isEmpty()&&!gate.equals(r.requires())?
+                translatable("plant.sencly.added_recipe",translatable("research.sencly."+r.requires())):
+                translatable("plant.sencly.requires_selection"),6,62,150,0xffffbe78);
         g.fill(4,77,249,112,0xff153348);g.fill(124,78,125,112,0xff426477);
         for(int k=0;k<2;k++){
             List<FluidStack> list=k==0?r.feeds():r.discharges();

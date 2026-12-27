@@ -17,9 +17,9 @@ public final class IndustryCatalog {
     public static void main(String[] args) throws IOException {
         var lines = new ArrayList<String>();
         ProductionPolicy.products().forEach((key,tech)->lines.add("gate\t"+key+"\t"+tech));
-        for (var model:plan.sencly.ProcessSeries.ALL) {
-            lines.add(String.join("\t", "cell", model.id(), model.source(), Integer.toString(model.stages()),
-                Integer.toString(model.inlet()),model.programs().isEmpty()?"*":String.join(" ",model.programs())));
+        for (var model:plan.sencly.ProcessSeries.PROFILES) {
+            lines.add(String.join("\t", model.additional()?"operation":"cell", model.id(), model.source(), Integer.toString(model.stages()),
+                Integer.toString(model.inlet()),model.machine(),model.gate(),model.programs().isEmpty()?"*":String.join(" ",model.programs())));
         }
         for (var node:ResearchTree.NODES.values()) {
             String cost=Arrays.stream(node.cost().quantities()).mapToObj(Integer::toString).collect(Collectors.joining(" "));

@@ -5,6 +5,7 @@ import com.mojang.serialization.*;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.*;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.*;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.crafting.*;
@@ -16,7 +17,40 @@ import plan.sencly.research.ResearchTree;
 public record ProcessRecipe(String station,String requires,List<ItemStack> inputs,List<ItemStack> products,
         List<FluidStack> feeds,List<FluidStack> discharges,ItemStack catalyst,int life,int stages,
         int ticks,int rate,Window window,String deposit,boolean requiresSelection,
-        Map<Item,Ingredient> alternatives) implements Recipe<RecipeInput> {
+        Map<Item,Ingredient> alternatives,ProcessSeries.Model profile) implements Recipe<RecipeInput> {
+    // Runtime projections keep their original commissioning rule, even when they share a controller.
+    ProcessRecipe on(ProcessSeries.Model tool){
+        return new ProcessRecipe(tool.machine(),requires,inputs,products,feeds,discharges,catalyst,life,stages,
+            ticks,rate,window,deposit,requiresSelection||tool.additional(),alternatives,tool);
+    }
+    boolean dock(){return profile!=null?profile.source().equals("shipyard"):ProcessSeries.dock(station);}
+    boolean equipment(){return profile!=null?profile.source().equals("equipment_bench"):station.equals("equipment_bench");}
+    boolean needsProof(){
+        return profile!=null&&profile.needsProof();
+    }
+    Component gateHint(ProcessPlant.Gate lock){
+        if(lock==ProcessPlant.Gate.PROOF&&needsProof())return proofHint();
+        String tech=switch(lock){
+            case MACHINE -> plan.sencly.research.ProcessAccess.minimum(station);
+            case RESEARCH -> requires;
+            case SOURCE -> profile==null?"":plan.sencly.research.ProcessAccess.minimum(profile.source());
+            case OPERATION -> profile==null?"":profile.gate();
+            default -> "";
+        };
+        if(tech.isEmpty())return Component.translatable("plant.sencly.state.locked");
+        return Component.translatable("message.sencly.gate",Component.translatable("research.sencly."+tech));
+    }
+    Component proofHint(){
+        if(profile.requiresLine())return Component.translatable("plant.sencly.commission",
+            profile.stages(),Component.translatable("block.sencly."+profile.source()));
+        return Component.translatable("plant.sencly.proof_"+profile.source());
+    }
+    public ProcessRecipe(String station,String requires,List<ItemStack> inputs,List<ItemStack> products,
+            List<FluidStack> feeds,List<FluidStack> discharges,ItemStack catalyst,int life,int stages,
+            int ticks,int rate,Window window,String deposit,boolean requiresSelection,Map<Item,Ingredient> alternatives) {
+        this(station,requires,inputs,products,feeds,discharges,catalyst,life,stages,ticks,rate,window,
+            deposit,requiresSelection,alternatives,null);
+    }
     // Only derived assembly and smelting orders carry tag choices. Networked process recipes use exact stacks.
     public ProcessRecipe(String station,String requires,List<ItemStack> inputs,List<ItemStack> products,
             List<FluidStack> feeds,List<FluidStack> discharges,ItemStack catalyst,int life,int stages,
@@ -70,7 +104,7 @@ public record ProcessRecipe(String station,String requires,List<ItemStack> input
     public ProcessRecipe{
         if(!requires.isEmpty()&&!ResearchTree.NODES.containsKey(requires)
                 ||!ProcessMachines.DEVICES.contains(station)||feeds.size()>4||discharges.size()>4
-                ||inputs.size()>(ProcessSeries.dock(station)?24:8)||products.size()>4
+                ||inputs.size()>((ProcessSeries.dock(station)||station.equals("orbital_bench"))?24:8)||products.size()>4
                 ||inputs.isEmpty()&&feeds.isEmpty()&&deposit.isEmpty()
                 ||products.isEmpty()&&discharges.isEmpty()&&!ProcessSeries.generator(station)
                 ||life>0&&catalyst.isEmpty()||!catalyst.isEmpty()&&catalyst.getCount()!=1)

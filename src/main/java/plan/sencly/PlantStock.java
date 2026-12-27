@@ -20,7 +20,7 @@ final class PlantStock implements IItemHandler {
         if(i<0||i>=OUTPUT||item.isEmpty()||plant.isRemoved())return false;
         if(i==CATALYST)return plant.catalyst(item);
         if(i>=plant.workSlots()||!plant.accepts(item)||plant.catalystOnly(item))return false;
-        if(ProcessSeries.dock(plant.station)){
+        if(plant.shipOrder()){
             var job=plant.primary();
             if(job==null||i>=job.inputs().size()||!item.is(job.inputs().get(i).getItem()))return false;
         }

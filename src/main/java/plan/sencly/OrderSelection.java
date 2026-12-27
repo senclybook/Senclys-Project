@@ -21,11 +21,23 @@ record OrderSelection(int menu,ResourceLocation id) implements CustomPacketPaylo
         event.registrar("1").playToServer(TYPE,CODEC,(request,ctx)->{
             if(ctx.player() instanceof ServerPlayer player)ctx.enqueueWork(()->{
                 if(!request.apply(player))
-                    player.displayClientMessage(Component.translatable("plant.sencly.order_rejected"),true);
+                    player.displayClientMessage(request.rejection(player),true);
             });
         });
     }
 
+    private Component rejection(ServerPlayer player){
+        if(player.containerMenu instanceof PlantMenu panel&&panel.containerId==menu&&panel.stillValid(player)
+                &&panel.stock instanceof ProcessPlant plant){
+            if(plant.work.paid()||plant.work.burn>0)return Component.translatable("plant.sencly.order_busy");
+            for(var h:plant.jobs())if(h.id().equals(id)){
+                var lock=plant.gate(player.serverLevel(),h.value());
+                if(lock!=ProcessPlant.Gate.OPEN)return h.value().gateHint(lock);
+                break;
+            }
+        }
+        return Component.translatable("plant.sencly.order_rejected");
+    }
     boolean apply(ServerPlayer player){
         var open=player.containerMenu;
         if(open.containerId!=menu||!player.isAlive()||player.isSpectator()||!player.mayBuild())return false;

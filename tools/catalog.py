@@ -83,43 +83,41 @@ def player_index(graph, language):
     halls = [v for v in data.cells.values() if not v.inlet]
     pages += [
         "",
-        "## 单机试产与车间扩建",
+        "## 先选工序，再定产量",
         "",
-        f"新增 {len(small)} 台单机和 {len(halls)} 种车间。以下是同一工艺的两种生产方式，原有设备和配方都可以继续用。",
+        f"这一组设备合并为 {len(small)} 台单机和 {len(halls)} 种车间。先在 JEI 搜目标产物，再点加号把工单锁到机器。合并进来的附加工序都需手动选定，不会抢走自动线的原料。",
         "",
-        "普通单机一次做一批，耗时为基础工单的两倍，额定功率为 65% 并向上取整。新车间先建一段开两路，沿主控背面再接一段开四路。每路额定功率为原配方的 90% 并向上取整。开工前按材料、能源仓额定功率和出口余量决定并行数。加工途中供电不足会降速，已开工的批次保留进度。",
-        "",
-        "先在 JEI 中找到目标机器的分类。标有手动选单的工单可以点加号锁定，也可以直接在机器里切换。冷却液要接回流，气体和液体分口走。全息图中标出的活动空间要留给压头、泵杆和托盘。",
-        "",
-        "新设备正面始终显示工艺图标。图标上下两对琥珀短灯表示在等物料、催化剂或出口腾空，红色长灯提示检查供电、科技和工况，扫光亮起表示设备已启动。",
-        "",
-        "| 单方块 | 多方块 | 新设备的解锁研究 | 工序与限制 |",
+        "| 用途 | 设备 | 对应产线或单机 | 解锁研究 |",
         "| --- | --- | --- | --- |",
     ]
-    for cell in halls + small:
-        if cell.key == "casting_pot":
-            continue  # both new machines share one table entry
-        single, hall = (cell.key, cell.source) if cell.inlet else (cell.source, cell.key)
-        left = name(single, language)
-        if cell.key == "tunnel_kiln":
-            left = name("smelter", language) + "、" + left
+    for cell in small + halls:
+        sources = []
+        for tool in data.family(cell.key):
+            if tool.source == "oritech:foundry_block":
+                sources.append("vacuum_battery")
+            elif tool.source == "refiner":
+                sources.extend(("smelter", "refiner"))
+            else:
+                sources.append(tool.source)
+        devices = "、".join(name(x, language) for x in dict.fromkeys(sources))
         detail = language["tip.sencly." + cell.key]
-        proof = language.get("plant.sencly.proof_" + cell.key)
-        if proof:
-            detail += "。" + proof
-        elif cell.programs:
-            detail += f"。先在 {cell.stages} 段{name(hall, language)}校准"
-        gate = name("tech:" + data.products["sencly:" + cell.key], language)
-        if cell.key == "casting_line":
-            gate = name("tech:" + data.products["sencly:" + single], language) + " → " + gate
-        pages.append(f"| {left} | {name(hall, language)} | {gate} | {detail} |")
+        gate = name("tech:" + cell.gate, language)
+        pages.append(f"| {detail} | {name(cell.key, language)} | {devices} | {gate} |")
     pages += [
         "",
-        "外勤整备机库的工时减半，每路额定功率为 180%。维修和带独立数据的工具升级逐件进行，保留名称、电量等信息。",
+        "### 什么时候扩建",
         "",
-        "折叠重装工位的耗时为基础工单的四倍，额定功率为 40%。每种重件须先由本队在足段数的轨道精装线上制成一件。远征复装坞仍收齐原船的 24 项物料和两种燃料。",
+        "普通单机一次一批，用时为原工单的两倍，额定功率为 65% 并向上取整。需要连续出货时，车间建一段开两路，再沿主控背面扩一段开四路。每路额定功率为原工单的 90% 并向上取整。材料、能源仓或出口空间不足会减少并行数。",
         "",
-        "驻站脉冲聚变机每炉供应 1,200 万 FE，环形聚变电站同等投料可供应 1,800 万 FE。驻站机适合间歇用电，大规模生产优先建设电站。",
+        "车间外壳和停在原位的机构表示已经成型。启动后能看到运动和灯带。图标旁的琥珀灯提示补料或清空出口，红灯提示检查供电、研究和工况。全息图标出的活动空间要留给机构。",
+        "",
+        "### 高级工单怎么开",
+        "",
+        "研究完成后，队伍在对应的大型产线实际生产一批即可解锁同类高级工单。高段数也能解锁低段工序。化工机的深度浸出和碳材沉积需要三段化工塔，晶体加工需要四段化工塔，深度分馏需要四段分馏塔。精密加工机的复合材料需要两段加工阵列，强冷和引力元件需要四段。普通工单照常运行。",
+        "",
+        "航天装配台复造重件时先在轨道精装线做出同种首件。复造用时为原工单的四倍，额定功率为 40%。整船先在船坞试车，选定整船工单后展开 24 格料位，仍需原船物料和两种燃料。",
+        "",
+        "装配厂整备装备时工时减半，每路额定功率为 180%。维修和带独立数据的工具升级逐件进行，保留名称、电量等信息。小型聚变发电机须先在环形聚变电站点火，每炉发电 1,200 万 FE，同等投料的电站可发电 1,800 万 FE。",
     ]
     pages += [
         "",

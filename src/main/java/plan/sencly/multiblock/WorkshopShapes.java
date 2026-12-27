@@ -18,31 +18,6 @@ final class WorkshopShapes {
         p.face(band);
     }
 
-    // The raised crucibles feed a central row of travelling moulds between the cooling jackets.
-    static MultiblockBlueprint casting(){
-        return make("casting_line",2,(p,n)->{
-            sill(p,3,4*n+1,1);
-            for(int bay=0;bay<n;bay++){
-                int z=2+4*bay;
-                p.box(0,1,z-1,0,1,z+2,CONVEYOR);
-                p.box(0,2,z-1,0,2,z+2,AIR);
-                for(int s:new int[]{-1,1}){
-                    p.box(s,1,z-1,s,1,z+2,LINING);
-                    p.box(s,2,z-1,s,2,z+2,CHILLER);
-                    p.box(2*s,1,z-1,2*s,2,z+1,BEAM);
-                    p.box(3*s,1,z,3*s,2,z+1,PIPE_RACK);
-                    p.post(2*s,z,3,4,HEAT_COIL);
-                    p.at(2*s,3,z-1,GLASS);
-                    p.at(2*s,3,z+1,LINING);
-                    p.at(s,3,z,LINING);
-                    p.at(2*s,5,z,DUCT);
-                    p.at(s,2,z+2,GLASS);
-                }
-                p.at(0,3,z,LINING);
-            }
-        });
-    }
-
     static MultiblockBlueprint roller() {
         return make("roller_mill",2,(p,n)->{
             sill(p,2,4*n+1,0);
@@ -59,44 +34,6 @@ final class WorkshopShapes {
                 }
                 p.box(0,3,z,0,3,z+1,AIR);
                 p.at(0,2,z+2,DUCT);
-            }
-        });
-    }
-
-    static MultiblockBlueprint tunnel() {
-        return make("tunnel_kiln",2,(p,n)->{
-            sill(p,2,5*n+1,0);
-            for(int z=1;z<=n*5;z++){
-                boolean ribs=z%5==1||z%5==0;
-                p.box(-1,1,z,1,1,z,LINING);
-                for(int s:new int[]{-1,1}){
-                    p.post(s,z,2,3,ribs?LINING:HEAT_COIL);
-                    if(ribs)p.post(s*2,z,1,2,BEAM);
-                }
-                p.at(0,2,z,AIR);
-                p.at(0,3,z,LINING);
-                if(z%5==3)p.post(0,z,4,5,DUCT);
-            }
-        });
-    }
-
-    // Counter-rotating separators over two stepped collection chutes.
-    static MultiblockBlueprint sorting() {
-        return make("sorting_gallery",2,(p,n)->{
-            sill(p,3,4*n+1,0);
-            for(int bay=0;bay<n;bay++){
-                int z=3+4*bay;
-                p.box(0,1,z-2,0,2,z+1,BUS);
-                for(int s:new int[]{-1,1}){
-                    p.disc(2*s,1,z,1,1,CASING,LIFT);
-                    p.disc(2*s,2,z,1,0,BEAM,LIFT);
-                    p.disc(2*s,3,z,1,1,GLASS,LIFT);
-                    p.at(2*s,4,z,DUCT);
-                    p.at(2*s,3,z-2,AIR);
-                    p.at(s,1,z-1,CASING);
-                    p.at(s,2,z-1,GLASS);
-                }
-                p.box(-1,3,z,1,3,z,BEAM);
             }
         });
     }
@@ -226,57 +163,6 @@ final class WorkshopShapes {
                 p.box(-1,8,z,1,8,z,BEAM);
                 p.at(0,9,z,GUIDE);
                 p.at(0,7,z+1,DUCT);
-            }
-        });
-    }
-
-    // A suit cradle under an open-front lifting arch, flanked by the two tool magazines.
-    static MultiblockBlueprint hangar() {
-        return make("service_hangar",2,(p,n)->{
-            sill(p,3,n*5+1,1);
-            for(int bay=0;bay<n;bay++){
-                int z=3+5*bay;
-                p.box(-1,1,z-2,1,1,z+2,DECK);
-                p.at(0,1,z,WORK_CELL);
-                for(int s:new int[]{-1,1}){
-                    p.box(2*s,1,z-1,2*s,4,z+1,CLEAN_CASING);
-                    p.post(2*s,z-1,2,4,GLASS);
-                    p.post(3*s,z,1,3,PIPE_RACK);
-                    p.post(3*s,z+1,1,2,PIPE_RACK);
-                    p.at(s,3,z,ARM);
-                    p.at(2*s,5,z,BEAM);
-                    p.at(s,5,z,CHILLER);
-                    p.at(2*s,5,z+1,DUCT);
-                }
-                p.box(0,5,z-1,0,5,z+1,LINE_RAIL);
-                p.post(0,z,2,3,AIR);
-                p.at(0,4,z,CLAMP);
-                p.at(0,6,z,GUIDE);
-            }
-            p.valves(3,3);
-        });
-    }
-
-    // Two assembly lanes feed a common spine. Alternate the arm side between adjacent cells.
-    static MultiblockBlueprint assembly() {
-        return make("assembly_hall",2,(p,n)->{
-            sill(p,3,n*4+1,1);
-            p.box(0,1,1,0,1,4*n+1,CONVEYOR);
-            for(int bay=0;bay<n;bay++){
-                int z=2+4*bay;
-                for(int s:new int[]{-1,1}){
-                    p.box(2*s,1,z-1,2*s,1,z+2,LOGISTICS_CASING);
-                    p.box(s,1,z-1,s,1,z+2,LINE_RAIL);
-                    p.at(2*s,2,z,WORK_CELL);
-                    p.at(2*s,2,z+1,GLASS);
-                    p.post(3*s,z+1,1,3,BEAM);
-                    p.at(3*s,1,z,BUS);
-                    p.at(2*s,3,z,DUCT);
-                    p.at(s,2,s<0?z+1:z,ARM);
-                }
-                p.box(0,2,z-1,0,2,z+2,AIR);
-                p.box(-2,3,z+1,2,3,z+1,LINE_RAIL);
-                p.at(0,4,z+1,GUIDE);
             }
         });
     }

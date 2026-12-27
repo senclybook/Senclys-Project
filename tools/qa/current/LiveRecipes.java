@@ -72,7 +72,7 @@ final class LiveRecipes {
             }
             if(type.equals("oritech:foundry"))ticks=obj.get("time").getAsInt();
             if(id.startsWith("sencly:")){
-                var pair=type.equals("oritech:foundry")?List.of("casting_pot","casting_line")
+                var pair=type.equals("oritech:foundry")?List.of("casting_pot","vacuum_battery")
                     :List.of("servo_press","press_train");
                 for(String target:pair){
                     var order=ProcessPlant.recipes(world,target).stream().filter(entry->entry.id().equals(h.id()))

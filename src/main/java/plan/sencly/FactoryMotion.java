@@ -33,6 +33,10 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
         e.registerBlockEntityRenderer(MatrixManufacturer.TYPE.get(),ctx->new MatrixLights());
     }
 
+    @SubscribeEvent public static void models(net.neoforged.neoforge.client.event.ModelEvent.RegisterAdditional e){
+        WorkshopShell.register(e);
+    }
+
     // One client cache per live controller. Values never retain a world or block entity.
     // FactoryShapes starts the risers on floor 3. The controller is on floor 1,
     // so row zero is two blocks above it, just above the sight glass.
@@ -43,7 +47,7 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
         Direction front;
         org.joml.Quaternionf orientation;
         AABB bounds;
-        int negative,positive;
+        int negative,positive,sky;
         boolean clearTop;
     }
     private static View view(BlockEntity device) {
@@ -65,7 +69,7 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
                     case "chemical_reactor" -> box.inflate(3,1,3).expandTowards(0,FIRST_RACK+ROWS,0);
                     case "blast_stack" -> box.inflate(1).expandTowards(depth.getStepX()*3,10,depth.getStepZ()*3);
                     default -> p.productionHall()
-                        ?box.inflate(3,1,3).expandTowards(depth.getStepX()*9,8,depth.getStepZ()*9):box.inflate(.2);
+                        ?box.inflate(3.5,1,3.5).expandTowards(depth.getStepX()*9,8,depth.getStepZ()*9):box.inflate(.2);
                 };
             } else if(device instanceof Fabricator m && m.station==2)
                 box=box.inflate(2).expandTowards(16*depth.getStepX(),3,16*depth.getStepZ());
@@ -104,7 +108,7 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
         if(eye.distanceToSqr(origin.getX()+.5,origin.getY()+.5,origin.getZ()+.5)>32*32)return;
         var at=origin;
         var face=style==Trail.HEAT?Direction.UP:v.front;
-        if(device instanceof ProcessPlant p && (p.station.equals("blast_stack")||p.station.equals("tunnel_kiln")
+        if(device instanceof ProcessPlant p && (p.station.equals("blast_stack")
                 ||p.station.equals("vacuum_battery"))) {
             int depth=p.station.equals("vacuum_battery")?2:3;
             int height=p.station.equals("blast_stack")?9:4;
@@ -175,9 +179,11 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
         var state=plant.getBlockState();
         boolean yard=plant.station.equals("shipyard");
         if(plant.design!=null && !state.getValue(WorkshopVisual.FORMED))return;
-        if(yard?plant.yardSignal==0:!state.getValue(WorkshopVisual.WORKING))return;
+        boolean working=state.getValue(WorkshopVisual.WORKING);
+        boolean dressed=plant.builtBays>0&&WorkshopShell.present(plant.station);
+        if(yard?plant.yardSignal==0:!working&&!dressed)return;
         var v=view(plant);
-        switch(ProcessSeries.source(plant.station)) {
+        if(working)switch(ProcessSeries.source(plant.station)) {
             case "blast_stack","vacuum_furnace","induction_furnace","refiner","oritech:foundry_block","casting_pot" -> trail(plant,v,Trail.HEAT);
             case "chemical_reactor","fractionator","electrolyzer","reaction_plant","wash_plant" -> trail(plant,v,Trail.MIST);
             case "fusion_station","sequencer","orbital_line","lithography_array","processing_array","assembler" -> trail(plant,v,Trail.LIGHT);
@@ -190,7 +196,24 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
             var p=plant.getBlockPos();
             var eye=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
             double distance=eye.distanceToSqr(p.getX()+.5,p.getY()+.5,p.getZ()+.5);
-            if(distance>(tower?48*48:32*32))return;
+            if(distance>(dressed?64*64:tower?48*48:32*32))return;
+            if(dressed){
+                // The recessed controller can be in shadow while the shell stands in daylight.
+                // Sample the roof once a second, retain the local block light and let the
+                // world lightmap handle night, rain and dimensions without a sky.
+                if(v.surveyed==Long.MIN_VALUE||now<v.surveyed||now-v.surveyed>=20){
+                    int roof=switch(plant.station){
+                        case "well_cluster" -> 9;
+                        case "press_train" -> 6;
+                        case "vacuum_battery" -> 5;
+                        default -> 4;
+                    };
+                    var top=p.relative(v.front.getOpposite(),3).above(roof);
+                    v.sky=level.hasChunkAt(top)?level.getBrightness(net.minecraft.world.level.LightLayer.SKY,top):0;
+                    v.surveyed=now;
+                }
+                light=LightTexture.pack(LightTexture.block(light),Math.max(v.sky,LightTexture.sky(light)));
+            }
             if(!hall&&(v.surveyed==Long.MIN_VALUE || now<v.surveyed || now>=v.surveyed+(tower?30:10))) {
                 boolean first=v.surveyed==Long.MIN_VALUE;
                 v.surveyed=now-(first?Math.floorMod(p.hashCode(),tower?30:10):0);
@@ -207,7 +230,7 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
             dock(plant.yardSignal,time,pose,buffers,light);
         }else if(mine)excavators(time,pose,buffers,light);
         else if(tower)reflux(v,time,pose,buffers,light);
-        else if(hall)WorkshopMotion.render(plant,time,pose,buffers,light);
+        else if(hall)WorkshopMotion.render(plant,time,pose,buffers,light,overlay,working);
         else rotor(time,pose,buffers,light);
         pose.popPose();
     }

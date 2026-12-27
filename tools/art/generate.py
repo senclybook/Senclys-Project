@@ -173,11 +173,36 @@ def content(path):
     return data.replace(b"\r\n", b"\n") if path.suffix in {".json", ".mcmeta"} else data
 
 
+def unused_workcells():
+    """Only complete dial sets owned by workcell_models are eligible for explicit pruning."""
+    root = RESOURCES / "assets/sencly"
+    names = (root / "lang/zh_cn.json").read_text("utf8")
+    for path in sorted((root / "models/block").glob("dial_*_running.json")):
+        key = path.stem[5:-8]
+        if not key or not key.replace("_", "").isalnum() or key in workcell_models.DEVICES:
+            continue
+        if f'"block.sencly.{key}"' in names or (RESOURCES / f"data/sencly/loot_table/blocks/{key}.json").exists():
+            continue
+        state = root / f"blockstates/{key}.json"
+        if not state.is_file() or "sencly:block/workcell_waiting" not in state.read_text("utf8"):
+            continue
+        files = [path, state, root / f"models/block/{key}.json", root / f"models/item/{key}.json",
+                 root / f"textures/block/dial_{key}.png", root / f"textures/block/{path.stem}.png",
+                 root / f"textures/block/{path.stem}.png.mcmeta"]
+        if any(not f.is_file() or f.is_symlink() or not f.resolve().is_relative_to(root.resolve()) for f in files):
+            raise ValueError(f"Unexpected dial set: {key}")
+        yield from files
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--write", action="store_true", help="Apply updates in src/main/resources")
     cli.add_argument("--sheet", type=Path, help="Optional contact sheet for stock items")
+    cli.add_argument("--prune-workcells", action="store_true", help="Remove complete, unused machine dial sets with --write")
     args = cli.parse_args()
+    stale = list(unused_workcells())
+    if stale and not (args.write and args.prune_workcells):
+        raise SystemExit(f"{len(stale)} unused workcell assets. Inspect before running --write --prune-workcells.")
     with tempfile.TemporaryDirectory(prefix="sencly-factory-") as folder:
         staging = Path(folder)
         render(staging, args.sheet.resolve() if args.sheet else None, export=args.write)
@@ -196,6 +221,8 @@ def main():
             target = RESOURCES / path
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(staging / path, target)
+        for path in stale:
+            path.unlink()
         print(f"Workshop assets: {len(files)} generated, {len(changed)} updates.")
 
 

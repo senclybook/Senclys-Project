@@ -21,7 +21,15 @@ final class PlantMenu extends AbstractContainerMenu {
         this(n,inv,plant,new ContainerData(){
             @Override public int get(int i){
                 var w=plant.work;
-                if(i==FLAGS)return (w.held?1:0)|(w.paid()?2:0);
+                if(i==FLAGS){
+                    int flags=(w.held?1:0)|(w.paid()?2:0);
+                    if(w.state==PlantWork.Status.LOCKED&&plant.getLevel() instanceof net.minecraft.server.level.ServerLevel world){
+                        int index=w.displayedIndex();
+                        var jobs=plant.jobs();
+                        if(index>=0&&index<jobs.size())flags|=plant.gate(world,jobs.get(index).value()).ordinal()<<2;
+                    }
+                    return flags;
+                }
                 if(i>FLAGS){
                     int demand=w.displayedDemand(i<=FLAGS+2?1:w.batch);
                     return (i-FLAGS)%2==1?demand&32767:demand>>>15;
@@ -57,7 +65,7 @@ final class PlantMenu extends AbstractContainerMenu {
         for(int i=0;i<PlantStock.BUILD;i++){
             final int slot=i;
             addSlot(new Slot(stock,i,ix(i),iy(i)){
-                @Override public boolean isActive(){return slot<8||ProcessSeries.dock(station());}
+                @Override public boolean isActive(){return slot<8||wideDeck();}
                 @Override public boolean mayPlace(ItemStack stack){return isActive()&&stock.canPlaceItem(slot,stack);}
             });
         }
@@ -72,6 +80,10 @@ final class PlantMenu extends AbstractContainerMenu {
         addDataSlots(fields);
     }
     int val(int i){return data.get(i);}
+    ProcessPlant.Gate orderGate(){
+        var values=ProcessPlant.Gate.values();
+        return values[Math.clamp(val(FLAGS)>>>2,0,values.length-1)];
+    }
     boolean held(){return (val(FLAGS)&1)!=0;}
     boolean paid(){return (val(FLAGS)&2)!=0;}
     int singleDemand(){return large(FLAGS+1);}
@@ -82,6 +94,15 @@ final class PlantMenu extends AbstractContainerMenu {
     RecipeHolder<ProcessRecipe> shown(){
         var jobs=ProcessPlant.recipes(owner.player.level(),station());
         return val(2)>=0&&val(2)<jobs.size()?jobs.get(val(2)):null;
+    }
+    boolean wideDeck(){
+        if(ProcessSeries.dock(station()))return true;
+        if(!station().equals("orbital_bench"))return false;
+        var h=shown();
+        if(h!=null&&h.value().dock())return true;
+        // Leave every occupied slot accessible when the player switches back to a parts job.
+        for(int i=8;i<PlantStock.BUILD;i++)if(!stock.getItem(i).isEmpty())return true;
+        return false;
     }
     boolean hasFluid(FluidStack fluid){
         for(int i=0;i<4;i++)if(FluidStack.isSameFluidSameComponents(tank(i),fluid))return true;

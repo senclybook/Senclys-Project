@@ -74,11 +74,11 @@ public final class WorkshopGear {
     }
     // A repair or transfer of charge, enchantments or a name must have a single owner.
     static boolean individual(ProcessRecipe recipe){
-        return recipe.station().equals("service_hangar") && (service(recipe)
+        return recipe.equipment() && (service(recipe)
             ||recipe.inputs().stream().anyMatch(s->s.getMaxStackSize()==1));
     }
     static boolean service(ProcessRecipe recipe){
-        return ProcessSeries.source(recipe.station()).equals("equipment_bench")&&recipe.inputs().size()==2&&recipe.products().size()==1
+        return recipe.equipment()&&recipe.inputs().size()==2&&recipe.products().size()==1
             &&recipe.inputs().getFirst().is(recipe.products().getFirst().getItem())
             &&recipe.inputs().get(1).is(ProductionParts.item("service_kit"));
     }
@@ -94,7 +94,7 @@ public final class WorkshopGear {
             stack.getMaxDamage()-1).withStyle(wornOut(stack)?net.minecraft.ChatFormatting.RED:net.minecraft.ChatFormatting.GRAY));
     }
     static ItemStack upgrade(ProcessRecipe job,ItemStack product,List<ItemStack> used){
-        if(!ProcessSeries.source(job.station()).equals("equipment_bench")||used.isEmpty())return product;
+        if(!job.equipment()||used.isEmpty())return product;
         var source=used.getFirst();
         if(service(job)){
             var repaired=source.copyWithCount(1);repaired.setDamageValue(0);return repaired;

@@ -136,7 +136,7 @@ final class PlantWork {
         if(count>1&&WorkshopGear.individual(r))
             return Status.STAGE;
         if(!r.deposit().isEmpty()&&deposit(world,r,count)==null)return Status.DEPOSIT;
-        if(ProcessSeries.dock(plant.station)){
+        if(r.dock()){
             for(int i=PlantStock.OUTPUT;i<PlantStock.SIZE;i++)if(!plant.itemsPort.stacks.get(i).isEmpty())return Status.PRODUCT;
         }
         if(!plant.itemsPort.supplied(r,count))return Status.INPUT;
@@ -304,7 +304,7 @@ final class PlantWork {
             }
             return Status.WORKING;
         }
-        if(ProcessSeries.dock(plant.station)&&progress>=goal*9L/10)return Status.TEST;
+        if(r.dock()&&progress>=goal*9L/10)return Status.TEST;
         return draw<need?Status.BROWNOUT:Status.WORKING;
     }
     private boolean complete(ServerLevel world,ProcessRecipe r){
@@ -359,6 +359,10 @@ final class PlantWork {
         if(!key(r).isEmpty())catalystWear.put(key(r),items.wear());
         clear();plant.setChanged();
         Research.record(world,plant.team,"operate_"+plant.station);
+        // A paid run on the full-size line commissions its grade for the whole team.
+        if(plant.design!=null&&ProcessSeries.calibrates(plant.station))
+            for(int stage=2;stage<=plant.tiers;stage++)
+                Research.record(world,plant.team,ProcessSeries.commissioned(plant.station,stage));
         Research.record(world,plant.team,DispatchGuide.operation(ResourceLocation.parse(completed)));
         for(var out:r.products()){
             Research.produced(world,plant.team,out);

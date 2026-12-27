@@ -1,6 +1,6 @@
 {
   "type": "sencly:process",
-  "station": "tunnel_kiln",
+  "station": "vacuum_battery",
   "requires": "metallurgy",
   "ticks": 20,
   "rate": 90,

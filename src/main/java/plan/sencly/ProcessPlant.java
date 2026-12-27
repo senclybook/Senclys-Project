@@ -308,16 +308,14 @@ class ProcessPlant extends BaseContainerBlockEntity implements IEnergyStorage,Wo
                 if(current.version()==1)gridLimit=Math.max(1000,gridLimit);
                 channels=switch(station){
                     case "processing_array" -> 2*tiers;
-                    case "chemical_reactor" -> tiers>=3?2:1;
+                    case "chemical_reactor" -> ChemicalTower.channels(current.version(),tiers);
                     case "reaction_plant","wash_plant" -> 2;
                     case "mining_field" -> 3;
                     default -> 1;
                 };
             }
             if(before!=formed){invalidateCapabilities();setChanged();}
-            var state=getBlockState();
-            var next=state.setValue(WorkshopVisual.FORMED,formed).setValue(ProcessMachines.Controller.FACING,Direction.valueOf(front.name()));
-            if(state!=next)world.setBlock(worldPosition,next,Block.UPDATE_CLIENTS);
+            MultiblockVisual.setFormed(world,worldPosition,formed,front);
             return result;
         }
     }

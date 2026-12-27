@@ -64,7 +64,9 @@ final class FactoryShapes {
         });
     }
 
-    static MultiblockBlueprint tower(boolean chemical){
+    static MultiblockBlueprint tower(boolean chemical){return tower(chemical,1);}
+    // Pre-extension towers had a movable cap. Freeze it at its installed height.
+    static MultiblockBlueprint tower(boolean chemical,int anchor){
         return make(chemical?"chemical_tower":"matrix_tower",4,(p,t)->{
             p.disc(0,0,2,2,1,BEAM,CASING);
             if(!chemical){
@@ -84,24 +86,38 @@ final class FactoryShapes {
                 p.disc(0,2,2,2,1,CHEM_CASING,COLUMN);
                 for(int dx:new int[]{-2,2})p.at(dx,2,2,GLASS);
                 p.disc(0,3,2,2,2,BEAM,CHEM_CASING);
-                for(int n=0;n<t;n++) {
+                int sections=Math.min(t,anchor);
+                for(int n=0;n<sections;n++) {
                     int y=4+n*2;
                     p.disc(0,y,2,1,0,CHEM_CASING,COLUMN);
                     p.at(0,y,1,GLASS);
                     p.disc(0,y+1,2,1,0,BEAM,COLUMN);
                 }
-                int cap=4+t*2;
+                int cap=4+sections*2;
                 p.disc(0,cap,2,1,0,CHILLER,DUCT);
                 for(int x:new int[]{-2,2})p.post(x,2,3,cap-1,PIPE_RACK);
                 p.at(0,cap+1,2,DUCT);
                 p.valves(2,2);
+                // A separate jacket and tray sit over the previous exhaust. No cap is moved.
+                for(int n=sections;n<t;n++){
+                    int y=cap+2+(n-sections)*4;
+                    for(int x:new int[]{-2,2}){
+                        p.post(x,2,y-2,y+1,PIPE_RACK);
+                        p.at(x,y,1,x<0?LIQUID_IN:LIQUID_OUT);
+                    }
+                    p.disc(0,y,2,1,0,CHEM_CASING,COLUMN);
+                    p.at(0,y,1,GLASS);
+                    p.disc(0,y+1,2,1,0,BEAM,COLUMN);
+                    p.disc(0,y+2,2,1,0,CHILLER,DUCT);
+                    p.at(0,y+3,2,DUCT);
+                }
             }
             p.face(0);
         });
     }
 
     static MultiblockBlueprint furnace(boolean blast){
-        return make(blast?"blast_stack":"induction_furnace",1,(p,t)->{
+        return make(blast?"blast_stack":"induction_furnace",blast?1:3,(p,t)->{
             if(!blast){
                 p.disc(0,0,2,2,1,BEAM,CASING);
                 p.disc(0,1,2,2,1,LINING,CASING);
@@ -112,6 +128,7 @@ final class FactoryShapes {
                 p.disc(0,4,2,1,1,CHILLER,DUCT);
                 p.at(0,1,4,DUCT);
                 p.face(0);
+                annexes(p,t,false);
             }else{
                 p.disc(0,0,3,3,2,BEAM,LINING);
                 for(int y=1;y<=3;y++)p.disc(0,y,3,3,2,y==2?BEAM:LINING,LINING);
@@ -129,7 +146,7 @@ final class FactoryShapes {
         });
     }
     static MultiblockBlueprint optics(){
-        return make("lithography_array",1,(p,t)->{
+        return make("lithography_array",3,(p,t)->{
             p.box(-2,0,0,2,0,4,CLEAN_CASING);
             for(int y=1;y<=2;y++){
                 p.disc(0,y,2,2,1,y==1?CLEAN_CASING:GLASS,AIR);
@@ -143,9 +160,26 @@ final class FactoryShapes {
             }
             p.at(0,1,4,SERVICE);
             p.face(1);
+            annexes(p,t,true);
         });
     }
-    static MultiblockBlueprint line(){
+    // One self-contained process bay on the left, then its mirror on the right.
+    private static void annexes(Plan p,int tiers,boolean clean){
+        for(int n=1;n<tiers;n++){
+            int x=n==1?-4:4;
+            p.disc(x,0,2,1,0,clean?CLEAN_CASING:BEAM,BUS);
+            p.disc(x,1,2,1,0,clean?CLEAN_CASING:LINING,clean?OPTICS:CASING);
+            p.at(x,0,1,POWER_PORT);
+            p.at(x,1,1,n==1?INLET:OUTLET);
+            p.disc(x,2,2,1,0,clean?GLASS:HEAT_COIL,AIR);
+            p.disc(x,3,2,1,0,clean?CLEAN_CASING:LINING,clean?FILTER:AIR);
+            p.at(x,3,1,GLASS);
+            if(clean)p.at(x,2,3,OPTICS);
+            p.disc(x,4,2,1,1,CHILLER,clean?FILTER:DUCT);
+        }
+    }
+    static MultiblockBlueprint line(){return line(1);}
+    static MultiblockBlueprint line(int anchor){
         return make("orbital_line",4,(p,t)->{
             int last=4+t*3;
             p.box(-2,0,0,2,0,last,LOGISTICS_CASING);
@@ -165,8 +199,12 @@ final class FactoryShapes {
                 }
             }
             p.box(-2,1,0,2,1,0,BEAM);p.face(1);
-            p.at(1,1,2,LINE_RAIL);p.at(0,1,last,OUTLET);
-            p.at(0,0,last,POWER_PORT);
+            p.at(1,1,2,LINE_RAIL);
+            // Keep each old loading bay and power connection as an intermediate station.
+            for(int z=4+3*Math.min(anchor,t);z<=last;z+=3){
+                p.at(0,1,z,OUTLET);
+                p.at(0,0,z,POWER_PORT);
+            }
         });
     }
     static MultiblockBlueprint mine(){

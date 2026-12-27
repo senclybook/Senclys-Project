@@ -18,7 +18,11 @@ import plan.sencly.multiblock.MultiblockBlueprint.*;
 
 /** Orthographic model viewer shared by the survey console and recipe browser. */
 public final class AssemblyView {
-    public static final int WHOLE=0, SLICE=1, CUT=2;
+    public static final int WHOLE=0, SLICE=1, CUT=2, MISSING=3, DELTA=4;
+    private Set<Pos> absent=Set.of(), additions=Set.of();
+    void survey(Set<Pos> missing,Set<Pos> delta){
+        absent=Set.copyOf(missing);additions=Set.copyOf(delta);previous=null;
+    }
     public record Drawing(int tiers,int layer,int mode,SitePalette choices,float yaw,float pitch,float zoom,String focus) {}
     private static final Map<String,Drawing> BOOKMARKS=new HashMap<>();
     static void forget(){BOOKMARKS.clear();}
@@ -30,6 +34,7 @@ public final class AssemblyView {
     public float yaw=147,pitch=27,zoom=1;
     public String focus="";
     public Slot hovered;
+    Pos fault;
     private List<Slot> previous;
     private String previousFocus;
     private int previousMode,previousLayer;
@@ -72,9 +77,11 @@ public final class AssemblyView {
         cells.clear();
         int x0=128,y0=128,z0=128,x1=-128,y1=-128,z1=-128;
         var present=new HashMap<Pos,Role>();
-        for(Slot s:slots)if(s.solid()&&(mode==WHOLE||mode==3||mode==SLICE&&s.ly()==layer||mode==CUT&&s.ly()<=layer)){
+        for(Slot s:slots)if(s.solid()&&(mode==WHOLE||mode==MISSING||mode==DELTA||mode==SLICE&&s.ly()==layer||mode==CUT&&s.ly()<=layer)){
             x0=Math.min(x0,s.lx());y0=Math.min(y0,s.ly());z0=Math.min(z0,s.lz());
             x1=Math.max(x1,s.lx());y1=Math.max(y1,s.ly());z1=Math.max(z1,s.lz());
+            // Fit to the entire outline, even if the last missing block is a single corner.
+            if(mode==DELTA&&!additions.contains(s.local())||mode==MISSING&&!absent.contains(s.local()))continue;
             if(focus.isEmpty()||focus.equals(s.preferredBlockId())||s.role()==Role.CONTROLLER)present.put(s.local(),s.role());
         }
         cx=(x0+x1+1)*.5f;cy=(y0+y1+1)*.5f;cz=(z0+z1+1)*.5f;
@@ -93,7 +100,7 @@ public final class AssemblyView {
     public void draw(GuiGraphics g,List<Slot> slots,int x,int y,int width,int height,double mx,double my){
         prepare(slots);
         hovered=null;
-        if(cells.isEmpty())return;
+        if(cells.isEmpty()&&fault==null)return;
         var rot=new Matrix4f().rotate(Axis.XP.rotationDegrees(pitch)).rotate(Axis.YP.rotationDegrees(yaw));
         float extentX=Math.abs(rot.m00())*spanX+Math.abs(rot.m10())*spanY+Math.abs(rot.m20())*spanZ;
         float extentY=Math.abs(rot.m01())*spanX+Math.abs(rot.m11())*spanY+Math.abs(rot.m21())*spanZ;
@@ -133,6 +140,15 @@ public final class AssemblyView {
             g.flush();
         }finally{
             pose.popPose();g.disableScissor();Lighting.setupFor3DItems();
+        }
+        if(fault!=null&&focus.isEmpty()&&(mode!=SLICE||fault.y()==layer)&&(mode!=CUT||fault.y()<=layer)){
+            rot.transformPosition(delta.set(fault.x()+.5f-cx,fault.y()+.5f-cy,fault.z()+.5f-cz));
+            int px=Math.round(midX+delta.x*size),py=Math.round(midY-delta.y*size);
+            int r=Math.clamp(Math.round(.65f*size),3,10);
+            if(px-r>=x&&px+r<x+width&&py-r>=y&&py+r<y+height){
+                pose.pushPose();pose.translate(0,0,340);
+                g.renderOutline(px-r,py-r,2*r+1,2*r+1,0xffffb447);pose.popPose();
+            }
         }
         if(hovered!=null){
             pose.pushPose();pose.translate(0,0,350);

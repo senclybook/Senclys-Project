@@ -20,13 +20,13 @@ final class WorkshopVisual {
         var before=level.getBlockState(pos);
         if(!before.hasProperty(WORKING)||!before.hasProperty(SIGNAL))return;
         var after=before.setValue(WORKING,active).setValue(SIGNAL,active?0:signal);
-        if(before!=after)level.setBlock(pos,after,Block.UPDATE_CLIENTS);
+        if(before!=after && MultiblockVisual.allowLamp(level,pos))level.setBlock(pos,after,Block.UPDATE_CLIENTS);
     }
 
     static void set(Level world, BlockPos pos, boolean active) {
         if (!(world instanceof ServerLevel server)) return;
         var state = server.getBlockState(pos);
-        if (state.hasProperty(WORKING) && state.getValue(WORKING) != active) {
+        if (state.hasProperty(WORKING) && state.getValue(WORKING) != active && MultiblockVisual.allowLamp(server,pos)) {
             server.setBlock(pos, state.setValue(WORKING, active), Block.UPDATE_CLIENTS);
         }
     }

@@ -109,8 +109,7 @@ final class Fabricator extends BaseContainerBlockEntity implements MultiblockHos
                 }
             }
             limit=Math.min(64000,limit);
-            if(!result.itemHatches().isEmpty()&&limit>0)lanes=station==2?sections:1;
-            if(MultiblockHost.version(this)==1&&lanes>0)lanes=Math.min(2,result.energyHatches().size());
+            if(!result.itemHatches().isEmpty()&&limit>0)lanes=IndustrialWorks.lanes(this,result.energyHatches().size());
         }
         if (formed && front!=result.facing()) {
             front=result.facing();
@@ -126,10 +125,7 @@ final class Fabricator extends BaseContainerBlockEntity implements MultiblockHos
                 if(!phase)break;
             }
         }
-        var block=getBlockState();
-        var next=block.setValue(WorkshopVisual.FORMED,formed).setValue(
-            net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING,Direction.valueOf(front.name()));
-        if(next!=block)world.setBlock(worldPosition,next,net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+        MultiblockVisual.setFormed(world,worldPosition,formed,front);
         var fresh=recipes(world,station);
         boolean changed=fresh.size()!=jobs.size();
         for (int i=0;!changed && i<jobs.size();i++) changed=fresh.get(i).value()!=jobs.get(i).value();
@@ -214,7 +210,7 @@ final class Fabricator extends BaseContainerBlockEntity implements MultiblockHos
         if(recipe.hot()&&!phase)return Status.HEAT;
         if(recipe.sections()>sections&&MultiblockHost.version(this)!=1)return Status.SECTIONS;
         if(lanes<n)return Status.SECOND_PORT;
-        if(maxPort<recipe.rate()||limit<recipe.rate()*n)return Status.UNDERVOLTAGE;
+        if(maxPort<recipe.rate()||limit<IndustrialWorks.cost(this,recipe.rate()*n,running.isEmpty()?0:unit))return Status.UNDERVOLTAGE;
         if(!supplied(recipe,n))return Status.INPUT;
         if(!fits(recipe,n))return Status.OUTPUT;
         return Status.READY;
@@ -241,7 +237,7 @@ final class Fabricator extends BaseContainerBlockEntity implements MultiblockHos
         }
         var status=ready(world,recipe,batch);
         if(status!=Status.READY)return status;
-        int rate=recipe.rate()*batch;
+        int rate=IndustrialWorks.cost(this,recipe.rate()*batch,running.isEmpty()?0:unit);
         if(unit!=rate){
             if(unit!=0)progress=credit=0;
             unit=rate;

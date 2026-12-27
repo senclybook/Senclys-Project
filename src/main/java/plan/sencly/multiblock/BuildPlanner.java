@@ -7,6 +7,30 @@ import static plan.sencly.multiblock.MultiblockBlueprint.isAir;
 /** Immutable bill of changes. Supply, preview and execution all use this allocation. */
 public final class BuildPlanner {
     private BuildPlanner(){}
+    /** A moved part needs a new position in the projection even if its material is recovered. */
+    public static boolean isAddition(MultiblockBlueprint bp,int target,Slot slot){
+        return bp.contains(target,slot)&&!bp.contains(target-1,slot);
+    }
+    public static boolean expandsInPlace(Site previous,Site target){
+        if(previous==null||previous.blueprint!=target.blueprint||previous.tiers>=target.tiers
+                ||!previous.origin.equals(target.origin)||previous.facing!=target.facing)return false;
+        for(var slot:previous.blueprint.slotsForTiers(previous.tiers))
+            if(!target.blueprint.contains(target.tiers,slot))return false;
+        return true;
+    }
+    /** Shopping list, excluding the installed controller and crediting reusable prior materials. */
+    public static Map<String,Integer> deltaMaterials(MultiblockBlueprint bp,int target,SitePalette palette){
+        if(target<1||target>bp.maxTiers()||!palette.valid(bp,target))throw new IllegalArgumentException("Invalid stage");
+        var amounts=new LinkedHashMap<String,Integer>();
+        for(int tier=target;tier>=Math.max(1,target-1);tier--){
+            for(Slot s:bp.slotsForTiers(tier))if(s.material()){
+                var pin=palette.pinned(s);
+                amounts.merge(pin==null?s.preferredBlockId():pin,tier==target?1:-1,Integer::sum);
+            }
+        }
+        amounts.values().removeIf(n->n<=0);
+        return Collections.unmodifiableMap(amounts);
+    }
     public enum State {
         PRESENT, MISSING, SHORT, OCCUPIED, DENIED, UNLOADED, RECOVER, REPLACE, ORIENTATION;
         public boolean blocked(){
@@ -48,6 +72,7 @@ public final class BuildPlanner {
         if(!palette.valid(target.blueprint,target.tiers))throw new IllegalArgumentException("Selection does not fit this design");
         var slots=target.slots();
         var old=previous==null?Map.<Pos,Slot>of():previous.slots();
+        boolean expansion=expandsInPlace(previous,target);
         var grid=new LinkedHashMap<Pos,Slot>(slots);
         if(layer==null)for(var e:old.entrySet())if(e.getValue().material())
             grid.putIfAbsent(e.getKey(),new Slot(0,0,0,Role.AIR));
@@ -60,11 +85,17 @@ public final class BuildPlanner {
         var rows=new ArrayList<Line>();
         List<Integer> take=new ArrayList<>();
         String coil=null;
+        if(expansion)for(var e:old.entrySet())if(e.getValue().role()==Role.HEAT_COIL){
+            coil=survey.blockAt(e.getKey());
+            break;
+        }
         int coilDemand=0;
         for(var e:grid.entrySet()){
             Slot s=e.getValue();Pos p=e.getKey();
             if(layer!=null&&s.ly()!=layer)continue;
-            String actual=survey.blockAt(p),pin=palette.pinned(s);
+            // A JEI drawing pins the new sockets only. Do not remove installed higher-rated hatches.
+            String actual=survey.blockAt(p),pin=expansion&&old.containsKey(p)?null:palette.pinned(s);
+            if(expansion&&s.role()==Role.HEAT_COIL&&coil!=null)pin=coil;
             String want=pin==null?s.preferredBlockId():pin;
             State state;
             if(actual.equals("minecraft:barrier")&&!survey.allowed(p))state=State.UNLOADED;
@@ -83,7 +114,7 @@ public final class BuildPlanner {
             else {
                 boolean remove=!isAir(actual);
                 Slot before=old.get(p);
-                boolean reusable=before!=null&&before.material()&&previous.blueprint.accepts(before,actual)
+                boolean reusable=!expansion&&before!=null&&before.material()&&previous.blueprint.accepts(before,actual)
                     &&survey.reusable(p);
                 if(remove&&!reusable||s.solid()&&!survey.fits(p,want))state=State.OCCUPIED;
                 else {
@@ -105,6 +136,8 @@ public final class BuildPlanner {
             var line=rows.get(index);Slot s=slots.get(line.pos);
             String selected=null;
             var pin=palette.pinned(s);
+            // A furnace bay must use the same winding as its verified, still-running neighbour.
+            if(expansion&&s.role()==Role.HEAT_COIL&&coil!=null)pin=coil;
             for(String option:pin==null?s.options():List.of(pin)){
                 if(coil!=null&&s.role()==Role.HEAT_COIL&&!coil.equals(option))continue;
                 if(!survey.canUse(option))continue;

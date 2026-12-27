@@ -6,6 +6,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import plan.sencly.multiblock.MultiblockBlueprint.Facing;
+import plan.sencly.multiblock.MultiblockHost;
+import plan.sencly.multiblock.SiteCadence;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -15,6 +17,15 @@ import net.minecraft.world.level.block.Block;
 /** Pushes multiblock formed/unformed state to the controller blockstate and clients, with a one-shot formation flash. */
 final class MultiblockVisual {
     private MultiblockVisual() {}
+    // A replacement controller at the same position starts with fresh clocks.
+    private static final java.util.Map<MultiblockHost,SiteCadence.Lamp> SHELLS = new java.util.WeakHashMap<>();
+    private static final java.util.Map<MultiblockHost,SiteCadence.Lamp> LAMPS = new java.util.WeakHashMap<>();
+
+    /** Called only for a proposed state change. Single-block machines keep their original timing. */
+    static boolean allowLamp(ServerLevel server, BlockPos pos) {
+        return !(server.getBlockEntity(pos) instanceof MultiblockHost host)
+            || LAMPS.computeIfAbsent(host, ignored -> new SiteCadence.Lamp()).allow(server.getGameTime());
+    }
 
     static Facing front(BlockState state) {
         return Facing.valueOf(state.getOptionalValue(BlockStateProperties.HORIZONTAL_FACING).orElse(Direction.NORTH).name());
@@ -28,6 +39,8 @@ final class MultiblockVisual {
         if(formed && next.hasProperty(BlockStateProperties.HORIZONTAL_FACING))
             next=next.setValue(BlockStateProperties.HORIZONTAL_FACING,Direction.valueOf(facing.name()));
         if(next==state)return;
+        if (state.getValue(WorkshopVisual.FORMED) != formed && server.getBlockEntity(pos) instanceof MultiblockHost host
+            && !SHELLS.computeIfAbsent(host, ignored -> new SiteCadence.Lamp()).allow(server.getGameTime())) return;
         server.setBlock(pos,next,Block.UPDATE_CLIENTS);
         if (formed && !state.getValue(WorkshopVisual.FORMED)) {
             server.sendParticles(ParticleTypes.END_ROD, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5,

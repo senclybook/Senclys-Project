@@ -77,7 +77,7 @@ public final class ProductionScreen extends Screen {
     }
     @Override public boolean keyPressed(int keyCode,int scanCode,int modifiers) {
         if(!capacity.isFocused() && OPEN.matches(keyCode,scanCode)) { onClose(); return true; }
-        if(keyCode==GLFW.GLFW_KEY_ENTER || keyCode==GLFW.GLFW_KEY_KP_ENTER) { FxSounds.Client.click(); save(); return true; }
+        if(keyCode==GLFW.GLFW_KEY_ENTER || keyCode==GLFW.GLFW_KEY_KP_ENTER) { ControlDeck.click(); save(); return true; }
         return super.keyPressed(keyCode,scanCode,modifiers);
     }
     void preset(Production p) {
@@ -106,6 +106,11 @@ public final class ProductionScreen extends Screen {
         onClose();
     }
     @Override public void render(GuiGraphics g,int mx,int my,float partial) {
+        g.fill(0,0,width,height,VEIL);
+        try(var panel=enter(g,mx,my)){drawDeck(g,mx,my,partial);}
+        presetTip(g,mx,my);
+    }
+    private void drawDeck(GuiGraphics g,int mx,int my,float partial) {
         var p=settings();
         apply.active=p.valid();
         super.render(g,mx,my,partial);
@@ -130,7 +135,8 @@ public final class ProductionScreen extends Screen {
         }
         fit(g,summary,x+10,y+h-46,W-20,p.valid()?TEAL:ROSE);
         fit(g,tr("settings.explain"),x+10,y+h-35,W-20,FAINT);
-        // Preset hover tooltips
+    }
+    private void presetTip(GuiGraphics g,int mx,int my) {
         if(btnFree!=null && btnFree.isHovered()) {
             g.renderComponentTooltip(font,java.util.List.of(
                 tr("settings.free"),tr("settings.free.desc")),mx,my);
@@ -143,7 +149,6 @@ public final class ProductionScreen extends Screen {
         }
     }
     @Override public void renderBackground(GuiGraphics g,int mx,int my,float partial) {
-        g.fill(0,0,width,height,VEIL);
         frame(g,x,y,W,h,settings().valid()?TEAL:ROSE);
         for(int i=0;i<5;i++){
             int tint=i==0&&!settings().valid()?ROSE:i==3&&infinite?FAINT:BLUE;

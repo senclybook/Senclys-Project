@@ -90,7 +90,7 @@ public final class TeamTechScreen extends Screen {
             if (mx >= tx && mx < tx + CONSOLE_TAB_W) {
                 if (i == activeIndex) return true;
                 var mc = Minecraft.getInstance();
-                FxSounds.Client.click();
+                ControlDeck.click();
                 if (i == 0) PacketDistributor.sendToServer(new TeamTechNet.OpenRequest());
                 else if (i == 1) PacketDistributor.sendToServer(new FactoryTelemetry.Request(true));
                 else if (i == 2) mc.setScreen(new ProductionScreen());
@@ -223,7 +223,7 @@ public final class TeamTechScreen extends Screen {
     private void submitSelected(){
         var n=selected();
         if(n!=null && reason(n).isEmpty()){
-            FxSounds.Client.click();
+            ControlDeck.click();
             send((queue()?"+":"")+n.id());
             waiting=80;
             noticeTicks=0;
@@ -241,7 +241,7 @@ public final class TeamTechScreen extends Screen {
             page(keyCode==GLFW.GLFW_KEY_PAGE_UP?-1:1);return true;
         }
         if(keyCode==GLFW.GLFW_KEY_TAB){
-            FxSounds.Client.click();
+            ControlDeck.click();
             tab=(tab+1)%3;
             selectNext();
             return true;
@@ -283,17 +283,17 @@ public final class TeamTechScreen extends Screen {
     @Override public boolean mouseClicked(double mx,double my,int key){
         if(key!=0) return false;
         if(clickConsoleBar(x,y,0,mx,my)) return true;
-        if(inside(mx,my,x+w-20,y,20,20)){FxSounds.Client.click();onClose();return true;}
-        if(tab==CAT_TECH && inside(mx,my,x+198,y,64,20)) { FxSounds.Client.click();page(mx<x+230?-1:1);return true; }
+        if(inside(mx,my,x+w-20,y,20,20)){ControlDeck.click();onClose();return true;}
+        if(tab==CAT_TECH && inside(mx,my,x+198,y,64,20)) { ControlDeck.click();page(mx<x+230?-1:1);return true; }
         if(inside(mx,my,x,y,195,20)){
-            FxSounds.Client.click();
+            ControlDeck.click();
             tab=Math.min(2,(int)(mx-x)/65);
             selectNext();
             return true;
         }
         int cw=cardWidth();
         for(var n:visible()) if(inside(mx,my,left(n),top(n),cw,boxHeight())){
-            FxSounds.Client.click();
+            ControlDeck.click();
             long now=System.currentTimeMillis();
             boolean dbl=n.id().equals(lastClickId) && now-lastClickAt<320;
             lastClickId=n.id();
@@ -379,8 +379,7 @@ public final class TeamTechScreen extends Screen {
         for(int i=0;i<TABS.length;i++){
             int tx=x+i*65;
             boolean hover=inside(mx,my,tx,y,65,20);
-            center(g,tr("tech."+TABS[i]),tx+11,y+6,52,hover?ICE:tab==i?BLUE:FAINT);
-            if(hover||tab==i)g.fill(tx+11,y+(hover?18:19),tx+63,y+20,tab==i?BLUE:FAINT);
+            headerTab(g,tx,y,65,20,tr("tech."+TABS[i]),tab==i,hover);
         }
         if(tab==CAT_TECH){
             button(g,x+198,y+3,64,14,Component.literal("‹ "+(page+1)+"/"+pages()+" ›"),BLUE,
@@ -428,6 +427,8 @@ public final class TeamTechScreen extends Screen {
 
     private void node(GuiGraphics g,Node n,boolean over,int pulse){
         int a=left(n),b=top(n),bw=cardWidth(),bh=boxHeight();
+        float light=glow(g,a,b,bw,bh,over);
+        b+=press(g,a,b,bw,bh);
         boolean focus=n.id().equals(selection);
         String status=state(n);
         int ink=ink(status);
@@ -438,8 +439,8 @@ public final class TeamTechScreen extends Screen {
         };
         if(n.done()||status.equals("ready")||focus)
             g.renderOutline(a-1,b-1,bw+2,bh+2,(focus?BLUE:border)&0xffffff|0x4a000000);
-        plate(g,a,b,bw,bh,over?ICE:focus?BLUE:border);
-        plate(g,a+1,b+1,bw-2,bh-2,focus||over?RAISED:n.done()?PANEL:WELL);
+        plate(g,a,b,bw,bh,blend(focus?BLUE:border,ICE,light));
+        plate(g,a+1,b+1,bw-2,bh-2,blend(focus?RAISED:n.done()?PANEL:WELL,0xff244563,light));
         if(focus)g.fill(a+3,b+bh-2,a+bw-3,b+bh,BLUE);
         if(tab==CAT_PERSONAL){
             String rank=n.col()<ROMANS.length?ROMANS[n.col()]:Integer.toString(n.col()+1);
@@ -511,7 +512,7 @@ public final class TeamTechScreen extends Screen {
         return view.nodes().stream().filter(p->p.id().equals(id)).findFirst().orElse(null);
     }
 
-    private void details(GuiGraphics g,Node n,int[] have,int mx,int my){
+    private String details(GuiGraphics g,Node n,int[] have,int mx,int my){
         int sx=layout.sideX(),sw=layout.side(),top=y+44,bottom=y+h;
         if(n!=null){
             int detailY=top+32+prices(g,n,top+28,have);
@@ -547,44 +548,49 @@ public final class TeamTechScreen extends Screen {
         card(g,sx,bottom-29,sw,26,ready?BLUE:color);
         fit(g,ready?tr("tech.ready"):Component.literal(why),sx+6,bottom-20,sw-99,color);
         button(g,x+w-95,bottom-25,88,20,tr(queue()?"tech.queue":"tech.submit"),BLUE,over,ready);
-        if(over&&!ready)g.renderTooltip(font,Component.literal(why),mx,my);
+        return over&&!ready?why:null;
     }
 
     @Override public void render(GuiGraphics g,int mx,int my,float delta){
         g.fill(0,0,width,height,VEIL);
-        renderConsoleBar(g,font,x,y,0,mx,my);
-        frame(g,x,y,w,h,TEAL);
-        var list=visible();
-        int[] have=balances();
-        int cell=header(g,mx,my,list,have);
-        int pulse=lerpColor(PANEL,AMBER,.76f+.24f*(float)Math.sin(net.minecraft.Util.getMillis()/300.0));
-        for(var n:list){
-            for(String id:n.parents()){
-                var parent=list.stream().filter(p->p.id().equals(id)).findFirst().orElse(null);
-                if(parent!=null)drawConnector(g,parent,n,!parent.done()?EDGE:state(n).equals("ready")?pulse:TEAL);
+        int cell;
+        Node hovered=null,current;
+        String hint,why;
+        try(var panel=enter(g,mx,my)){
+            renderConsoleBar(g,font,x,y,0,mx,my);
+            frame(g,x,y,w,h,TEAL);
+            var list=visible();
+            int[] have=balances();
+            cell=header(g,mx,my,list,have);
+            int pulse=lerpColor(PANEL,AMBER,.76f+.24f*(float)Math.sin(net.minecraft.Util.getMillis()/300.0));
+            for(var n:list){
+                for(String id:n.parents()){
+                    var parent=list.stream().filter(p->p.id().equals(id)).findFirst().orElse(null);
+                    if(parent!=null)drawConnector(g,parent,n,!parent.done()?EDGE:state(n).equals("ready")?pulse:TEAL);
+                }
             }
-        }
-        if(tab==CAT_TECH && layout.headers()){
-            for(int i=0;i<5;i++){
-                int cy=y+45+layout.pitch()*i;
-                var heading=Component.translatable("tech.sencly.group."+(5*page+i));
-                g.fill(x+6,cy-1,x+Math.min(layout.graph(),font.width(heading)+17),cy+10,BASE);
-                section(g,x+8,cy,layout.graph()-6,heading);
-            }
-        } else if(tab==CAT_INFINITE){
-            section(g,x+8,y+45,layout.graph()-6,Component.translatable("infinite.sencly.banner"));
-        } else if(tab==CAT_PERSONAL)trackLabels(g,list);
+            if(tab==CAT_TECH && layout.headers()){
+                for(int i=0;i<5;i++){
+                    int cy=y+45+layout.pitch()*i;
+                    var heading=Component.translatable("tech.sencly.group."+(5*page+i));
+                    g.fill(x+6,cy-1,x+Math.min(layout.graph(),font.width(heading)+17),cy+10,BASE);
+                    section(g,x+8,cy,layout.graph()-6,heading);
+                }
+            } else if(tab==CAT_INFINITE){
+                section(g,x+8,y+45,layout.graph()-6,Component.translatable("infinite.sencly.banner"));
+            } else if(tab==CAT_PERSONAL)trackLabels(g,list);
 
-        Node hovered=null;
-        for(var n:list){
-            boolean over=inside(mx,my,left(n),top(n),cardWidth(),boxHeight());
-            if(over)hovered=n;
-            node(g,n,over,pulse);
+            for(var n:list){
+                boolean over=inside(mx,my,left(n),top(n),cardWidth(),boxHeight());
+                if(over)hovered=n;
+                node(g,n,over,pulse);
+            }
+            current=selected();
+            why=details(g,current,have,mx,my);
+            hint=noticeTicks>0?notice:local(tab==CAT_PERSONAL?"hint_perk":tab==CAT_INFINITE?"hint_infinite":queue()?"hint_lab":"hint");
+            fit(g,Component.literal(hint),x+8,y+h-14,layout.graph()-4,noticeTicks>0?noticeColor:FAINT);
         }
-        Node current=selected();
-        details(g,current,have,mx,my);
-        String hint=noticeTicks>0?notice:local(tab==CAT_PERSONAL?"hint_perk":tab==CAT_INFINITE?"hint_infinite":queue()?"hint_lab":"hint");
-        fit(g,Component.literal(hint),x+8,y+h-14,layout.graph()-4,noticeTicks>0?noticeColor:FAINT);
+        if(why!=null)g.renderTooltip(font,Component.literal(why),mx,my);
         if(hovered!=null)renderNodeTooltip(g,hovered,mx,my);
         else if(current!=null && inside(mx,my,layout.sideX(),y+44,layout.side(),h-77))renderNodeTooltip(g,current,mx,my);
         else if(inside(mx,my,x+6,y+20,6*cell,19))g.renderTooltip(font,iconStack(WALLET_ITEMS[(mx-x-6)/cell]),mx,my);

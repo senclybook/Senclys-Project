@@ -36,9 +36,9 @@ public final class PlantScreen extends AbstractContainerScreen<PlantMenu>{
     @Override public boolean mouseClicked(double x,double y,int key){
         if(key==0&&minecraft!=null&&minecraft.gameMode!=null)
             for(var entry:keys)if(entry.contains((int)x-leftPos,(int)y-topPos)){
-                if(entry.id==-1){FxSounds.Client.click(machine);settings=!settings;keys.clear();return true;}
+                if(entry.id==-1){ControlDeck.click(machine);settings=!settings;keys.clear();return true;}
                 if(entry.id==8&&!hasShiftDown())return true;
-                FxSounds.Client.click(machine);
+                ControlDeck.click(machine);
                 minecraft.gameMode.handleInventoryButtonClick(menu.containerId,entry.id);return true;
             }
         return super.mouseClicked(x,y,key);
@@ -109,8 +109,12 @@ public final class PlantScreen extends AbstractContainerScreen<PlantMenu>{
         };
     }
     @Override protected void renderBg(GuiGraphics g,float step,int mouseX,int mouseY){
-        int mx=mouseX-leftPos,my=mouseY-topPos;
-        g.pose().pushPose();g.pose().translate(leftPos,topPos,0);
+        try(var panel=enter(g,mouseX,mouseY)){
+            g.pose().translate(leftPos,topPos,0);
+            drawDeck(g,mouseX-leftPos,mouseY-topPos);
+        }
+    }
+    private void drawDeck(GuiGraphics g,int mx,int my){
         keys.clear();hover=null;
         int accent=stateColor();
         frame(g,0,0,imageWidth,imageHeight,accent);
@@ -211,7 +215,6 @@ public final class PlantScreen extends AbstractContainerScreen<PlantMenu>{
             var inv=menu.getSlot(i);slot(g,inv.x,inv.y,EDGE);
         }
         controls(g,recipe,dock,fraction,mx,my);
-        g.pose().popPose();
     }
     private int slotsCount(){return menu.station().equals("shipyard")?24:8;}
     @Override protected void renderLabels(GuiGraphics g,int x,int y){}

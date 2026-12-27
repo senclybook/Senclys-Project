@@ -27,7 +27,7 @@ JAVA = b.JDK / "bin/java.exe"
 JAVAC = b.JDK / "bin/javac.exe"
 CLIENT_ONLY = {"embeddium", "appleskin", "mousetweaks", "controlling", "searchables",
                "moreoverlays", "jecharacters", "jeresources", "findme",
-               "athena", "modernui", "immediatelyfast", "entityculling"}
+               "athena", "modernui", "immediatelyfast", "entityculling", "wick"}
 MAX_LOG = 3800
 
 
@@ -304,8 +304,10 @@ def client(dst, actor, port, opening):
     variables = {"natives_directory": dst / "natives", "launcher_name": "LocalTrial", "launcher_version": "1",
                  "classpath": os.pathsep.join(map(str, b.libraries(profile) + [local])), "version_name": local.stem,
                  "library_directory": b.LIB, "classpath_separator": os.pathsep}
+    # The console trial reuses the live JEI probe, but has no fleet actor or rendezvous.
+    probe_actor = -1 if phase == "console" else actor
     vm = [*vm_usage.jvm_args(actor, phase=phase), *heap,
-          "-Dfile.encoding=UTF-8", "-Dsencly.qa=" + phase, f"-Dsencly.port={port}", f"-Dsencly.actor={actor}",
+          "-Dfile.encoding=UTF-8", "-Dsencly.qa=" + phase, f"-Dsencly.port={port}", f"-Dsencly.actor={probe_actor}",
           "-Dsencly.opening=" + str(opening).lower()]
     if fleet_client:
         vm.extend([f"-Dsencly.window.width={width}", f"-Dsencly.window.height={height}"])
@@ -319,7 +321,7 @@ def client(dst, actor, port, opening):
             "--width", str(width), "--height", str(height), *profile["arguments"]["game"][-10:]]
     command = [JAVA, *vm, *args]
     # Camera probes still provide a two-argument launch callback.
-    return launch(dst, command, background=True) if fleet_client else launch(dst, command)
+    return launch(dst, command, background=True) if fleet_client or phase == "console" else launch(dst, command)
 
 
 def opening_trial(root, current):

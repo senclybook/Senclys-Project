@@ -11,7 +11,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 import plan.sencly.ControlDeck;
-import plan.sencly.FxSounds;
 import static plan.sencly.ControlDeck.*;
 import plan.sencly.multiblock.MultiblockBlueprint.*;
 import plan.sencly.multiblock.MultiblockNet.*;
@@ -117,7 +116,7 @@ final class SiteScreen extends Screen {
     private void swap(String id){
         var slot=interchangeable.get(id);
         if(slot==null)return;
-        FxSounds.Client.click(data.origin());
+        ControlDeck.click(data.origin());
         var choices=data.choices();
         // When the generic hatch serves both directions, rotate both rows together.
         for(var base:data.design().slotsForTiers(data.tiers())){
@@ -146,7 +145,7 @@ final class SiteScreen extends Screen {
             if(i<bills().size()){swap(bills().get(i).id());return true;}
         }
         if(key==0)for(Hit area:hit)if(area.holds(mx-left,my-top)){
-            if(area.enabled())FxSounds.Client.click(data.origin());
+            if(area.enabled())ControlDeck.click(data.origin());
             area.action.run();
             return true;
         }
@@ -162,11 +161,17 @@ final class SiteScreen extends Screen {
         return true;
     }
     @Override public void render(GuiGraphics g,int mouseX,int mouseY,float dt){
-        int mx=mouseX-left,my=mouseY-top;hit.clear();hoverLines.clear();
+        hit.clear();hoverLines.clear();
+        g.fill(0,0,width,height,VEIL);
+        try(var panel=enter(g,mouseX,mouseY)){
+            g.pose().translate(left,top,0);
+            drawDeck(g,mouseX-left,mouseY-top);
+        }
+        if(!hoverLines.isEmpty())g.renderComponentTooltip(font,hoverLines,mouseX,mouseY);
+    }
+    private void drawDeck(GuiGraphics g,int mx,int my){
         var bp=data.design();int tiers=data.tiers(),version=data.version(),ly=data.layer();
         boolean whole=data.whole();Facing face=data.facing();
-        g.fill(0,0,width,height,VEIL);
-        g.pose().pushPose();g.pose().translate(left,top,0);
         frame(g,0,0,W,H,data.delta()?BLUE:TEAL);
         text(g,name(bp.controllerId()),15,6,113,ICE);
         var spec=data.delta()?translatable("multiblock.sencly.tier.delta_spec",data.baseTier(),tiers,dimensions):
@@ -299,8 +304,6 @@ final class SiteScreen extends Screen {
         }
         button(g,221,198,84,translatable(!data.canBuild()?"build.sencly.hold":data.delta()?"multiblock.sencly.tier.confirm":"build.sencly.confirm"),
             data.canBuild()?BLUE:FAINT,mx,my,()->{if(data.canBuild())change(version,tiers,face,ly,whole,true);});
-        g.pose().popPose();
-        if(!hoverLines.isEmpty())g.renderComponentTooltip(font,hoverLines,mouseX,mouseY);
     }
 
     private void tierHelp(MultiblockBlueprint bp,int tier){

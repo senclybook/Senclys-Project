@@ -22,6 +22,7 @@ public final class TowerScreen extends AbstractContainerScreen<TowerMenu>{
     private static final int[] CAPS={64,256,1024,4096},TANK_CAPS={1000,4000,FreightSlots.TANK};
     private static final int ROW=100,MODE=1,FIRST_CAP=2,STEADY=6;
     private final ControlDeck ui=new ControlDeck();
+    private final net.minecraft.core.BlockPos machine=FxSounds.Client.target(LogisticsTower.TowerBE.class);
     private int selected;
     private CompoundTag draft;
     private EditBox lane;
@@ -131,11 +132,14 @@ public final class TowerScreen extends AbstractContainerScreen<TowerMenu>{
         }
         lane.setFocused(false);
         int id=ui.hit(x-leftPos,y-topPos);
-        if(id>=0){if(button==0||button==1)change(id,button);return true;}
+        if(id>=0){
+            if(button==0||button==1){ControlDeck.click(machine);change(id,button);}
+            return true;
+        }
         if(choosing){
             for(int i=LogisticsTower.SIZE;i<menu.slots.size();i++){
                 var slot=menu.getSlot(i);
-                if(isHovering(slot.x,slot.y,16,16,x,y)&&slot.hasItem()){sample(3,i);return true;}
+                if(isHovering(slot.x,slot.y,16,16,x,y)&&slot.hasItem()){ControlDeck.click(machine);sample(3,i);return true;}
             }
             choosing=false;return true;
         }
@@ -143,7 +147,7 @@ public final class TowerScreen extends AbstractContainerScreen<TowerMenu>{
             int index=menu.page*TowerMenu.ROWS+i;
             if(isHovering(6,36+25*i,149,24,x,y)&&!rule(index).isEmpty()){
                 selected=index;
-                if(tank(index)||x>=leftPos+26)return true;
+                if(tank(index)||x>=leftPos+26){ControlDeck.click(machine);return true;}
             }
         }
         return super.mouseClicked(x,y,button);
@@ -275,13 +279,13 @@ public final class TowerScreen extends AbstractContainerScreen<TowerMenu>{
         }
     }
     @Override protected void renderBg(GuiGraphics g,float dt,int mx,int my){
-        ui.start(g,leftPos,topPos,imageWidth,imageHeight,mx,my);
-        int x=mx-leftPos,y=my-topPos;
-        header(x,y);
-        if(menu.details)advanced(x,y);
-        else for(int j=0;j<TowerMenu.ROWS;j++)row(g,menu.page*TowerMenu.ROWS+j,x,y);
-        inventory(g);
-        ui.finish();
+        try(var panel=ui.start(g,leftPos,topPos,imageWidth,imageHeight,mx,my)){
+            int x=mx-leftPos,y=my-topPos;
+            header(x,y);
+            if(menu.details)advanced(x,y);
+            else for(int j=0;j<TowerMenu.ROWS;j++)row(g,menu.page*TowerMenu.ROWS+j,x,y);
+            inventory(g);
+        }
     }
     @Override protected void renderLabels(GuiGraphics g,int x,int y){}
     @Override protected void renderSlotContents(GuiGraphics g,ItemStack stack,Slot slot,String text){

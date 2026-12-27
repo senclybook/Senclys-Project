@@ -10,6 +10,11 @@ public final class StarspaceMathTest {
     static long seed;
     static void check(boolean ok,String issue){if(!ok)throw new AssertionError(seed+" "+issue);}
     public static void main(String[] args){
+        for(int h=240;h<=2160;h++){
+            int y=FlightInstruments.telemetryY(h,true);
+            check(y>Math.clamp(h/6,46,72)+9&&y+33<=h/2-13,"beacon, controls or reticle overlap");
+            check(FlightInstruments.telemetryY(h,false)==44,"Jade margin or space marker rows changed");
+        }
         check(atmosphereFactor(100)==0&&atmosphereFactor(EXIT_ALTITUDE)==1,"fade");
         for(int y=100;y<=400;y++)check(atmosphereFactor(y)<=atmosphereFactor(y+1),"exit");
         var climates=EnumSet.noneOf(Landscape.class);

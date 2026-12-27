@@ -1,0 +1,28 @@
+{
+  "type": "sencly:process",
+  "station": "processing_array",
+  "requires": "parallel_fabrication",
+  "requires_selection": true,
+  "stages": 2,
+  "ticks": 120,
+  "rate": 2400,
+  "inputs": [
+    { "id": "sencly:unipolar_magnet", "count": 4 },
+    { "id": "sencly:copper_bus", "count": 2 }
+  ],
+  "feeds": [
+    { "id": "sencly:coolant", "amount": 500 }
+  ],
+  "products": [
+    { "id": "sencly:particle_container", "count": 8 }
+  ],
+  "discharges": [
+    { "id": "sencly:hot_coolant", "amount": 500 }
+  ],
+  "window": {
+    "min_k": 240,
+    "max_k": 315,
+    "min_bar": 2,
+    "max_bar": 8
+  }
+}

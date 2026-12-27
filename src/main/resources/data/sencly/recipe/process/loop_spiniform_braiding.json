@@ -1,0 +1,32 @@
+{
+  "type": "sencly:process",
+  "station": "processing_array",
+  "requires": "gravity_matrix",
+  "requires_selection": true,
+  "stages": 2,
+  "ticks": 160,
+  "rate": 4200,
+  "inputs": [
+    { "id": "sencly:spiniform_crystal", "count": 4 },
+    { "id": "sencly:titanium_frame", "count": 2 },
+    { "id": "sencly:hydraulic_clamp", "count": 2 },
+    { "id": "sencly:polyethylene", "count": 2 }
+  ],
+  "feeds": [
+    { "id": "sencly:synthesis_gas", "amount": 500 },
+    { "id": "sencly:coolant", "amount": 500 }
+  ],
+  "products": [
+    { "id": "sencly:carbon_nanotube", "count": 16 },
+    { "id": "sencly:pressure_frame", "count": 3 }
+  ],
+  "discharges": [
+    { "id": "sencly:hot_coolant", "amount": 500 }
+  ],
+  "window": {
+    "min_k": 720,
+    "max_k": 930,
+    "min_bar": 4,
+    "max_bar": 12
+  }
+}

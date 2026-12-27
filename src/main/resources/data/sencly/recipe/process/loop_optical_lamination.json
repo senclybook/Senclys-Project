@@ -1,0 +1,28 @@
+{
+  "type": "sencly:process",
+  "station": "chemical_reactor",
+  "requires": "information_matrix",
+  "requires_selection": true,
+  "stages": 4,
+  "ticks": 160,
+  "rate": 2160,
+  "inputs": [
+    { "id": "sencly:optical_grating", "count": 4 },
+    { "id": "sencly:graphene", "count": 2 },
+    { "id": "sencly:logic_die", "count": 4 },
+    { "id": "sencly:titanium_frame", "count": 1 }
+  ],
+  "feeds": [
+    { "id": "sencly:hydrogen", "amount": 1000 }
+  ],
+  "products": [
+    { "id": "sencly:casimir_crystal", "count": 8 },
+    { "id": "sencly:photonic_core", "count": 4 }
+  ],
+  "window": {
+    "min_k": 150,
+    "max_k": 245,
+    "min_bar": 8,
+    "max_bar": 18
+  }
+}

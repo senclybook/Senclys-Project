@@ -24,12 +24,10 @@ import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredItem;
-import plan.sencly.multiblock.MultiblockHost;
 import plan.sencly.research.ProcessAccess;
 import plan.sencly.research.Research;
 
@@ -39,6 +37,7 @@ import plan.sencly.research.Research;
  * - Sneak + Right-click air to rotate 90 deg CW.
  * - Sneak + Right-click a block to paste/build from inventory (respecting claims & tech gates).
  * - Double Right-click air to clear stored blueprint.
+ * - Sneak + Right-click air with a blank book for the repeat-order ore line.
  */
 final class BlueprintTool extends Item {
     static final DeferredItem<BlueprintTool> ITEM = Sencly.ITEMS.registerItem("factory_blueprint",
@@ -49,6 +48,7 @@ final class BlueprintTool extends Item {
     private static final String TAG_SX = "SX", TAG_SY = "SY", TAG_SZ = "SZ";
     private static final String TAG_CELLS = "Cells";
     private static final String TAG_CLEAR_TICK = "ClearTick";
+    private static final String TAG_ORE_LINE = "OreLine";
 
     private BlueprintTool(Properties p) { super(p); }
 
@@ -66,20 +66,32 @@ final class BlueprintTool extends Item {
 
     static BlueprintData readBlueprint(ItemStack stack) {
         CompoundTag tag = data(stack);
-        if (!tag.contains(TAG_CELLS, Tag.TAG_LIST)) return null;
+        if (!tag.contains(TAG_CELLS, Tag.TAG_LIST) || !tag.contains(TAG_SX, Tag.TAG_INT)
+                || !tag.contains(TAG_SY, Tag.TAG_INT) || !tag.contains(TAG_SZ, Tag.TAG_INT)
+                || tag.contains(TAG_ROT) && !tag.contains(TAG_ROT, Tag.TAG_INT)
+                || tag.getInt(TAG_ROT) < 0 || tag.getInt(TAG_ROT) > 3) return null;
         int sx = tag.getInt(TAG_SX), sy = tag.getInt(TAG_SY), sz = tag.getInt(TAG_SZ);
         if (sx < 1 || sy < 1 || sz < 1) return null;
         ListTag list = tag.getList(TAG_CELLS, Tag.TAG_COMPOUND);
+        if (list.isEmpty() || list.size() > BlueprintData.MAX_BLOCKS) return null;
         var cells = new ArrayList<BlueprintData.Cell>(list.size());
         for (int i = 0; i < list.size(); i++) {
             CompoundTag c = list.getCompound(i);
-            cells.add(new BlueprintData.Cell(
+            if (!c.contains("x", Tag.TAG_INT) || !c.contains("y", Tag.TAG_INT) || !c.contains("z", Tag.TAG_INT)
+                    || !c.contains("f", Tag.TAG_INT) || !c.contains("id", Tag.TAG_STRING)
+                    || c.contains("ex") && !c.contains("ex", Tag.TAG_BYTE)
+                    || c.contains("flt") && !c.contains("flt", Tag.TAG_STRING)
+                    || c.contains("po") && !c.contains("po", Tag.TAG_INT)
+                    || c.contains("pi") && !c.contains("pi", Tag.TAG_INT)) return null;
+            var cell = new BlueprintData.Cell(
                 c.getInt("x"), c.getInt("y"), c.getInt("z"),
                 c.getString("id"), c.getInt("f"), c.getBoolean("ex"),
-                c.getString("flt"), c.getInt("po"), c.getInt("pi")));
+                c.getString("flt"), c.getInt("po"), c.getInt("pi"));
+            if (placedState(cell) == null) return null;
+            cells.add(cell);
         }
         try {
-            return new BlueprintData(sx, sy, sz, cells);
+            return BlueprintData.stored(sx, sy, sz, cells, tag.getBoolean(TAG_ORE_LINE));
         } catch (IllegalArgumentException e) {
             return null;
         }
@@ -94,8 +106,16 @@ final class BlueprintTool extends Item {
         return tag.contains(TAG_ANCHOR) ? BlockPos.of(tag.getLong(TAG_ANCHOR)) : null;
     }
 
+    private static CompoundTag withoutDrawing(ItemStack stack) {
+        var tag = data(stack);
+        for (String key : List.of(TAG_ANCHOR, TAG_CELLS, TAG_SX, TAG_SY, TAG_SZ, TAG_ROT, TAG_ORE_LINE, TAG_CLEAR_TICK))
+            tag.remove(key);
+        return tag;
+    }
+
     private static void writeBlueprint(ItemStack stack, BlueprintData bp) {
-        CompoundTag tag = new CompoundTag();
+        CompoundTag tag = withoutDrawing(stack);
+        if (bp.oreAnchor) tag.putBoolean(TAG_ORE_LINE, true);
         tag.putInt(TAG_SX, bp.sizeX);
         tag.putInt(TAG_SY, bp.sizeY);
         tag.putInt(TAG_SZ, bp.sizeZ);
@@ -123,17 +143,29 @@ final class BlueprintTool extends Item {
         ItemStack stack = player.getItemInHand(hand);
         if (level.isClientSide || !(player instanceof ServerPlayer sp)) return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
         BlueprintData bp = readBlueprint(stack);
-        if (bp == null) {
-            if (anchor(stack) != null) {
-                save(stack, new CompoundTag());
+        CompoundTag tag = data(stack);
+        if (bp == null && !tag.contains(TAG_CELLS)) {
+            if (sp.isShiftKeyDown() && anchor(stack) == null) {
+                if (!ProcessAccess.authorized(sp, "sencly:factory_blueprint")) return InteractionResultHolder.success(stack);
+                if (Research.hasEvent(sp.serverLevel(), Research.teamId(sp), "standing_order")) {
+                    writeBlueprint(stack, BlueprintData.ORE_LINE);
+                    sp.playNotifySound(SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, .8f, 1.2f);
+                    sp.displayClientMessage(Component.translatable("blueprint.sencly.starter_loaded"), true);
+                } else sp.displayClientMessage(Component.translatable("blueprint.sencly.starter_locked"), true);
+            } else if (anchor(stack) != null && !sp.isShiftKeyDown()) {
+                save(stack, withoutDrawing(stack));
                 sp.displayClientMessage(Component.translatable("blueprint.sencly.cleared"), true);
             } else {
                 sp.displayClientMessage(Component.translatable("blueprint.sencly.help"), true);
             }
             return InteractionResultHolder.success(stack);
         }
-        CompoundTag tag = data(stack);
         if (sp.isShiftKeyDown()) {
+            if (bp == null) {
+                sp.displayClientMessage(Component.translatable("blueprint.sencly.invalid"), true);
+                return InteractionResultHolder.success(stack);
+            }
+            tag.remove(TAG_CLEAR_TICK);
             int next = (tag.getInt(TAG_ROT) + 1) & 3;
             tag.putInt(TAG_ROT, next);
             save(stack, tag);
@@ -142,8 +174,8 @@ final class BlueprintTool extends Item {
         } else {
             long now = level.getGameTime();
             long prev = tag.getLong(TAG_CLEAR_TICK);
-            if (prev > 0 && now - prev <= 40) {
-                save(stack, new CompoundTag());
+            if (tag.contains(TAG_CLEAR_TICK) && now >= prev && now - prev <= 40) {
+                save(stack, withoutDrawing(stack));
                 sp.displayClientMessage(Component.translatable("blueprint.sencly.cleared"), true);
             } else {
                 tag.putLong(TAG_CLEAR_TICK, now);
@@ -172,11 +204,14 @@ final class BlueprintTool extends Item {
                 sp.displayClientMessage(Component.translatable("blueprint.sencly.sneak_paste", bp.cells.size(), rotation(stack) * 90), true);
                 return InteractionResult.SUCCESS;
             }
-            BlockPos origin = pos.above();
-            paste((ServerLevel) level, sp, origin, bp.rotated(rotation(stack)));
+            BlueprintPlacement.paste(sp, ctx.getHand(), pos, bp.rotated(rotation(stack)));
             return InteractionResult.SUCCESS;
         }
 
+        if (data(stack).contains(TAG_CELLS)) {
+            sp.displayClientMessage(Component.translatable("blueprint.sencly.invalid"), true);
+            return InteractionResult.SUCCESS;
+        }
         BlockPos first = anchor(stack);
         if (first == null) {
             CompoundTag tag = new CompoundTag();
@@ -196,8 +231,8 @@ final class BlueprintTool extends Item {
         int sx = maxX - minX + 1, sy = maxY - minY + 1, sz = maxZ - minZ + 1;
         if (sx > BlueprintData.MAX_SPAN_XZ || sz > BlueprintData.MAX_SPAN_XZ || sy > BlueprintData.MAX_SPAN_Y) {
             sp.displayClientMessage(Component.translatable("blueprint.sencly.too_large",
-                BlueprintData.MAX_SPAN_XZ, BlueprintData.MAX_SPAN_Y), true);
-            save(stack, new CompoundTag());
+                BlueprintData.MAX_SPAN_XZ, BlueprintData.MAX_SPAN_Y, BlueprintData.MAX_SPAN_XZ), true);
+            save(stack, withoutDrawing(stack));
             return;
         }
         var cells = new ArrayList<BlueprintData.Cell>();
@@ -205,13 +240,19 @@ final class BlueprintTool extends Item {
             for (int x = minX; x <= maxX; x++) {
                 for (int z = minZ; z <= maxZ; z++) {
                     BlockPos p = new BlockPos(x, y, z);
+                    if (!level.isInWorldBounds(p) || !level.hasChunkAt(p)) {
+                        sp.displayClientMessage(Component.translatable("blueprint.sencly.obstructed", p.toShortString()), true);
+                        return;
+                    }
                     BlockState state = level.getBlockState(p);
                     String id = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
                     if (!BlueprintData.allowedBlock(id)) continue;
                     int facing = -1;
                     if (state.hasProperty(MachineBlock.FACING)) facing = state.getValue(MachineBlock.FACING).get2DDataValue();
-                    else if (state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) {
-                        facing = state.getValue(BlockStateProperties.HORIZONTAL_FACING).get2DDataValue();
+                    else if (state.hasProperty(BlockStateProperties.FACING)) {
+                        Direction side = state.getValue(BlockStateProperties.FACING);
+                        facing = side == Direction.UP ? BlueprintData.UP
+                            : side == Direction.DOWN ? BlueprintData.DOWN : side.get2DDataValue();
                     }
                     boolean extract = false;
                     String filter = "";
@@ -228,10 +269,12 @@ final class BlueprintTool extends Item {
                             filter = asm.recipeId;
                         }
                     }
-                    cells.add(new BlueprintData.Cell(x - minX, y - minY, z - minZ, id, facing, extract, filter, po, pi));
+                    var cell = new BlueprintData.Cell(x - minX, y - minY, z - minZ, id, facing, extract, filter, po, pi);
+                    if (placedState(cell) == null) continue;
+                    cells.add(cell);
                     if (cells.size() > BlueprintData.MAX_BLOCKS) {
                         sp.displayClientMessage(Component.translatable("blueprint.sencly.too_many", BlueprintData.MAX_BLOCKS), true);
-                        save(stack, new CompoundTag());
+                        save(stack, withoutDrawing(stack));
                         return;
                     }
                 }
@@ -239,7 +282,7 @@ final class BlueprintTool extends Item {
         }
         if (cells.isEmpty()) {
             sp.displayClientMessage(Component.translatable("blueprint.sencly.empty_capture"), true);
-            save(stack, new CompoundTag());
+            save(stack, withoutDrawing(stack));
             return;
         }
         writeBlueprint(stack, new BlueprintData(sx, sy, sz, cells));
@@ -247,147 +290,58 @@ final class BlueprintTool extends Item {
         sp.displayClientMessage(Component.translatable("blueprint.sencly.captured", cells.size(), sx + "×" + sy + "×" + sz), true);
     }
 
-    private static void paste(ServerLevel level, ServerPlayer sp, BlockPos origin, BlueprintData bp) {
-        UUID team = Research.teamId(sp);
-        var toPlace = new ArrayList<BlueprintData.Cell>();
-        var needed = new LinkedHashMap<String, Integer>();
-
-        for (var c : bp.cells) {
-            BlockPos target = origin.offset(c.dx(), c.dy(), c.dz());
-            if (!MultiblockHost.editAllowed(sp, target)) {
-                sp.displayClientMessage(Component.translatable("blueprint.sencly.claim_blocked", target.toShortString()), true);
-                return;
-            }
-            if (!sp.isCreative() && !ProcessAccess.authorized(sp, c.blockId())) return;
-            BlockState existing = level.getBlockState(target);
-            if (!existing.canBeReplaced()) {
-                String existId = BuiltInRegistries.BLOCK.getKey(existing.getBlock()).toString();
-                if (existId.equals(c.blockId())) continue; // Already present
-                sp.displayClientMessage(Component.translatable("blueprint.sencly.obstructed", target.toShortString()), true);
-                return;
-            }
-            toPlace.add(c);
-            needed.merge(c.blockId(), 1, Integer::sum);
-        }
-
-        if (toPlace.isEmpty()) {
-            sp.displayClientMessage(Component.translatable("blueprint.sencly.nothing_to_place"), true);
-            return;
-        }
-
-        if (!sp.isCreative()) {
-            for (var e : needed.entrySet()) {
-                Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(e.getKey()));
-                int have = countItem(sp, item);
-                if (have < e.getValue()) {
-                    sp.displayClientMessage(Component.translatable("blueprint.sencly.missing",
-                        item.getDescription(), e.getValue() - have), true);
-                    return;
-                }
-            }
-            for (var e : needed.entrySet()) {
-                Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(e.getKey()));
-                takeItem(sp, item, e.getValue());
-            }
-        }
-
-        for (var c : toPlace) {
-            BlockPos target = origin.offset(c.dx(), c.dy(), c.dz());
-            Block block = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(c.blockId()));
-            if (block == Blocks.AIR) continue;
-            BlockState state = block.defaultBlockState();
-            if (c.facing2D() >= 0) {
-                Direction dir = Direction.from2DDataValue(c.facing2D());
-                if (state.hasProperty(MachineBlock.FACING)) state = state.setValue(MachineBlock.FACING, dir);
-                else if (state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) {
-                    state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, dir);
-                }
-            }
-            level.setBlock(target, state, Block.UPDATE_ALL);
-            var be = level.getBlockEntity(target);
-            if (be instanceof Machine m) {
-                m.bind(sp);
-                m.extract = c.extract();
-                if (m instanceof Sorter s && !c.filter().isEmpty()) {
-                    var rl = ResourceLocation.tryParse(c.filter());
-                    if (rl != null) s.filter = BuiltInRegistries.ITEM.get(rl);
-                } else if (m instanceof PrioritySplitter ps) {
-                    ps.outputPriority = Math.clamp(c.priorityOut(), 0, 4);
-                    ps.inputPriority = Math.clamp(c.priorityIn(), 0, 4);
-                    if (!c.filter().isEmpty()) {
-                        var rl = ResourceLocation.tryParse(c.filter());
-                        if (rl != null) ps.filter = BuiltInRegistries.ITEM.get(rl);
-                    }
-                } else if (m instanceof Assembler a) {
-                    a.claimFor(sp);
-                    if (!c.filter().isEmpty()) {
-                        var rl = ResourceLocation.tryParse(c.filter());
-                        if (rl != null) a.choose(rl);
-                    }
-                }
-                m.sync();
-            } else if (be instanceof ProcessPlant plant) {
-                plant.claim(sp);
-            } else if (be instanceof Substation.Unit unit) {
-                unit.claim(sp);
-            } else if (be instanceof CoalGenerator.Engine eng) {
-                eng.bind(sp);
-            } else if (be instanceof TieredPower.GeneratorBE gen) {
-                gen.bind(sp);
-            } else if (be instanceof Warehouse.Stock stock) {
-                if (team != null) {
-                    stock.getPersistentData().putUUID("BuilderTeam", team);
-                    stock.setChanged();
-                    if (stock.hub()) FreightOrders.connect(sp, stock, false);
-                }
-            }
-        }
-        // Second pass: reconnect cables and pipes now that all blueprint blocks and block entities exist
-        for (var c : toPlace) {
-            BlockPos target = origin.offset(c.dx(), c.dy(), c.dz());
-            BlockState state = level.getBlockState(target);
-            Block block = state.getBlock();
-            if (block instanceof PowerGrid.Cable || block instanceof LiquidPipes.Pipe) {
-                for (Direction d : Direction.values()) {
-                    BlockPos neighbor = target.relative(d);
-                    state = state.updateShape(d, level.getBlockState(neighbor), level, target, neighbor);
-                }
-                level.setBlock(target, state, Block.UPDATE_ALL);
-                if (block instanceof PowerGrid.Cable) {
-                    GridRouter.invalidate(level, target);
-                }
-            }
-        }
-        Research.record(level, team, "blueprint_pasted");
-        level.playSound(null, origin, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 0.5f, 1.5f);
-        sp.displayClientMessage(Component.translatable("blueprint.sencly.pasted", toPlace.size()), true);
+    static BlockPos origin(BlockPos clicked, BlueprintData plan) {
+        if (!plan.oreAnchor) return clicked.above();
+        var miner = plan.cells.getFirst();
+        return clicked.above().offset(-miner.dx(), -miner.dy(), -miner.dz());
     }
 
-    private static int countItem(ServerPlayer sp, Item item) {
-        int total = 0;
-        for (ItemStack s : sp.getInventory().items) if (s.is(item)) total += s.getCount();
-        for (ItemStack s : sp.getInventory().offhand) if (s.is(item)) total += s.getCount();
-        return total;
+    static int available(Player player, Item item) {
+        return BlueprintPlacement.available(player, item);
     }
 
-    private static void takeItem(ServerPlayer sp, Item item, int amount) {
-        int left = amount;
-        for (ItemStack s : sp.getInventory().items) {
-            if (left <= 0) break;
-            if (!s.is(item)) continue;
-            int n = Math.min(s.getCount(), left);
-            s.shrink(n);
-            left -= n;
+    static boolean usableSeam(Level level, BlockPos pos) {
+        if (!level.hasChunkAt(pos) || !(level.getBlockEntity(pos) instanceof OreCell ore)) return false;
+        return (ore.getBlockState().is(Industry.IRON.get()) || ore.getBlockState().is(Industry.COPPER.get()))
+            && ore.left(Production.get(level), level.getGameTime()) > 0;
+    }
+
+    // Ignore transient activity and connections. Never reconfigure an installed device.
+    static boolean matches(BlockState old, BlockState next) {
+        if (!old.is(next.getBlock())) return false;
+        if (next.hasProperty(MachineBlock.FACING))
+            return old.getValue(MachineBlock.FACING) == next.getValue(MachineBlock.FACING);
+        return !next.hasProperty(BlockStateProperties.FACING)
+            || old.getValue(BlockStateProperties.FACING) == next.getValue(BlockStateProperties.FACING);
+    }
+
+    // Decode once using the same rules for preview, inventory costs and placement.
+    static BlockState placedState(BlueprintData.Cell cell) {
+        if (!BlueprintData.allowedBlock(cell.blockId())) return null;
+        Block block = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(cell.blockId()));
+        if (!(block.asItem() instanceof BlockItem item) || item.getBlock() != block) return null;
+        if (cell.extract() && !(block instanceof MachineBlock machine && machine.belt)) return null;
+        if ((cell.priorityIn() != 0 || cell.priorityOut() != 0) && block != Industry.PRIORITY_SPLITTER.get()) return null;
+        if (!cell.filter().isEmpty()) {
+            var id = ResourceLocation.tryParse(cell.filter());
+            if (id == null) return null;
+            if (block != Industry.ASSEMBLER.get() && ((block != Industry.SORTER.get() && block != Industry.PRIORITY_SPLITTER.get())
+                    || BuiltInRegistries.ITEM.get(id) == Items.AIR)) return null;
         }
-        for (ItemStack s : sp.getInventory().offhand) {
-            if (left <= 0) break;
-            if (!s.is(item)) continue;
-            int n = Math.min(s.getCount(), left);
-            s.shrink(n);
-            left -= n;
+        var state = block.defaultBlockState();
+        int face = cell.facing2D();
+        if (state.hasProperty(MachineBlock.FACING)) {
+            if (face < 0 || face > 3) return null;
+            return state.setValue(MachineBlock.FACING, Direction.from2DDataValue(face));
         }
-        sp.getInventory().setChanged();
-        sp.containerMenu.broadcastChanges();
+        if (face == -1) return state; // Legacy panels had no saved mounting direction.
+        if (!state.hasProperty(BlockStateProperties.FACING) || face < 0 || face > BlueprintData.DOWN) return null;
+        Direction side = switch (face) {
+            case BlueprintData.UP -> Direction.UP;
+            case BlueprintData.DOWN -> Direction.DOWN;
+            default -> Direction.from2DDataValue(face);
+        };
+        return state.setValue(BlockStateProperties.FACING, side);
     }
 
     @Override
@@ -398,12 +352,16 @@ final class BlueprintTool extends Item {
                 bp.cells.size(), bp.sizeX + "×" + bp.sizeY + "×" + bp.sizeZ, rotation(stack) * 90)
                 .withStyle(ChatFormatting.AQUA));
             out.add(Component.translatable("blueprint.sencly.tip_paste").withStyle(ChatFormatting.GRAY));
+            if (bp.oreAnchor) out.add(Component.translatable("blueprint.sencly.starter_loaded").withStyle(ChatFormatting.GOLD));
+        } else if (data(stack).contains(TAG_CELLS)) {
+            out.add(Component.translatable("blueprint.sencly.invalid").withStyle(ChatFormatting.RED));
         } else {
             BlockPos a = anchor(stack);
             if (a != null) {
                 out.add(Component.translatable("blueprint.sencly.corner_a", a.toShortString()).withStyle(ChatFormatting.GOLD));
             }
             ItemHints.append(out, "factory_blueprint");
+            if (a == null) out.add(Component.translatable("blueprint.sencly.starter_hint").withStyle(ChatFormatting.AQUA));
         }
     }
 }

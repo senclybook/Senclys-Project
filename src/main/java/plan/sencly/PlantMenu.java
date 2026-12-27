@@ -12,7 +12,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 
 /** The server sends only quantities and indexes. Names and icons use the client's local resources. */
 final class PlantMenu extends AbstractContainerMenu {
-    static final int W=294,H=218,TANK=24,FIELDS=40;
+    static final int W=294,H=218,TANK=24,FLAGS=40,FIELDS=FLAGS+5;
     final Container stock;
     final ContainerData data;
     private final Inventory owner;
@@ -21,6 +21,11 @@ final class PlantMenu extends AbstractContainerMenu {
         this(n,inv,plant,new ContainerData(){
             @Override public int get(int i){
                 var w=plant.work;
+                if(i==FLAGS)return (w.held?1:0)|(w.paid()?2:0);
+                if(i>FLAGS){
+                    int demand=w.displayedDemand(i<=FLAGS+2?1:w.batch);
+                    return (i-FLAGS)%2==1?demand&32767:demand>>>15;
+                }
                 if(i>=TANK){
                     var medium=plant.fluids.value((i-TANK)/2);
                     if(medium.isEmpty())return 0;
@@ -28,13 +33,13 @@ final class PlantMenu extends AbstractContainerMenu {
                 }
                 return switch(i){
                     case 0->ProcessMachines.NAMES.indexOf(plant.station);
-                    case 1->w.state.ordinal();case 2->w.shown;
+                    case 1->w.state.ordinal();case 2->w.displayedIndex();
                     case 3->plant.energy&32767;case 4->plant.energy>>>15;
                     case 5->w.progress&32767;case 6->w.progress>>>15;
                     case 7->w.kelvin;case 8->w.bar;case 9->w.mode;case 10->w.targetK();case 11->w.targetBar();
                     case 12->w.parallel?1:0;case 13->w.batch;case 14->plant.channels;
                     case 15->w.selected.isEmpty()?1:0;case 16->plant.tiers;case 17->w.draw&32767;case 18->w.draw>>>15;
-                    case 19->w.wear;case 20->w.serviceTicks/360;case 21->w.burn;
+                    case 19->w.displayedWear();case 20->w.serviceTicks/360;case 21->w.burn;
                     case 22->plant.gridLimit&32767;case 23->plant.gridLimit>>>15;
                     default->0;
                 };
@@ -67,6 +72,10 @@ final class PlantMenu extends AbstractContainerMenu {
         addDataSlots(fields);
     }
     int val(int i){return data.get(i);}
+    boolean held(){return (val(FLAGS)&1)!=0;}
+    boolean paid(){return (val(FLAGS)&2)!=0;}
+    int singleDemand(){return large(FLAGS+1);}
+    int demand(){return large(FLAGS+3);}
     int large(int low){return (val(low)&32767)|(val(low+1)<<15);}
     String station(){return ProcessMachines.NAMES.get(Math.clamp(val(0),0,ProcessMachines.NAMES.size()-1));}
     PlantWork.Status state(){return PlantWork.Status.values()[Math.clamp(val(1),0,PlantWork.Status.values().length-1)];}

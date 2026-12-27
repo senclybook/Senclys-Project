@@ -5,8 +5,13 @@ import static plan.sencly.GridPhysics.*;
 public final class GridPhysicsTest {
     private static void check(boolean ok){ if (!ok) throw new AssertionError(); }
     public static void main(String[] args) {
+        for(int invalid:new int[]{-1,0,64001,Integer.MAX_VALUE}){
+            try{inletMark(invalid);throw new AssertionError();}catch(IllegalArgumentException expected){}
+        }
         for (int band=0;band<4;band++) {
             int rated=rating(band);
+            check(minimumBand(rated)==band&&minimumBand(band==0?1:rating(band-1)+1)==band);
+            check(inletMark(rated).equals(new String[]{"Mk.I","Mk.II","Mk.III","Mk.IV"}[band]));
             check(rated==(1000<<(2*band)) && current(rated,band)==8 && current(rated+1,band)==9);
             for(int span:new int[]{1,2,32,128,1024,Integer.MAX_VALUE}) {
                 int eff=efficiency(span,band,false);

@@ -38,6 +38,7 @@ abstract class OrbitalUnit extends BaseContainerBlockEntity implements IEnergySt
     DysonMath.Path path=new DysonMath.Path(0,0,0,0,0,false);
     private long nextCheck,transferTick=Long.MIN_VALUE;
     private int transferred;
+    private boolean exporting;
     private BlockPos aperture;
 
     OrbitalUnit(BlockEntityType<?> type,BlockPos pos,BlockState state,Kind kind){
@@ -114,6 +115,7 @@ abstract class OrbitalUnit extends BaseContainerBlockEntity implements IEnergySt
         return ownerTeam==null?null:db.project(ownerTeam,OrbitData.star(world,worldPosition.getX()),ring,create);
     }
     void tickServer(ServerLevel world){
+        if(exporting||isRemoved())return;
         if(world.getGameTime()>=nextCheck||formed&&!intact(world))checkAndUpdate(world);
         skyClear=formed&&sky(world);
         if(unclaimed){WorkshopVisual.set(world,worldPosition,false);return;}
@@ -199,25 +201,32 @@ abstract class OrbitalUnit extends BaseContainerBlockEntity implements IEnergySt
         if(lensTicks<=0&&countFuel()>0){consume();FactoryTelemetry.consumed(world,ownerTeam,fuel(),1);lensTicks=LENS_DURATION_TICKS;}
         if(lensTicks>0)lensTicks--;
         ports=peers;lastDraw=watts;lastOutput=gain;
-        if(photons)capture(world,gain);else { energy+=gain; FactoryTelemetry.power(world,ownerTeam,gain,lastOutput); }
+        if(photons)capture(world,gain);else { energy+=gain; FactoryTelemetry.power(world,ownerTeam,gain,0); }
         continuity=Math.min(CONTINUITY,continuity+1);setChanged();
         if(continuity==1||world.getGameTime()%100==0)Research.record(world,ownerTeam,"orbital_power");
         if(world.getGameTime()%12==0)world.sendParticles(ParticleTypes.END_ROD,aperture.getX()+.5,
                 aperture.getY()+.5,aperture.getZ()+.5,2,.12,.4,.12,.035);
         return gain;
     }
+    private int push(ServerLevel world,BlockPos source,int offer){
+        if(exporting||offer<=0)return 0;
+        exporting=true;
+        try{return Math.clamp(PowerGrid.distribute(world,source,offer),0,offer);}
+        finally{exporting=false;}
+    }
     private void feedGrid(ServerLevel world){
+        if(!canExtract())return;
         int available=Math.min(energy,remaining(RECEIVER_RATE));
         if(available<=0)return;
-        int sent=PowerGrid.distribute(world,worldPosition,available);
-        if(sent>0){use(sent);energy-=sent;setChanged();Research.record(world,ownerTeam,"orbital_grid");}
+        int sent=push(world,worldPosition,available);
+        if(sent>0)extractEnergy(sent,false);
         for(BlockPos hatch:MultiblockHost.boundEnergyHatches(this)){
             if(remaining(RECEIVER_RATE)<=0||energy<=0)break;
             if(!world.hasChunkAt(hatch)||!(world.getBlockEntity(hatch) instanceof
                     plan.sencly.multiblock.MultiblockBlocks.EnergyHatchBE port))continue;
             int offer=port.extractEnergy(remaining(RECEIVER_RATE),true);
-            int used=PowerGrid.distribute(world,hatch,offer);
-            if(used>0){port.extractEnergy(used,false);Research.record(world,ownerTeam,"orbital_grid");}
+            int used=push(world,hatch,offer);
+            if(used>0)port.extractEnergy(used,false);
         }
     }
     private int remaining(int rate){
@@ -235,13 +244,18 @@ abstract class OrbitalUnit extends BaseContainerBlockEntity implements IEnergySt
         return n;
     }
     @Override public int extractEnergy(int amount,boolean simulate){
-        if(!canExtract()||amount<=0)return 0;
+        if(!canExtract()||amount<=0||!(level instanceof ServerLevel world))return 0;
         int n=Math.min(amount,Math.min(energy,remaining(RECEIVER_RATE)));
-        if(!simulate&&n>0){use(n);energy-=n;setChanged();}
+        if(!simulate&&n>0){
+            use(n);energy-=n;setChanged();
+            FactoryTelemetry.power(world,ownerTeam,0,n);
+            if(!Research.hasEvent(world,ownerTeam,"orbital_grid")&&intact(world))
+                Research.record(world,ownerTeam,"orbital_grid");
+        }
         return n;
     }
     @Override public boolean canReceive(){return level!=null&&!isRemoved()&&!isEnergyProducer()&&energy<getMaxEnergyStored();}
-    @Override public boolean canExtract(){return level!=null&&!isRemoved()&&formed&&!unclaimed&&isEnergyProducer();}
+    @Override public boolean canExtract(){return level!=null&&!exporting&&!isRemoved()&&formed&&!unclaimed&&ownerTeam!=null&&isEnergyProducer();}
     @Override public int getEnergyStored(){return energy;}
     @Override public int getMaxEnergyStored(){
         return switch(kind){case EJECTOR->EJECTOR_CAPACITY;case SILO->SILO_CAPACITY;case RECEIVER->RECEIVER_CAPACITY;};

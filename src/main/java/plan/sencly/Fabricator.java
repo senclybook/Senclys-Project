@@ -4,6 +4,7 @@ import java.util.*;
 import net.minecraft.core.*;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.*;
@@ -43,7 +44,7 @@ final class Fabricator extends BaseContainerBlockEntity implements MultiblockHos
 
     Status status=Status.STRUCTURE;
     int energy, progress, batch=1, purity, lanes, missing, shown=-1;
-    boolean paired=true, phase;
+    boolean paired=true, phase, operatorHold;
     int limit,maxPort,sections,actual;
     private long receivedTick=Long.MIN_VALUE;
     private int received,credit,unit;
@@ -98,6 +99,7 @@ final class Fabricator extends BaseContainerBlockEntity implements MultiblockHos
 
     @Override public CheckResult checkAndUpdate(ServerLevel world) {
         CheckResult result=MultiblockHost.validateAndBind(world,worldPosition,pattern,front);
+        dirty=true; // A changed inlet, coil or section can make another order runnable.
         formed=result.formed();
         missing=result.mismatches().size();
         limit=maxPort=lanes=sections=0;
@@ -176,8 +178,9 @@ final class Fabricator extends BaseContainerBlockEntity implements MultiblockHos
             && out.getCount()+product.getCount()*n<=getMaxStackSize(product);
     }
 
-    private boolean eligible(ServerLevel level,FabricationRecipe r) {
-        return (!r.hot() || phase) && plan.sencly.research.ProcessAccess.allowed(level,team,r.result(),r.requires());
+    private boolean unlocked(ServerLevel world,FabricationRecipe recipe){
+        return ProcessAccess.allowed(world,team,pattern.controllerId(),recipe.requires())
+            &&ProcessAccess.allowed(world,team,recipe.result(),recipe.requires());
     }
     private void select(ServerLevel world) {
         shown=-1;
@@ -192,8 +195,11 @@ final class Fabricator extends BaseContainerBlockEntity implements MultiblockHos
             for (ItemStack cost:r.inputs()) if (available(cost)>0) score++;
             if (supplied(r,1)) {
                 score+=10;
-                if (eligible(world,r)) score+=10;
-                if (fits(r,1)) score+=5;
+                // A runnable recipe outranks every full but blocked set of up to eight inputs.
+                var gate=ready(world,r,1);
+                if(gate==Status.READY)score+=30;
+                else if(gate==Status.OUTPUT)score+=10;
+                else if(fits(r,1))score+=5;
             }
             if (score>best) { best=score; shown=i; order=h; }
         }
@@ -205,8 +211,8 @@ final class Fabricator extends BaseContainerBlockEntity implements MultiblockHos
     private Status ready(ServerLevel world,FabricationRecipe recipe,int n){
         if(!formed)return Status.STRUCTURE;
         if(lanes==0)return Status.PORT;
-        if(!ProcessAccess.allowed(world,team,pattern.controllerId(),recipe.requires())
-                ||!ProcessAccess.allowed(world,team,recipe.result(),recipe.requires()))return Status.RESEARCH;
+        if(team==null)return Status.TEAM;
+        if(!unlocked(world,recipe))return Status.RESEARCH;
         if(recipe.hot()&&!phase)return Status.HEAT;
         if(recipe.sections()>sections&&MultiblockHost.version(this)!=1)return Status.SECTIONS;
         if(lanes<n)return Status.SECOND_PORT;
@@ -217,13 +223,13 @@ final class Fabricator extends BaseContainerBlockEntity implements MultiblockHos
     }
     private Status operate(ServerLevel world) {
         actual=0;
-        if(--checkIn<=0){checkAndUpdate(world);dirty=true;}
+        if(--checkIn<=0)checkAndUpdate(world);
         if(dirty)select(world);
         if(!formed)return Status.STRUCTURE;
         if(lanes==0)return Status.PORT;
         if(team==null)return Status.TEAM;
         if(!ProcessAccess.allowed(world,team,pattern.controllerId(),""))return Status.RESEARCH;
-        if(world.hasNeighborSignal(worldPosition))return Status.PAUSED;
+        if(operatorHold||world.hasNeighborSignal(worldPosition))return Status.PAUSED;
         if(station==1&&purity<PURGE_TICKS){
             if(energy<PURGE_RATE)return Status.POWER;
             purity++;energy-=PURGE_RATE;actual=PURGE_RATE;super.setChanged();
@@ -351,13 +357,37 @@ final class Fabricator extends BaseContainerBlockEntity implements MultiblockHos
     }
 
     boolean auto() { return locked.isEmpty(); }
+    boolean paid() { return progress>0||credit>0; }
+    int displayedDemand(){
+        if(shown<0||shown>=jobs.size())return 0;
+        return IndustrialWorks.cost(this,jobs.get(shown).value().rate()*batch,running.isEmpty()?0:unit);
+    }
+    private boolean canControl(ServerPlayer player){
+        return stillValid(player)&&(player.hasPermissions(2)||Objects.equals(team,Research.teamId(player)));
+    }
+    boolean pin(ServerPlayer player,ResourceLocation id){
+        if(!canControl(player)||paid()||team==null)return false;
+        var world=player.serverLevel();
+        var current=recipes(world,station);
+        for(var job:current){
+            if(!job.id().equals(id))continue;
+            if(!unlocked(world,job.value()))return false;
+            jobs=current;locked=id.toString();clearOrder();setChanged();select(world);return true;
+        }
+        return false;
+    }
     boolean control(ServerPlayer player,int code) {
-        if (!stillValid(player) || player.isSpectator() || !player.mayBuild()
-                || !player.hasPermissions(2) && !Objects.equals(team,Research.teamId(player))) return false;
-        if (code==3) paired=!paired;
-        else if (code==4) clearOrder();
+        if(!canControl(player))return false;
+        if(code==5||code==6){
+            operatorHold=code==5;
+            super.setChanged();return true;
+        }
+        if(code==4){
+            if(!operatorHold||!paid())return false;
+            clearOrder();
+        }else if(paid())return false;
+        else if(code==3){paired=!paired;clearOrder();}
         else {
-            if ((progress!=0||credit>0) && status!=Status.REMOVED) return false;
             if (code==0) locked="";
             else if ((code==1 || code==2) && !jobs.isEmpty()) {
                 int next=auto() && shown>=0 ? shown : Math.floorMod(shown+(code==1?-1:1),jobs.size());
@@ -413,6 +443,7 @@ final class Fabricator extends BaseContainerBlockEntity implements MultiblockHos
         tag.putString("Recipe",locked);
         tag.putString("Running",running);
         tag.putBoolean("Single",!paired);
+        tag.putBoolean("OperatorHold",operatorHold);
         tag.putInt("Energy",energy);
         tag.putInt("Batch",batch);
         tag.putInt("Purity",purity);
@@ -428,6 +459,7 @@ final class Fabricator extends BaseContainerBlockEntity implements MultiblockHos
         locked=tag.getString("Recipe");
         running=tag.getString("Running");
         paired=!tag.getBoolean("Single");
+        operatorHold=tag.getBoolean("OperatorHold");
         energy=Math.clamp(tag.getInt("Energy"),0,CAPACITY);
         batch=Math.clamp(tag.getInt("Batch"),1,4);
         unit=Math.clamp(tag.getInt("Cost"),0,64000);credit=Math.clamp(tag.getInt("Credit"),0,Math.max(0,unit-1));

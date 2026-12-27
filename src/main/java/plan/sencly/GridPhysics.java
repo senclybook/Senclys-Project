@@ -9,6 +9,19 @@ public final class GridPhysics {
         return 125<<(2*band);
     }
     public static int rating(int band){return AMPS*voltage(band);}
+    /** The admission limit for one job applies to one inlet, before parallelism. */
+    public static int minimumBand(int rate){
+        if(rate>0)for(int band=0;band<=3;band++)if(rate<=rating(band))return band;
+        throw new IllegalArgumentException("unsupported inlet rate: "+rate);
+    }
+    public static String inletMark(int rate){
+        return switch(minimumBand(rate)){
+            case 0 -> "Mk.I";
+            case 1 -> "Mk.II";
+            case 2 -> "Mk.III";
+            default -> "Mk.IV";
+        };
+    }
     static int scaled(int base,int grade){
         if(base<0||grade<0||grade>3)throw new IllegalArgumentException("Invalid grid protocol");
         return Math.toIntExact((long)base*(AMPS+grade)/AMPS);

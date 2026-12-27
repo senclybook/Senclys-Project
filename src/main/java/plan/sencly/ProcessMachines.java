@@ -59,6 +59,7 @@ final class ProcessMachines {
     }
     static void register(IEventBus mod){
         MENUS.register(mod);
+        mod.addListener(OrderSelection::register);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.OnDatapackSyncEvent e)->{
             if(e.getPlayer()==null){ProcessPlant.invalidateRecipes();Fabricator.invalidateRecipes();}
         });

@@ -1,6 +1,7 @@
 package plan.sencly;
 
 import java.util.List;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.*;
 import net.minecraft.world.entity.player.*;
@@ -11,7 +12,7 @@ import net.minecraft.world.item.crafting.RecipeHolder;
 /** A menu only sends small numbers. Both sides derive the preview from the synchronized recipe table. */
 final class WorksMenu extends AbstractContainerMenu {
     static final int WIDTH=226, HEIGHT=222, INPUT_X=11, INPUT_Y=69, RESULT_X=193, RESULT_Y=78;
-    private static final int FIELDS=19;
+    private static final int FIELDS=22;
     private final Container stock;
     private final ContainerData data;
     private final Inventory owner;
@@ -44,6 +45,9 @@ final class WorksMenu extends AbstractContainerMenu {
                     case 16 -> machine.limit>>>15;
                     case 17 -> machine.sections;
                     case 18 -> machine.maxPort/1000;
+                    case 19 -> (machine.operatorHold?1:0)|(machine.paid()?2:0);
+                    case 20 -> machine.displayedDemand()&32767;
+                    case 21 -> machine.displayedDemand()>>>15;
                     default -> 0;
                 };
             }
@@ -69,6 +73,13 @@ final class WorksMenu extends AbstractContainerMenu {
         addDataSlots(data);
     }
     @Override public boolean stillValid(Player player) { return player==owner.player && stock.stillValid(player); }
+    boolean pin(ServerPlayer player,ResourceLocation id){
+        return stock instanceof Fabricator machine&&stillValid(player)&&machine.pin(player,id);
+    }
+    ResourceLocation key(FabricationRecipe recipe){
+        for(var holder:Fabricator.recipes(owner.player.level(),station()))if(holder.value()==recipe)return holder.id();
+        return null;
+    }
     @Override public boolean clickMenuButton(Player player,int id) {
         return player instanceof ServerPlayer server && stock instanceof Fabricator f && stillValid(player) && f.control(server,id);
     }
@@ -91,6 +102,9 @@ final class WorksMenu extends AbstractContainerMenu {
     int capacity(){return (data.get(15)&32767)|(data.get(16)<<15);}
     int sections(){return data.get(17);}
     int maxPort(){return data.get(18)*1000;}
+    boolean held(){return (data.get(19)&1)!=0;}
+    boolean paid(){return (data.get(19)&2)!=0;}
+    int demand(){return (data.get(20)&32767)|(data.get(21)<<15);}
     int progress() { return data.get(3); }
     int purity() { return data.get(4); }
     boolean phase() { return data.get(5)>0; }

@@ -203,10 +203,13 @@ final class CoalGenerator {
         @Override public int receiveEnergy(int amount, boolean simulate) { return 0; }
         @Override public int extractEnergy(int amount, boolean simulate) {
             if (amount <= 0 || dispatching || isRemoved() || stored == 0) return 0;
-            if (!(level instanceof ServerLevel)) return 0;
+            if (!(level instanceof ServerLevel server)) return 0;
             int budget = transferTick == level.getGameTime() ? RATE - sentThisTick : RATE;
             int moved = Math.min(budget, Math.min(stored, amount));
-            if (moved > 0 && !simulate) debit(moved);
+            if (!simulate && moved > 0) {
+                debit(moved);
+                FactoryTelemetry.power(server, team, 0, moved);
+            }
             return moved;
         }
 

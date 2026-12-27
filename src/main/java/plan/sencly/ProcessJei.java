@@ -76,8 +76,18 @@ final class ProcessJei implements IRecipeCategory<ProcessJei.Card> {
         if(r.generator())text(g,Component.literal("+"+r.rate()+" FE/t"),193,54,56,0xff5fdcaf);
         if(!r.catalyst().isEmpty())text(g,r.life()>0?Component.literal("×"+r.life()):Component.literal("↺"),162,39,22,0xffffbe78);
         if(!r.deposit().isEmpty())text(g,translatable("plant.sencly.vein"),28,45,124,0xff9dd2dc);
-        if(r.inputs().size()<=8&&r.deposit().isEmpty())
-            text(g,translatable("plant.sencly.require",r.stages()),6,48,140,0xff9dd2dc);
+        if(r.inputs().size()<=8&&r.deposit().isEmpty()){
+            boolean gas=false,liquid=false;
+            for(var feed:r.feeds()){
+                if(ProcessFluids.gas(feed))gas=true;
+                else liquid=true;
+            }
+            var hint=r.feeds().isEmpty()?translatable("plant.sencly.require",r.stages()):
+                translatable("plant.sencly."+(gas&&liquid?"feed_both":gas?"feed_gas":"feed_liquid"));
+            text(g,hint,6,48,150,0xff9dd2dc);
+        }
+        if(r.requiresSelection()&&r.inputs().size()<=8)
+            text(g,translatable("plant.sencly.requires_selection"),6,62,150,0xffffbe78);
         g.fill(4,77,249,112,0xff153348);g.fill(124,78,125,112,0xff426477);
         for(int k=0;k<2;k++){
             List<FluidStack> list=k==0?r.feeds():r.discharges();
@@ -86,6 +96,7 @@ final class ProcessJei implements IRecipeCategory<ProcessJei.Card> {
         }
         text(g,Component.literal(w.minK()+"–"+w.maxK()+" K     "+w.minBar()+"–"+w.maxBar()+" bar"),6,117,151,0xfff3c382);
         text(g,Component.literal((r.generator()?"+":"")+r.rate()+" FE/t · "+r.ticks()+" t"),147,117,100,0xff6edcc7);
-        text(g,translatable("plant.sencly.cost",r.stages(),(long)r.rate()*r.ticks()),6,134,235,0xffbcd9e4);
+        var total=String.format(Locale.ROOT,"%,d",(long)r.rate()*r.ticks());
+        text(g,translatable(r.generator()?"plant.sencly.yield":"plant.sencly.cost",r.stages(),total),6,134,235,0xffbcd9e4);
     }
 }

@@ -1,0 +1,27 @@
+{
+  "type": "sencly:process",
+  "station": "processing_array",
+  "requires": "stellar_materials",
+  "requires_selection": true,
+  "stages": 4,
+  "ticks": 340,
+  "rate": 8000,
+  "inputs": [
+    { "id": "sencly:superconducting_ring", "count": 2 },
+    { "id": "sencly:carbon_nanotube", "count": 6 },
+    { "id": "sencly:graviton_lens", "count": 8 },
+    { "id": "sencly:casimir_crystal", "count": 2 },
+    { "id": "sencly:pressure_frame", "count": 3 },
+    { "id": "sencly:orbital_data", "count": 3 }
+  ],
+  "feeds": [
+    { "id": "sencly:hydrogen", "amount": 500 },
+    { "id": "sencly:coolant", "amount": 450 }
+  ],
+  "products": [
+    { "id": "sencly:space_warper", "count": 18 }
+  ],
+  "discharges": [
+    { "id": "sencly:hot_coolant", "amount": 450 }
+  ]
+}

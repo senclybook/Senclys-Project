@@ -39,6 +39,7 @@ class ProcessPlant extends BaseContainerBlockEntity implements IEnergyStorage,Wo
     int tiers=1,energy,missing,checkTimer,channels=1,gridLimit;
     private long inputTick=Long.MIN_VALUE;
     private int received;
+    private boolean exporting;
     int yardSignal;
     private void publishYard(ServerLevel world){
         if(!station.equals("shipyard")||world.getGameTime()%5!=0)return;
@@ -101,9 +102,8 @@ class ProcessPlant extends BaseContainerBlockEntity implements IEnergyStorage,Wo
     List<RecipeHolder<ProcessRecipe>> jobs(){return recipes(level,station);}
     int workSlots(){return station.equals("shipyard")?24:8;}
     ProcessRecipe primary(){
-        var jobs=jobs();if(jobs.isEmpty())return null;
-        for(var h:jobs)if(work.selected.equals(h.id().toString()))return h.value();
-        return jobs.getFirst().value();
+        for(var h:jobs())if(listed(h))return h.value();
+        return null;
     }
     final boolean direct(){
         return design==null||this instanceof Structure s&&MultiblockHost.version(s)==1;
@@ -111,7 +111,7 @@ class ProcessPlant extends BaseContainerBlockEntity implements IEnergyStorage,Wo
     boolean generating(){return work.burn>0;}
     boolean readyForIO(){return formed&&access&&!isRemoved();}
     boolean rebind(UUID newTeam){
-        if(newTeam==null||newTeam.equals(team)||work.progress>0||generating())return false;
+        if(newTeam==null||newTeam.equals(team)||work.paid()||generating())return false;
         team=newTeam;access=false;checkTimer=0;setChanged();return true;
     }
     boolean claim(ServerPlayer player){
@@ -130,8 +130,9 @@ class ProcessPlant extends BaseContainerBlockEntity implements IEnergyStorage,Wo
         }
         return true;
     }
-    private boolean listed(RecipeHolder<ProcessRecipe> entry){
-        return work.selected.isEmpty()||work.selected.equals(entry.id().toString());
+    // Use the same selection rule for automated intake and for starting work.
+    boolean listed(RecipeHolder<ProcessRecipe> entry){
+        return work.selected.isEmpty()?!entry.value().requiresSelection():work.selected.equals(entry.id().toString());
     }
     boolean accepts(ItemStack stack){
         String target=level instanceof ServerLevel world?FreightOrders.requested(world,team,stack):"";
@@ -164,7 +165,7 @@ class ProcessPlant extends BaseContainerBlockEntity implements IEnergyStorage,Wo
         boolean filled=false;
         if(!fluid.isEmpty()&&readyForIO())filled=FluidUtil.interactWithFluidHandler(p,hand,fluids.intake);
         if(!filled)filled=FluidUtil.interactWithFluidHandler(p,hand,fluids.export);
-        if(!filled&&work.progress==0&&!generating())filled=FluidUtil.interactWithFluidHandler(p,hand,fluids.recover);
+        if(!filled&&!work.paid()&&!generating())filled=FluidUtil.interactWithFluidHandler(p,hand,fluids.recover);
         if(!filled)p.displayClientMessage(Component.translatable("plant.sencly.port_refused"),true);
     }
     @Override public int getContainerSize(){return PlantStock.SIZE;}
@@ -193,10 +194,14 @@ class ProcessPlant extends BaseContainerBlockEntity implements IEnergyStorage,Wo
         return take;
     }
     @Override public boolean canReceive(){return readyForIO()&&!station.equals("fusion_station");}
-    @Override public boolean canExtract(){return readyForIO()&&station.equals("fusion_station");}
+    @Override public boolean canExtract(){return !exporting&&readyForIO()&&station.equals("fusion_station");}
     @Override public int extractEnergy(int n,boolean simulate){
         int amount=canExtract()?Math.clamp(n,0,energy):0;
-        if(!simulate&&amount>0){energy-=amount;setChanged();}
+        if(!simulate&&amount>0){
+            energy-=amount;setChanged();
+            // Both automated grid delivery and third-party pulls pass through this debit.
+            if(level instanceof ServerLevel world)FactoryTelemetry.power(world,team,0,amount);
+        }
         return amount;
     }
     @Override public int getEnergyStored(){return energy;}
@@ -224,17 +229,19 @@ class ProcessPlant extends BaseContainerBlockEntity implements IEnergyStorage,Wo
         if(old!=work.state){
             if(work.active()&&!quiet&&old!=PlantWork.Status.WORKING&&old!=PlantWork.Status.BROWNOUT)FactoryMute.sound(world,worldPosition,net.minecraft.sounds.SoundEvents.COPPER_BULB_TURN_ON,.23F,.6F);
         }
-        int exported=0;
         if(this instanceof Structure multi&&multi.isEnergyProducer()&&canExtract()&&energy>0)
             for(var p:MultiblockHost.boundEnergyHatches(multi)){
                 if(!world.hasChunkAt(p)||!(world.getBlockEntity(p) instanceof MultiblockBlocks.EnergyHatchBE e))continue;
                 int budget=e.extractEnergy(Math.min(64000,energy),true);
                 if(budget<=0)continue;
-                int used=PowerGrid.distribute(world,p,budget);
-                if(used>0){e.extractEnergy(used,false);exported+=used;}
+                int used;
+                exporting=true;
+                try{used=Math.clamp(PowerGrid.distribute(world,p,budget),0,budget);}
+                finally{exporting=false;}
+                if(used>0)e.extractEnergy(used,false);
             }
         int genTick=work.state==PlantWork.Status.GENERATING?work.generation:0;
-        if(genTick>0||exported>0)FactoryTelemetry.power(world,team,genTick,exported);
+        if(genTick>0)FactoryTelemetry.power(world,team,genTick,0);
     }
     void writeJade(CompoundTag tag){
         tag.putString("Mode",work.state.key());tag.putInt("FE",energy);tag.putInt("Heat",work.kelvin);

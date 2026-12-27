@@ -73,7 +73,8 @@ public final class StarCoreRenderer implements BlockEntityRenderer<Substation.Un
         CoreDetail detail = CoreDetail.star(distanceSq(center));
         if (detail == HIDDEN || !unit.getLevel().hasChunkAt(center)) return;
         // Fuel can be present while the reactor is paused or its buffer is full.
-        boolean active = star.clientActive && unit.getBlockState().getValue(WorkshopVisual.WORKING);
+        // The casing also lights up when the bus drains stored FE with the reactor stopped.
+        boolean active = star.clientActive;
         float t = active ? clock(unit, partial) : 0;
         float wave = Mth.sin(t * (Mth.TWO_PI / 60));
         float pulse = active ? 1.0f + .065f * wave : .62f;

@@ -11,7 +11,17 @@ public final class BlueprintData {
     public static final int MAX_SPAN_Y = 12;
     public static final int MAX_BLOCKS = 1024;
 
-    /** Horizontal facing ordinal matching Direction2D: 0=SOUTH(+Z), 1=WEST(-X), 2=NORTH(-Z), 3=EAST(+X). */
+    private static final Set<String> MULTIBLOCK_CONTROLLERS = Set.of(
+        "matrix_lab", "chemical_reactor", "ore_washer", "alloy_smelter", "arc_furnace",
+        "assembly_bay", "vacuum_refinery", "cryo_separator", "mining_field", "shipyard",
+        "fusion_station", "induction_furnace", "lithography_array", "orbital_line",
+        "logistics_tower", "interstellar_tower", "rail_ejector", "vertical_silo",
+        "ray_receiver", "stellar_generator"
+    );
+    private static final java.util.regex.Pattern FACTORY_ID = java.util.regex.Pattern.compile("sencly:[a-z0-9_./-]+");
+    static final int UP = 4, DOWN = 5;
+
+    /** Horizontal ordinals are SOUTH, WEST, NORTH, EAST. Vertical mounts do not turn. */
     public record Cell(int dx, int dy, int dz, String blockId, int facing2D, boolean extract,
                        String filter, int priorityOut, int priorityIn) {
         public Cell rotatedCW(int steps, int sizeX, int sizeZ) {
@@ -26,25 +36,57 @@ public final class BlueprintData {
                 rz = nz;
                 int tmp = w; w = d; d = tmp;
             }
-            int rotFace = facing2D < 0 ? -1 : Math.floorMod(facing2D + s, 4);
+            int rotFace = facing2D < 0 || facing2D >= UP ? facing2D : (facing2D + s) & 3;
             return new Cell(rx, dy, rz, blockId, rotFace, extract, filter, priorityOut, priorityIn);
         }
     }
 
     public final int sizeX, sizeY, sizeZ;
     public final List<Cell> cells;
+    final boolean oreAnchor;
+
+    // Output flows east. Machines push onto belts so no belt should pull from the next container.
+    static final BlueprintData ORE_LINE = new BlueprintData(5, 1, 1, List.of(
+        new Cell(0, 0, 0, "sencly:miner", 3, false, "", 0, 0),
+        new Cell(1, 0, 0, "sencly:belt", 3, false, "", 0, 0),
+        new Cell(2, 0, 0, "sencly:smelter", 3, false, "", 0, 0),
+        new Cell(3, 0, 0, "sencly:belt", 3, false, "", 0, 0),
+        new Cell(4, 0, 0, "sencly:warehouse", -1, false, "", 0, 0)
+    ), true);
 
     public BlueprintData(int sizeX, int sizeY, int sizeZ, List<Cell> cells) {
+        this(sizeX, sizeY, sizeZ, cells, false);
+    }
+
+    private BlueprintData(int sizeX, int sizeY, int sizeZ, List<Cell> cells, boolean oreAnchor) {
         if (sizeX < 1 || sizeX > MAX_SPAN_XZ || sizeZ < 1 || sizeZ > MAX_SPAN_XZ || sizeY < 1 || sizeY > MAX_SPAN_Y) {
             throw new IllegalArgumentException("Blueprint dimensions out of bounds: " + sizeX + "x" + sizeY + "x" + sizeZ);
         }
-        if (cells.size() > MAX_BLOCKS) {
-            throw new IllegalArgumentException("Blueprint exceeds max block count: " + cells.size());
+        if (cells.isEmpty() || cells.size() > MAX_BLOCKS) {
+            throw new IllegalArgumentException("Invalid blueprint block count: " + cells.size());
+        }
+        BitSet used = new BitSet(sizeX * sizeY * sizeZ);
+        for (var cell : cells) {
+            if (cell.dx < 0 || cell.dy < 0 || cell.dz < 0 || cell.dx >= sizeX || cell.dy >= sizeY || cell.dz >= sizeZ
+                || !allowedBlock(cell.blockId) || cell.filter == null || cell.facing2D < -1
+                || cell.facing2D > ("sencly:mute_button".equals(cell.blockId) ? DOWN : 3)
+                || cell.priorityOut < 0 || cell.priorityOut > 4 || cell.priorityIn < 0 || cell.priorityIn > 4)
+                throw new IllegalArgumentException("Invalid blueprint cell");
+            int index = (cell.dy * sizeX + cell.dx) * sizeZ + cell.dz;
+            if (used.get(index)) throw new IllegalArgumentException("Repeated blueprint position");
+            used.set(index);
         }
         this.sizeX = sizeX;
         this.sizeY = sizeY;
         this.sizeZ = sizeZ;
         this.cells = List.copyOf(cells);
+        this.oreAnchor = oreAnchor;
+    }
+
+    static BlueprintData stored(int x, int y, int z, List<Cell> cells, boolean oreAnchor) {
+        if (oreAnchor && x == ORE_LINE.sizeX && y == ORE_LINE.sizeY && z == ORE_LINE.sizeZ && ORE_LINE.cells.equals(cells))
+            return ORE_LINE;
+        return new BlueprintData(x, y, z, cells);
     }
 
     public BlueprintData rotated(int cwSteps) {
@@ -54,7 +96,7 @@ public final class BlueprintData {
         int nz = (s % 2 == 0) ? sizeZ : sizeX;
         var out = new ArrayList<Cell>(cells.size());
         for (Cell c : cells) out.add(c.rotatedCW(s, sizeX, sizeZ));
-        return new BlueprintData(nx, sizeY, nz, out);
+        return new BlueprintData(nx, sizeY, nz, out, oreAnchor);
     }
 
     public Map<String, Integer> bill() {
@@ -63,16 +105,8 @@ public final class BlueprintData {
         return Collections.unmodifiableMap(counts);
     }
 
-    private static final Set<String> MULTIBLOCK_CONTROLLERS = Set.of(
-        "matrix_lab", "chemical_reactor", "ore_washer", "alloy_smelter", "arc_furnace",
-        "assembly_bay", "vacuum_refinery", "cryo_separator", "mining_field", "shipyard",
-        "fusion_station", "induction_furnace", "lithography_array", "orbital_line",
-        "logistics_tower", "interstellar_tower", "rail_ejector", "vertical_silo",
-        "ray_receiver", "stellar_generator"
-    );
-
     public static boolean allowedBlock(String blockId) {
-        if (blockId == null || !blockId.startsWith("sencly:")) return false;
+        if (blockId == null || !FACTORY_ID.matcher(blockId).matches()) return false;
         String path = blockId.substring("sencly:".length());
         if (path.endsWith("_deposit") || path.equals("meteoric_ore") || MULTIBLOCK_CONTROLLERS.contains(path)) return false;
         // Allow belts, splitters, sorters, miners, assemblers, cables, poles, tanks, pipes, casings, hatches, lamps

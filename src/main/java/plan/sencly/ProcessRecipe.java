@@ -15,7 +15,7 @@ import plan.sencly.research.ResearchTree;
 /** Data-pack production order. Pressure and temperature are game controls in whole bar and kelvin. */
 public record ProcessRecipe(String station,String requires,List<ItemStack> inputs,List<ItemStack> products,
         List<FluidStack> feeds,List<FluidStack> discharges,ItemStack catalyst,int life,int stages,
-        int ticks,int rate,Window window,String deposit) implements Recipe<RecipeInput> {
+        int ticks,int rate,Window window,String deposit,boolean requiresSelection) implements Recipe<RecipeInput> {
     public record Window(int minK,int maxK,int minBar,int maxBar) {
         static final Window AMBIENT=new Window(273,350,1,4);
         static final Codec<Window> CODEC=RecordCodecBuilder.create(i->i.group(
@@ -48,7 +48,8 @@ public record ProcessRecipe(String station,String requires,List<ItemStack> input
             Codec.intRange(1,24000).fieldOf("ticks").forGetter(ProcessRecipe::ticks),
             Codec.intRange(1,64000).fieldOf("rate").forGetter(ProcessRecipe::rate),
             Window.CODEC.optionalFieldOf("window",Window.AMBIENT).forGetter(ProcessRecipe::window),
-            Codec.STRING.optionalFieldOf("deposit","").forGetter(ProcessRecipe::deposit)
+            Codec.STRING.optionalFieldOf("deposit","").forGetter(ProcessRecipe::deposit),
+            Codec.BOOL.optionalFieldOf("requires_selection",false).forGetter(ProcessRecipe::requiresSelection)
         ).apply(i,ProcessRecipe::new));
         private final StreamCodec<RegistryFriendlyByteBuf,ProcessRecipe> stream=ByteBufCodecs.fromCodecWithRegistries(codec.codec());
         @Override public MapCodec<ProcessRecipe> codec(){return codec;}

@@ -1,0 +1,30 @@
+{
+  "type": "sencly:process",
+  "station": "chemical_reactor",
+  "requires": "orbital_fabrication",
+  "requires_selection": true,
+  "stages": 3,
+  "ticks": 140,
+  "rate": 1180,
+  "inputs": [
+    { "id": "sencly:graphite", "count": 4 }
+  ],
+  "feeds": [
+    { "id": "minecraft:water", "amount": 250 },
+    { "id": "sencly:synthesis_gas", "amount": 500 }
+  ],
+  "catalyst": { "id": "sencly:nickel_mesh", "count": 1 },
+  "life": 24,
+  "products": [
+    { "id": "sencly:carbon_nanotube", "count": 4 }
+  ],
+  "discharges": [
+    { "id": "sencly:spent_wash", "amount": 200 }
+  ],
+  "window": {
+    "min_k": 860,
+    "max_k": 1060,
+    "min_bar": 4,
+    "max_bar": 10
+  }
+}

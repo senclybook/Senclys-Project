@@ -28,20 +28,30 @@ public final class WorksScreen extends AbstractContainerScreen<WorksMenu> {
         return Component.translatable("works.sencly."+suffix,args).getString();
     }
     private String status() {
+        if(menu.held())return msg("manual_pause");
+        if(menu.state()==Fabricator.Status.UNDERVOLTAGE&&menu.preview()!=null){
+            int rate=menu.preview().rate();
+            return menu.maxPort()<rate?msg("inlet_upgrade",GridPhysics.inletMark(rate)):msg("inlet_total");
+        }
         return msg("state."+menu.state().name().toLowerCase(java.util.Locale.ROOT),menu.missing(),menu.batch(),
             menu.purity()/2,menu.preview()==null?0:menu.preview().sections());
     }
     private void text(GuiGraphics g,String label,int x,int y,int width,int color) {
         g.drawString(font,font.plainSubstrByWidth(label,width),x,y,color,false);
     }
+    private int action(int slot){
+        if(slot==4)return menu.held()?6:5;
+        if(slot==3&&menu.held()&&menu.paid())return 4;
+        return slot;
+    }
     private int button(int x,int y) {
-        if (y>=111 && y<128) for (int i=0;i<X.length;i++) if(x>=X[i] && x<X[i]+W[i]) return i;
+        if (y>=111 && y<128) for (int i=0;i<X.length;i++) if(x>=X[i] && x<X[i]+W[i]) return action(i);
         return -1;
     }
     @Override public boolean mouseClicked(double x,double y,int key) {
         int id=button((int)x-leftPos,(int)y-topPos);
         if (id<0 || key!=0) return super.mouseClicked(x,y,key);
-        if (id==4 && !hasShiftDown()) return true;
+        if (id==4&&!hasShiftDown()||id<4&&menu.paid()) return true;
         minecraft.gameMode.handleInventoryButtonClick(menu.containerId,id);
         return true;
     }
@@ -78,7 +88,7 @@ public final class WorksScreen extends AbstractContainerScreen<WorksMenu> {
             g.renderItemDecorations(font,recipe.result(),193,28,""+recipe.result().getCount()*n);
             if(mx>=188 && mx<218 && my>=26 && my<47) hover=recipe.result();
             text(g,(menu.shown()+1)+"/"+menu.count()+"  "+Component.translatable("research.sencly."+recipe.requires()).getString(),10,51,117,STEEL);
-            text(g,menu.actual()+" / "+(recipe.rate()*n)+" FE/t",129,51,90,STEEL);
+            text(g,menu.actual()+"/"+menu.demand()+" FE/t",129,51,90,STEEL);
         }
         for(var slot:menu.slots) {
             int x=slot.x,y=slot.y;
@@ -94,10 +104,14 @@ public final class WorksScreen extends AbstractContainerScreen<WorksMenu> {
             default -> msg("line",menu.sections());
         };
         text(g,mode+"  ×"+menu.lanes(),89,94,101,STEEL);
-        String[] labels={msg(menu.auto()?"auto":"unlock"),"<",">",msg(menu.paired()?"parallel":"single"),msg("cancel")};
+        String[] labels={msg(menu.auto()?"auto":"unlock"),"<",">",msg(menu.paired()?"parallel":"single"),
+            msg("cancel"),msg("pause"),msg("resume")};
         for(int i=0;i<X.length;i++) {
-            g.fill(X[i],111,X[i]+W[i],128,button(mx,my)==i ? 0xff365773 : 0xff1a3447);
-            text(g,labels[i],X[i]+Math.max(1,(W[i]-font.width(labels[i]))/2),115,W[i],i==4?AMBER:ICE);
+            int id=action(i);
+            boolean busy=id<4&&menu.paid();
+            g.fill(X[i],111,X[i]+W[i],128,!busy&&button(mx,my)==id ? 0xff365773 : 0xff1a3447);
+            text(g,labels[id],X[i]+Math.max(1,(W[i]-font.width(labels[id]))/2),115,W[i],
+                busy?STEEL:id==4?AMBER:id==6?AQUA:ICE);
         }
         g.fill(10,132,216,133,0xff294456);
         g.pose().popPose();
@@ -108,15 +122,17 @@ public final class WorksScreen extends AbstractContainerScreen<WorksMenu> {
         if(!hover.isEmpty()) g.renderTooltip(font,hover,mx,my);
         int id=button(mx-leftPos,my-topPos);
         if(id>=0)g.renderTooltip(font,Component.translatable("works.sencly.hint_"+switch(id) {
+            case 5 -> "pause";
+            case 6 -> "resume";
             case 4 -> "cancel";
-            case 3 -> "parallel";
-            default -> menu.progress()!=0?"busy":id==0?"auto":"lock";
+            default -> menu.paid()?"busy":id==3?"parallel":id==0?"auto":"lock";
         }),mx,my);
-        if(mx-leftPos>87&&my-topPos>=49&&my-topPos<105&&mx-leftPos<187&&menu.preview()!=null){
+        if(mx-leftPos>87&&my-topPos>=49&&my-topPos<105&&mx-leftPos<(my-topPos<65?219:187)&&menu.preview()!=null){
             var job=menu.preview();
             g.renderTooltip(font,java.util.List.of(
                 Component.literal(status()).getVisualOrderText(),
                 Component.translatable("works.sencly.ports",menu.maxPort(),menu.capacity()).getVisualOrderText(),
+                Component.translatable("works.sencly.inlet_batch",GridPhysics.inletMark(job.rate()),menu.demand()).getVisualOrderText(),
                 Component.translatable("works.sencly.load",job.rate(),job.sections(),job.ticks()/20.0).getVisualOrderText()),mx,my);
         }
     }

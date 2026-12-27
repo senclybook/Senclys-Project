@@ -20,6 +20,7 @@ import mezz.jei.api.registration.IModInfoRegistration;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
+import mezz.jei.api.registration.IRecipeTransferRegistration;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -209,6 +210,10 @@ public final class MatrixJei implements IModPlugin {
             tr("jei.orbit"));
     }
 
+    @Override public void registerRecipeTransferHandlers(IRecipeTransferRegistration registration) {
+        OrderTransfer.register(registration);
+    }
+
     @Override public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
         for (int i=0;i<3;i++) registration.addRecipeCatalyst(worksIcon(i),worksType(i));
         registration.addRecipeCatalysts(MATRIX_TYPE, MatrixContent.LAB.get());
@@ -360,7 +365,7 @@ public final class MatrixJei implements IModPlugin {
         @Override public RecipeType<FabricationRecipe> getRecipeType(){return worksType(station);}
         @Override public Component getTitle(){return worksIcon(station).getHoverName();}
         @Override public int getWidth(){return 156;}
-        @Override public int getHeight(){return 83;}
+        @Override public int getHeight(){return 95;}
         @Override public void setRecipe(IRecipeLayoutBuilder b,FabricationRecipe r,IFocusGroup focus) {
             for(int i=0;i<r.inputs().size();i++) b.addInputSlot(5+19*(i%4),4+20*(i/4))
                 .setStandardSlotBackground().addItemStack(r.inputs().get(i));
@@ -370,7 +375,8 @@ public final class MatrixJei implements IModPlugin {
             b.addRecipeArrow().setPosition(86,14);
             Component[] lines={Component.literal(r.rate()+" FE/t   "+r.ticks()/20.0+" s   "+r.rate()*r.ticks()+" FE"),
                 Component.translatable("research.sencly."+r.requires()),
-                Component.translatable("works.sencly."+(r.hot()?"jei_phase":station==1?"jei_clean":station==2?"jei_line":"jei_heat"),r.sections())};
+                Component.translatable("works.sencly."+(r.hot()?"jei_phase":station==1?"jei_clean":station==2?"jei_line":"jei_heat"),r.sections()),
+                Component.translatable("works.sencly.inlet",GridPhysics.inletMark(r.rate()))};
             for(int i=0;i<lines.length;i++) b.addText(lines[i],getWidth(),12)
                 .setPosition(0,45+12*i).setTextAlignment(HorizontalAlignment.CENTER).setColor(i==0?0xFF0F766E:0xFF374861);
         }

@@ -1,0 +1,25 @@
+{
+  "type": "sencly:process",
+  "station": "chemical_reactor",
+  "requires": "information_matrix",
+  "requires_selection": true,
+  "stages": 4,
+  "ticks": 120,
+  "rate": 1480,
+  "inputs": [
+    { "id": "sencly:fire_ice", "count": 2 },
+    { "id": "sencly:optical_grating", "count": 4 }
+  ],
+  "feeds": [
+    { "id": "sencly:hydrogen", "amount": 600 }
+  ],
+  "products": [
+    { "id": "sencly:casimir_crystal", "count": 6 }
+  ],
+  "window": {
+    "min_k": 140,
+    "max_k": 260,
+    "min_bar": 6,
+    "max_bar": 18
+  }
+}

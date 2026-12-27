@@ -223,7 +223,9 @@ final class Substation {
             if(level!=null&&tick!=level.getGameTime()){tick=level.getGameTime();sent=received=0;}
         }
         void tick(ServerLevel server) {
+            if(dispatch||isRemoved())return;
             if(!ProcessAccess.allowed(server,team,BuiltInRegistries.BLOCK.getKey(getBlockState().getBlock()).toString(),"")){
+                lastSent=0;
                 WorkshopVisual.set(server,worldPosition,false);return;
             }
             refresh();
@@ -240,25 +242,37 @@ final class Substation {
                         FactoryTelemetry.consumed(server,team,consumed,1);
                     }
                 }
-                if(burn>0){energy+=gen;burn--;producing=true;setChanged();}
-            }
-            int available=Math.min(energy,maxExport()-sent);
-            lastSent=0;
-            if(available>0){
-                dispatch=true;
-                try{ lastSent=exportPower(server,available); }
-                finally{dispatch=false;}
-                if(lastSent>0){
-                    sent+=lastSent;energy-=lastSent;setChanged();
-                    Research.record(server,team,transformer()?"transformed":generation==2400?"gas_power":generation==9600?"cycle_power":"star_power");
-                    if(reactorFormed())Research.record(server,team,"star_reactor");
+                if(burn>0){
+                    energy+=gen;burn--;producing=true;
+                    if(this instanceof StarUnit star && star.formed){
+                        star.reactorFE+=gen;
+                        star.coreRunning=true;
+                    }
+                    FactoryTelemetry.power(server,team,gen,0);
+                    setChanged();
                 }
             }
-            if(!transformer()&&(producing||lastSent>0))FactoryTelemetry.power(server,team,producing?gen:0,lastSent);
+            int available=Math.min(energy,maxExport()-sent);
+            if(available>0)exportPower(server,available);
+            lastSent=sent;
             WorkshopVisual.set(server,worldPosition,producing||lastSent>0);
         }
-        int exportPower(ServerLevel server,int available){
-            return PowerGrid.distribute(server,worldPosition,available);
+        final int push(ServerLevel server,BlockPos source,int offer){
+            if(dispatch||offer<=0)return 0;
+            dispatch=true;
+            try{return Math.clamp(PowerGrid.distribute(server,source,offer),0,offer);}
+            finally{dispatch=false;}
+        }
+        void exportPower(ServerLevel server,int available){
+            int amount=push(server,worldPosition,available);
+            if(amount>0)debit(server,amount);
+        }
+        // All output paths settle here. Only the display needs the cumulative tick total.
+        private void debit(ServerLevel server,int amount){
+            energy-=amount;sent+=amount;lastSent=sent;setChanged();
+            Research.record(server,team,transformer()?"transformed":generation==2400?"gas_power":generation==9600?"cycle_power":"star_power");
+            if(!transformer())FactoryTelemetry.power(server,team,0,amount);
+            if(this instanceof StarUnit star)star.delivered(server,amount);
         }
         @Override public int receiveEnergy(int max,boolean simulate){
             if(!canReceive()||max<=0)return 0;
@@ -273,10 +287,10 @@ final class Substation {
             return take;
         }
         @Override public int extractEnergy(int max,boolean simulate){
-            if(!canExtract()||max<=0)return 0;
+            if(!canExtract()||max<=0||!(level instanceof ServerLevel server))return 0;
             refresh();
             int take=Math.min(Math.min(maxExport()-sent,energy),max);
-            if(take>0&&!simulate){sent+=take;energy-=take;setChanged();}
+            if(take>0&&!simulate)debit(server,take);
             return Math.max(0,take);
         }
         @Override public boolean canReceive(){return transformer() && !isRemoved() && !dispatch;}
@@ -312,6 +326,9 @@ final class Substation {
         private static final int REACTOR_EXPORT = 256_000;
         boolean formed;
         boolean clientActive;
+        private boolean coreRunning;
+        // Portion of the shared buffer generated in reactor mode. Drain this portion first.
+        private int reactorFE;
         MultiblockBlueprint.Facing front = MultiblockBlueprint.Facing.NORTH;
         private long nextCheck = Long.MIN_VALUE;
 
@@ -341,6 +358,15 @@ final class Substation {
         @Override int capacity() { return formed ? REACTOR_CAP : super.capacity(); }
         @Override int maxExport() { return formed ? REACTOR_EXPORT : super.maxExport(); }
 
+        private void delivered(ServerLevel server,int amount){
+            if(reactorFE<=0)return;
+            reactorFE=Math.max(0,reactorFE-amount);
+            if(!formed||team==null||Research.hasEvent(server,team,"star_reactor"))return;
+            // The periodic scan can still show a broken reactor as formed. Recheck for first credit.
+            if(server.hasChunksAt(worldPosition.offset(-9,-4,-9),worldPosition.offset(9,10,9))
+                    &&checkAndUpdate(server).formed())Research.record(server,team,"star_reactor");
+        }
+
         @Override public MultiblockBlueprint.CheckResult checkAndUpdate(ServerLevel world) {
             if (!world.hasChunksAt(worldPosition.offset(-9, -4, -9), worldPosition.offset(9, 10, 9))) {
                 coolingLoops = 0;
@@ -351,6 +377,10 @@ final class Substation {
             var res = MultiblockHost.validateAndBind(world, worldPosition, MultiblockBlueprint.ARTIFICIAL_STAR, front);
             boolean changed = formed != res.formed() || front != res.facing();
             formed = res.formed();
+            if (!formed) {
+                reactorFE = 0;
+                coreRunning = false;
+            }
             front = res.facing();
             coolingLoops = formed ? StarCooling.count(MultiblockHost.toPos(worldPosition), front,
                 pos -> MultiblockHost.blockIdAt(world, MultiblockHost.toBlockPos(pos))) : 0;
@@ -367,35 +397,35 @@ final class Substation {
         }
 
         @Override void tick(ServerLevel server) {
+            if (dispatch || isRemoved()) return;
             if (server.getGameTime() >= nextCheck) checkAndUpdate(server);
-            boolean beforeActive = burn > 0;
+            boolean beforeActive = coreRunning;
+            coreRunning = false;
             super.tick(server);
-            boolean nowActive = burn > 0;
-            if (formed && nowActive && server.getGameTime() % 6 == 0) {
+            if (formed && coreRunning && server.getGameTime() % 6 == 0) {
                 var center = MultiblockHost.toBlockPos(front.toWorld(MultiblockHost.toPos(worldPosition), 0, 3, 4));
                 server.sendParticles(ParticleTypes.END_ROD, center.getX() + 0.5, center.getY() + 0.5, center.getZ() + 0.5,
                     4, 0.55, 0.55, 0.55, 0.02);
                 server.sendParticles(ParticleTypes.FLAME, center.getX() + 0.5, center.getY() + 0.5, center.getZ() + 0.5,
                     3, 0.35, 0.35, 0.35, 0.015);
             }
-            if (beforeActive != nowActive && formed) {
+            if (beforeActive != coreRunning && formed) {
                 server.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
             }
         }
 
-        @Override int exportPower(ServerLevel server, int available) {
-            int total = 0;
+        @Override void exportPower(ServerLevel server, int available) {
             if (formed) {
                 for (BlockPos hatch : MultiblockHost.boundEnergyHatches(this)) {
-                    int rem = Math.min(available - total, GridPhysics.rating(3));
-                    if (rem <= 0) break;
-                    if (!server.hasChunkAt(hatch)) continue;
-                    total += PowerGrid.distribute(server, hatch, rem);
+                    if (available <= 0) break;
+                    if (!server.hasChunkAt(hatch) || !(server.getBlockEntity(hatch) instanceof
+                            MultiblockBlocks.EnergyHatchBE port)) continue;
+                    // Share each bus's per-tick allowance with external consumers.
+                    int used = push(server, hatch, port.extractEnergy(available, true));
+                    if (used > 0) available -= port.extractEnergy(used, false);
                 }
             }
-            int directRem = Math.min(available - total, GridPhysics.rating(3));
-            if (directRem > 0) total += PowerGrid.distribute(server, worldPosition, directRem);
-            return total;
+            if (available > 0) super.exportPower(server, Math.min(available, GridPhysics.rating(3)));
         }
 
         @Override void show(ServerPlayer player) {
@@ -410,22 +440,27 @@ final class Substation {
         @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider p) {
             super.saveAdditional(tag, p);
             tag.putBoolean("Formed", formed);
+            if (reactorFE > 0) tag.putInt("ReactorFE", reactorFE);
             tag.putString("Front", front.name());
         }
 
         @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider p) {
             coolingLoops = 0;
             nextCheck = Long.MIN_VALUE;
+            coreRunning = false;
             formed = tag.getBoolean("Formed");
             try { front = MultiblockBlueprint.Facing.valueOf(tag.getString("Front")); }
             catch (IllegalArgumentException ignored) {}
             super.loadAdditional(tag, p);
+            reactorFE = formed ? Math.clamp(tag.getInt("ReactorFE"), 0, energy) : 0;
         }
 
         @Override public CompoundTag getUpdateTag(HolderLookup.Provider p) {
             CompoundTag tag = new CompoundTag();
             tag.putBoolean("Formed", formed);
-            tag.putBoolean("Active", burn > 0);
+            boolean client = level != null && level.isClientSide;
+            tag.putBoolean("Active", formed && (client ? clientActive : coreRunning));
+            if (client) tag.putBoolean("CoreGenerating", formed && clientActive);
             tag.putString("Front", front.name());
             return tag;
         }

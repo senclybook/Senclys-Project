@@ -5,11 +5,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.block.model.ItemTransforms;
-import net.minecraft.client.resources.model.BakedModel;
-import net.minecraft.client.resources.model.ModelResourceLocation;
-import net.minecraft.client.resources.model.SimpleBakedModel;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemDisplayContext;
@@ -21,10 +16,9 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
-import net.neoforged.neoforge.client.model.BakedModelWrapper;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.RenderPlayerEvent;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 
@@ -34,26 +28,35 @@ public final class ExtractorBeam {
     private static boolean hasHandNdc;
     private static float handNdcX;
     private static float handNdcY;
+    private static ItemDisplayContext localArm;
+    private static int activeWidth;
+    private static Vector4f actorLens;
 
-    // Only the flat pulse sprite needs a handheld grip. Separate 3-D model packs own their poses.
-    @SubscribeEvent public static void pulseGrip(ModelEvent.ModifyBakingResult event) {
-        var models=event.getModels();
-        var id=ModelResourceLocation.inventory(ResourceLocation.parse("sencly:extractor_mk3"));
-        var pulse=models.get(id);
-        var grip=models.get(ModelResourceLocation.inventory(ResourceLocation.parse("sencly:extractor_mk2")));
-        if(!(pulse instanceof SimpleBakedModel) || !(grip instanceof SimpleBakedModel) || pulse.isGui3d()) return;
-        models.put(id,new BakedModelWrapper<BakedModel>(pulse) {
-            @Override public ItemTransforms getTransforms() { return grip.getTransforms(); }
-            @Override public BakedModel applyTransform(ItemDisplayContext ctx,PoseStack pose,boolean left) {
-                if(!ctx.firstPerson()) return super.applyTransform(ctx,pose,left);
-                getTransforms().getTransform(ctx).apply(left,pose);
-                return this;
-            }
-        });
+    // Only accept the local player's active arm. A second player can hold the same tool nearby.
+    @SubscribeEvent public static void beginPlayer(RenderPlayerEvent.Pre event) {
+        localArm=null;
+        var mc=Minecraft.getInstance();
+        var player=event.getEntity();
+        if(player!=mc.player || mc.options.getCameraType().isFirstPerson() || !player.isUsingItem()
+                || player.getUsedItemHand()!=InteractionHand.MAIN_HAND
+                || !(player.getUseItem().getItem() instanceof FieldKit.Extractor tool)) return;
+        activeWidth=tool.width;
+        localArm=player.getMainArm()==HumanoidArm.RIGHT ? ItemDisplayContext.THIRD_PERSON_RIGHT_HAND
+            : ItemDisplayContext.THIRD_PERSON_LEFT_HAND;
     }
 
-    private static Vector4f lens(ItemStack stack) {
-        // The pulse head uses its own 64px sprite. Its aperture lies farther inside the housing.
+    @SubscribeEvent public static void endPlayer(RenderPlayerEvent.Post event) { localArm=null; }
+
+    static void captureArm(ItemDisplayContext view,PoseStack pose) {
+        if(view!=localArm) return;
+        localArm=null;
+        // ItemRenderer centres the mesh after applyTransform. Do not mutate the shared pose.
+        actorLens=BeamShape.aperture(activeWidth).sub(.5f,.5f,.5f,0).mul(pose.last().pose());
+    }
+
+    private static Vector4f lens(ItemStack stack,boolean physical) {
+        if(physical && stack.getItem() instanceof FieldKit.Extractor tool) return BeamShape.aperture(tool.width);
+        // Custom flat resource packs may still provide a sprite instead of a physical head.
         return stack.is(FieldKit.LASER3.get()) ? new Vector4f(50f/64f,51f/64f,.5f,1f)
             : new Vector4f(BeamShape.NOZZLE_X,BeamShape.NOZZLE_Y,BeamShape.NOZZLE_Z,1f);
     }
@@ -84,10 +87,10 @@ public final class ExtractorBeam {
         ps.mulPose(RenderSystem.getModelViewMatrix());
         ps.mulPose(event.getPoseStack().last().pose());
         ps.translate((right ? 1 : -1) * 0.56f, -0.52f + event.getEquipProgress() * -0.6f, -0.72f);
-        model.getTransforms().getTransform(ctx).apply(!right, ps);
+        var held=model.applyTransform(ctx,ps,!right);
         ps.translate(-0.5f, -0.5f, -0.5f);
 
-        Vector4f clip=lens(stack);
+        Vector4f clip=lens(stack,held.isGui3d());
         ps.last().pose().transform(clip);
         RenderSystem.getProjectionMatrix().transform(clip);
         if(clip.w>1e-4f) {
@@ -99,6 +102,9 @@ public final class ExtractorBeam {
 
     @SubscribeEvent public static void draw(RenderLevelStageEvent event) {
         if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
+        var captured=actorLens;
+        actorLens=null;
+        localArm=null;
         var mc=Minecraft.getInstance();
         var p=mc.player;
         var world=mc.level;
@@ -140,9 +146,9 @@ public final class ExtractorBeam {
                 var model=mc.getItemRenderer().getModel(stack,world,p,0);
                 PoseStack ps=new PoseStack();
                 ps.translate((right ? 1 : -1) * 0.56f, -0.52f, -0.72f);
-                model.getTransforms().getTransform(ctx).apply(!right, ps);
+                var held=model.applyTransform(ctx,ps,!right);
                 ps.translate(-0.5f, -0.5f, -0.5f);
-                Vector4f v=lens(stack);
+                Vector4f v=lens(stack,held.isGui3d());
                 ps.last().pose().transform(v);
                 float aspect=(float)mc.getWindow().getWidth()/Math.max(1,mc.getWindow().getHeight());
                 float tanHalf=(float)Math.tan(Math.toRadians(35.0));
@@ -155,6 +161,11 @@ public final class ExtractorBeam {
             startRel=BeamShape.unprojectNdc(ndcX, ndcY, depth, worldMv, event.getProjectionMatrix());
         } else {
             Vec3 muzzle=BeamShape.start(eye,impact,p.getViewYRot(partial),p.getMainArm()==HumanoidArm.RIGHT);
+            if(captured!=null) {
+                new Matrix4f(pose.pose()).invert().transform(captured);
+                var tip=camera.add(captured.x,captured.y,captured.z);
+                if(tip.distanceToSqr(eye)<9) muzzle=tip;
+            }
             if(blocked(p,eye,muzzle) || blocked(p,muzzle,face)) muzzle=eye.lerp(impact,.25);
             startRel=muzzle.subtract(camera);
         }

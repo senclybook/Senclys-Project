@@ -12,7 +12,7 @@ public final class SkyEpoch {
             int ringArcs,      // 0=none, 1=1/3 drydock construction arc, 2=2/3 planetary arc, 3=full 360° ring
             int activeFlights, // Live in-flight drones/vessels from FreightNetwork (0 = no freight streaks!)
             int visitedLanes,  // 0..3 real visited star-system routes (alien_landing, second_system, neutron_system)
-            int sails,         // Live unexpired solar sails across team's Dyson rings (0 = no sail band!)
+            int sails,         // Live sails at the observed star
             int builtNodes,    // Real completed Dyson structural nodes (0 = no Dyson lattice!)
             int totalSlots,    // Total sockets across active Dyson rings (drives real arc completion ratio)
             int collectors,    // Real deployed Gas Giant Orbital Collectors (0 = no collector trails!)
@@ -26,9 +26,8 @@ public final class SkyEpoch {
         }
 
         public float dysonCompletion() {
-            if (builtNodes <= 0) return 0.0f;
-            int denom = Math.max(Math.max(12, totalSlots), builtNodes);
-            return Math.clamp((float) builtNodes / denom, 0.06f, 1.0f);
+            if (builtNodes <= 0 || totalSlots <= 0) return 0.0f;
+            return Math.min(1.0f, (float) builtNodes / totalSlots);
         }
 
         public int compactHash() {

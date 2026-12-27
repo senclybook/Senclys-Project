@@ -150,7 +150,12 @@ public final class TowerScreen extends AbstractContainerScreen<TowerMenu>{
             ui.key(24,177,175,79,f(dirty?"commit":"apply"),dirty?AMBER:TEAL);
             ui.key(26,259,175,46,f("reset"),FAINT);
             ui.key(25,177,193,128,15,f("traffic"),BLUE,f("traffic_help"));
-            ui.text(f(selected<12?"steps":"mb"),178,213,126,FAINT);
+            if(!dirty&&rule.contains("Retained")){
+                int net=rule.getInt("Retained"),moving=rule.getInt("Moving"),gap=rule.getInt("Missing");
+                ui.text(f("demand_balance",net,moving,gap),178,213,126,gap>0?AMBER:TEAL);
+                if(mx>=leftPos+177&&mx<leftPos+305&&my>=topPos+211&&my<topPos+224)
+                    ui.hover=f("demand_detail",net,rule.getInt("Count"),rule.getInt("CapacityGoal"),moving);
+            }else ui.text(f(selected<12?"steps":"mb"),178,213,126,FAINT);
         }
         ui.finish();
     }

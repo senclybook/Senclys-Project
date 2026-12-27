@@ -9,7 +9,7 @@
     {
       id: "5200000000001103"
       x: -5.12d
-      y: -2.10d
+      y: -3.15d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001325"]
@@ -24,7 +24,7 @@
     {
       id: "5200000000001102"
       x: -3.07d
-      y: -2.10d
+      y: -3.15d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001103"]
@@ -39,7 +39,7 @@
     {
       id: "5200000000001330"
       x: -1.02d
-      y: -2.10d
+      y: -3.15d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001102"]
@@ -54,7 +54,7 @@
     {
       id: "5200000000001331"
       x: 1.02d
-      y: -2.10d
+      y: -3.15d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001330"]
@@ -69,7 +69,7 @@
     {
       id: "5200000000001332"
       x: 3.07d
-      y: -2.10d
+      y: -3.15d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001331"]
@@ -82,27 +82,12 @@
       }]
     }
     {
-      id: "5200000000001333"
-      x: 5.12d
-      y: -2.10d
-      shape: "hexagon"
-      size: 1.15d
-      dependencies: ["5200000000001332"]
-      icon: { id: "sencly:fusion_station" }
-      tasks: [{
-        id: "5300000000001333"
-        type: "sencly:dispatch"
-        proof: "order_process_fusion"
-        focus: "sencly:fusion_station"
-      }]
-    }
-    {
       id: "5200000000001219"
-      x: 5.12d
-      y: 0.00d
+      x: -3.07d
+      y: -1.05d
       shape: "hexagon"
       size: 1.15d
-      dependencies: ["5200000000001333"]
+      dependencies: ["5200000000001102"]
       icon: { id: "sencly:superconducting_ring" }
       tasks: [{
         id: "5300000000001219"
@@ -112,9 +97,25 @@
       }]
     }
     {
-      id: "5200000000000606"
+      id: "5200000000001333"
       x: 3.07d
-      y: 0.00d
+      y: -1.05d
+      shape: "hexagon"
+      size: 1.15d
+      dependencies: ["5200000000001332", "5200000000001219"]
+      dependency_requirement: "all_completed"
+      icon: { id: "sencly:fusion_station" }
+      tasks: [{
+        id: "5300000000001333"
+        type: "sencly:dispatch"
+        proof: "order_process_fusion"
+        focus: "sencly:fusion_station"
+      }]
+    }
+    {
+      id: "5200000000000606"
+      x: -3.07d
+      y: 1.05d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001219"]
@@ -131,8 +132,8 @@
     }
     {
       id: "5200000000001334"
-      x: 1.02d
-      y: 0.00d
+      x: -1.02d
+      y: 1.05d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000000606"]
@@ -146,8 +147,8 @@
     }
     {
       id: "5200000000001335"
-      x: -1.02d
-      y: 0.00d
+      x: 1.02d
+      y: 1.05d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001334"]
@@ -161,8 +162,8 @@
     }
     {
       id: "5200000000001220"
-      x: -3.07d
-      y: 0.00d
+      x: 3.07d
+      y: 1.05d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001335"]
@@ -176,8 +177,8 @@
     }
     {
       id: "5200000000001221"
-      x: -5.12d
-      y: 0.00d
+      x: 5.12d
+      y: 1.05d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001220"]
@@ -191,8 +192,8 @@
     }
     {
       id: "5200000000001336"
-      x: -5.12d
-      y: 2.10d
+      x: 5.12d
+      y: 3.15d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001221"]

@@ -28,6 +28,9 @@ final class FreightNetwork extends SavedData{
         return set==null?0:set.size();
     }
     private final Map<Booking,Integer> spaces=new HashMap<>();
+    // Reservations also include staged bookings. Only departed goods count towards supply.
+    private record Arrival(FreightAddress dest,int slot,String lane,String item){}
+    private final SupplyBalance.Incoming<Arrival> incoming=new SupplyBalance.Incoming<>();
     private final List<CompoundTag> quarantine=new ArrayList<>();
     private final List<Set<Long>> frames=new ArrayList<>();
     private final PriorityQueue<Alarm> due=new PriorityQueue<>();
@@ -80,6 +83,26 @@ final class FreightNetwork extends SavedData{
     }
     void advertise(TowerBE t){if(writable())market.advertise(t);}
     int pending(FreightAddress dest,int slot){return spaces.getOrDefault(new Booking(dest,slot),0);}
+    void announce(FreightTicket t){
+        if(flights.get(t.id)!=t||!t.delivering()||t.order!=null||t.external||t.load.liquid()
+                ||!t.base.team().equals(t.from.team())||!t.from.team().equals(t.to.team()))return;
+        incoming.add(t.id,new Arrival(t.to,t.targetSlot,t.lane,t.load.id()),t.load.amount());
+    }
+    boolean unlist(FreightTicket t){
+        return flights.get(t.id)==t&&incoming.remove(t.id);
+    }
+    int approaching(FreightAddress dest,int slot,FreightSlots.Rule policy){
+        if(!policy.singleDemand()||slot<0||slot>=FreightSlots.GOODS)return 0;
+        return incoming.count(new Arrival(dest,slot,policy.lane,policy.filter));
+    }
+    void bookInbound(FreightTicket t){
+        reserve(t.to,t.targetSlot,t.load.amount());
+        announce(t);
+    }
+    boolean releaseInbound(FreightTicket t){
+        reserve(t.to,t.targetSlot,-t.load.amount());
+        return unlist(t);
+    }
     void reserve(FreightAddress dest,int slot,int amount){
         if(slot<0||amount==0)return;
         var k=new Booking(dest,slot);
@@ -108,7 +131,7 @@ final class FreightNetwork extends SavedData{
         if(t.vehicle.vessel())vessels.merge(t.base,1,Integer::sum);
         byTeam.computeIfAbsent(t.base.team(),k->new LinkedHashSet<>()).add(t.id);
         if(t.external&&t.delivering())byTeam.computeIfAbsent(t.to.team(),k->new LinkedHashSet<>()).add(t.id);
-        if(t.delivering())reserve(t.to,t.targetSlot,t.load.amount());
+        if(t.delivering())bookInbound(t);
         schedule(t,t.finish);frame(t.id).add(t.id);
     }
     void launch(FreightTicket t){
@@ -164,7 +187,11 @@ final class FreightNetwork extends SavedData{
         if(t.order!=null){
             if(!(be instanceof Warehouse.Stock stock)||!stock.hub())return false;
             var o=orders.find(team,t.order);
-            if(o!=null){if(t.delivering())o.target=next.seal();else o.origin=next.seal();}
+            if(t.delivering()&&(o==null||!o.expects(t)))return false;
+            if(o!=null&&o.ticket==t.id&&!o.arrived){
+                if(t.delivering())o.endpoints(o.origin,next.seal());
+                else o.endpoints(next.seal(),o.target);
+            }
             index=-1;pad=next.block().above();
         }else{
             if(!(be instanceof TowerBE tower)||!tower.online()||t.vehicle.vessel()&&!tower.isInterstellar())return false;
@@ -175,8 +202,9 @@ final class FreightNetwork extends SavedData{
             }
             pad=FreightTicket.dock(tower,1);
         }
-        if(t.delivering()){reserve(t.to,t.targetSlot,-t.load.amount());reserve(next,index,t.load.amount());}
+        if(t.delivering())releaseInbound(t);
         t.dismiss();t.to=next;t.targetSlot=index;t.destination=pad;t.delay=FreightTicket.Delay.NONE;
+        if(t.delivering())bookInbound(t);
         t.start=server.overworld().getGameTime();t.finish=t.start+80;
         schedule(t,t.finish);setDirty();return true;
     }

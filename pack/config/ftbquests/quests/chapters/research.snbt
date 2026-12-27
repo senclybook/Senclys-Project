@@ -8,11 +8,11 @@
   quests: [
     {
       id: "5200000000001123"
-      x: -5.12d
-      y: -2.10d
+      x: -1.02d
+      y: -3.15d
       shape: "hexagon"
       size: 1.15d
-      dependencies: ["5200000000001213"]
+      dependencies: ["5200000000000807"]
       icon: { id: "sencly_stellaris:star_chart" }
       tasks: [{
         id: "5300000000001123"
@@ -23,8 +23,8 @@
     }
     {
       id: "5200000000000815"
-      x: -3.07d
-      y: -2.10d
+      x: 1.02d
+      y: -3.15d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001123"]
@@ -38,11 +38,12 @@
     }
     {
       id: "5200000000000814"
-      x: -1.02d
-      y: -2.10d
+      x: 1.02d
+      y: -1.05d
       shape: "hexagon"
       size: 1.15d
-      dependencies: ["5200000000000815"]
+      dependencies: ["5200000000000815", "5200000000001213"]
+      dependency_requirement: "all_completed"
       icon: { id: "sencly:shipyard" }
       tasks: [{
         id: "5300000000000814"
@@ -53,8 +54,8 @@
     }
     {
       id: "5200000000001310"
-      x: 1.02d
-      y: -2.10d
+      x: -1.02d
+      y: -1.05d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000000814"]
@@ -68,8 +69,8 @@
     }
     {
       id: "5200000000001311"
-      x: 3.07d
-      y: -2.10d
+      x: -3.07d
+      y: -1.05d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001310"]
@@ -83,8 +84,8 @@
     }
     {
       id: "5200000000001312"
-      x: 5.12d
-      y: -2.10d
+      x: -5.12d
+      y: -1.05d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001311"]
@@ -98,8 +99,8 @@
     }
     {
       id: "5200000000001313"
-      x: 5.12d
-      y: 0.00d
+      x: -5.12d
+      y: 1.05d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001312"]
@@ -113,8 +114,8 @@
     }
     {
       id: "5200000000001314"
-      x: 3.07d
-      y: 0.00d
+      x: -3.07d
+      y: 1.05d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001313"]
@@ -128,8 +129,8 @@
     }
     {
       id: "5200000000000816"
-      x: 1.02d
-      y: 0.00d
+      x: -1.02d
+      y: 1.05d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001314"]
@@ -143,8 +144,8 @@
     }
     {
       id: "5200000000001315"
-      x: -1.02d
-      y: 0.00d
+      x: 1.02d
+      y: 1.05d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000000816"]
@@ -158,8 +159,8 @@
     }
     {
       id: "5200000000001316"
-      x: -3.07d
-      y: 0.00d
+      x: 3.07d
+      y: 1.05d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001315"]
@@ -173,8 +174,8 @@
     }
     {
       id: "5200000000001317"
-      x: -5.12d
-      y: 0.00d
+      x: 5.12d
+      y: 1.05d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001316"]
@@ -188,8 +189,8 @@
     }
     {
       id: "5200000000001318"
-      x: -5.12d
-      y: 2.10d
+      x: 5.12d
+      y: 3.15d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001317"]
@@ -203,8 +204,8 @@
     }
     {
       id: "5200000000001319"
-      x: -3.07d
-      y: 2.10d
+      x: 3.07d
+      y: 3.15d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001318"]
@@ -218,8 +219,8 @@
     }
     {
       id: "5200000000001320"
-      x: -1.02d
-      y: 2.10d
+      x: 1.02d
+      y: 3.15d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001319"]
@@ -233,8 +234,8 @@
     }
     {
       id: "5200000000000817"
-      x: 1.02d
-      y: 2.10d
+      x: -1.02d
+      y: 3.15d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001320"]
@@ -248,8 +249,8 @@
     }
     {
       id: "5200000000000819"
-      x: 3.07d
-      y: 2.10d
+      x: -3.07d
+      y: 3.15d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000000817"]

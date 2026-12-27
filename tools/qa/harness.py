@@ -18,6 +18,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import build as b
 import candidate_data
+from qa import vm_usage
 
 BASE = "9640e1086b3e4aa55d6ab14159d65b61fb50bcd3"
 RUNTIME = Path(os.getenv("SENCLY_SERVER", b.CACHE / "server-21.1.211")).resolve()
@@ -27,6 +28,21 @@ JAVAC = b.JDK / "bin/javac.exe"
 CLIENT_ONLY = {"embeddium", "appleskin", "mousetweaks", "controlling", "searchables",
                "moreoverlays", "jecharacters", "jeresources", "findme"}
 MAX_LOG = 3800
+
+
+def trial_root(report, cache=None):
+    """Optionally separate diagnostic worlds from evidence, always inside this worktree's .build."""
+    if cache is None:
+        return report
+    base = b.CACHE
+    cache = Path(cache).absolute()
+    if (report.parent != base or not report.name.startswith("qa-") or report.resolve() != report
+            or cache.parent != base or cache.resolve() != cache or cache.is_symlink()
+            or not re.fullmatch(r"worlds-[a-zA-Z0-9_-]+", cache.name)):
+        raise ValueError("Use an unredirected .build/worlds-NAME directory for diagnostic worlds")
+    dst = cache / report.name
+    dst.mkdir(parents=True, exist_ok=False)
+    return dst
 
 
 def names():
@@ -165,7 +181,7 @@ def dedicated(dst, phase, port=0, extra=()):
         "motd=Isolated candidate\nmax-players=12\nview-distance=5\nsimulation-distance=5\n"
         "sync-chunk-writes=true\ndifficulty=peaceful\nmax-tick-time=120000\n"
         "generate-structures=false\n", encoding="ascii")
-    return launch(dst, [JAVA, "-Xms384M", "-Xmx3456M", "-XX:ActiveProcessorCount=5",
+    return launch(dst, [JAVA, *vm_usage.jvm_args(),
                         "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Dsencly.qa=" + phase, *extra,
                         "@libraries/net/neoforged/neoforge/21.1.211/win_args.txt", "nogui"])
 
@@ -247,7 +263,7 @@ def client(dst, actor, port, opening):
     variables = {"natives_directory": dst / "natives", "launcher_name": "LocalTrial", "launcher_version": "1",
                  "classpath": os.pathsep.join(map(str, b.libraries(profile) + [local])), "version_name": local.stem,
                  "library_directory": b.LIB, "classpath_separator": os.pathsep}
-    vm = ["-Xms384M", "-Xmx2560M" if actor == 0 else "-Xmx2304M", "-XX:ActiveProcessorCount=4",
+    vm = [*vm_usage.jvm_args(actor),
           "-Dfile.encoding=UTF-8", "-Dsencly.qa=" + phase, f"-Dsencly.port={port}", f"-Dsencly.actor={actor}",
           "-Dsencly.opening=" + str(opening).lower()]
     for argument in profile["arguments"]["jvm"]:
@@ -276,14 +292,17 @@ def fleet(root, current, seconds=1800, opening=True):
     seen = set()
     start = time.monotonic()
     last = start
+    milestone = "starting"
 
     def poll():
-        nonlocal last
+        nonlocal last, milestone
         for mark in box.iterdir():
             if mark.name not in seen:
                 seen.add(mark.name)
+                milestone = mark.name
                 last = time.monotonic()
                 print(f"{int(last - start)}s - {mark.name}", flush=True)
+        vm_usage.record(root, active, milestone)
         for loc, proc in active.items():
             for code in ("CLIENT", "SERVER"):
                 if (loc / (code + "-FAIL")).is_file():

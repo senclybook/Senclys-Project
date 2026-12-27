@@ -82,11 +82,21 @@ final class TowerMenu extends AbstractContainerMenu{
         var t=new CompoundTag();
         var db=FreightNetwork.get(p.server);
         t.putBoolean("Large",tower.isInterstellar());t.putInt("Energy",tower.energy);t.putInt("OrbitalFE",tower.orbital);t.putInt("Trips",tower.tripsTotal);
-        t.putInt("Active",db.activeAt(tower.address()));
+        var address=tower.address();
+        t.putInt("Active",db.activeAt(address));
+        tower.bays.observe();
         for(int i=0;i<FreightSlots.SLOTS;i++)if(tower.bays.enabled(i)){
-            var r=tower.bays.rules[i].save();
+            var policy=tower.bays.rules[i];
+            var r=policy.save();
             var cargo=tower.bays.cargo(i);
-            r.putInt("Pending",db.pending(tower.address(),i));r.putInt("Held",tower.bays.outbound[i]);
+            if(i<FreightSlots.GOODS&&policy.singleDemand()){
+                var balance=tower.bays.balance(i,cargo,db.approaching(address,i,policy));
+                r.putInt("CapacityGoal",balance.target());
+                r.putInt("Retained",balance.received());
+                r.putInt("Moving",balance.moving());
+                r.putInt("Missing",balance.missing());
+            }
+            r.putInt("Pending",db.pending(address,i));r.putInt("Held",tower.bays.outbound[i]);
             r.putString("Stock",cargo.id());r.putInt("Count",cargo.amount());
             t.put("Slot"+i,r);
         }

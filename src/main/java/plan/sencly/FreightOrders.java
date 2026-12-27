@@ -17,9 +17,21 @@ final class FreightOrders{
     private static final String SHUTTLE="SenclyShuttle",SERIAL="SenclyShuttleFlight",RECEIPT="SenclyArrival";
     private final FreightNetwork db;
     final Map<UUID,FreightAddress> docks=new LinkedHashMap<>();
+    private final Map<UUID,Set<FreightAddress>> teamDocks=new HashMap<>();
     final Set<UUID> loaders=new HashSet<>();
     final Map<UUID,LinkedHashMap<UUID,ShuttleOrder>> books=new LinkedHashMap<>();
     FreightOrders(FreightNetwork db){this.db=db;}
+    Collection<FreightAddress> stops(UUID team){
+        return Collections.unmodifiableSet(teamDocks.getOrDefault(team,Set.of()));
+    }
+    void register(FreightAddress address,boolean loader){
+        var seal=address.seal();
+        var prior=docks.get(seal);
+        if(prior!=null&&!prior.equals(address))forget(seal);
+        docks.put(seal,address);
+        teamDocks.computeIfAbsent(address.team(),key->new LinkedHashSet<>()).add(address);
+        if(loader)loaders.add(seal);else loaders.remove(seal);
+    }
     Collection<ShuttleOrder> forTeam(UUID team){
         var map=books.get(team);
         return map==null?List.of():map.values();
@@ -27,6 +39,18 @@ final class FreightOrders{
     ShuttleOrder find(UUID team,UUID key){
         var map=books.get(team);
         return map==null?null:map.get(key);
+    }
+    /** Arrival and final processing are separate milestones on remote orders. */
+    CompoundTag panel(ShuttleOrder order){
+        var tag=order.save();
+        var flight=db.ticket(order.ticket);
+        int signed=order.arrived?order.accepted:0;
+        int moving=order.expects(flight)?flight.load.amount():0;
+        var lot=SupplyBalance.of(order.loadSize(),signed,signed,moving);
+        tag.putInt("Accepted",lot.received());
+        tag.putInt("Moving",lot.moving());
+        tag.putInt("Missing",lot.missing());
+        return tag;
     }
     private ShuttleOrder add(UUID team,ShuttleOrder template){
         if(team==null)return null;
@@ -62,23 +86,25 @@ final class FreightOrders{
         var book=db.orders;
         Research.record(p.serverLevel(),team,stock.shuttle()?"short_dock":"warehouse_bound");
         var address=FreightAddress.of(stock,team);
-        book.docks.put(address.seal(),address);
-        if(stock.shuttle())book.loaders.add(address.seal());
+        book.register(address,stock.shuttle());
         db.setDirty();
         if(book.forTeam(team).isEmpty())book.add(team,null);
         var first=book.forTeam(team).iterator().next();
         if(first.mutable()){
-            if(stock.shuttle()&&first.origin==null&&!address.seal().equals(first.target))first.origin=address.seal();
-            else if(first.target==null&&!address.seal().equals(first.origin))first.target=address.seal();
+            if(stock.shuttle()&&first.origin==null&&!address.seal().equals(first.target))first.endpoints(address.seal(),first.target);
+            else if(first.target==null&&!address.seal().equals(first.origin))first.endpoints(first.origin,address.seal());
         }
         if(open)FreightNet.open(p,address.seal());
     }
     void forget(UUID id){
-        if(docks.remove(id)==null)return;
+        var old=docks.remove(id);
+        if(old==null)return;
+        var group=teamDocks.get(old.team());
+        if(group!=null&&group.remove(old)&&group.isEmpty())teamDocks.remove(old.team());
         loaders.remove(id);
-        for(var map:books.values())for(var order:map.values())if(order.mutable()){
-            if(id.equals(order.origin))order.origin=null;
-            if(id.equals(order.target))order.target=null;
+        for(var order:forTeam(old.team()))if(order.mutable()){
+            if(id.equals(order.origin))order.endpoints(null,order.target);
+            if(id.equals(order.target))order.endpoints(order.origin,null);
         }
         db.setDirty();
     }
@@ -190,13 +216,23 @@ final class FreightOrders{
                 return CargoLot.of(stack);
             }
         }
-        if(!t.sample(world)||Research.hasEvent(world,t.to.team(),"freight_processed"))return lot;
-        // Same stamp on the first demonstration batch. Normal bulk deliveries are left stackable.
+        return t.sample(world)?arrival(world,t.to.team(),lot,t.id):lot;
+    }
+    /** Test an occupied bay against the components it would actually receive, without issuing proof. */
+    CargoLot quote(ServerLevel world,LogisticsMath.Vehicle vehicle,FreightAddress from,FreightAddress to,CargoLot lot){
+        return FreightTicket.sample(world,vehicle,from,to,lot)?arrival(world,to.team(),lot,0):lot;
+    }
+    private CargoLot arrival(ServerLevel world,UUID team,CargoLot lot,long ticket){
+        if(Research.hasEvent(world,team,"freight_processed"))return lot;
+        var data=stamp(lot.item());
+        if(data.contains(RECEIPT)||data.contains("ArrivalOwner"))return lot;
+        var queue=awaiting.get(team);
+        long receipt=queue==null||queue.isEmpty()?ticket:queue.iterator().next();
+        // No prior compatible stamp exists. A new receipt cannot stack with the current goods.
+        if(receipt<=0)return CargoLot.EMPTY;
         var stack=lot.item().copy();
-        var queue=awaiting.get(t.to.team());
-        long receipt=queue==null||queue.isEmpty()?t.id:queue.iterator().next();
         CustomData.update(DataComponents.CUSTOM_DATA,stack,d->{
-            d.putLong(RECEIPT,receipt);d.putUUID("ArrivalOwner",t.to.team());
+            d.putLong(RECEIPT,receipt);d.putUUID("ArrivalOwner",team);
         });
         return CargoLot.of(stack);
     }
@@ -252,7 +288,8 @@ final class FreightOrders{
         if(!o.mutable())return LOADED;
         if(o.paused)return PAUSED;
         var a=docks.get(o.origin);var b=docks.get(o.target);
-        if(a==null||b==null||a.equals(b)||!loaders.contains(o.origin))return LINK;
+        if(a==null||b==null||a.equals(b)||!loaders.contains(o.origin)
+                ||!o.team.equals(a.team())||!o.team.equals(b.team()))return LINK;
         if(!a.world().equals(b.world())||a.distance(b)>LogisticsMath.SHORT_RANGE)return DISTANCE;
         if(!o.spec.equals(ShuttleSpec.at(s.overworld(),o.spec.index())))return RECIPE_CHANGED;
         if(!o.spec.available(s.overworld(),o.team))return RESEARCH;
@@ -294,7 +331,7 @@ final class FreightOrders{
         for(var t:tag.getList("Docks",Tag.TAG_COMPOUND)){
             var row=(CompoundTag)t;
             var a=FreightAddress.load(row);
-            if(a!=null){docks.put(a.seal(),a);if(row.getBoolean("Loader"))loaders.add(a.seal());}
+            if(a!=null)register(a,row.getBoolean("Loader"));
         }
         for(var t:tag.getList("Orders",Tag.TAG_COMPOUND)){
             var o=ShuttleOrder.load((CompoundTag)t);
@@ -302,7 +339,8 @@ final class FreightOrders{
         }
         for(var t:tag.getList("Awaiting",Tag.TAG_COMPOUND)){
             var row=(CompoundTag)t;if(!row.hasUUID("Team"))continue;
-            for(long id:row.getLongArray("Receipts"))awaiting.computeIfAbsent(row.getUUID("Team"),k->new LinkedHashSet<>()).add(id);
+            for(long id:row.getLongArray("Receipts"))if(id>0)
+                awaiting.computeIfAbsent(row.getUUID("Team"),k->new LinkedHashSet<>()).add(id);
         }
     }
 }

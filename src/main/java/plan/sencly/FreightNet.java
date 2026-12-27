@@ -142,8 +142,9 @@ final class FreightNet{
             t.putString("Anchor",desk.anchor.label(p.server));
         }
         var places=new ListTag();
-        db.orders.docks.values().stream().filter(a->a.team().equals(desk.owner))
-            .sorted(Comparator.comparingDouble(a->a.level(p.server)==p.level()
+        String dimension=p.level().dimension().location().toString();
+        db.orders.stops(desk.owner).stream()
+            .sorted(Comparator.comparingDouble(a->dimension.equals(a.world())
                 ?p.distanceToSqr(a.block().getCenter()):Double.MAX_VALUE)).limit(128).forEach(a->{
                 var place=new CompoundTag();
                 place.putUUID("Key",a.seal());place.putString("Name",a.label(p.server));
@@ -151,7 +152,7 @@ final class FreightNet{
             });
         t.put("Places",places);
         var orders=new ListTag();
-        for(var order:db.orders.forTeam(desk.owner))orders.add(order.save());
+        for(var order:db.orders.forTeam(desk.owner))orders.add(db.orders.panel(order));
         t.put("Orders",orders);
         var ids=db.list(desk.owner);
         int total=ids.size();

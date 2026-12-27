@@ -13,15 +13,18 @@ import net.minecraft.world.item.*;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import plan.sencly.research.Research;
 
 /** Orbit edits address an authenticated controller. Sky updates are sparse and independent of an open desk. */
-final class OrbitNet{
+public final class OrbitNet{
+    private OrbitNet(){}
     private record Session(UUID id,UUID team,java.lang.ref.WeakReference<OrbitalUnit> unit,long opened){}
-    private record Seen(UUID team,int system,long[] revisions,int skyHash,int announcedStage){}
+    private record Seen(UUID team,int system,long[] revisions,SkyEpoch.State sky,int announcedStage){}
+    private record Observation(SkySurvey survey,SkyEpoch.State milestones){}
     private static final Map<ServerPlayer,Session> sessions=new WeakHashMap<>();
     private static final Map<ServerPlayer,Seen> seen=new WeakHashMap<>();
     private static final Map<ServerPlayer,Long> used=new WeakHashMap<>();
@@ -53,6 +56,14 @@ final class OrbitNet{
         });
         NeoForge.EVENT_BUS.addListener(OrbitNet::tick);
         NeoForge.EVENT_BUS.addListener(OrbitNet::commands);
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerChangedDimensionEvent event)->{
+            if(event.getEntity() instanceof ServerPlayer player)invalidate(player);
+        });
+    }
+    /** Team and dimension changes invalidate both the sky and any outstanding controller edit. */
+    public static void invalidate(ServerPlayer player){
+        seen.remove(player);
+        sessions.remove(player);
     }
     private static void commands(RegisterCommandsEvent event){
         event.getDispatcher().register(Commands.literal("sencly").then(Commands.literal("orbit")
@@ -70,53 +81,55 @@ final class OrbitNet{
         var s=e.getServer();long now=s.overworld().getGameTime();
         var data=OrbitData.get(s);
         data.update(now);
-        for(var player:s.getPlayerList().getPlayers())if(!seen.containsKey(player)
-                ||Math.floorMod(player.getId()+now,20)==0)sync(player,data);
+        Map<UUID,Observation> samples=new HashMap<>();
+        for(var player:s.getPlayerList().getPlayers()){
+            var old=seen.get(player);
+            int system=WorldAtlas.system(player.serverLevel(),player.getX());
+            // In-space jumps change systems without a dimension event. Refresh those immediately.
+            if(old!=null&&old.system==system&&Math.floorMod(now+Objects.hashCode(old.team),20)!=0)continue;
+            var team=Research.teamId(player);
+            var sample=team==null?null:samples.computeIfAbsent(team,id->observe(player.serverLevel(),id,data,now));
+            sync(player,data,team,system,sample);
+        }
     }
-    private static SkyEpoch.State evaluateSky(ServerLevel level,UUID team,OrbitData data){
-        if(team==null)return SkyEpoch.State.EMPTY;
-        int totalSails=0,totalNodes=0,totalSlots=0;
-        if(data.writable()){
-            for(var entry:data.ledger.projects.entrySet()){
-                if(!team.equals(entry.getKey().team()))continue;
-                var ring=entry.getValue();
-                totalSails+=ring.sails();
-                totalNodes+=ring.built();
-                totalSlots+=ring.slots();
+    static int endpoint(SectorAtlas atlas,FreightAddress address){
+        if(atlas==null)return address.world().equals("minecraft:overworld")?0:-1;
+        return atlas.system(address.world(),net.minecraft.core.BlockPos.getX(address.pos()));
+    }
+    private static Observation observe(ServerLevel level,UUID team,OrbitData data,long now){
+        var server=level.getServer();
+        var collectors=OrbitalCollector.Data.get(server);
+        var survey=new SkySurvey(data.writable()?data.ledger:null,team,i->collectors.count(team,i));
+        var atlas=WorldAtlas.get(server);
+        var freight=FreightNetwork.get(server);
+        for(long id:freight.list(team)){
+            var flight=freight.ticket(id);
+            if(flight!=null)survey.flight(endpoint(atlas,flight.from),endpoint(atlas,flight.to),
+                flight.start,flight.finish,now,flight.delay!=FreightTicket.Delay.NONE);
+        }
+        return new Observation(survey,survey.milestones(event->Research.hasEvent(level,team,event)));
+    }
+    private static void sync(ServerPlayer p,OrbitData data,UUID team,int system,Observation sample){
+        var old=seen.get(p);
+        boolean newTeam=old==null||!Objects.equals(old.team,team);
+        boolean reset=newTeam||old.system!=system;
+        var sky=sample==null?SkyEpoch.State.EMPTY:sample.survey.view(system,sample.milestones);
+        int prevAnnounced=newTeam?sky.stage():old.announcedStage;
+        long[] revs=reset?new long[SkySurvey.RINGS]:old.revisions;
+        var changed=new ListTag();
+        if(team!=null&&system>=0)for(int i=0;i<revs.length;i++){
+            var ring=data.writable()?data.ledger.get(team,system,i):null;
+            long revision=SkySurvey.present(ring)?ring.revision:0;
+            if(revision==revs[i])continue;
+            revs[i]=revision;
+            if(revision!=0)changed.add(OrbitData.layout(ring,false));
+            else{
+                var removed=new CompoundTag();
+                removed.putInt("Ring",i);
+                changed.add(removed);
             }
         }
-        var server=level.getServer();
-        int liveFlights=FreightNetwork.get(server).activeFlights(team);
-        int collectors=OrbitalCollector.Data.get(server).totalCount(team);
-        return SkyEpoch.evaluate(
-            Research.hasEvent(level,team,"research_tower"),
-            Research.hasEvent(level,team,"survey"),
-            Research.hasEvent(level,team,"ground_test"),
-            Research.hasEvent(level,team,"orbit_departure"),
-            Research.hasEvent(level,team,"alien_landing"),
-            Research.hasEvent(level,team,"drone_handover"),
-            Research.hasEvent(level,team,"second_system"),
-            Research.hasEvent(level,team,"neutron_system"),
-            Research.hasEvent(level,team,"stellar_delivery"),
-            Research.hasEvent(level,team,"star_reactor"),
-            liveFlights,totalSails,totalNodes,totalSlots,collectors);
-    }
-    private static void sync(ServerPlayer p,OrbitData data){
-        var team=Research.teamId(p);int system=WorldAtlas.system(p.serverLevel(),p.getX());
-        var old=seen.get(p);
-        boolean reset=old==null||!Objects.equals(old.team,team)||old.system!=system;
-        var sky=evaluateSky(p.serverLevel(),team,data);
-        int skyHash=sky.compactHash();
-        boolean skyChanged=reset||skyHash!=old.skyHash;
-        int prevAnnounced=reset?sky.stage():old.announcedStage;
-        long[] revs=reset?new long[5]:old.revisions;
-        var changed=new ListTag();
-        if(team!=null&&system>=0&&data.writable())for(int i=0;i<revs.length;i++){
-            var ring=data.ledger.get(team,system,i);
-            if(ring==null||ring.revision==revs[i])continue;
-            revs[i]=ring.revision;changed.add(OrbitData.layout(ring,false));
-        }
-        if(reset||!changed.isEmpty()||skyChanged){
+        if(reset||!changed.isEmpty()||!sky.equals(old.sky)){
             var t=new CompoundTag();t.putBoolean("SkyUpdate",true);
             t.putBoolean("Reset",reset);t.putInt("System",system);t.put("Changed",changed);
             t.putInt("SkyStage",sky.stage());t.putInt("SkySat",sky.satellites());
@@ -134,7 +147,7 @@ final class OrbitNet{
                 p.playNotifySound(net.minecraft.sounds.SoundEvents.BEACON_POWER_SELECT,
                     net.minecraft.sounds.SoundSource.PLAYERS,0.65f,1.35f);
             }
-            seen.put(p,new Seen(team,system,revs,skyHash,announced));
+            seen.put(p,new Seen(team,system,revs,sky,announced));
         }
     }
     static void tell(ServerPlayer p,String key,Object... args){

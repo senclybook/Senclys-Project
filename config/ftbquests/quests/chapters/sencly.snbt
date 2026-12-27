@@ -8,8 +8,8 @@
   quests: [
     {
       id: "5200000000001121"
-      x: -5.12d
-      y: 0.00d
+      x: -7.17d
+      y: -1.05d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000000804"]
@@ -23,8 +23,8 @@
     }
     {
       id: "5200000000000810"
-      x: -3.07d
-      y: 0.00d
+      x: -5.12d
+      y: -1.05d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001121"]
@@ -38,8 +38,8 @@
     }
     {
       id: "5200000000000805"
-      x: -1.02d
-      y: 0.00d
+      x: -3.07d
+      y: -1.05d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000000810"]
@@ -56,8 +56,8 @@
     }
     {
       id: "5200000000001202"
-      x: 1.02d
-      y: 0.00d
+      x: -1.02d
+      y: -1.05d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000000805"]
@@ -71,8 +71,8 @@
     }
     {
       id: "5200000000001301"
-      x: 3.07d
-      y: 0.00d
+      x: 1.02d
+      y: -1.05d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001202"]
@@ -86,8 +86,8 @@
     }
     {
       id: "5200000000001302"
-      x: 5.12d
-      y: 0.00d
+      x: 3.07d
+      y: -1.05d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001301"]
@@ -102,7 +102,7 @@
     {
       id: "5200000000001204"
       x: 5.12d
-      y: 2.10d
+      y: -1.05d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001302"]
@@ -116,8 +116,8 @@
     }
     {
       id: "5200000000001206"
-      x: 3.07d
-      y: 2.10d
+      x: 7.17d
+      y: -1.05d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001204"]
@@ -131,11 +131,11 @@
     }
     {
       id: "5200000000001004"
-      x: 1.02d
-      y: 2.10d
+      x: 3.07d
+      y: 1.05d
       shape: "hexagon"
       size: 1.15d
-      dependencies: ["5200000000001206"]
+      dependencies: ["5200000000001302"]
       icon: { id: "sencly:chemical_reactor" }
       tasks: [{
         id: "5300000000001004"
@@ -146,8 +146,8 @@
     }
     {
       id: "5200000000001303"
-      x: -1.02d
-      y: 2.10d
+      x: 3.07d
+      y: 3.15d
       shape: "hexagon"
       size: 1.15d
       dependencies: ["5200000000001004"]
@@ -161,11 +161,12 @@
     }
     {
       id: "5200000000000812"
-      x: -3.07d
-      y: 2.10d
+      x: 7.17d
+      y: 3.15d
       shape: "hexagon"
       size: 1.15d
-      dependencies: ["5200000000001303"]
+      dependencies: ["5200000000001206", "5200000000001303"]
+      dependency_requirement: "all_completed"
       icon: { id: "sencly:structure_substrate" }
       tasks: [{
         id: "5300000000000812"
@@ -176,8 +177,8 @@
     }
     {
       id: "5200000000000811"
-      x: -3.07d
-      y: -2.10d
+      x: -5.12d
+      y: -3.15d
       shape: "circle"
       optional: true
       dependencies: ["5200000000000810"]
@@ -192,8 +193,8 @@
     }
     {
       id: "5200000000000809"
-      x: -1.02d
-      y: -2.10d
+      x: -3.07d
+      y: -3.15d
       shape: "circle"
       optional: true
       dependencies: ["5200000000000811"]
@@ -207,8 +208,8 @@
     }
     {
       id: "5200000000001205"
-      x: 1.02d
-      y: -2.10d
+      x: -1.02d
+      y: -3.15d
       shape: "circle"
       optional: true
       dependencies: ["5200000000000809"]

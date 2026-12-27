@@ -74,7 +74,11 @@ final class FreightTicket{
     }
     boolean delivering(){return leg==Leg.OUTBOUND||leg==Leg.BACKHAUL;}
     boolean sample(ServerLevel world){
-        if(!delivering()||!vehicle.vessel()||external||world.dimension()!=Level.OVERWORLD||load.liquid())return false;
+        return delivering()&&!external&&sample(world,vehicle,from,to,load);
+    }
+    static boolean sample(ServerLevel world,Vehicle vehicle,FreightAddress from,FreightAddress to,CargoLot load){
+        if(!vehicle.vessel()||load.liquid()||load.empty()||!from.team().equals(to.team())
+                ||world.dimension()!=Level.OVERWORLD||!to.world().equals(Level.OVERWORLD.location().toString()))return false;
         var atlas=WorldAtlas.get(world.getServer());
         return atlas!=null&&atlas.find(from.world()).map(p->SampleOrigin.from(load.item(),p)).orElse(false);
     }

@@ -1,6 +1,7 @@
 package plan.sencly;
 
 import static plan.sencly.Words.tr;
+import static plan.sencly.ControlDeck.*;
 
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -26,34 +27,48 @@ public final class ProductionScreen extends Screen {
         while(OPEN.consumeClick()) if(mc.player!=null && mc.screen==null) mc.setScreen(new ProductionScreen());
     }
 
-    static final int W=308,H=248, CYAN=0xff65efda, PALE=0xffd8e7ee, AMBER=0xffffc26c;
+    static final int W=384;
+    private int h,pitch;
+    private static final String[] LABELS={"capacity","drill","power","renew","sky"};
+    static int rowPitch(int screenHeight){return Math.clamp((screenHeight-120)/5,24,31);}
+    private int row(int index){return 46+pitch*index;}
     int x,y,period;
     boolean infinite,fuel,renew;
     EditBox capacity;
     Button btnFree,btnStd,btnHard,stock,power,rate,recovery,skyDetail,apply;
     ProductionScreen() { super(tr("settings.title")); }
     @Override public boolean isPauseScreen() { return false; }
-    private Button button(int dx,int dy,int w,String text,Button.OnPress action) {
-        return addRenderableWidget(Button.builder(text.isEmpty()?Component.empty():tr("settings."+text),action)
-            .bounds(x+dx,y+dy,w,18).build());
+    private Button button(int dx,int dy,int w,String text,Button.OnPress action){
+        return addRenderableWidget(widget(x+dx,y+dy,w,17,text.isEmpty()?Component.empty():tr("settings."+text),action,
+            ()->switch(text){
+                case "free" -> settings().equals(Production.FREE);
+                case "std" -> settings().equals(Production.STANDARD);
+                case "hard" -> settings().equals(Production.HARD);
+                default -> !text.equals("cancel");
+            }));
     }
     @Override protected void init() {
         var values=capacity==null?Production.client:settings();
+        pitch=rowPitch(height);
+        h=94+5*pitch;
         x=(width-W)/2;
-        y=Math.max(22,(height-H)/2);
-        btnFree=button(12,32,92,"free",b->preset(Production.FREE));
-        btnStd=button(108,32,92,"std",b->preset(Production.STANDARD));
-        btnHard=button(204,32,92,"hard",b->preset(Production.HARD));
-        capacity=addRenderableWidget(new EditBox(font,x+100,y+61,105,16,tr("settings.capacity")));
+        y=Math.max(22,(height-h)/2);
+        btnFree=button(8,24,120,"free",b->preset(Production.FREE));
+        btnStd=button(132,24,120,"std",b->preset(Production.STANDARD));
+        btnHard=button(256,24,120,"hard",b->preset(Production.HARD));
+        int inset=(pitch-19)/2;
+        capacity=addRenderableWidget(new EditBox(font,x+178,y+row(0)+inset+4,84,11,tr("settings.capacity")));
+        capacity.setBordered(false);
+        capacity.setTextColor(ICE);
         capacity.setMaxLength(9);
         capacity.setFilter(s->s.matches("[0-9]{0,9}"));
-        stock=button(211,60,85,"",b->{infinite=!infinite; refresh();});
-        rate=button(100,83,196,"",b->{period=period==5?40:period/2; refresh();});
-        power=button(100,106,196,"",b->{fuel=!fuel;refresh();});
-        recovery=button(100,129,196,"",b->{renew=!renew;refresh();});
-        skyDetail=button(100,152,196,"",b->{OrbitalPreferences.cycle();refresh();});
-        button(12,218,91,"cancel",b->onClose());
-        apply=button(108,218,188,"apply",b->save());
+        stock=button(274,row(0)+inset,96,"",b->{infinite=!infinite;refresh();});
+        rate=button(214,row(1)+inset,156,"",b->{period=period==5?40:period/2;refresh();});
+        power=button(214,row(2)+inset,156,"",b->{fuel=!fuel;refresh();});
+        recovery=button(214,row(3)+inset,156,"",b->{renew=!renew;refresh();});
+        skyDetail=button(214,row(4)+inset,156,"",b->{OrbitalPreferences.cycle();refresh();});
+        button(8,h-22,116,"cancel",b->onClose());
+        apply=button(128,h-22,248,"apply",b->save());
         preset(values.valid()?values:Production.STANDARD);
     }
     @Override public boolean mouseClicked(double mx,double my,int button) {
@@ -62,7 +77,7 @@ public final class ProductionScreen extends Screen {
     }
     @Override public boolean keyPressed(int keyCode,int scanCode,int modifiers) {
         if(!capacity.isFocused() && OPEN.matches(keyCode,scanCode)) { onClose(); return true; }
-        if(keyCode==GLFW.GLFW_KEY_ENTER || keyCode==GLFW.GLFW_KEY_KP_ENTER) { save(); return true; }
+        if(keyCode==GLFW.GLFW_KEY_ENTER || keyCode==GLFW.GLFW_KEY_KP_ENTER) { FxSounds.Client.click(); save(); return true; }
         return super.keyPressed(keyCode,scanCode,modifiers);
     }
     void preset(Production p) {
@@ -77,7 +92,7 @@ public final class ProductionScreen extends Screen {
         power.setMessage(fuel?tr("settings.coal",Machine.PER_COAL):tr("mine.free"));
         rate.setMessage(tr("settings.rate",settings().speed()));
         recovery.active=!infinite;
-        recovery.setMessage(tr(infinite?"settings.never":renew?"settings.regen":"settings.spend",OreCell.RECOVERY/1200));
+        recovery.setMessage(infinite?tr("settings.never"):renew?tr("settings.regen",OreCell.RECOVERY/1200):tr("settings.spend"));
         if(skyDetail!=null) {
             int st=OrbitView.sky().stage();
             skyDetail.setMessage(Component.translatable("sky.sencly.detail."+OrbitalPreferences.detail(),st));
@@ -95,16 +110,14 @@ public final class ProductionScreen extends Screen {
         apply.active=p.valid();
         super.render(g,mx,my,partial);
         TeamTechScreen.renderConsoleBar(g,font,x,y,2,mx,my);
-        g.drawString(font,title,x+12,y+12,CYAN,false);
-        String brand="Sencly's Project";
-        g.drawString(font,brand,x+W-12-font.width(brand),y+12,0xff91a9c4,false);
-        // Active preset underline indicator
-        if(p.equals(Production.FREE)) g.fill(x+12,y+50,x+104,y+52,CYAN);
-        else if(p.equals(Production.STANDARD)) g.fill(x+108,y+50,x+200,y+52,CYAN);
-        else if(p.equals(Production.HARD)) g.fill(x+204,y+50,x+296,y+52,AMBER);
-        Component[] labels={tr("settings.capacity"),tr("settings.drill"),tr("settings.power"),tr("settings.renew"),
-            Component.translatable("sky.sencly.label")};
-        for(int i=0;i<labels.length;i++) g.drawString(font,labels[i],x+13,y+65+i*23,PALE,false);
+        fit(g,title,x+15,y+6,200,ICE);
+        badge(g,x+W-116,y+4,108,tr("settings.scope"),FAINT);
+        for(int i=0;i<LABELS.length;i++){
+            int baseline=y+row(i)+(pitch-22)/2;
+            Component label=i==4?Component.translatable("sky.sencly.label"):tr("settings."+LABELS[i]);
+            fit(g,label,x+17,baseline+1,144,ICE);
+            fit(g,tr("settings.note."+LABELS[i]),x+17,baseline+11,i==0?150:191,FAINT);
+        }
         Component summary;
         if(!p.valid()) summary=tr("settings.error",Production.number(Production.MAX_ORE));
         else {
@@ -115,8 +128,8 @@ public final class ProductionScreen extends Screen {
             int mk3=20/Math.max(Machine.STEP,period/4);
             summary=tr("settings.life",life,period/Machine.STEP,mk2,mk3);
         }
-        g.drawString(font,summary,x+13,y+180,AMBER,false);
-        g.drawString(font,tr("settings.explain"),x+13,y+196,0xffb2c6d6,false);
+        fit(g,summary,x+10,y+h-46,W-20,p.valid()?TEAL:ROSE);
+        fit(g,tr("settings.explain"),x+10,y+h-35,W-20,FAINT);
         // Preset hover tooltips
         if(btnFree!=null && btnFree.isHovered()) {
             g.renderComponentTooltip(font,java.util.List.of(
@@ -130,11 +143,12 @@ public final class ProductionScreen extends Screen {
         }
     }
     @Override public void renderBackground(GuiGraphics g,int mx,int my,float partial) {
-        g.fill(0,0,width,height,0x9004101c);
-        g.fill(x-1,y-1,x+W+1,y+H+1,0xff53768a);
-        g.fillGradient(x,y,x+W,y+H,0xff122639,0xff0a1423);
-        g.fill(x,y,x+W,y+2,CYAN);
-        g.fill(x+12,y+25,x+W-12,y+26,0xff304e61);
-        g.fill(x+10,y+153,x+W-10,y+190,0xff102736);
+        g.fill(0,0,width,height,VEIL);
+        frame(g,x,y,W,h,settings().valid()?TEAL:ROSE);
+        for(int i=0;i<5;i++){
+            int tint=i==0&&!settings().valid()?ROSE:i==3&&infinite?FAINT:BLUE;
+            card(g,x+8,y+row(i),W-16,pitch-2,tint);
+        }
+        editFrame(g,x+173,y+row(0)+(pitch-19)/2,95,17,capacity.isFocused());
     }
 }

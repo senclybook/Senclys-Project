@@ -17,13 +17,13 @@ import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 import static plan.sencly.Words.tr;
+import static plan.sencly.ControlDeck.*;
 
 /** Recipes remain in the client's synchronized manager. Only a selected id travels upstream. */
 final class AssemblyScreen extends Screen {
     private record Entry(ResourceLocation id,CraftingRecipe recipe,ItemStack out,String index) {}
     private static final int W=312,H=210,COLS=8,ROWS=6,CELL=21;
-    private static final int INK=0xff0b161f,STEEL=0xff203340,PAPER=0xffd9edef,
-        CYAN=0xff67eddd,BRASS=0xffffbb62,DIM=0xff93b2bb;
+    private final net.minecraft.core.BlockPos machine=FxSounds.Client.target(Assembler.class);
     private final AssemblyCatalog.Open snapshot;
     private final List<Entry> all=new ArrayList<>();
     private List<Entry> matches;
@@ -62,14 +62,17 @@ final class AssemblyScreen extends Screen {
     }
     @Override protected void init(){
         x=(width-W)/2;y=(height-H)/2;
-        filter=addRenderableWidget(new EditBox(font,x+10,y+26,166,16,tr("asm.search")));
+        filter=addRenderableWidget(new EditBox(font,x+14,y+30,158,11,tr("asm.search")));
+        filter.setBordered(false);
+        filter.setTextColor(ICE);
         filter.setMaxLength(80);
         filter.setHint(tr("asm.search"));
         filter.setValue(query);
         filter.setResponder(s->{query=s;refresh();});
-        addRenderableWidget(Button.builder(mode(),b->{onlyPowered=!onlyPowered;b.setMessage(mode());refresh();})
-            .bounds(x+187,y+25,115,18).build());
-        choose=addRenderableWidget(Button.builder(tr("asm.run"),b->confirm()).bounds(x+187,y+182,115,19).build());
+        addRenderableWidget(widget(x+187,y+25,115,18,mode(),b->{
+            onlyPowered=!onlyPowered;b.setMessage(mode());refresh();
+        },()->onlyPowered,machine));
+        choose=addRenderableWidget(widget(x+187,y+182,115,19,tr("asm.run"),b->confirm(),()->true,machine));
         refresh();
         setInitialFocus(filter);
     }
@@ -110,64 +113,102 @@ final class AssemblyScreen extends Screen {
             lastClickId=id;
             lastClickAt=now;
             active=e;
+            FxSounds.Client.click(machine);
             if(dbl)confirm();
             return true;
         }
         return super.mouseClicked(mx,my,button);
     }
     @Override public boolean keyPressed(int key,int scan,int mods){
-        if(key==GLFW.GLFW_KEY_ENTER||key==GLFW.GLFW_KEY_KP_ENTER){confirm();return true;}
+        if(key==GLFW.GLFW_KEY_ENTER||key==GLFW.GLFW_KEY_KP_ENTER){if(active!=null)FxSounds.Client.click(machine);confirm();return true;}
         return super.keyPressed(key,scan,mods);
     }
-    private void fit(GuiGraphics g,Component text,int l,int t,int width,int color){
-        float scale=Math.min(1f,width/(float)Math.max(1,font.width(text)));
-        g.pose().pushPose();
-        g.pose().translate(l,t,0);
-        g.pose().scale(scale,scale,1);
-        g.drawString(font,text,0,0,color,false);
-        g.pose().popPose();
+    // The catalog does not include a position. Show the last block update only for a matching machine and recipe.
+    private Assembler currentMachine(){
+        if(machine==null||minecraft.level==null||!minecraft.level.hasChunkAt(machine))return null;
+        return minecraft.level.getBlockEntity(machine) instanceof Assembler cell
+            &&cell.recipeId.equals(snapshot.current())?cell:null;
+    }
+    private record State(Component label,int color){}
+    private State state(Assembler cell){
+        if(!cell.cargo.isEmpty())return new State(tr("asm.collect"),TEAL);
+        return switch(cell.state){
+            case "energy" -> new State(Component.translatable("plant.sencly.state.power"),ROSE);
+            case "feed","amount","missing" -> new State(Component.translatable("works.sencly.state.input"),AMBER);
+            case "pause" -> new State(tr("asm.redstone"),AMBER);
+            case "craft","powered" -> new State(Component.translatable("plant.sencly.state.working"),TEAL);
+            case "bind" -> new State(tr("asm.unclaimed"),AMBER);
+            case "research" -> new State(tr("asm.locked"),AMBER);
+            case "retired","size","wrong","unavailable","none" -> new State(tr("asm.check"),ROSE);
+            case "changed" -> new State(tr("asm.changed"),BLUE);
+            default -> new State(tr("asm.idle"),AMBER);
+        };
+    }
+    private void readings(GuiGraphics g,Assembler cell,int ticks,int fee,int mx,int my){
+        var cycle=tr("asm.cycle",Math.ceilDiv(ticks,Machine.STEP)*Machine.STEP/20.0);
+        var draw=tr("asm.draw",Production.number(fee));
+        if(cell==null){
+            fit(g,cycle,x+191,y+134,107,FAINT);
+            fit(g,draw,x+191,y+147,107,fee==0?TEAL:AMBER);
+            fit(g,tr("asm.estimate"),x+191,y+161,107,FAINT);
+            return;
+        }
+        int charge=cell.power.getEnergyStored(),cap=cell.power.getMaxEnergyStored();
+        int tint=charge<fee?ROSE:TEAL;
+        int percent=Math.clamp(100L*cell.progress/Math.max(1,ticks),0,100);
+        fit(g,cycle,x+191,y+132,78,FAINT);
+        fit(g,Component.literal(percent+"%"),x+272,y+132,26,BLUE);
+        meter(g,x+191,y+143,107,6,cell.progress,ticks,BLUE);
+        fit(g,tr("asm.batch_fee",fee),x+191,y+152,50,FAINT);
+        fit(g,tr("asm.storage",charge),x+245,y+152,53,tint);
+        meter(g,x+191,y+164,107,6,charge,cap,tint);
+        if(inside(mx,my,x+188,y+131,115,42))g.renderComponentTooltip(font,List.of(cycle,draw,
+            tr("asm.cost_hint",Production.number(charge),Production.number(cap))),mx,my);
     }
     @Override public void render(GuiGraphics g,int mx,int my,float dt){
-
-        g.fill(0,0,width,height,0x93041017);
-        g.fill(x-1,y-1,x+W+1,y+H+1,0xff456775);
-        g.fill(x,y,x+W,y+H,INK);
-        g.fill(x,y,x+W,y+20,0xff172c37);
-        g.fill(x,y,x+3,y+20,CYAN);
-        fit(g,title,x+9,y+6,212,CYAN);
-        String count=matches.size()+" / "+all.size();
-        g.drawString(font,count,x+W-10-font.width(count),y+6,DIM,false);
-        g.fill(x+185,y+47,x+304,y+176,0xff101f2a);
+        var cell=currentMachine();
+        var status=cell==null?null:state(cell);
+        g.fill(0,0,width,height,VEIL);
+        frame(g,x,y,W,H,status!=null?status.color:active==null?AMBER:BLUE);
+        fit(g,title,x+14,y+6,124,ICE);
+        if(status!=null)badge(g,x+141,y+4,80,status.label,status.color);
+        badge(g,x+227,y+4,75,Component.literal(matches.size()+" / "+all.size()),BLUE);
+        editFrame(g,x+9,y+25,168,18,filter.isFocused());
+        plate(g,x+6,y+46,177,132,PANEL);
+        card(g,x+185,y+47,120,129,active==null?FAINT:BLUE);
         super.render(g,mx,my,dt);
+        if(filter.isFocused()&&query.isEmpty())fit(g,tr("asm.search"),x+23,y+30,148,FAINT);
         Entry hover=hit(mx,my);
         ItemStack tip=hover==null?ItemStack.EMPTY:hover.out;
         for(int slot=0;slot<COLS*ROWS;slot++){
             int i=offset*COLS+slot;
             int l=x+9+(slot%COLS)*CELL,t=y+49+(slot/COLS)*CELL;
             Entry e=i<matches.size()?matches.get(i):null;
-            g.fill(l,t,l+20,t+20,e==null?0xff101e28:active==e?0xff236361:hover==e?0xff445563:STEEL);
+            plate(g,l,t,20,20,e==null?WELL:active==e?RAISED:hover==e?EDGE:BASE);
             if(e==null)continue;
-            if(e==active)g.renderOutline(l,t,20,20,CYAN);
-            if(e.recipe instanceof AssemblyRecipe)g.fill(l+1,t+1,l+4,t+4,BRASS);
+            if(e==active||e==hover)g.renderOutline(l,t,20,20,e==hover?ICE:BLUE);
+            if(e.recipe instanceof AssemblyRecipe)g.fill(l+1,t+1,l+4,t+4,AMBER);
             g.renderItem(e.out,l+2,t+2);
             g.renderItemDecorations(font,e.out,l+2,t+2);
-            if(e.id.toString().equals(snapshot.current()))g.fill(l+2,t+18,l+18,t+20,CYAN);
+            if(e.id.toString().equals(snapshot.current()))g.fill(l+2,t+18,l+18,t+20,TEAL);
         }
         if(maxOffset()>0){
             int track=ROWS*CELL,thumb=Math.max(8,track*ROWS/(ROWS+maxOffset()));
             int top=y+49+(track-thumb)*offset/maxOffset();
-            g.fill(x+179,y+49,x+181,y+49+track,STEEL);
-            g.fill(x+179,top,x+181,top+thumb,CYAN);
+            g.fill(x+179,y+49,x+181,y+49+track,EDGE);
+            g.fill(x+179,top,x+181,top+thumb,TEAL);
         }
-        fit(g,tr("asm.legend"),x+9,y+182,169,DIM);
-        fit(g,tr("asm.sample"),x+9,y+194,169,BRASS);
+        fit(g,tr("asm.legend"),x+9,y+182,169,FAINT);
+        fit(g,tr("asm.sample"),x+9,y+194,169,AMBER);
         if(active!=null){
-            fit(g,active.out.getHoverName(),x+190,y+54,109,PAPER);
+            fit(g,active.out.getHoverName(),x+191,y+54,108,ICE);
+            boolean current=active.id.toString().equals(snapshot.current());
+            badge(g,x+254,y+70,46,tr(!current?"asm.preview":cell==null?"asm.current":"asm.synced"),current?TEAL:BLUE);
             var r=active.recipe;
             int w=r instanceof ShapedRecipe shaped?shaped.getWidth():3;
             for(int i=0;i<9;i++){
                 int l=x+191+(i%3)*20,t=y+71+(i/3)*20;
-                g.fill(l,t,l+19,t+19,STEEL);
+                ControlDeck.slot(g,l+1,t+1,EDGE);
                 if(i%3>=w)continue;
                 int j=i/3*w+i%3;
                 if(j>=r.getIngredients().size())continue;
@@ -177,16 +218,17 @@ final class AssemblyScreen extends Screen {
                 g.renderItem(in,l+1,t+1);
                 if(mx>=l&&mx<l+19&&my>=t&&my<t+19)tip=in;
             }
-            g.drawString(font,"→",x+254,y+96,CYAN,false);
-            g.fill(x+272,y+90,x+294,y+112,0xff284747);
+            g.drawString(font,"→",x+254,y+96,TEAL,false);
+            ControlDeck.slot(g,x+275,y+93,TEAL);
             g.renderItem(active.out,x+275,y+93);
             g.renderItemDecorations(font,active.out,x+275,y+93);
             if(mx>=x+272&&mx<x+294&&my>=y+90&&my<y+112)tip=active.out;
             int ticks=r instanceof AssemblyRecipe a?a.ticks():40;
             int fee=r instanceof AssemblyRecipe?ticks*20:0;
-            fit(g,tr("asm.cycle",((ticks+Machine.STEP-1)/Machine.STEP)*Machine.STEP/20.0),x+191,y+139,107,DIM);
-            fit(g,tr("asm.draw",Production.number(fee)),x+191,y+153,107,fee==0?CYAN:BRASS);
-        }else fit(g,tr("asm.no_match"),x+191,y+96,107,DIM);
+            readings(g,current?cell:null,ticks,fee,mx,my);
+        }else fit(g,tr("asm.no_match"),x+191,y+96,107,FAINT);
+        if(cell!=null&&inside(mx,my,x+141,y+4,80,13))
+            g.renderComponentTooltip(font,List.of(cell.job(),cell.status()),mx,my);
         if(!tip.isEmpty())g.renderTooltip(font,tip,mx,my);
     }
 

@@ -1,20 +1,18 @@
 package plan.sencly;
 
 import static plan.sencly.Words.tr;
+import static plan.sencly.ControlDeck.*;
 
 import java.util.*;
 import java.util.stream.Collectors;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.api.distmarker.Dist;
@@ -33,9 +31,6 @@ import static plan.sencly.TeamTechNet.CAT_INFINITE;
 @EventBusSubscriber(modid="sencly",value=Dist.CLIENT)
 public final class TeamTechScreen extends Screen {
     static final KeyMapping OPEN = new KeyMapping("key.sencly.tech_tree", GLFW.GLFW_KEY_T, "key.categories.sencly");
-    static final int INK=0xff08121e, PANEL=0xff122536, CARD=0xff142c40, LINE=0xff33526b,
-        TEXT=0xffe4f0fa, DIM=0xff8fa9c2, ACTIVE=0xff59eedc, GOLD=0xffffcb72, OK_BG=0xff0f3538;
-
     private final Map<String,ItemStack> iconCache = new HashMap<>();
     private Snapshot view;
     private int tab; // 0 = team tech, 1 = personal perks, 2 = infinite research
@@ -59,7 +54,9 @@ public final class TeamTechScreen extends Screen {
     private String lastClickId;
     private long lastClickAt;
     private String notice="";
-    private int x,y,w,h,step,rowHeight,age,waiting,noticeTicks;
+    private int noticeColor=AMBER;
+    private int x,y,w,h,age,waiting,noticeTicks;
+    private TreeLayout layout;
 
     @SubscribeEvent public static void registerKeys(RegisterKeyMappingsEvent e) { e.register(OPEN); }
 
@@ -79,19 +76,9 @@ public final class TeamTechScreen extends Screen {
         for (int i = 0; i < CONSOLE_TABS.length; i++) {
             int tx = panelLeft + i * (CONSOLE_TAB_W + CONSOLE_TAB_GAP);
             boolean active = i == activeIndex;
-            boolean hover = !active && mx >= tx && mx < tx + CONSOLE_TAB_W && my >= barY && my < barY + CONSOLE_TAB_H;
-            int bg = active ? 0xF0143347 : hover ? 0xE011283B : 0xD00B1926;
-            int border = active ? ACTIVE : hover ? 0xFF477899 : 0xFF2B4A60;
-            int textColor = active ? ACTIVE : hover ? TEXT : 0xFF9BB6CC;
-            g.fill(tx, barY, tx + CONSOLE_TAB_W, barY + 1, border);
-            g.fill(tx, barY + CONSOLE_TAB_H - 1, tx + CONSOLE_TAB_W, barY + CONSOLE_TAB_H, border);
-            g.fill(tx, barY + 1, tx + 1, barY + CONSOLE_TAB_H - 1, border);
-            g.fill(tx + CONSOLE_TAB_W - 1, barY + 1, tx + CONSOLE_TAB_W, barY + CONSOLE_TAB_H - 1, border);
-            g.fill(tx + 1, barY + 1, tx + CONSOLE_TAB_W - 1, barY + CONSOLE_TAB_H - 1, bg);
-            if (active) g.fill(tx, barY, tx + CONSOLE_TAB_W, barY + 2, ACTIVE);
-            Component label = Component.translatable(CONSOLE_TABS[i]);
-            if (active) label = label.copy().withStyle(ChatFormatting.BOLD);
-            g.drawCenteredString(font, label, tx + CONSOLE_TAB_W / 2, barY + 5, textColor);
+            boolean hover = !active && inside(mx, my, tx, barY, CONSOLE_TAB_W, CONSOLE_TAB_H);
+            button(g,tx,barY,CONSOLE_TAB_W,CONSOLE_TAB_H,Component.translatable(CONSOLE_TABS[i]),active?BLUE:FAINT,hover,true);
+            if(active) g.fill(tx+2,barY+CONSOLE_TAB_H-2,tx+CONSOLE_TAB_W-2,barY+CONSOLE_TAB_H,BLUE);
         }
     }
 
@@ -103,7 +90,7 @@ public final class TeamTechScreen extends Screen {
             if (mx >= tx && mx < tx + CONSOLE_TAB_W) {
                 if (i == activeIndex) return true;
                 var mc = Minecraft.getInstance();
-                mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f));
+                FxSounds.Client.click();
                 if (i == 0) PacketDistributor.sendToServer(new TeamTechNet.OpenRequest());
                 else if (i == 1) PacketDistributor.sendToServer(new FactoryTelemetry.Request(true));
                 else if (i == 2) mc.setScreen(new ProductionScreen());
@@ -127,6 +114,7 @@ public final class TeamTechScreen extends Screen {
             if(!s.team().equals(screen.view.team())){
                 screen.selection=null;
                 screen.notice=tr("tech.changed").getString();
+                screen.noticeColor=AMBER;
                 screen.noticeTicks=60;
             }
             screen.view=s;
@@ -134,6 +122,11 @@ public final class TeamTechScreen extends Screen {
             if(!s.message().isEmpty()){
                 screen.waiting=0;
                 screen.notice=Component.translatable(s.message()).getString();
+                screen.noticeColor=switch(s.message()){
+                    case "tech.sencly.unlocked","message.sencly.queue" -> TEAL;
+                    case "tech.sencly.pending","text.sencly.tech.needed" -> ROSE;
+                    default -> AMBER;
+                };
                 screen.noticeTicks=60;
             }
         }
@@ -142,21 +135,41 @@ public final class TeamTechScreen extends Screen {
     @Override public boolean isPauseScreen(){return false;}
 
     @Override protected void init(){
-        w=Math.min(548,width-8);
+        w=Math.min(604,width-8);
         h=Math.min(392,height-28);
         x=(width-w)/2;
         y=Math.max(22,(height-h)/2);
-        rowHeight=(h-88)/5;
+        layout=new TreeLayout(x,y,w,h);
     }
 
-    private int cols(){ return tab==CAT_PERSONAL ? 6 : tab==CAT_INFINITE ? 2 : 4; }
-    private int personalHeaderW(){ return Math.min(118, w / 4); }
-    private int colStep(){
-        if(tab==CAT_PERSONAL) return (w - 14 - personalHeaderW()) / 6;
-        return (w - 6) / cols();
-    }
-    private int cardWidth(){
-        return tab==CAT_PERSONAL ? colStep() - 4 : colStep() - 8;
+    // Drawing and hit testing use the same grid at every GUI scale.
+    record TreeLayout(int x,int y,int w,int h) {
+        int side(){return Math.clamp(w/3,138,176);}
+        int sideX(){return x+w-side()-6;}
+        int graph(){return w-side()-18;}
+        int track(){return Math.clamp(graph()/4,66,100);}
+        int pitch(){return (h-59)/5;}
+        boolean headers(){return pitch()>=46;}
+        int step(int category){
+            return switch(category){
+                case CAT_PERSONAL -> (graph()-track())/6;
+                case CAT_INFINITE -> graph()/2;
+                default -> graph()/4;
+            };
+        }
+        int left(int category,int col){
+            return x+9+(category==CAT_PERSONAL?track():0)+step(category)*col;
+        }
+        int top(int category,int row){
+            if(category==CAT_INFINITE)return y+57+(h-73)/2*row;
+            int offset=category==CAT_TECH&&headers()?12:0;
+            return y+45+offset+pitch()*(row%5);
+        }
+        int cardWidth(int category){return step(category)-6;}
+        int cardHeight(int category){
+            if(category==CAT_INFINITE)return (h-73)/2-7;
+            return pitch()-(category==CAT_TECH&&headers()?18:6);
+        }
     }
 
     @Override public void tick(){
@@ -210,30 +223,17 @@ public final class TeamTechScreen extends Screen {
     private void submitSelected(){
         var n=selected();
         if(n!=null && reason(n).isEmpty()){
+            FxSounds.Client.click();
             send((queue()?"+":"")+n.id());
             waiting=80;
             noticeTicks=0;
         }
     }
 
-    private int left(Node n){
-        if(tab==CAT_PERSONAL) return x + 10 + personalHeaderW() + colStep() * n.col();
-        return x + 6 + colStep() * n.col();
-    }
-    private int top(Node n){
-        if(tab==CAT_PERSONAL) return y+44+((h-94)/5)*n.row();
-        if(tab==CAT_INFINITE) return y+54+((h-108)/2)*n.row();
-        if(rowHeight<47) return y+44+rowHeight*(n.row()%5);
-        return y+54+rowHeight*(n.row()%5);
-    }
-    private int boxHeight(){
-        if(tab==CAT_PERSONAL) return (h-94)/5-6;
-        if(tab==CAT_INFINITE) return (h-108)/2-10;
-        return rowHeight-(rowHeight<47?6:18);
-    }
-    private boolean in(double mx,double my,int a,int b,int width,int height){
-        return mx>=a && mx<a+width && my>=b && my<b+height;
-    }
+    private int left(Node n){return layout.left(tab,n.col());}
+    private int top(Node n){return layout.top(tab,n.row());}
+    private int cardWidth(){return layout.cardWidth(tab);}
+    private int boxHeight(){return layout.cardHeight(tab);}
 
     @Override public boolean keyPressed(int keyCode,int scanCode,int modifiers){
         if(OPEN.matches(keyCode, scanCode)){ onClose(); return true; }
@@ -241,6 +241,7 @@ public final class TeamTechScreen extends Screen {
             page(keyCode==GLFW.GLFW_KEY_PAGE_UP?-1:1);return true;
         }
         if(keyCode==GLFW.GLFW_KEY_TAB){
+            FxSounds.Client.click();
             tab=(tab+1)%3;
             selectNext();
             return true;
@@ -282,15 +283,17 @@ public final class TeamTechScreen extends Screen {
     @Override public boolean mouseClicked(double mx,double my,int key){
         if(key!=0) return false;
         if(clickConsoleBar(x,y,0,mx,my)) return true;
-        if(in(mx,my,x+w-20,y,20,20)){onClose();return true;}
-        if(tab==CAT_TECH && in(mx,my,x+198,y,64,20)) { page(mx<x+230?-1:1);return true; }
-        if(in(mx,my,x,y,195,20)){
+        if(inside(mx,my,x+w-20,y,20,20)){FxSounds.Client.click();onClose();return true;}
+        if(tab==CAT_TECH && inside(mx,my,x+198,y,64,20)) { FxSounds.Client.click();page(mx<x+230?-1:1);return true; }
+        if(inside(mx,my,x,y,195,20)){
+            FxSounds.Client.click();
             tab=Math.min(2,(int)(mx-x)/65);
             selectNext();
             return true;
         }
         int cw=cardWidth();
-        for(var n:visible()) if(in(mx,my,left(n),top(n),cw,boxHeight())){
+        for(var n:visible()) if(inside(mx,my,left(n),top(n),cw,boxHeight())){
+            FxSounds.Client.click();
             long now=System.currentTimeMillis();
             boolean dbl=n.id().equals(lastClickId) && now-lastClickAt<320;
             lastClickId=n.id();
@@ -300,37 +303,11 @@ public final class TeamTechScreen extends Screen {
             if(dbl) submitSelected();
             return true;
         }
-        if(in(mx,my,x+w-95,y+h-25,88,20)){
+        if(inside(mx,my,x+w-95,y+h-25,88,20)){
             submitSelected();
             return true;
         }
         return false;
-    }
-
-    private void label(GuiGraphics g,String s,int a,int b,int max,int color){
-        if(max<=0)return;
-        String clipped=font.width(s)>max?font.plainSubstrByWidth(s,Math.max(0,max-font.width("…")))+"…":s;
-        g.drawString(font,clipped,a,b,color,false);
-    }
-
-    private void fitLabel(GuiGraphics g,String s,int a,int b,int max,int color){
-        if(max<=0)return;
-        int sw=font.width(s);
-        if(sw<=max){ g.drawString(font,s,a,b,color,false); return; }
-        float sc=Math.max(0.66f,(float)max/sw);
-        var pose=g.pose();
-        pose.pushPose();
-        pose.translate(a,b+Math.round((1f-sc)*4f),0);
-        pose.scale(sc,sc,1f);
-        label(g,s,0,0,(int)(max/sc),color);
-        pose.popPose();
-    }
-
-    private void sectionLabel(GuiGraphics g,String s,int a,int b,int max,int color){
-        int sw=Math.min(max,font.width(s));
-        // Mask connector lines cleanly behind tier headers so text never clashes with wires.
-        g.fill(a-2,b-1,a+sw+2,b+9,INK);
-        label(g,s,a,b,max,color);
     }
 
     private static String local(String key,Object... args){return tr("tech."+key,args).getString();}
@@ -343,209 +320,277 @@ public final class TeamTechScreen extends Screen {
         }
         return new int[]{n.power(),n.material(),n.fabrication(),n.routing(),n.orbital(),n.deepSpace()};
     }
-    private String cost(Node n){
-        if(n.done())return "";
-        int[] amounts=quote(n);
-        var result=new java.util.StringJoiner(" ");
-        for(int i=0;i<amounts.length;i++)if(amounts[i]>0) result.add(local("currency."+i)+amounts[i]);
-        return result.toString();
+    private static final String[] WALLET_ITEMS={"sencly:power_data","sencly:material_data","sencly:fabrication_data",
+        "sencly:routing_data","sencly:orbital_data","sencly:deep_space_data"};
+    private static final String[] ROMANS={"I","II","III","IV","V","VI"};
+    private static final String[] TABS={"projects","perks","infinite"};
+
+    private int[] balances(){
+        return new int[]{view.power(),view.material(),view.fabrication(),view.routing(),view.orbital(),view.deepSpace()};
+    }
+    private String state(Node n){
+        return n.done()?"done":inLab(n)?"running":!n.ready()?"locked":!view.canSubmit()?"offline":!canPay(n)?"poor":"ready";
+    }
+    private static int ink(String state){
+        return switch(state){
+            case "done","running" -> TEAL;
+            case "ready","poor" -> AMBER;
+            default -> FAINT;
+        };
+    }
+    private static void wire(GuiGraphics g,int a,int b,int c,int d,int color){
+        int l=Math.min(a,c),t=Math.min(b,d),r=Math.max(a,c)+1,bot=Math.max(b,d)+1;
+        g.fill(l-1,t-1,r+1,bot+1,WELL);
+        g.fill(l,t,r,bot,color);
     }
 
-    private void drawConnector(GuiGraphics g, Node parent, Node child, int color){
-        int bh=boxHeight(), bw=cardWidth();
-        int pa=left(parent), pb=top(parent), ca=left(child), cb=top(child);
-        if(parent.row()==child.row() && child.col()==parent.col()+1){
-            int mid=(cb+cb+bh)/2;
-            g.fill(pa+bw,mid,ca,mid+1,color);
-            g.fill(ca-4,mid-2,ca-2,mid+3,color);
-        } else if(parent.row()==child.row() && child.col()>parent.col()+1){
-            // Skip-column arc just below the cards so energy -> structure stays clear of tier headers.
-            int pMidX=pa+bw/2, cMidX=ca+bw/2, pBot=pb+bh, arcY=pBot+3;
-            g.fill(pMidX,pBot,pMidX+1,arcY+1,color);
-            g.fill(Math.min(pMidX,cMidX),arcY,Math.max(pMidX,cMidX)+1,arcY+1,color);
-            g.fill(cMidX,pBot,cMidX+1,arcY+1,color);
-            g.fill(cMidX-2,pBot+1,cMidX+3,pBot+3,color);
+    // Route non-adjacent prerequisites through the gutters, behind the node cards.
+    private void drawConnector(GuiGraphics g,Node parent,Node child,int color){
+        int bw=cardWidth(),bh=boxHeight();
+        int ax=left(parent),ay=top(parent),bx=left(child),by=top(child);
+        if(ay==by && Math.abs(ax-bx)==layout.step(tab)){
+            int mid=ay+bh/2;
+            wire(g,Math.min(ax,bx)+bw,mid,Math.max(ax,bx),mid,color);
+            return;
+        }
+        int from=ax+bw/2,to=bx+bw/2;
+        int start=ay+bh,bend=start+2;
+        wire(g,from,start,from,bend,color);
+        if(ay==by){
+            wire(g,from,bend,to,bend,color);
+            wire(g,to,bend,to,by+bh,color);
         } else {
-            int pMidX=pa+bw/2, cMidX=ca+bw/2;
-            int pBottom=pb+bh, gapY=Math.min(cb-6, pBottom+6);
-            g.fill(pMidX,pBottom,pMidX+1,gapY+1,color);
-            g.fill(Math.min(pMidX,cMidX),gapY,Math.max(pMidX,cMidX)+1,gapY+1,color);
-            g.fill(cMidX,gapY,cMidX+1,cb,color);
-            g.fill(cMidX-2,cb-3,cMidX+3,cb-1,color);
+            int end=by-3;
+            int channel=bx-3;
+            if(ay<by && by-ay==layout.pitch()){
+                wire(g,from,bend,to,bend,color);
+                wire(g,to,bend,to,by,color);
+            } else {
+                wire(g,from,bend,channel,bend,color);
+                wire(g,channel,bend,channel,end,color);
+                wire(g,channel,end,to,end,color);
+                wire(g,to,end,to,by,color);
+            }
+            g.fill(to-1,by-2,to+2,by,color);
         }
     }
 
-    private static final String[] WALLET_ITEMS={"sencly:power_data","sencly:material_data","sencly:fabrication_data","sencly:routing_data","sencly:orbital_data","sencly:deep_space_data"};
-    private static final int[] WALLET_COLORS={0xff75cfff,0xffff8886,GOLD,0xffd78cff,0xff62f7a0,0xffdeeeee};
-
-    @Override public void render(GuiGraphics g,int mx,int my,float delta){
-        g.fill(0,0,width,height,0xa4000712);
-        renderConsoleBar(g,font,x,y,0,mx,my);
-        g.fill(x-1,y-1,x+w+1,y+h+1,LINE);
-        g.fill(x,y,x+w,y+h,INK);
-        // Header bar with triple tabs: team tech | personal perks | infinite deep-space research
-        g.fill(x,y,x+w,y+20,PANEL);
-        int tabX=x+tab*65;
-        g.fill(tabX,y+18,tabX+65,y+20,tab==CAT_INFINITE?GOLD:ACTIVE);
-        label(g,local("projects"),x+6,y+6,55,tab==CAT_TECH?ACTIVE:DIM);
-        label(g,local("perks"),x+71,y+6,55,tab==CAT_PERSONAL?ACTIVE:DIM);
-        label(g,local("infinite"),x+136,y+6,55,tab==CAT_INFINITE?GOLD:DIM);
-        String teamBadge=view.team().isEmpty()?local("no_team"):local(view.unlocked()?"team":"preview",view.name());
-        if(tab==CAT_TECH) {
-            g.fill(x+198,y+2,x+262,y+18,LINE);
-            g.drawCenteredString(font,"‹ "+(page+1)+"/"+pages()+" ›",x+230,y+6,ACTIVE);
+    private int header(GuiGraphics g,int mx,int my,List<Node> list,int[] have){
+        for(int i=0;i<TABS.length;i++){
+            int tx=x+i*65;
+            boolean hover=inside(mx,my,tx,y,65,20);
+            center(g,tr("tech."+TABS[i]),tx+11,y+6,52,hover?ICE:tab==i?BLUE:FAINT);
+            if(hover||tab==i)g.fill(tx+11,y+(hover?18:19),tx+63,y+20,tab==i?BLUE:FAINT);
         }
-        label(g,teamBadge,x+268,y+6,Math.max(0,w-292),view.team().isEmpty()?GOLD:view.unlocked()?TEXT:DIM);
-        label(g,"×",x+w-13,y+6,12,TEXT);
+        if(tab==CAT_TECH){
+            button(g,x+198,y+3,64,14,Component.literal("‹ "+(page+1)+"/"+pages()+" ›"),BLUE,
+                inside(mx,my,x+198,y,64,20),true);
+        }
+        int label=tab==CAT_TECH?268:205;
+        var team=view.team().isEmpty()?tr("tech.no_team"):tr(view.unlocked()?"tech.team":"tech.preview",view.name());
+        fit(g,team,x+label,y+6,w-label-24,view.team().isEmpty()?AMBER:FAINT);
+        button(g,x+w-19,y+3,15,14,Component.literal("×"),ROSE,inside(mx,my,x+w-20,y,20,20),true);
 
-        // Matrix wallet bar with live matrix icons & tab completion bar
-        g.fill(x,y+20,x+w,y+40,0xff0d1d2d);
-        g.fill(x,y+39,x+w,y+40,0xff1e384e);
-        int[] balances={view.power(),view.material(),view.fabrication(),view.routing(),view.orbital(),view.deepSpace()};
-        boolean wide=w>=420;
-        int cell=(w-(wide?104:12))/6;
+        int cell=(w-96)/6;
         for(int i=0;i<6;i++){
             int left=x+6+i*cell;
-            g.renderItem(iconStack(WALLET_ITEMS[i]),left,y+22);
-            fitLabel(g,(cell<65?"":local("currency."+i)+" ")+balances[i],left+18,y+26,cell-20,WALLET_COLORS[i]);
+            g.renderItem(iconStack(WALLET_ITEMS[i]),left,y+23);
+            String labelText=(cell>=72?local("currency."+i)+" ":"")+have[i];
+            fit(g,Component.literal(labelText),left+18,y+27,cell-21,ICE);
         }
-        var list=visible();
-        if(wide){
-            int barW=84,barX=x+w-barW-8,barY=y+33;
-            if(tab==CAT_INFINITE){
-                long totalLv=list.stream().mapToLong(Node::rank).sum();
-                fitLabel(g,local("total_lv",totalLv),barX,y+23,barW,GOLD);
-                g.fill(barX,barY,barX+barW,barY+3,0xff1c3244);
-                if(totalLv>0) g.fill(barX,barY,barX+barW,barY+3,GOLD);
-            } else {
-                long count=list.stream().filter(Node::done).count();
-                fitLabel(g,local("count",count,list.size()),barX,y+23,barW,DIM);
-                g.fill(barX,barY,barX+barW,barY+3,0xff1c3244);
-                int filled=list.isEmpty()?0:(int)(barW*count/list.size());
-                if(filled>0) g.fill(barX,barY,barX+filled,barY+3,ACTIVE);
-            }
+        int barX=x+w-87;
+        if(tab==CAT_INFINITE){
+            long total=list.stream().mapToLong(Node::rank).sum();
+            badge(g,barX,y+24,79,tr("tech.total_lv",total),TEAL);
+        } else {
+            long count=list.stream().filter(Node::done).count();
+            fit(g,tr("tech.count",count,list.size()),barX,y+22,79,FAINT);
+            meter(g,barX,y+33,79,6,count,list.size(),TEAL);
         }
-
-        // Subtle tech-grid dots
-        for(int a=x+10;a<x+w-6;a+=14) for(int b=y+46;b<y+h-54;b+=14) g.fill(a,b,a+1,b+1,0xff20364a);
-
-        // Render DAG edges behind tier headers and node cards
-        for(var n:list){
-            for(String pid:n.parents()){
-                var parent=list.stream().filter(p->p.id().equals(pid)).findFirst().orElse(null);
-                if(parent!=null) drawConnector(g,parent,n,parent.done()?ACTIVE:LINE);
-            }
-        }
-        if(tab==CAT_TECH && rowHeight>=47){
-            for(int i=0;i<5;i++) sectionLabel(g,Component.translatable("tech.sencly.group."+(5*page+i)).getString(),
-                x+8,y+43+rowHeight*i,w-16,i%2==0?DIM:ACTIVE);
-        } else if(tab==CAT_INFINITE) {
-            sectionLabel(g,Component.translatable("infinite.sencly.banner").getString(),x+8,y+43,w-16,GOLD);
-        }
-
-        // Render node cards with crisp item icons & animated researchable pulse
-        int bh=boxHeight(), bw=cardWidth();
-        float pulse=0.5f+0.5f*(float)Math.sin(System.currentTimeMillis()/260.0);
-        int pulseBorder=lerpColor(0xff2aa9a5,0xff8cfff3,pulse);
-        Node hovered=null;
-        if(tab==CAT_PERSONAL){
-            int hw=personalHeaderW()-4;
-            int[] donePerRow=new int[5];
-            Node[] rowSample=new Node[5];
-            for(var n:list){
-                if(n.row()>=0 && n.row()<5){
-                    if(rowSample[n.row()]==null) rowSample[n.row()]=n;
-                    if(n.done()) donePerRow[n.row()]++;
-                }
-            }
-            for(int rIdx=0;rIdx<5;rIdx++){
-                Node sample=rowSample[rIdx];
-                if(sample==null) continue;
-                int ry=top(sample);
-                g.fill(x+6,ry,x+6+hw,ry+bh,0xff0f2030);
-                g.fill(x+6,ry,x+8,ry+bh,donePerRow[rIdx]>=6?ACTIVE:LINE);
-                int iconY=ry+(bh-16)/2;
-                g.renderItem(iconStack(sample.icon()),x+10,iconY);
-                String trackName=tr("perk."+sample.title(),0).getString().replaceAll("\\s*0\\s*$","").trim();
-                fitLabel(g,trackName,x+29,ry+Math.max(4,(bh-22)/2),hw-27,TEXT);
-                fitLabel(g,donePerRow[rIdx]+" / 6",x+29,ry+Math.max(15,(bh-22)/2+12),hw-27,donePerRow[rIdx]>=6?ACTIVE:DIM);
-            }
-        }
-        String[] romans={"I","II","III","IV","V","VI"};
-        for(var n:list){
-            int a=left(n),b=top(n),r=a+bw,d=b+bh;
-            boolean researchable=!n.done() && n.ready() && canPay(n) && view.canSubmit();
-            int state=n.done()?ACTIVE:inLab(n)?0xff8bceff:!n.ready()?DIM:!canPay(n)?GOLD:researchable?0xff7ffff2:TEXT;
-            boolean focus=n.id().equals(selection);
-            boolean hover=in(mx,my,a,b,bw,bh);
-            if(hover) hovered=n;
-            int border=focus?ACTIVE:hover?TEXT:researchable?pulseBorder:LINE;
-            g.fill(a,b,r,d,border);
-            g.fill(a+1,b+1,r-1,d-1,focus?0xff174357:n.done()?OK_BG:researchable?0xff12364a:CARD);
-            g.fill(a,b,a+3,d,state);
-            if(tab==CAT_PERSONAL){
-                int tx=a+6, tw=bw-9;
-                String tierTag=n.col()>=0&&n.col()<romans.length?romans[n.col()]:Integer.toString(n.col()+1);
-                String mark=n.done()?"✓":researchable?"★":!n.ready()?"·":"";
-                fitLabel(g,tierTag+(mark.isEmpty()?"":" "+mark),tx,b+4,tw,state);
-                if(bh>=32) fitLabel(g,n.localDetail(),tx,b+(bh-8)/2,tw,n.done()?ACTIVE:TEXT);
-                String price=n.done()?local("done"):cost(n);
-                fitLabel(g,price,tx,d-12,tw,n.done()?ACTIVE:!canPay(n)?GOLD:DIM);
-                continue;
-            }
-            // Icon badge on left inside card
-            int iconY=b+(bh-16)/2;
-            g.fill(a+6,iconY-1,a+24,iconY+17,0xff0b1926);
-            g.renderItem(iconStack(n.icon()), a+7, iconY);
-            int tx=a+28, tw=r-tx-5;
-            if (bh<25) {
-                fitLabel(g,n.localTitle(),tx,b+(bh-9)/2,tw,state);
-                continue;
-            }
-            fitLabel(g,n.localTitle(),tx,b+4,tw,tab==CAT_INFINITE?GOLD:TEXT);
-            if(tab==CAT_INFINITE && bh>=58){
-                int dy=b+19;
-                for(var line:font.getSplitter().splitLines(n.localDetail(),Math.max(40,tw),net.minecraft.network.chat.Style.EMPTY)){
-                    if(dy>d-24) break;
-                    g.drawString(font,line.getString(),tx,dy,DIM,false);
-                    dy+=10;
-                }
-            }
-            String status=local(inLab(n)?"running":n.done()?"done":!n.ready()?"locked":!canPay(n)?"poor":researchable?"ready":"offline");
-            fitLabel(g,status,tx,d-13,Math.min(tw,48),state);
-            String price=cost(n);
-            if(tab!=CAT_INFINITE && !price.isEmpty()&&bh>=40)fitLabel(g,price,tx,b+(bh-8)/2,tw,DIM);
-            else if(font.width(price)<=tw-52)label(g,price,tx+52,d-13,tw-52,tab==CAT_INFINITE?GOLD:DIM);
-        }
-
-        // Footer detail & research submission bar
-        int f=y+h-50;
-        g.fill(x,f,x+w,y+h,PANEL);
-        g.fill(x,f,x+w,f+1,LINE);
-        Node n=selected();
-        if(n!=null){
-            String parent=n.parents().isEmpty()?local("none"):n.parents().stream()
-                .map(pid->view.nodes().stream().filter(p->p.id().equals(pid)).map(Node::localTitle).findFirst().orElse(pid))
-                .collect(Collectors.joining(" + "));
-            String price=n.done()?"":local(inLab(n)?"paid_quote":queue()?"lab_quote":"price",cost(n));
-            int priceWidth=Math.min(w/2,font.width(price));
-            fitLabel(g,n.localTitle()+"  /  "+local("prereq",parent),x+8,f+5,w-24-priceWidth,ACTIVE);
-            fitLabel(g,price,x+w-8-priceWidth,f+5,priceWidth,ACTIVE);
-            fitLabel(g,n.localDetail(),x+8,f+18,w-110,TEXT);
-        }
-        String hint=noticeTicks>0?notice:local(tab==CAT_PERSONAL?"hint_perk":tab==CAT_INFINITE?"hint_infinite":queue()?"hint_lab":"hint");
-        fitLabel(g,hint,x+8,f+34,w-110,noticeTicks>0?GOLD:DIM);
-        String why=reason(n);
-        boolean readyBtn=why.isEmpty();
-        boolean btnHover=in(mx,my,x+w-95,f+25,88,20);
-        g.fill(x+w-95,f+25,x+w-7,f+45,readyBtn?(btnHover?0xff8bf8ea:ACTIVE):LINE);
-        g.drawCenteredString(font,readyBtn?local(queue()?"queue":"submit"):why,x+w-51,f+31,readyBtn?INK:TEXT);
-
-        if(hovered!=null)renderNodeTooltip(g,hovered,list,mx,my);
-        else if(n!=null&&in(mx,my,x+7,f+1,w-110,46))renderNodeTooltip(g,n,list,mx,my);
-        else if(in(mx,my,x+6,y+20,6*cell,19))g.renderTooltip(font,iconStack(WALLET_ITEMS[(mx-x-6)/cell]),mx,my);
+        g.fill(x+6,y+41,x+w-6,y+42,EDGE);
+        return cell;
     }
 
+    private void trackLabels(GuiGraphics g,List<Node> list){
+        int bh=boxHeight(),tw=layout.track()-4;
+        for(var sample:list){
+            if(sample.col()!=0)continue;
+            long count=list.stream().filter(n->n.row()==sample.row()&&n.done()).count();
+            int top=top(sample);
+            card(g,x+6,top,tw,bh,count==6?TEAL:EDGE);
+            int offset=tw>78?23:5;
+            if(tw>78)g.renderItem(iconStack(sample.icon()),x+10,top+(bh-16)/2);
+            String name=tr("perk."+sample.title(),0).getString().replaceAll("\\s*0\\s*$","").trim();
+            fit(g,Component.literal(name),x+6+offset,top+bh/2-10,tw-offset-3,ICE);
+            fit(g,Component.literal(count+" / 6"),x+6+offset,top+bh/2+1,tw-offset-3,count==6?TEAL:FAINT);
+        }
+    }
+
+    private void node(GuiGraphics g,Node n,boolean over,int pulse){
+        int a=left(n),b=top(n),bw=cardWidth(),bh=boxHeight();
+        boolean focus=n.id().equals(selection);
+        String status=state(n);
+        int ink=ink(status);
+        int border=switch(status){
+            case "ready" -> pulse;
+            case "done","running" -> TEAL;
+            default -> EDGE;
+        };
+        if(n.done()||status.equals("ready")||focus)
+            g.renderOutline(a-1,b-1,bw+2,bh+2,(focus?BLUE:border)&0xffffff|0x4a000000);
+        plate(g,a,b,bw,bh,over?ICE:focus?BLUE:border);
+        plate(g,a+1,b+1,bw-2,bh-2,focus||over?RAISED:n.done()?PANEL:WELL);
+        if(focus)g.fill(a+3,b+bh-2,a+bw-3,b+bh,BLUE);
+        if(tab==CAT_PERSONAL){
+            String rank=n.col()<ROMANS.length?ROMANS[n.col()]:Integer.toString(n.col()+1);
+            center(g,Component.literal(rank),a+2,b+bh/2-(bh>=36?11:4),bw-4,ink);
+            if(bh>=36)center(g,tr("tech."+status),a+2,b+bh/2+2,bw-4,ink);
+            return;
+        }
+
+        int iconY=b+(bh-16)/2;
+        plate(g,a+3,iconY-1,18,18,BASE);
+        g.renderItem(iconStack(n.icon()),a+4,iconY);
+        int tx=a+23,tw=bw-26;
+        boolean shortCard=bh<26;
+        fit(g,Component.literal(n.localTitle()),tx,b+(shortCard?(bh-9)/2:5),tw,
+            focus||over||!status.equals("locked")?ICE:FAINT);
+        if(shortCard){
+            g.fill(a+3,b+3,a+5,b+5,ink);
+        } else {
+            if(tab==CAT_INFINITE)paragraph(g,n.localDetail(),tx,b+18,tw,bh-34);
+            fit(g,tr("tech."+status),tx,b+bh-13,tw,ink);
+        }
+    }
+
+    private void paragraph(GuiGraphics g,String value,int left,int top,int maxWidth,int maxHeight){
+        var lines=font.getSplitter().splitLines(value,maxWidth,net.minecraft.network.chat.Style.EMPTY);
+        int visible=Math.min(lines.size(),maxHeight/11);
+        for(int i=0;i<visible;i++){
+            String line=lines.get(i).getString();
+            if(i==visible-1 && lines.size()>visible)line=font.plainSubstrByWidth(line,maxWidth-font.width("…"))+"…";
+            g.drawString(font,line,left,top+11*i,ICE,false);
+        }
+    }
+
+    private int prices(GuiGraphics g,Node n,int top,int[] have){
+        int sx=layout.sideX(),sw=layout.side();
+        boolean paid=n.done()||inLab(n);
+        int[] req=quote(n);
+        int count=0;
+        for(int amount:req)if(amount>0)count++;
+        boolean expanded=layout.headers();
+        int height=expanded?Math.max(48,18+16*count):48;
+        card(g,sx,top,sw,height,paid||canPay(n)?TEAL:AMBER);
+        fit(g,tr(inLab(n)?"tech.spent":n.done()?"tech.base_cost":queue()?"tech.discount":"tech.cost"),sx+7,top+4,sw-14,FAINT);
+        if(expanded&&!paid&&count>0)fit(g,tr("tech.balance"),sx+sw-75,top+4,70,FAINT);
+        int columns=expanded||count<=2?1:count<=4?2:3;
+        int cw=(sw-9)/columns,slot=0;
+        if(count==0)fit(g,tr("tech.none"),sx+7,top+23,sw-14,FAINT);
+        for(int i=0;i<req.length;i++)if(req[i]>0){
+            int ax=sx+6+cw*(slot%columns),ay=top+16+(expanded?16:15)*(slot/columns);
+            g.pose().pushPose();
+            g.pose().translate(ax,ay,0);
+            g.pose().scale(.75f,.75f,1);
+            g.renderItem(iconStack(WALLET_ITEMS[i]),0,0);
+            g.pose().popPose();
+            int color=paid?TEAL:have[i]>=req[i]?ICE:ROSE;
+            if(expanded&&!paid){
+                fit(g,iconStack(WALLET_ITEMS[i]).getHoverName(),ax+14,ay+2,sw-99,ICE);
+                fit(g,Component.literal(have[i]+" / "+req[i]),sx+sw-75,ay+2,69,color);
+            }else{
+                String name=columns==1?iconStack(WALLET_ITEMS[i]).getHoverName().getString()+" ×":"";
+                fit(g,Component.literal(name+req[i]),ax+14,ay+2,cw-16,color);
+            }
+            slot++;
+        }
+        return height;
+    }
+
+    private Node parent(String id){
+        return view.nodes().stream().filter(p->p.id().equals(id)).findFirst().orElse(null);
+    }
+
+    private void details(GuiGraphics g,Node n,int[] have,int mx,int my){
+        int sx=layout.sideX(),sw=layout.side(),top=y+44,bottom=y+h;
+        if(n!=null){
+            int detailY=top+32+prices(g,n,top+28,have);
+            int detailHeight=bottom-33-detailY;
+            int parentHeight=20+14*n.parents().size();
+            boolean checklist=!n.parents().isEmpty()&&detailHeight>=parentHeight+64;
+            fit(g,Component.literal(n.localTitle()),sx+3,top+(checklist?8:2),sw-6,ICE);
+            if(checklist){
+                detailHeight-=parentHeight+4;
+                int row=bottom-33-parentHeight;
+                card(g,sx,row,sw,parentHeight,EDGE);
+                section(g,sx+6,row+4,sw-12,tr("tech.parents"));
+                for(String id:n.parents()){
+                    Node p=parent(id);
+                    boolean done=p!=null&&p.done();
+                    fit(g,Component.literal((done?"✓  ":"○  ")+(p==null?id:p.localTitle())),sx+7,row+17,sw-14,done?TEAL:AMBER);
+                    row+=14;
+                }
+            }else{
+                String parents=n.parents().isEmpty()?local("none"):n.parents().stream()
+                    .map(id->{Node p=parent(id);return p==null?id:p.localTitle();})
+                    .collect(Collectors.joining(" + "));
+                fit(g,tr("tech.prereq",parents),sx+3,top+15,sw-6,FAINT);
+            }
+            card(g,sx,detailY,sw,detailHeight,BLUE);
+            section(g,sx+6,detailY+4,sw-12,tr(tab==CAT_TECH?"tech.unlocks":"tech.effect"));
+            paragraph(g,n.localDetail(),sx+7,detailY+17,sw-13,detailHeight-18);
+        }
+        String why=reason(n);
+        boolean ready=why.isEmpty();
+        boolean over=inside(mx,my,x+w-95,bottom-25,88,20);
+        int color=ready?AMBER:n==null?FAINT:ink(state(n));
+        card(g,sx,bottom-29,sw,26,ready?BLUE:color);
+        fit(g,ready?tr("tech.ready"):Component.literal(why),sx+6,bottom-20,sw-99,color);
+        button(g,x+w-95,bottom-25,88,20,tr(queue()?"tech.queue":"tech.submit"),BLUE,over,ready);
+        if(over&&!ready)g.renderTooltip(font,Component.literal(why),mx,my);
+    }
+
+    @Override public void render(GuiGraphics g,int mx,int my,float delta){
+        g.fill(0,0,width,height,VEIL);
+        renderConsoleBar(g,font,x,y,0,mx,my);
+        frame(g,x,y,w,h,TEAL);
+        var list=visible();
+        int[] have=balances();
+        int cell=header(g,mx,my,list,have);
+        int pulse=lerpColor(PANEL,AMBER,.76f+.24f*(float)Math.sin(net.minecraft.Util.getMillis()/300.0));
+        for(var n:list){
+            for(String id:n.parents()){
+                var parent=list.stream().filter(p->p.id().equals(id)).findFirst().orElse(null);
+                if(parent!=null)drawConnector(g,parent,n,!parent.done()?EDGE:state(n).equals("ready")?pulse:TEAL);
+            }
+        }
+        if(tab==CAT_TECH && layout.headers()){
+            for(int i=0;i<5;i++){
+                int cy=y+45+layout.pitch()*i;
+                var heading=Component.translatable("tech.sencly.group."+(5*page+i));
+                g.fill(x+6,cy-1,x+Math.min(layout.graph(),font.width(heading)+17),cy+10,BASE);
+                section(g,x+8,cy,layout.graph()-6,heading);
+            }
+        } else if(tab==CAT_INFINITE){
+            section(g,x+8,y+45,layout.graph()-6,Component.translatable("infinite.sencly.banner"));
+        } else if(tab==CAT_PERSONAL)trackLabels(g,list);
+
+        Node hovered=null;
+        for(var n:list){
+            boolean over=inside(mx,my,left(n),top(n),cardWidth(),boxHeight());
+            if(over)hovered=n;
+            node(g,n,over,pulse);
+        }
+        Node current=selected();
+        details(g,current,have,mx,my);
+        String hint=noticeTicks>0?notice:local(tab==CAT_PERSONAL?"hint_perk":tab==CAT_INFINITE?"hint_infinite":queue()?"hint_lab":"hint");
+        fit(g,Component.literal(hint),x+8,y+h-14,layout.graph()-4,noticeTicks>0?noticeColor:FAINT);
+        if(hovered!=null)renderNodeTooltip(g,hovered,mx,my);
+        else if(current!=null && inside(mx,my,layout.sideX(),y+44,layout.side(),h-77))renderNodeTooltip(g,current,mx,my);
+        else if(inside(mx,my,x+6,y+20,6*cell,19))g.renderTooltip(font,iconStack(WALLET_ITEMS[(mx-x-6)/cell]),mx,my);
+        else if(inside(mx,my,x+6,y+h-16,layout.graph(),14)&&font.width(hint)>layout.graph()-4)
+            g.renderTooltip(font,Component.literal(hint),mx,my);
+    }
     private static int lerpColor(int a,int b,float t){
         int ar=(a>>16)&255, ag=(a>>8)&255, ab=a&255;
         int br=(b>>16)&255, bg=(b>>8)&255, bb=b&255;
@@ -555,7 +600,7 @@ public final class TeamTechScreen extends Screen {
             | ((int)(ab+(bb-ab)*t)&255);
     }
 
-    private void renderNodeTooltip(GuiGraphics g,Node n,List<Node> list,int mx,int my){
+    private void renderNodeTooltip(GuiGraphics g,Node n,int mx,int my){
         List<Component> lines=new ArrayList<>();
         String badge="  "+(n.done()?"§a✓ "+local("done"):inLab(n)?"§b"+local("running")
             :!n.ready()?"§7"+local("locked"):!view.canSubmit()?"§e"+local("offline")
@@ -567,7 +612,7 @@ public final class TeamTechScreen extends Screen {
         if(!n.parents().isEmpty()){
             lines.add(tr("tech.parents"));
             for(String pid:n.parents()){
-                Node p=view.nodes().stream().filter(x->x.id().equals(pid)).findFirst().orElse(null);
+                Node p=parent(pid);
                 boolean ok=p!=null && p.done();
                 String pname=p!=null?p.localTitle():pid;
                 lines.add(Component.literal((ok?"  §a✓ ":"  §c✗ ")+pname));

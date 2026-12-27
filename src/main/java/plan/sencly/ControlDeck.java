@@ -1,20 +1,29 @@
 package plan.sencly;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.sounds.SoundManager;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.fluids.FluidStack;
 import plan.sencly.multiblock.AssemblyView;
 
-/** Small shared control strip used by the station and handheld terminal. Coordinates are design pixels. */
-final class ControlDeck{
-    static final int ICE=0xffe0eff6,BLUE=0xff7dd4fb,TEAL=0xff6ee1bb,AMBER=0xffffbe69,
-        ROSE=0xffff8c72,FAINT=0xff92abbe,VIOLET=0xffc5b1ff,BASE=0xff0b1927,EDGE=0xff294457;
-    private record Key(int id,int x,int y,int w,int h){
-        boolean hits(double a,double b){return a>=x&&b>=y&&a<x+w&&b<y+h;}
+/** Console surfaces and controls. All bounds are half-open, in GUI pixels. */
+public final class ControlDeck {
+    public static final int ICE=0xffe7f4ff, BLUE=0xff89cfff, TEAL=0xff5ae8d4, AMBER=0xffffc36d,
+        ROSE=0xffff847f, FAINT=0xff9cb6cb, BASE=0xff091625, EDGE=0xff29445b,
+        WELL=0xff07121e, PANEL=0xff10263a, RAISED=0xff18344b, VEIL=0xa006101c;
+    // Older consoles still refer to this accent by name.
+    static final int VIOLET=0xffc5b1ff;
+    private record Key(int id,int x,int y,int w,int h) {
+        boolean hits(double a,double b){return inside(a,b,x,y,w,h);}
     }
     private final List<Key> buttons=new ArrayList<>();
     private GuiGraphics g;
@@ -29,31 +38,160 @@ final class ControlDeck{
         if(!fluid&&BuiltInRegistries.ITEM.containsKey(key))return BuiltInRegistries.ITEM.get(key).getDescription();
         return num(id);
     }
+
+    public static boolean inside(double x,double y,int left,int top,int w,int h){
+        return x>=left&&y>=top&&x<(long)left+w&&y<(long)top+h;
+    }
+    private static int alpha(int color,int a){return color&0xffffff|a<<24;}
+
+    public static void frame(GuiGraphics g,int x,int y,int w,int h,int accent){
+        int right=x+w,bottom=y+h;
+        g.renderOutline(x-2,y-2,w+4,h+4,0x172ca6de);
+        g.renderOutline(x-1,y-1,w+2,h+2,0x383ea4d6);
+        g.fillGradient(x,y,right,bottom,0xff0e2134,BASE);
+        g.fillGradient(x+2,y+2,right-2,y+19,0xff1c3d58,0xff112a41);
+        g.fill(x+2,y+19,right-2,y+20,0xff38637c);
+        g.fill(x+3,y+19,x+w/3,y+20,alpha(accent,118));
+        g.fill(x+5,y+4,x+12,y+17,alpha(accent,28));
+        g.fill(x+7,y+5,x+10,y+16,accent);
+        g.renderOutline(x+1,y+1,w-2,h-2,WELL);
+        g.renderOutline(x,y,w,h,0xff436681);
+        for(int i=0;i<4;i++){
+            int cx=(i&1)==0?x:right-1,cy=i<2?y:bottom-1;
+            int a=(i&1)==0?cx:cx-3,b=i<2?cy:cy-3;
+            g.fill(a,cy,a+4,cy+1,TEAL);
+            g.fill(cx,b,cx+1,b+4,TEAL);
+        }
+    }
+
+    /** Cut only the outermost pixel on each corner. */
+    public static void plate(GuiGraphics g,int x,int y,int w,int h,int color){
+        if(w<3||h<3)return;
+        g.fill(x+1,y,x+w-1,y+h,color);
+        g.fill(x,y+1,x+1,y+h-1,color);
+        g.fill(x+w-1,y+1,x+w,y+h-1,color);
+    }
+
+    public static void card(GuiGraphics g,int x,int y,int w,int h,int accent){
+        if(w<5||h<4)return;
+        plate(g,x,y,w,h,PANEL);
+        g.fillGradient(x+1,y+1,x+w-1,y+h-1,alpha(accent,15),alpha(accent,3));
+        g.fill(x+2,y,x+w-2,y+1,alpha(accent,43));
+        g.fill(x,y+2,x+2,y+h-2,accent);
+    }
+    public static void badge(GuiGraphics g,int x,int y,Component value,int color){
+        badge(g,x,y,Minecraft.getInstance().font.width(value)+12,value,color);
+    }
+    public static void badge(GuiGraphics g,int x,int y,int width,Component value,int color){
+        if(width<7)return;
+        plate(g,x,y,width,13,alpha(color,101));
+        plate(g,x+1,y+1,width-2,11,WELL);
+        plate(g,x+1,y+1,width-2,11,alpha(color,31));
+        center(g,value,x+3,y+2,width-6,color);
+    }
+
+    static int pixels(int width,long value,long cap){
+        if(width<=0||value<=0||cap<=0)return 0;
+        if(value>=cap)return width;
+        // Keep exact pixel boundaries for ordinary values, without overflowing large grid totals.
+        long length=value<=Long.MAX_VALUE/width?value*width/cap:(long)(width*(value/(double)cap));
+        return (int)Math.clamp(length,1L,Math.max(1L,width-1L));
+    }
+    public static void meter(GuiGraphics g,int x,int y,int w,int h,long fill,long cap,int color){
+        if(w<3||h<3)return;
+        g.fill(x,y,x+w,y+h,EDGE);
+        g.fill(x+1,y+1,x+w-1,y+h-1,WELL);
+        int length=pixels(w-2,fill,cap);
+        int end=x+1+length;
+        if(length>0){
+            g.fill(x+1,y+1,end,y+h-1,color);
+            if(h>=5)g.fill(x+1,y+h-2,end,y+h-1,0x44031524);
+            if(h>=5&&fill<cap){
+                int start=x+1+(int)((Util.getMillis()/32)%(w+14))-12;
+                int from=Math.max(x+1,start),to=Math.min(end,start+8);
+                if(from<to)g.fill(from,y+1,to,y+h-2,0x66ffffff);
+            }
+        }
+        if(w>=40&&h>=4)for(int i=1;i<10;i++){
+            int mark=x+1+(w-2)*i/10;
+            g.fill(mark,y+1,mark+1,y+(i==5?h-1:3),mark<end?0x7f061f33:0x504c7594);
+        }
+    }
+    public static void section(GuiGraphics g,int x,int y,int w,Component title){
+        if(w<8)return;
+        g.fill(x,y+1,x+2,y+8,BLUE);
+        fit(g,title,x+6,y,w-6,FAINT);
+        int gap=x+11+Minecraft.getInstance().font.width(title);
+        if(gap<x+w)g.fill(gap,y+4,x+w,y+5,EDGE);
+    }
+    public static void slot(GuiGraphics g,int x,int y,int edge){
+        g.fill(x-1,y-1,x+17,y+17,edge);
+        g.fillGradient(x,y,x+16,y+16,WELL,0xff112639);
+        g.fill(x+1,y+15,x+15,y+16,alpha(edge,94));
+    }
+    public static void editFrame(GuiGraphics g,int x,int y,int w,int h,boolean focused){
+        plate(g,x,y,w,h,focused?BLUE:0xff42617b);
+        g.fill(x+1,y+1,x+w-1,y+h-1,WELL);
+        g.fill(x+3,y+h-2,x+w-3,y+h-1,focused?0x8063b8e9:EDGE);
+    }
+    public static void fit(GuiGraphics g,Component value,int x,int y,int width,int color){
+        if(width>0)AssemblyView.text(g,value,x,y,width,color);
+    }
+    public static void center(GuiGraphics g,Component value,int x,int y,int width,int color){
+        int dx=Math.max(0,(width-Minecraft.getInstance().font.width(value))/2);
+        fit(g,value,x+dx,y,width-dx,color);
+    }
+    public static void button(GuiGraphics g,int x,int y,int w,int h,Component label,int color,boolean over,boolean enabled){
+        if(w<5||h<6)return;
+        int ink=enabled?color:FAINT;
+        boolean focus=enabled&&over;
+        plate(g,x,y,w,h,focus?ICE:enabled?alpha(ink,134):EDGE);
+        g.fillGradient(x+1,y+1,x+w-1,y+h-1,focus?0xff315977:enabled?RAISED:PANEL,focus?RAISED:BASE);
+        if(enabled)g.fill(x+2,y+h-(focus?2:1),x+w-2,y+h,focus?ink:alpha(ink,185));
+        center(g,label,x+2,y+Math.max(1,(h-9)/2),w-4,focus?ICE:ink);
+    }
+    /** Keep vanilla widget focus, narration, dispatch and keyboard activation. */
+    static Button widget(int x,int y,int w,int h,Component label,Button.OnPress action,BooleanSupplier selected){
+        return widget(x,y,w,h,label,action,selected,null);
+    }
+    static Button widget(int x,int y,int w,int h,Component label,Button.OnPress action,BooleanSupplier selected,BlockPos source){
+        return new Button(Button.builder(label,action).bounds(x,y,w,h)){
+            @Override protected void renderWidget(GuiGraphics canvas,int mx,int my,float dt){
+                boolean on=active&&selected.getAsBoolean();
+                button(canvas,getX(),getY(),getWidth(),getHeight(),getMessage(),on?BLUE:ICE,isHoveredOrFocused(),active);
+                if(on)canvas.fill(getX()+2,getY()+3,getX()+4,getY()+getHeight()-3,BLUE);
+            }
+            @Override public void playDownSound(SoundManager sound){FxSounds.Client.click(source);}
+        };
+    }
+
     void start(GuiGraphics canvas,int left,int top,int width,int height,int x,int y){
+        start(canvas,left,top,width,height,x,y,TEAL);
+    }
+    void start(GuiGraphics canvas,int left,int top,int width,int height,int x,int y,int accent){
         g=canvas;buttons.clear();hover=null;mouseX=x-left;mouseY=y-top;
         g.pose().pushPose();g.pose().translate(left,top,0);
-        g.fill(0,0,width,height,BASE);g.fillGradient(1,1,width-1,19,0xff1a3547,0xff102333);
-        g.renderOutline(0,0,width,height,0xff486374);
-        g.fill(6,6,9,14,TEAL);
+        frame(g,0,0,width,height,accent);
     }
     void finish(){g.pose().popPose();}
     void text(Component c,int x,int y,int width,int color){
-        AssemblyView.text(g,c,x,y,width,color);
-        if(mouseX>=x&&mouseX<x+width&&mouseY>=y&&mouseY<y+10&&Minecraft.getInstance().font.width(c)>width)hover=c;
+        fit(g,c,x,y,width,color);
+        if(inside(mouseX,mouseY,x,y,width,10)&&Minecraft.getInstance().font.width(c)>width)hover=c;
     }
     void bar(int x,int y,int width,int fill,int cap,int color){
+        if(width<=0)return;
         g.fill(x,y,x+width,y+3,EDGE);
-        g.fill(x,y,x+(int)Math.clamp((long)width*fill/Math.max(1,cap),0,width),y+3,color);
+        int length=pixels(width,fill,cap);
+        if(length>0)g.fill(x,y,x+length,y+3,color);
     }
     void line(int x,int y,int width){g.fill(x,y,x+width,y+1,EDGE);}
     void key(int id,int x,int y,int w,Component label,int color){key(id,x,y,w,14,label,color,null);}
+    void region(int id,int x,int y,int w,int h){buttons.add(new Key(id,x,y,w,h));}
     void key(int id,int x,int y,int w,int h,Component label,int color,Component help){
-        var button=new Key(id,x,y,w,h);buttons.add(button);
-        boolean over=button.hits(mouseX,mouseY);
-        g.fill(x,y,x+w,y+h,over?0xff345b6f:0xff193345);
-        g.fill(x,y+h-1,x+w,y+h,color);
-        text(label,x+3,y+(h-8)/2,w-6,over?ICE:color);
-        if(over&&help!=null)hover=help;
+        region(id,x,y,w,h);
+        boolean over=inside(mouseX,mouseY,x,y,w,h);
+        button(g,x,y,w,h,label,color,over,true);
+        if(over&&(help!=null||Minecraft.getInstance().font.width(label)>w-4))hover=help!=null?help:label;
     }
     int hit(double x,double y){
         for(var button:buttons)if(button.hits(x,y))return button.id;

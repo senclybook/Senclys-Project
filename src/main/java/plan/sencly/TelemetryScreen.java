@@ -20,6 +20,8 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 import plan.sencly.FactoryTelemetry.*;
 
+import static plan.sencly.ControlDeck.*;
+
 /** Shared team production, power and freight dashboard. */
 @EventBusSubscriber(modid = "sencly", value = Dist.CLIENT)
 public final class TelemetryScreen extends Screen {
@@ -30,10 +32,8 @@ public final class TelemetryScreen extends Screen {
     private boolean perSecond;
     private List<ItemRow> filtered;
     private static Component label(String key, Object... args) { return Component.translatable(PREFIX + key, args); }
-    private static final int BG = 0xff0a1724, HEADER = 0xff12273a, ROW = 0xff0f2030, ROW_ALT = 0xff13283b,
-        BORDER = 0xff3b6178, CYAN = 0xff62efd9, AMBER = 0xffffc268, ROSE = 0xffff7e6b,
-        GREEN = 0xff73e6a8, TEXT = 0xffe2f1f8, DIM = 0xff8ea9be;
-
+    private static final int ROW_PITCH = 21;
+    private static final int UNIT_LEFT = 159, UNIT_WIDTH = 58;
     private Snapshot view;
     private int tab; // 0=production, 1=power, 2=stations
     private int sort; // 0=net status, 1=produced, 2=consumed, 3=net
@@ -80,7 +80,9 @@ public final class TelemetryScreen extends Screen {
         left = (width - W) / 2;
         top = Math.max(22, (height - H) / 2);
         String query = search == null ? "" : search.getValue();
-        search = addRenderableWidget(new EditBox(font, left + 9, top + 26, W - 156, 16, label("search")));
+        search = addRenderableWidget(new EditBox(font, left + 14, top + 30, W - 184, 10, label("search")));
+        search.setBordered(false);
+        search.setTextColor(ICE);
         search.setMaxLength(128);
         search.setHint(label("search"));
         search.setValue(query);
@@ -90,6 +92,7 @@ public final class TelemetryScreen extends Screen {
     }
 
     private void selectTab(int next) {
+        FxSounds.Client.click();
         tab = next;
         scroll = 0;
         setFocused(null);
@@ -123,17 +126,23 @@ public final class TelemetryScreen extends Screen {
         if (!search.isMouseOver(mx, my)) setFocused(null);
         if (TeamTechScreen.clickConsoleBar(left, top, 1, mx, my)) return true;
         int rx = (int) mx - left, ry = (int) my - top;
-        if (rx >= W - 20 && rx < W && ry >= 0 && ry < 22) { onClose(); return true; }
+        if (rx >= W - 20 && rx < W && ry >= 0 && ry < 22) { FxSounds.Client.click(); onClose(); return true; }
         if (ry >= 0 && ry < 22 && rx >= 0 && rx < 240) {
             selectTab(Math.min(2, rx / 80));
             return true;
         }
-        if (tab == 0 && ry >= 26 && ry < 42 && rx >= W - 141 && rx < W - 101) {
+        if (tab == 0 && inside(rx, ry, 8, 26, W - 172, 16) && !search.isMouseOver(mx, my)) {
+            setFocused(search);
+            return true;
+        }
+        if (tab == 0 && inside(rx, ry, W - UNIT_LEFT, 26, UNIT_WIDTH, 16)) {
+            FxSounds.Client.click();
             perSecond = !perSecond;
             return true;
         }
         if (tab == 0 && ry >= 26 && ry < 42 && rx >= W - 96 && rx < W - 8) {
             filtered = null;
+            FxSounds.Client.click();
             sort = (sort + 1) % 4;
             scroll = 0;
             return true;
@@ -161,44 +170,41 @@ public final class TelemetryScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float partial) {
-        g.fill(0, 0, width, height, 0x99040c16);
+        g.fill(0, 0, width, height, VEIL);
         TeamTechScreen.renderConsoleBar(g, font, left, top, 1, mx, my);
-        g.fill(left - 1, top - 1, left + W + 1, top + H + 1, BORDER);
-        g.fill(left, top, left + W, top + H, BG);
-
-        // Header tabs
-        g.fill(left, top, left + W, top + 22, HEADER);
+        frame(g, left, top, W, H, TEAL);
+        int edge = left + W;
         String[] tabKeys = {"telemetry.sencly.tab.prod", "telemetry.sencly.tab.power", "telemetry.sencly.tab.stations"};
         for (int i = 0; i < 3; i++) {
-            int tx = left + i * 80;
-            if (tab == i) g.fill(tx, top + 20, tx + 80, top + 22, CYAN);
-            g.drawCenteredString(font, Component.translatable(tabKeys[i]), tx + 40, top + 7, tab == i ? CYAN : DIM);
+            int x = left + i * 80;
+            boolean over = inside(mx, my, x, top, 80, 22);
+            if (i == tab || over) g.fill(x + 12, top + (over ? 18 : 19), x + 77, top + 20, i == tab ? BLUE : FAINT);
+            center(g, Component.translatable(tabKeys[i]), x + 12, top + 6, 65, over ? ICE : i == tab ? BLUE : FAINT);
         }
-        String teamBadge = view.teamName().isEmpty() ? "" : view.teamName();
-        int maxTeamW = W - 266;
-        if (!teamBadge.isEmpty()) {
-            if (font.width(teamBadge) > maxTeamW) teamBadge = font.plainSubstrByWidth(teamBadge, Math.max(0, maxTeamW - font.width("…"))) + "…";
-            g.drawString(font, teamBadge, left + 248, top + 7, DIM, false);
-        }
-        g.drawString(font, "×", left + W - 13, top + 7, TEXT, false);
+        if (!view.teamName().isBlank()) fit(g, Component.literal(view.teamName()), left + 247, top + 6, W - 270, FAINT);
+        button(g, edge - 19, top + 3, 15, 14, Component.literal("×"), ROSE, inside(mx, my, edge - 20, top, 20, 22), true);
 
+        List<Component> tips = List.of();
         if (tab == 0) {
+            editFrame(g, left + 8, top + 26, W - 172, 16, search.isFocused());
             search.render(g, mx, my, partial);
-            renderProduction(g, mx, my);
-        }
-        else if (tab == 1) renderPower(g);
-        else renderStations(g, mx, my);
+            tips = renderProduction(g, mx, my);
+        } else if (tab == 1) renderPower(g);
+        else tips = renderStations(g, mx, my);
 
-        // Footer bar
-        g.fill(left, top + H - 18, left + W, top + H, HEADER);
-        g.fill(left, top + H - 18, left + W, top + H - 17, BORDER);
-        if (tab != 0) g.drawString(font, Component.translatable("telemetry.sencly.footer"), left + 8, top + H - 13, DIM, false);
-        else {
-            var rows = rows();
-            String count = rows.isEmpty() ? "0" : (scroll + 1) + "–" + Math.min(scroll + capacity(), rows.size()) + "/" + rows.size();
-            g.drawString(font, label("rule"), left + 8, top + H - 13, DIM, false);
-            right(g, count, left + W - 8, top + H - 13, DIM);
+        int footer = top + H - 18;
+        g.fill(left + 8, footer, edge - 8, footer + 1, EDGE);
+        var message = tab == 0 ? label("rule") : Component.translatable("telemetry.sencly.footer");
+        int available = W - 16;
+        if (tab == 0) {
+            int size = rows().size();
+            String count = size == 0 ? "0" : (scroll + 1) + "–" + Math.min(scroll + capacity(), size) + "/" + size;
+            right(g, count, edge - 8, footer + 5, BLUE);
+            available -= font.width(count) + 10;
         }
+        fit(g, message, left + 8, footer + 5, available, FAINT);
+        if (inside(mx, my, left + 8, footer, available, 16) && font.width(message) > available) tips = List.of(message);
+        if (!tips.isEmpty()) g.renderComponentTooltip(font, tips, mx, my);
     }
 
     private static int group(ItemRow row) {
@@ -232,11 +238,6 @@ public final class TelemetryScreen extends Screen {
         g.drawString(font, text, x - font.width(text), y, ink, false);
     }
 
-    private String fit(String value, int available) {
-        return font.width(value) <= available ? value
-            : font.plainSubstrByWidth(value, Math.max(0, available - font.width("…"))) + "…";
-    }
-
     private String rate(int value, boolean shortForm) {
         double n = Math.abs((double) value) / (perSecond ? 60 : 1);
         String sign = value < 0 ? "-" : "";
@@ -246,125 +247,137 @@ public final class TelemetryScreen extends Screen {
         return sign + String.format(Locale.ROOT, "%.2f", n);
     }
 
-    private int capacity() { return Math.max(1, (H - 81) / 21); }
+    private int capacity() { return Math.max(1, (H - 81) / ROW_PITCH); }
 
-    private void renderProduction(GuiGraphics g, int mx, int my) {
-        var unit = label(perSecond ? "second" : "minute");
-        g.fill(left + W - 141, top + 26, left + W - 101, top + 42, 0xff19354a);
-        g.drawCenteredString(font, unit, left + W - 121, top + 30, CYAN);
-        g.fill(left + W - 96, top + 26, left + W - 8, top + 42, 0xff19354a);
-        String[] sorts = {"", "prod", "cons", "net"};
-        g.drawCenteredString(font, sort == 0 ? label("groups") : Component.translatable("telemetry.sencly.sort." + sorts[sort]),
-            left + W - 52, top + 30, AMBER);
+    private void scrollbar(GuiGraphics g, int size, int visible, int start, int pitch) {
+        if (size <= visible) return;
+        int length = visible * pitch - 1, x = left + W - 6;
+        int thumb = Math.max(3, visible * length / size);
+        int y = top + start + scroll * (length - thumb) / (size - visible);
+        g.fill(x, top + start, x + 2, top + start + length, EDGE);
+        g.fill(x, y, x + 2, y + thumb, BLUE);
+    }
+
+    private List<Component> renderProduction(GuiGraphics g, int mx, int my) {
         int edge = left + W;
-        g.drawString(font, label("item"), left + 10, top + 48, DIM, false);
-        right(g, label("output").getString(), edge - 164, top + 48, CYAN);
-        right(g, label("input").getString(), edge - 115, top + 48, AMBER);
-        right(g, label("net").getString(), edge - 66, top + 48, TEXT);
-        g.drawCenteredString(font, label("progress"), edge - 34, top + 48, DIM);
+        var unit = label(perSecond ? "second" : "minute");
+        int ux = edge - UNIT_LEFT;
+        boolean focus = inside(mx, my, ux, top + 26, UNIT_WIDTH, 16);
+        plate(g, ux, top + 26, UNIT_WIDTH, 16, focus ? ICE : EDGE);
+        for (int i = 0; i < 2; i++) {
+            boolean on = (i == 1) == perSecond;
+            int x = ux + i * UNIT_WIDTH / 2;
+            plate(g, x + 1, top + 27, UNIT_WIDTH / 2 - 2, 14, on ? BLUE : WELL);
+            center(g, label(i == 1 ? "second" : "minute"), x + 1, top + 30, UNIT_WIDTH / 2 - 2, on ? WELL : focus ? ICE : FAINT);
+        }
+        String[] sorts = {"", "prod", "cons", "net"};
+        var order = sort == 0 ? label("groups") : Component.translatable("telemetry.sencly.sort." + sorts[sort]);
+        button(g, edge - 96, top + 26, 88, 16, order, BLUE, inside(mx, my, edge - 96, top + 26, 88, 16), true);
+        section(g, left + 9, top + 48, W - 234, label("item"));
+        center(g, label("net").copy().append(unit), edge - 217, top + 48, 78, FAINT);
+        center(g, label("progress"), edge - 132, top + 48, 117, FAINT);
 
         var rows = rows();
         int visible = capacity();
         scroll = Math.clamp(scroll, 0, Math.max(0, rows.size() - visible));
         if (rows.isEmpty()) {
-            g.drawCenteredString(font, label("none"), left + W / 2, top + H / 2, DIM);
-            return;
+            center(g, view.items().isEmpty() ? Component.translatable("telemetry.sencly.prod.empty") : label("none"),
+                left + 12, top + H / 2, W - 24, FAINT);
+            return List.of();
         }
-        if (rows.size() > visible) {
-            int length = visible * 21;
-            int start = top + 61 + scroll * length / rows.size();
-            g.fill(edge - 6, start, edge - 4, start + Math.max(2, visible * length / rows.size()), CYAN);
-        }
+        scrollbar(g, rows.size(), visible, 61, ROW_PITCH);
         ItemRow hovered = null;
         for (int i = 0; i < visible && scroll + i < rows.size(); i++) {
             var row = rows.get(scroll + i);
-            int y = top + 61 + i * 21;
-            boolean over = mx >= left + 8 && mx < edge - 8 && my >= y && my < y + 20;
+            int y = top + 61 + i * ROW_PITCH;
+            boolean over = inside(mx, my, left + 8, y, W - 16, 20);
             if (over) hovered = row;
-            int ink = switch (group(row)) { case 0 -> ROSE; case 1 -> GREEN; case 2 -> CYAN; default -> DIM; };
-            g.fill(left + 8, y, edge - 8, y + 20, over ? 0xff1a364d : (i & 1) == 0 ? ROW : ROW_ALT);
-            g.fill(left + 8, y, left + 10, y + 20, ink);
-            g.renderItem(icon(row.itemId()), left + 12, y + 2);
-            g.drawString(font, fit(resourceName(row), W - 248), left + 31, y + 6, TEXT, false);
-            right(g, rate(row.producedPerMin(), true), edge - 164, y + 6, CYAN);
-            right(g, rate(row.consumedPerMin(), true), edge - 115, y + 6, AMBER);
-            right(g, (row.net() > 0 ? "+" : "") + rate(row.net(), true), edge - 66, y + 6, ink);
+            int ink = switch (group(row)) {
+                case 0 -> ROSE;
+                case 1 -> TEAL;
+                case 2 -> row.target() > 0 ? AMBER : TEAL;
+                default -> FAINT;
+            };
+            plate(g, left + 8, y, W - 16, 20, over ? RAISED : (i & 1) == 0 ? PANEL : WELL);
+            plate(g, left + 13, y + 7, 5, 5, ink);
+            g.renderItem(icon(row.itemId()), left + 23, y + 2);
+            fit(g, Component.literal(resourceName(row)), left + 44, y + 6, W - 265, ICE);
+            right(g, (row.net() > 0 ? "+" : "") + rate(row.net(), true), edge - 149, y + 6, ink);
             if (row.target() > 0) {
-                g.fill(edge - 57, y + 15, edge - 11, y + 17, BORDER);
-                g.fill(edge - 57, y + 15, edge - 57 + 46 * row.steadySeconds() / 60, y + 17, ink);
-                g.drawCenteredString(font, row.steadySeconds() + "/60", edge - 34, y + 3, ink);
-            } else g.drawCenteredString(font, "—", edge - 34, y + 6, DIM);
+                int seconds = row.steadySeconds();
+                meter(g, edge - 132, y + 6, 68, 7, seconds, FactoryTelemetry.WINDOW_SECONDS, ink);
+                if (seconds == FactoryTelemetry.WINDOW_SECONDS) badge(g, edge - 60, y + 3, 48, label("qualified"), TEAL);
+                else center(g, Component.literal(seconds + "/" + FactoryTelemetry.WINDOW_SECONDS), edge - 60, y + 6, 48, ink);
+            } else center(g, Component.literal("—"), edge - 132, y + 6, 117, FAINT);
         }
-        if (hovered != null) {
-            var tips = new ArrayList<Component>();
-            tips.add(Component.literal(resourceName(hovered)));
-            tips.add(label("state." + group(hovered)));
-            tips.add(label("details", rate(hovered.producedPerMin(), false), rate(hovered.consumedPerMin(), false),
-                rate(hovered.net(), false), unit));
-            if (hovered.target() > 0) {
-                tips.add(label("target", rate(hovered.target(), false), unit, hovered.steadySeconds()));
-                tips.add(label("rule"));
-                if (hovered.itemId().equals("create:iron_sheet")) tips.add(label("sheet_source"));
-            }
-            g.renderComponentTooltip(font, tips, mx, my);
+        if (hovered == null) return List.of();
+        var tips = new ArrayList<Component>();
+        tips.add(Component.literal(resourceName(hovered)));
+        tips.add(label("state." + group(hovered)));
+        tips.add(label("details", rate(hovered.producedPerMin(), false), rate(hovered.consumedPerMin(), false),
+            rate(hovered.net(), false), unit));
+        if (hovered.target() > 0) {
+            tips.add(label("target", rate(hovered.target(), false), unit, hovered.steadySeconds()));
+            tips.add(label("rule"));
+            if (hovered.itemId().equals("create:iron_sheet")) tips.add(label("sheet_source"));
         }
+        return tips;
     }
 
     private void renderPower(GuiGraphics g) {
         long totalGen = view.power().stream().mapToLong(PowerRow::genPerTick).sum();
         long totalDeliv = view.power().stream().mapToLong(PowerRow::deliveredPerTick).sum();
-        g.drawString(font, fit(Component.translatable("telemetry.sencly.power.summary", totalGen, totalDeliv).getString(), W - 20),
-            left + 10, top + 30, CYAN, false);
-
+        section(g, left + 8, top + 30, W - 16, Component.translatable("telemetry.sencly.power.summary", totalGen, totalDeliv));
         if (view.power().isEmpty()) {
-            g.drawCenteredString(font, Component.translatable("telemetry.sencly.power.empty"), left + W / 2, top + 115, DIM);
+            center(g, Component.translatable("telemetry.sencly.power.empty"), left + 12, top + H / 2, W - 24, FAINT);
             return;
         }
         int maxVisible = Math.max(1, (H - 66) / 30);
         scroll = Math.clamp(scroll, 0, Math.max(0, view.power().size() - maxVisible));
+        scrollbar(g, view.power().size(), maxVisible, 48, 30);
         for (int i = 0; i < maxVisible && scroll + i < view.power().size(); i++) {
             PowerRow p = view.power().get(scroll + i);
             int ry = top + 48 + i * 30;
-            g.fill(left + 8, ry, left + W - 8, ry + 27, (i & 1) == 0 ? ROW : ROW_ALT);
-            g.drawString(font, fit(dimLabel(p.dimension()).getString(), 110), left + 14, ry + 5, TEXT, false);
-            g.drawString(font, fit(Component.translatable("telemetry.sencly.power.row", p.genPerTick(), p.deliveredPerTick()).getString(), W - 140),
-                left + 130, ry + 5, CYAN, false);
-            int bx = left + 14, bw = W - 28;
-            g.fill(bx, ry + 17, bx + bw, ry + 22, 0xff091420);
-            int ratio = p.genPerTick() <= 0 ? 0 : (int) Math.clamp(bw * (long) p.deliveredPerTick() / p.genPerTick(), 0, bw);
-            if (ratio > 0) g.fill(bx, ry + 17, bx + ratio, ry + 22, ratio > bw * 9 / 10 ? AMBER : GREEN);
+            int ink = p.deliveredPerTick() * 10L > p.genPerTick() * 9L ? AMBER : TEAL;
+            card(g, left + 8, ry, W - 16, 27, ink);
+            fit(g, dimLabel(p.dimension()), left + 15, ry + 4, 108, ICE);
+            fit(g, Component.translatable("telemetry.sencly.power.row", p.genPerTick(), p.deliveredPerTick()),
+                left + 130, ry + 4, W - 145, ink);
+            meter(g, left + 15, ry + 16, W - 30, 7, p.deliveredPerTick(), p.genPerTick(), ink);
         }
     }
 
-    private void renderStations(GuiGraphics g, int mx, int my) {
+    private List<Component> renderStations(GuiGraphics g, int mx, int my) {
         long alertCount = view.alerts().stream().filter(a -> !a.status().equals("ok")).count();
-        g.drawString(font, Component.translatable("telemetry.sencly.stations.summary", view.alerts().size(), alertCount),
-            left + 10, top + 30, alertCount > 0 ? AMBER : GREEN, false);
-
+        section(g, left + 8, top + 30, W - 16, Component.translatable("telemetry.sencly.stations.summary", view.alerts().size(), alertCount));
         if (view.alerts().isEmpty()) {
-            g.drawCenteredString(font, Component.translatable("telemetry.sencly.stations.empty"), left + W / 2, top + 115, DIM);
-            return;
+            center(g, Component.translatable("telemetry.sencly.stations.empty"), left + 12, top + H / 2, W - 24, FAINT);
+            return List.of();
         }
-        int maxVisible = Math.max(1, (H - 64) / 20);
+        int maxVisible = Math.max(1, (H - 64) / ROW_PITCH);
         scroll = Math.clamp(scroll, 0, Math.max(0, view.alerts().size() - maxVisible));
+        scrollbar(g, view.alerts().size(), maxVisible, 46, ROW_PITCH);
+        List<Component> tips = List.of();
         for (int i = 0; i < maxVisible && scroll + i < view.alerts().size(); i++) {
             AlertRow a = view.alerts().get(scroll + i);
-            int ry = top + 46 + i * 20;
-            g.fill(left + 8, ry, left + W - 8, ry + 19, (i & 1) == 0 ? ROW : ROW_ALT);
+            int y = top + 46 + i * ROW_PITCH;
             String kind = Component.translatable(a.interstellar() ? "telemetry.sencly.station.star" : "telemetry.sencly.station.planet").getString();
-            String location = kind + " · " + dimLabel(a.dimension()).getString();
-            g.drawString(font, fit(location, W - 230), left + 12, ry + 5, TEXT, false);
-            g.drawString(font, fit(a.pos().toShortString(), 98), left + W - 213, ry + 5, DIM, false);
-            if (mx >= left + 8 && mx < left + W - 8 && my >= ry && my < ry + 19) {
-                g.renderComponentTooltip(font, List.of(Component.literal(location), Component.literal(a.pos().toShortString())), mx, my);
-            }
-            g.drawString(font, a.energyPct() + "%", left + W - 110, ry + 5, a.energyPct() < 20 ? ROSE : CYAN, false);
-            int badgeColor = switch (a.status()) {
+            var location = Component.literal(kind + " · ").append(dimLabel(a.dimension()));
+            var coordinates = Component.literal(a.pos().toShortString());
+            var state = Component.translatable("telemetry.sencly.status." + a.status());
+            int ink = switch (a.status()) {
                 case "low_power" -> ROSE;
                 case "full", "stalled" -> AMBER;
-                default -> GREEN;
+                default -> TEAL;
             };
-            g.drawString(font, Component.translatable("telemetry.sencly.status." + a.status()), left + W - 68, ry + 5, badgeColor, false);
+            boolean over = inside(mx, my, left + 8, y, W - 16, 20);
+            if (over) tips = List.of(location, coordinates, state);
+            plate(g, left + 8, y, W - 16, 20, over ? RAISED : (i & 1) == 0 ? PANEL : WELL);
+            fit(g, location, left + 14, y + 6, W - 240, ICE);
+            fit(g, coordinates, left + W - 222, y + 6, 108, FAINT);
+            right(g, a.energyPct() + "%", left + W - 77, y + 6, a.energyPct() < 20 ? ROSE : TEAL);
+            badge(g, left + W - 69, y + 3, 57, state, ink);
         }
+        return tips;
     }
 }

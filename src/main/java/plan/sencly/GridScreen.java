@@ -13,7 +13,7 @@ import static plan.sencly.GridPhysics.History.LENGTH;
 
 /** Live measurements are the last sixty complete ticks. The lower plots are labelled projections. */
 final class GridScreen extends Screen{
-    private static final int W=314,H=230;
+    private static final int W=400,H=230;
     private CompoundTag data;
     private final ControlDeck ui=new ControlDeck();
     private int age;
@@ -30,7 +30,7 @@ final class GridScreen extends Screen{
     @Override public boolean mouseClicked(double x,double y,int button){
         if(button==0){
             int hit=ui.hit(x-(width-W)/2,y-(height-H)/2);
-            if(hit==1||hit==2){estimates=hit==2;return true;}
+            if(hit==1||hit==2){estimates=hit==2;FxSounds.Client.click();return true;}
         }
         return super.mouseClicked(x,y,button);
     }
@@ -39,8 +39,12 @@ final class GridScreen extends Screen{
         if(age%10==0)PacketDistributor.sendToServer(new GridConsole.Renew(data.getUUID("Id")));
     }
     private void panel(GuiGraphics g,int x,int y,int width,int height){
-        g.fill(x,y,x+width,y+height,0xff102535);
-        for(int i=1;i<=3;i++)g.fill(x,y+height*i/4,x+width,y+height*i/4+1,EDGE);
+        g.fill(x,y,x+width,y+height,WELL);
+        for(int i=1;i<4;i++){
+            int row=y+height*i/4,col=x+width*i/4;
+            g.fill(x,row,x+width,row+1,EDGE);
+            g.fill(col,y,col+1,y+height,EDGE);
+        }
         g.fill(x,y+height,x+width,y+height+1,FAINT);
     }
     private static int scale(int n,int cap,int h){return Math.clamp((int)Math.round(h*(double)n/Math.max(1,cap)),n>0?1:0,h);}
@@ -48,60 +52,79 @@ final class GridScreen extends Screen{
         var p=BlockPos.of(data.getLong(tag));
         return p.getX()+", "+p.getY()+", "+p.getZ();
     }
+    private void reading(GuiGraphics g,int column,Component heading,Component value,Component caption,int color){
+        int x=8+column*129;
+        card(g,x,36,125,44,color);
+        ui.text(heading,x+7,40,112,FAINT);
+        ui.text(value,x+7,53,112,color);
+        ui.text(caption,x+7,66,112,ICE);
+    }
     private void summary(GuiGraphics g,int x,int y,int amps){
-        int fuses=data.getInt("FuseCount");
+        int fuses=data.getInt("FuseCount"),voltage=GridPhysics.voltage(data.getInt("PeakBand"));
         long peak=data.getLong("PeakPct"),gap=data.getLong("Gap");
+        long demand=data.getLong("Demand"),generation=data.getLong("Primary");
         int wire=peak>100?ROSE:peak>=90?AMBER:TEAL;
-        g.fill(6,39,308,96,0xff102535);
-        g.fill(6,39,8,96,fuses>0||peak>100?ROSE:gap>0?AMBER:TEAL);
-        ui.text(tr("diag.peak",peak,GridPhysics.voltage(data.getInt("PeakBand")),point("PeakAt")),12,43,292,wire);
-        ui.text(fuses>0?tr("diag.fuse",fuses,point("FuseAt")):tr("diag.clear"),12,56,292,fuses>0?ROSE:TEAL);
-        ui.text(tr("diag.gap",gap),12,69,184,gap>0?AMBER:TEAL);
-        ui.text(tr("diag.branches",data.getInt("Branches")),198,69,106,FAINT);
+        reading(g,0,tr("diag.load_title"),tr("diag.load_value",peak,voltage),num(point("PeakAt")),wire);
+        reading(g,1,tr("diag.fuse_title"),tr("diag.fuse_count",fuses),
+            fuses>0?num(point("FuseAt")):tr("diag.safe"),fuses>0?ROSE:TEAL);
+        Component balance=gap>0?tr("diag.gap",gap):generation>demand?tr("diag.spare",generation-demand):tr("diag.balanced");
+        reading(g,2,tr("diag.power_title"),balance,tr("diag.actual",generation),gap>0?ROSE:TEAL);
         int boost=data.getInt("Protocol");
         String pct=(boost*100)%GridPhysics.AMPS==0?Integer.toString(boost*100/GridPhysics.AMPS):Double.toString(boost*100.0/GridPhysics.AMPS);
-        ui.text(boost==0?tr("diag.basic"):tr("diag.boost",boost,amps,pct),12,82,292,boost>0?BLUE:FAINT);
-        if(x>=6&&x<308&&y>=39&&y<96&&ui.hover==null){
-            ui.hover=y<54?tr("diag.peak_help"):y<67?tr("diag.fuse_help"):
-                y<80?tr("diag.gap_help",data.getLong("Demand"),data.getLong("Primary")):tr("diag.boost_help");
-        }
+        badge(g,8,83,96,boost==0?tr("diag.solo"):tr("diag.link",boost),boost>0?TEAL:FAINT);
+        ui.text(boost==0?tr("diag.basic"):tr("diag.buffer",amps,pct),110,85,183,FAINT);
+        ui.text(tr("diag.branches",data.getInt("Branches")),301,85,91,FAINT);
+        if(inside(x,y,8,36,125,44))
+            ui.hover=tr("diag.peak",peak,voltage,point("PeakAt")).copy().append("\n").append(tr("diag.peak_help"));
+        else if(inside(x,y,137,36,125,44))
+            ui.hover=(fuses>0?tr("diag.fuse",fuses,point("FuseAt")):tr("diag.clear")).copy().append("\n").append(tr("diag.fuse_help"));
+        else if(inside(x,y,266,36,125,44))ui.hover=tr("diag.gap_help",demand,generation);
+        else if(inside(x,y,8,83,285,13))ui.hover=boost>0?tr("diag.boost",boost,amps,pct).copy().append("\n").append(tr("diag.boost_help")):tr("diag.boost_help");
     }
     @Override public void render(GuiGraphics g,int x,int y,float delta){
         int left=(width-W)/2,top=(height-H)/2;
-        ui.start(g,left,top,W,H,x,y);
         int band=data.getInt("Band"),cap=Math.max(GridPhysics.rating(band),data.getInt("Limit"));
         int amps=GridPhysics.current(cap,band);
         String state=data.getString("State");
         boolean cooling=state.equals("hot")&&data.getLong("PeakPct")<=100;
         int[] flow=data.getIntArray("Flow");
         int load=0,loss=0,discharge=0;
-        ui.text(title,13,6,151,ICE);
-        ui.text(tr(cooling?"diag.cooling":state),167,6,142,cooling?AMBER:state.equals("normal")?TEAL:ROSE);
-        ui.text(tr("diag.line",GridPhysics.voltage(band),amps,cap,data.getInt("Length")),7,24,163,BLUE);
-        ui.text(tr("peers",data.getInt("Sources"),data.getInt("Loads")),172,24,135,FAINT);
+        int status=cooling?AMBER:state.equals("normal")?TEAL:ROSE;
+        g.fill(0,0,width,height,VEIL);
+        ui.start(g,left,top,W,H,x,y,status);
+        ui.text(title,15,6,204,ICE);
+        Component headline=tr(cooling?"diag.cooling":state);
+        int label=Math.clamp(font.width(headline)+14,52,164);
+        badge(g,W-label-8,4,label,headline,status);
+        ui.text(tr("diag.line",GridPhysics.voltage(band),amps,cap,data.getInt("Length")),8,23,220,BLUE);
+        ui.text(tr("peers",data.getInt("Sources"),data.getInt("Loads")),238,23,154,FAINT);
         summary(g,x-left,y-top,amps);
-        ui.key(1,7,100,76,tr("diag.live"),estimates?FAINT:TEAL);
-        ui.key(2,85,100,76,tr("diag.plots"),estimates?TEAL:FAINT);
-        ui.text(tr(data.getBoolean("Severe")?"fuse_mode":"trip_mode",data.getInt("Heat")),191,103,116,AMBER);
-        if(!estimates)panel(g,7,132,180,40);
+        ui.key(1,8,100,76,tr("diag.live"),estimates?FAINT:BLUE);
+        ui.key(2,86,100,76,tr("diag.plots"),estimates?BLUE:FAINT);
+        int heat=data.getInt("Heat");
+        ui.text(tr(data.getBoolean("Severe")?"fuse_mode":"trip_mode",heat),183,103,117,heat>0?AMBER:FAINT);
+        meter(g,303,104,89,6,heat,60,heat>=48?ROSE:AMBER);
+        if(!estimates)panel(g,8,132,240,40);
         for(int i=0;i<LENGTH;i++){
-            int sx=7+i*3;
+            int sx=8+i*4;
             if(i>=LENGTH-20){load+=flow[i];loss+=flow[i+LENGTH];discharge+=flow[i+LENGTH*2];}
             if(estimates)continue;
             int h=scale(flow[i],cap,40);
-            g.fill(sx,172-h,sx+2,172,TEAL);
-            g.fill(sx,172-h,sx+2,172-h+scale(flow[i+LENGTH],cap,40),AMBER);
-            g.fill(sx,172-scale(flow[i+LENGTH*2],cap,40),sx+2,172,VIOLET);
-            if(x-left>=sx&&x-left<sx+3&&y-top>=132&&y-top<=172)
+            g.fill(sx,172-h,sx+3,172,TEAL);
+            g.fill(sx,172-h,sx+3,172-h+scale(flow[i+LENGTH],cap,40),AMBER);
+            g.fill(sx,172-scale(flow[i+LENGTH*2],cap,40),sx+3,172,BLUE);
+            if(x-left>=sx&&x-left<sx+4&&y-top>=132&&y-top<=172)
                 ui.hover=tr("point",LENGTH-i,flow[i],flow[i+LENGTH],flow[i+2*LENGTH]);
         }
         load/=20;loss/=20;discharge/=20;
         if(!estimates){
-            ui.text(tr("diag.trace",GridPhysics.current(load,band),amps),7,119,180,ICE);
-            ui.text(tr("mean"),194,119,114,FAINT);
-            ui.text(tr("sent",load),194,133,114,TEAL);
-            ui.text(tr("lost",loss),194,147,114,AMBER);
-            ui.text(tr("reserve",discharge),194,161,114,VIOLET);
+            ui.text(tr("diag.trace",GridPhysics.current(load,band),amps),8,119,170,ICE);
+            ui.text(tr("diag.units"),187,119,61,FAINT);
+            card(g,255,117,137,60,BLUE);
+            ui.text(tr("mean"),262,119,124,FAINT);
+            ui.text(tr("sent",load),262,133,124,TEAL);
+            ui.text(tr("lost",loss),262,147,124,AMBER);
+            ui.text(tr("reserve",discharge),262,161,124,BLUE);
         }
         int length=Math.max(128,data.getInt("Length"));
         int net=GridPhysics.deliver(cap,GridPhysics.efficiency(length,band,data.getBoolean("Insulated")));
@@ -110,35 +133,37 @@ final class GridScreen extends Screen{
         int day=Math.min(cap,base+solar);
         int range=Math.max(1,Math.max(day,target));
         if(estimates)for(int i=0;i<3;i++){
-            int dx=7+102*i;
-            panel(g,dx,131,96,32);
-            ui.text(tr("plot"+i),dx,119,96,ICE);
+            int dx=8+129*i;
+            panel(g,dx,131,124,32);
+            ui.text(tr("plot"+i),dx,119,124,ICE);
             for(int j=0;j<32;j++){
                 int v=switch(i){
                     case 0->(int)((long)cap*(j+1)/32);
                     case 1->GridPhysics.deliver(cap,GridPhysics.efficiency((int)(1+(long)(length-1)*j/31),band,data.getBoolean("Insulated")));
                     default->j>=8&&j<24?day:base;
                 };
-                int px=dx+j*3;
-                g.fill(px,163-scale(v,i==2?range:cap,32),px+2,163,i==0?BLUE:i==1?TEAL:v>=target?TEAL:ROSE);
+                int px=dx+j*124/32;
+                g.fill(px,163-scale(v,i==2?range:cap,32),px+3,163,i==0?BLUE:i==1?TEAL:v>=target?TEAL:ROSE);
             }
             if(i==2){
                 int mark=163-scale(target,range,32);
-                g.fill(dx,mark,dx+96,mark+1,AMBER);
+                g.fill(dx,mark,dx+124,mark+1,AMBER);
             }
-            ui.text(i==0?tr("local",cap):i==1?tr("distant",length,net):tr("deficit",Math.max(0,target-base)),dx,166,96,i<2?BLUE:AMBER);
-            if(x-left>=dx&&x-left<dx+96&&y-top>=119&&y-top<177)ui.hover=tr("help"+i,solar,target);
+            ui.text(i==0?tr("local",cap):i==1?tr("distant",length,net):tr("deficit",Math.max(0,target-base)),dx,166,124,i<2?BLUE:AMBER);
+            if(x-left>=dx&&x-left<dx+124&&y-top>=119&&y-top<177)ui.hover=i==2?tr("help2",solar,target):tr("help"+i);
         }
-        ui.line(7,180,300);
-        ui.text(tr("stored",data.getLong("Bank"),data.getLong("Storage")),7,186,300,VIOLET);
-        ui.text(tr("equip"+band),7,200,300,ICE);
+        ui.line(8,180,384);
+        long bank=data.getLong("Bank"),storage=data.getLong("Storage");
+        ui.text(tr("stored",bank,storage),8,185,222,ICE);
+        meter(g,236,186,156,7,bank,storage,TEAL);
+        ui.text(tr("equip"+band),8,199,384,FAINT);
         String tip=state.equals("normal")?(data.getInt("Sources")==0&&load==0?"empty":data.getInt("Loads")==0?"no_load":
             discharge>0?"backup":target>base?"dusk":"ok"):state;
         if(data.getInt("FuseCount")>0)tip="blown";
         else if(cooling)tip="cooling";
-        ui.text(tr(tip.equals("cooling")?"diag.cooling_help":"tip_"+tip,data.getInt("Wait")),
-            7,214,300,tip.equals("ok")?TEAL:AMBER);
+        Component advice=tip.equals("trip")?tr("tip_trip",data.getInt("Wait")):tr(tip.equals("cooling")?"diag.cooling_help":"tip_"+tip);
+        ui.text(advice,8,213,384,tip.equals("ok")?TEAL:tip.equals("blown")||tip.equals("trip")||tip.equals("mismatch")?ROSE:AMBER);
         ui.finish();
-        if(ui.hover!=null)g.renderTooltip(font,ui.hover,x,y);
+        if(ui.hover!=null)g.renderComponentTooltip(font,java.util.List.of(ui.hover),x,y);
     }
 }

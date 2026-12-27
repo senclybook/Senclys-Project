@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "artificial_star",
+  "ticks": 800,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:quantum_core"
+    },
+    "B": {
+      "item": "sencly:annihilation_sphere"
+    },
+    "C": {
+      "item": "sencly:artificial_star_core"
+    },
+    "D": {
+      "item": "sencly:graviton_lens"
+    }
+  },
+  "result": {
+    "id": "sencly:singularity_ring",
+    "count": 1
+  }
+}

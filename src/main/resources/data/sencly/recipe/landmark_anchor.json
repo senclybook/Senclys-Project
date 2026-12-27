@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "antimatter_engineering",
+  "ticks": 200,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:stellar_frame"
+    },
+    "B": {
+      "item": "sencly:guidance_beacon"
+    },
+    "C": {
+      "item": "sencly:routing_chip"
+    },
+    "D": {
+      "item": "sencly:field_coil"
+    }
+  },
+  "result": {
+    "id": "sencly:landmark_anchor",
+    "count": 1
+  }
+}

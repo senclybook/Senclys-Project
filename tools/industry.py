@@ -29,7 +29,7 @@ ITEM, TECH, WORK, PROOF = "", "tech:", "work:", "proof:"
 def export(java, javac, path):
     relative = [
         "GridPhysics", "multiblock/MultiblockBlueprint", "multiblock/FactoryShapes", "multiblock/TierBenefits",
-        "multiblock/PortShapes", "multiblock/HistoricLayouts", "research/ResearchTree",
+        "multiblock/LandmarkShapes", "multiblock/PortShapes", "multiblock/HistoricLayouts", "research/ResearchTree",
         "research/StudyOrders", "research/ProductionPolicy",
     ]
     with tempfile.TemporaryDirectory(prefix="sencly-index-") as tmp:
@@ -348,6 +348,11 @@ class ProductionGraph:
         self.add("orbital", {machine("rail_ejector"), machine("ray_receiver"), S+"solar_sail"}, event("orbital_power"))
         self.add("optics", event("orbital_power") | research("antimatter_engineering") | {S+"graviton_lens"},
                  {S+"critical_photon"})
+        # Optional landmark operations use the same gates and physical parts as the controllers.
+        self.add("orbital extraction", {machine("space_elevator"), S+"landmark_anchor", S+"pipe_rack"},
+                 {S+"deuterium", S+"hydrogen"})
+        self.add("singularity catalysis", {machine("singularity_ring"), S+"critical_photon", S+"strange_matter"},
+                 {S+"antimatter"})
         self.add("frontier", {OUTPOST+"relay"}, {S+"star_core"} | event("defense"))
 
     def _actions(self):

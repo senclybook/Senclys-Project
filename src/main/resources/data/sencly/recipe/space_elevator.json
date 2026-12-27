@@ -1,0 +1,28 @@
+{
+  "type": "sencly:assembly",
+  "requires": "antimatter_engineering",
+  "ticks": 640,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": {
+      "item": "sencly:gantry_hoist"
+    },
+    "B": {
+      "item": "sencly:ray_receiver"
+    },
+    "C": {
+      "item": "sencly:orbital_collector"
+    },
+    "D": {
+      "item": "sencly:critical_photon"
+    }
+  },
+  "result": {
+    "id": "sencly:space_elevator",
+    "count": 1
+  }
+}

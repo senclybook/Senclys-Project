@@ -38,6 +38,9 @@ import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.registries.*;
 import plan.sencly.multiblock.MultiblockBlueprint.*;
 import plan.sencly.research.Research;
+import plan.sencly.SpaceElevator;
+import plan.sencly.SingularityRing;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 
 /** Structural modules, commissioned buses and survey tools. */
 public final class MultiblockBlocks {
@@ -46,6 +49,41 @@ public final class MultiblockBlocks {
     static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks("sencly");
     static final DeferredRegister.Items ITEMS = DeferredRegister.createItems("sencly");
     static final DeferredRegister<BlockEntityType<?>> TYPES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, "sencly");
+
+    private static Properties landmarkProperties() {
+        return Properties.of().strength(5, 24).sound(SoundType.METAL).requiresCorrectToolForDrops()
+            .pushReaction(PushReaction.BLOCK).noOcclusion().lightLevel(state -> 6);
+    }
+
+    public static final DeferredBlock<Block> SPACE_ELEVATOR =
+        BLOCKS.registerBlock("space_elevator", SpaceElevator::controller, landmarkProperties());
+    public static final DeferredBlock<Block> SINGULARITY_RING =
+        BLOCKS.registerBlock("singularity_ring", SingularityRing::controller, landmarkProperties());
+    public static final DeferredBlock<Block> LANDMARK_ANCHOR =
+        BLOCKS.registerBlock("landmark_anchor", Block::new, landmarkProperties());
+    public static final Supplier<BlockEntityType<SpaceElevator>> ELEVATOR_TYPE =
+        TYPES.register("space_elevator", () -> BlockEntityType.Builder.of(SpaceElevator::new, SPACE_ELEVATOR.get()).build(null));
+    public static final Supplier<BlockEntityType<SingularityRing>> RING_TYPE =
+        TYPES.register("singularity_ring", () -> BlockEntityType.Builder.of(SingularityRing::new, SINGULARITY_RING.get()).build(null));
+
+    static {
+        for (var block : List.of(SPACE_ELEVATOR, SINGULARITY_RING, LANDMARK_ANCHOR)) {
+            String name = block.getId().getPath();
+            ITEMS.registerItem(name, props -> new BlockItem(block.get(), props) {
+                @Override public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> lines, TooltipFlag flag) {
+                    lines.add(Component.translatable("megahub.sencly." + name + ".tip").withStyle(ChatFormatting.AQUA));
+                    lines.add(Component.translatable("megahub.sencly." + name + ".use").withStyle(ChatFormatting.GRAY));
+                }
+            });
+        }
+    }
+
+    public static void landmarks(BuildCreativeModeTabContentsEvent event) {
+        if (!event.getTabKey().location().equals(ResourceLocation.fromNamespaceAndPath("sencly", "factory"))) return;
+        event.accept(SPACE_ELEVATOR.get());
+        event.accept(SINGULARITY_RING.get());
+        event.accept(LANDMARK_ANCHOR.get());
+    }
 
     public static final DeferredBlock<Block> MACHINE_CASING = BLOCKS.registerBlock("machine_casing", Block::new,
         Properties.of().strength(3.0F, 8.0F).sound(SoundType.METAL).requiresCorrectToolForDrops().pushReaction(PushReaction.BLOCK));
@@ -147,7 +185,7 @@ public final class MultiblockBlocks {
             if (!p.getMainHandItem().isEmpty()) return InteractionResult.PASS;
             if (!l.isClientSide && l.getBlockEntity(pos) instanceof EnergyHatchBE be) {
                 MultiblockHost host = be.linkedHost();
-                if (host != null && host.isEnergyProducer()) {
+                if (be.output(host)) {
                     p.displayClientMessage(Component.translatable("port.sencly.supply",
                          be.getEnergyStored(),be.getMaxEnergyStored(),be.controllerPos.toShortString()),true);
                 } else {
@@ -220,15 +258,20 @@ public final class MultiblockBlocks {
                 && MultiblockHost.ownsHatch(host, worldPosition, true) ? host : null;
         }
 
-        private boolean isOutputMode() {
-            MultiblockHost host = linkedHost();
-            return getBlockState().is(KIT.get(Role.GENERATOR).get())||host != null && host.isEnergyProducer();
+        // The elevator has separate wired inputs and one dedicated orbital export bus.
+        private boolean output(MultiblockHost host) {
+            return host != null && (host.isEnergyProducer()
+                || host instanceof SpaceElevator && getBlockState().is(KIT.get(Role.GENERATOR).get()));
+        }
+
+        private boolean isOutputMode(MultiblockHost host) {
+            return getBlockState().is(KIT.get(Role.GENERATOR).get()) || host != null && host.isEnergyProducer();
         }
 
         void tickServer(ServerLevel level) {
             if (isRemoved() || stored <= 0) return;
             MultiblockHost host = linkedHost();
-            if (host != null && !host.isEnergyProducer()) {
+            if (host != null && !output(host)) {
                 int offer = Math.min(rate, stored);
                 int moved = host.receiveMultiblockEnergy(offer, false);
                 if (moved > 0) {
@@ -242,7 +285,7 @@ public final class MultiblockBlocks {
         }
 
         @Override public int receiveEnergy(int maxReceive, boolean simulate) {
-            if (isRemoved() || maxReceive <= 0 || isOutputMode()) return 0;
+            if (maxReceive <= 0 || !canReceive()) return 0;
             refresh();
             int accepted = Math.min(maxReceive, Math.min(capacity - stored, rate-received));
             if (accepted > 0 && !simulate) { stored += accepted; received+=accepted;setChanged(); }
@@ -253,29 +296,33 @@ public final class MultiblockBlocks {
             MultiblockHost host = linkedHost();
             refresh();
             int limit=Math.min(rate-sent,maxExtract);
-            int actual=host != null && host.isEnergyProducer() && limit>0 ? host.extractMultiblockEnergy(limit,simulate) : 0;
+            int actual=output(host) && limit>0 ? host.extractMultiblockEnergy(limit,simulate) : 0;
             if(!simulate)sent+=actual;
             return actual;
         }
         @Override public int getEnergyStored() {
             if (isRemoved()) return 0;
             MultiblockHost host = linkedHost();
-            if (host != null && host.isEnergyProducer() && host instanceof IEnergyStorage es) return es.getEnergyStored();
+            if (output(host) && host instanceof IEnergyStorage es) return es.getEnergyStored();
             return stored;
         }
         @Override public int getMaxEnergyStored() {
             MultiblockHost host = linkedHost();
-            if (host != null && host.isEnergyProducer() && host instanceof IEnergyStorage es) return es.getMaxEnergyStored();
+            if (output(host) && host instanceof IEnergyStorage es) return es.getMaxEnergyStored();
             return capacity;
         }
-        @Override public boolean canExtract() { return !isRemoved() && isOutputMode(); }
-        @Override public boolean canReceive() { return !isRemoved() && !isOutputMode(); }
+        @Override public boolean canExtract() { return !isRemoved() && isOutputMode(linkedHost()); }
+        @Override public boolean canReceive() {
+            if (isRemoved()) return false;
+            var host = linkedHost();
+            return !isOutputMode(host) && !(host instanceof SpaceElevator lift && lift.exporting());
+        }
 
         public void writeJade(CompoundTag out) {
             out.putString("Kind", "energy");
             MultiblockHost host = linkedHost();
             boolean linked = host != null;
-            boolean output = linked && host.isEnergyProducer();
+            boolean output = output(host);
             out.putBoolean("Linked", linked);
             out.putBoolean("Output", output);
             out.putInt("FE", getEnergyStored());

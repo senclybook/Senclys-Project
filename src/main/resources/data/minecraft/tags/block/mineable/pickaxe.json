@@ -132,6 +132,9 @@
     "sencly:geothermal_generator",
     "sencly:meteoric_ore",
     "sencly:handoff",
-    "sencly:stellar_generator"
+    "sencly:stellar_generator",
+    "sencly:space_elevator",
+    "sencly:singularity_ring",
+    "sencly:landmark_anchor"
   ]
 }

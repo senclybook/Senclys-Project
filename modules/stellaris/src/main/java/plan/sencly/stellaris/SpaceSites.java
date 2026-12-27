@@ -15,6 +15,8 @@ import plan.sencly.*;
 
 final class SpaceSites {
     private SpaceSites(){}
+    // One ephemeris per loaded star_space. Its saved placement flags remain per world.
+    private static final Map<ServerLevel,List<StarspaceMath.AsteroidCluster>> BELTS = new WeakHashMap<>();
     static void nearby(ServerLevel space,StarshipEntity ship,List<StarspaceMath.Body> bodies){
         int index=WorldAtlas.system(space,ship.getX());
         var atlas=WorldAtlas.get(space.getServer());
@@ -27,7 +29,7 @@ final class SpaceSites {
         // 2 deterministic Deep-Space Derelict Freighters per star system for salvage exploration
         var wrecks = StarspaceMath.derelicts(index);
         for(int w=0;w<wrecks.size();w++){
-            int wid=1000+index*4+w;
+            int wid=4000+index*4+w;
             if(data.isPlaced(wid))continue;
             double wx=wrecks.get(w)[0], wy=wrecks.get(w)[1], wz=wrecks.get(w)[2];
             if(ship.distanceToSqr(wx,wy,wz)>150*150)continue;
@@ -35,18 +37,16 @@ final class SpaceSites {
             placeDerelictFreighter(space,(int)Math.round(wx),(int)Math.round(wy),(int)Math.round(wz),index,atlas.seed()^wid);
             data.markPlaced(wid);
         }
-        for(var cluster:StarspaceMath.asteroidClusters(atlas.seed(),bodies)){
-            int id=index*24+cluster.index();
-            if(data.isPlaced(id))continue;
-            double x=cluster.x()+dx;
-            if(ship.distanceToSqr(x,cluster.y(),cluster.z())>116*116)continue;
-            if(bodies.stream().anyMatch(b->b.distanceTo(x,cluster.y(),cluster.z())<b.atmoRadius()+120))continue;
-            var shifted=new StarspaceMath.AsteroidCluster(id,x,cluster.y(),cluster.z(),cluster.radius(),cluster.titaniumRich());
-            placeAsteroidCluster(space,shifted,atlas.seed());
-            data.markPlaced(id);
+        var belt=BELTS.computeIfAbsent(space,key->StarspaceMath.asteroidClusters(atlas.seed(),bodies));
+        for(var cluster:belt){
+            if(StarspaceMath.systemOf(cluster.x())!=index || data.isPlaced(cluster.index()))continue;
+            if(ship.distanceToSqr(cluster.x(),cluster.y(),cluster.z())>144*144)continue;
+            placeAsteroidCluster(space,cluster,atlas.seed());
+            data.markPlaced(cluster.index());
         }
     }
-    private static final int OBSERVATION_DECK_BASE = 2000;
+    // Keep v4 station flags and structures intact. New coordinates need their own placement IDs.
+    private static final int OBSERVATION_DECK_BASE = 5000, LEGACY_DECK_BASE = 2000;
 
     /**
      * Lazily materializes the physical Solar Orbital Observation Deck once per save
@@ -270,8 +270,8 @@ final class SpaceSites {
                 long bits = tag.getLong("PlacedBits");
                 for (int i = 0; i < 63; i++) {
                     if ((bits & (1L << i)) != 0L) {
-                        if (i == 62) d.placed.add(OBSERVATION_DECK_BASE);
-                        else if (i == 61) d.placed.add(OBSERVATION_DECK_BASE + 1);
+                        if (i == 62) d.placed.add(LEGACY_DECK_BASE);
+                        else if (i == 61) d.placed.add(LEGACY_DECK_BASE + 1);
                         else d.placed.add(i);
                     }
                 }

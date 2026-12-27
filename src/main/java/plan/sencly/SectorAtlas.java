@@ -11,15 +11,15 @@ import java.util.*;
 public final class SectorAtlas {
     public static final int VERSION=4, SLOTS=14, SYSTEMS=4;
     public static final String SPACE="sencly_stellaris:star_space", PREFIX="sencly_stellaris:world_";
-    public static final int SYSTEM_GAP=12288;
+    public static final int SYSTEM_GAP=32768, HOME_ORBIT=3200;
 
     public enum StarClass {
-        YELLOW_DWARF("G-", 1080, 1380, 0xffcc75, 0xff8d50, 118),
-        RED_DWARF("M-", 680, 960, 0xff7852, 0xd93822, 92),
-        BLUE_WHITE("A-", 1480, 1980, 0xc7efff, 0x76b8ff, 122),
-        BLUE_GIANT("O-", 2150, 2680, 0x8ec8ff, 0x3b8bff, 146),
-        NEUTRON_STAR("NS-", 2400, 2900, 0xa8f0ff, 0xb678ff, 70),
-        BLACK_HOLE("BH-", 420, 640, 0x100b1c, 0xff9444, 66);
+        YELLOW_DWARF("G-", 1080, 1380, 0xffcc75, 0xff8d50, 160),
+        RED_DWARF("M-", 680, 960, 0xff7852, 0xd93822, 142),
+        BLUE_WHITE("A-", 1480, 1980, 0xc7efff, 0x76b8ff, 175),
+        BLUE_GIANT("O-", 2150, 2680, 0x8ec8ff, 0x3b8bff, 190),
+        NEUTRON_STAR("NS-", 2400, 2900, 0xa8f0ff, 0xb678ff, 135),
+        BLACK_HOLE("BH-", 420, 640, 0x100b1c, 0xff9444, 136);
 
         public final String prefix;
         public final int minLum, maxLum, color, corona, radius;
@@ -92,7 +92,7 @@ public final class SectorAtlas {
         public double orbit(){return Math.hypot(x-star.x(),z-star.z());}
         public double distance(Planet other){return Math.hypot(Math.hypot(x-other.x,z-other.z),y-other.y);}
         public int surfaceLight(){
-            double inverseSquare=1220.0/Math.max(600,orbit());
+            double inverseSquare=HOME_ORBIT/Math.max(1500,orbit());
             return Math.clamp(Math.round(star.luminosity*inverseSquare*inverseSquare*(1.0-.00019*atmosphere)),120,2400);
         }
         public String key(){return home()?"home":slot==1?"first":"body_"+slot;}
@@ -180,13 +180,26 @@ public final class SectorAtlas {
             int ordinal=ordinalInSystem(slot);
             long turn=mix(seed+0x9e3779b97f4a7c15L*(slot+1));
             var rng=new Random(turn);
-            int radius=switch(slot){
+            // Keep the v4 climate roll and PRNG order independent of flight distances.
+            // Changing this roll would change the terrain and vein identities of existing saves.
+            int climateBand=switch(slot){
                 case 0 -> 1220;
                 case 1 -> 1780+rng.nextInt(180);
                 case 2 -> 910+rng.nextInt(100);
                 case 3 -> 2480+rng.nextInt(210);
                 case 4 -> 3020+rng.nextInt(245);
                 default -> 820+ordinal*590+rng.nextInt(240);
+            };
+            int radius=switch(slot){
+                case 0 -> HOME_ORBIT;
+                case 1 -> 4600+(climateBand-1870);
+                case 2 -> 2200+(climateBand-960);
+                case 3 -> 6400+(climateBand-2585);
+                case 4 -> 8200+(climateBand-3142);
+                // The original fourth observation deck is at (36864, -613), 4142 m from
+                // the new second star. Keep its whole approach clear for every longitude.
+                case 6 -> 3490+(climateBand-1410);
+                default -> 2120+ordinal*1810+(climateBand-820-ordinal*590);
             };
             double angle=sys==0?baseAngles[0]+Math.toRadians(switch(slot){
                 case 0 -> 0;
@@ -196,7 +209,7 @@ public final class SectorAtlas {
                 default -> -142-rng.nextDouble()*22;
             }):baseAngles[sys]+Math.toRadians(ordinal*(360.0/Math.max(2,activeCount[sys]))+rng.nextDouble()*28-14);
             var climate=slot==0?Landscape.HOME:sys==0?homeClimates.get((slot-1)%homeClimates.size())
-                :rollLandscape(rng,star.starClass,radius);
+                :rollLandscape(rng,star.starClass,climateBand);
             int tempBase=switch(climate){
                 case HOME -> 289;
                 case GLACIER -> 188+rng.nextInt(48);
@@ -242,7 +255,7 @@ public final class SectorAtlas {
             }
 
             var p=new Planet(slot,star,star.code()+"-"+(char)('A'+ordinal),dimension(slot),mix(turn),climate,
-                star.x()+Math.cos(angle)*radius,slot==0?136:104+rng.nextInt(84),star.z()+Math.sin(angle)*radius,
+                star.x()+Math.cos(angle)*radius,slot==0?136:-40+380.0*rng.nextInt(84)/83.0,star.z()+Math.sin(angle)*radius,
                 slot==0?90:53+rng.nextInt(42),slot==0?1000:445+rng.nextInt(771),slot==0?1000:178+rng.nextInt(1172),
                 slot==0?1000:260+rng.nextInt(1581),temp,List.copyOf(resources));
             all.add(p);
@@ -276,17 +289,17 @@ public final class SectorAtlas {
             GasKind kind=(star.starClass==StarClass.RED_DWARF||star.starClass==StarClass.BLACK_HOLE)
                 ?(grng.nextInt(100)<60?GasKind.ICE_GIANT:GasKind.HYDROGEN_GIANT)
                 :(grng.nextInt(100)<38?GasKind.ICE_GIANT:GasKind.HYDROGEN_GIANT);
-            double orbit=2820+grng.nextInt(540);
-            double ang=baseAngles[s]+Math.toRadians(215+grng.nextDouble()*65);
+            double orbit=(s==0?9800:8870)+grng.nextInt(540)*(s==0?1400:730)/539.0;
+            double ang=baseAngles[s]+Math.toRadians(s==0?-15-grng.nextDouble()*14:215+grng.nextDouble()*65);
             giants.add(new GasGiant(s,star.code()+"-G",kind,
-                star.x()+Math.cos(ang)*orbit,148+(grng.nextInt(41)-20),star.z()+Math.sin(ang)*orbit,
+                star.x()+Math.cos(ang)*orbit,-40+grng.nextInt(41)*9.5,star.z()+Math.sin(ang)*orbit,
                 104+grng.nextInt(24)));
         }
         if(giants.isEmpty()){
             int s=random.nextInt(SYSTEMS);
             var star=starList.get(s);
-            double orbit=2980;
-            double ang=baseAngles[s]+Math.toRadians(230);
+            double orbit=s==0?10400:9300;
+            double ang=baseAngles[s]+Math.toRadians(s==0?-22:230);
             giants.add(new GasGiant(s,star.code()+"-G",GasKind.HYDROGEN_GIANT,
                 star.x()+Math.cos(ang)*orbit,150,star.z()+Math.sin(ang)*orbit,112));
         }
@@ -330,6 +343,7 @@ public final class SectorAtlas {
     public static int cruiseCost(Planet origin,Planet destination){
         if(origin.slot()==destination.slot())return 0;
         if(origin.system()!=destination.system())return 980;
-        return 520+(int)Math.ceil(origin.distance(destination)*.18);
+        // Round-trip reserve in the chart, including ascent and local manoeuvres.
+        return 520+(int)Math.ceil(origin.distance(destination)*.055);
     }
 }

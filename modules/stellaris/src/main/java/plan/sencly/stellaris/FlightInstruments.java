@@ -16,6 +16,41 @@ final class FlightInstruments{
     private static void draw(GuiGraphics gui,String s,int x,int y,int w,int color){
         plan.sencly.multiblock.AssemblyView.text(gui,net.minecraft.network.chat.Component.literal(s),x,y,w,color);
     }
+    private static String length(double metres) {
+        return metres>=1000 ? String.format(java.util.Locale.ROOT,"%.2f km",metres/1000) : Math.round(metres)+" m";
+    }
+    private static String time(int seconds) {
+        return String.format(java.util.Locale.ROOT,"%02d:%02d",seconds/60,seconds%60);
+    }
+
+    private static boolean focused(StarshipEntity ship) {
+        return StarshipClient.GameEvents.visualWarp(ship)!=0 || ship.ignitionTicks()>0 || ship.entryHeat()>0;
+    }
+
+    private static boolean approaching(StarshipEntity ship,StarspaceMath.Body body) {
+        return body.distanceTo(ship.getX(),ship.getY(),ship.getZ()) < body.distanceTo(ship.xo,ship.yo,ship.zo)-.01;
+    }
+    private static boolean braking(StarshipEntity ship) {
+        for (var b:StarshipNet.clientBodies)
+            if(b.distanceTo(ship.getX(),ship.getY(),ship.getZ())-b.atmoRadius()<StarspaceMath.APPROACH_RANGE
+                && approaching(ship,b)) return true;
+        return false;
+    }
+
+    private static void glow(GuiGraphics g,int w,int h,int rgb,float opacity) {
+        int width=Math.min(42,Math.max(12,h/10));
+        int full=(int)(opacity*164)<<24|rgb;
+        g.fillGradient(0,0,w,width,full,rgb);
+        g.fillGradient(0,h-width,w,h,rgb,full);
+        for (int x=0;x<width;x++) {
+            float f=1-x/(float)width;
+            int a=(int)(opacity*166*f*f);
+            if (a<2) break;
+            int color=a<<24|rgb;
+            g.fill(x,0,x+1,h,color);
+            g.fill(w-x-1,0,w-x,h,color);
+        }
+    }
     private record Beacon(String text,int x,int y,int color){}
     /** Reserve the reticle and projected symbols before laying out any text. The target goes first. */
     private static final class Markers {
@@ -30,7 +65,7 @@ final class FlightInstruments{
             if(locked)labels.addFirst(b);else labels.add(b);
         }
         void render(GuiGraphics g,Font font,int w,int h){
-            int bottom=Math.max(82,w<540?h-116:h-97);
+            int bottom=Math.max(82,cardY(w,h)-14);
             for(var b:labels){
                 int width=font.width(b.text);
                 int x=Mth.clamp(b.x-width/2,10,Math.max(10,w-width-10));
@@ -41,13 +76,15 @@ final class FlightInstruments{
             }
         }
     }
+    // In compact windows the two instruments sit above the entire vanilla hotbar and health rows.
+    private static int cardY(int w,int h) {return h-(w<610?124:96);}
     private static String orbitStatus(){
         return OrbitView.sails()==0&&OrbitView.built()==0?"":"  ·  "+
             net.minecraft.network.chat.Component.translatable("flight.sencly.orbit",OrbitView.sails(),OrbitView.built()).getString();
     }
     static void render(RenderGuiEvent.Post event,float pulseFovBoost){
         var mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null || mc.options.hideGui) return;
+        if (mc.player == null || mc.level == null || mc.options.hideGui || mc.screen instanceof ChartScreen) return;
         GuiGraphics gg = event.getGuiGraphics();
         Font font = mc.font;
         int w = gg.guiWidth();
@@ -66,21 +103,14 @@ final class FlightInstruments{
         }
         boolean inSpace = ship.isInStarSpace();
 
-        // 1. Atmospheric plasma or Pulse Drive screen-edge glow
-        if (ship.getReentryTicks() > 0) {
-            int alpha = Math.min(115, ship.getReentryTicks() * 2);
-            int col = (alpha << 24) | 0xFF6A1A;
-            gg.fill(0, 0, w, 12, col);
-            gg.fill(0, h - 12, w, h, col);
-            gg.fill(0, 0, 12, h, col);
-            gg.fill(w - 12, 0, w, h, col);
-        } else if (ship.isPulseActive()) {
-            int col = 0x4544E8FF;
-            gg.fill(0, 0, w, 6, col);
-            gg.fill(0, h - 6, w, h, col);
-            gg.fill(0, 0, 6, h, col);
-            gg.fill(w - 6, 0, w, h, col);
-        }
+        int warp=StarshipClient.GameEvents.visualWarp(ship);
+        if (ship.entryHeat()>0) glow(gg,w,h,0xff5719,ship.entryHeat());
+        else if (warp>0) glow(gg,w,h,0x665aff,warp/(float)StarspaceMath.WARP_TICKS*.75f);
+        else if (warp<0) {
+            float fade=-warp/(float)StarspaceMath.WAKE_TICKS;
+            gg.fill(0,0,w,h,(int)(210*fade*fade*fade)<<24|0xd5fcff);
+            glow(gg,w,h,0x9bffff,fade);
+        } else if (ship.isPulseActive()) glow(gg,w,h,0x29cadd,.24f);
 
         // 2. Top telemetry bar
         String dimId = mc.level.dimension().location().toString();
@@ -88,7 +118,6 @@ final class FlightInstruments{
             : StarspaceMath.findByDimension(StarshipNet.clientBodies, dimId)
                 .map(b->tr("air",b.label())).orElse(dimId);
         String topText=tr("header",zone,Math.round(ship.getY()),String.format(java.util.Locale.ROOT,"%.1f",ship.getDisplaySpeed()))
-
             +(inSpace?orbitStatus():"");
         int topW=Math.min(w-8,font.width(topText)+18);
         int topX = (w - topW) / 2;
@@ -111,16 +140,28 @@ final class FlightInstruments{
         String statusLine;
         int statusCol;
         if (inSpace) {
-            statusLine=tr(ship.isPulseActive()?"burst":"standby",FlightChart.key("pulse_drive"));
-            statusCol = ship.isPulseActive() ? 0xFF66F8FF : 0xFFB8D4E6;
+            boolean brake=ship.isPulseActive() && braking(ship);
+            if (warp>0) statusLine=tr("warp_charge",Math.round(100f*warp/StarspaceMath.WARP_TICKS),FlightChart.key("warp_jump"));
+            else if (warp<0) statusLine=tr("warp_exit");
+            else if (ship.entryHeat()>0) statusLine=tr("entry");
+            else if (brake) statusLine=tr("gravity_brake");
+            else if (ship.isPulseActive()) statusLine=tr(ship.getDisplaySpeed()<ship.pulseLimit()*19.6?"accelerate":"burst");
+            else if (ship.ignitionTicks()>0) statusLine=tr("ignition",100*ship.ignitionTicks()/StarspaceMath.PULSE_TICKS);
+            else statusLine=tr("orbital",FlightChart.key("pulse_drive"));
+            statusCol=ship.entryHeat()>0 || brake ? 0xffffa454 : warp!=0 ? 0xffc6acff : 0xff89f6ff;
         } else {
-            int climbPct = (int) Math.round(StarspaceMath.atmosphereFactor(ship.getY()) * 100.0);
-            statusLine=ship.getReentryTicks()>0?tr("decel"):tr("ascent",climbPct,Math.round(ship.getY()));
-
+            double rise=ship.getY()-ship.yo;
+            if (ship.getReentryTicks()>0) statusLine=tr("decel");
+            else if (ship.onGround()) statusLine=tr("landed");
+            else if (rise<-.015) statusLine=tr("descending",Math.round(ship.getY()));
+            else if (rise>.015) {
+                int pct=Math.clamp((int)Math.round(ship.getY()*100/StarspaceMath.EXIT_ALTITUDE),0,100);
+                statusLine=tr("ascent",pct,Math.round(ship.getY()));
+            } else statusLine=tr("level",Math.round(ship.getY()));
             statusCol = ship.getReentryTicks() > 0 ? 0xFFFFA844 : 0xFFB8D4E6;
         }
         int lw=Math.min(inSpace?(w-24)/2:w-20,Math.max(160,Math.max(font.width(cabinLine),font.width(statusLine))+16));
-        int lx=8,ly=w<540?h-104:h-85;
+        int lx=8,ly=cardY(w,h);
         gg.fill(lx, ly, lx + lw, ly + 64, 0x9909131F);
         gg.fill(lx, ly, lx + lw, ly + 1, 0xCC4EE2EC);
         draw(gg,fuelLine,lx+8,ly+7,lw-16,fuelPct<15?0xffff6655:0xff9af4e8);
@@ -139,15 +180,14 @@ final class FlightInstruments{
         gg.fill(cx, cy - 12, cx + 1, cy - 5, retCol);
         gg.fill(cx, cy + 6, cx + 1, cy + 13, retCol);
 
-        // Controls legend in its own bar under the telemetry (the old bottom hint sat behind the hotbar/waypoint HUD).
-        String hint=tr(inSpace?"space_hint":"surface_hint",FlightChart.key("chart"),
-                FlightChart.key("pulse_drive"),FlightChart.key("warp_jump"));
-
-
-        int hw=Math.min(w-8,font.width(hint)+16);
-        int hx = (w - hw) / 2;
-        gg.fill(hx, 63, hx + hw, 77, 0x7709131F);
-        draw(gg,hint,hx+8,66,hw-16,0xffcce8f8);
+        if (!focused(ship)) {
+            String hint=tr(inSpace?"space_hint":"surface_hint",FlightChart.key("chart"),
+                    FlightChart.key("pulse_drive"),FlightChart.key("warp_jump"));
+            int hw=Math.min(w-8,font.width(hint)+16);
+            int hx=(w-hw)/2;
+            gg.fill(hx,63,hx+hw,77,0x7709131F);
+            draw(gg,hint,hx+8,66,hw-16,0xffcce8f8);
+        }
         if (inSpace) {
             renderSpacePlanetMarkers(gg,font,mc,ship,w,h,lw,pulseFovBoost);
         }
@@ -156,11 +196,10 @@ final class FlightInstruments{
     private static void renderSpacePlanetMarkers(GuiGraphics gg, Font font, Minecraft mc,
                                                  StarshipEntity ship,int w,int h,int leftCardW,float pulseFovBoost){
         Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
-        Vec3 look = Vec3.directionFromRotation(mc.player.getXRot(), mc.player.getYRot()).normalize();
-        Vec3 right = look.cross(new Vec3(0, 1, 0));
-        if (right.lengthSqr() < 1e-4) right = new Vec3(1, 0, 0);
-        else right = right.normalize();
-        Vec3 up = right.cross(look).normalize();
+        var camera=mc.gameRenderer.getMainCamera();
+        Vec3 look=new Vec3(camera.getLookVector());
+        Vec3 right=new Vec3(camera.getLeftVector()).reverse();
+        Vec3 up=new Vec3(camera.getUpVector());
 
         double fovRad = Math.toRadians(mc.options.fov().get() + pulseFovBoost);
         double tanHalfY = Math.tan(fovRad * 0.5);
@@ -175,6 +214,8 @@ final class FlightInstruments{
         var visible = StarspaceMath.visible(StarshipNet.clientBodies, curSys);
         var locked = StarspaceMath.targetUnderReticle(
             visible, eye.x, eye.y, eye.z, look.x, look.y, look.z, 11.0);
+        var survey=FlightChart.instruments;
+        boolean active=focused(ship);
         var markers=new Markers();
         markers.reserve(w/2,h/2,12);
 
@@ -183,8 +224,11 @@ final class FlightInstruments{
             double z = rel.dot(look);
             double x = rel.dot(right);
             double y = rel.dot(up);
-            int dist = (int) Math.round(rel.length());
-            boolean isLocked = locked.isPresent() && locked.get().id().equals(b.id());
+            double dist=Math.max(0,b.distanceTo(ship.getX(),ship.getY(),ship.getZ())-b.atmoRadius());
+            boolean isLocked=locked.isPresent() && locked.get().id().equals(b.id());
+            boolean selected=b.landable() && survey!=null && survey.course()==plan.sencly.SectorAtlas.slot(b.dimensionId());
+            if (active && !isLocked && !selected && !(b.star() && dist<800)) continue;
+            if (ship.warpTicks()>0) continue;
             int mCol = isLocked ? 0xFF66FFFF : b.gasGiant() ? 0xFFFFD088 : b.blackHole() ? 0xFFC888FF
                 : (b.hasTitanium() ? 0xFFD9C2FF : (b.star() ? 0xFFFFCC66 : 0xFF9AD8FF));
 
@@ -203,15 +247,16 @@ final class FlightInstruments{
                     gg.fill(sx - box, sy + box - 3, sx - box + 1, sy + box + 1, mCol);
                     gg.fill(sx + box - 3, sy + box, sx + box + 1, sy + box + 1, mCol);
                     gg.fill(sx + box, sy + box - 3, sx + box + 1, sy + box + 1, mCol);
-                    String tag = b.label() + " " + dist + "m";
+                    String tag = b.label() + " " + length(dist);
                     markers.reserve(sx,sy,box);
-                    markers.label(tag,sx,sy+box+4,mCol,isLocked);
+                    if (!isLocked || dist>StarspaceMath.APPROACH_RANGE)
+                        markers.label(tag,sx,sy+box+4,mCol,isLocked);
                     continue;
                 }
             }
 
             // Off-screen or behind-camera directional edge compass indicator for landable planets & gas giants!
-            if (!b.landable() && !b.gasGiant()) continue;
+            if (!b.landable() && !b.gasGiant() || !selected && survey!=null && survey.course()>=0) continue;
             double dirX = z > 1.0 ? (x / (z * tanHalfY * aspect)) : x;
             double dirY = z > 1.0 ? (y / (z * tanHalfY)) : y;
             if (Math.abs(dirX) < 1e-4 && Math.abs(dirY) < 1e-4) dirX = 1.0;
@@ -222,8 +267,8 @@ final class FlightInstruments{
             String arrow = Math.abs(exNdc) >= Math.abs(eyNdc)
                 ? (exNdc < 0 ? "◀ " : " ▶")
                 : (eyNdc > 0 ? "▲ " : "▼ ");
-            String label = (arrow.equals(" ▶")) ? (b.label() + " " + dist + "m" + arrow)
-                : (arrow + b.label() + " " + dist + "m");
+            String label = (arrow.equals(" ▶")) ? (b.label() + " " + length(dist) + arrow)
+                : (arrow + b.label() + " " + length(dist));
             markers.label(label,(int)((exNdc*.5+.5)*w),(int)((.5-eyNdc*.5)*h)-4,mCol,isLocked);
         }
 
@@ -231,7 +276,7 @@ final class FlightInstruments{
         double deckX = StarspaceMath.DECK_X + curSys * (double) plan.sencly.SectorAtlas.SYSTEM_GAP;
         Vec3 deckRel = new Vec3(deckX - eye.x, StarspaceMath.DECK_Y - eye.y, StarspaceMath.DECK_Z - eye.z);
         double dzDeck = deckRel.dot(look);
-        if (dzDeck > 18.0) {
+        if (!active && dzDeck>18) {
             double dxDeck = deckRel.dot(right);
             double dyDeck = deckRel.dot(up);
             double ndcX = dxDeck / (dzDeck * tanHalfY * aspect);
@@ -242,7 +287,7 @@ final class FlightInstruments{
                 int dCol = 0xFFFFD478;
                 gg.fill(sx - 4, sy, sx + 5, sy + 1, dCol);
                 gg.fill(sx, sy - 4, sx + 1, sy + 5, dCol);
-                String dTag=tr("station",Math.round(deckRel.length()));
+                String dTag=tr("station",length(deckRel.length()));
                 markers.reserve(sx,sy,4);
                 markers.label(dTag,sx,sy+9,dCol,false);
             }
@@ -250,7 +295,7 @@ final class FlightInstruments{
 
         // Derelict Freighter distress beacons for the current star system!
         boolean pulseBeacon = (System.currentTimeMillis() / 450L) % 2L == 0L;
-        for (double[] dPos : StarspaceMath.derelicts(curSys)) {
+        if (!active) for (double[] dPos : StarspaceMath.derelicts(curSys)) {
             Vec3 dRel = new Vec3(dPos[0] - eye.x, dPos[1] - eye.y, dPos[2] - eye.z);
             double dzD = dRel.dot(look);
             if (dzD <= 14.0) continue;
@@ -264,7 +309,7 @@ final class FlightInstruments{
             gg.fill(sx - 3, sy + 3, sx + 4, sy + 4, bCol);
             gg.fill(sx - 3, sy - 3, sx - 2, sy + 4, bCol);
             gg.fill(sx + 3, sy - 3, sx + 4, sy + 4, bCol);
-            String dTag = tr("derelict", Math.round(dRel.length()));
+            String dTag = tr("derelict",length(dRel.length()));
             markers.reserve(sx,sy,3);
             markers.label(dTag,sx,sy+10,bCol,false);
         }
@@ -275,19 +320,36 @@ final class FlightInstruments{
         String r1, r2, r3, r4;
         int c1, c2, c3, c4;
         var atlas=plan.sencly.WorldAtlas.client();
-        var survey=FlightChart.instruments;
         var focus=locked;
-        if(focus.isEmpty()&&atlas!=null&&survey!=null&&atlas.active(survey.course()))
+        if (atlas!=null && survey!=null && atlas.active(survey.course()) &&
+            (focus.isEmpty() || atlas.slot(survey.course()).system()!=curSys || ship.warpTicks()>0))
             focus=StarspaceMath.findByDimension(StarshipNet.clientBodies,atlas.slot(survey.course()).dimension());
+        double progress=-1;
         String r5=null;
         if (focus.isPresent()) {
             var t = focus.get();
             double dist = t.distanceTo(ship.getX(), ship.getY(), ship.getZ());
-            int eta=StarspaceMath.arrivalSeconds(dist-t.atmoRadius(),
-                t.distanceTo(ship.xo,ship.yo,ship.zo)-dist,ship.getDisplaySpeed());
-            r1=locked.isPresent()?tr("target",t.label()):NavText.text("course",t.label()).getString();
+            boolean jump=StarspaceMath.systemOf(t.x())!=curSys;
+            double gap=Math.max(0,dist-t.atmoRadius());
+            int eta=StarspaceMath.arrivalSeconds(gap,t.distanceTo(ship.xo,ship.yo,ship.zo)-dist,ship.getDisplaySpeed());
+            if (!jump && ship.isPulseActive() && eta>0 && locked.isPresent()) {
+                int predicted=StarspaceMath.pulseTicks(visible,t,ship.getX(),ship.getY(),ship.getZ(),
+                    ship.getDisplaySpeed()/20,ship.pulseLimit(),StarspaceMath.pulseThrust(ship.gravityDrive()),0);
+                eta=Math.max(1,Math.ceilDiv(predicted,20));
+            }
+            r1=locked.isPresent() && !jump?tr("target",t.label()):NavText.text("course",t.label()).getString();
             c1 = t.hasTitanium() ? 0xFFE6D4FF : 0xFF88F5FF;
-            r2=eta<0?NavText.text("holding",Math.round(dist)).getString():tr("distance",Math.round(dist),eta);
+            if (ship.warpTicks()>0) {
+                progress=ship.warpTicks()/(double)StarspaceMath.WARP_TICKS;
+                r2=tr("jump_eta",length(gap),String.format(java.util.Locale.ROOT,"%.1f",(StarspaceMath.WARP_TICKS-ship.warpTicks())/20.0));
+            } else if (jump) {
+                Vec3 course=new Vec3(t.x()-eye.x,t.y()-eye.y,t.z()-eye.z).normalize();
+                int bearing=(int)Math.round(Math.toDegrees(Math.atan2(course.dot(right),course.dot(look))));
+                r2=tr("heading",length(gap),bearing<0?"◀":"▶",Math.abs(bearing));
+            } else {
+                progress=1-Math.clamp(gap/StarspaceMath.APPROACH_RANGE,0,1);
+                r2=eta<0?NavText.text("holding",length(gap)).getString():tr("distance",length(gap),time(eta));
+            }
             c2 = 0xFFFFFFFF;
             r3 = net.minecraft.network.chat.Component.translatable(t.resourceNote()).getString();
             c3 = 0xFFAAD8E8;
@@ -300,14 +362,15 @@ final class FlightInstruments{
                     r3=NavText.rare(planet).getString();
                     r5=NavText.operations(survey,planet,atlas).getString();
                 }
-                double gap=Math.max(0,dist-t.atmoRadius());
-                if(locked.isPresent()&&gap<StarspaceMath.APPROACH_RANGE){
-                    r4=NavText.text("brake",Math.round(gap),
-                        Math.round(20*StarspaceMath.approachSpeed(gap))).getString();
+                if (jump || ship.warpTicks()>0) {
+                    r4=tr("cross",FlightChart.key("warp_jump"),warpers);
+                    c4=0xffc8abff;
+                } else if(locked.isPresent() && approaching(ship,t) && gap<StarspaceMath.APPROACH_RANGE){
+                    r4=NavText.text("brake",Math.round(20*StarspaceMath.gravityWellCap(gap,ship.pulseLimit()))).getString();
                     c4=0xFFFFBA65;
                 }
             } else if (t.gasGiant()) {
-                r4=tr("collector",Math.round(t.atmoRadius()));
+                r4=tr("collector");
                 c4 = 0xFF7BFFB0;
                 if(survey!=null)r5=NavText.collectors(survey,curSys).getString();
             } else {
@@ -324,8 +387,17 @@ final class FlightInstruments{
             r4=tr("arrows");
             c4 = 0xFF7BA4BC;
         }
-        int rw=Math.min(w-leftCardW-24,Math.max(177,Math.max(Math.max(font.width(r1),font.width(r2)),Math.max(font.width(r3),font.width(r4)))+16));
-        int rx=w-rw-8,ry=w<540?h-104:h-85;
+        if (active && focus.isPresent()) {
+            r5=null;
+            if (ship.warpTicks()>0) {
+                r4=plan.sencly.Sencly.WARPER.get().getDescription().getString()+" × "+warpers;
+                c4=0xffc8abff;
+            }
+        }
+        int widest=Math.max(Math.max(font.width(r1),font.width(r2)),Math.max(font.width(r3),font.width(r4)));
+        if (r5!=null) widest=Math.max(widest,font.width(r5));
+        int rw=Math.min(w-leftCardW-24,Math.max(177,widest+16));
+        int rx=w-rw-8,ry=cardY(w,h);
         gg.fill(rx, ry, rx + rw, ry + 64, 0x9909131F);
         gg.fill(rx, ry, rx + rw, ry + 1, 0xCC4EE2EC);
         int line=r5==null?14:12;
@@ -335,5 +407,10 @@ final class FlightInstruments{
         draw(gg,r3,rx+8,first+line*2,rw-16,c3);
         draw(gg,r4,rx+8,first+line*3,rw-16,c4);
         if(r5!=null)draw(gg,r5,rx+8,first+line*4,rw-16,0xffa3e5dd);
+        if (progress>=0) {
+            gg.fill(rx,ry+63,rx+rw,ry+66,0xff1b394b);
+            int fill=(int)Math.round(rw*progress);
+            gg.fill(rx,ry+63,rx+fill,ry+66,ship.warpTicks()>0?0xffb287ff:progress>.88?0xffffa34b:0xff6bedff);
+        }
     }
 }

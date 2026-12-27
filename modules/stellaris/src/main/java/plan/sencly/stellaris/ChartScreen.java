@@ -13,9 +13,16 @@ final class ChartScreen extends Screen {
     private static final int W=312,H=222,CX=87,CY=106,BLUE=0xff73caf1,ICE=0xffe0eff6,
         FAINT=0xff81a0bd,AMBER=0xffffbb65,GREEN=0xff68e0c2;
     private static final int TAB_X=128;
+    // Fit the outermost orbit and its hover target inside the 159 px chart.
+    private double mapScale(){
+        var star=planet.star();
+        double extent=atlas.gasGiant(star.index()).map(g->g.orbit(star)).orElse(0.0);
+        for(var p:atlas.planets())if(p.system()==star.index())extent=Math.max(extent,p.orbit());
+        return 68.0/Math.max(1,extent);
+    }
     private int tabStride(){return Math.max(32,(W-TAB_X-4)/Math.max(1,atlas.stars().size()));}
-    private int gx(SectorAtlas.GasGiant gg,SectorAtlas.Star s){return CX+(int)Math.round((gg.x()-s.x())*.022);}
-    private int gy(SectorAtlas.GasGiant gg,SectorAtlas.Star s){return CY+(int)Math.round((gg.z()-s.z())*.022);}
+    private int gx(SectorAtlas.GasGiant gg,SectorAtlas.Star s){return CX+(int)Math.round((gg.x()-s.x())*mapScale());}
+    private int gy(SectorAtlas.GasGiant gg,SectorAtlas.Star s){return CY+(int)Math.round((gg.z()-s.z())*mapScale());}
     private final FlightChart.View view;
     private final SectorAtlas atlas;
     private Planet planet;
@@ -30,16 +37,21 @@ final class ChartScreen extends Screen {
     }
     @Override protected void init(){left=(width-W)/2;top=(height-H)/2;}
     @Override public boolean isPauseScreen(){return false;}
-    private int px(Planet p){return CX+(int)Math.round((p.x()-p.star().x())*.022);}
-    private int py(Planet p){return CY+(int)Math.round((p.z()-p.star().z())*.022);}
+    private int px(Planet p){return CX+(int)Math.round((p.x()-p.star().x())*mapScale());}
+    private int py(Planet p){return CY+(int)Math.round((p.z()-p.star().z())*mapScale());}
     private static void disc(GuiGraphics g,int x,int y,int radius,int c){
         for(int dy=-radius;dy<=radius;dy++){
             int w=(int)Math.sqrt(radius*radius-dy*dy);g.fill(x-w,y+dy,x+w+1,y+dy+1,c);
         }
     }
     private Planet detect(int x,int y){
-        for(var p:atlas.planets())if(p.system()==planet.system()&&Math.hypot(px(p)-x,py(p)-y)<8)return p;
-        return null;
+        Planet match=null;
+        double best=8;
+        for(var p:atlas.planets())if(p.system()==planet.system()){
+            double distance=Math.hypot(px(p)-x,py(p)-y);
+            if(distance<best){best=distance;match=p;}
+        }
+        return match;
     }
     private static void ring(GuiGraphics g,int radius,int color){
         for(int point=0;point<radius*3;point++){
@@ -83,7 +95,7 @@ final class ChartScreen extends Screen {
         var hover=detect(mx,my);
         var star=planet.star();
         for(var p:atlas.planets())if(p.system()==planet.system())
-            ring(g,(int)Math.round(p.orbit()*.022),p==planet?0xff437590:0xff273e51);
+            ring(g,(int)Math.round(p.orbit()*mapScale()),p==planet?0xff437590:0xff273e51);
         if(star.starClass()==SectorAtlas.StarClass.BLACK_HOLE){
             disc(g,CX,CY,8,0xff9b5cff);disc(g,CX,CY,6,0xffff9444);disc(g,CX,CY,4,0xff080510);
         }else{
@@ -92,7 +104,7 @@ final class ChartScreen extends Screen {
         var giant=atlas.gasGiant(planet.system()).orElse(null);
         boolean hoverGiant=false;
         if(giant!=null){
-            ring(g,(int)Math.round(giant.orbit(star)*.022),0xff1e3344);
+            ring(g,(int)Math.round(giant.orbit(star)*mapScale()),0xff1e3344);
             int gx=gx(giant,star),gy=gy(giant,star);
             if(gx>=10&&gx<=162&&gy>=30&&gy<=182){
                 g.fill(gx-8,gy,gx+9,gy+1,0xff000000|giant.kind().ring);

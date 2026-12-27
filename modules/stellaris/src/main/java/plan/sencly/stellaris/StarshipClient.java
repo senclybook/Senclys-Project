@@ -14,7 +14,11 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterDimensionSpecialEffectsEvent;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
+import plan.sencly.WorldAtlas;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
@@ -42,6 +46,11 @@ public final class StarshipClient {
 
     @EventBusSubscriber(modid = "sencly_stellaris", value = Dist.CLIENT)
     public static final class ModEvents {
+        @SubscribeEvent
+        public static void reload(RegisterClientReloadListenersEvent event) {
+            event.registerReloadListener((ResourceManagerReloadListener) resources -> PlanetTextures.clear());
+        }
+
         @SubscribeEvent
         public static void registerKeys(RegisterKeyMappingsEvent event) {
             event.register(KEY_PULSE);
@@ -82,6 +91,36 @@ public final class StarshipClient {
     public static final class GameEvents {
         private static float pulseFovBoost = 0.0f;
         private static int clientLaserTick = 0;
+        private static java.util.UUID jumpSeat;
+        private static int chargingSystem=-1, wake, missingSeat;
+
+        // A slow chunk transfer can batch the last few packets of a jump. Start the
+        // visual wake on the first usable frame in the destination system. The ship
+        // still uses the server's authoritative 16 ticks for movement and fuel.
+        private static void updateWake(StarshipEntity ship) {
+            missingSeat=0;
+            if (ship==null || !ship.isInStarSpace()) {
+                jumpSeat=null;
+                chargingSystem=-1;
+                wake=0;
+                return;
+            }
+            if (!ship.getUUID().equals(jumpSeat)) {
+                jumpSeat=ship.getUUID();
+                chargingSystem=-1;
+                wake=0;
+            }
+            int system=StarspaceMath.systemOf(ship.getX());
+            if (chargingSystem>=0 && chargingSystem!=system) {
+                wake=StarspaceMath.WAKE_TICKS;
+                chargingSystem=-1;
+            } else if (wake>0) wake--;
+            else chargingSystem=ship.warpTicks()>0 ? system : -1;
+        }
+
+        static int visualWarp(StarshipEntity ship) {
+            return wake>0 && ship.getUUID().equals(jumpSeat) ? -wake : ship.warpTicks();
+        }
 
         // A normal key release does not clear KeyMapping's click counter. Never replay
         // old clicks after boarding, closing a screen, or crossing into star space.
@@ -107,10 +146,13 @@ public final class StarshipClient {
 
         @SubscribeEvent
         public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+            PlanetTextures.clear();
+            StellarRenderer.clearRelief();
             StarshipNet.resetClient();
             pulseFovBoost = 0.0f;
             clientLaserTick = 0;
             lastWarpSeat = null;
+            updateWake(null);
         }
 
         @SubscribeEvent
@@ -120,15 +162,41 @@ public final class StarshipClient {
             while(KEY_CHART.consumeClick())open=true;
             if(open&&mc.player!=null&&mc.player.getVehicle() instanceof StarshipEntity&&mc.screen==null)
                 PacketDistributor.sendToServer(new FlightChart.Select(-1));
-            boolean warp = pollWarp(mc.player != null && mc.level != null && mc.screen == null
+            boolean warpPressed = pollWarp(mc.player != null && mc.level != null && mc.screen == null
                 && mc.player.getVehicle() instanceof StarshipEntity current && current.isInStarSpace() ? current : null);
-            if (mc.player == null || mc.level == null) return;
+            if (mc.player == null || mc.level == null) {
+                updateWake(null);
+                return;
+            }
             if (!(mc.player.getVehicle() instanceof StarshipEntity ship)) {
+                // A jump can briefly replace the client instance. Forget stale effects on dismount.
+                if (jumpSeat!=null && (++missingSeat>20 || mc.level.dimension()!=StarshipEntity.STAR_SPACE_KEY))
+                    updateWake(null);
                 pulseFovBoost = Mth.lerp(0.18f, pulseFovBoost, 0.0f);
                 return;
             }
-            float targetBoost = ship.isPulseActive() ? 16.0f : 0.0f;
-            pulseFovBoost = Mth.lerp(0.15f, pulseFovBoost, targetBoost);
+            var atlas=WorldAtlas.client();
+            if (atlas!=null && !ship.isInStarSpace() && ship.getY()>StarspaceMath.ATMO_FADE_START) {
+                String dim=mc.level.dimension().location().toString();
+                PlanetTextures.prepare(atlas,StarshipNet.clientBodies,atlas.system(dim,0),dim);
+            }
+            float targetBoost=0;
+            updateWake(ship);
+            int warp=visualWarp(ship);
+            if (warp>0) {
+                float progress=warp/(float)StarspaceMath.WARP_TICKS;
+                targetBoost=34*progress*progress;
+                mc.player.setYRot(Mth.rotLerp(.28f,mc.player.getYRot(),ship.getYRot()));
+                mc.player.setXRot(Mth.lerp(.28f,mc.player.getXRot(),ship.getXRot()));
+                var survey=FlightChart.instruments;
+                if (atlas!=null && survey!=null && atlas.active(survey.course())) {
+                    var dest=atlas.slot(survey.course());
+                    PlanetTextures.prepare(atlas,StarshipNet.clientBodies,dest.system(),dest.dimension());
+                }
+            } else if (warp<0) targetBoost=-warp*1.5f;
+            else if (ship.isPulseActive()) targetBoost=3+13*Math.clamp(ship.getDisplaySpeed()/280f,0f,1f);
+            else if (ship.ignitionTicks()>0) targetBoost=-4*ship.ignitionTicks()/(float)StarspaceMath.PULSE_TICKS;
+            pulseFovBoost=Mth.lerp(.22f,pulseFovBoost,targetBoost);
 
             if (mc.screen != null) return;
             byte fwd = (byte) ((mc.options.keyUp.isDown() ? 1 : 0) - (mc.options.keyDown.isDown() ? 1 : 0));
@@ -154,16 +222,27 @@ public final class StarshipClient {
             } else {
                 clientLaserTick = 0;
             }
-            if (ship.isInStarSpace() && warp) {
+            if (ship.isInStarSpace() && warpPressed) {
                 PacketDistributor.sendToServer(new StarshipNet.StarshipAction(
                     ship.getId(), StarshipNet.ACTION_WARP_JUMP));
             }
         }
 
         @SubscribeEvent
+        public static void onRenderHand(RenderHandEvent event) {
+            var mc=Minecraft.getInstance();
+            var player=mc.player;
+            if (player==null || mc.getCameraEntity()!=player ||
+                    !(player.getVehicle() instanceof StarshipEntity ship)) return;
+            if (event.getHand()==net.minecraft.world.InteractionHand.MAIN_HAND)
+                StarshipRenderer.cockpit(mc,ship,event.getPoseStack(),event.getMultiBufferSource(),event.getPackedLight());
+            if (!player.isUsingItem()) event.setCanceled(true);
+        }
+
+        @SubscribeEvent
         public static void onComputeFov(ViewportEvent.ComputeFov event) {
-            if (pulseFovBoost > 0.05f) {
-                event.setFOV(event.getFOV() + pulseFovBoost);
+            if (Math.abs(pulseFovBoost) > 0.05f) {
+                event.setFOV(Math.clamp(event.getFOV() + pulseFovBoost, 20.0, 145.0));
             }
         }
 
@@ -179,10 +258,11 @@ public final class StarshipClient {
                 else StellarRenderer.surface(event,mc);
             }
             if (ship != null && event.getStage() == RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
-                if (ship.isPulseActive()) {
-                    StellarRenderer.renderPulseStreaks(event, mc, ship, 0.45f, 0.92f, 1.0f);
-                } else if (ship.getReentryTicks() > 0) {
+                if (!inSpace) StellarRenderer.renderRelief(event,mc);
+                if (ship.entryHeat()>0) {
                     StellarRenderer.renderPulseStreaks(event, mc, ship, 1.0f, 0.52f, 0.14f);
+                } else if (visualWarp(ship)!=0 || ship.isPulseActive()) {
+                    StellarRenderer.renderPulseStreaks(event, mc, ship, 0.45f, 0.92f, 1.0f);
                 } else if (!inSpace && ship.getY() > StarspaceMath.ATMO_FADE_START) {
                     float f = (float) StarspaceMath.atmosphereFactor(ship.getY());
                     if (f > 0.25f) StellarRenderer.renderPulseStreaks(event, mc, ship, 0.72f, 0.88f, 1.0f);

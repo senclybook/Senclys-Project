@@ -5,7 +5,6 @@ import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -33,25 +32,15 @@ final class StarshipRenderer extends EntityRenderer<StarshipEntity> {
         return ResourceLocation.parse("minecraft:textures/block/white_concrete.png");
     }
 
-    @Override
-    public void render(StarshipEntity ship, float yaw, float partialTick, PoseStack pose,
-                       MultiBufferSource buf, int packedLight) {
-        var mc = Minecraft.getInstance();
-        boolean localFirstPerson = mc.player != null && mc.player.getVehicle() == ship
-            && mc.options.getCameraType().isFirstPerson();
-        float smoothYaw = Mth.lerp(partialTick, ship.yRotO, ship.getYRot());
-        float smoothPitch = Mth.lerp(partialTick, ship.xRotO, ship.getXRot());
-        float roll = ship.getRollDegrees();
-        int light = ship.isInStarSpace() ? LightTexture.FULL_BRIGHT : packedLight;
-
-        if (localFirstPerson) {
-            // Camera-space cockpit frame: anchored to the pilot's view (not the rolling hull), so it stays a slim
-            // lower-screen coaming and can never swing a huge dark plate across the centre of the screen.
-            pose.pushPose();
-            float shipRad = (float) Math.toRadians(smoothYaw);
-            pose.translate(-Mth.sin(shipRad) * 0.32, 2.84, Mth.cos(shipRad) * 0.32);
-            pose.mulPose(Axis.YP.rotationDegrees(-mc.player.getYRot()));
-            pose.mulPose(Axis.XP.rotationDegrees(mc.player.getXRot()));
+    // Render in the native first-person pass. Entity visibility is calculated using
+    // the last server position, which can be a whole chunk ahead of the pilot camera.
+    static void cockpit(Minecraft mc, StarshipEntity ship, PoseStack pose, MultiBufferSource buf, int packedLight) {
+        int light=ship.isInStarSpace() ? LightTexture.FULL_BRIGHT : packedLight;
+        pose.pushPose();
+        try {
+            // The hand pass already cancels the camera rotation in its pose stack.
+            // Keep that inverse so the cockpit stays centered through turns and dives.
+            pose.mulPose(Axis.YP.rotationDegrees(180));
             part(mc, pose, buf, DARK, 0.0f, -0.46f, 1.10f, 0.95f, 0.09f, 0.34f, light);
             part(mc, pose, buf, TRIM, 0.0f, -0.44f, 1.28f, 0.46f, 0.06f, 0.13f, ACCENT_LIGHT);
             for (int s : new int[]{-1, 1}) {
@@ -63,10 +52,23 @@ final class StarshipRenderer extends EntityRenderer<StarshipEntity> {
             }
             partRot(mc, pose, buf, ARMOR, 0.0f, -1.06f, 2.75f, 0.58f, 0.13f, 0.88f, light, 0, 0, 0);
             partRot(mc, pose, buf, TRIM, 0.0f, -1.08f, 3.28f, 0.30f, 0.09f, 0.42f, light, 0, 0, 0);
+        } finally {
             pose.popPose();
-            super.render(ship, yaw, partialTick, pose, buf, packedLight);
-            return;
         }
+    }
+
+    @Override
+    public void render(StarshipEntity ship, float yaw, float partialTick, PoseStack pose,
+                       MultiBufferSource buf, int packedLight) {
+        var mc = Minecraft.getInstance();
+        boolean localFirstPerson = mc.player != null && mc.getCameraEntity()==mc.player && mc.player.getVehicle() == ship
+            && mc.options.getCameraType().isFirstPerson();
+        float smoothYaw = Mth.rotLerp(partialTick, ship.yRotO, ship.getYRot());
+        float smoothPitch = Mth.lerp(partialTick, ship.xRotO, ship.getXRot());
+        float roll = ship.getRollDegrees();
+        int light = ship.isInStarSpace() ? LightTexture.FULL_BRIGHT : packedLight;
+
+        if (localFirstPerson) return;
         pose.pushPose();
         pose.translate(0.0, 0.55, 0.0);
         pose.mulPose(Axis.YP.rotationDegrees(-smoothYaw));

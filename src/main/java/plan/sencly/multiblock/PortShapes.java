@@ -12,9 +12,9 @@ final class PortShapes {
 
     static MultiblockBlueprint station(boolean large){
         String name=large?"interstellar_tower":"planetary_tower";
-        return MultiblockBlueprint.design(name,name,1,ignored->draw(name,large));
+        return MultiblockBlueprint.design(name,name,large?3:1,tier->draw(name,large,tier));
     }
-    private static List<Slot> draw(String id,boolean large){
+    private static List<Slot> draw(String id,boolean large,int tier){
         int radius=large?7:4,span=large?17:4,height=large?23:13;
         List<Slot> blocks=new ArrayList<>();
         for(int y=0;y<height;y++)for(int x=-span;x<=span;x++)for(int z=-radius;z<=radius;z++) {
@@ -37,6 +37,21 @@ final class PortShapes {
                 default -> role.material;
             };
             blocks.add(new Slot(x,y-1,radius-z,role,material));
+        }
+        // Paired freight halls below the flight deck. A narrow link leaves the old pipe faces clear.
+        for(int stage=2;stage<=tier;stage++)for(int side:new int[]{-1,1}){
+            int mid=10+4*(stage-2);
+            for(int y=-1;y<=1;y++)blocks.add(new Slot(side*(mid-2),y,7,y==0?CONVEYOR:BEAM));
+            for(int y=-1;y<=2;y++)for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++){
+                Role role=switch(y){
+                    case -1 -> dx==0&&dz==-1?POWER_PORT:DECK;
+                    case 0 -> dz==0?CONVEYOR:dx==0&&dz==-1?(side<0?INLET:OUTLET):LOGISTICS_CASING;
+                    case 1 -> dx==0&&dz==0?LIFT:Math.abs(dx)+Math.abs(dz)==1?GLASS:BEAM;
+                    default -> dx==0&&dz==0?GUIDE:LOGISTICS_CASING;
+                };
+                blocks.add(new Slot(side*(mid+dx),y,7+dz,role,
+                    role==POWER_PORT?MultiblockBlueprint.POWER.get(2):role.material));
+            }
         }
         return blocks;
     }

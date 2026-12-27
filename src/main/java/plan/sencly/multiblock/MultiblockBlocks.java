@@ -329,7 +329,7 @@ public final class MultiblockBlocks {
                 else {
                     if(player.isShiftKeyDown()&&bus.editable(p)){
                         bus.filter=ItemStack.EMPTY;bus.medium=FluidStack.EMPTY;bus.manual=null;bus.side=null;
-                        var current=bus.linked();if(current!=null)current.checkAndUpdate(p.serverLevel());
+                        var current=bus.linked();if(current!=null)current.refreshNow(p.serverLevel());
                         bus.setChanged();bus.invalidateCapabilities();
                     }
                     bus.report(p);
@@ -552,7 +552,7 @@ public final class MultiblockBlocks {
         if(port.editable(p)){
             if(wrench){
                 port.manual=p.isShiftKeyDown()?null:event.getFace();port.side=port.manual;
-                var h=port.linked();if(h!=null)h.checkAndUpdate(p.serverLevel());
+                var h=port.linked();if(h!=null)h.refreshNow(p.serverLevel());
             }else if(port.wired.pipe())port.medium=pick.copyWithAmount(1);
             else port.filter=event.getItemStack().copyWithCount(1);
             port.setChanged();port.invalidateCapabilities();port.report(p);

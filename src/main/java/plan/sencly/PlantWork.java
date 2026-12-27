@@ -125,10 +125,10 @@ final class PlantWork {
     }
     private int demand(ProcessRecipe r,int count){
         int factor=mode==0?55:mode==2?195:100;
-        return Math.ceilDiv(r.rate()*count*factor,100);
+        return ChemicalTower.cost(plant,Math.ceilDiv(r.rate()*count*factor,100),0);
     }
     private int unitCost(ProcessRecipe r,int count){
-        return Math.ceilDiv(r.rate()*count*(mode==0?80:mode==2?130:100),100);
+        return ChemicalTower.cost(plant,Math.ceilDiv(r.rate()*count*(mode==0?80:mode==2?130:100),100),jobCost);
     }
     private Status tune(ProcessRecipe r){
         int target=heatSetting==0?r.window().aimK():TEMP[heatSetting];

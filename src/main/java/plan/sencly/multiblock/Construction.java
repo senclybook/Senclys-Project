@@ -51,14 +51,16 @@ final class Construction {
             this(version,tiers,facing,layer,whole,SitePalette.AUTO);
         }
     }
-    record Quote(Options options,MultiblockBlueprint bp,SiteSupply supply,Plan plan,String fault,String gate){
+    record Quote(Options options,MultiblockBlueprint bp,SiteSupply supply,Plan plan,String fault,String gate,int baseTier){
         boolean buildable(){return fault.isEmpty()&&plan.ready()&&plan.lines().stream().anyMatch(l->l.state().change());}
     }
     static Quote survey(ServerPlayer p,BlockPos origin,MultiblockHost host,Options selected){
+        return survey(p,origin,host,selected,host.refreshNow(p.serverLevel()));
+    }
+    static Quote survey(ServerPlayer p,BlockPos origin,MultiblockHost host,Options selected,CheckResult result){
         var w=p.serverLevel();
-        var result=host.checkAndUpdate(w);
         var current=activeDesign(host);
-        var bp=selected.version()==1?host.blueprint().historic():host.blueprint();
+        var bp=selected.version()==1?host.blueprint().historic():current.version()==1?host.blueprint():current;
         if(bp==null)bp=host.blueprint();
         int count=Math.clamp(selected.tiers(),1,bp.maxTiers());
         Facing face=result.formed()?result.facing():selected.facing();
@@ -66,7 +68,7 @@ final class Construction {
         int layer=levels.contains(selected.layer())?selected.layer():levels.getFirst();
         var palette=selected.palette().valid(bp,count)?selected.palette():SitePalette.AUTO;
         // A fitting already installed by a player is only exchangeable as part of a complete, verified structure.
-        boolean refit=result.formed()&&!palette.automatic()&&bp.slotsForTiers(count).stream()
+        boolean refit=result.formed()&&result.tiers()==count&&!palette.automatic()&&bp.slotsForTiers(count).stream()
             .anyMatch(s->palette.pinned(s)!=null&&!palette.pinned(s).equals(blockIdAt(w,toBlockPos(s.place(toPos(origin),face)))));
         boolean switching=result.formed()&&(current!=bp||result.tiers()!=count||refit);
         boolean whole=selected.whole()||switching;
@@ -117,7 +119,9 @@ final class Construction {
         }
         if(fault.isEmpty()&&plan.ready()&&!supply.reserve(plan))fault="space";
         if(fault.isEmpty()&&!plan.ready())fault="blocked";
-        return new Quote(options,bp,supply,plan,fault,gate);
+        // An explicit refit must always disclose replacements and refunds, including on the old tier.
+        int base=!refit&&BuildPlanner.expandsInPlace(previous,target)?previous.tiers():0;
+        return new Quote(options,bp,supply,plan,fault,gate,base);
     }
 
     static boolean commit(ServerPlayer player,BlockPos origin,MultiblockHost host,Quote displayed){
@@ -200,7 +204,7 @@ final class Construction {
             now.onPlace(w,at,snapshot.getState(),false);
             w.markAndNotifyBlock(at,w.getChunkAt(at),snapshot.getState(),now,Block.UPDATE_ALL,512);
         }
-        host.checkAndUpdate(w);
+        host.refreshNow(w);
         w.playSound(null,origin,SoundEvents.BEACON_ACTIVATE,SoundSource.BLOCKS,.45F,1.4F);
         actor.displayClientMessage(Component.translatable("build.sencly.completed",changes.size()),true);
         return true;
@@ -225,7 +229,7 @@ final class Construction {
                 actor.displayClientMessage(Component.translatable("build.sencly.dismantle_busy"),true);
                 return false;
             }
-            var check=host.checkAndUpdate(w);
+            var check=host.refreshNow(w);
             var bp=selected!=null&&selected.version()==1&&host.blueprint().historic()!=null
                 ?host.blueprint().historic():activeDesign(host);
             var facing=check.formed()?check.facing():(selected!=null?selected.facing():host.preferredFacing());
@@ -269,7 +273,7 @@ final class Construction {
                     }
                 }
             }
-            host.checkAndUpdate(w);
+            host.refreshNow(w);
             Research.record(w,team,"site_packed");
             w.playSound(null,origin,SoundEvents.PISTON_CONTRACT,SoundSource.BLOCKS,.6F,1.1F);
             actor.displayClientMessage(Component.translatable("build.sencly.dismantled",targets.size()),true);

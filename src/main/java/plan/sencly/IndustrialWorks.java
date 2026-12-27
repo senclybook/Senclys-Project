@@ -25,10 +25,19 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.*;
 import plan.sencly.multiblock.MultiblockBlocks;
 import plan.sencly.multiblock.MultiblockBlueprint;
+import plan.sencly.multiblock.MultiblockHost;
+import plan.sencly.multiblock.TierBenefits;
 
 /** The three production halls share their transport protocol, not their recipes. */
 final class IndustrialWorks {
     private IndustrialWorks() {}
+
+    static int lanes(Fabricator hall,int ports){
+        return MultiblockHost.version(hall)==1?Math.min(2,ports):TierBenefits.lanes(hall.sections);
+    }
+    static int cost(Fabricator hall,int rate,int quoted){
+        return MultiblockHost.version(hall)==1?rate:TierBenefits.workCost(rate,hall.sections,quoted);
+    }
 
     private static Properties panel() {
         return Properties.of().strength(3.5F,10F).sound(SoundType.METAL)
@@ -143,7 +152,7 @@ final class IndustrialWorks {
             if(!p.mayBuild()||!server.mayInteract(p,pos))return;
             be.bindIfNeeded(p);
             if(!be.stillValid(p)){p.displayClientMessage(net.minecraft.network.chat.Component.translatable("build.sencly.claim"),true);return;}
-            if (!be.checkAndUpdate(server).formed() && be.isEmpty()) {
+            if (!be.refreshNow(server).formed() && be.isEmpty()) {
                 MultiblockBlocks.ProjectorItem.inspect(server,p,pos,be);
             } else p.openMenu(be);
         }

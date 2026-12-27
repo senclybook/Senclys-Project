@@ -32,14 +32,19 @@ public final class MultiblockPreviewRenderer {
     private record Mark(Ghost ghost,State state,int color){}
     private static final ArrayList<Mark> visible=new ArrayList<>();
     private static final Map<BlockPos,Slot> positions=new HashMap<>();
+    private static List<Ghost> additions=List.of();
     private static Mark first;
     private static int left,total,wrong;
     static void select(Hologram h,int chosen,String material){
         if(session!=h.session()){
             positions.clear();
             var base=MultiblockHost.toPos(h.origin());
-            for(var s:h.design().slotsForTiers(h.tiers()))
+            var bp=h.design();
+            for(var s:bp.slotsForTiers(h.tiers()))
                 positions.put(MultiblockHost.toBlockPos(s.place(base,h.facing())),s);
+            // Only poll the new positions. A player may place/remove a new part while the overlay is open.
+            additions=h.delta()?h.ghosts().stream().filter(g->PreviewRules.addition(bp,h.baseTier(),
+                h.tiers(),positions.get(g.pos()))).toList():List.of();
         }
         session=h.session();mode=chosen;focus=material;lastTick=Long.MIN_VALUE;
     }
@@ -48,12 +53,12 @@ public final class MultiblockPreviewRenderer {
         if(h==null||mc.level==null||mc.options.hideGui||mc.screen!=null||mc.player==null)return null;
         if(!mc.level.dimension().location().equals(h.dimension())||System.currentTimeMillis()-MultiblockNet.receivedAtMs>120_000
                 ||!mc.player.blockPosition().closerThan(h.origin(),72)){MultiblockNet.clearPreview();return null;}
-        if(session!=h.session())select(h,SLICE,"");
+        if(session!=h.session())select(h,h.delta()?DELTA:SLICE,"");
         long tick=mc.level.getGameTime();
         if(tick==lastTick)return h;
         lastTick=tick;visible.clear();left=total=wrong=0;first=null;
-        double best=Double.POSITIVE_INFINITY;
-        for(var ghost:h.ghosts()){
+        var bp=h.design();
+        for(var ghost:mode==DELTA?additions:h.ghosts()){
             var p=ghost.pos();
             if(!focus.isEmpty()&&!ghost.expected().equals(focus))continue;
             int height=p.getY()-h.origin().getY();
@@ -63,15 +68,15 @@ public final class MultiblockPreviewRenderer {
             else {
                 String id=BuiltInRegistries.BLOCK.getKey(mc.level.getBlockState(p).getBlock()).toString();
                 var slot=positions.get(p);
-                if(state!=State.ORIENTATION&&(ghost.expected().equals(id)||slot!=null&&h.choices().pinned(slot)==null
-                        &&h.design().accepts(slot,id)
+                if(state!=State.ORIENTATION&&state!=State.DENIED&&(ghost.expected().equals(id)||slot!=null&&h.choices().pinned(slot)==null
+                        &&bp.accepts(slot,id)
                         &&!(ghost.role()==Role.HEAT_COIL&&state==State.OCCUPIED)))state=State.PRESENT;
                 else if(!id.equals(ghost.old())||state==State.PRESENT)
                     state=MultiblockBlueprint.isAir(id)?State.MISSING:State.OCCUPIED;
             }
             if(ghost.role()!=Role.CONTROLLER)total++;
             if(state==State.PRESENT){
-                if(mode==3||!ghost.role().port()&&ghost.role()!=Role.CONTROLLER)continue;
+                if(mode==MISSING||mode==DELTA||!ghost.role().port()&&ghost.role()!=Role.CONTROLLER)continue;
             }else left++;
             int color=switch(state){
                 case DENIED,UNLOADED -> 0xffde9bfc;
@@ -83,14 +88,13 @@ public final class MultiblockPreviewRenderer {
             var m=new Mark(ghost,state,color);visible.add(m);
             if(state!=State.PRESENT){
                 if(state.blocked()&&state!=State.SHORT)wrong++;
-                double score=(height+2)*10000+p.distSqr(mc.player.blockPosition());
-                if(score<best){best=score;first=m;}
+                if(first==null||PreviewRules.priority(state)<PreviewRules.priority(first.state))first=m;
             }
         }
         return h;
     }
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event){
-        MultiblockNet.clearPreview();AssemblyView.forget();positions.clear();visible.clear();first=null;
+        MultiblockNet.clearPreview();AssemblyView.forget();positions.clear();additions=List.of();visible.clear();first=null;
     }
     @SubscribeEvent public static void render(RenderLevelStageEvent event){
         if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES)return;
@@ -101,7 +105,7 @@ public final class MultiblockPreviewRenderer {
         var fill=RenderType.debugFilledBox();
         var faces=source.getBuffer(fill);
         for(var m:visible){
-            if(m.state==State.PRESENT||m!=first&&mode!=SLICE&&!m.ghost.role().port())continue;
+            if(m.state==State.PRESENT||m!=first&&mode!=SLICE&&mode!=DELTA&&!m.ghost.role().port())continue;
             var v=Vec3.atLowerCornerOf(m.ghost.pos()).subtract(cam).add(.06,.06,.06);
             int k=m.color;
             LevelRenderer.addChainedFilledBoxVertices(pose,faces,v.x,v.y,v.z,v.x+.88,v.y+.88,v.z+.88,
@@ -115,7 +119,7 @@ public final class MultiblockPreviewRenderer {
                 known||m.state.blocked()?-.012:.035,known||m.state.blocked()?-.012:.035);
             int c=m.color;
             float r=(c>>16&255)/255f,g=(c>>8&255)/255f,b=(c&255)/255f;
-            float a=active?1f:known?.22f:mode==SLICE?.78f:.44f;
+            float a=active?1f:known?.22f:mode==SLICE||mode==DELTA?.78f:.44f;
             double d=known||m.state.blocked()?1.024:.93;
             LevelRenderer.renderLineBox(pose,lines,v.x,v.y,v.z,v.x+d,v.y+d,v.z+d,r,g,b,a);
             if(m.state==State.OCCUPIED||m.state==State.ORIENTATION){
@@ -138,18 +142,22 @@ public final class MultiblockPreviewRenderer {
         var mc=Minecraft.getInstance();var h=update(mc);
         if(h==null)return;
         GuiGraphics g=event.getGuiGraphics();int w=Math.min(168,g.guiWidth()/2-6),x=g.guiWidth()-w-6;
+        // Keep the heading below vanilla recipe toasts, common when gathering the last parts.
+        g.pose().pushPose();g.pose().translate(0,36,0);
         g.fill(x,8,x+w,69,0xdd0b1f2e);
         g.fill(x,8,x+2,69,wrong>0?0xfff8795f:0xff5ce4ce);
-        text(g,translatable("build.sencly.hud",translatable("build.sencly.view_"+mode),h.layer()+2,
-            translatable("direction.sencly."+h.facing().name().toLowerCase(Locale.ROOT))),x+6,12,w-10,0xffd1eff6);
+        var direction=translatable("direction.sencly."+h.facing().name().toLowerCase(Locale.ROOT));
+        text(g,mode==DELTA?translatable("multiblock.sencly.tier.delta_hud",h.baseTier(),h.tiers(),direction):
+            translatable("build.sencly.hud",translatable("build.sencly.view_"+mode),h.layer()+2,direction),x+6,12,w-10,0xffd1eff6);
         text(g,translatable("build.sencly.remaining",left,total,wrong),x+6,23,w-10,0xff91cce7);
         if(first!=null){
             var gh=first.ghost;String id=gh.role()==Role.AIR?gh.old():gh.expected();
             g.renderItem(new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(id))),x+6,35);
-            text(g,translatable("build.sencly.hint",translatable("build.sencly."+first.state.name().toLowerCase(Locale.ROOT)),name(id)),
+            text(g,translatable("build.sencly.hint",translatable(PreviewRules.hint(gh.role(),first.state)),name(id)),
                 x+26,34,w-30,first.color);
             text(g,Component.literal(gh.pos().toShortString()),x+26,45,w-30,0xffc5e2ec);
         }else text(g,translatable("build.sencly.done"),x+6,39,w-10,0xff73efba);
         text(g,translatable("build.sencly.air"),x+6,57,w-10,0xffabc1cc);
+        g.pose().popPose();
     }
 }

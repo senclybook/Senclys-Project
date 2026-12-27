@@ -74,7 +74,7 @@ public final class MultiblockBlueprintTest {
         check(quote(site,null,null,empty,alt,false,choice).ready(),"alternate stock");
         check(quote(site,null,null,empty,alt,false).ready(),"automatic substitution");
         if(bp==INTERSTELLAR_TOWER) {
-            check(world.size()==2827 && bp.dimensions(1).equals("35×15×23"),"interstellar port size");
+            check(world.size()==2827+78*(site.tiers()-1) && bp.dimensions(site.tiers()).equals("35×15×23"),"interstellar port size");
             for(int pad:new int[]{-11,11})for(int x=-5;x<=5;x++)for(int z=-5;z<=5;z++)
                 for(int y=13;y<=19;y++)check(!slots.get(site.facing().toWorld(ORIGIN,pad+x,y,7+z)).solid(),"blocked berth");
         }

@@ -91,7 +91,7 @@ final class FreightMarket{
                 if(v!=Vehicle.WARP||!back&&!hasWarp(a)||!unlocked(b,"gravity_matrix"))return false;
             }else if(v!=Vehicle.VESSEL)return false;
         }
-        return a.energy>=(back?v.landing():v.fuel(a.address().distance(b.address())));
+        return a.energy>=(back?v.landing():a.dispatchCost(v,b.address()));
     }
     private Match check(TowerBE a,int i,TowerBE b,int j,long now,boolean back){
         if(!a.bays.enabled(i)||!b.bays.enabled(j))return null;
@@ -117,7 +117,7 @@ final class FreightMarket{
         long supplyScore=LogisticsMath.priority(src.priority,src.served,now);
         return new Match(a,i,b,j,cargo.count(n),v,2*demandScore+supplyScore);
     }
-    private Match best(TowerBE a,TowerBE backTo,long now){
+    private Match best(TowerBE a,TowerBE backTo,long now,TowerBE.DispatchBatch batch){
         Match best=null;
         boolean warp=hasWarp(a);
         var location=location(a);
@@ -129,7 +129,8 @@ final class FreightMarket{
                 var b=get(bay.seal());
                 if(b==null||b==a||backTo!=null&&b!=backTo)continue;
                 var match=check(a,i,b,bay.index(),now,backTo!=null);
-                if(match!=null&&(best==null||match.priority>best.priority))best=match;
+                if(match!=null&&(best==null||match.priority>best.priority)
+                        &&(batch==null||batch.fits(match.vehicle,b.address())))best=match;
             }
         }
         return best;
@@ -141,12 +142,16 @@ final class FreightMarket{
             if(!db.available()||staged.contains(id))continue;
             var port=get(id);
             if(port==null||!LogisticsMath.canDispatchAt(port.dispatch,now)||(port.droneCount()==0&&port.vesselCount()==0))continue;
-            var plan=best(port,null,now);
-            if(plan==null)continue;
-            var booking=new Booking(now+10,port.address(),plan.i,plan.b.address(),plan.j,plan.lot,plan.vehicle);
-            queue.addLast(booking);staged.add(id);
-            port.bays.outbound[plan.i]+=plan.lot.amount();
-            db.reserve(booking.b,booking.j,booking.cargo.amount());
+            var batch=port.new DispatchBatch();
+            while(batch.available()){
+                var plan=best(port,null,now,batch);
+                if(plan==null)break;
+                var booking=new Booking(now+10,port.address(),plan.i,plan.b.address(),plan.j,plan.lot,plan.vehicle);
+                batch.reserve(booking.vehicle,booking.b);
+                queue.addLast(booking);staged.add(id);
+                port.bays.outbound[plan.i]+=plan.lot.amount();
+                db.reserve(booking.b,booking.j,booking.cargo.amount());
+            }
         }
         offers.clear();
     }
@@ -158,7 +163,7 @@ final class FreightMarket{
         TowerBE old=ref==null?null:ref.get();
         if(old!=null)old.bays.outbound[book.i]=Math.max(0,old.bays.outbound[book.i]-book.cargo.amount());
         if(!db.available()||a==null||b==null||!book.a.equals(a.address())||!book.b.equals(b.address())
-                ||!LogisticsMath.canDispatchAt(a.dispatch,now))return;
+                ||!a.canDepart(now))return;
         var check=check(a,book.i,b,book.j,now,false);
         if(check==null||check.vehicle!=book.vehicle||!check.lot.same(book.cargo)
             ||check.lot.amount()<book.cargo.amount()||book.cargo.amount()<Math.max(a.bays.rules[book.i].minimum,
@@ -172,7 +177,7 @@ final class FreightMarket{
         if(!a.bays.take(book.i,book.cargo))return;
         a.removeItem(slot,1);
         if(book.vehicle==Vehicle.WARP)a.removeItem(SLOT_WARP,2);
-        job.orbital=a.debit(book.vehicle.fuel(book.a.distance(book.b)),book.vehicle==Vehicle.WARP);a.dispatch=now;
+        job.orbital=a.depart(book.vehicle,book.b,now);
         a.bays.rules[book.i].served=now;b.bays.rules[book.j].served=now;
         a.setChanged();b.setChanged();db.launch(job);
     }
@@ -182,7 +187,7 @@ final class FreightMarket{
             ||!LogisticsMath.canDispatchAt(a.dispatch,now))return false;
         var b=get(t.base.seal());
         if(b==null||!t.base.equals(b.address()))return false;
-        var m=best(a,b,now);
+        var m=best(a,b,now,null);
         if(m==null||m.vehicle!=t.vehicle||!a.bays.take(m.i,m.lot))return false;
         a.debit(m.vehicle.landing(),false);a.dispatch=now;a.bays.rules[m.i].served=now;b.bays.rules[m.j].served=now;
         a.setChanged();b.setChanged();t.lane=a.bays.rules[m.i].lane;

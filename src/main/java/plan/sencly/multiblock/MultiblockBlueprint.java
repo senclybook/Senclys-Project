@@ -141,6 +141,8 @@ public final class MultiblockBlueprint {
         "sencly:grid_power_inlet","sencly:transit_power_inlet");
     private final String id,controllerId;
     private final List<List<Slot>> stages;
+    private final List<Set<Slot>> stageIndex;
+    private final Slot[] extensions;
     private final int version;
     private final int maxTiers;
 
@@ -149,8 +151,13 @@ public final class MultiblockBlueprint {
         this.controllerId=controllerId;
         this.version=version;
         this.stages=variants.stream().map(List::copyOf).toList();
+        this.stageIndex=stages.stream().map(Set::copyOf).toList();
         this.maxTiers=stages.size();
         if(maxTiers<1||maxTiers>4)throw new IllegalArgumentException(id);
+        extensions=new Slot[maxTiers];
+        for(int i=1;i<maxTiers;i++){
+            for(var slot:stages.get(i))if(slot.material()&&!stageIndex.get(i-1).contains(slot))extensions[i]=slot;
+        }
     }
     static MultiblockBlueprint design(String name,String controller,int n,java.util.function.IntFunction<List<Slot>> draw){
         List<List<Slot>> stages=new ArrayList<>();
@@ -175,6 +182,7 @@ public final class MultiblockBlueprint {
     public int version(){return version;}
     public int maxTiers(){return maxTiers;}
     public List<Slot> slotsForTiers(int n){return stages.get(Math.clamp(n,1,maxTiers)-1);}
+    boolean contains(int tier,Slot slot){return tier>0&&tier<=maxTiers&&stageIndex.get(tier-1).contains(slot);}
     public List<Integer> layers(int n){return slotsForTiers(n).stream().map(Slot::ly).distinct().sorted().toList();}
     public String dimensionsLabel(){return dimensions(1);}
     public String dimensions(int tiers){
@@ -217,6 +225,28 @@ public final class MultiblockBlueprint {
             INDUCTION_FURNACE,WASH_PLANT,LITHOGRAPHY_ARRAY,SHIPYARD,MINING_FIELD,ORBITAL_LINE,
             PLANETARY_TOWER,BLAST_STACK,FRACTIONATOR,REACTION_PLANT,PROCESSING_ARRAY,INTERSTELLAR_TOWER,
             FUSION_STATION,RAIL_EJECTOR,RAY_RECEIVER,VERTICAL_SILO,ARTIFICIAL_STAR);
+    /** Existing revision-two stacks can grow from their original roof or loading bay. */
+    private static final Map<String,List<MultiblockBlueprint>> ANCHORS=Map.of(
+        CHEMICAL_TOWER.id,List.of(CHEMICAL_TOWER,FactoryShapes.tower(true,2),FactoryShapes.tower(true,3),FactoryShapes.tower(true,4)),
+        ORBITAL_LINE.id,List.of(ORBITAL_LINE,FactoryShapes.line(2),FactoryShapes.line(3),FactoryShapes.line(4)));
+    public int anchor(){
+        var list=ANCHORS.get(id);
+        return list==null?1:Math.max(1,1+list.indexOf(this));
+    }
+    MultiblockBlueprint anchored(int number){
+        var list=ANCHORS.get(id);
+        return version!=VERSION||list==null||number<1||number>list.size()?this:list.get(number-1);
+    }
+    /** Called only after the saved design has failed. Never accept an isolated roof or port. */
+    MultiblockBlueprint compatible(Pos at,BlockProbe probe){
+        if(version==VERSION)for(var alt:ANCHORS.getOrDefault(id,List.of())){
+            if(alt==this)continue;
+            for(var facing:Facing.values()){
+                if(alt.possible(at,facing,alt.anchor(),probe))return alt;
+            }
+        }
+        return this;
+    }
     public static MultiblockBlueprint byId(String id){
         for(var b:ALL) if(b.id.equals(id)||b.controllerId.equals(id)||b.path().equals(id))return b;
         return null;
@@ -264,7 +294,11 @@ public final class MultiblockBlueprint {
 
     /** A single mismatched material rules out the entire variant. No missing-list allocation. */
     boolean possible(Pos origin,Facing facing,int tiers,BlockProbe probe){
+        // Check one new part before walking the large common base of a starport.
+        Slot extra=extensions[tiers-1];
+        if(extra!=null&&!accepts(extra,probe.blockAt(extra.place(origin,facing))))return false;
         for(Slot s:slotsForTiers(tiers)){
+            if(s==extra)continue;
             if(!accepts(s,probe.blockAt(s.place(origin,facing))))return false;
         }
         return true;

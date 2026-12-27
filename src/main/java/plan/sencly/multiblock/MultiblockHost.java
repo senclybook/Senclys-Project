@@ -20,6 +20,12 @@ public interface MultiblockHost {
     Facing preferredFacing();
     UUID factoryTeam();
     CheckResult checkAndUpdate(ServerLevel level);
+    /** Explicit surveys and construction commits bypass the idle retry timer. */
+    default CheckResult refreshNow(ServerLevel level) {
+        var pending = watch(this);
+        if (pending != null) pending.retry.reset();
+        return checkAndUpdate(level);
+    }
     IItemHandler multiblockItems();
     default IItemHandler serviceIntake(){return null;}
     int receiveMultiblockEnergy(int maxReceive,boolean simulate);
@@ -44,6 +50,7 @@ public interface MultiblockHost {
     }
 
     String VERSION_KEY="SenclySiteVersion";
+    String ANCHOR_KEY="SenclySiteAnchor";
     static int version(MultiblockHost host){return ((BlockEntity)host).getPersistentData().getInt(VERSION_KEY);}
     static void stamp(MultiblockHost host,int version){
         BlockEntity be=(BlockEntity)host;
@@ -52,7 +59,7 @@ public interface MultiblockHost {
         Active.SITES.remove(host);
     }
     static String required(MultiblockBlueprint bp,int tiers){
-        return plan.sencly.research.ProductionPolicy.formation(bp,tiers);
+        return plan.sencly.research.ProductionPolicy.formation(bp.anchored(1),tiers);
     }
     static boolean permitted(ServerLevel world,MultiblockHost host,MultiblockBlueprint bp,int tiers){
         if(bp.version()==1&&version(host)==1)return true;
@@ -61,7 +68,7 @@ public interface MultiblockHost {
 
     final class Active {
         private Active(){}
-        private record Site(MultiblockBlueprint design,CheckResult check,long refreshed,Map<BlockPos,Role> ports){}
+        private record Site(MultiblockBlueprint design,CheckResult check,SiteChanges.Watch watch,Map<BlockPos,Role> ports){}
         private static final Map<MultiblockHost,Site> SITES=Collections.synchronizedMap(new WeakHashMap<>());
     }
 
@@ -70,7 +77,11 @@ public interface MultiblockHost {
             var old=host.blueprint().historic();
             if(old!=null)return old;
         }
-        return host.blueprint();
+        return host.blueprint().anchored(((BlockEntity)host).getPersistentData().getInt(ANCHOR_KEY));
+    }
+    static SiteChanges.Watch watch(MultiblockHost host){
+        var site=Active.SITES.get(host);
+        return site==null?null:site.watch();
     }
     static CheckResult active(MultiblockHost host){
         var site=Active.SITES.get(host);
@@ -111,6 +122,8 @@ public interface MultiblockHost {
             return new CheckResult(false,preferred,1,List.of(),List.of(),
                 List.of(new Mismatch(at,Role.CONTROLLER,current.controllerId(),true)));
         var old=Active.SITES.get(host);
+        var idle=old!=null && old.design()==bp ? old.watch() : null;
+        if(idle!=null && !idle.retry.due(world.getGameTime()))return old.check();
         var facing=preferred==null?Facing.NORTH:preferred;
         CheckResult check=null;
         if(old!=null&&old.design()==bp&&old.check().formed()){
@@ -126,10 +139,14 @@ public interface MultiblockHost {
             }
         }
         if(check==null||!check.formed()){
-            // Repeatedly polling an empty terminal must not scan all four 35-block footprints.
-            if(old!=null&&old.design()==bp&&!old.check().formed()&&version!=0
-                    &&world.getGameTime()-old.refreshed()<100&&!bp.possible(at,probe))return old.check();
             check=bp.validate(at,facing,probe);
+            if(!check.formed()){
+                var compatible=bp.compatible(at,probe);
+                if(compatible!=bp){
+                    bp=compatible;
+                    check=bp.validate(at,facing,probe);
+                }
+            }
         }
         if(version==0&&current.historic()!=null&&!check.formed()){
             var historic=current.historic();
@@ -139,8 +156,16 @@ public interface MultiblockHost {
                 bp=historic;check=before;stamp(host,1);
             }
         }
-        if(check.formed()&&!permitted(world,host,bp,check.tiers()))
+        if(check.formed()&&!permitted(world,host,bp,check.tiers())){
+            // An unresearched extension must not disable a permitted, intact base on reload.
+            var denied=check;
             check=check.reject(at,Role.CONTROLLER,bp.controllerId());
+            for(int t=denied.tiers()-1;t>=1;t--){
+                if(!permitted(world,host,bp,t)||!bp.possible(at,denied.facing(),t,probe))continue;
+                check=bp.checkOrientation(at,denied.facing(),t,probe);
+                if(check.formed())break;
+            }
+        }
         var ports=new LinkedHashMap<BlockPos,Role>();
         if(check.formed()){
             final Facing direction=check.facing();
@@ -185,8 +210,18 @@ public interface MultiblockHost {
             if(entity instanceof MultiblockBlocks.EnergyHatchBE hatch)hatch.bind(origin);
             if(entity instanceof MultiblockBlocks.ItemHatchBE bus)bus.bind(origin,e.getValue());
         }
+        if(check.formed()&&bp!=activeDesign(host)){
+            var be=(BlockEntity)host;
+            be.getPersistentData().putInt(ANCHOR_KEY,bp.anchor());
+            be.setChanged();
+        }
         if(check.formed()&&version(host)==0)stamp(host,bp.version());
-        Active.SITES.put(host,new Active.Site(bp,check,world.getGameTime(),Map.copyOf(ports)));
+        if(check.formed())idle=null;
+        else {
+            if(idle==null)idle=SiteChanges.observe(world,origin,current);
+            idle.retry.failed(world.getGameTime());
+        }
+        Active.SITES.put(host,new Active.Site(bp,check,idle,Map.copyOf(ports)));
         // Send capability invalidations only after ownership is visible to adjacent automation.
         if(!ports.isEmpty()&&(old==null||!ports.equals(old.ports()))){
             for(var p:ports.keySet())world.invalidateCapabilities(p);

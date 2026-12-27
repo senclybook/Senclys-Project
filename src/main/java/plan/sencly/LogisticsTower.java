@@ -48,9 +48,11 @@ import net.neoforged.neoforge.items.wrapper.InvWrapper;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredItem;
 import plan.sencly.LogisticsMath.Mode;
+import plan.sencly.LogisticsMath.Vehicle;
 import plan.sencly.multiblock.MultiblockBlocks;
 import plan.sencly.multiblock.MultiblockBlueprint;
 import plan.sencly.multiblock.MultiblockHost;
+import plan.sencly.multiblock.TierBenefits;
 
 /** Tower inventories and physical interfaces. All flights are committed by FreightNetwork on the server thread. */
 public final class LogisticsTower {
@@ -192,7 +194,7 @@ public final class LogisticsTower {
                     sp.displayClientMessage(Component.translatable("freight.sencly.sealed"),true);
                 return;
             }
-            if(!be.checkAndUpdate(sp.serverLevel()).formed()){
+            if(!be.refreshNow(sp.serverLevel()).formed()){
                 MultiblockBlocks.ProjectorItem.inspect(sp.serverLevel(),sp,pos,be);return;
             }
             sp.openMenu(be);
@@ -253,6 +255,37 @@ public final class LogisticsTower {
             Arrays.fill(bays.outbound,0);
         }
         int energy,orbital;
+        private int freightTier=1,freightCells;
+        private long lastBatch=Long.MIN_VALUE;
+        private int departures;
+
+        int dispatchCost(Vehicle vehicle,FreightAddress target){
+            return TierBenefits.cost(vehicle.fuel(address().distance(target)),freightTier);
+        }
+        /** Short-lived booking budget. Inventory, FE and carriers still move only on launch. */
+        final class DispatchBatch {
+            private int free=freightTier,fe=energy,drones=droneCount(),vessels=vesselCount();
+            private int warps=getItem(SLOT_WARP).getCount()/2;
+            boolean available(){return free>0&&fe>0&&(drones>0||vessels>0);}
+            boolean fits(Vehicle v,FreightAddress to){
+                return (v.vessel()?vessels>0:drones>0)&&(v!=Vehicle.WARP||warps>0)&&fe>=dispatchCost(v,to);
+            }
+            void reserve(Vehicle v,FreightAddress to){
+                free--;fe-=dispatchCost(v,to);
+                if(v.vessel())vessels--;else drones--;
+                if(v==Vehicle.WARP)warps--;
+            }
+        }
+        boolean canDepart(long now){
+            return LogisticsMath.canDispatchAt(dispatch,now)
+                ||dispatch==now&&lastBatch==now&&departures<freightTier;
+        }
+        boolean depart(Vehicle vehicle,FreightAddress target,long now){
+            boolean certified=debit(dispatchCost(vehicle,target),vehicle==Vehicle.WARP);
+            departures=lastBatch==now?departures+1:1;
+            lastBatch=dispatch=now;
+            return certified;
+        }
         @Override public void fromOrbit(UUID owner,int accepted){
             if(isInterstellar()&&formed&&owner!=null&&owner.equals(team)&&accepted>0){
                 orbital=Math.min(energy,orbital+accepted);setChanged();
@@ -280,7 +313,7 @@ public final class LogisticsTower {
         }
 
         int maxInputRate() {
-            return isInterstellar() ? LogisticsMath.ILS_MAX_IN : LogisticsMath.PLS_MAX_IN;
+            return isInterstellar() ? TierBenefits.freightInput(LogisticsMath.ILS_MAX_IN,freightTier,freightCells) : LogisticsMath.PLS_MAX_IN;
         }
 
         int droneCount() {
@@ -308,6 +341,10 @@ public final class LogisticsTower {
             formed = res.formed();
             missingCount = res.mismatches().size();
             lastFacing = res.facing();
+            boolean port=formed&&isInterstellar()&&MultiblockHost.version(this)==MultiblockBlueprint.VERSION;
+            freightTier=port?res.tiers():1;
+            freightCells=port?TierBenefits.freightCells(MultiblockHost.toPos(worldPosition),lastFacing,
+                pos->MultiblockHost.blockIdAt(server,MultiblockHost.toBlockPos(pos))):0;
             MultiblockVisual.setFormed(server, worldPosition, formed,lastFacing);
             if (changed) setChanged();
             return res;
@@ -349,6 +386,7 @@ public final class LogisticsTower {
         void writeJade(CompoundTag data){
             data.putBoolean("Formed",formed);data.putInt("Missing",missingCount);
             data.putBoolean("ILS",isInterstellar());data.putInt("Energy",energy);
+            data.putInt("FreightTier",freightTier);data.putInt("FreightCells",freightCells);
             data.putInt("Capacity",maxEnergy());data.putInt("Drones",droneCount());data.putInt("Vessels",vesselCount());
             int supply=0,demand=0;
             for(int i=0;i<FreightSlots.SLOTS;i++)if(bays.enabled(i)){
@@ -417,7 +455,7 @@ public final class LogisticsTower {
             if (!canReceive() || amount <= 0) return 0;
             long now=level.getGameTime();
             int used=receivedTick==now?received:0;
-            int accepted=Math.min(Math.min(amount,maxInputRate()-used),maxEnergy()-energy);
+            int accepted=Math.clamp(Math.min(amount,maxInputRate()-used),0,maxEnergy()-energy);
             if(!simulate&&accepted>0){energy+=accepted;received=used+accepted;receivedTick=now;setChanged();}
             return accepted;
         }
@@ -438,6 +476,7 @@ public final class LogisticsTower {
             tripsTotal=Math.max(0,tag.getInt("Trips"));
             oldReceipt=Math.clamp(tag.getInt("TitaniumReceived"),0,16);
             dispatch=tag.contains("LastDispatchTick")?tag.getLong("LastDispatchTick"):Long.MIN_VALUE;
+            lastBatch=Long.MIN_VALUE;departures=0;
             if(!tag.contains("FreightSchema")){
                 items.set(SLOT_DRONES,items.set(6,ItemStack.EMPTY));
                 items.set(SLOT_VESSELS,items.set(7,ItemStack.EMPTY));

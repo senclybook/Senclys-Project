@@ -274,7 +274,7 @@ final class Substation {
      * once the 9x9x9 MultiblockBlueprint.ARTIFICIAL_STAR containment sphere is formed.
      */
     static final class StarUnit extends Unit implements MultiblockHost {
-        private static final int REACTOR_GEN = 192_000;
+        private int coolingLoops; // Derived on validation only. Never persisted as an installed upgrade.
         private static final int REACTOR_CAP = 4_000_000;
         private static final int REACTOR_EXPORT = 256_000;
         boolean formed;
@@ -304,12 +304,13 @@ final class Substation {
         @Override public boolean isEnergyProducer() { return true; }
         @Override public int extractMultiblockEnergy(int maxExtract, boolean simulate) { return extractEnergy(maxExtract, simulate); }
         @Override boolean reactorFormed() { return formed; }
-        @Override int effectiveGeneration() { return formed ? REACTOR_GEN : generation; }
+        @Override int effectiveGeneration() { return formed ? StarCooling.generation(coolingLoops) : generation; }
         @Override int capacity() { return formed ? REACTOR_CAP : super.capacity(); }
         @Override int maxExport() { return formed ? REACTOR_EXPORT : super.maxExport(); }
 
         @Override public MultiblockBlueprint.CheckResult checkAndUpdate(ServerLevel world) {
             if (!world.hasChunksAt(worldPosition.offset(-9, -4, -9), worldPosition.offset(9, 10, 9))) {
+                coolingLoops = 0;
                 nextCheck = world.getGameTime() + 20;
                 return new MultiblockBlueprint.CheckResult(formed, front, 1, java.util.List.of(), java.util.List.of(), java.util.List.of());
             }
@@ -318,6 +319,8 @@ final class Substation {
             boolean changed = formed != res.formed() || front != res.facing();
             formed = res.formed();
             front = res.facing();
+            coolingLoops = formed ? StarCooling.count(MultiblockHost.toPos(worldPosition), front,
+                pos -> MultiblockHost.blockIdAt(world, MultiblockHost.toBlockPos(pos))) : 0;
             nextCheck = world.getGameTime() + (formed ? 80 : 25);
             if (!wasFormed && formed) {
                 var center = MultiblockHost.toBlockPos(front.toWorld(MultiblockHost.toPos(worldPosition), 0, 3, 4));
@@ -378,6 +381,8 @@ final class Substation {
         }
 
         @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider p) {
+            coolingLoops = 0;
+            nextCheck = Long.MIN_VALUE;
             formed = tag.getBoolean("Formed");
             try { front = MultiblockBlueprint.Facing.valueOf(tag.getString("Front")); }
             catch (IllegalArgumentException ignored) {}

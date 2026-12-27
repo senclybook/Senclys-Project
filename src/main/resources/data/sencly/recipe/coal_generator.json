@@ -4,11 +4,11 @@
   "pattern": [
     "ICI",
     "MFM",
-    "IRI"
+    "IHI"
   ],
   "key": {
     "I": {
-      "item": "minecraft:iron_ingot"
+      "item": "create:iron_sheet"
     },
     "C": {
       "item": "sencly:coil"
@@ -19,8 +19,8 @@
     "F": {
       "item": "minecraft:furnace"
     },
-    "R": {
-      "item": "minecraft:redstone"
+    "H": {
+      "item": "sencly:machine_frame"
     }
   },
   "result": {

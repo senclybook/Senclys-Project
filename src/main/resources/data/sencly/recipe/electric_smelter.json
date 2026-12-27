@@ -2,16 +2,16 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "pattern": [
-    " C ",
+    " W ",
     "IFI",
-    " C "
+    " W "
   ],
   "key": {
-    "C": {
-      "item": "minecraft:copper_ingot"
+    "W": {
+      "item": "sencly:copper_wire"
     },
     "I": {
-      "item": "minecraft:iron_ingot"
+      "item": "create:iron_sheet"
     },
     "F": {
       "item": "minecraft:blast_furnace"

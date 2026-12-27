@@ -1,0 +1,24 @@
+{
+  "type": "sencly:assembly",
+  "ticks": 60,
+  "category": "redstone",
+  "pattern": [
+    "WG",
+    "RW"
+  ],
+  "key": {
+    "W": {
+      "item": "sencly:copper_wire"
+    },
+    "G": {
+      "item": "minecraft:glass"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    }
+  },
+  "result": {
+    "id": "sencly:power_cable",
+    "count": 16
+  }
+}

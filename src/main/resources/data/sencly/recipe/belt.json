@@ -6,11 +6,11 @@
     "PCP"
   ],
   "key": {
-    "C": {
-      "item": "minecraft:copper_ingot"
-    },
     "N": {
       "item": "minecraft:iron_nugget"
+    },
+    "C": {
+      "item": "minecraft:copper_ingot"
     },
     "P": {
       "tag": "minecraft:planks"
@@ -18,6 +18,6 @@
   },
   "result": {
     "id": "sencly:belt",
-    "count": 12
+    "count": 8
   }
 }

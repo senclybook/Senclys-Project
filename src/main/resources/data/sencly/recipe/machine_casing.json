@@ -8,10 +8,10 @@
   ],
   "key": {
     "I": {
-      "item": "minecraft:iron_ingot"
+      "item": "create:iron_sheet"
     },
     "C": {
-      "item": "minecraft:copper_ingot"
+      "item": "create:copper_sheet"
     },
     "F": {
       "item": "sencly:machine_frame"

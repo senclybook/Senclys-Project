@@ -3,7 +3,7 @@
   "category": "redstone",
   "pattern": [
     "GGG",
-    "CRC",
+    "CLC",
     " F "
   ],
   "key": {
@@ -11,10 +11,10 @@
       "item": "minecraft:glass"
     },
     "C": {
-      "item": "minecraft:copper_ingot"
+      "item": "sencly:coil"
     },
-    "R": {
-      "item": "minecraft:redstone"
+    "L": {
+      "item": "sencly:circuit"
     },
     "F": {
       "item": "sencly:machine_frame"

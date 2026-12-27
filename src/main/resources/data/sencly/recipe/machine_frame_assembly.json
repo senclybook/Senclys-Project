@@ -1,0 +1,21 @@
+{
+  "type": "sencly:assembly",
+  "ticks": 80,
+  "category": "redstone",
+  "pattern": [
+    "IA",
+    "AI"
+  ],
+  "key": {
+    "I": {
+      "item": "create:iron_sheet"
+    },
+    "A": {
+      "item": "create:andesite_alloy"
+    }
+  },
+  "result": {
+    "id": "sencly:machine_frame",
+    "count": 4
+  }
+}

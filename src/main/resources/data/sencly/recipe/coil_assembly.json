@@ -1,0 +1,24 @@
+{
+  "type": "sencly:assembly",
+  "ticks": 70,
+  "category": "redstone",
+  "pattern": [
+    "WS",
+    "NW"
+  ],
+  "key": {
+    "W": {
+      "item": "sencly:copper_wire"
+    },
+    "S": {
+      "item": "create:shaft"
+    },
+    "N": {
+      "item": "minecraft:iron_nugget"
+    }
+  },
+  "result": {
+    "id": "sencly:coil",
+    "count": 2
+  }
+}

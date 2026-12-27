@@ -2,18 +2,21 @@
   "type": "sencly:research_shaped",
   "category": "redstone",
   "pattern": [
-    " R ",
-    "CGC"
+    "WRW",
+    "GBG"
   ],
   "key": {
+    "W": {
+      "item": "sencly:copper_wire"
+    },
     "R": {
       "item": "minecraft:redstone"
     },
-    "C": {
-      "item": "minecraft:copper_ingot"
-    },
     "G": {
       "item": "minecraft:glass"
+    },
+    "B": {
+      "item": "sencly:coated_board"
     }
   },
   "result": {

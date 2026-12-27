@@ -1,0 +1,24 @@
+{
+  "type": "sencly:assembly",
+  "ticks": 90,
+  "category": "redstone",
+  "pattern": [
+    "IC",
+    "CS"
+  ],
+  "key": {
+    "I": {
+      "item": "create:iron_sheet"
+    },
+    "C": {
+      "item": "sencly:coil"
+    },
+    "S": {
+      "item": "create:shaft"
+    }
+  },
+  "result": {
+    "id": "sencly:motor",
+    "count": 2
+  }
+}

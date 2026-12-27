@@ -2,13 +2,16 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "pattern": [
-    " R ",
-    "RCR",
-    " R "
+    "RGR",
+    "C C",
+    " G "
   ],
   "key": {
     "C": {
-      "item": "minecraft:copper_block"
+      "item": "create:copper_sheet"
+    },
+    "G": {
+      "item": "minecraft:gold_ingot"
     },
     "R": {
       "item": "minecraft:redstone"
@@ -16,6 +19,6 @@
   },
   "result": {
     "id": "oritech:electrum_ingot",
-    "count": 1
+    "count": 2
   }
 }

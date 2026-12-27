@@ -2,22 +2,19 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "pattern": [
-    " W ",
-    "CFC",
-    "IRI"
+    "ICI",
+    "CFR",
+    "ICI"
   ],
   "key": {
-    "W": {
-      "item": "sencly:coil"
+    "I": {
+      "item": "create:iron_sheet"
     },
     "C": {
-      "item": "minecraft:copper_ingot"
+      "item": "sencly:coil"
     },
     "F": {
-      "item": "minecraft:furnace"
-    },
-    "I": {
-      "item": "minecraft:iron_ingot"
+      "item": "sencly:machine_frame"
     },
     "R": {
       "item": "minecraft:redstone"

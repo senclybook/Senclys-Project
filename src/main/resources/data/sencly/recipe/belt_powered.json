@@ -17,11 +17,11 @@
       "item": "create:shaft"
     },
     "D": {
-      "item": "minecraft:copper_ingot"
+      "item": "create:copper_sheet"
     }
   },
   "result": {
     "id": "sencly:belt",
-    "count": 32
+    "count": 64
   }
 }

@@ -2,19 +2,19 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "pattern": [
-    " S ",
+    " C ",
     "IFI",
-    " S "
+    " C "
   ],
   "key": {
-    "F": {
-      "item": "minecraft:furnace"
+    "C": {
+      "item": "create:copper_sheet"
     },
     "I": {
-      "item": "minecraft:iron_ingot"
+      "item": "create:iron_sheet"
     },
-    "S": {
-      "item": "create:copper_sheet"
+    "F": {
+      "item": "minecraft:furnace"
     }
   },
   "result": {

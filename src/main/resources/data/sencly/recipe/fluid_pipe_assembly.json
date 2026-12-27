@@ -1,0 +1,24 @@
+{
+  "type": "sencly:assembly",
+  "ticks": 60,
+  "category": "redstone",
+  "pattern": [
+    "CI",
+    "WC"
+  ],
+  "key": {
+    "C": {
+      "item": "create:copper_sheet"
+    },
+    "I": {
+      "item": "create:iron_sheet"
+    },
+    "W": {
+      "item": "sencly:copper_wire"
+    }
+  },
+  "result": {
+    "id": "sencly:fluid_pipe",
+    "count": 16
+  }
+}

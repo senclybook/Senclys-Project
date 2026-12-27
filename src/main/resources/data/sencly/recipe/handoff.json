@@ -20,7 +20,7 @@
       "item": "minecraft:redstone"
     },
     "E": {
-      "item": "minecraft:oak_slab"
+      "tag": "minecraft:wooden_slabs"
     }
   },
   "result": {

@@ -7,14 +7,14 @@
     "IGI"
   ],
   "key": {
-    "F": {
-      "item": "sencly:machine_frame"
+    "I": {
+      "item": "create:iron_sheet"
     },
     "G": {
       "item": "minecraft:glass"
     },
-    "I": {
-      "item": "minecraft:iron_ingot"
+    "F": {
+      "item": "sencly:machine_frame"
     }
   },
   "result": {

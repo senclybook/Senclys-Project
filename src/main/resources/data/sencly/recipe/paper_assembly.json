@@ -1,0 +1,24 @@
+{
+  "type": "sencly:assembly",
+  "ticks": 50,
+  "category": "misc",
+  "pattern": [
+    "PL",
+    "SP"
+  ],
+  "key": {
+    "P": {
+      "tag": "minecraft:planks"
+    },
+    "L": {
+      "tag": "minecraft:logs"
+    },
+    "S": {
+      "item": "minecraft:stick"
+    }
+  },
+  "result": {
+    "id": "minecraft:paper",
+    "count": 12
+  }
+}

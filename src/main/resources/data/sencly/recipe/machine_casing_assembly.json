@@ -1,0 +1,27 @@
+{
+  "type": "sencly:assembly",
+  "ticks": 90,
+  "category": "building",
+  "pattern": [
+    "IC",
+    "FA"
+  ],
+  "key": {
+    "I": {
+      "item": "create:iron_sheet"
+    },
+    "C": {
+      "item": "create:copper_sheet"
+    },
+    "F": {
+      "item": "sencly:machine_frame"
+    },
+    "A": {
+      "item": "create:andesite_alloy"
+    }
+  },
+  "result": {
+    "id": "sencly:machine_casing",
+    "count": 8
+  }
+}

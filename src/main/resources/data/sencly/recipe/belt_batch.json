@@ -9,15 +9,15 @@
     "N": {
       "item": "minecraft:iron_nugget"
     },
-    "P": {
-      "tag": "minecraft:planks"
-    },
     "S": {
       "item": "create:copper_sheet"
+    },
+    "P": {
+      "tag": "minecraft:planks"
     }
   },
   "result": {
     "id": "sencly:belt",
-    "count": 24
+    "count": 16
   }
 }

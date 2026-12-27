@@ -11,10 +11,10 @@
       "item": "minecraft:glass"
     },
     "C": {
-      "item": "minecraft:copper_ingot"
+      "item": "sencly:coil"
     },
     "I": {
-      "item": "minecraft:iron_ingot"
+      "item": "create:iron_sheet"
     }
   },
   "result": {

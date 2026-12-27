@@ -149,11 +149,13 @@ final class FlightRoute {
         // The generated pad is centered in a single chunk. With a blocked center no 9x9 area fits
         // inside that chunk. Open at most one adjoining chunk, without retaining a forced ticket.
         int step=(pad.getX()&15)<8?16:-16;
-        for(int dx:new int[]{step,-step}){
-            var side=pad.offset(dx,0,0);
+        int zStep=(pad.getZ()&15)<8?16:-16;
+        for(int[] d:new int[][]{{step,0},{-step,0},{0,zStep},{0,-zStep}}){
+            var side=pad.offset(d[0],0,d[1]);
             if(!dest.getWorldBorder().isWithinBounds(side)||dest.hasChunkAt(side))continue;
             dest.getChunkAt(side);
-            return scan(dest,pad);
+            var hit=scan(dest,pad);
+            if(hit!=null)return hit;
         }
         return null;
     }

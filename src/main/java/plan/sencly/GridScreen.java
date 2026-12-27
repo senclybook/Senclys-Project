@@ -59,7 +59,8 @@ final class GridScreen extends Screen{
         ui.text(tr("diag.gap",gap),12,69,184,gap>0?AMBER:TEAL);
         ui.text(tr("diag.branches",data.getInt("Branches")),198,69,106,FAINT);
         int boost=data.getInt("Protocol");
-        ui.text(boost==0?tr("diag.basic"):tr("diag.boost",boost,amps,boost*100.0/GridPhysics.AMPS),12,82,292,boost>0?BLUE:FAINT);
+        String pct=(boost*100)%GridPhysics.AMPS==0?Integer.toString(boost*100/GridPhysics.AMPS):Double.toString(boost*100.0/GridPhysics.AMPS);
+        ui.text(boost==0?tr("diag.basic"):tr("diag.boost",boost,amps,pct),12,82,292,boost>0?BLUE:FAINT);
         if(x>=6&&x<308&&y>=39&&y<96&&ui.hover==null){
             ui.hover=y<54?tr("diag.peak_help"):y<67?tr("diag.fuse_help"):
                 y<80?tr("diag.gap_help",data.getLong("Demand"),data.getLong("Primary")):tr("diag.boost_help");

@@ -43,7 +43,7 @@ final class FlightChart {
         for(var body:atlas.planets()){
             var world=server.getLevel(ResourceKey.create(Registries.DIMENSION,ResourceLocation.parse(body.dimension())));
             if(world!=null&&Route.get(world).front!=null)fronts|=1<<body.slot();
-            if(team!=null&&Research.hasEvent(origin,team,"touchdown_"+body.slot()))visited|=1<<body.slot();
+            if(body.home()||(team!=null&&Research.hasEvent(origin,team,"touchdown_"+body.slot())))visited|=1<<body.slot();
         }
         if(team!=null){
             var sites=OrbitalCollector.Data.get(server);

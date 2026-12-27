@@ -1,9 +1,10 @@
 """Geometry for the shared factory kit. No pixel editing or external assets required."""
 import json
+from math import prod
 from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parents[2] / "src/main/resources/assets/sencly"
-ASSET = SOURCE
+ASSET = None
 SIDES = ("up", "down", "north", "south", "east", "west")
 ALLOYS = {
     name: "sencly:block/" + name for name in
@@ -37,7 +38,10 @@ def part(x, y, z, X, Y, Z, tex="shell", glow=0, **faces):
     result = {"from": [x, y, z], "to": [X, Y, Z],
               "faces": {side: {"texture": "#" + faces.get(side, tex)} for side in SIDES}}
     if glow:
-        result.update(shade=False, light_emission=glow)
+        # In 1.21.1 the block model deserializer reads ExtraFaceData on an element.
+        # This is a lightmap floor for the aperture only. It never lights adjacent blocks.
+        result.update(shade=False, neoforge_data={"block_light": glow, "sky_light": glow,
+                                                 "ambient_occlusion": False})
     # Neighboring opaque blocks hide faces that lie exactly on the unit boundary.
     for side, coord, boundary in zip(SIDES, (Y, y, z, Z, X, x), (16, 0, 0, 16, 16, 0), strict=True):
         if coord == boundary:
@@ -53,11 +57,38 @@ def model(name, parts, particle="alloy", **extra):
     put("models/block/" + name, {"parent": "minecraft:block/block", "textures": textures, "elements": parts})
 
 
+def machined(name, parts, particle="alloy", **textures):
+    """At export, discard faces buried by one or several abutting boxes."""
+    edges = ((1, True), (1, False), (2, False), (2, True), (0, True), (0, False))
+    for i, box in enumerate(parts):
+        lo, hi = box["from"], box["to"]
+        if not all(0 <= a < b <= 16 for a, b in zip(lo, hi)):
+            raise ValueError((name, "invalid bounds", box))
+        # Non-intersecting solids cannot cover the same area twice on one face.
+        remaining = [prod(hi[k]-lo[k] for k in range(3) if k != axis) for axis, _ in edges]
+        for j, other in enumerate(parts):
+            if i == j:
+                continue
+            lower, upper = other["from"], other["to"]
+            span = [min(hi[k], upper[k])-max(lo[k], lower[k]) for k in range(3)]
+            if min(span) > 0:
+                raise ValueError((name, "intersecting solids", i, j))
+            if min(span) < 0:
+                continue
+            for face, (axis, positive) in enumerate(edges):
+                if (hi if positive else lo)[axis] == (lower if positive else upper)[axis]:
+                    remaining[face] -= prod(span[k] for k in range(3) if k != axis)
+        for side, visible in zip(SIDES, remaining):
+            if visible < 1e-6:
+                box["faces"].pop(side, None)
+    model(name, [box for box in parts if box["faces"]], particle, **textures)
+
+
 def switch(name, generate, condition="working", rotate=True):
     variants = {}
     for active in (0, 1):
         stem = name + ("_active" if active else "")
-        model(stem, generate(bool(active)))
+        machined(stem, generate(bool(active)))
         for rot, direction in enumerate(("north", "east", "south", "west") if rotate else (None,)):
             prefix = "facing=" + direction + "," if rotate else ""
             variants[prefix + condition + "=" + str(bool(active)).lower()] = {
@@ -80,57 +111,97 @@ def cable(name, band):
 
 
 def bank(band):
+    # A new bus bar appears at each grade. The small tabs are passive contacts,
+    # not a fictional state-of-charge display.
     accent = BANDS[band]
-    blocks = [part(0, 0, 0, 16, 2, 16, "carbon"), part(0, 14, 0, 16, 16, 16, "shell", up="hatch")]
+    blocks = [part(0, 0, 0, 16, 2, 16, "carbon"), part(0, 14, 0, 16, 16, 16, "shell", up="lid_dyson")]
     for x in (1, 6, 11):
-        for z in (1, 6, 11):
-            blocks += [part(x, 2, z, x+4, 14, z+4, "alloy"), part(x-.25, 3, z-.25, x+4.25, 5, z+4.25, accent),
-                       part(x-.25, 11, z-.25, x+4.25, 13, z+4.25, accent)]
+        blocks += [part(x, 2, 1, x+4, 4, 15, "titan"), part(x, 4, 1, x+4, 12, 15, "shell"),
+                   part(x, 12, 1, x+4, 14, 15, "titan")]
+    for y in (4, 11):
+        for z in (0, 15):
+            blocks.append(part(1, y, z, 15, y+1, z+1, accent))
+        for x in (0, 15):
+            blocks.append(part(x, y, 1, x+1, y+1, 15, accent))
+    blocks.append(part(3, 5, .5, 13, 11, 1, "carbon"))
     for i in range(band+1):
-        blocks.append(part(5+i*2, 6, 0, 6+i*2, 10, 1, "lamp", 6))
+        x = 7.25-band+i*2
+        blocks.append(part(x, 6, 0, x+1.5, 10, .5, "amber"))
     return blocks
 
 
 def generator(active, mode=0):
-    signal = "lamp" if active else "idle"
-    bed = [part(0, 0, 0, 16, 1.5, 16, "carbon"), part(.5, 1.5, .5, 15.5, 4.5, 15.5, "alloy"),
+    signal = ("state_4" if mode == 3 else "state_heat") if active else "state_1"
+    power = 15 if active else 0
+    bed = [part(0, 0, 0, 16, 1.5, 16, "carbon"),
+           tile(.5, 1.5, .5, 15.5, 4.5, 15.5, "alloy", west="louver", east="louver"),
            part(1, 4.5, 1, 15, 5, 15, BANDS[mode]),
-           part(4, 2, 0, 12, 4, .5, signal, 8 if active else 0)]
+           tile(4, 2, 0, 12, 4, .5, signal, power)]
     if not mode:
-        bed += [part(5, 5, .3, 11, 9, 15.7, "carbon", north="chevron"),
-                part(5, 9, 4, 11, 10, 12, "chevron"), part(7, 10, 1, 9, 11, 4, "amber")]
+        # Split windings and ceramic bushings leave the tap selector visible.
+        bed += [part(5, 5, .5, 11, 9, 15.5, "titan", north="hatch"),
+                tile(5, 9, 3, 11, 10, 12, "shell", up="chevron"),
+                part(7, 10, 4, 9, 11.5, 6, "amber")]
         for x in (1, 11):
-            bed += [part(x, 5, 4, x+4, 15, 12, "ceramic"), part(x+.5, 15, 6, x+3.5, 16, 10, "carbon")]
-            for y in (6, 8, 10, 12):
-                bed.append(part(x-.5, y, 3.5, x+4.5, y+1, 12.5, "brass"))
+            bed += [part(x, 5, 3, x+4, 6, 13, "shell"),
+                    tile(x, 6, 3, x+4, 13, 13, "winding"),
+                    part(x, 13, 3, x+4, 14.5, 13, "shell"),
+                    part(x+.5, 14.5, 6, x+3.5, 16, 10, "titan")]
+    elif mode == 3:
+        # Stellar induction basket around a floating-looking (but supported) lens.
+        bed += [tile(3, 5, 2, 13, 15, 14, "titan", south="panel_dyson"),
+                tile(4, 6, 1.5, 12, 14, 2, "display_power" if active else "display_power_idle", power),
+                tile(3, 15, 2, 13, 16, 14, "shell", up="lid_dyson")]
+        for x in (0, 13):
+            bed += [part(x, 5, 1, x+3, 8, 15, "shell"),
+                    tile(x, 8, 1, x+3, 12, 15, "winding", north="tube_1"),
+                    part(x, 12, 1, x+3, 15, 15, "shell"),
+                    part(x+.5, 15, 2, x+2.5, 16, 14, "violet")]
     else:
-        bed += [part(2, 5, 1, 14, 15, 15, "titan", north="vent", south="vent"),
-                part(3, 6, .5, 13, 14, 1, "vent"), part(6.5, 8, 0, 9.5, 12, .5, signal, active*8)]
-        for z in (2, 7, 12):
-            bed += [part(1, 5, z, 15, 15.5, z+1, BANDS[mode])]
-        for side in (.1, 14.5):
-            bed += [part(side, 6, 1, side+1.4, 7.5, 15, "brass")]
-            if mode > 1:
-                bed.append(part(side, 11, 2, side+1.4, 13, 14, "ceramic"))
+        # A turbine intake and an additional jacket on the combined-cycle model.
+        bed += [tile(2, 5, 1, 14, 14, 15, "titan", north="panel_thermal", south="louver"),
+                tile(2, 14, 1, 14, 15, 15, "shell", up="lid_thermal")]
+        for x in (.5, 14):
+            bed += [part(x, 5, 2, x+1.5, 7, 14, "alloy"),
+                    tile(x, 7, 2, x+1.5, 12, 14, "winding"),
+                    part(x, 12, 2, x+1.5, 14, 14, "shell")]
+        for y in (7, 11):
+            bed.append(part(3, y, .25, 13, y+.75, 1, "titan"))
+        if mode == 2:
+            for z in (3, 7, 11):
+                bed.append(part(1, 15, z, 15, 16, z+2, "tube_0", up="aqua"))
+        else:
+            bed.append(tile(4, 15, 3, 12, 16, 13, "titan", up="perforated"))
     return bed
 
 
 def pipes(name, accent, count, upright):
+    """Separately modelled rails, jacket and end collars with a continuous axis."""
     pieces = []
-    for d in (1, 12):
+
+    def span(x, y, z, X, Y, Z, texture):
         if upright:
-            pieces.append(part(0, d, 0, 16, d+3, 16, "alloy", up="hatch", down="carbon"))
+            pieces.append(part(x, y, z, X, Y, Z, texture))
         else:
-            pieces.append(part(0, 0, d, 16, 16, d+3, "alloy", up="hatch", down="carbon"))
-    for i in range(count):
-        start = i*14/count+1.4
-        end = (i+1)*14/count+.6
-        tex = "ceramic" if i % 2 else accent
-        if upright:
-            pieces.extend([part(start, 0, 1, end, 16, 15, tex), part(start, 6, .8, end, 8, 15.2, "carbon")])
-        else:
-            pieces.extend([part(start, 1, 0, end, 15, 16, tex), part(start, .8, 6, end, 15.2, 8, "carbon")])
-    model(name, pieces)
+            pieces.append(part(x, z, y, X, Z, Y, texture))
+
+    for d in (0, 14):
+        span(0, d, 0, 16, d+2, 16, "titan")
+    if upright:
+        pieces[1]["faces"]["up"]["texture"] = "#lid_chem" if name == "pipe_rack" else "#perforated"
+    if name == "exhaust_duct":
+        pieces.append(tile(1, 2, 1, 15, 14, 15, "louver"))
+        for y in (3, 7, 11):
+            wrap(pieces, 1, y, 0, 15, y+1.5, 1, "alloy")
+    else:
+        for i in range(count):
+            start, end = round(1.3+i*14/count, 3), round((i+1)*14/count+.7, 3)
+            span(start, 2, 1, end, 14, 15, accent if i%2 == 0 else "shell")
+        for z in (0, 15):
+            span(0, 7, z, 16, 9, z+1, "alloy")
+        for x in (0, 15):
+            span(x, 7, 1, x+1, 9, 15, "alloy")
+    machined(name, pieces)
 
 
 def tile(x, y, z, a, b, c, texture, light=0, sides=SIDES, **overrides):
@@ -146,11 +217,15 @@ def textured(name):
 
 def metal_skins():
     for key in ("louver", "mark", "rib", "perforated", "climb", "safety", "winding", "apron",
-                "belt_rubber", "tube_0", "tube_1", "tube_2"):
+                "belt_rubber", "tube_0", "tube_1", "tube_2", "state_heat", "display_heat"):
         ALLOYS[key] = textured(key)
     for kind in ("machine", "chem", "logistics", "dyson", "clean", "thermal"):
         for prefix in ("panel_", "lid_"):
             ALLOYS[prefix + kind] = textured(prefix + kind)
+    # Keep reflected light on metal local to the kit instead of borrowing luminous vanilla blocks.
+    ALLOYS.update(brass=textured("winding"), ceramic=ALLOYS["shell"], idle=textured("state_1"),
+                  aqua=textured("tube_0"), mint=textured("tube_0"), gold=ALLOYS["amber"],
+                  charge=ALLOYS["lamp"], violet=textured("tube_1"))
     for signal in range(5):
         for prefix in ("state_", "display_"):
             ALLOYS[prefix + str(signal)] = textured(prefix + str(signal))
@@ -168,50 +243,74 @@ def deposits():
         })
 
 
+def wrap(parts, u, y, depth, U, Y, back, tex, outside=None):
+    """A complete socket on each horizontal side of an unoriented structural block."""
+    for side, limits in (
+        ("north", (u, y, depth, U, Y, back)), ("south", (16-U, y, 16-back, 16-u, Y, 16-depth)),
+        ("west", (depth, y, 16-U, back, Y, 16-u)), ("east", (16-back, y, u, 16-depth, Y, U))
+    ):
+        box = part(*limits, tex)
+        if outside:
+            box["faces"][side].update(texture="#" + outside, uv=[0, 0, 16, 16])
+        parts.append(box)
+
+
 def skin(name, kind, rail, trim, rear):
     cap, shell = "lid_" + kind, "panel_" + kind
+    # A continuous base/shadow gap and cap bridge adjacent casings. The middle panels
+    # are set in 1/2 unit; the lips never extend through a neighbouring block.
     blocks = [
-        tile(.3, 1, .3, 15.7, 15, 15.7, rail, north=shell, south=rear, west=shell, east=cap),
         part(0, 0, 0, 16, 1, 16, "carbon", down="louver"),
-        part(0, 15, 0, 16, 16, 16, rail, up=cap),
-        part(.15, 12, .15, 15.85, 13.1, 15.85, trim),
+        part(0, 15, 0, 16, 16, 16, "titan", up=cap),
+        tile(.5, 1, .5, 15.5, 15, 15.5, rail, north=shell, south=rear, west=shell, east=shell),
     ]
-    for x in (0, 14.5):
-        for z in (0, 14.5):
-            blocks.append(part(x, 1, z, x+1.5, 15, z+1.5, rail))
-    if kind == "logistics":
-        blocks.extend([part(3, 3, 0, 13, 4.8, .3, "carbon"),
-                       part(4, 3.5, 0, 9.7, 4, .55, "lamp", 5)])
-    if kind == "dyson":
-        blocks.extend([part(4, 1, 0, 5, 15, .29, "winding"),
-                       part(11, 1, 0, 12, 15, .29, "winding")])
-    if kind == "chem":
-        blocks.extend([part(3, 2, 0, 13, 3, .45, "tube_0"), part(3, 2, 15.55, 13, 3, 16, "tube_0")])
-    model(name, blocks, shell)
+    wrap(blocks, 1, 12.75, 0, 15, 14.25, .5, rail)
+    wrap(blocks, 2, 1.25, 0, 14, 2.25, .5, trim)
+    if kind in ("dyson", "chem"):
+        for x in (1, 13.5):
+            wrap(blocks, x, 2.25, 0, x+1.5, 12.75, .5, "winding" if kind == "dyson" else "tube_0")
+    machined(name, blocks, shell)
 
 
 def ports():
-    colors = ("brass", "blue", "aqua", "violet", "gold", "mint", "amber", "blue", "blue", "violet",
-              "violet", "white", "amber")
     names = ("energy_hatch", "plant_power_inlet", "grid_power_inlet", "transit_power_inlet", "generator_bus",
              "input_bus", "output_bus", "liquid_inlet", "liquid_outlet", "gas_inlet", "gas_outlet",
              "item_hatch", "service_panel")
-    for name, color in zip(names, colors, strict=True):
+    for index, name in enumerate(names):
         frame = [part(0, 0, 0, 16, 1.5, 16, "carbon", down="decal"),
-                 part(0, 14.5, 0, 16, 16, 16, "alloy", up="decal"),
-                 tile(.25, 1.5, .25, 15.75, 14.5, 15.75, "decal"),
-                 part(.1, 1.6, .1, 15.9, 2.4, 15.9, color)]
-        for x in (0, 14):
-            for z in (0, 14):
-                frame.append(part(x, 1.5, z, x+2, 14.5, z+2, color))
-        model(name, frame, "decal", decal=textured("port_" + name))
+                 part(0, 14.5, 0, 16, 16, 16, "titan", up="decal"),
+                 tile(1.5, 1.5, 1.5, 14.5, 14.5, 14.5, "decal")]
+        if index < 5:
+            # Conductive jaws, with a keyed colour matching the cable insulator.
+            wrap(frame, 2, 12.75, .5, 14, 14.5, 1.5, "shell")
+            wrap(frame, 3, 1.5, .25, 13, 2.5, 1.5, BANDS[index])
+            for x in (1.5, 13.25):
+                wrap(frame, x, 4, 0, x+1.25, 12, 1.5, "winding")
+        elif 7 <= index <= 10:
+            # Octagonal flange with a projecting gasket, recessed orifice and flow mark.
+            sleeve = "tube_0" if index < 9 else "tube_1"
+            wrap(frame, 2, 2, .5, 14, 14, 1.5, "titan", "decal")
+            for y in (1.5, 14):
+                wrap(frame, 4, y, 0, 12, y+.5, 1.5, sleeve)
+            for x in (1.5, 14):
+                wrap(frame, x, 4, 0, x+.5, 12, 1.5, "shell")
+        else:
+            # The bus shutter sits behind the stop bars. A service hatch has one pull.
+            for x in (1.5, 13.25):
+                wrap(frame, x, 2, .25, x+1.25, 14, 1.5, "shell")
+            if name == "service_panel":
+                wrap(frame, 5, 5, 0, 11, 6, 1.5, "alloy")
+            else:
+                wrap(frame, 3, 12.5, 0, 13, 14, 1.5, "safety")
+                wrap(frame, 3, 2, .25, 13, 3.25, 1.5, "carbon")
+        machined(name, frame, "decal", decal=textured("port_" + name))
 
 
 def depots():
     """Warehouse drawer banks and a top-loading field crate. All sides are usable."""
-    common = dict(paint="minecraft:block/orange_concrete", snow="minecraft:block/white_concrete",
-                  rail="minecraft:block/polished_andesite", rotor="sencly:block/warehouse_bottom",
-                  lid="sencly:block/warehouse_top", seal="minecraft:block/light_blue_concrete")
+    common = dict(paint=ALLOYS["amber"], snow=ALLOYS["shell"],
+                  rail=ALLOYS["alloy"], rotor="sencly:block/warehouse_bottom",
+                  lid="sencly:block/warehouse_top", seal=ALLOYS["lamp"])
 
     def save(name, boxes):
         # Remove fully buried faces. Keep the actual exterior at the 16-pixel
@@ -315,7 +414,7 @@ def trusses():
             parts.append(part(.25, 6, .25, 15.75, 10, 15.75, "louver"))
         model(name, parts)
     for name, accent, count, vertical in [
-        ("pipe_rack", "tube_0", 4, False), ("cooling_loop", "aqua", 4, True),
+        ("pipe_rack", "tube_0", 3, True), ("cooling_loop", "aqua", 4, True),
         ("field_coil", "winding", 5, False), ("exhaust_duct", "louver", 2, True),
     ]:
         pipes(name, accent, count, vertical)
@@ -327,18 +426,19 @@ def trusses():
                               part(0, 14, 0, 16, 16, 16, "alloy", up="chevron")])
     model("reaction_tray", [part(4, 0, 4, 12, 16, 12, "winding")]+[
         part(.25, y, .25, 15.75, y+2, 15.75, "titan", up="perforated") for y in (0, 4, 9, 14)])
-    for name, lid, edge, center in [
-        ("silencer", "perforated", "blue", "louver"),
-        ("handoff", "mark", "aqua", "hatch"),
-    ]:
-        body = [tile(.5, .5, .5, 15.5, 15.5, 15.5, center, up=lid, down="carbon"),
-                part(0, 0, 0, 16, 2, 16, "carbon")]
-        for x in [2, 12.5]:
-            body.append(part(x, 1, 0, x+1.5, 16, 16, edge))
-        if name == "handoff":
-            for z in [2, 13]:
-                body.append(part(1, 14, z, 15, 15.8, z+1, "lamp", 7))
-        model(name, body)
+    fins = [part(0, 0, 0, 16, 2, 16, "carbon"),
+            tile(1.5, 2, 1.5, 14.5, 14, 14.5, "louver"),
+            part(0, 14, 0, 16, 16, 16, "shell", up="perforated")]
+    for y in (3, 6, 9, 12):
+        wrap(fins, 1.5, y, 0, 14.5, y+1, 1.5, "alloy")
+    machined("silencer", fins)
+    throat = [part(0, 0, 0, 16, 2, 16, "carbon"),
+              tile(1, 2, 1, 15, 13, 15, "hatch"),
+              part(0, 13, 0, 16, 14, 16, "safety"),
+              part(0, 14, 0, 16, 16, 16, "titan", up="mark")]
+    for x in (1, 13):
+        wrap(throat, x, 2, 0, x+2, 13, 1, "shell")
+    machined("handoff", throat)
     for path in sorted((SOURCE/"models/item").glob("pallet_*.json")):
         n = path.stem.removeprefix("pallet_")
         root = SOURCE if n == "research_glass" else ASSET
@@ -352,39 +452,44 @@ def trusses():
 def liquids():
     for name, index in (("fluid", 0), ("gas", 1)):
         sleeve = "tube_" + str(index)
-        accent = "blue" if not index else "violet"
+        accent = "aqua" if not index else "violet"
         collar = "alloy" if not index else "shell"
         stem = name + "_pipe"
-        join = [part(4, 4, 4, 12, 12, 12, "carbon"),
-                part(3.95, 6, 3.95, 12.05, 10, 12.05, accent),
-                part(6, 3.95, 6, 10, 12.05, 10, accent)]
-        arm = [part(5, 5, 0, 11, 11, 4, sleeve), part(4.5, 4.5, 1, 11.5, 11.5, 2, collar)]
-        model(stem, join, sleeve)
-        model(stem+"_arm", arm, sleeve)
-        model(stem+"_inventory", join+arm+[part(5, 5, 12, 11, 11, 16, sleeve),
-                                           part(4.5, 4.5, 14, 11.5, 11.5, 15, collar)], sleeve)
+        hub = [part(4, 4, 4, 12, 6, 12, "carbon", down=accent),
+               part(4, 6, 4, 12, 10, 12, accent),
+               part(4, 10, 4, 12, 12, 12, "carbon", up=accent)]
+        arm = [part(5, 5, 0, 11, 11, 1, sleeve), part(4.5, 4.5, 1, 11.5, 11.5, 2, collar),
+               part(5, 5, 2, 11, 11, 4, sleeve)]
+        machined(stem, hub, sleeve)
+        machined(stem+"_arm", arm, sleeve)
+        machined(stem+"_inventory", hub+arm+[part(5, 5, 12, 11, 11, 14, sleeve),
+                                              part(4.5, 4.5, 14, 11.5, 11.5, 15, collar),
+                                              part(5, 5, 15, 11, 11, 16, sleeve)], sleeve)
         put("models/item/"+stem, {"parent": "sencly:block/"+stem+"_inventory"})
         tank = [part(0, 0, 0, 16, 2, 16, "carbon", down="port"), part(0, 14, 0, 16, 16, 16, collar, up="port")]
         if index:
             for x in (1, 8.5):
                 for z in (1, 8.5):
-                    tank.extend([part(x, 2, z, x+6.5, 14, z+6.5, "tube_1"),
-                                 part(x-.3, 4, z-.3, x+6.8, 5, z+6.8, accent),
-                                 part(x-.3, 11, z-.3, x+6.8, 12, z+6.8, accent)])
+                    tank.append(tile(x, 2, z, x+6.5, 14, z+6.5, "tube_1"))
+            for y in (4, 11):
+                wrap(tank, 1, y, .25, 15, y+1, 1, "alloy")
         else:
             tank.append(tile(1, 2, 1, 15, 14, 15, "level"))
-            for x in (0, 14):
-                for z in (0, 14):
-                    tank.append(part(x, 2, z, x+2, 14, z+2, collar))
-        model("gas_holder" if index else "fluid_tank", tank, sleeve, port="sencly:block/fluid_port",
-              level="sencly:block/fluid_tank_detail")
-        pump = [part(0, 0, 0, 16, 3, 16, "carbon"), part(.5, 3, 2, 15.5, 13, 14, "rib"),
-                tile(2, 2, 0, 14, 14, 16, sleeve, north="exit", south="entry"),
-                tile(1, 13, 1, 15, 16, 15, accent, up="arrow")]
-        for z in (2, 12):
-            pump.append(part(0, 4, z, 16, 12, z+2, accent))
-        model(name+"_pump", pump, sleeve, exit=textured("port_"+("gas" if index else "liquid")+"_outlet"),
-              entry=textured("port_"+("gas" if index else "liquid")+"_inlet"), arrow="sencly:block/fluid_arrow")
+            for x in (1, 14):
+                wrap(tank, x, 2, 0, x+1, 14, 1, collar)
+        machined("gas_holder" if index else "fluid_tank", tank, sleeve, port=textured("fluid_port"),
+                 level=textured("fluid_tank_detail"))
+        pump = [part(0, 0, 0, 16, 2, 16, "carbon"),
+                tile(1, 2, 2, 15, 14, 14, "rib", west="panel_chem", east="panel_chem"),
+                tile(2, 2, 0, 14, 14, 2, "titan", north="exit"),
+                tile(2, 2, 14, 14, 14, 16, "titan", south="entry"),
+                tile(1, 14, 1, 15, 16, 15, "shell", up="arrow")]
+        for x in (0, 15):
+            for z in (2, 12):
+                pump.append(part(x, 3, z, x+1, 13, z+2, accent))
+        port = "port_"+("gas" if index else "liquid")
+        machined(name+"_pump", pump, sleeve, exit=textured(port+"_outlet"), entry=textured(port+"_inlet"),
+                 arrow=textured("fluid_arrow"))
 
 
 # A model family carries the machine's silhouette. The colored panel carries its state.
@@ -424,79 +529,85 @@ FACES = ("north", "east", "south", "west")
 
 
 def chassis(name, family, accent):
-    front = "perforated" if family in ("drum", "manifold") else "louver"
+    """Shared 2-unit service recess. Only glass, lock bars and lamps are state layers."""
+    science = name in ("matrix_lab", "lithography_array", "sequencer")
+    wet = family in ("column", "manifold", "drum") and not science
+    dock = family in ("dock", "terminal")
+    skin = ("clean" if science else "chem" if wet else "thermal" if family == "kiln" else
+            "logistics" if dock else "dyson" if family == "ring" else "machine")
+    billet = "winding" if family in ("kiln", "ring") else "safety" if dock else accent
+    grille = "perforated" if wet or science else "louver"
     core = [
-        part(0, 0, 0, 16, 1.6, 16, "carbon", down="louver"),
-        part(.15, 1.6, .15, 15.85, 2.4, 15.85, accent),
-        tile(.5, 2.4, .6, 15.5, 5, 15.5, "alloy", north=front, south="perforated"),
-        tile(3, 5, 3, 13, 14, 14, "rib", down="carbon", south=front),
-        part(3.3, 4.7, .45, 12.7, 13, 3.2, "carbon"),
-        part(4, 5, .23, 12, 12.7, 1.4, "alloy"),
-        tile(4.5, 6.3, .19, 11.5, 12.1, .28, "display_0", sides=("north",)),
-        part(4.35, 12.7, .4, 11.65, 13.5, 3.25, "shell"),
+        part(0, 0, 0, 16, 1.5, 16, "carbon", down="perforated"),
+        part(.5, 1.5, .5, 15.5, 2.25, 15.5, accent),
+        tile(.25, 2.25, .5, 15.75, 4.5, 15.5, "titan", north=grille, south=grille),
+        part(0, 4.5, .25, 16, 5, 15.75, "alloy"),
+        # Shadow well, inset screen and cast surround. The idle plate recedes behind
+        # the screen when active. All status geometry is in the first 1.5 units.
+        part(3.5, 5, 1.5, 12.5, 13.5, 4, "carbon"),
+        tile(4.5, 6.5, 1.375, 11.5, 12.5, 1.5, "display_0", sides=("north",)),
+        part(4, 12.5, .5, 12, 13.5, 1.5, "shell"),
+        part(4, 5, .75, 12, 6.5, 1.5, "titan"),
+        tile(4.75, 5.25, .6875, 11.25, 6.25, .75, "state_0", sides=("north",)),
+        tile(4, 5, 4, 12, 13.5, 15, "rib", south="panel_"+skin),
+        tile(.5, 13.5, 1, 15.5, 15, 15.5, "shell", up="lid_"+skin),
     ]
-    for x in (.5, 12.5):
-        core.append(part(x, 4.9, 1.3, x+3, 13, 4.1, "titan"))
-        core.append(part(x+.2, 8, .68, x+2.8, 12, 1.5, accent))
-    if family == "column":
-        for x in [1, 12]:
-            core.extend([part(x, 4.8, 5, x+3, 14, 14, "ceramic"),
-                         part(x-.6, 5.8, 4.5, x+3.6, 7, 14.5, "carbon"),
-                         part(x-.6, 10, 4.5, x+3.6, 11.3, 14.5, accent)])
-        core.extend([part(3, 13.5, 2.5, 13, 15.5, 15, "shell", up="lid_chem"),
-                     part(10, 15.5, 5, 12, 16, 13, "tube_0")])
+    for x in (0, 12.5):
+        core.extend([part(x, 5, 1, x+3.5, 13.5, 4, "shell"),
+                     part(x+.5, 6, .75, x+3, 12.75, 1, "titan", north=billet),
+                     part(x+.5, 2.25, 0, x+3, 4.5, .5, "shell")])
+    if science:
+        # The laboratory is a light well between two folded optical spines.
+        for x in (.5, 12):
+            core.extend([tile(x, 5, 4, x+3.5, 13.5, 15, "panel_clean"),
+                         part(x+.5, 15, 2, x+3, 16, 14 if name in AUXILIARY else 8.5, "titan", up="tube_0")])
+        if name == "matrix_lab":
+            core.extend([tile(4.25, 15, 4.5, 11.75, 15.5, 12, "titan", up="lid_clean"),
+                         part(6, 15.5, 6.25, 10, 16, 10.25, "aqua", up="lamp")])
+    elif family in ("column", "manifold"):
+        count = 2 if family == "column" else 3
+        for x in (.5, 12):
+            for i in range(count):
+                z = 4.5+i*(10/count)
+                core.append(tile(x, 5, z, x+3.5, 13.5, z+10/count-.25,
+                                 "tube_1" if i == 1 and count == 3 else "tube_0"))
+        for x in (0, 15.5):
+            for y in (6, 11):
+                core.append(part(x, y, 4.5, x+.5, y+1, 14.25, "shell"))
+        core.append(part(10, 15, 3, 13, 16, 14, "tube_0", up="tube_0"))
+    elif family in ("kiln", "rack", "ring"):
+        for x in (.5, 12):
+            core.append(tile(x, 5, 4, x+3.5, 13.5, 15, "panel_"+skin, south=grille))
+        for x in (0, 15.5):
+            for y in (5.5, 8.75, 12):
+                core.append(part(x, y, 5, x+.5, y+1.25, 14, billet))
+        if family == "ring":
+            for z in (2, 13.5):
+                core.append(part(2, 15, z, 14, 16, z+1.25, "winding"))
+        else:
+            core.append(tile(9, 15, 4, 14.5, 16, 14, "titan", up=grille))
     elif family == "drum":
-        core.extend([part(.5, 5, 5, 15.5, 13, 14, "perforated"),
-                     part(1.5, 13, 6, 14.5, 14, 13, "shell")])
-        for x in [1, 6.8, 12.6]:
-            core.append(part(x, 4.8, 4.8, x+2.4, 14.7, 14.2, accent))
-            core.append(part(x+.2, 6, 14.2, x+2.2, 11, 15.7, "rib"))
-    elif family == "manifold":
-        for x in [.5, 12.5]:
-            for z in [5, 8.5, 12]:
-                core.extend([part(x, 5, z, x+3, 14, z+3, "tube_0" if z!=8.5 else "tube_1"),
-                             part(x-.25, 11, z-.25, x+3.25, 12.2, z+3.25, "shell")])
-        core.extend([part(.5, 14, 5, 15.5, 15, 15, "titan", up="lid_chem"),
-                     part(4, 15, 6, 14, 16, 7.5, accent)])
-    elif family == "kiln":
-        core.extend([part(.65, 5, 4, 15.35, 14, 15, "panel_thermal"),
-                     part(.25, 13.5, 3, 15.75, 15.4, 15.5, "alloy", up="perforated")])
-        for y in (6, 9, 12):
-            core.append(part(0, y, 3.9, 16, y+1.1, 15.1, "winding"))
-        core.append(part(9.5, 15.4, 5, 14, 16, 14, "louver"))
-    elif family == "rack":
-        for y in [5, 8, 11]:
-            core.extend([part(.4, y, 4.2, 15.6, y+2.8, 15, "louver"),
-                         part(.1, y+.4, 5, 15.9, y+1, 13, accent)])
-        core.append(part(0, 13.8, 2, 16, 15.5, 16, "shell", up="lid_clean"))
-    elif family == "press":
-        for x in [1, 12]:
-            core.append(part(x, 4.7, 6, x+3, 15.8, 13, "winding"))
-            core.append(part(x-.5, 8, 5, x+3.5, 11, 14, "carbon"))
-        core.extend([part(.25, 13, 3, 15.75, 15, 15.5, "titan", up="apron"),
-                     part(1, 15, 3, 15, 16, 6, "safety")])
-    elif family == "ring":
-        for x in [.5, 12.5]:
-            core.extend([part(x, 5, 4, x+3, 14.5, 15, "winding"),
-                         part(x-.5, 7.5, 5, x+3.5, 11.5, 14, accent)])
-        core.append(part(.25, 14, 3, 15.75, 15.5, 15.5, "alloy", up="lid_dyson"))
-        for z in [4, 14]:
-            core.append(part(2.5, 15.5, z, 13.5, 16, z+1, "brass"))
-    elif family == "terminal":
-        core.extend([part(.5, 5, 5, 15.5, 15, 14, "panel_logistics"),
-                     part(1, 14, .1, 15, 15.4, 15, "rib", up="apron")])
-        core.extend([part(1, 15.4, 1, 15, 16, 3, accent), part(3, 5, 14, 13, 14, 16, "climb")])
-        for x in (1, 13):
-            core.append(part(x, 6, 1.1, x+2, 14, 15.5, "shell"))
+        for x in (.25, 12):
+            for j, mat in enumerate(("alloy", "perforated", accent)):
+                core.append(part(x, 5, (4, 6, 12)[j], x+3.75, 13.5, (6, 12, 15)[j], mat))
+        core.append(part(10, 15, 4, 13, 16, 14, "alloy"))
+    elif dock:
+        for x in (.5, 12):
+            core.append(tile(x, 5, 4, x+3.5, 13.5, 15, "panel_logistics", south="climb"))
+        for x in (1, 12):
+            core.append(part(x, 15, 1.25, x+3, 16, 14 if name in AUXILIARY else 8.5, "titan", up=accent))
+        if family == "terminal":
+            core.extend([part(4, 15, 1.25, 12, 16, 3, "safety"),
+                         tile(3, 5, 15, 13, 13.5, 16, "titan", south="climb")])
     else:
-        core.extend([part(.5, 5, 4.5, 15.5, 11, 15.5, "louver"),
-                     part(0, 11, 4, 16, 12.5, 16, "titan"),
-                     part(.2, 12.5, 4, 15.8, 14.4, 15.8, "alloy", up="apron")])
-        for x in (1, 13):
-            core.append(part(x, 14, 4.5, x+2, 16, 15.6, accent))
-            core.append(part(x-.25, 13, 8, x+2.25, 16, 11, "carbon"))
+        for x in (.5, 12):
+            core.extend([part(x, 5, 4, x+3.5, 8, 15, "titan"),
+                         tile(x, 8, 4.5, x+3.5, 12, 14.5, "winding"),
+                         part(x, 12, 4, x+3.5, 13.5, 15, "alloy")])
+        core.append(part(1, 15, 2, 15, 16, 5, "safety"))
     if name not in AUXILIARY:
-        core.append(part(2.6, 13.9, 8.7, 7.2, 15.85, 13.3, "carbon", up="perforated"))
+        # Bearing below FactoryMotion's moving vanes, centered at (4.8, 11).
+        core.append(tile(2.5, 15, 8.5, 7.25, 16, 13.5, "carbon", up="perforated"))
     return core
 
 
@@ -505,40 +616,88 @@ def layer(path, **conditions):
              "apply": {"model": "sencly:block/"+path, "y": i*90}} for i, face in enumerate(FACES)]
 
 
-def consoles():
-    for status in range(1, 5):
-        strength = [0, 3, 6, 8, 12][status]
-        overlay = [
-            tile(4.5, 6.3, .13, 11.5, 12.1, .19, "display_"+str(status), strength, ("north",)),
-            tile(4.8, 5, .15, 11.2, 5.8, .22, "state_"+str(status), strength, ("north",)),
-        ]
-        # The alarm patterns differ in shape as well as color.
-        if status == 2:
-            overlay.append(part(7, 13.48, 1, 9, 14.1, 2, "amber", 7))
-        if status == 3:
-            overlay += [part(x, 13.48, 1, x+1.5, 14.3, 2.5, "red", 7) for x in (5, 9.5)]
-        model("instrument_"+str(status),overlay)
-    seals = [part(.3, 4, .2, 3.55, 5, 3.7, "titan"), part(12.45, 4, .2, 15.7, 5, 3.7, "titan")]
-    for x in (1, 13):
-        seals.extend([part(x, 5, .25, x+2, 13.7, .62, "shell"),
-                      part(x+.5, 6, .125, x+1.5, 12.6, .25, "lamp", 5)])
-    model("controller_seal",seals)
-    for name,(family,accent) in LINES.items():
-        model(name,chassis(name,family,accent))
-        stack=layer(name)
-        if name not in BASIC:
-            stack += layer("controller_seal",formed="true")
-        stack += layer("instrument_4",working="true")
-        if name in AUXILIARY:
-            stack += layer("instrument_1",working="false",formed="true")
+def instrument(status, tint, strength, suffix=""):
+    stem = "instrument_"+status+suffix
+    glass = "display_"+status+suffix
+    ALLOYS[glass] = textured(glass)
+    strip = "state_"+tint
+    overlay = [
+        tile(4.5, 6.5, 1.25, 11.5, 12.5, 1.375, glass, strength, ("north",)),
+        tile(4.75, 5.25, .625, 11.25, 6.25, .6875, strip, strength, ("north",)),
+        # The upper light pipe can also be seen at grazing angles and from above.
+        tile(5, 13.5, .25, 11, 14.75, 1, strip, strength, ("up", "north", "east", "west")),
+    ]
+    model(stem, overlay)
+
+
+def locks(style):
+    """Clamps deploy forward from the jamb. The window and its pilot stay unobstructed."""
+    hardware = []
+    for x in (.25, 12.75):
+        if style == "flow":
+            hardware += [part(x, 5, 0, x+3, 6.75, .75, "alloy"),
+                         tile(x+.25, 6.75, .125, x+2.75, 12.5, .75, "tube_0"),
+                         part(x, 12.5, 0, x+3, 14.5, .75, "shell")]
+        elif style == "heat":
+            hardware.append(part(x, 5, .25, x+3, 13, .75, "carbon", north="winding"))
+            for y in (5, 8.5, 12):
+                hardware.append(part(x, y, 0, x+3, y+1, .25, "alloy"))
+        elif style == "route":
+            hardware += [part(x, 5, 0, x+3, 8, .75, "titan", north="safety"),
+                         part(x+.375, 8, .125, x+2.625, 13, .75, "shell"),
+                         part(x, 13, 0, x+3, 15, .75, "amber")]
+        elif style == "lab":
+            hardware += [part(x, 5, .25, x+3, 12.75, .75, "shell"),
+                         part(x+.875, 6, 0, x+2.125, 12.75, .25, "aqua"),
+                         part(x, 12.75, 0, x+3, 15, 1, "shell")]
         else:
-            stack += layer("instrument_2",working="false",signal="1")
-            stack += layer("instrument_3",working="false",signal="2")
-            if name in BASIC:
-                stack += layer("instrument_1",working="false",signal="0")
-            else:
-                stack += layer("instrument_1",working="false",signal="0",formed="true")
-        put("blockstates/"+name, {"multipart":stack})
+            hardware += [part(x, 5, 0, x+3, 6, 1, "alloy"),
+                         part(x, 6, .125, x+3, 12.75, .75, "shell"),
+                         part(x+.75, 7, 0, x+2.25, 12, .125, "titan", north="rib"),
+                         part(x, 12.75, 0, x+3, 15, 1, "titan")]
+    if style in ("route", "heat"):
+        hardware.append(part(3.25, 14.75, 0, 12.75, 15.5, 1, "safety" if style == "route" else "brass"))
+    else:
+        for x in (3.25, 11.5):
+            hardware.append(part(x, 13.5, 0, x+1.25, 15, 1, "shell"))
+    machined("controller_seal" + ("_"+style if style else ""), hardware)
+
+
+def consoles():
+    for status, strength in (("1", 0), ("2", 7), ("3", 9), ("4", 15), ("heat", 15)):
+        instrument(status, status, strength)
+    instrument("heat", "1", 0, "_idle")
+    for kind in ("flow", "route", "power", "lab"):
+        instrument(kind, "heat" if kind in ("route", "power") else "4", 15)
+        instrument(kind, "1", 0, "_idle")
+    for kind in ("", "heat", "flow", "lab", "route"):
+        locks(kind)
+    for name, (family, accent) in LINES.items():
+        machined(name, chassis(name, family, accent))
+        if name in ("matrix_lab", "lithography_array", "sequencer"):
+            kind = "lab"
+        elif family in ("column", "drum", "manifold"):
+            kind = "flow"
+        elif family in ("dock", "terminal"):
+            kind = "route"
+        elif family == "ring":
+            kind = "power"
+        else:
+            kind = "heat" if family == "kiln" else "4"
+        standby = "instrument_1" if kind == "4" else "instrument_"+kind+"_idle"
+        stack = layer(name)
+        if name not in BASIC:
+            lock = "" if kind in ("power", "4") else "_"+kind
+            stack += layer("controller_seal"+lock, formed="true")
+        stack += layer("instrument_"+kind, working="true")
+        if name in AUXILIARY:
+            stack += layer(standby, working="false", formed="true")
+        else:
+            stack += layer("instrument_2", working="false", signal="1")
+            stack += layer("instrument_3", working="false", signal="2")
+            stack += layer(standby, working="false", signal="0",
+                           **({} if name in BASIC else {"formed": "true"}))
+        put("blockstates/"+name, {"multipart": stack})
 
 
 def conveyor_machines():
@@ -576,8 +735,10 @@ def conveyor_machines():
     model("miner_mk3",body)
 
 
-def generate(destination=SOURCE):
+def generate(destination):
     global ASSET
+    if destination.resolve().is_relative_to(SOURCE.resolve()):
+        raise ValueError("Pass a staging directory to generate(); use generate.py --write to publish")
     ASSET = destination
     metal_skins()
     deposits()
@@ -605,10 +766,6 @@ def generate(destination=SOURCE):
                                   part(6.5, 4, 4.95, 9.5, 12, 11.05, face)])
         put("models/item/"+name, {"parent": "sencly:block/"+name+"_inventory"})
     for band, name in enumerate(("accumulator", "plant_cell", "grid_cell", "transit_cell")):
-        model(name, bank(band))
+        machined(name, bank(band))
     for mode, name in enumerate(("transformer", "gas_turbine", "combined_cycle", "stellar_generator")):
         switch(name, lambda on: generator(on, mode))
-
-
-if __name__ == "__main__":
-    generate()

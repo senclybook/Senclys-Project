@@ -1,6 +1,1 @@
-{
-  "animation": {
-    "frametime": 5,
-    "interpolate": false
-  }
-}
+{"animation": {"frametime": 4, "interpolate": false}}

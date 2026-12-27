@@ -2,10 +2,7 @@
   "assemble": {
     "subtitle": "subtitles.sencly.assemble",
     "sounds": [
-      {
-        "name": "minecraft:block.iron_trapdoor.close",
-        "type": "event"
-      }
+      "sencly:assemble"
     ]
   },
   "jam": {

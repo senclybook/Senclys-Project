@@ -2,7 +2,17 @@ package plan.sencly;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import java.util.Arrays;
+import java.util.WeakHashMap;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.ParticleStatus;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import plan.sencly.multiblock.MultiblockBlocks;
+import plan.sencly.multiblock.MultiblockBlueprint.Role;
 import net.minecraft.client.renderer.*;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.util.Mth;
@@ -19,44 +29,187 @@ import static plan.sencly.TransportHull.part;
 public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
     @SubscribeEvent public static void register(EntityRenderersEvent.RegisterRenderers e){
         e.registerBlockEntityRenderer(ProcessMachines.TYPE.get(),ctx->new FactoryMotion());
-        e.registerBlockEntityRenderer(IndustrialWorks.TYPE.get(),ctx->new LineMotion());
+        e.registerBlockEntityRenderer(IndustrialWorks.TYPE.get(),ctx->new Fabrication());
+        e.registerBlockEntityRenderer(MatrixManufacturer.TYPE.get(),ctx->new MatrixLights());
     }
-    @Override public AABB getRenderBoundingBox(ProcessPlant plant){
-        var bounds=new AABB(plant.getBlockPos());
-        if(plant.station.equals("shipyard")){
-            var depth=plant.getBlockState().getValue(ProcessMachines.Controller.FACING).getOpposite();
-            return bounds.inflate(7,5,7).expandTowards(depth.getStepX()*8,0,depth.getStepZ()*8);
+
+    // One client cache per live controller. Values never retain a world or block entity.
+    // FactoryShapes starts the risers on floor 3. The controller is on floor 1,
+    // so row zero is two blocks above it, just above the sight glass.
+    private static final int FIRST_RACK=2, ROWS=20;
+    private static final WeakHashMap<BlockEntity,View> views=new WeakHashMap<>();
+    private static final class View {
+        long emitted=Long.MIN_VALUE, surveyed=Long.MIN_VALUE;
+        Direction front;
+        org.joml.Quaternionf orientation;
+        AABB bounds;
+        int negative,positive;
+        boolean clearTop;
+    }
+    private static View view(BlockEntity device) {
+        var v=views.computeIfAbsent(device,ignored->new View());
+        var state=device.getBlockState();
+        var face=state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)
+            ?state.getValue(BlockStateProperties.HORIZONTAL_FACING):Direction.NORTH;
+        if(face!=v.front) {
+            v.front=face;
+            v.orientation=Axis.YP.rotationDegrees(-face.toYRot());
+            v.surveyed=Long.MIN_VALUE;
+            v.negative=v.positive=0;
+            var box=new AABB(device.getBlockPos());
+            var depth=face.getOpposite();
+            if(device instanceof ProcessPlant p) {
+                box=switch(p.station) {
+                    case "shipyard" -> box.inflate(7,5,7).expandTowards(depth.getStepX()*8,0,depth.getStepZ()*8);
+                    case "mining_field" -> box.inflate(8,5,8);
+                    case "chemical_reactor" -> box.inflate(3,1,3).expandTowards(0,FIRST_RACK+ROWS,0);
+                    case "blast_stack" -> box.inflate(1).expandTowards(depth.getStepX()*3,10,depth.getStepZ()*3);
+                    default -> box.inflate(.2);
+                };
+            } else if(device instanceof Fabricator m && m.station==2)
+                box=box.inflate(2).expandTowards(16*depth.getStepX(),3,16*depth.getStepZ());
+            v.bounds=box;
         }
-        if(plant.station.equals("mining_field"))return bounds.inflate(8,5,8);
-        if(plant.station.equals("chemical_reactor"))return bounds.inflate(5,12,5);
-        return bounds.inflate(.2);
+        return v;
     }
+
+    private enum Trail { HEAT, MIST, LIGHT }
+    private static final int[] plumeCount=new int[64];
+    private static long plumeTick=Long.MIN_VALUE;
+    private static int plumes;
+
+    /** At most one decision per visible machine per game tick, never per display frame. */
+    private static void trail(BlockEntity device,View v,Trail style) {
+        var level=device.getLevel();
+        if(level==null || device.isRemoved())return;
+        long now=level.getGameTime();
+        if(v.emitted==now)return;
+        v.emitted=now;
+        var mc=Minecraft.getInstance();
+        var quality=mc.options.particles().get();
+        if(mc.isPaused() || quality==ParticleStatus.MINIMAL)return;
+        boolean low=quality==ParticleStatus.DECREASED;
+        var origin=device.getBlockPos();
+        int seed=origin.hashCode();
+        if(Math.floorMod(now+seed,low?18:9)!=0)return;
+        if(plumeTick!=now) {
+            plumeTick=now;
+            plumes=0;
+            Arrays.fill(plumeCount,0);
+        }
+        int bucket=(((origin.getX()>>4)*31)^(origin.getZ()>>4))&63;
+        if(plumes>=(low?4:10) || plumeCount[bucket]>=(low?1:3))return;
+        var eye=mc.gameRenderer.getMainCamera().getPosition();
+        if(eye.distanceToSqr(origin.getX()+.5,origin.getY()+.5,origin.getZ()+.5)>32*32)return;
+        var at=origin;
+        var face=style==Trail.HEAT?Direction.UP:v.front;
+        if(device instanceof ProcessPlant p && p.station.equals("blast_stack")) {
+            var flue=origin.relative(v.front.getOpposite(),3).above(9);
+            if(level.hasChunkAt(flue) && level.getBlockState(flue).is(MultiblockBlocks.KIT.get(Role.DUCT).get())) {
+                at=flue;
+            }
+        }
+        var side=MachineFx.vent(level,at,face,true);
+        if(side==null)return;
+        plumeCount[bucket]++;
+        plumes++;
+        double lateral=((now/9+seed)&1)==0?.17:-.17;
+        double x=at.getX()+.5+side.getStepX()*.59+side.getStepZ()*lateral;
+        double y=at.getY()+(side==Direction.UP?1.08:.80);
+        double z=at.getZ()+.5+side.getStepZ()*.59-side.getStepX()*lateral;
+        double dx=side.getStepX()*.013,dz=side.getStepZ()*.013;
+        boolean detail=!low && eye.distanceToSqr(x,y,z)<19*19;
+        switch(style) {
+            case HEAT -> {
+                if(lateral<0)level.addParticle(MachineFx.GOLD,x,y,z,dx,.48,dz);
+                else level.addParticle(ParticleTypes.SMALL_FLAME,x,y,z,dx,.038,dz);
+                if(detail)level.addParticle(ParticleTypes.SMOKE,x,y+.10,z,dx,.024,dz);
+            }
+            case MIST -> {
+                // BUBBLE_POP is visible in dry air, unlike the underwater bubble emitter.
+                level.addParticle(MachineFx.ICE,x,y,z,dx,.52,dz);
+                if(detail)level.addParticle(lateral<0?ParticleTypes.BUBBLE_POP:ParticleTypes.WHITE_SMOKE,
+                    x,y+.065,z,dx,.018,dz);
+            }
+            case LIGHT -> {
+                level.addParticle(lateral<0?MachineFx.GOLD:MachineFx.ICE,x,y,z,dx,.68,dz);
+                if(detail && lateral>0)level.addParticle(ParticleTypes.END_ROD,x,y+.06,z,dx,.033,dz);
+            }
+        }
+    }
+
+    /** Keep the original assembly-line renderer and its quantised workpiece animation. */
+    private static final class Fabrication implements BlockEntityRenderer<Fabricator> {
+        private final LineMotion line=new LineMotion();
+        @Override public int getViewDistance(){return line.getViewDistance();}
+        @Override public AABB getRenderBoundingBox(Fabricator m){return view(m).bounds;}
+        @Override public void render(Fabricator m,float partial,PoseStack pose,MultiBufferSource buffers,int light,int overlay) {
+            if(m.station==2) {
+                line.render(m,partial,pose,buffers,light,overlay);
+                return;
+            }
+            var state=m.getBlockState();
+            if(state.getValue(WorkshopVisual.FORMED) && state.getValue(WorkshopVisual.WORKING))
+                trail(m,view(m),m.station==0?Trail.HEAT:Trail.LIGHT);
+        }
+    }
+    private static final class MatrixLights implements BlockEntityRenderer<MatrixManufacturer> {
+        @Override public int getViewDistance(){return 32;}
+        @Override public AABB getRenderBoundingBox(MatrixManufacturer m){return view(m).bounds;}
+        @Override public void render(MatrixManufacturer m,float partial,PoseStack pose,MultiBufferSource buffers,int light,int overlay) {
+            // The initial power-data recipe can run on the controller alone.
+            if(m.getBlockState().getValue(WorkshopVisual.WORKING))trail(m,view(m),Trail.LIGHT);
+        }
+    }
+    @Override public AABB getRenderBoundingBox(ProcessPlant plant){return view(plant).bounds;}
     @Override public int getViewDistance(){return 96;}
     private static final Block STEEL=Blocks.LIGHT_GRAY_CONCRETE,RAIL=Blocks.POLISHED_DEEPSLATE;
     private static final int LIT=LightTexture.FULL_BRIGHT;
     @Override public void render(ProcessPlant plant,float partial,PoseStack pose,MultiBufferSource buffers,int light,int overlay){
-        if(plant.getLevel()==null)return;
+        var level=plant.getLevel();
+        if(level==null || plant.isRemoved())return;
         var state=plant.getBlockState();
         boolean yard=plant.station.equals("shipyard");
-        boolean running=state.getValue(WorkshopVisual.WORKING);
-        if(yard?plant.yardSignal==0:!running)return;
-        float time=(float)(plant.getLevel().getGameTime()%72000)+partial;
+        if(plant.design!=null && !state.getValue(WorkshopVisual.FORMED))return;
+        if(yard?plant.yardSignal==0:!state.getValue(WorkshopVisual.WORKING))return;
+        var v=view(plant);
+        switch(plant.station) {
+            case "blast_stack","vacuum_furnace" -> trail(plant,v,Trail.HEAT);
+            case "chemical_reactor","fractionator","electrolyzer","reaction_plant","wash_plant" -> trail(plant,v,Trail.MIST);
+            case "fusion_station","sequencer" -> trail(plant,v,Trail.LIGHT);
+        }
+        long now=level.getGameTime();
+        float time=(float)(now%72000)+partial;
+        boolean mine=plant.station.equals("mining_field"),tower=plant.station.equals("chemical_reactor");
+        if(!yard && !mine) {
+            var p=plant.getBlockPos();
+            var eye=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+            double distance=eye.distanceToSqr(p.getX()+.5,p.getY()+.5,p.getZ()+.5);
+            if(distance>(tower?48*48:32*32))return;
+            if(v.surveyed==Long.MIN_VALUE || now<v.surveyed || now>=v.surveyed+(tower?30:10)) {
+                boolean first=v.surveyed==Long.MIN_VALUE;
+                v.surveyed=now-(first?Math.floorMod(p.hashCode(),tower?30:10):0);
+                if(tower)survey(plant,v);
+                else v.clearTop=level.isEmptyBlock(p.above());
+            }
+            if(tower?(v.negative|v.positive)==0:!v.clearTop)return;
+        }
         pose.pushPose();
         pose.translate(.5,0,.5);
-        pose.mulPose(Axis.YP.rotationDegrees(-state.getValue(ProcessMachines.Controller.FACING).toYRot()));
+        pose.mulPose(v.orientation);
         if(yard){
             pose.translate(0,0,-7);
             dock(plant.yardSignal,time,pose,buffers,light);
-        }else if(plant.station.equals("mining_field"))excavators(time,pose,buffers,light);
-        else if(plant.station.equals("chemical_reactor"))reflux(plant,time,pose,buffers,light);
-        else rotor(plant,time,pose,buffers,light);
+        }else if(mine)excavators(time,pose,buffers,light);
+        else if(tower)reflux(v,time,pose,buffers,light);
+        else rotor(time,pose,buffers,light);
         pose.popPose();
     }
     private static void excavators(float time,PoseStack pose,MultiBufferSource buf,int light){
         Minecraft mc=Minecraft.getInstance();
         for(int i=-1;i<=1;i++){
             float y=1.89f+Mth.sin(time*.103f+i*2)*.52f;
-            for(int side:new int[]{-1,1}){
+            for(int side=-1;side<=1;side+=2){
                 float z=-4+side*.56f;
                 part(mc,pose,buf,RAIL,i*2,1.8f,z,.14f,2.28f,.12f,light);
                 part(mc,pose,buf,Blocks.ORANGE_CONCRETE,i*2,y,z,.62f,.39f,.17f,light);
@@ -71,29 +224,54 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
             pose.popPose();
         }
     }
-    private static void reflux(ProcessPlant plant,float time,PoseStack pose,MultiBufferSource buf,int light){
+    // Tiers are server-only. Probe just the two known risers on the installed side of the
+    // controller, with no chunk requests. Keep one bit per exposed row, including old caps.
+    private static void survey(ProcessPlant plant,View v) {
+        var level=plant.getLevel();
+        var origin=plant.getBlockPos();
+        var pipe=MultiblockBlocks.KIT.get(Role.PIPE_RACK).get();
+        var cursor=new BlockPos.MutableBlockPos();
+        for(int side=-1;side<=1;side+=2) {
+            // Rotation by -yaw maps positive model X to counterclockwise in world coordinates.
+            var out=side>0?v.front.getCounterClockWise():v.front.getClockWise();
+            int x=origin.getX()-2*v.front.getStepX()+2*out.getStepX();
+            int z=origin.getZ()-2*v.front.getStepZ()+2*out.getStepZ();
+            int mask=0;
+            for(int row=0;row<ROWS;row++) {
+                int y=origin.getY()+FIRST_RACK+row;
+                cursor.set(x,y,z);
+                if(!level.hasChunkAt(cursor) || !level.getBlockState(cursor).is(pipe))break;
+                cursor.move(out);
+                if(level.hasChunkAt(cursor) && level.isEmptyBlock(cursor))mask|=1<<row;
+            }
+            if(side<0)v.negative=mask;else v.positive=mask;
+        }
+    }
+
+    private static void reflux(View v,float time,PoseStack pose,MultiBufferSource buf,int light){
         var mc=Minecraft.getInstance();
-        if(mc.gameRenderer.getMainCamera().getPosition().distanceToSqr(plant.getBlockPos().getCenter())>42*42)return;
-        var front=plant.getBlockState().getValue(ProcessMachines.Controller.FACING);
-        var base=plant.getBlockPos().relative(front.getOpposite(),2);
-        var pipe=plan.sencly.multiblock.MultiblockBlocks.KIT.get(
-            plan.sencly.multiblock.MultiblockBlueprint.Role.PIPE_RACK).get();
-        for(int side:new int[]{-1,1}){
-            var pos=base.relative(front.getClockWise(),side*2);
-            for(int y=2;y<11;y++){
-                var at=pos.above(y);
-                if(!plant.getLevel().hasChunkAt(at)||!plant.getLevel().getBlockState(at).is(pipe))break;
-                float progress=(time*.026f)%1;
-                part(mc,pose,buf,RAIL,side*2.53f,y+.5f,-2,.105f,1,.34f,light);
-                part(mc,pose,buf,side==1?Blocks.CYAN_CONCRETE:Blocks.ORANGE_CONCRETE,side*2.61f,
-                    y+.11f+(side==1?progress:1-progress)*.78f,-2,.075f,.20f,.20f,LIT);
+        float sweep=(time%36f)/36f*3;
+        for(int side=-1;side<=1;side+=2) {
+            int exposed=side<0?v.negative:v.positive;
+            for(int i=0;i<ROWS;) {
+                if((exposed&(1<<i))==0){i++;continue;}
+                int start=i;
+                do {i++;} while(i<ROWS && (exposed&(1<<i))!=0);
+                float low=FIRST_RACK+start,high=FIRST_RACK+i;
+                // A continuous rail carries several discrete opposing pulses through the actual run.
+                part(mc,pose,buf,RAIL,side*2.55f,(low+high)*.5f,-2,.104f,high-low,.29f,light);
+                float phase=side==1?sweep:3f-sweep;
+                for(float y=low+phase;y<high;y+=3f) {
+                    float half=Math.min(.17f,Math.min(y-low,high-y));
+                    if(half<.015f)continue;
+                    part(mc,pose,buf,side==1?Blocks.CYAN_CONCRETE:Blocks.ORANGE_CONCRETE,
+                        side*2.64f,y,-2,.08f,half*2,.185f,LIT);
+                }
             }
         }
     }
-    private static void rotor(ProcessPlant plant,float time,PoseStack pose,MultiBufferSource buf,int light){
+    private static void rotor(float time,PoseStack pose,MultiBufferSource buf,int light){
         Minecraft mc=Minecraft.getInstance();
-        double distance=mc.gameRenderer.getMainCamera().getPosition().distanceToSqr(plant.getBlockPos().getCenter());
-        if(distance>32*32)return;
         // The raised hub shares the recessed belt drive on the top of each machine.
         pose.translate(.20,1.008,-.19);
         pose.mulPose(Axis.YP.rotationDegrees((time*8)%360));
@@ -108,7 +286,7 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
         int step=signal&255,stage=step==0?-1:Math.min(6,step/18);
         boolean running=(signal&32768)!=0,complete=step==120;
         float phase=running?Mth.sin(time*.13f):0;
-        for(int side:new int[]{-1,1}){
+        for(int side=-1;side<=1;side+=2){
             part(mc,pose,buf,RAIL,.62f*side,.24f,0,.44f,.48f,4.8f,light);
             for(int k=-1;k<=1;k++){
                 part(mc,pose,buf,STEEL,side*.63f,.58f,k*2,.28f,.36f,.42f,light);
@@ -128,7 +306,7 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
             }
         }
         boolean wet=(signal&16384)==0;
-        for(int side:new int[]{-1,1}){
+        for(int side=-1;side<=1;side+=2){
             part(mc,pose,buf,wet||complete?Blocks.CYAN_CONCRETE:Blocks.RED_CONCRETE,
                 side*3,.10f,5.35f,.14f,.12f,1.3f,LIT);
         }
@@ -149,7 +327,7 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
         }+.38f*phase;
         part(mc,pose,buf,STEEL,0,4.37f,z,10.9f,.24f,.34f,light);
         part(mc,pose,buf,RAIL,0,4.58f,z,10.98f,.12f,.16f,light);
-        for(int side:new int[]{-1,1}){
+        for(int side=-1;side<=1;side+=2){
             float x=stage==4?3f:stage==2?.42f:1f;
             x=side*(x+.22f*phase);
             float drop=stage>=0&&stage<6?stage==2?1.32f:2.1f:.62f;

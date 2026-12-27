@@ -40,13 +40,13 @@ public class Art {
         ImageIO.write(img,"png",new File(path+name+".png"));
     }
     static void industrial(String path) throws Exception {
-        plate(path,"carbon",0x0b1624,0x0e1c2b,0x182c42,0x32485d);
-        plate(path,"alloy",0x243752,0x344e67,0x57768c,0x8ca8b7);
-        plate(path,"shell",0x6e8da4,0xa8c2ce,0xe5eff0,0xffffff);
-        plate(path,"amber",0xbd4616,0xe4671b,0xff9625,0xffdb79);
-        plate(path,"lamp",0x087790,0x0abcc3,0x32f9f5,0xe3ffff);
+        plate(path,"carbon",0x050a12,0x0e1723,0x182333,0x4b6479);
+        plate(path,"alloy",0x192634,0x33475b,0x738c9e,0xc7dce4);
+        plate(path,"shell",0x56697c,0x9eb5c3,0xe6eff1,0xffffff);
+        plate(path,"amber",0x793622,0xd3711a,0xffb322,0xffec90);
+        plate(path,"lamp",0x024c65,0x0788a3,0x23e9f0,0xe3ffff);
         plate(path,"hot",0xdc4118,0xff7022,0xffce55,0xfff9b3);
-        plate(path,"titan",0x19335a,0x1d5780,0x2987aa,0x6cdceb);
+        plate(path,"titan",0x0a111b,0x142233,0x2e4255,0x718da1);
         int[] palette={0x081626,0x14263b,0x293f56,0x415e74,0x7294a6,0xa6c2d0,
             0xe6f1f4,0xffffff,0xff9b2c,0xf46726,0xffde83,0x08728a,0x1ae1e2,0xb2ffff,0xbb4412,0xffc052};
         metal(path,"vent",palette,
@@ -64,11 +64,12 @@ public class Art {
             "32111affffa11123","3211aff88ffa1123","321aff8888ffa123","31aff88ee88ffa13",
             "318888e11e888813","31999e1111e99913","3211e118811e1123","3211111881111123",
             "3211111991111123","3211111111111123","3322222222222233","1222222222222221");
+        // Four equal taps around the priority ring. Routing is selected in-world.
         metal(path,"fork",palette,
-            "2222222222222222","2111111cc1111112","211111cddc111112","21111cddddc11112",
-            "2111ccbccbcc1112","2111111cc1111112","2111111cc1181112","2111111cc1188112",
-            "2111111cc118a812","2111111cc888aa82","2111111cc888aa82","2111111cc118a812",
-            "2111111cc1188112","2111111cc1181112","2111111cc1111112","2222222222222222");
+            "2333333333333332","3111111111111113","3151111cc1111513","311111cddc111113",
+            "3111111cc1111113","3111118888111113","311c18a11a81c113","31cdca1dd1acdc13",
+            "31cdca1dd1acdc13","311c18a11a81c113","3111118888111113","3111111cc1111113",
+            "311111cddc111113","3151111cc1111513","3111111111111113","2333333333333332");
         // One block north per ten ticks, matching both half-slot transfers.
         var strip=new BufferedImage(32,320,BufferedImage.TYPE_INT_RGB);
         for(int f=0;f<10;f++) for(int y=0;y<32;y++) for(int x=0;x<32;x++) {
@@ -105,6 +106,7 @@ public class Art {
         String block = root + "/assets/sencly/textures/block/";
         new File(block).mkdirs();
         industrial(block);
+        if(args.length>1 && args[1].equals("--textures-only"))return;
         write(root+"/sencly.png",8,
             "..############..", ".#bbbbbbbbbbbb#.", "#bbdbbbbbbbhbbb#", "#bbbbbbccbbobbb#",
             "#bbdbcttltcbbdb#", "#bbbccttlltcbbb#", "#bbd#ccttltbbbo#", "#bbg##ccctboohb#",

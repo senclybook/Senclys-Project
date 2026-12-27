@@ -105,6 +105,7 @@ public final class DefenseTurrets {
         @Override protected net.minecraft.world.phys.shapes.VoxelShape getShape(BlockState s, net.minecraft.world.level.BlockGetter l, BlockPos p, net.minecraft.world.phys.shapes.CollisionContext c) { return OUTLINE; }
         @Override protected net.minecraft.world.phys.shapes.VoxelShape getCollisionShape(BlockState s, net.minecraft.world.level.BlockGetter l, BlockPos p, net.minecraft.world.phys.shapes.CollisionContext c) { return BASE; }
         @Override protected InteractionResult useWithoutItem(BlockState s, Level l, BlockPos pos, Player p, BlockHitResult hit) {
+            if (!p.getMainHandItem().isEmpty()) return InteractionResult.PASS;
             if (p instanceof ServerPlayer sp && l.getBlockEntity(pos) instanceof LaserBE be) {
                 sp.displayClientMessage(Component.translatable("status.sencly_outpost.laser", be.energy, LaserBE.CAPACITY), true);
             }
@@ -189,6 +190,7 @@ public final class DefenseTurrets {
             return ItemInteractionResult.sidedSuccess(l.isClientSide);
         }
         @Override protected InteractionResult useWithoutItem(BlockState s, Level l, BlockPos pos, Player p, BlockHitResult hit) {
+            if (!p.getMainHandItem().isEmpty()) return InteractionResult.PASS;
             if (p instanceof ServerPlayer sp && l.getBlockEntity(pos) instanceof MortarBE be) {
                 if (sp.isShiftKeyDown() && sp.getMainHandItem().isEmpty() && sp.mayBuild() && !be.magazine.isEmpty()) {
                     Sencly.give(sp, be.unload());
@@ -302,6 +304,7 @@ public final class DefenseTurrets {
         ShieldBlock(Properties p) { super(p); }
         @Override public ShieldBE newBlockEntity(BlockPos pos, BlockState state) { return new ShieldBE(pos, state); }
         @Override protected InteractionResult useWithoutItem(BlockState s, Level l, BlockPos pos, Player p, BlockHitResult hit) {
+            if (!p.getMainHandItem().isEmpty()) return InteractionResult.PASS;
             if (p instanceof ServerPlayer sp && l.getBlockEntity(pos) instanceof ShieldBE be) {
                 sp.displayClientMessage(Component.translatable("status.sencly_outpost.shield", be.energy, ShieldBE.CAPACITY), true);
             }

@@ -120,6 +120,7 @@ public final class ArcSentry {
         }
 
         @Override protected InteractionResult useWithoutItem(BlockState s, Level l, BlockPos pos, Player player, BlockHitResult hit) {
+            if (!player.getMainHandItem().isEmpty()) return InteractionResult.PASS;
             if (player instanceof ServerPlayer sp && !sp.isSpectator() && l.getBlockEntity(pos) instanceof Battery be) {
                 if (sp.isShiftKeyDown() && sp.getMainHandItem().isEmpty() && sp.mayBuild() && l.mayInteract(sp,pos)) {
                     if (!be.magazine.isEmpty()) Sencly.give(sp, be.unload());

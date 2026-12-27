@@ -198,8 +198,7 @@ public final class Sencly {
         give(p, new ItemStack(Items.OAK_LOG,3));
         give(p, new ItemStack(Items.BREAD,6));
         give(p, new ItemStack(Items.COAL,4));
-        give(p, new ItemStack(TERMINAL.get()));
-        give(p, guide());
+        give(p, new ItemStack(Warehouse.ITEM.get()));
         FieldKit.issue(p);
         var reserve=new ItemStack(FieldKit.CELL.get());
         new FieldKit.Battery(reserve).receiveEnergy(2000,false);
@@ -254,7 +253,9 @@ public final class Sencly {
             if(event.getEntity() instanceof ServerPlayer sp)FreightOrders.connect(sp,stock,true);
             return;
         }
-        if(!state.is(Blocks.BARREL) && !(state.getBlock() instanceof SenclyHooks.Station) &&
+        boolean barrel = state.is(Blocks.BARREL);
+        if (barrel && !event.getEntity().isShiftKeyDown()) return;
+        if(!barrel && !(state.getBlock() instanceof SenclyHooks.Station) &&
             !(state.getBlock() instanceof MachineBlock) &&
             !(state.getBlock() instanceof Industry.Deposit)) return;
         event.setCanceled(true);
@@ -298,15 +299,10 @@ public final class Sencly {
     private void useAir(PlayerInteractEvent.RightClickItem event) {
         if (!(event.getEntity() instanceof ServerPlayer p) || event.getHand()!=InteractionHand.MAIN_HAND ||
             !event.getItemStack().is(TERMINAL.get())) return;
-        if (p.isShiftKeyDown()) {
-            if (!p.getInventory().contains(guide())) give(p, guide());
-            else tell(p,tr("already_book"));
-        } else {
-            FreightNet.open(p,null);
-            Route route=Route.get(p.server.overworld());
-            var outpost = SenclyHooks.outpost;
-            if (outpost != null && outpost.isHomeSet(route)) tell(p, outpost.status(route));
-        }
+        FreightNet.open(p,null);
+        Route route=Route.get(p.server.overworld());
+        var outpost = SenclyHooks.outpost;
+        if (outpost != null && outpost.isHomeSet(route)) tell(p, outpost.status(route));
     }
 
     private void tick(ServerTickEvent.Post event) {

@@ -120,8 +120,6 @@ final class FreightNet{
             if(!db.recall(p.server,desk.owner,m.flight))notice(p,"no_return");
         }else if(m.action==7){
             if(desk.anchor==null||!db.reroute(p.server,desk.owner,m.flight,desk.anchor,desk.bay))notice(p,"no_reroute");
-        }else if(m.action==8&&terminal){
-            open.remove(p);Industry.survey(p);return;
         }else if(m.action>=1&&m.action<=5&&terminal&&p.mayBuild()){
             var order=db.orders.find(desk.owner,m.key);
             int size=db.orders.forTeam(desk.owner).size();

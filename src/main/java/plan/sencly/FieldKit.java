@@ -228,24 +228,36 @@ final class FieldKit {
                 if(!l.isClientSide) {
                     int slot=p.getInventory().findSlotMatchingItem(new ItemStack(Items.REDSTONE));
                     if(power.getEnergyStored()==capacity) note(p,"full");
-                    else if(p.getOffhandItem().is(CELL.get())) {
-                        var source=new Battery(p.getOffhandItem());
-                        int moved=source.extractEnergy(capacity-power.getEnergyStored(),false);
-                        if(moved==0) note(p,"empty");
-                        else {
+                    else {
+                        ItemStack cellStack = ItemStack.EMPTY;
+                        boolean anyCell = false;
+                        if(p.getOffhandItem().is(CELL.get())) {
+                            anyCell = true;
+                            if(new Battery(p.getOffhandItem()).getEnergyStored() > 0) cellStack = p.getOffhandItem();
+                        }
+                        if(cellStack.isEmpty()) {
+                            for(ItemStack inv : p.getInventory().items) {
+                                if(!inv.is(CELL.get())) continue;
+                                anyCell = true;
+                                if(new Battery(inv).getEnergyStored() > 0) { cellStack = inv; break; }
+                            }
+                        }
+                        if(!cellStack.isEmpty()) {
+                            var source=new Battery(cellStack);
+                            int moved=source.extractEnergy(capacity-power.getEnergyStored(),false);
                             power.receiveEnergy(moved,false);
                             if(p instanceof ServerPlayer sp)
                                 plan.sencly.research.Research.record(sp.serverLevel(),plan.sencly.research.Research.teamId(sp),"field_charge");
                             note(p,"transfer",moved,source.getEnergyStored());
                             p.getCooldowns().addCooldown(this,10);
+                        } else if(slot>=0 || p.isCreative()) {
+                            if(!p.isCreative()) p.getInventory().removeItem(slot,1);
+                            int gained=power.receiveEnergy(2000,false);
+                            note(p,"charge",gained,power.getEnergyStored(),capacity);
+                            p.getCooldowns().addCooldown(this,10);
+                        } else {
+                            note(p, anyCell ? "empty" : "redstone");
                         }
-                    }
-                    else if(slot<0 && !p.isCreative()) note(p,"redstone");
-                    else {
-                        if(!p.isCreative()) p.getInventory().removeItem(slot,1);
-                        int gained=power.receiveEnergy(2000,false);
-                        note(p,"charge",gained,power.getEnergyStored(),capacity);
-                        p.getCooldowns().addCooldown(this,10);
                     }
                 }
                 return InteractionResultHolder.sidedSuccess(stack,l.isClientSide);

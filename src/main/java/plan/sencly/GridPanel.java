@@ -34,8 +34,18 @@ final class GridPanel {
     private static void interact(PlayerInteractEvent.RightClickBlock e) {
         if(e.isCanceled() || !(e.getEntity() instanceof ServerPlayer p))return;
         ItemStack held=e.getItemStack();
-        if(!held.is(Equipment.PROBE.get()))return;
         var w=p.serverLevel();var pos=e.getPos();
+        if(!p.isShiftKeyDown() && held.is(PowerGrid.CABLE_ITEM.get())
+                && w.getBlockState(pos).getBlock() instanceof PowerGrid.Cable) {
+            var line=GridRouter.network(w,pos);
+            if(line!=null && line.blown && MultiblockHost.editAllowed(p,pos)) {
+                repairFuse(w,pos,p,line);
+                e.setCancellationResult(InteractionResult.SUCCESS);
+                e.setCanceled(true);
+            }
+            return;
+        }
+        if(!held.is(Equipment.PROBE.get()))return;
         if(w.getBlockState(pos).getBlock() instanceof PowerGrid.Cable) show(w,pos,p);
         else if(p.isShiftKeyDown()&&MultiblockHost.editAllowed(p,pos)
             && w.getCapability(Capabilities.EnergyStorage.BLOCK,pos,e.getFace())!=null
@@ -48,25 +58,28 @@ final class GridPanel {
         e.setCancellationResult(InteractionResult.SUCCESS);
         e.setCanceled(true);
     }
+    private static void repairFuse(ServerLevel world,BlockPos pos,ServerPlayer player,GridRouter.Circuit line){
+        var cfg=GridSettings.get(world);
+        var replacement=new ItemStack(PowerGrid.CABLE_ITEM.get());
+        if(!player.isCreative()&&!player.getInventory().contains(replacement)){
+            player.displayClientMessage(Component.translatable("grid.sencly.fuse"),true);return;
+        }
+        var burnt=line.nodes.stream().filter(n->cfg.fuses.contains(n.asLong())).findFirst().orElse(null);
+        if(burnt!=null&&MultiblockHost.editAllowed(player,burnt)) {
+            if(!player.isCreative()) {
+                int slot=player.getInventory().findSlotMatchingItem(replacement);
+                if(slot<0)return;
+                player.getInventory().removeItem(slot,1);
+            }
+            cfg.fuses.remove(burnt.asLong());cfg.setDirty();GridRouter.invalidate(world,pos);
+            player.displayClientMessage(Component.translatable("grid.sencly.fixed"),true);
+        }
+    }
     static void show(ServerLevel world,BlockPos pos,ServerPlayer player){
         var line=GridRouter.network(world,pos);
         if(line==null)return;
-        var cfg=GridSettings.get(world);
         if(line.blown && player.isShiftKeyDown() && MultiblockHost.editAllowed(player,pos)){
-            var replacement=new ItemStack(PowerGrid.CABLE_ITEM.get());
-            if(!player.isCreative()&&!player.getInventory().contains(replacement)){
-                player.displayClientMessage(Component.translatable("grid.sencly.fuse"),true);return;
-            }
-            var burnt=line.nodes.stream().filter(n->cfg.fuses.contains(n.asLong())).findFirst().orElse(null);
-            if(burnt!=null&&MultiblockHost.editAllowed(player,burnt)) {
-                if(!player.isCreative()) {
-                    int slot=player.getInventory().findSlotMatchingItem(replacement);
-                    if(slot<0)return;
-                    player.getInventory().removeItem(slot,1);
-                }
-                cfg.fuses.remove(burnt.asLong());cfg.setDirty();GridRouter.invalidate(world,pos);
-                player.displayClientMessage(Component.translatable("grid.sencly.fixed"),true);
-            }
+            repairFuse(world,pos,player,line);
             return;
         }
         GridConsole.open(player,pos);

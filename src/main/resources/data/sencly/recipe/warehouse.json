@@ -3,7 +3,7 @@
   "category": "redstone",
   "pattern": [
     "IBI",
-    "CFC",
+    "CPC",
     "IBI"
   ],
   "key": {
@@ -16,8 +16,8 @@
     "C": {
       "item": "minecraft:copper_ingot"
     },
-    "F": {
-      "item": "sencly:machine_frame"
+    "P": {
+      "tag": "minecraft:planks"
     }
   },
   "result": {

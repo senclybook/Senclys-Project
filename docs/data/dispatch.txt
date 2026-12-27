@@ -2,24 +2,24 @@
 # Prefix ? marks a side job on a main page. > anchors a new row. Slash means either, + means both.
 @guide 5 main terminal|Ⅰ-A　失联的货单|I-A   Lost in Transit|在母舰最后的坐标收回记录，让第一批矿自己送到工厂。|Recover the log at the last known position of your carrier. Get the first shipment moving.
 >-
-1 terminal black_box|失联的货单|The missing manifest|长明号最后一次发报时，你已经离开了甲板。沿着残骸信标找到断裂的船体，打开舱灯下的应急桶。~取回调度器，黑匣子就会把未签收的货单交还给你。|You were clear of the deck when the Changming sent its last signal. Follow the wreck beacon to the broken hull and open the supply barrel under the hatch light.~Recover your terminal to restore the unsigned waybill.
-2 terminal mineral_scan/ore_produced|在这里复工|A place to start|调度器里连这颗星球的名字都没有。对空使用它，选择勘测，找一处能摆下矿机和料箱的地表矿。已经投产的矿区也算勘测过。|The terminal has no name for this world. Open it, select Survey and find a surface seam with room for a drill and a bin. A working drill also confirms the site.
+1 terminal black_box|失联的货单|The missing manifest|长明号最后一次发报时，你已经离开了甲板。沿着残骸信标找到断裂的船体，打开舱灯下的应急桶。~取回开荒装备（矿脉目镜、激光开采器与扳手），黑匣子会自动恢复未签收的货单。|You were clear of the deck when the Changming sent its last signal. Follow the wreck beacon to the broken hull and open the supply barrel under the hatch light.~Collect your field gear to restore the unsigned waybill.
+2 visor mineral_scan/ore_produced|在这里复工|A place to start|头顶已自动戴上矿脉目镜。长按 F 扫描附近露天矿（或直接架起第一台矿机），找一处能摆下矿机和工业仓库的矿点。|Hold F with your equipped visor to scan nearby surface seams (or place your first drill) and pick a spot with room for a drill and warehouse.
 3 miner mine_copper|补上第一卷铜线|Copper for the line|压机班组正在等铜。让矿机从铜矿点采出第一份粗铜。需要设备可以先做下排的临时货箱委托，记得领取奖励。|The press crew needs copper. Record an extraction by a drill on a copper seam. The field barrel contract below awards starter machinery if you need it.
 13 belt belt_delivery|放开双手|Hands free|沿箭头看着铜走一趟。让运输带把物品送进末端容器或机器。货物停在带头时，先检查接收面和出口方向。|Follow the arrows. Have a belt deposit an item into a machine or storage. If it stops at the lip, check the intake and exit faces.
 10 miner mine_iron|铁线开工|An iron supply|有了铜线，还缺支撑整条线的骨架。让矿机从铁矿点采出粗铁。迁移原来的那一台也可以。|The copper line still needs a frame. Extract raw iron from a seam with a drill. Moving your first drill works too.
 14 smelter smelted|炉边签字|A foundry stamp|公司只承认有出炉记录的金属。让本队的自动冶炼炉或精炼设备完成一次冶炼。把燃料和物流分开布置，给炉前留出空间。|Dispatch wants a furnace record. Finish a metal batch in your team's automatic smelter or refinery. Leave the front clear for collection.
 >14
-7 handoff short_dock+warehouse_bound|给两头挂上站牌|Name both ends|出发端用短驳货台，收货端用仓库。放下两端或用调度器登记，打开货单选择这条短线。|Register a short-haul dock at the source and a warehouse at the destination by placing them or using the terminal. Select the pair on the waybill.
+7 handoff short_dock+warehouse_bound|给两头挂上站牌|Name both ends|出发端放短驳货台，收货端放工业仓库（放下自动登记），再用 1 铜锭 + 1 木棍合成星港调度器打开短驳货单连接两端。|Place a short-haul dock at the source and an industrial warehouse at the destination, then craft a Terminal (1 copper ingot + 1 stick) to link them.
 8 handoff shuttle_launch|发车铃|Dispatch bell|选铜或铁，决定在矿边还是到厂再炼。把矿接到发货台，给发车留煤。班车带着这票货离开时，发车铃就响了。|Choose iron or copper and decide which end will smelt it. Feed the outbound dock and leave coal for the shuttle. The record appears when your consignment departs.
 9 warehouse short_haul|签收人是我|Signed by the factory|矿边冶炼让货台直接交锭。若送原矿，把收货仓里带单号的那一批送进附近的自动冶炼炉。货到且加工完成，第一张货单才算结清。|Smelt by the mine to deliver ingots. If you ship ore, process the marked lot near the receiving warehouse. The order closes once both delivery and processing are recorded.
 802 assembler assembled|空出工作台|Free up the bench|先用燃煤发电机带起铸造器炼出首批钢锭，再造出装配台并空手右键选择工单完成一次作业。它记得你指定的配方，下一批到了就能接着做。|Smelt your first steel in a powered foundry, craft an assembler, right-click it empty-handed to pick a job, and finish one cycle.
 w7 circuit *|指令有了去处|A path for signals|把装配台接到电路工位。拿到本队电路的完工记录后，下一台机器就能听懂调度器发来的指令。|Run a circuit order in the assembler. Its completion record clears the controllers that will carry your dispatch signals.
 804 power_data *|点亮实验台|First light|研究站可以独立试制动力样本。空手潜行切到制造模式，接上电，等最右格出现成品。取到身上，打开队伍科技树。|The lab can make power samples on its own. Sneak-use it empty-handed to select manufacturing. Connect power and collect the sample from the rightmost slot to open team research.
 >1
-?103 minecraft:barrel -|临时货箱|A field barrel|出门前备一只空桶。运输处给配好收货位的站点发放备用矿机和一段运输带。取货后把桶放在末端。|Carry a barrel. Dispatch will release a spare drill and a short belt run for your receiving station. Put the barrel at the end of the line.
+?103 minecraft:barrel -|工业货仓起步|Starter warehouse|先备一只木桶（也用于合成更多工业仓库），运输处立即发放备用矿机和 8 格传送带。直接把开局领到的 54 格工业仓库 Mk.I 摆在末端接矿即可。|Craft a barrel (also used to build more Industrial Warehouses) to claim a spare drill and 8 belts; place your starter Industrial Warehouse Mk.I at the end of the line.
 ?105 minecraft:crafting_table -|随车工位|Mobile workshop|给矿区带一张工作台，方便当场改线。剩下的板材可以留给下一批货箱。|Carry a crafting table for line changes at the mine. Keep the spare planks for your next bins.
 ?101 minecraft:torch -|夜班|Night shift|找一束能带进矿区的光。照亮料箱和回家的路，夜里也能看清方向。|Pack a torch for the loading area and the path home. Night deliveries are easier with a lit approach.
-?102 minecraft:chest -|再留一格余量|Room to spare|带上箱子给产线做缓冲。收货仓一旦装满，矿机也会跟着停。|Carry a chest for overflow. Even a distant mine will stall if the receiving end fills up.
+?102 minecraft:chest -|再留一格余量|Room to spare|备一只箱子触发补给，直接再领一座 54 格工业仓库 Mk.I 给产线做缓冲（收货仓装满会让矿机停机）。|Carry a chest to claim another 54-slot Industrial Warehouse Mk.I as line buffer. Even a distant mine will stall if the receiving end fills up.
 ?104 line_probe belt_probe|跟着箭头走|Follow the arrows|用巡检仪点一段带子。它会顺着出口检查，把最下游的堵点报给你。|Use the line probe on a belt. It follows the exits and reports the last jam downstream.
 @sencly 1 main induction_furnace|Ⅰ-B　炉火与回流|I-B   Heat and reflux|给研发部门建一座能轮班的塔。冶金和化工两条线都要给飞行车间供货。|Give the research crew a tower that can work in shifts. Supply the flight shop with metal and polymers.
 >804

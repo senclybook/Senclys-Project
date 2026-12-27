@@ -110,7 +110,6 @@ final class FreightScreen extends Screen{
         confirm=-1;
         switch(id){
             case 1,2,3,4,5,6,7->{edited=false;send(id,page);}
-            case 8->{send(8,page);onClose();}
             case 10->tab=0;
             case 11->{tab=1;update(state);}
             case 12->select(orderIndex-1);
@@ -242,7 +241,6 @@ final class FreightScreen extends Screen{
         ui.text(title,13,6,93,ICE);
         if(state.getBoolean("Terminal"))button(10,109,4,57,"orders",tab==0?TEAL:FAINT);
         button(11,169,4,66,"traffic",tab==1?TEAL:FAINT);
-        if(state.getBoolean("Terminal"))button(8,238,4,66,"survey",BLUE);
         if(tab==0)orders(g);else flights(g);
         ui.finish();
         if(ui.hover!=null)g.renderTooltip(font,ui.hover,mouseX,mouseY);

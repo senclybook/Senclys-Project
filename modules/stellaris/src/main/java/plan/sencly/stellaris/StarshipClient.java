@@ -89,9 +89,7 @@ public final class StarshipClient {
         private static final FlightView<CameraType> view = new FlightView<>();
 
         static void transit(boolean continuing, boolean warpSound) {
-            var player = Minecraft.getInstance().player;
-            if (continuing) view.transit(player == null ? null : player.getVehicle());
-            else view.finishTransit();
+            view.pilotStatus(continuing);
             if (warpSound) ShipAudio.warp();
         }
 
@@ -103,11 +101,12 @@ public final class StarshipClient {
 
         private static void flightView(Minecraft game) {
             var player = game.player;
-            var seat = player == null ? null : player.getVehicle();
+            boolean dead = player != null && player.isDeadOrDying();
+            var seat = player == null || dead ? null : player.getVehicle();
             var ship = seat instanceof StarshipEntity s ? s : null;
-            if (seat != null && ship == null || player != null && player.isDeadOrDying()) view.finishTransit();
+            if (dead || (seat != null && ship == null)) view.pilotStatus(false);
             var current = game.options.getCameraType();
-            var next = view.update(ship, current, CameraType.THIRD_PERSON_BACK);
+            var next = view.update(ship != null, current, CameraType.THIRD_PERSON_BACK);
             if (current != next) game.options.setCameraType(next);
             ShipAudio.engine(ship);
         }

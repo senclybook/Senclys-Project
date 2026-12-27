@@ -829,7 +829,8 @@ public final class StarshipEntity extends Entity implements Shipyard.Vessel {
             transitioning = false;
             if (!committed) {
                 nextShip.discard();
-                StarshipNet.finishTransit(pilot);
+                // A cancelled transfer may have already returned the pilot to this ship.
+                if (pilot.getVehicle() != this) StarshipNet.finishTransit(pilot);
             }
         }
         return committed;

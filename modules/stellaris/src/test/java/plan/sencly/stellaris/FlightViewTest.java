@@ -5,32 +5,40 @@ public final class FlightViewTest {
 
     public static void main(String[] args) {
         var view = new FlightView<View>();
-        var seat = new Object();
         for (View prior : View.values()) {
-            assert view.update(seat, prior, View.BACK) == View.BACK;
             for (View chosen : View.values()) {
-                // Request before the original seat disappears, followed by delayed tracking.
-                view.transit(seat);
-                for (int i = 0; i < 80; i++) assert view.update(seat, chosen, View.BACK) == chosen;
-                for (int i = 0; i < 300; i++) assert view.update(null, chosen, View.BACK) == chosen;
-                seat = new Object();
-                assert view.update(seat, chosen, View.BACK) == chosen;
-                // Immediately re-enter another dimension and receive the seat in the same tick.
-                view.transit(seat);
-                seat = new Object();
-                assert view.update(seat, chosen, View.BACK) == chosen;
+                // Ignore an exit received before the first client frame of a very short ride.
+                view.pilotStatus(false);
+                assert view.update(true, prior, View.BACK) == View.BACK;
+                assert view.update(true, chosen, View.BACK) == chosen;
+                // The first tracking gap may even precede the jump notification.
+                assert view.update(false, chosen, View.BACK) == chosen;
+                view.pilotStatus(true);
+                for (int i = 0; i < 80; i++) assert view.update(true, chosen, View.BACK) == chosen;
+                // Warp can track a provisional replacement for several ticks, then lose it again.
+                for (int gap : new int[]{1, 12, 51, 300}) {
+                    for (int i = 0; i < gap; i++) assert view.update(false, chosen, View.BACK) == chosen;
+                    for (int i = 0; i < 11; i++) assert view.update(true, chosen, View.BACK) == chosen;
+                }
+                view.pilotStatus(true);
+                assert view.update(true, chosen, View.BACK) == chosen;
+                // Exit packet before vanilla detach. No flicker while the old seat is still visible.
+                view.pilotStatus(false);
+                assert view.update(true, chosen, View.BACK) == chosen;
+                assert view.update(false, chosen, View.BACK) == prior;
+                assert view.update(false, chosen, View.BACK) == chosen;
+                // Detach before the exit packet. Restore exactly once.
+                assert view.update(true, prior, View.BACK) == View.BACK;
+                assert view.update(false, chosen, View.BACK) == chosen;
+                view.pilotStatus(false);
+                assert view.update(false, chosen, View.BACK) == prior;
+                // Logging out during transit cannot leak the old view into the next session.
+                assert view.update(true, prior, View.BACK) == View.BACK;
+                view.pilotStatus(true);
+                assert view.reset() == prior;
+                assert view.reset() == null;
             }
-            assert view.update(null, View.FIRST, View.BACK) == prior;
-            assert view.update(seat, prior, View.BACK) == View.BACK;
-            // A same-world jump may never untrack the ship. Explicit exit must still be immediate.
-            view.transit(seat);
-            view.finishTransit();
-            assert view.update(null, View.FRONT, View.BACK) == prior;
-            assert view.update(seat, prior, View.BACK) == View.BACK;
-            view.transit(null);
-            assert view.reset() == prior;
-            assert view.update(null, View.FIRST, View.BACK) == View.FIRST;
         }
-        System.out.println("Camera: F5 preserved through tracking gaps, immediate re-entry, dismount and logout");
+        System.out.println("Camera: repeated tracking gaps, early and late dismount packets, F5, logout");
     }
 }

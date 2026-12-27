@@ -1,0 +1,19 @@
+{
+  "type": "sencly:assembly",
+  "requires": "mechanization",
+  "ticks": 40,
+  "category": "misc",
+  "pattern": [
+    "II",
+    "II"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    }
+  },
+  "result": {
+    "id": "create:iron_sheet",
+    "count": 4
+  }
+}

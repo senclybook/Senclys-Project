@@ -119,18 +119,21 @@ final class ChartScreen extends Screen {
             g.drawString(font,p.code().substring(p.code().length()-1),x+6,y-8,p==from?AMBER:ICE,false);
         }
         label(g,Component.literal(planet.code()),174,28,70,ICE);
-        label(g,tr((view.visited()&(1<<planet.slot()))!=0?"visited":"new"),248,28,55,GREEN);
-        label(g,Component.translatable(planet.landscape().key()),174,41,105,0xff000000|planet.landscape().sky);
+        var survey=view.survey();
+        label(g,NavText.landed(survey,planet),248,28,55,survey.landed(planet.slot())?GREEN:FAINT);
+        label(g,Component.translatable(planet.landscape().key()),174,41,72,0xff000000|planet.landscape().sky);
+        label(g,NavText.titanium(planet),248,41,55,planet.titanium()?AMBER:FAINT);
         label(g,Component.literal(planet.kelvin()+" K    "+planet.gravity()/1000.0+" g"),174,54,128,ICE);
         label(g,tr("atmo",planet.atmosphere()/10,planet.wind()/10),174,66,128,FAINT);
-        label(g,tr("light",planet.surfaceLight()/10),174,78,128,FAINT);
+        label(g,NavText.operations(survey,planet,atlas),174,78,128,GREEN);
         g.fill(173,90,304,91,0xff263f53);
         label(g,tr(planet.home()?"home":"minerals"),174,96,127,BLUE);
         int row=0;
         for(var vein:planet.minerals()){
-            if(row>=5)break;
-            int y=110+row*11;
-            label(g,Component.translatable(vein.key()),174,y,planet.home()?128:75,vein.exotic()?AMBER:ICE);
+            if(row>=6)break;
+            int y=107+row*10;
+            label(g,Component.translatable(vein.key()),174,y,planet.home()?128:75,
+                vein.exotic()||vein==SectorAtlas.Vein.PRISM?AMBER:ICE);
             if(!planet.home()){
                 var site=PlanetSurface.near(planet,row);
                 label(g,Component.literal(site.x()+" / "+site.z()),252,y,52,FAINT);
@@ -138,7 +141,8 @@ final class ChartScreen extends Screen {
             row++;
         }
         var cost=SectorAtlas.cruiseCost(from,planet)*2;
-        label(g,tr("reserve",cost,view.fuel()<0?"—":Integer.toString(view.fuel())),174,170,130,
+        label(g,NavText.rare(planet),174,168,130,AMBER);
+        label(g,tr("reserve",cost,view.fuel()<0?"—":Integer.toString(view.fuel())),174,180,130,
             view.fuel()<cost&&view.fuel()>=0?AMBER:GREEN);
         label(g,tr("origin",from.code()),10,191,149,AMBER);
         label(g,tr("hint",FlightChart.key("chart")),10,205,149,FAINT);
@@ -146,9 +150,14 @@ final class ChartScreen extends Screen {
         g.fill(173,191,305,214,enabled()?(over?0xff286975:0xff184658):0xff192a3b);
         label(g,tr(enabled()?"choose":planet.system()!=0&&!view.warp()?"locked":"offline"),181,198,116,enabled()?ICE:AMBER);
         g.pose().popPose();
-        if(hover!=null)g.renderTooltip(font,Component.literal(hover.code()+" · ").append(Component.translatable(hover.landscape().key())),mouseX,mouseY);
+        if(hover!=null)g.renderComponentTooltip(font,java.util.List.of(
+            Component.literal(hover.code()+" · ").append(Component.translatable(hover.landscape().key())),
+            Component.empty().append(NavText.landed(survey,hover)).append(" · ").append(NavText.titanium(hover)),
+            NavText.rare(hover),NavText.operations(survey,hover,atlas),tr("light",hover.surfaceLight()/10)),mouseX,mouseY);
         else if(hoverGiant&&giant!=null){
-            g.renderTooltip(font,Component.literal(giant.code()+" · ").append(Component.translatable(giant.kind().key())),mouseX,mouseY);
+            g.renderComponentTooltip(font,java.util.List.of(
+                Component.literal(giant.code()+" · ").append(Component.translatable(giant.kind().key())),
+                NavText.collectors(survey,giant.system()),NavText.text("gas_only")),mouseX,mouseY);
         }
         else if(my>=5&&my<21&&mx>=TAB_X&&mx<TAB_X+atlas.stars().size()*ts){
             int si=Math.min(atlas.stars().size()-1,(mx-TAB_X)/ts);
@@ -157,7 +166,8 @@ final class ChartScreen extends Screen {
                 .append(Component.translatable(st.starClass().key()))
                 .append(Component.literal(" ("+(st.luminosity()/10)+"%)")),mouseX,mouseY);
         }
-        else if(my>=166&&my<=185&&mx>=170)g.renderTooltip(font,tr("estimate"),mouseX,mouseY);
+        else if(my>=178&&my<=190&&mx>=170)g.renderTooltip(font,tr("estimate"),mouseX,mouseY);
+        else if(my>=165&&my<178&&mx>=170)g.renderTooltip(font,NavText.rare(planet),mouseX,mouseY);
     }
     @Override public boolean mouseClicked(double x,double y,int button){
         if(button!=0)return super.mouseClicked(x,y,button);

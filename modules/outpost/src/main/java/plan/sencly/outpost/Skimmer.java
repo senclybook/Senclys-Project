@@ -22,7 +22,8 @@ public final class Skimmer extends Monster {
     static final Supplier<EntityType<Skimmer>> TYPE=TYPES.register("skimmer",()->EntityType.Builder
         .of(Skimmer::new,MobCategory.MONSTER).sized(.94f,1.4f).eyeHeight(.8f)
         .noSave().noSummon().clientTrackingRange(6).updateInterval(2).build("sencly_outpost:skimmer"));
-    static final int PATROL=0, RUNNER=1, GUARD=2, LEADER=3, BREAKER=4, OVERLORD=5;
+    static final int PATROL=RaidForecast.PATROL, RUNNER=RaidForecast.RUNNER, GUARD=RaidForecast.GUARD,
+        LEADER=RaidForecast.LEADER, BREAKER=RaidForecast.BREAKER, OVERLORD=RaidForecast.OVERLORD;
     private static final EntityDataAccessor<Integer> MODEL=SynchedEntityData.defineId(Skimmer.class,EntityDataSerializers.INT);
 
     private Skimmer(EntityType<? extends Skimmer> type,Level level) { super(type,level); }

@@ -255,6 +255,8 @@ final class PlantWork {
         }
         String completed=running;
         plant.itemsPort.stacks=items.after();plant.fluids.commit(media);
+        int completedBatch=batch; // clear() releases the running batch before research callbacks.
+        FactoryTelemetry.processFluids(world,plant.team,r,completedBatch);
         Map<Item,Integer> bonusProduced = null;
         if(!r.deposit().isEmpty())for(var out:r.products()){
             int insertedExtra=0;
@@ -297,7 +299,7 @@ final class PlantWork {
         for(var out:r.products()){
             Research.produced(world,plant.team,out);
             int extraCount=bonusProduced==null?0:bonusProduced.getOrDefault(out.getItem(),0);
-            FactoryTelemetry.produced(world,plant.team,out.getItem(),out.getCount()*batch+extraCount);
+            FactoryTelemetry.produced(world,plant.team,out.getItem(),out.getCount()*completedBatch+extraCount);
         }
         if(plant.station.equals("shipyard"))Research.record(world,plant.team,"ground_test");
         if(GridSettings.get(world).service&&r.discharges().stream().anyMatch(ProcessFluids::gas)

@@ -25,8 +25,8 @@ import static plan.sencly.Sencly.tell;
 /** Each tick here represents five server ticks. Only mission-owned entities are ever removed. */
 public final class Raid {
     public static final String TAG = "sencly.outpost";
-    static final int[] WAVES = {2, 3, 4};
-    static final int[] SURGE = {3, 4, 5, 6, 8};
+    static final int[] WAVES = RaidForecast.WAVES;
+    static final int[] SURGE = RaidForecast.SURGE;
     private final UUID commander;
     public final boolean surge, offworld;
     public int shots, spent, breaches, plates = 1;
@@ -36,8 +36,13 @@ public final class Raid {
     final List<DefenseTurrets.ShieldBE> shields = new ArrayList<>();
     final BlockPos front;
     public final List<Skimmer> mobs = new ArrayList<>();
-    public int wave = 0, hull = 3, shield = 1, ticks = 0, delay = 40, lifetime = 0;
+    public int wave = 0, hull = 3, shield = 1, ticks = 0, delay = RaidForecast.FIRST, lifetime = 0;
     boolean shortage;
+    int pressure;
+    boolean signal, poweredRelay, urgent;
+    Object waveToken=new Object();
+    private final DefensePolicy.Patrol roster=new DefensePolicy.Patrol();
+    private List<BlockPos> announced=List.of();
 
     Raid(BlockPos front, boolean surge, UUID commander) {
         this(front, surge, commander, false);
@@ -89,6 +94,8 @@ public final class Raid {
         if (sentries.isEmpty() && lasers.isEmpty() && mortars.isEmpty()) return;
         var center = Vec3.atCenterOf(front);
         mobs.sort(Comparator.comparingDouble(h -> h.position().distanceToSqr(center)));
+        // Once attackers have crossed the outer approach, reevaluate cover and tags every raid step.
+        urgent=!mobs.isEmpty() && mobs.getFirst().position().distanceToSqr(center)<=11*11;
         for (var sentry:sentries) {
             if (level.shouldTickBlocksAt(ChunkPos.asLong(sentry.getBlockPos())) && sentry.engage(level,this)) shots++;
         }
@@ -101,8 +108,7 @@ public final class Raid {
     }
 
     static BlockPos locate(ServerLevel level, BlockPos front, int index) {
-        double angle = index * Math.PI / 8;
-        BlockPos axis = front.offset((int) Math.round(Math.cos(angle) * 14), 0, (int) Math.round(Math.sin(angle) * 14));
+        BlockPos axis = front.offset(RaidForecast.dx(index),0,RaidForecast.dz(index));
         if (!level.hasChunkAt(axis) || !level.getWorldBorder().isWithinBounds(axis)) return null;
         for (int dy : new int[]{0, 1, -1, 2, -2, 3, -3}) {
             BlockPos pos = axis.above(dy);
@@ -118,24 +124,26 @@ public final class Raid {
     }
 
     List<BlockPos> approach(ServerLevel level) {
-        var result = new ArrayList<BlockPos>();
-        int n = waves()[wave];
-        for (int i = 0; i < n; i++) {
-            BlockPos start = null;
-            for (int j = 0; j < 16; j++) {
-                BlockPos candidate = locate(level, front, ((wave+1)*3 + 16*i/n + j) % 16);
-                if (candidate == null) continue;
-                if (start == null) start = candidate;
-                if (!result.contains(candidate)) { start = candidate; break; }
-            }
-            if (start == null) break;
-            result.add(start);
+        int mask=0;
+        var sites=new BlockPos[16];
+        for(int i=0;i<16;i++) if((sites[i]=locate(level,front,i))!=null)mask|=1<<i;
+        return RaidForecast.wave(surge,offworld,wave+1,mask).stream().map(c->sites[c.site()]).toList();
+    }
+
+    List<BlockPos> predicted() { return announced; }
+    void warn(ServerLevel level) {
+        var sites=approach(level);
+        if (!sites.equals(announced) || delay==RaidForecast.FIRST || delay==RaidForecast.BETWEEN) {
+            announced=sites;
+            var alert=AlertText.notice(this,sites);
+            for(var p:nearby(level))tell(p,alert);
         }
-        return result;
     }
 
     void spawn(ServerLevel level) {
-        var sites = approach(level);
+        warn(level);
+        var sites = announced;
+        waveToken=new Object();
         wave++;
         for (int i = 0; i < sites.size(); i++) {
             var start = sites.get(i);
@@ -143,14 +151,12 @@ public final class Raid {
             if (h == null) continue;
             h.moveTo(start.getX() + 0.5, start.getY(), start.getZ() + 0.5, 0, 0);
             h.addTag(TAG);
-            boolean overlord = offworld && surge && wave == SURGE.length && i == 0;
-            boolean leader = !overlord && surge && wave == SURGE.length && i == 0;
-            boolean breaker = !overlord && !leader && offworld && wave >= 2 && i % 3 == 1;
-            boolean guard = !overlord && !leader && !breaker && (surge || offworld) && wave >= 3 && i % 3 == 0;
-            boolean runner = !overlord && !leader && !breaker && !guard && (surge || offworld) && wave >= 2 && (i & 1) == 1;
+            int model=RaidForecast.model(surge,offworld,wave,i);
+            boolean overlord=model==Skimmer.OVERLORD, leader=model==Skimmer.LEADER,
+                    breaker=model==Skimmer.BREAKER, guard=model==Skimmer.GUARD, runner=model==Skimmer.RUNNER;
             double speed = overlord ? .14 : leader ? .145 : breaker ? .22 : guard ? .16 : runner ? .235 : .18;
             int health = overlord ? 90 : leader ? 56 : breaker ? 20 : guard ? 26 : (offworld ? 12 : 8);
-            h.model(overlord?Skimmer.OVERLORD:leader?Skimmer.LEADER:breaker?Skimmer.BREAKER:guard?Skimmer.GUARD:runner?Skimmer.RUNNER:Skimmer.PATROL);
+            h.model(model);
             if (overlord || leader) {
                 h.setCustomName(tr(overlord ? "raid.overlord" : "raid.leader"));
                 h.setCustomNameVisible(true);
@@ -180,17 +186,22 @@ public final class Raid {
             finish(level,r,tr("raid.departed"),false);
             return;
         }
-        if (ticks % 4 == 0 || lifetime == 120) {
+        long now=level.getGameTime();
+        if (roster.due(now,waveToken,lifetime==120 && delay==0 || delay==12)) {
             sentries.clear();
             sentries.addAll(scan(level,front));
             scanAux(level);
+            roster.missed(now,20,delay>12 && !signal ? 80 : 20);
         }
+        OutpostService.allocate(level,this);
         if (++ticks % 16 == 0) {
             int maxShield = shields.isEmpty() ? 3 : DefenseTurrets.ShieldBE.MAX_ENERGY_SHIELDS;
             if (shield < maxShield) {
                 boolean chargedByGrid = false;
                 for (var gen : shields) {
-                    if (gen.chargeShield(level, this)) { shield++; chargedByGrid = true; shortage = false; break; }
+                    if (level.shouldTickBlocksAt(ChunkPos.asLong(gen.getBlockPos())) && gen.chargeShield(level, this)) {
+                        shield++; chargedByGrid = true; shortage = false; break;
+                    }
                 }
                 if (!chargedByGrid && shield < 3) {
                     shortage = !OutpostService.takePlate(r, level);
@@ -199,7 +210,8 @@ public final class Raid {
             }
         }
         if (delay > 0) {
-            if (delay <= 12 && delay % 4 == 0) for (var entry : approach(level))
+            if (delay%4==0 && delay!=RaidForecast.FIRST && delay!=RaidForecast.BETWEEN) warn(level);
+            if (delay <= 12 && delay % 4 == 0) for (var entry : announced)
                 level.sendParticles(ParticleTypes.FLAME,entry.getX()+.5,entry.getY()+.12,entry.getZ()+.5,10,.2,.12,.2,.015);
             if (--delay == 0) {
                 spawn(level);
@@ -237,7 +249,8 @@ public final class Raid {
                     finish(level,r,tr("raid.secure",surge?5:3,cores),true);
                     return;
                 }
-                delay = 36;
+                delay = RaidForecast.BETWEEN;
+                warn(level);
             }
         }
         DefenseNet.live(level,r,this,players);

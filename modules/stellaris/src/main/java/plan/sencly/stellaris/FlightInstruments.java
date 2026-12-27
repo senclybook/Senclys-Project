@@ -16,6 +16,31 @@ final class FlightInstruments{
     private static void draw(GuiGraphics gui,String s,int x,int y,int w,int color){
         plan.sencly.multiblock.AssemblyView.text(gui,net.minecraft.network.chat.Component.literal(s),x,y,w,color);
     }
+    private record Beacon(String text,int x,int y,int color){}
+    /** Reserve the reticle and projected symbols before laying out any text. The target goes first. */
+    private static final class Markers {
+        private final java.util.List<StarspaceMath.Caption> occupied=new java.util.ArrayList<>();
+        private final java.util.List<Beacon> labels=new java.util.ArrayList<>();
+        void reserve(int x,int y,int radius){
+            occupied.add(new StarspaceMath.Caption(x-radius,y-radius,2*radius));
+            if(radius>5)occupied.add(new StarspaceMath.Caption(x-radius,y+radius-8,2*radius));
+        }
+        void label(String text,int x,int y,int color,boolean locked){
+            var b=new Beacon(text,x,y,color);
+            if(locked)labels.addFirst(b);else labels.add(b);
+        }
+        void render(GuiGraphics g,Font font,int w,int h){
+            int bottom=Math.max(82,w<540?h-116:h-97);
+            for(var b:labels){
+                int width=font.width(b.text);
+                int x=Mth.clamp(b.x-width/2,10,Math.max(10,w-width-10));
+                int y=StarspaceMath.captionRow(occupied,x,width,b.y,82,bottom);
+                if(y<0)continue;
+                g.fill(x-3,y-2,x+width+3,y+10,0x99081420);
+                g.drawString(font,b.text,x,y,b.color,false);
+            }
+        }
+    }
     private static String orbitStatus(){
         return OrbitView.sails()==0&&OrbitView.built()==0?"":"  ·  "+
             net.minecraft.network.chat.Component.translatable("flight.sencly.orbit",OrbitView.sails(),OrbitView.built()).getString();
@@ -150,6 +175,8 @@ final class FlightInstruments{
         var visible = StarspaceMath.visible(StarshipNet.clientBodies, curSys);
         var locked = StarspaceMath.targetUnderReticle(
             visible, eye.x, eye.y, eye.z, look.x, look.y, look.z, 11.0);
+        var markers=new Markers();
+        markers.reserve(w/2,h/2,12);
 
         for (StarspaceMath.Body b : visible) {
             Vec3 rel = new Vec3(b.x() - eye.x, b.y() - eye.y, b.z() - eye.z);
@@ -177,7 +204,8 @@ final class FlightInstruments{
                     gg.fill(sx + box - 3, sy + box, sx + box + 1, sy + box + 1, mCol);
                     gg.fill(sx + box, sy + box - 3, sx + box + 1, sy + box + 1, mCol);
                     String tag = b.label() + " " + dist + "m";
-                    gg.drawString(font, tag, sx - font.width(tag) / 2, sy + box + 4, mCol, true);
+                    markers.reserve(sx,sy,box);
+                    markers.label(tag,sx,sy+box+4,mCol,isLocked);
                     continue;
                 }
             }
@@ -196,13 +224,7 @@ final class FlightInstruments{
                 : (eyNdc > 0 ? "▲ " : "▼ ");
             String label = (arrow.equals(" ▶")) ? (b.label() + " " + dist + "m" + arrow)
                 : (arrow + b.label() + " " + dist + "m");
-            int lwTag = font.width(label);
-            int px = Mth.clamp((int) ((exNdc * 0.5 + 0.5) * w) - lwTag / 2, 10, Math.max(10, w - lwTag - 10));
-            int minY = 82;
-            int maxY = Math.max(minY, w < 540 ? h - 116 : h - 88);
-            int py = Mth.clamp((int) ((0.5 - eyNdc * 0.5) * h) - 4, minY, maxY);
-            gg.fill(px - 3, py - 2, px + lwTag + 3, py + 10, 0x88081420);
-            gg.drawString(font, label, px, py, b.gasGiant() ? 0xFFFFD088 : mCol, false);
+            markers.label(label,(int)((exNdc*.5+.5)*w),(int)((.5-eyNdc*.5)*h)-4,mCol,isLocked);
         }
 
         // Physical observation deck beacon (all star systems).
@@ -221,7 +243,8 @@ final class FlightInstruments{
                 gg.fill(sx - 4, sy, sx + 5, sy + 1, dCol);
                 gg.fill(sx, sy - 4, sx + 1, sy + 5, dCol);
                 String dTag=tr("station",Math.round(deckRel.length()));
-                gg.drawString(font, dTag, sx - font.width(dTag) / 2, sy + 7, dCol, true);
+                markers.reserve(sx,sy,4);
+                markers.label(dTag,sx,sy+9,dCol,false);
             }
         }
 
@@ -242,30 +265,51 @@ final class FlightInstruments{
             gg.fill(sx - 3, sy - 3, sx - 2, sy + 4, bCol);
             gg.fill(sx + 3, sy - 3, sx + 4, sy + 4, bCol);
             String dTag = tr("derelict", Math.round(dRel.length()));
-            gg.drawString(font, dTag, sx - font.width(dTag) / 2, sy + 6, bCol, true);
+            markers.reserve(sx,sy,3);
+            markers.label(dTag,sx,sy+10,bCol,false);
         }
+        markers.render(gg,font,w,h);
 
         // Right-side locked target telemetry card (auto-fit width + live Space Warper count!)
         int warpers = mc.player.getInventory().countItem(plan.sencly.Sencly.WARPER.get());
         String r1, r2, r3, r4;
         int c1, c2, c3, c4;
-        if (locked.isPresent()) {
-            var t = locked.get();
+        var atlas=plan.sencly.WorldAtlas.client();
+        var survey=FlightChart.instruments;
+        var focus=locked;
+        if(focus.isEmpty()&&atlas!=null&&survey!=null&&atlas.active(survey.course()))
+            focus=StarspaceMath.findByDimension(StarshipNet.clientBodies,atlas.slot(survey.course()).dimension());
+        String r5=null;
+        if (focus.isPresent()) {
+            var t = focus.get();
             double dist = t.distanceTo(ship.getX(), ship.getY(), ship.getZ());
-            double spd = Math.max(20.0, ship.isPulseActive() ? ship.getDisplaySpeed() : Math.max(37.0, ship.getDisplaySpeed()));
-            int eta = (int) Math.max(1, Math.round(Math.max(0.0, dist - t.atmoRadius()) / spd));
-            r1=tr("target",t.label());
+            int eta=StarspaceMath.arrivalSeconds(dist-t.atmoRadius(),
+                t.distanceTo(ship.xo,ship.yo,ship.zo)-dist,ship.getDisplaySpeed());
+            r1=locked.isPresent()?tr("target",t.label()):NavText.text("course",t.label()).getString();
             c1 = t.hasTitanium() ? 0xFFE6D4FF : 0xFF88F5FF;
-            r2=tr("distance",Math.round(dist),eta);
+            r2=eta<0?NavText.text("holding",Math.round(dist)).getString():tr("distance",Math.round(dist),eta);
             c2 = 0xFFFFFFFF;
             r3 = net.minecraft.network.chat.Component.translatable(t.resourceNote()).getString();
             c3 = 0xFFAAD8E8;
             if (t.landable()) {
                 r4=warpers>0?tr("approach",warpers,FlightChart.key("warp_jump")):tr("ordinary");
                 c4 = warpers > 0 ? 0xFF7BFFB0 : 0xFFE6D48A;
+                var planet=atlas==null?null:atlas.find(t.dimensionId()).orElse(null);
+                if(planet!=null&&survey!=null){
+                    r1+=" · "+NavText.landed(survey,planet).getString()+" · "+NavText.titanium(planet).getString();
+                    r3=NavText.rare(planet).getString();
+                    r5=NavText.operations(survey,planet,atlas).getString();
+                }
+                double gap=Math.max(0,dist-t.atmoRadius());
+                if(locked.isPresent()&&gap<StarspaceMath.APPROACH_RANGE){
+                    r4=NavText.text("brake",Math.round(gap),
+                        Math.round(20*StarspaceMath.approachSpeed(gap))).getString();
+                    c4=0xFFFFBA65;
+                }
             } else if (t.gasGiant()) {
                 r4=tr("collector",Math.round(t.atmoRadius()));
                 c4 = 0xFF7BFFB0;
+                if(survey!=null)r5=NavText.collectors(survey,curSys).getString();
             } else {
                 r4=tr("avoid");
                 c4 = 0xFFFF8855;
@@ -284,9 +328,12 @@ final class FlightInstruments{
         int rx=w-rw-8,ry=w<540?h-104:h-85;
         gg.fill(rx, ry, rx + rw, ry + 64, 0x9909131F);
         gg.fill(rx, ry, rx + rw, ry + 1, 0xCC4EE2EC);
-        draw(gg,r1,rx+8,ry+7,rw-16,c1);
-        draw(gg,r2,rx+8,ry+21,rw-16,c2);
-        draw(gg,r3,rx+8,ry+35,rw-16,c3);
-        draw(gg,r4,rx+8,ry+49,rw-16,c4);
+        int line=r5==null?14:12;
+        int first=ry+(r5==null?7:4);
+        draw(gg,r1,rx+8,first,rw-16,c1);
+        draw(gg,r2,rx+8,first+line,rw-16,c2);
+        draw(gg,r3,rx+8,first+line*2,rw-16,c3);
+        draw(gg,r4,rx+8,first+line*3,rw-16,c4);
+        if(r5!=null)draw(gg,r5,rx+8,first+line*4,rw-16,0xffa3e5dd);
     }
 }

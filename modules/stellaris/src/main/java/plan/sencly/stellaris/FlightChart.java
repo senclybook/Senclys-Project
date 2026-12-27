@@ -8,6 +8,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.*;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
@@ -19,12 +20,47 @@ final class FlightChart {
     private static final String CHOICE="SenclyCourse";
     private static final Map<ServerPlayer,Long> OPEN=new WeakHashMap<>();
     private FlightChart(){}
-    record View(long seed,int origin,int pick,int fuel,int available,int visited,boolean warp) implements CustomPacketPayload {
+    // One registered public front per dimension. Deployments, unlike fronts, belong to a team.
+    // Four bits per system cover the eight physical collector sockets.
+    record Survey(int visited,int fronts,int deployed,int course) implements CustomPacketPayload {
+        static final Type<Survey> TYPE=new Type<>(ResourceLocation.parse("sencly_stellaris:survey"));
+        static final StreamCodec<RegistryFriendlyByteBuf,Survey> CODEC=StreamCodec.of((b,m)->{
+            b.writeVarInt(m.visited);b.writeVarInt(m.fronts);b.writeVarInt(m.deployed);b.writeByte(m.course);
+        },b->new Survey(b.readVarInt(),b.readVarInt(),b.readVarInt(),b.readByte()));
+        @Override public Type<Survey> type(){return TYPE;}
+        boolean landed(int slot){return (visited&(1<<slot))!=0;}
+        int posts(int slot){return (fronts>>>slot)&1;}
+        int collectors(int system){return (deployed>>>(4*system))&15;}
+    }
+    static volatile Survey instruments;
+    static Survey survey(ServerPlayer p,SectorAtlas atlas){
+        int slot=p.getPersistentData().contains(CHOICE)?p.getPersistentData().getInt(CHOICE):-1;
+        return survey(p.serverLevel(),Research.teamId(p),atlas,slot);
+    }
+    static Survey survey(ServerLevel origin,UUID team,SectorAtlas atlas,int slot){
+        var server=origin.getServer();
+        int visited=0,fronts=0,deployed=0;
+        for(var body:atlas.planets()){
+            var world=server.getLevel(ResourceKey.create(Registries.DIMENSION,ResourceLocation.parse(body.dimension())));
+            if(world!=null&&Route.get(world).front!=null)fronts|=1<<body.slot();
+            if(team!=null&&Research.hasEvent(origin,team,"touchdown_"+body.slot()))visited|=1<<body.slot();
+        }
+        if(team!=null){
+            var sites=OrbitalCollector.Data.get(server);
+            for(var star:atlas.stars())deployed|=sites.count(team,star.index())<<(4*star.index());
+        }
+        return new Survey(visited,fronts,deployed,atlas.active(slot)?slot:-1);
+    }
+    static void updateInstruments(ServerPlayer p){
+        var atlas=WorldAtlas.get(p.server);
+        if(atlas!=null)PacketDistributor.sendToPlayer(p,survey(p,atlas));
+    }
+    record View(long seed,int origin,int pick,int fuel,int available,Survey survey,boolean warp) implements CustomPacketPayload {
         static final Type<View> TYPE=new Type<>(ResourceLocation.parse("sencly_stellaris:flight_chart"));
         static final StreamCodec<RegistryFriendlyByteBuf,View> CODEC=StreamCodec.of((b,m)->{
             b.writeLong(m.seed);b.writeByte(m.origin);b.writeByte(m.pick);b.writeVarInt(m.fuel);
-            b.writeVarInt(m.available);b.writeVarInt(m.visited);b.writeBoolean(m.warp);
-        },b->new View(b.readLong(),b.readByte(),b.readByte(),b.readVarInt(),b.readVarInt(),b.readVarInt(),b.readBoolean()));
+            b.writeVarInt(m.available);Survey.CODEC.encode(b,m.survey);b.writeBoolean(m.warp);
+        },b->new View(b.readLong(),b.readByte(),b.readByte(),b.readVarInt(),b.readVarInt(),Survey.CODEC.decode(b),b.readBoolean()));
         @Override public Type<View> type(){return TYPE;}
     }
     record Select(int slot) implements CustomPacketPayload {
@@ -34,7 +70,10 @@ final class FlightChart {
         @Override public Type<Select> type(){return TYPE;}
     }
     static void register(PayloadRegistrar registrar){
-        registrar.playToClient(View.TYPE,View.CODEC,(m,c)->c.enqueueWork(()->ChartScreen.open(m)));
+        registrar.playToClient(Survey.TYPE,Survey.CODEC,(m,c)->instruments=m);
+        registrar.playToClient(View.TYPE,View.CODEC,(m,c)->c.enqueueWork(()->{
+            instruments=m.survey();ChartScreen.open(m);
+        }));
         registrar.playToServer(Select.TYPE,Select.CODEC,(m,c)->{
             if(c.player() instanceof ServerPlayer p)c.enqueueWork(()->select(p,m.slot));
         });
@@ -42,7 +81,10 @@ final class FlightChart {
     static boolean exists(ServerPlayer p,SectorAtlas.Planet body){
         return p.server.getLevel(ResourceKey.create(Registries.DIMENSION,ResourceLocation.parse(body.dimension())))!=null;
     }
-    static void active(ServerPlayer p,int slot){p.getPersistentData().putInt(CHOICE,slot);}
+    static void active(ServerPlayer p,int slot){
+        p.getPersistentData().putInt(CHOICE,slot);
+        if(p.getVehicle() instanceof StarshipEntity)updateInstruments(p);
+    }
     static int target(ServerPlayer p,SectorAtlas atlas){
         String origin=p.level().dimension().location().toString();
         int slot=p.getPersistentData().contains(CHOICE)?p.getPersistentData().getInt(CHOICE):-1;
@@ -77,14 +119,12 @@ final class FlightChart {
         if(p.getVehicle() instanceof StarshipEntity ship)fuel=ship.getFuel();
         else for(var stack:p.getInventory().items)
             if(stack.is(StellarisItems.STARSHIP.get()))fuel=Math.max(fuel,StarshipItem.readFuel(stack));
-        int available=0,visited=1;
-        var team=Research.teamId(p);
+        int available=0;
         for(var body:atlas.planets()){
             if(exists(p,body))available|=1<<body.slot();
-            if(Research.hasEvent(p.serverLevel(),team,"touchdown_"+body.slot()))visited|=1<<body.slot();
         }
         OPEN.put(p,p.serverLevel().getGameTime());
-        PacketDistributor.sendToPlayer(p,new View(atlas.seed(),origin(p,atlas),target(p,atlas),fuel,available,visited,
+        PacketDistributor.sendToPlayer(p,new View(atlas.seed(),origin(p,atlas),target(p,atlas),fuel,available,survey(p,atlas),
             p.isCreative()||Research.isUnlocked(p,Stellaris.TECH_GRAVITY)));
     }
     private static void select(ServerPlayer p,int id){
@@ -101,7 +141,7 @@ final class FlightChart {
         if(body.system()>0&&!p.isCreative()&&!Research.isUnlocked(p,Stellaris.TECH_GRAVITY)){
             tell(p,"warp_locked");return;
         }
-        p.getPersistentData().putInt(CHOICE,id);
+        active(p,id);
         if(id!=0&&body.system()==0&&body.titanium()){
             Research.record(p.serverLevel(),Research.teamId(p),"survey");
         }

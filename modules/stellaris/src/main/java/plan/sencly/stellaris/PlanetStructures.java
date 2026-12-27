@@ -5,6 +5,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -33,6 +36,34 @@ final class PlanetStructures {
     static final String TAG_EXO_SALVAGE = "SenclyExoSalvage";
     static final String TAG_SPACE_SALVAGE = "SenclySpaceSalvage";
     private PlanetStructures() {}
+
+    /** Read the actual post-generation surface, including player changes and modded fluids. */
+    static int landingFloor(ServerLevel world,int x,int z){
+        var column=new BlockPos(x,0,z);
+        if(!world.getWorldBorder().isWithinBounds(column)||!world.hasChunkAt(column))return LandingSurvey.UNSAFE;
+        int y=world.getHeight(Heightmap.Types.MOTION_BLOCKING,x,z)-1;
+        if(y<world.getMinBuildHeight()||y+5>=Math.min(world.getMaxBuildHeight(),StarspaceMath.REENTRY_ALTITUDE))
+            return LandingSurvey.UNSAFE;
+        var at=new BlockPos(x,y,z);
+        var ground=world.getBlockState(at);
+        boolean sturdy=ground.isFaceSturdy(world,at,net.minecraft.core.Direction.UP)&&!ground.is(BlockTags.LEAVES);
+        boolean wet=!ground.getFluidState().isEmpty(),danger=hazard(ground),clear=true;
+        for(int i=1;i<=4;i++){
+            var above=at.above(i);
+            var state=world.getBlockState(above);
+            if(state.isAir())continue;
+            wet|=!state.getFluidState().isEmpty();
+            danger|=hazard(state);
+            clear&=state.getCollisionShape(world,above).isEmpty();
+        }
+        return LandingSurvey.floor(y,sturdy,wet,danger,clear);
+    }
+    private static boolean hazard(BlockState s){
+        return s.is(BlockTags.FIRE)||s.is(Blocks.MAGMA_BLOCK)||s.is(Blocks.POWDER_SNOW)
+            ||s.is(Blocks.CACTUS)||s.is(Blocks.CAMPFIRE)||s.is(Blocks.SOUL_CAMPFIRE)
+            ||s.is(Blocks.WITHER_ROSE)||s.is(Blocks.SWEET_BERRY_BUSH)||s.is(Blocks.COBWEB)
+            ||BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath().contains("acid");
+    }
 
     static void register() {
         NeoForge.EVENT_BUS.addListener((PlayerInteractEvent.RightClickBlock e) -> {

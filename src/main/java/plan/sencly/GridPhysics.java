@@ -9,6 +9,10 @@ public final class GridPhysics {
         return 125<<(2*band);
     }
     public static int rating(int band){return AMPS*voltage(band);}
+    static int scaled(int base,int grade){
+        if(base<0||grade<0||grade>3)throw new IllegalArgumentException("Invalid grid protocol");
+        return Math.toIntExact((long)base*(AMPS+grade)/AMPS);
+    }
     public static int current(int load,int band){
         return Math.ceilDiv(Math.max(0,load),voltage(band));
     }
@@ -27,7 +31,9 @@ public final class GridPhysics {
 
     /** One budget for every feeder on a connected circuit, irrespective of the number of sides. */
     static final class Meter {
-        final int rating;
+        private final int nominal;
+        private int sampledRating;
+        int rating;
         long tick=Long.MIN_VALUE, tripUntil=Long.MIN_VALUE;
         int used,loss,heat,offered,charged,discharged,solar;
         // Keep the history only on circuits that have been inspected.
@@ -37,14 +43,16 @@ public final class GridPhysics {
             return history;
         }
         boolean mismatch,surveyed;
-        Meter(int band){rating=rating(band);}
+        Meter(int band){sampledRating=rating=nominal=rating(band);}
+        void protocol(int grade){rating=scaled(nominal,grade);}
         int remaining(long gameTick){
             if(gameTick<tripUntil) return 0;
-            return gameTick==tick?rating-used:rating;
+            return gameTick==tick?Math.max(0,rating-used):rating;
         }
         void advance(long now){
             if(tick==now)return;
-            if(tick==now-1 && offered>rating+rating/4 && used>=rating*9/10)heat++;
+            // A new research level must not retroactively change the previous tick's fuse test.
+            if(tick==now-1 && offered>sampledRating+sampledRating/4 && used>=sampledRating*9/10)heat++;
             else heat=Math.max(0,heat-2);
             if(history!=null&&tick!=Long.MIN_VALUE){
                 if(history.until<now)history=null;
@@ -57,6 +65,7 @@ public final class GridPhysics {
         }
         void request(long now,int amount){
             advance(now);
+            sampledRating=rating;
             if(now>=tripUntil)offered=(int)Math.min(2L*rating,(long)offered+amount);
         }
         void record(long now,int debit,int credit){

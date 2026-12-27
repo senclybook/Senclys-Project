@@ -105,7 +105,12 @@ final class Substation {
             }
             return InteractionResult.sidedSuccess(l.isClientSide);
         }
+        @Override protected void onPlace(BlockState state,Level level,BlockPos pos,BlockState old,boolean moved){
+            super.onPlace(state,level,pos,old,moved);
+            if(generation==0&&level instanceof ServerLevel server&&!old.is(this))GridRouter.invalidate(server,pos);
+        }
         @Override protected void onRemove(BlockState old,Level l,BlockPos pos,BlockState next,boolean moved){
+            if(generation==0&&l instanceof ServerLevel server&&!old.is(next.getBlock()))GridRouter.invalidate(server,pos);
             if(!l.isClientSide && !old.is(next.getBlock())&&l.getBlockEntity(pos) instanceof Unit u){
                 var left=u.fuel.extractItem(0,64,false);
                 if(!left.isEmpty())popResource(l,pos,left);
@@ -149,6 +154,11 @@ final class Substation {
             MutableComponent msg = transformer()
                 ? Component.translatable("grid.sencly.transformer",GridPhysics.voltage(inputTier()),GridPhysics.voltage(outputTier()),lastSent,Words.tr("dir."+out().getName()))
                 : Component.translatable("grid.sencly.generation",effectiveGeneration(),lastSent,energy,fuel.getStackInSlot(0).getCount());
+            if(transformer()){
+                int grade=protocol(player.serverLevel());
+                msg.append(" · ").append(grade>0?Component.translatable("grid.sencly.diag.link",grade):
+                    Component.translatable("grid.sencly.diag.no_link"));
+            }
             player.displayClientMessage(appendLockNotice(player, msg), true);
         }
         protected MutableComponent appendLockNotice(ServerPlayer player, MutableComponent msg){
@@ -183,9 +193,31 @@ final class Substation {
         Direction out(){return getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING);}
         int inputTier(){return transformer()?mode/2+mode%2:-1;}
         int outputTier(){return transformer()?mode/2+1-mode%2:((Plant)getBlockState().getBlock()).band();}
+        /** Protocol level follows the owner's unlocked distribution equipment, independently of the ratio dial. */
+        int protocol(ServerLevel world){
+            if(!transformer()||isRemoved()||team==null)return 0;
+            var back=worldPosition.relative(out().getOpposite());
+            var front=worldPosition.relative(out());
+            if(!world.hasChunkAt(back)||!world.hasChunkAt(front)
+                    ||!(world.getBlockState(front).getBlock() instanceof PowerGrid.Cable output))return 0;
+            int input;
+            if(world.getBlockState(back).getBlock() instanceof PowerGrid.Cable wire)input=wire.tier;
+            else {
+                var feeder=world.getBlockEntity(back);
+                if(feeder instanceof Unit other&&other.transformer()&&other.out()!=out())return 0;
+                input=GridRouter.outputTier(feeder);
+            }
+            if(!Research.isTeamUnlocked(world,team,"grid_engineering"))return 0;
+            int tech=Research.isTeamUnlocked(world,team,"gravity_matrix")?3:
+                Research.isTeamUnlocked(world,team,"planetary_logistics")?2:1;
+            return GridProtocol.link(inputTier(),outputTier(),input,output.tier,tech);
+        }
         int effectiveGeneration(){return generation;}
-        int capacity(){return CAP;}
-        int maxExport(){return GridPhysics.rating(outputTier());}
+        private int boost(){
+            return transformer()&&level instanceof ServerLevel w&&w.getServer().isSameThread()?protocol(w):0;
+        }
+        int capacity(){return GridPhysics.scaled(CAP,boost());}
+        int maxExport(){return GridPhysics.scaled(GridPhysics.rating(outputTier()),boost());}
         boolean reactorFormed(){return false;}
         private void refresh(){
             if(level!=null&&tick!=level.getGameTime()){tick=level.getGameTime();sent=received=0;}
@@ -250,7 +282,7 @@ final class Substation {
         @Override public boolean canReceive(){return transformer() && !isRemoved() && !dispatch;}
         @Override public boolean canExtract(){return !transformer() && !isRemoved() && !dispatch;}
         @Override public int getEnergyStored(){return energy;}
-        @Override public int getMaxEnergyStored(){return capacity();}
+        @Override public int getMaxEnergyStored(){return Math.max(energy,capacity());}
         @Override protected void saveAdditional(CompoundTag tag,HolderLookup.Provider p){
             super.saveAdditional(tag,p);
             if(team!=null)tag.putUUID("team",team);
@@ -261,7 +293,8 @@ final class Substation {
             super.loadAdditional(tag,p);
             team=tag.hasUUID("team")?tag.getUUID("team"):null;
             if(tag.contains("Fuel"))fuel.deserializeNBT(p,tag.getCompound("Fuel"));
-            energy=Math.clamp(tag.getInt("FE"),0,capacity());
+            // Chunks can restore the station before its wires. Retain surplus FE but do not refill it.
+            energy=Math.clamp(tag.getInt("FE"),0,transformer()?GridPhysics.scaled(CAP,3):capacity());
             burn=Math.clamp(tag.getInt("Burn"),0,generation==48000?1800:260);
             mode=Math.clamp(tag.getInt("Mode"),0,5);remainder=Math.clamp(tag.getInt("Residue"),0,9999);
         }

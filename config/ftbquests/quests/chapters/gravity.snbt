@@ -205,5 +205,197 @@
         focus: "sencly:interstellar_tower"
       }]
     }
+    {
+      id: "5200000000001511"
+      x: -5.12d
+      y: -5.25d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000001103"]
+      icon: { id: "sencly:graphene" }
+      tasks: [{
+        id: "5300000000001511"
+        type: "item"
+        item: { count: 1, id: "sencly:graphene" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001512"
+      x: -3.07d
+      y: -5.25d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000001511"]
+      icon: { id: "sencly:carbon_nanotube" }
+      tasks: [{
+        id: "5300000000001512"
+        type: "item"
+        item: { count: 1, id: "sencly:carbon_nanotube" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001513"
+      x: -1.02d
+      y: -5.25d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000001512"]
+      icon: { id: "sencly:casimir_crystal" }
+      tasks: [{
+        id: "5300000000001513"
+        type: "item"
+        item: { count: 1, id: "sencly:casimir_crystal" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001514"
+      x: 1.02d
+      y: -5.25d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000001513"]
+      icon: { id: "sencly:orbital_collector" }
+      tasks: [{
+        id: "5300000000001514"
+        type: "item"
+        item: { count: 1, id: "sencly:orbital_collector" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001515"
+      x: 3.07d
+      y: -5.25d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000001514"]
+      icon: { id: "sencly_stellaris:warp_stabilizer" }
+      tasks: [{
+        id: "5300000000001515"
+        type: "item"
+        item: { count: 1, id: "sencly_stellaris:warp_stabilizer" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001516"
+      x: 5.12d
+      y: -5.25d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000001515"]
+      icon: { id: "sencly_stellaris:pulse_cannon_module" }
+      tasks: [{
+        id: "5300000000001516"
+        type: "item"
+        item: { count: 1, id: "sencly_stellaris:pulse_cannon_module" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001517"
+      x: 5.12d
+      y: 5.25d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000001336"]
+      icon: { id: "sencly:fire_ice" }
+      tasks: [{
+        id: "5300000000001517"
+        type: "item"
+        item: { count: 1, id: "sencly:fire_ice" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001518"
+      x: 3.07d
+      y: 5.25d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000001517"]
+      icon: { id: "sencly:optical_grating" }
+      tasks: [{
+        id: "5300000000001518"
+        type: "item"
+        item: { count: 1, id: "sencly:optical_grating" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001519"
+      x: 1.02d
+      y: 5.25d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000001518"]
+      icon: { id: "sencly:spiniform_crystal" }
+      tasks: [{
+        id: "5300000000001519"
+        type: "item"
+        item: { count: 1, id: "sencly:spiniform_crystal" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001520"
+      x: -1.02d
+      y: 5.25d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000001519"]
+      icon: { id: "sencly:unipolar_magnet" }
+      tasks: [{
+        id: "5300000000001520"
+        type: "item"
+        item: { count: 1, id: "sencly:unipolar_magnet" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001521"
+      x: -3.07d
+      y: 5.25d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000001520"]
+      icon: { id: "sencly_outpost:mortar_silo" }
+      tasks: [{
+        id: "5300000000001521"
+        type: "item"
+        item: { count: 1, id: "sencly_outpost:mortar_silo" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001522"
+      x: -5.12d
+      y: 5.25d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000001521"]
+      icon: { id: "sencly_outpost:shield_generator" }
+      tasks: [{
+        id: "5300000000001522"
+        type: "item"
+        item: { count: 1, id: "sencly_outpost:shield_generator" }
+        count: 1L
+        consume_items: false
+      }]
+    }
   ]
 }

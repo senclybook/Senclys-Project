@@ -103,6 +103,18 @@ w15 processor *|把指令串起来|A longer instruction|把微晶元件和电路
 821 logistics_vessel *|货舱留给矿石|Room for ore|交付一艘自动运输船，送到供应港的机库。同星系航线可以直接起运，把跃迁耗材留给远方。|Build an automated vessel and put it in the supplier's hangar. Same-system trips can depart without spending warp supplies.
 822 interstellar_tower freight_return|无人在驾驶席|An empty pilot seat|让异星港用货船把有当地来源的钛矿、砂或精矿送到本队母港。等收货仓真正接到这票货，航线才会记账。|Have a vessel deliver locally stamped titanium ore, sand or concentrate from an offworld port to your team's home port. The ledger waits for actual unloading.
 1325 mineral_separator freight_processed|把返程留给它们|Let them fly the return leg|从母港提取这批有签收记录的料，送进能处理它的选矿或冶金工序。等设备消耗这票货，你就不用再亲自押运了。|Feed a receipted delivery from the home port into a suitable separation or metal process. Once the plant uses the lot, you can retire from escort duty.
+>818
+?1501 factory_blueprint -|整线复制蓝图|做一本产线蓝图册，框选成熟矿线或加工段一键保存，支持 3D 虚影预览与原子施工。~解锁输送同步并完成循环短驳后，潜行右键空气还可取用标准矿线模板。
+?1502 priority_splitter -|优先分流防堵|做一台优先分流合流器，把珍贵的钛料优先送进主干产线，富余部分再分流进备用仓。
+?1503 geothermal_generator -|异星地热基荷|把地热发电站架设在异星地热喷口或岩浆上，接入 500 V 干线即可零燃料全天候输出 1,200~2,400 FE/t 基荷电力。
+?1504 sencly_outpost:arc_sentry -|前哨首道火线|在异星矿区搭起航路基站与电磁哨塔 Mk.I，配好磁轨弹，抵御来袭的星潮掠袭机。
+?1505 sencly_outpost:laser_turret -|免弹药激光防线|部署热能激光塔守住近防圈，只要不断电就能持续升温灼烧高甲目标，省去补弹烦恼。
+>1324
+?1506 extractor_mk2 -|二代激光开采器|升级便携激光开采器 Mk.II，野外采矿效率翻倍；放在背包任意格的储能电池都会自动为它续电。
+?1507 jetpack -|低空机动背包|装配轻型喷气背包，跨越高层厂房与异星峡谷，搭塔与巡线再也不用搭脚手架。
+?1508 !heavy_hold_module -|星舰超容货舱|给远辰星际飞船装上超容货舱扩展舱，单趟异星勘探直接带回双倍矿产与设备。
+?1509 induction_furnace -|巨构原位升阶|手持全息结构投影仪切到「仅看增量 Δ」，把电磁感应炉或化工反应塔原地扩建到二阶以上，无需拆旧重盖。
+?1510 planetary_tower -|稳态产能与直供|按 T 打开产能统计，让铁板、铜线或燃油连续 60 秒稳态达标，后续即可在物流塔开启「稳态直供」并放心拆掉早期旧厂。
 @gravity 11 main fusion_station|Ⅲ　另一颗恒星|III   Another sun|第一批超导环有两个去处。母星的电站等着点火，远航的船队等着去另一颗恒星。点火和远航可以分头进行。|Rebuild the fuel line for distance. Bring back material unique to the second system for the first orbital framework.
 >1325
 1103 graviton_lens *|引力透镜|A different lens|完成引力透镜压制，给航道定位留下一个光学基准。清洗液满了，最后一次压制也会停。|Press a gravitational lens as a reference for route positioning. A full wash outlet can stop the last stroke.
@@ -122,6 +134,20 @@ w15 processor *|把指令串起来|A longer instruction|把微晶元件和电路
 1221 stellar_alloy *|能在日光下久留的钢|Steel for the sun|让感应炉交付星钢。来自另一颗恒星的矿料终于在母星炉里变成能长期留在轨道上的骨架。|Produce stellar alloy in an induction furnace. Ore from another star can now form a framework that endures in orbit.
 >1221
 1336 interstellar_tower stellar_delivery|跨星系签收|Two systems, one waybill|在两个星系之间开通本队航线，让一票货完成跃迁并卸入本队需求港。~翻到 Ⅳ 前，核对母星聚变站的点火记录。两份记录哪份先到都算数。|Link two stations in different star systems within your team. Complete a warp delivery and unload it. The port ledger shows the reason for any hold.
+>1103
+?1511 graphene -|高强石墨烯|建立稳定的石墨烯产线，为碳纳米管、高强复材与后续光学器件备足基础原料。
+?1512 carbon_nanotube -|纳米管连续沉积|将化工反应塔原位扩到三段，用 JEI ＋ 锁定「纳米管连续沉积」专线，跳过繁琐石墨烯工序大批量产碳纳米管。
+?1513 casimir_crystal -|卡西米尔晶体|生产卡西米尔晶体，支撑高阶光学与跃迁组件；若在异星找到可燃冰，还可在四段化工塔走回氢翻倍专线。
+?1514 orbital_collector -|气态巨星采集器|把轨道采集器部署到气态巨星轨道，零燃料源源不断抽取氢气与重氢，同时点亮母星天穹上的采集流光。
+?1515 !warp_stabilizer -|曲率稳定模块|给星舰加装曲率稳定模块，让跨星系跃迁与高速入轨更稳更省耗材。
+?1516 !pulse_cannon_module -|舰载脉冲激光|给星舰装上脉冲激光阵列，太空巡航时按住左键即可顺手开采小行星带矿石。
+>1336
+?1517 fire_ice -|珍奇勘探：可燃冰|在异星系寻找可燃冰矿脉。珍奇矿从不强制卡主线，但能解锁超高效的石墨烯与卡西米尔晶体捷径线。
+?1518 optical_grating -|珍奇勘探：光栅石|收集光栅石珍奇矿，跳过繁琐光学镀膜，直接高产光子核心与精密镜片。
+?1519 spiniform_crystal -|珍奇勘探：刺笋结晶|勘探刺笋结晶矿脉，一步合成碳纳米管，大幅解放化工塔与能源预算。
+?1520 unipolar_magnet -|珍奇勘探：单极磁石|在深空星系或中子星带寻获单极磁石，以极简捷径批量生产粒子容器与高阶组件。
+?1521 sencly_outpost:mortar_silo -|重型迫击炮火网|在异星前哨部署重型迫击炮井并装填高爆弹，越过掩体覆盖轰击集群入侵机。
+?1522 sencly_outpost:shield_generator -|行星护盾穹顶|接入高压电网撑起 20 格行星护盾穹顶。电网吃紧时，星防会自动优先保盾与核心中继。
 @dyson 10 main ray_receiver|Ⅳ　把阳光寄出去|IV   Shipping sunlight|从母星仰望轨道。用自己捕获的恒星能量，为一笔跨星系运输付清出港电费。|Look up from home. Pay for a crossing with energy captured by your own orbital works.
 >1336,1333
 1125 rail_ejector tech.dyson_swarm|恒星采光许可|A project in the sky|母星发来点火记录，远港送到签收单。核对恒星材料、可控聚变、磁轨运输三项研究和星钢完工记录，完成恒星采光研究。~挑块视野开阔的地方，接下来要把第一张帆送上天。|Complete Stellar Harvesting and choose an open site. The structures you launch here will be visible from the ground.
@@ -144,6 +170,17 @@ w15 processor *|把指令串起来|A longer instruction|把微晶元件和电路
 ?1345 stellar_generator star_power|没有日出的早晨|A morning without dawn|向微型恒星电站供给反物质燃料棒。让它把电送给真实负载，远星基地就有了独立的电源。|Supply a stellar generator with antimatter rods and power a live load. The distant base now has an independent source.
 >1107
 ?1346 service_kit node_repaired|检修窗口|A service window|等节点效率下降时，用检修包修复它。可以在轨道页手动操作，也可以让服务仓处理。|Repair a worn node with a service kit. Use the orbital console or let a service port handle it.
+?1523 carrier_rocket -|运载火箭流水线|建立小型运载火箭稳定产线。每发火箭升空拼装一个戴森节点，抬头就能看见天空中的戴森环逐段合拢。
+?1524 service_panel -|自动检修面板|为垂直发射井装配检修板并供入检修包，轨道节点损耗后会自动检修，维持全星系满功率输出。
+?1525 vector_jetpack -|矢量飞行背包 Mk.II|升级高机动矢量飞行背包，在 35 格宽的星际港和发射阵之间自由悬停施工。
+?1526 extractor_mk3 -|脉冲激光开采器|锻造顶级手持脉冲激光开采器，深入偏远星系开采珍奇矿带时的终极随身利器。
+?1527 interstellar_tower -|星际港三阶满配|利用「仅看增量 Δ」投影把星际港原位扩至三阶，解锁单次 64 件整组吞吐、同刻三船齐发与 16% 起飞燃料折扣。
+>1344
+?1528 maglev_belt -|磁轨输送干线|换装每秒 16 载位的磁轨输送带，配合高阶物流塔批量吐货，用极短的带子就能喂饱整排巨构。
+?1529 transit_cable -|兆瓦远航干线|用远航电缆与主变电站协议联动，把射线接收站捕获的恒星巨电零熔断送往全基地。
+?1530 eva_chest -|深空舱外机动甲|穿戴舱外服抵御异星与深空恶劣环境，从容踏足中子星系与冰封矿带。
+?1531 processing_array -|四段翘曲器专线|将并列加工阵列扩至 4 段并用 JEI ＋ 锁定「翘曲器连续封装」，单批产出 18 个空间翘曲器支撑全星区航网。
+?1532 !star_chart -|点亮全星图航道|依次到访全部 4 座恒星系，在母星夜空点亮完整的跨星系航道流光。
 @stellar 13 main artificial_star_core|Ⅴ　恒星纪元|V   Stellar Era|戴森云已点亮，现在把微缩恒星锁进地面磁环反应堆，用深空无限研究让整个星区永续运转。|The swarm is lit. Confine a miniature star on the ground and push the sector into repeatable deep-space optimization.
 >1344
 1401 rail_ejector tech.automated_sails|无人值守的戴森云|Unattended swarm|研究自动补帆，让电磁轨道弹射器在太阳帆退役后自动补射，保持轨道光度恒定。|Research automated sails so rail ejectors automatically replace retired solar sails.
@@ -151,6 +188,24 @@ w15 processor *|把指令串起来|A longer instruction|把微晶元件和电路
 1403 artificial_star_core tech.artificial_star+artificial_star_core|掌中恒星核心|Core of a miniature sun|研究人造恒星，在精装线制造出人造恒星核心，为终局多方块反应堆备好点火炉心。|Research Artificial Star and fabricate an artificial star core for the endgame reactor.
 1404 stellar_generator star_reactor+orbital_grid+stellar_delivery|人造恒星联合验收|Artificial Star Reactor|给成型的人造恒星反应堆装入反物质燃料棒，让它向有负载的电网送出第一批电。~联合验收还会调取「并网那一刻」和「跨星系签收」的队伍记录。已签收的货、已并网的电都不用再交一次。|Assemble the 9x9x9 Artificial Star multiblock reactor, load antimatter fuel rods, and run transit cables from its 4 generator buses to export 192,000 FE/t.
 1405 deep_space_data infinite_research|迈入无尽纪元|Into the infinite era|按 T 打开科技树，切换至「无限研究」分页，消耗深空成果完成首次深空超频。~从今往后，采矿、运力、射线聚焦与矩阵算力将随你的星区无限增长。|Open the tech tree with T, switch to Infinite Research, and complete your first repeatable deep-space upgrade.~Mining, logistics, ray focus, and lab speed now scale without ceiling.
+>1401
+?1533 solar_sail -|万帆逐日环带|在恒星轨道维持高密度太阳帆带，配合自动补帆让头顶的逐日星带终年闪耀。
+?1534 carrier_rocket -|戴森壳全环合拢|持续发射运载火箭把规划环的戴森节点逐一拼满，在母星夜空仰望彻底合拢的恒星巨构。
+?1535 ray_receiver -|多站协同聚光阵|在母星与前哨架设多座射线接收站，分工同时输出电网兆瓦电力与高密度临界光子。
+?1536 critical_photon -|光子洪流产线|在产能面板核对临界光子稳定净产出，为终局反物质燃料棒提供源源不断的能量源头。
+?1537 antimatter_fuel_rod -|跨星反物质枢纽|通过星际港将反物质燃料棒自动分发至四星系所有基地，让偏远黑夜矿区永不断电。
+>1401
+?1538 radiator_panel -|恒星伴生散热环|在 9×9×9 人造恒星左右两侧规定偏移位加建伴生散热环，将单堆出力从 192,000 推升至 224,000 FE/t。
+?1539 transformer -|主站三阶全网联动|用主变电站协议联动远航干线，稳稳承接人造恒星的二十万级电洪，驱动全厂满载超频。
+?1540 interstellar_tower -|全厂稳态直供网|达成核心基础物料 60 秒稳态达标并在物流塔启用「稳态直供」，拆掉早期旧单机，把帧率留给终局巨构。
+?1541 sencly_outpost:shield_generator -|终极星防要塞|在外星前哨筑起行星护盾 + 热能激光塔 + 重型迫击炮立体防线，从容迎战最高波次星潮。
+?1542 fusion_station -|双轨基荷互备网|让环形聚变电站与人造恒星双轨互备，即便终局极限超频也能毫秒级稳压黑启动。
+>1538
+?1543 deep_space_data -|宇宙矩阵全速线|让多层研究塔全速量产宇宙矩阵，为无尽深空科技提供持续不断的科研洪流。
+?1544 miner_mk2 -|无尽采矿超频|在科技树持续升级「采矿产出」，看着每一座矿脉与采矿场的单次产出节节攀升。
+?1545 logistics_vessel -|无尽星际运力|升级「物流航速与载量」，让穿梭四星系的满载运输船成为母星夜空最壮观的流光。
+?1546 ray_receiver -|无尽射线聚焦|升级「射线聚焦」与「矩阵算力超频」，把恒星能量与科研速度推向没有天花板的星海纪元。
+?1547 stellar_generator -|天书工程 · 星海留名|从长明号的一份失联货单到横跨四星系的戴森工业帝国——感谢你的每一条传送带与每一次启航！
 @stage_materials 2 side transformer|专项　从手摇到并网|Contracts   From cranks to cables|让停电变成可以预料的事。照顾好启动电源，再把高负载迁到独立干线。|Plan for a dark shift. Keep a startup source ready and give heavy loads a separate feeder.
 >1
 901 create:hand_crank crank_visit|先用手摇|A little elbow grease|空手使用压板工位的手摇曲柄。矿线刚起步时，手边的动力比远处的电站有用。|Use the hand crank at the press with an empty hand. At a new mine, power within reach beats a distant generator.

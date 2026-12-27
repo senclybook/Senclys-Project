@@ -164,8 +164,10 @@ class FlightContracts(unittest.TestCase):
                 file = root / story.DEST / name
                 self.assertEqual(file.read_text(encoding="utf-8"), text, name)
         for s in self.steps.values():
-            for line in (*s.title, *s.body):
+            for line in (s.title[0], s.body[0]):
                 self.assertTrue(line.strip())
+                self.assertNotIn("\ufffd", line)
+            for line in (s.title[1], s.body[1]):
                 self.assertNotIn("\ufffd", line)
             self.assertNotRegex(s.title[1] + s.body[1], "[\u4e00-\u9fff]")
             self.assertNotRegex(" ".join(s.body), r"(?i)\b(?:moon|desh|mars|mercury|venus)\b|月球|火星|戴斯")

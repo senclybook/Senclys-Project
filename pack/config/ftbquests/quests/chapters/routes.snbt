@@ -255,5 +255,165 @@
         focus: "sencly:mineral_separator"
       }]
     }
+    {
+      id: "5200000000001501"
+      x: -5.12d
+      y: -4.20d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000000818"]
+      icon: { id: "sencly:factory_blueprint" }
+      tasks: [{
+        id: "5300000000001501"
+        type: "item"
+        item: { count: 1, id: "sencly:factory_blueprint" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001502"
+      x: -3.07d
+      y: -4.20d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000001501"]
+      icon: { id: "sencly:priority_splitter" }
+      tasks: [{
+        id: "5300000000001502"
+        type: "item"
+        item: { count: 1, id: "sencly:priority_splitter" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001503"
+      x: -1.02d
+      y: -4.20d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000001502"]
+      icon: { id: "sencly:geothermal_generator" }
+      tasks: [{
+        id: "5300000000001503"
+        type: "item"
+        item: { count: 1, id: "sencly:geothermal_generator" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001504"
+      x: 1.02d
+      y: -4.20d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000001503"]
+      icon: { id: "sencly_outpost:arc_sentry" }
+      tasks: [{
+        id: "5300000000001504"
+        type: "item"
+        item: { count: 1, id: "sencly_outpost:arc_sentry" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001505"
+      x: 3.07d
+      y: -4.20d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000001504"]
+      icon: { id: "sencly_outpost:laser_turret" }
+      tasks: [{
+        id: "5300000000001505"
+        type: "item"
+        item: { count: 1, id: "sencly_outpost:laser_turret" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001506"
+      x: -5.12d
+      y: 4.20d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000001324"]
+      icon: { id: "sencly:extractor_mk2" }
+      tasks: [{
+        id: "5300000000001506"
+        type: "item"
+        item: { count: 1, id: "sencly:extractor_mk2" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001507"
+      x: -3.07d
+      y: 4.20d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000001506"]
+      icon: { id: "sencly:jetpack" }
+      tasks: [{
+        id: "5300000000001507"
+        type: "item"
+        item: { count: 1, id: "sencly:jetpack" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001508"
+      x: -1.02d
+      y: 4.20d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000001507"]
+      icon: { id: "sencly_stellaris:heavy_hold_module" }
+      tasks: [{
+        id: "5300000000001508"
+        type: "item"
+        item: { count: 1, id: "sencly_stellaris:heavy_hold_module" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001509"
+      x: 1.02d
+      y: 4.20d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000001508"]
+      icon: { id: "sencly:induction_furnace" }
+      tasks: [{
+        id: "5300000000001509"
+        type: "item"
+        item: { count: 1, id: "sencly:induction_furnace" }
+        count: 1L
+        consume_items: false
+      }]
+    }
+    {
+      id: "5200000000001510"
+      x: 3.07d
+      y: 4.20d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000001509"]
+      icon: { id: "sencly:planetary_tower" }
+      tasks: [{
+        id: "5300000000001510"
+        type: "item"
+        item: { count: 1, id: "sencly:planetary_tower" }
+        count: 1L
+        consume_items: false
+      }]
+    }
   ]
 }

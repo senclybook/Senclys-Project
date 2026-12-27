@@ -177,7 +177,12 @@ def render():
                 # Keep local side jobs on the outer side of their anchor row.
                 # A branch can start in the middle of the main route.
                 if source and e.optional and not ch.topic:
-                    y = source[1] + (-1 if source[1] == 0 else 1)
+                    step_y = -1 if source[1] == 0 else 1
+                    y = source[1] + step_y
+                    if any(pos[:2] == (start, y) for pos in at.values()):
+                        y = source[1] - step_y
+                        while any(pos[:2] == (start, y) for pos in at.values()):
+                            y += 1 if step_y < 0 else -1
                     lo, hi = min(v[0] for v in at.values()), max(v[0] for v in at.values())
                     direction = 1 if start <= (lo + hi) / 2 else -1
             at[e.id] = start + direction * e.col, y, direction

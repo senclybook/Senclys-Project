@@ -5,9 +5,15 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.block.model.ItemTransforms;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.client.resources.model.ModelResourceLocation;
+import net.minecraft.client.resources.model.SimpleBakedModel;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -15,7 +21,9 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
+import net.neoforged.neoforge.client.model.BakedModelWrapper;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
@@ -26,6 +34,29 @@ public final class ExtractorBeam {
     private static boolean hasHandNdc;
     private static float handNdcX;
     private static float handNdcY;
+
+    // Only the flat pulse sprite needs a handheld grip. Separate 3-D model packs own their poses.
+    @SubscribeEvent public static void pulseGrip(ModelEvent.ModifyBakingResult event) {
+        var models=event.getModels();
+        var id=ModelResourceLocation.inventory(ResourceLocation.parse("sencly:extractor_mk3"));
+        var pulse=models.get(id);
+        var grip=models.get(ModelResourceLocation.inventory(ResourceLocation.parse("sencly:extractor_mk2")));
+        if(!(pulse instanceof SimpleBakedModel) || !(grip instanceof SimpleBakedModel) || pulse.isGui3d()) return;
+        models.put(id,new BakedModelWrapper<BakedModel>(pulse) {
+            @Override public ItemTransforms getTransforms() { return grip.getTransforms(); }
+            @Override public BakedModel applyTransform(ItemDisplayContext ctx,PoseStack pose,boolean left) {
+                if(!ctx.firstPerson()) return super.applyTransform(ctx,pose,left);
+                getTransforms().getTransform(ctx).apply(left,pose);
+                return this;
+            }
+        });
+    }
+
+    private static Vector4f lens(ItemStack stack) {
+        // The pulse head uses its own 64px sprite. Its aperture lies farther inside the housing.
+        return stack.is(FieldKit.LASER3.get()) ? new Vector4f(50f/64f,51f/64f,.5f,1f)
+            : new Vector4f(BeamShape.NOZZLE_X,BeamShape.NOZZLE_Y,BeamShape.NOZZLE_Z,1f);
+    }
 
     /**
      * Captures the exact screen-space NDC position of the held extractor's emitter nozzle every frame,
@@ -56,7 +87,7 @@ public final class ExtractorBeam {
         model.getTransforms().getTransform(ctx).apply(!right, ps);
         ps.translate(-0.5f, -0.5f, -0.5f);
 
-        Vector4f clip=new Vector4f(BeamShape.NOZZLE_X, BeamShape.NOZZLE_Y, BeamShape.NOZZLE_Z, 1.0f);
+        Vector4f clip=lens(stack);
         ps.last().pose().transform(clip);
         RenderSystem.getProjectionMatrix().transform(clip);
         if(clip.w>1e-4f) {
@@ -80,7 +111,11 @@ public final class ExtractorBeam {
         if(!(p.pick(tool.range,partial,false) instanceof BlockHitResult hit)
                 || hit.getType()!=HitResult.Type.BLOCK || hit.isInside() || !world.hasChunkAt(hit.getBlockPos())) return;
         var state=world.getBlockState(hit.getBlockPos());
-        if(!(state.getBlock() instanceof Industry.Deposit) && !tool.isCorrectToolForDrops(stack,state)) return;
+        var mode=LaserWork.mode(stack);
+        if(mode==LaserWork.Mode.POINT) {
+            if(!(state.getBlock() instanceof Industry.Deposit) && !tool.canMineOre(state)) return;
+        } else if(!LaserPlot.accepts(tool,mode,state,hit.getDirection())
+                && !(mode==LaserWork.Mode.GRADE && LaserPlot.cover(state))) return;
         // Match the survey HUD: keep the beam when the client has no reserve data yet.
         if(state.getBlock() instanceof Industry.Deposit && world.getBlockEntity(hit.getBlockPos()) instanceof OreCell cell
                 && cell.left(Production.client,world.getGameTime())==0) return;
@@ -107,7 +142,7 @@ public final class ExtractorBeam {
                 ps.translate((right ? 1 : -1) * 0.56f, -0.52f, -0.72f);
                 model.getTransforms().getTransform(ctx).apply(!right, ps);
                 ps.translate(-0.5f, -0.5f, -0.5f);
-                Vector4f v=new Vector4f(BeamShape.NOZZLE_X, BeamShape.NOZZLE_Y, BeamShape.NOZZLE_Z, 1.0f);
+                Vector4f v=lens(stack);
                 ps.last().pose().transform(v);
                 float aspect=(float)mc.getWindow().getWidth()/Math.max(1,mc.getWindow().getHeight());
                 float tanHalf=(float)Math.tan(Math.toRadians(35.0));
@@ -128,7 +163,7 @@ public final class ExtractorBeam {
         var type=RenderType.debugQuads();
         var buffer=source.getBuffer(type);
         BeamShape.emit(startRel,face.subtract(camera),normal,distance,
-                p.getTicksUsingItem()+partial,tool.period,tool.range>16,
+                p.getTicksUsingItem()+partial,tool.period,tool.width==3,
                 (a,b,c,d,color)->quad(buffer,pose,a,b,c,d,color));
         source.endBatch(type);
     }

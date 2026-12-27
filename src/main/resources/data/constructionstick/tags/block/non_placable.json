@@ -1,7 +1,7 @@
 {
   "replace": false,
   "values": [
-    "#ftbultimine:excluded_blocks",
+    "#sencly:industrial_blocks",
     {"id": "create:adjustable_chain_gearshift", "required": false},
     {"id": "create:analog_lever", "required": false},
     {"id": "create:andesite_belt_funnel", "required": false},

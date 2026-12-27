@@ -51,6 +51,7 @@ public final class ServerProbe {
                 if(!world.shouldTickBlocksAt(ChunkPos.asLong(BASE)))return;
                 if(PHASE.equals("runtime")){
                     line=new EarlyLine(world);
+                    LaserProbe.inspect(world);
                     GridProbe.inspect(world);
                     WarehouseFeed.inspect(world);
                     finale=new FinaleProbe(world,OrbitProbe.inspect(world));

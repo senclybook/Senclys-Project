@@ -5,9 +5,7 @@ key_key.sencly.telemetry:key.keyboard.p
 key_key.sencly.production:key.keyboard.i
 key_key.socialInteractions:key.keyboard.unknown
 key_key.swapOffhand:key.keyboard.f
-key_key.ftbultimine:key.keyboard.grave.accent
-key_ftbultimine.change_shape.next:key.keyboard.right
-key_ftbultimine.change_shape.prev:key.keyboard.left
+key_key.sencly.extractor_mode:key.keyboard.grave.accent
 key_key.jei.showRecipe:key.keyboard.r
 key_key.jei.showUses:key.keyboard.u
 key_key.jei.bookmark:key.keyboard.insert

@@ -1,4 +1,4 @@
-"""Check the three building aids against source registrations and the locked NeoForge jars."""
+"""Guard factory-safe construction, the three extractor heads and the locked NeoForge configs."""
 from collections import defaultdict
 from functools import cache
 import json
@@ -14,7 +14,7 @@ import build
 ROOT = build.ROOT
 DATA = ROOT / "src/main/resources/data"
 CONFIG = ROOT / "pack/config"
-ULTIMINE = DATA / "ftbultimine/tags"
+BLOCK_TAGS = DATA / "sencly/tags/block"
 NAMESPACES = {
     "sencly": ROOT,
     "sencly_outpost": ROOT / "modules/outpost",
@@ -27,9 +27,9 @@ def source(path):
 
 
 @cache
-def registry():
+def registered_blocks():
     """Include factory methods and the role loop, not just literal registerBlock calls."""
-    blocks, items = set(), set()
+    blocks = set()
     for namespace, module in NAMESPACES.items():
         for path in (module / "src/main/java").rglob("*.java"):
             text = re.sub(r"//[^\n]*|/\*.*?\*/", "", source(path), flags=re.S)
@@ -51,15 +51,7 @@ def registry():
                 roles = re.search(r'\bBEAM\(".*?;', text, re.S)[0]
                 ids.update(re.findall(r'\("(\w+)"\)', roles))
             blocks.update(f"{namespace}:{key}" for key in ids)
-
-            registered = set(re.findall(r'\bITEMS\.register(?:Item)?\(\s*"(\w+)"', text))
-            if path.stem in ("Sencly", "StellarisItems", "WorkshopGear"):
-                registered.update(re.findall(r'\b(?:part|shell)\("(\w+)"', text))
-            if path.stem == "ProductionParts":
-                parts = re.search(r'\bALL\s*=\s*\{(.*?)\};', text, re.S)[1]
-                registered.update(re.findall(r'"(\w+)"', parts))
-            items.update(f"{namespace}:{key}" for key in registered)
-    return blocks, items
+    return blocks
 
 
 def read_json(path):
@@ -91,7 +83,7 @@ class SafetyTags(unittest.TestCase):
             key = entry if isinstance(entry, str) else entry["id"]
             self.assertRegex(key, r"^#?[a-z0-9_]+:[a-z0-9_/]+$")
             # Broken core references must fail loudly. Satellites can be absent.
-            if key.lstrip("#").split(":")[0] in {"sencly", "minecraft", "ftbultimine"}:
+            if key.lstrip("#").split(":")[0] in {"sencly", "minecraft"}:
                 self.assertEqual(entry, key)
             else:
                 self.assertEqual(set(entry), {"id", "required"})
@@ -101,35 +93,30 @@ class SafetyTags(unittest.TestCase):
         return values
 
     def test_registered_blocks(self):
-        blocks, _ = registry()
-        self.assertEqual(self.tag(ULTIMINE / "block/excluded_blocks.json"), blocks)
+        blocks = registered_blocks()
+        self.assertEqual(self.tag(BLOCK_TAGS / "industrial_blocks.json"), blocks)
         # A new registration helper must not silently escape the source scan.
         states = {f"{ns}:{p.stem}" for ns, root in NAMESPACES.items()
                   for p in (root / "src/main/resources/assets" / ns / "blockstates").glob("*.json")}
         self.assertEqual(blocks, states)
 
-    def test_both_hands(self):
-        _, items = registry()
-        main = self.tag(ULTIMINE / "item/excluded_tools.json")
-        strict = self.tag(ULTIMINE / "item/excluded_tools/strict.json")
-        self.assertEqual(main, strict | {"#constructionstick:construction_sticks"})
-        self.assertEqual(strict - items, set())
-        required = {
-            "wrench", "extractor", "extractor_mk2", "extractor_mk3", "line_probe", "wire_spool",
-            "factory_blueprint", "terminal", "structure_projector", "orbital_collector", "power_cell",
-            "gas_cylinder", "liquid_drum", "freight_pair", "visor", "visor_mk2", "energy_cell", "star_core",
-            "service_kit", "jetpack", "vector_jetpack", "eva_helmet", "eva_chest", "eva_legs", "eva_boots",
-        }
-        self.assertLessEqual({"sencly:" + key for key in required}, strict)
-        self.assertLessEqual({"sencly_stellaris:starship", "sencly_stellaris:star_chart",
-                              "sencly_stellaris:orbital_thruster"}, strict)
+    def test_terrain_allowlist(self):
+        terrain = self.tag(BLOCK_TAGS / "laser_terrain.json")
+        self.assertTrue({"minecraft:stone", "minecraft:dirt", "minecraft:grass_block"} <= terrain)
+        self.assertTrue(terrain.isdisjoint(registered_blocks()))
+        self.assertFalse({"minecraft:chest", "minecraft:iron_ore", "minecraft:oak_log",
+                          "minecraft:water", "minecraft:bedrock", "minecraft:stone_bricks"} & terrain)
+        with ZipFile(build.STAGE / (build.VERSION + ".jar")) as game:
+            for key in terrain:
+                self.assertTrue(key.startswith("minecraft:"))
+                self.assertIn("assets/minecraft/blockstates/" + key.partition(":")[2] + ".json", game.namelist())
 
     def test_stick_replacement_fallback(self):
         # ActionReplace bypasses isTEAllowed. The final placeBlock call still checks NON_PLACABLE.
         blocked = self.tag(DATA / "constructionstick/tags/block/non_placable.json")
-        self.assertIn("#ftbultimine:excluded_blocks", blocked)
+        self.assertIn("#sencly:industrial_blocks", blocked)
         foreign = defaultdict(set)
-        for key in blocked - {"#ftbultimine:excluded_blocks"}:
+        for key in blocked - {"#sencly:industrial_blocks"}:
             ns, block = key.split(":")
             foreign[ns].add(block)
         # Server registry snapshot of hasBlockEntity() for the pinned dependencies.
@@ -155,43 +142,35 @@ def javap(mod, *classes):
 
 
 def config_keys(bytecode):
-    """Match literal names to their group at the actual SNBT and NeoForge builder calls."""
+    """Match literal names to their sections in the NeoForge config builders."""
     keys = defaultdict(set)
     group = literal = None
-    tag_list = False
     for line in bytecode.splitlines():
-        if "new " in line and line.endswith("FTBUltimineServerConfig$BlockTagsConfig"):
-            tag_list = True
-        elif "// String " in line:
+        if "// String " in line:
             literal = line.split("// String ", 1)[1]
-            if tag_list:  # First string argument of the tag-list constructor
-                keys[group].add(literal)
-                tag_list = False
-        elif "Builder.push:" in line or "SNBTConfig.addGroup:" in line:
+        elif "Builder.push:" in line:
             group = literal  # None for sections named from the stick's registered item ID
-        elif re.search(r"ModConfigSpec\$Builder\.define\w*:|SNBTConfig\.add(?:Boolean|Double|Int|Long):", line):
+        elif "ModConfigSpec$Builder.define" in line:
             keys[group].add(literal)
     return dict(keys)
 
 
 class AddonConfigs(unittest.TestCase):
-    def test_ultimine(self):
-        bytecode = javap("ftbultimine", "dev.ftb.mods.ftbultimine.config.FTBUltimineServerConfig")
-        file = "ftbultimine-server.snbt"
-        self.assertIn("config/" + file, bytecode)
-        # Ship the JSON subset of SNBT, with quoted keys and no duplicate members.
-        data = read_json(CONFIG / file)
-        valid = config_keys(bytecode)
-        self.assertEqual(set(data), {"costs_limits", "misc"})
-        for group, values in data.items():
-            self.assertLessEqual(set(values), valid[group])
-        self.assertEqual(data["costs_limits"], {
-            "max_blocks": 64, "exhaustion_per_block": 10.0, "experience_per_block": 0.0,
-        })
-        self.assertIs(type(data["costs_limits"]["max_blocks"]), int)
-        self.assertEqual(data["misc"]["merge_tags_shaped"], ["minecraft:dirt", "minecraft:base_stone_overworld"])
-        self.assertIs(data["misc"]["cancel_on_block_break_fail"], True)
-        self.assertEqual(data["misc"]["prevent_tool_break"], 1)
+    def test_extractor_progression(self):
+        self.assertNotIn("ftbultimine", build.LOCK)
+        self.assertFalse(any((build.STAGE / "mods").glob("*ultimine*.jar")))
+        self.assertFalse(any(CONFIG.glob("*ultimine*")))
+        with ZipFile(build.STAGE / "mods" / build.MOD) as core:
+            self.assertFalse(any(k.startswith("data/ftbultimine/") for k in core.namelist()))
+            for upgrade, src, dst, gate in (
+                ("laser_upgrade", "extractor", "extractor_mk2", "flight_gear"),
+                ("pulse_upgrade", "extractor_mk2", "extractor_mk3", "titanium_metallurgy"),
+            ):
+                job = json.loads(core.read(f"data/sencly/recipe/process/{upgrade}.json"))
+                self.assertEqual(job["station"], "equipment_bench")
+                self.assertEqual(job["requires"], gate)
+                self.assertEqual(job["inputs"][0], {"id": "sencly:" + src, "count": 1})
+                self.assertEqual(job["products"], [{"id": "sencly:" + dst, "count": 1}])
 
     def test_sticks(self):
         mod = "constructionsticks"
@@ -229,8 +208,8 @@ class AddonConfigs(unittest.TestCase):
         self.assertEqual(len(keys), len(pairs), "duplicate key name")
         self.assertEqual(len(set(keys.values())), len(pairs), "duplicate binding")
         expected = {
-            "key.ftbultimine": "grave.accent", "ftbultimine.change_shape.next": "right",
-            "ftbultimine.change_shape.prev": "left", "key.ftbquests.quests": "j", "key.sencly.tech_tree": "t",
+            "key.sencly.extractor_mode": "grave.accent",
+            "key.ftbquests.quests": "j", "key.sencly.tech_tree": "t",
             "key.swapOffhand": "f", "key.sencly_stellaris.chart": "h", "key.sencly_stellaris.pulse_drive": "z",
             "key.sencly_stellaris.warp_jump": "b", "key.jei.showRecipe": "r", "key.jei.showUses": "u",
             "ponder.keyinfo.ponder": "f6", "key.invtweaks_sort_inventory.desc": "apostrophe",
@@ -239,10 +218,7 @@ class AddonConfigs(unittest.TestCase):
         }
         for name, key in expected.items():
             self.assertEqual(keys["key_" + name], "key.keyboard." + key, name)
-        client = javap("ftbultimine", "dev.ftb.mods.ftbultimine.client.FTBUltimineClient")
-        for name, code in (("key.ftbultimine", 96), ("ftbultimine.change_shape.next", 265),
-                           ("ftbultimine.change_shape.prev", 264)):
-            self.assertRegex(client, rf"// String {re.escape(name)}\s+[^\n]*KEYSYM[^\n]*\s+\d+: [bs]ipush\s+{code}\b")
+        self.assertFalse(any("ultimine" in name for name in keys))
         stick = javap("constructionsticks", "mrbysco.constructionstick.client.KeybindHandler")
         self.assertEqual(stick.split("static {};")[-1].count("iconst_m1"), 7, "review newly bound stick controls")
 

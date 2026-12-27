@@ -198,7 +198,7 @@ public final class WorkshopTitle {
             emblem(g,0,0);
             g.pose().popPose();
             g.pose().pushPose();
-            g.pose().translate(x+inset,header+(18*zoom-9*scale)/2,0);
+            g.pose().translate(x+inset,header+(18*zoom-font.lineHeight*scale)/2,0);
             g.pose().scale(scale,scale,1);
             g.drawString(font,title,0,0,PAPER,true);
             g.pose().popPose();
@@ -260,14 +260,22 @@ public final class WorkshopTitle {
             boolean icon=box.width()>=68 || (kind!=Kind.OPTIONS && kind!=Kind.QUIT);
             if(icon) glyph(g,kind,l+7,t+(b-t-8)/2,w.active?accent:0xFF617182);
             int inset=icon?21:3;
-            int max=Math.max(4,box.width()-inset-(main?18:4));
-            float textScale=Math.clamp(box.height()/(main?25f:22f),1f,1.4f);
-            int limit=(int)(max/textScale);
-            var label=font.width(w.getMessage())<=limit?w.getMessage():
-                Component.literal(font.plainSubstrByWidth(w.getMessage().getString(),Math.max(1,limit-font.width("…")))+"…");
-            float labelX=icon?l+inset+glow*1.5f:(l+r-font.width(label)*textScale)/2;
+            // Reserve the entire hover movement so a label never changes width on mouse-over.
+            int max=box.width()-inset-(main?18:4)-(icon?2:0);
+            var label=w.getMessage();
+            int pixels=font.width(label);
+            float preferred=Math.clamp(box.height()/(main?25f:22f),1f,1.4f);
+            if(pixels>max){
+                int room=max-font.width("…");
+                if(room<0)return;
+                label=Component.literal(font.plainSubstrByWidth(label.getString(),room)+"…");
+                pixels=font.width(label);
+                preferred=1f;
+            }
+            float textScale=Math.min(preferred,max/(float)Math.max(1,pixels));
+            float labelX=icon?l+inset+glow*1.5f:(l+r-pixels*textScale)/2;
             g.pose().pushPose();
-            g.pose().translate(labelX,(t+b-8*textScale)/2,0);
+            g.pose().translate(labelX,(t+b-font.lineHeight*textScale)/2,0);
             g.pose().scale(textScale,textScale,1);
             g.drawString(font,label,0,0,color,false);
             g.pose().popPose();

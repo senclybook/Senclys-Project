@@ -1,26 +1,26 @@
-# Sencly's Project default ModernUI text engine config:
-# Crisp vector Chinese typography with SDF rendering across all 14 consoles, FTB Quests, JEI, and Jade.
+# Minecraft GUI coordinates use an 8 px em and a baseline 7 px from the top.
 [text]
 	allowShadow = true
 	fixedResolution = false
 	baseFontSize = 8.0
 	baselineShift = 7.0
-	shadowOffset = 0.8
+	shadowOffset = 0.5
 	outlineOffset = 0.5
+	bitmapOffset = 0.5
 	cacheLifespan = 6
 	textDirection = "FIRST_STRONG"
-	useTextShadersInWorld = true
 	defaultFontBehavior = "IGNORE_ALL"
 	useComponentCache = true
 	allowAsyncLayout = true
 	lineBreakStyle = "AUTO"
 	lineBreakWordStyle = "AUTO"
+	# Keep world text on the game pipeline. GUI labels still use the vector renderer.
+	useTextShadersInWorld = false
 	smartSDFShaders = true
 	computeDeviceFontSize = true
 	allowSDFTextIn2D = true
 	antiAliasing = true
 	linearMetrics = true
 	minPixelDensityForSDF = 4
-	bitmapOffset = 0.5
 	tweakExperienceText = true
 	linearSamplingA8Atlas = false

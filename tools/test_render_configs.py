@@ -1,0 +1,162 @@
+"""Offline checks for the 1.21.1 client renderers and their shipped configuration."""
+import json
+from pathlib import Path
+import re
+import tomllib
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+CONFIG = ROOT / "pack/config"
+MODERN = CONFIG / "ModernUI"
+BLOCK, ENTITY = "BLOCK_ENTITY_TYPE", "ENTITY_TYPE"
+
+# A bare constant (e.g. ArcSentry.ID) is resolved in the class declaring the register.
+NAME = r'("[a-z0-9_./-]+"|\w+)'
+REGISTRY = re.compile(
+    r'\b(\w+)\s*=\s*DeferredRegister\.create\(\s*Registries\.(BLOCK_ENTITY_TYPE|ENTITY_TYPE)\s*,\s*'
+    + NAME + r'\s*\)')
+ENTRY = re.compile(
+    r'\b(\w+)\s*=\s*(?:(\w+)\.)?(\w+)\.register\(\s*' + NAME
+    + r'\s*,\s*\(\s*\)\s*->\s*(BlockEntityType|EntityType)\.Builder\b')
+BINDING = re.compile(r'\bregister(BlockEntity|Entity)Renderer\(\s*(\w+)\.(\w+)\.get\(\)\s*,')
+
+
+def resolve(source, value):
+    if value.startswith('"'):
+        return value.strip('"')
+    constant = re.search(r'\bString\s+' + re.escape(value) + r'\s*=\s*"([a-z0-9_./-]+)"', source)
+    if not constant:
+        raise AssertionError(f"Unresolved registry constant {value}")
+    return constant[1]
+
+
+def renderer_ids():
+    """Follow renderer -> holder -> DeferredRegister, including cross-class registrations."""
+    registers, entries, bindings = {}, {}, {BLOCK: set(), ENTITY: set()}
+    pending = []
+    for base in (ROOT / "src/main/java", *(ROOT / "modules").glob("*/src/main/java")):
+        for path in base.rglob("*.java"):
+            source = path.read_text(encoding="utf-8")
+            if "EntityType" not in source and "Renderer(" not in source:
+                continue
+            # Ignore commented registrations and preserve strings that contain URL slashes.
+            source = re.sub(r'"(?:\\.|[^"\\])*"|//[^\n]*|/\*.*?\*/',
+                            lambda m: m[0] if m[0].startswith('"') else ' ', source, flags=re.S)
+            for field, kind, namespace in REGISTRY.findall(source):
+                registers[path.stem, field] = kind, resolve(source, namespace)
+            for field, owner, register, key, builder in ENTRY.findall(source):
+                pending.append(((path.stem, field), (owner or path.stem, register), resolve(source, key), builder))
+            for target, owner, field in BINDING.findall(source):
+                bindings[BLOCK if target == "BlockEntity" else ENTITY].add((owner, field))
+    for holder, register, key, builder in pending:
+        kind, namespace = registers[register]
+        if (kind == BLOCK) != (builder == "BlockEntityType"):
+            raise AssertionError(f"Registry mismatch for {holder}")
+        entries[holder] = kind, f"{namespace}:{key}"
+    return entries, bindings
+
+
+def strict_object(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("Duplicate JSON configuration key")
+    return obj
+
+
+def config_json(name):
+    def invalid(token):
+        raise ValueError(f"{name}: invalid JSON number {token}")
+    return json.loads((CONFIG / name).read_bytes(), object_pairs_hook=strict_object, parse_constant=invalid)
+
+
+class RenderConfigs(unittest.TestCase):
+    def test_registered_renderers(self):
+        cfg = config_json("entityculling.json")
+        entries, bindings = renderer_ids()
+        # Fail even if a crucial renderer and its whitelist entry both disappear.
+        self.assertLessEqual({("Substation", "TYPE"), ("LogisticsTower", "TYPE"),
+                              ("DefenseTurrets", "SHIELD_TYPE")}, bindings[BLOCK])
+        self.assertIn(("StarshipEntity", "TYPE"), bindings[ENTITY])
+        # The laser and mortar have separate block entity types and world effects.
+        bindings[BLOCK].update({("DefenseTurrets", "LASER_TYPE"), ("DefenseTurrets", "MORTAR_TYPE")})
+        for field, kind in (("blockEntityWhitelist", BLOCK), ("entityWhitelist", ENTITY),
+                            ("tickCullingWhitelist", ENTITY)):
+            with self.subTest(field=field):
+                values = cfg[field]
+                self.assertIsInstance(values, list)
+                self.assertEqual(len(values), len(set(values)), "Duplicate whitelist entry")
+                known = {key for domain, key in entries.values() if domain == kind}
+                actual = {key for key in values if key.startswith("sencly")}
+                self.assertLessEqual(actual, known)
+                self.assertEqual({(kind, key) for key in actual}, {entries[b] for b in bindings[kind]})
+
+    def test_culling_stays_selective(self):
+        cfg = config_json("entityculling.json")
+        self.assertEqual(cfg["configVersion"], 9)
+        self.assertIs(cfg["tickCulling"], True)
+        self.assertIs(cfg["safeMode"], True)
+        self.assertIs(cfg["skipBlockEntityCulling"], False)
+        self.assertIs(cfg["skipEntityCulling"], False)
+        self.assertIs(cfg["blockEntityFrustumCulling"], True)
+        self.assertIs(cfg["forceDisplayCulling"], False)
+        self.assertEqual(cfg["tracingDistance"], 128)
+        # 1.12.3 replaces each default set when reading JSON. Do not drop its original entries.
+        def defaults(field):
+            return {v for v in cfg[field] if not v.startswith("sencly")}
+
+        self.assertEqual(defaults("blockEntityWhitelist"), {
+            "betterend:eternal_pedestal", "botania:falling_star", "botania:flame_ring", "botania:magic_missile",
+            "create:hose_pulley", "create:rope_pulley", "minecraft:beacon"})
+        self.assertEqual(defaults("entityWhitelist"), {"botania:mana_burst", "drg_flares:drg_flares", "quark:soul_bead"})
+        vanilla = {"block_display", "boat", "firework_rocket", "item_display", "text_display", "bamboo_raft",
+                   "bamboo_chest_raft"}
+        for wood in ("acacia", "birch", "cherry", "dark_oak", "jungle", "mangrove", "oak", "pale_oak", "spruce"):
+            vanilla.update({wood + "_boat", wood + "_chest_boat"})
+        self.assertEqual(defaults("tickCullingWhitelist"), {"minecraft:" + key for key in vanilla} | {
+            "alexscaves:gum_worm", "alexscaves:gum_worm_segment", "avm_staff:campfire_flame",
+            "cinematiccataclysm:ancient_remnant_cutscene", "cinematiccataclysm:ignis_cutscene",
+            "cinematiccataclysm:leviathan_cutscene", "cinematiccataclysm:maledictus_cutscene",
+            "cinematiccataclysm:scylla_cutscene", "create:carriage_contraption", "create:contraption",
+            "create:gantry_contraption", "create:stationary_contraption", "createbigcannons:cannon_carriage",
+            "createbigcannons:pitch_contraption", "drg_flares:drg_flare", "drg_flares:drg_flares",
+            "mts:builder_existing", "mts:builder_rendering", "mts:builder_seat", "voidscape:corrupted_pawn"})
+
+    def test_immediately_fast(self):
+        cfg = config_json("immediatelyfast.json")
+        for key in ("font_atlas_resizing", "fast_text_lookup", "experimental_screen_batching",
+                    "experimental_sign_text_buffering", "experimental_disable_error_checking",
+                    "experimental_disable_resource_pack_conflict_handling",
+                    "debug_only_and_not_recommended_disable_mod_conflict_handling",
+                    "debug_only_and_not_recommended_disable_hardware_conflict_handling"):
+            self.assertIs(cfg[key], False, key)
+        for key in ("hud_batching", "map_atlas_generation", "fast_buffer_upload"):
+            self.assertIs(cfg[key], True, key)
+
+    def test_modern_ui(self):
+        with (MODERN / "client.toml").open("rb") as file:
+            client = tomllib.load(file)
+        with (MODERN / "text.toml").open("rb") as file:
+            text = tomllib.load(file)["text"]
+        screen = client["screen"]
+        for key in ("blurEffect", "additionalBlurEffect", "overrideVanillaBlur"):
+            self.assertIs(screen[key], False, key)
+        self.assertEqual(screen["blurRadius"], 0)
+        self.assertNotIn("blurWithBackground", screen)
+        self.assertNotIn("windowMode", screen)
+        self.assertEqual(client["general"]["windowMode"], "NORMAL")
+        self.assertIs(client["general"]["ding"], False)
+        self.assertIs(client["tooltip"]["enable"], False)
+        self.assertEqual(client["view"]["fontScale"], 1.0)
+        font = client["font"]
+        self.assertEqual(font["firstFontFamily"], "Microsoft YaHei UI")
+        self.assertEqual(font["fallbackFontFamilyList"][:3], ["Microsoft YaHei", "Noto Sans CJK SC", "SansSerif"])
+        self.assertEqual((text["baseFontSize"], text["baselineShift"]), (8.0, 7.0))
+        self.assertIs(text["useTextShadersInWorld"], False)
+        self.assertIs(text["fixedResolution"], False)
+        for key in ("linearMetrics", "antiAliasing", "computeDeviceFontSize", "allowSDFTextIn2D"):
+            self.assertIs(text[key], True, key)
+
+
+if __name__ == "__main__":
+    unittest.main()

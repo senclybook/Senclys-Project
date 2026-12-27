@@ -1,12 +1,11 @@
-# Sencly's Project default ModernUI client config:
-# Enable ModernUI's crisp vector text engine while keeping Sencly's custom sci-fi UI frames/tooltips intact.
+# Keep the workshop's own backgrounds, tooltips and startup audio.
 [screen]
 	animationDuration = 0
 	blurEffect = false
-	blurWithBackground = false
+	additionalBlurEffect = false
+	overrideVanillaBlur = false
 	blurRadius = 0
 	inventoryPause = false
-	windowMode = 0
 	framerateInactive = 30
 	framerateMinimized = 0
 	masterVolumeInactive = 0.5
@@ -17,3 +16,18 @@
 
 [general]
 	ding = false
+	windowMode = "NORMAL"
+
+[view]
+	fontScale = 1.0
+
+[font]
+	firstFontFamily = "Microsoft YaHei UI"
+	fallbackFontFamilyList = [
+		"Microsoft YaHei",
+		"Noto Sans CJK SC",
+		"SansSerif",
+		"Segoe UI Symbol",
+		"mui-i18n-compat"
+	]
+	linearMetrics = true

@@ -13,7 +13,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.fluids.FluidStack;
-import plan.sencly.multiblock.AssemblyView;
 
 /** Console surfaces and controls. All bounds are half-open, in GUI pixels. */
 public final class ControlDeck {
@@ -135,11 +134,33 @@ public final class ControlDeck {
         g.fill(x+3,y+h-2,x+w-3,y+h-1,focused?0x8063b8e9:EDGE);
     }
     public static void fit(GuiGraphics g,Component value,int x,int y,int width,int color){
-        if(width>0)AssemblyView.text(g,value,x,y,width,color);
+        label(g,value,x,y,width,color,false);
     }
     public static void center(GuiGraphics g,Component value,int x,int y,int width,int color){
-        int dx=Math.max(0,(width-Minecraft.getInstance().font.width(value))/2);
-        fit(g,value,x+dx,y,width-dx,color);
+        label(g,value,x,y,width,color,true);
+    }
+    private static void label(GuiGraphics g,Component value,int x,int y,int width,int color,boolean centered){
+        if(width<=0)return;
+        var font=Minecraft.getInstance().font;
+        String text=value.getString();
+        int pixels=font.width(text);
+        float scale=Math.min(1f,width/(float)Math.max(1,pixels));
+        if(scale<.65f){
+            // The ellipsis and its neighbours can have different advances in each fallback font.
+            int room=(int)(width/.65f)-font.width("…");
+            if(room<0)return;
+            text=font.plainSubstrByWidth(text,room)+"…";
+            pixels=font.width(text);
+            scale=Math.min(.65f,width/(float)Math.max(1,pixels));
+        }
+        float dx=centered?Math.max(0,(width-pixels*scale)/2f):0;
+        var pose=g.pose();
+        pose.pushPose();
+        try{
+            pose.translate(x+dx,y+font.lineHeight*(1-scale)/2f,0);
+            pose.scale(scale,scale,1);
+            g.drawString(font,text,0,0,color,false);
+        }finally{pose.popPose();}
     }
     public static void button(GuiGraphics g,int x,int y,int w,int h,Component label,int color,boolean over,boolean enabled){
         if(w<5||h<6)return;
@@ -148,7 +169,7 @@ public final class ControlDeck {
         plate(g,x,y,w,h,focus?ICE:enabled?alpha(ink,134):EDGE);
         g.fillGradient(x+1,y+1,x+w-1,y+h-1,focus?0xff315977:enabled?RAISED:PANEL,focus?RAISED:BASE);
         if(enabled)g.fill(x+2,y+h-(focus?2:1),x+w-2,y+h,focus?ink:alpha(ink,185));
-        center(g,label,x+2,y+Math.max(1,(h-9)/2),w-4,focus?ICE:ink);
+        center(g,label,x+2,y+Math.max(1,(h-Minecraft.getInstance().font.lineHeight)/2),w-4,focus?ICE:ink);
     }
     /** Keep vanilla widget focus, narration, dispatch and keyboard activation. */
     static Button widget(int x,int y,int w,int h,Component label,Button.OnPress action,BooleanSupplier selected){

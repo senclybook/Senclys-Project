@@ -2,7 +2,7 @@
 # Prefix ? marks a side job on a main page. > anchors a new row. Slash means either, + means both.
 @guide 5 main terminal|Ⅰ-A　失联的货单|I-A   Lost in Transit|长明号的信标还亮着。从残骸带回装备，再让第一车矿石自己找到回家的路。|Recover the log at the last known position of your carrier. Get the first shipment moving.
 >-
-1 terminal black_box|长明号的最后一束光|The missing manifest|长明号的信号断了，残骸信标还在闪。沿信标找到断裂的船舱，打开舱灯下的应急物资箱。~带上工业仓库、巡矿目镜、激光开采器和工程扳手，去找一块能建厂的地方。|You were clear of the deck when the Changming sent its last signal. Follow the wreck beacon to the broken hull and open the emergency supply case under the hatch light.~Collect your warehouse and field gear to restore the unsigned waybill.
+1 terminal black_box|长明号的最后一束光|The missing manifest|长明号的信号断了，你乘应急降落舱脱离轨道，残骸信标还在闪。沿信标打开舱灯下的应急物资箱。~带上工业仓库、巡矿目镜、激光开采器和工程扳手，去找一块能建厂的地方。|You were clear of the deck when the Changming sent its last signal. Follow the wreck beacon to the emergency pod and open the supply case under the hatch light.~Collect your warehouse and field gear to restore the unsigned waybill.
 2 visor mineral_scan/ore_produced|落脚点|A place to start|戴好巡矿目镜，长按 F 扫到一处矿点。铜铁离得近、旁边又有平地，正适合铺第一条产线。~矿机已经采出矿料也算完成。|Hold F with your equipped visor to scan nearby surface seams (or place your first drill) and pick a spot with room for a drill and warehouse.
 3 miner mine_copper|铜矿上的第一台机器|Copper for the line|电路离不开铜，把矿机放到铜矿点正上方，等第一份粗铜落进料槽。缺设备就先领下排「签收工业仓」的矿机和传送带。|The press crew needs copper. Record an extraction by a drill on a copper seam. Claim a drill and belts from the starter warehouse job below.
 13 belt belt_delivery|放开双手|Hands free|用传送带把矿机出口接到工业仓库，让第一份矿顺着箭头滑进仓里。货停在带头时，用扳手把出口转向仓库。|Follow the arrows. Have a belt deposit an item into a machine or storage. If it stops at the lip, check the intake and exit faces.
@@ -58,8 +58,8 @@ w15 processor *|把指令串起来|A longer instruction|把微晶元件和电路
 1212 logic_die *|芯粒出片|First dies|用洁净光刻间在晶圆上刻出逻辑芯粒。给下一道封装工序攒上一批，飞船很快就能有自己的大脑了。|Record a logic die run. Reserve output for packaging before the lab takes the rest.
 1213 flight_computer *|飞控封装|A mind for the cockpit|在洁净光刻间把逻辑芯粒封装成飞控计算机。~翻到 Ⅰ-D 看看星图，选好含钛邻星就能和飞控一起开启「船坞总装」研究。|Package the flight computer in a cleanroom. Flight clearance uses the team's manufacturing record. Salvage makes a good spare.
 >1307
-?806 crystal_lattice -|光晶格|Reference lattice|在工作台做一份光晶格带在身上。挑几片完好的晶圆，下一步就能给研究塔做晶构基片。|Keep a crystal lattice for calibration. Long research runs drain this stock surprisingly fast.
-?813 structure_substrate -|承力试片|A blank substrate|把光晶格装进晶构基片，带一片去研究塔。给结构矩阵备好承力基片，后面的试验就能接着做。|Carry a structural substrate. When the lab and the assembler draw together, reserve a batch for controllers.
+?806 crystal_lattice -|光晶格|Reference lattice|在化工反应塔用馏分与微晶元件合成一份光晶格带在身上。挑几片完好的晶圆，下一步就能给研究塔做晶构基片。|Keep a crystal lattice made in the chemical reactor for calibration. Long research runs drain this stock surprisingly fast.
+?813 structure_substrate -|承力试片|A blank substrate|在定序装配机把光晶格、合金钢与密封件制成晶构基片，带一片去研究塔。给结构矩阵备好承力基片，后面的试验就能接着做。|Carry a structural substrate assembled in the sequencer. When the lab and the assembler draw together, reserve a batch for controllers.
 ?1122 matrix_lab tech.parallel_lab|一层一项|One floor per study|在科技树完成「多层研究」，按投影给研究塔加层。把不同课题分到各层，做飞控时就能同时研究航线。|Unlock Parallel Research. Extra floors can work on different subjects together. A study only uses one research channel.
 @research 8 main shipyard|Ⅰ-D　空舱出发，满载归来|长明号留下的星图上，还有一条没走完的航线。找一颗含钛邻星，造艘能往返的飞船，给母港带回第一批异星矿。
 >807
@@ -108,11 +108,11 @@ w15 processor *|把指令串起来|A longer instruction|把微晶元件和电路
 ?1502 priority_splitter -|优先分流防堵|做一台优先分流合流器，把珍贵的钛料优先送进主干产线，富余部分再分流进备用仓。
 ?1503 geothermal_generator -|异星地热基荷|把地热发电站架设在异星地热喷口或岩浆上，接入 500 V 干线即可零燃料全天候输出 1,200~2,400 FE/t 基荷电力。
 ?1504 sencly_outpost:arc_sentry -|前哨首道火线|在异星矿区搭起航路基站与电磁哨塔 Mk.I，配好磁轨弹，抵御来袭的星潮掠袭机。
-?1505 sencly_outpost:laser_turret -|免弹药激光防线|部署热能激光塔守住近防圈，只要不断电就能持续升温灼烧高甲目标，省去补弹烦恼。
+?1505 sencly_outpost:laser_turret -|免弹药激光防线|在多轴伺服压机压装热能激光塔守住近防圈，只要不断电就能持续升温灼烧高甲目标，省去补弹烦恼。
 >1324
 ?1506 extractor_mk2 -|二代激光开采器|升级便携激光开采器 Mk.II，野外采矿效率翻倍；放在背包任意格的储能电池都会自动为它续电。
 ?1507 jetpack -|低空机动背包|装配轻型喷气背包，跨越高层厂房与异星峡谷，搭塔与巡线再也不用搭脚手架。
-?1508 !heavy_hold_module -|星舰超容货舱|给远辰星际飞船装上超容货舱扩展舱，单趟异星勘探直接带回双倍矿产与设备。
+?1508 !heavy_hold_module -|星舰超容货舱|在精装线制造超容货舱扩展舱并装上远辰星际飞船，单趟异星勘探直接带回双倍矿产与设备。
 ?1509 induction_furnace -|巨构原位升阶|手持全息结构投影仪切到「仅看增量 Δ」，把电磁感应炉或化工反应塔原地扩建到二阶以上，无需拆旧重盖。
 ?1510 planetary_tower -|稳态产能与直供|按 T 打开产能统计，让铁板、铜线或燃油连续 60 秒稳态达标，后续即可在物流塔开启「稳态直供」并放心拆掉早期旧厂。
 @gravity 11 main fusion_station|Ⅲ　另一颗恒星|III   Another sun|第一批超导环有两个去处。母星的电站等着点火，远航的船队等着去另一颗恒星。点火和远航可以分头进行。|Rebuild the fuel line for distance. Bring back material unique to the second system for the first orbital framework.
@@ -139,15 +139,15 @@ w15 processor *|把指令串起来|A longer instruction|把微晶元件和电路
 ?1512 carbon_nanotube -|纳米管连续沉积|将化工反应塔原位扩到三段，用 JEI ＋ 锁定「纳米管连续沉积」专线，跳过繁琐石墨烯工序大批量产碳纳米管。
 ?1513 casimir_crystal -|卡西米尔晶体|生产卡西米尔晶体，支撑高阶光学与跃迁组件；若在异星找到可燃冰，还可在四段化工塔走回氢翻倍专线。
 ?1514 orbital_collector -|气态巨星采集器|把轨道采集器部署到气态巨星轨道，零燃料源源不断抽取氢气与重氢，同时点亮母星天穹上的采集流光。
-?1515 !warp_stabilizer -|曲率稳定模块|给星舰加装曲率稳定模块，让跨星系跃迁与高速入轨更稳更省耗材。
-?1516 !pulse_cannon_module -|舰载脉冲激光|给星舰装上脉冲激光阵列，太空巡航时按住左键即可顺手开采小行星带矿石。
+?1515 !warp_stabilizer -|曲率稳定模块|在精装线制造曲率稳定模块并加装到星舰，让跨星系跃迁与高速入轨更稳更省耗材。
+?1516 !pulse_cannon_module -|舰载脉冲激光|在精装线制造舰载脉冲激光阵列并装上星舰，太空巡航时按住左键即可顺手开采小行星带矿石。
 >1336
 ?1517 fire_ice -|珍奇勘探：可燃冰|在异星系寻找可燃冰矿脉。珍奇矿从不强制卡主线，但能解锁超高效的石墨烯与卡西米尔晶体捷径线。
 ?1518 optical_grating -|珍奇勘探：光栅石|收集光栅石珍奇矿，跳过繁琐光学镀膜，直接高产光子核心与精密镜片。
 ?1519 spiniform_crystal -|珍奇勘探：刺笋结晶|勘探刺笋结晶矿脉，一步合成碳纳米管，大幅解放化工塔与能源预算。
 ?1520 unipolar_magnet -|珍奇勘探：单极磁石|在深空星系或中子星带寻获单极磁石，以极简捷径批量生产粒子容器与高阶组件。
-?1521 sencly_outpost:mortar_silo -|重型迫击炮火网|在异星前哨部署重型迫击炮井并装填高爆弹，越过掩体覆盖轰击集群入侵机。
-?1522 sencly_outpost:shield_generator -|行星护盾穹顶|接入高压电网撑起 20 格行星护盾穹顶。电网吃紧时，星防会自动优先保盾与核心中继。
+?1521 sencly_outpost:mortar_silo -|重型迫击炮火网|在精装线制造重型迫击炮井、在化工塔配制高爆弹，部署到异星前哨越过掩体覆盖轰击集群入侵机。
+?1522 sencly_outpost:shield_generator -|行星护盾穹顶|在精装线制造行星护盾发生器并接入高压电网，撑起 20 格行星护盾穹顶。电网吃紧时，星防会自动优先保盾与核心中继。
 @dyson 10 main ray_receiver|Ⅳ　把阳光寄出去|IV   Shipping sunlight|从母星仰望轨道。用自己捕获的恒星能量，为一笔跨星系运输付清出港电费。|Look up from home. Pay for a crossing with energy captured by your own orbital works.
 >1336,1333
 1125 rail_ejector tech.dyson_swarm|恒星采光许可|A project in the sky|母星发来点火记录，远港送到签收单。核对恒星材料、可控聚变、磁轨运输三项研究和星钢完工记录，完成恒星采光研究。~挑块视野开阔的地方，接下来要把第一张帆送上天。|Complete Stellar Harvesting and choose an open site. The structures you launch here will be visible from the ground.
@@ -168,11 +168,13 @@ w15 processor *|把指令串起来|A longer instruction|把微晶元件和电路
 >1110
 ?1111 artificial_star_core *|带走一颗太阳|A sun to go|在精装线上交付人造恒星核心。为常年背光的站点带一套微型恒星电站，给靠港的船留一盏灯。|Finish an artificial star core on the precision line. Take a stellar generator to a dark port and leave a light on for arriving ships.
 ?1345 stellar_generator star_power|没有日出的早晨|A morning without dawn|向微型恒星电站供给反物质燃料棒。让它把电送给真实负载，远星基地就有了独立的电源。|Supply a stellar generator with antimatter rods and power a live load. The distant base now has an independent source.
+?1548 space_elevator -|白橙轨道太空电梯|在精装线制造轨道太空电梯基座，按白橙航天蓝图筑起直入天穹的垂直轨道地标，点亮母星远景天际线。
+?1549 landmark_anchor -|伴生巨构方尖碑|在精装线制造伴生方尖碑基座，部署于巨构厂区或外星前哨，用白橙工业光柱标定关键枢纽坐标。
 >1107
 ?1346 service_kit node_repaired|检修窗口|A service window|等节点效率下降时，用检修包修复它。可以在轨道页手动操作，也可以让服务仓处理。|Repair a worn node with a service kit. Use the orbital console or let a service port handle it.
 ?1523 carrier_rocket -|运载火箭流水线|建立小型运载火箭稳定产线。每发火箭升空拼装一个戴森节点，抬头就能看见天空中的戴森环逐段合拢。
 ?1524 service_panel -|自动检修面板|为垂直发射井装配检修板并供入检修包，轨道节点损耗后会自动检修，维持全星系满功率输出。
-?1525 vector_jetpack -|矢量飞行背包 Mk.II|升级高机动矢量飞行背包，在 35 格宽的星际港和发射阵之间自由悬停施工。
+?1525 vector_jetpack -|矢量飞行背包 Mk.II|在精装线装配高机动矢量飞行背包，在 35 格宽的星际港和发射阵之间自由悬停施工。
 ?1526 extractor_mk3 -|脉冲激光开采器|锻造顶级手持脉冲激光开采器，深入偏远星系开采珍奇矿带时的终极随身利器。
 ?1527 interstellar_tower -|星际港三阶满配|利用「仅看增量 Δ」投影把星际港原位扩至三阶，解锁单次 64 件整组吞吐、同刻三船齐发与 16% 起飞燃料折扣。
 >1344
@@ -200,6 +202,7 @@ w15 processor *|把指令串起来|A longer instruction|把微晶元件和电路
 ?1540 interstellar_tower -|全厂稳态直供网|达成核心基础物料 60 秒稳态达标并在物流塔启用「稳态直供」，拆掉早期旧单机，把帧率留给终局巨构。
 ?1541 sencly_outpost:shield_generator -|终极星防要塞|在外星前哨筑起行星护盾 + 热能激光塔 + 重型迫击炮立体防线，从容迎战最高波次星潮。
 ?1542 fusion_station -|双轨基荷互备网|让环形聚变电站与人造恒星双轨互备，即便终局极限超频也能毫秒级稳压黑启动。
+?1550 singularity_ring -|奇点校准环巨构|在精装线制造奇点校准环主控并按投影合拢白橙双环结构，为终局恒星工业区立起最具辨识度的深空奇点地标。
 >1538
 ?1543 deep_space_data -|宇宙矩阵全速线|让多层研究塔全速量产宇宙矩阵，为无尽深空科技提供持续不断的科研洪流。
 ?1544 miner_mk2 -|无尽采矿超频|在科技树持续升级「采矿产出」，看着每一座矿脉与采矿场的单次产出节节攀升。
@@ -211,7 +214,7 @@ w15 processor *|把指令串起来|A longer instruction|把微晶元件和电路
 901 create:hand_crank crank_visit|先用手摇|A little elbow grease|空手使用压板工位的手摇曲柄。矿线刚起步时，手边的动力比远处的电站有用。|Use the hand crank at the press with an empty hand. At a new mine, power within reach beats a distant generator.
 4 create:copper_sheet -|一张铜板|A sheet of copper|带一张铜板给卷线工位。压出来的板材也能用来补给前哨，最好从这里开始分流。|Bring copper sheet to the winding bench. Outposts use the same stock. Leave a branch for them.
 w1 create:iron_sheet -|薄板仓|Sheet stock|给机架车间备一张铁板。让压机旁边有地方堆放成品，手摇时就不必来回跑。|Carry an iron sheet for the frame shop. A bin beside the press saves a trip after every stroke.
-w2 copper_wire -|把铜拉开|Draw the copper|带一卷铜线给维修组。早期压板方便，铸造器投产后可以让它接手拉线。|Carry copper wire for repairs. Pressing is convenient early on. The foundry can take over later.
+w2 copper_wire -|把铜拉开|Draw the copper|带一卷铜线给维修组。前期除了工作台与铸造器，机械动力压机也能直接冲压铜线、钢齿轮、标准机架与电机壳。|Carry copper wire for repairs. Early on, the Create mechanical press can also stamp wire, steel gears, frames, and motor housings.
 w3 coil -|绕组备件|A spare winding|备一只线圈。制作电磁矩阵、能量矩阵和配电机都会用到它，别把小件仓清空。|Keep a coil on hand. Research samples and motors draw from the same small-parts stock.
 >1
 201 coal_generator -|黑启动|Black start|准备一台燃煤发电机。停电后先带动最小的一组设备，让上游有机会恢复供料。|Carry a coal generator. Start a small bank of machines after an outage so upstream feeds can recover.
@@ -292,16 +295,16 @@ w9 create:crushed_raw_iron -|留下碎铁|A sample of crushed iron|拿一份碎�
 >819
 1371 extractor_mk3 order_process_pulse_upgrade|穿过尘雾|Through the dust|让装备台装上脉冲采掘头。高阶工具扩大了作业范围，依然需要维修和补电。|Fit the pulse head at a service bench. Its longer reach still depends on regular repairs and power.
 1372 service_kit order_process_repair_extractor_mk3/order_process_repair_eva_chest/order_process_repair_jetpack/order_process_repair_vector_jetpack|把旧装备带回来|Bring it back worn|让装备台完成一次脉冲开采器、机动背甲或喷气背包的维修。电量和磨损分开处理，修好后再去充电。|Repair a pulse extractor, powered chest rig or jetpack at the bench. A repair restores durability. Recharge separately.
-1420 vector_jetpack vector_flight|伊卡洛斯矢量背包|Vector Jetpack Mk.II|制作矢量飞行背包（120,000 FE 超大续航），空中潜行即可开启零坠落悬停施工模式，高空铺设多方块与观星台再无压力。|Craft the Vector Jetpack Mk.II (120,000 FE) and hold Sneak mid-air to enter Hover-Build stabilization mode.
+1420 vector_jetpack vector_flight|伊卡洛斯矢量背包|Vector Jetpack Mk.II|在精装线制作矢量飞行背包（120,000 FE 超大续航），空中潜行即可开启零坠落悬停施工模式，高空铺设多方块与观星台再无压力。|Craft the Vector Jetpack Mk.II (120,000 FE) on the precision line and hold Sneak mid-air to enter Hover-Build stabilization mode.
 >1
 5 sencly_outpost:relay front_online|安全区之外|Beyond the safe zone|用调度器给母港和前哨设好站点。这里只记录绑定，波次要等你主动开启。和平模式也能布置补给线。|Bind a home station and an outpost with the terminal. This only registers the sites. Waves wait for your signal and supply lines work on Peaceful.
 911 sencly_outpost:coil_round -|值班弹药|A watch supply|愿意参加防守就备一枚磁轨弹。把其余弹药送到前哨，留出一条通向炮位的补给线。|If you plan to defend the site, carry a coil round and route the rest to the sentry line.
 912 sencly_outpost:arc_sentry -|把火力摆在前面|Cover the approach|准备一座前线炮台。给敌人可能接近的方向留出射界，把货仓放在后方。|Carry a sentry for the front. Keep its field of fire clear and place stores behind it.
 6 star_core defense|守到最后|Hold the line|主动发起防守并守到结束。站点缺料时先恢复补给，下一次开战的时间由你决定。|Start a defense and hold until it ends. Restore supply before the next battle. The timing is yours.
 913 star_core stormbreak|风暴过后|After the storm|用星核碎片发起强潮并守住前哨。撤退不会取消之前已签收的货单。|Activate a surge with a core fragment and defend the outpost. Withdrawing never erases completed waybills.
-1421 sencly_outpost:laser_turret laser_defense|聚焦热能光束|Thermal laser|部署热能激光塔，直连电网免弹药拦截，持续锁敌将逐级提升灼烧功率。|Deploy a Thermal Laser Turret powered directly from the grid—no ammo needed, ramping damage on sustained focus.
-1422 sencly_outpost:mortar_silo mortar_barrage|覆盖式火炮支援|Mortar barrage|部署重型迫击炮井并装填高爆炮弹，26 格超远曲射溅射可迅速瓦解重甲卫士集群。|Deploy a Heavy Mortar Silo loaded with HE Shells for 26-block indirect splash artillery against heavy waves.
-1423 sencly_outpost:shield_generator shield_online|行星护盾穹顶|Planetary shield|部署行星护盾发生器并接入高压电网，战斗期间自动充能最多 5 层能量护盾，替代手动补铜板。|Power a Planetary Shield Generator to project an energy dome and auto-recharge up to 5 shield layers in combat.
+1421 sencly_outpost:laser_turret laser_defense|聚焦热能光束|Thermal laser|在多轴伺服压机压装热能激光塔，直连电网免弹药拦截，持续锁敌将逐级提升灼烧功率。|Press a Thermal Laser Turret and power it directly from the grid—no ammo needed, ramping damage on sustained focus.
+1422 sencly_outpost:mortar_silo mortar_barrage|覆盖式火炮支援|Mortar barrage|在精装线制造重型迫击炮井、在化工塔配制高爆炮弹，26 格超远曲射溅射可迅速瓦解重甲卫士集群。|Fabricate a Heavy Mortar Silo and brew HE Shells in the chemical tower for 26-block indirect splash artillery against heavy waves.
+1423 sencly_outpost:shield_generator shield_online|行星护盾穹顶|Planetary shield|在精装线制造行星护盾发生器并接入高压电网，战斗期间自动充能最多 5 层能量护盾，替代手动补铜板。|Fabricate a Planetary Shield Generator to project an energy dome and auto-recharge up to 5 shield layers in combat.
 1424 sencly_outpost:relay offworld_defense|异星前哨反击战|Offworld defense|在异星矿区放下航路基站并用调度器激活，打退含破盾干扰机与巢穴首领的异星星潮，赢取双倍星核碎片。|Activate an outpost relay on an exoplanet and defeat an offworld swarm with Breakers and Overlords for bonus star cores.
 >1322
 404 sencly_outpost:relay field_supply|和平值守|A quiet watch|把收货站设在前哨附近，让本队货物抵达。边区自持研究也承认这份补给记录，全程可以不开战。|Place a receiving station near the outpost. Deliver team supplies there. Frontier Supply recognizes this receipt without starting a battle.
@@ -314,7 +317,7 @@ w9 create:crushed_raw_iron -|留下碎铁|A sample of crushed iron|拿一份碎�
 605 logistics_vessel tech.logistics_autonomy|给船长放假|The pilot gets a break|研究远航调配，给运输船开放返程配载。以后你可以只在想看日出的时候亲自出航。|Complete Freight Autonomy to enable loaded return legs. Save your next personal flight for a sunrise.
 1425 !star_chart exoplanet_poi|异星地表奇观|Exoplanet landmarks|探索异星地表上的冰川晶塔、地热喷口、古代中继塔与失事补给舱，搜寻并打开残骸补给箱回收稀有零件。|Explore alien spires, vents, ancient pylons and crashed pods on exoplanets and salvage their supply crates.
 1426 shipyard space_derelict|深空残骸打捞|在 3D 星际空间巡航搜寻漂浮的失事货舰，登舰打开打捞舱获取跃迁器、星核碎片与高阶部件。
-1427 !pulse_cannon_module ship_refit|星舰模块化改装|Starship modular refit|制作舰载脉冲激光阵列、曲率稳定模块或超容货舱扩展舱，对停稳的星舰右键安装，全面提升火力、续航与载重。|Craft a Pulse Cannon, Warp Stabilizer, or Heavy Hold module and right-click a parked starship to install it.
+1427 !pulse_cannon_module ship_refit|星舰模块化改装|Starship modular refit|在精装线制作舰载脉冲激光阵列、曲率稳定模块或超容货舱扩展舱，对停稳的星舰右键安装，全面提升火力、续航与载重。|Fabricate a Pulse Cannon, Warp Stabilizer, or Heavy Hold module on the precision line and right-click a parked starship to install it.
 1428 !star_chart neutron_system|随机深空奇异星域|Exotic star sectors|每个存档的外恒星系均按种子随机生成红矮星、蓝巨星、中子星与黑洞奇点。跃迁并着陆于任意奇异星系或深空外星系，探索意想不到的高光度环境与珍奇捷径矿脉。|Outer star systems are procedurally rolled per save (Red Dwarfs, Blue Giants, Neutron Stars, Black Holes). Warp and land in an exotic star sector.
 1430 orbital_collector orbital_collector_deployed/orbital_harvest|气态巨星轨道采集|Gas giant harvesting|在星图找到任意星系的气态巨星或冰巨星，驾驶星舰靠近赤道并右键部署轨道采集器；随后在星际港挂出氢气、重氢或可燃冰需求即可全自动星际拉取。|Locate a Gas or Ice Giant on the Star Chart, fly close to its equator and right-click an Orbital Collector, then demand Hydrogen, Deuterium, or Fire Ice at an Interstellar Tower.
 1431 fire_ice order_process_exotic_fire_ice/order_process_exotic_casimir/order_process_exotic_nanotube/order_process_exotic_particle|珍奇矿脉捷径（可选）|Exotic shortcut veins|外星系按地貌与恒星谱型随机刷出可燃冰、光栅石、刺笋结晶与单极磁石——它们并非主线必需，但可大幅简化石墨烯、卡西米尔晶体、碳纳米管与粒子容器的合成！|Exotic veins (Fire Ice, Optical Grating, Spiniform, Unipolar Magnet) spawn randomly across outer worlds—never required, purely huge crafting shortcuts!
@@ -326,7 +329,7 @@ w6 minecraft:redstone_torch -|手动开关|A manual cutoff|带一支红石火把
 1001 magnetic_coil -|绕组有了磁芯|A magnetic center|给供能车间带一只磁线圈。电机和涡轮共用的材料值得单独设库。|Deliver a magnetic coil to the power shop. Shared motor and turbine stock deserves its own bin.
 w16 turbine -|涡轮待命|Turbine on standby|留一只涡轮给飞行组。推进车间和发电区会来抢同一批货，给两边都留一点。|Keep a turbine for the flight crew. Split the supply between propulsion and generation.
 >802
-1201 steel_gear *|齿轮标准化|A standard gear|完成钢齿轮的装配工单。它能把不同工位的传动件统一起来，矿区少跑一趟补货车。|Assemble steel gears. A common drive component saves a spare-parts trip to the mine.
+1201 steel_gear *|齿轮标准化|A standard gear|完成钢齿轮的装配工单（前期也可先用机械动力压机直接冲压过渡）。它能把不同工位的传动件统一起来，矿区少跑一趟补货车。|Assemble steel gears (or stamp early stock on a Create press). A common drive component saves a spare-parts trip to the mine.
 402 press_ram *|压紧再放手|Hold it steady|装配一组压紧组件，供给分选设备和压力工位。先把持续消耗的订单排好。|Assemble a ram for separators and presses. Reserve supply for recurring orders first.
 403 reinforced_frame *|给车间加筋|Reinforce the shop|装配加固机架，为重型工位预留承载能力。旧机架仍然是这里的原料。|Assemble a reinforced frame for heavier stations. The original frame remains part of the job.
 1002 relay_board *|隔开两组信号|Signal isolation|让装配台交付继电板。把工业控制与后续精密电路的备料分开，免得一起停。|Assemble a relay board. Split industrial control orders from the feed for precision circuits.
@@ -351,6 +354,11 @@ w17 particle_container *|粒子容器|A particle chamber|让装配台完成粒�
 1383 polyethylene order_process_polymerization|让分子重新排队|Long chains again|完成乙烯聚合。把聚乙烯留给切板和精密密封，焦油工位可以转去做其他材料。|Polymerize ethylene. Reserve polyethylene for sheets and precision seals. The tar line can now take other jobs.
 1384 servo_press order_process_sheet_cut|一张板，两种去向|A sheet with a second use|完成聚合物切板，收集板材和绝缘带。别把另一种产物堵在出口里。|Cut polymer sheet and collect both panels and insulating tape. Keep both exits clear.
 1385 chemical_reactor order_process_coolant_cool|余热回到起点|Cool down and return|让化工塔把热冷却剂处理回可用状态。启动增压工位前，先确认冷端有循环余量。|Recondition hot coolant in the tower. Check the cold side of the loop before boosting production.
+>1385
+1551 graphite order_process_tar_graphite|焦油浸渍石墨|在气氛还原炉用煤焦油流体（500 mB）浸渍焦炭批量石墨化并副产合成气，把炼焦副产彻底吃干抹净。
+1552 alloy_steel order_process_pellet_sinter|球团富氧烧结|在热风高炉塔将回收球团、焦炭与氧气烧结重铸为耐热合金钢并回收精洗砂，让尾矿球团重回主线。
+1553 fractionator order_process_helium_cryo_regen|氦冷深冷再生|在分馏塔用深冷氦气循环（30–90 K）将 2,000 mB 热冷却液快速再生回可用冷却液，支撑后期高负荷阵列。
+1554 graviton_lens order_process_spent_lens_polish|废催化剂复磨透镜|在并列加工阵列将废催化剂、双折射晶粒与卡西米尔晶体复磨重制为 2 枚引力子透镜，闭合高阶催化回路。
 >1108
 1008 processing_array order_process_photon_pair|分离后的氢|After separation|完成光子分离，给伴生氢气留一条回路。主产物进封装，氢气可以重新进入化工区。|Complete photon separation. Reserve an outlet for hydrogen. Send the main product to containment and the gas back to chemistry.
 1009 annihilation_sphere *|装载前的空壳|An empty vessel|精装线制造湮灭约束容器。先让空壳库存跟上，再启用连续燃料封装。|Build a containment sphere on the precision line. Keep a buffer of empty vessels before running fuel packaging continuously.

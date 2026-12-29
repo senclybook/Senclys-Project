@@ -9,7 +9,7 @@
     {
       id: "6200000000000004"
       x: -5.12d
-      y: -7.35d
+      y: -8.40d
       shape: "circle"
       optional: true
       dependencies: ["5200000000000003"]
@@ -28,7 +28,7 @@
     {
       id: "6200000000000005"
       x: -3.07d
-      y: -7.35d
+      y: -8.40d
       shape: "circle"
       optional: true
       dependencies: ["6200000000000004"]
@@ -47,7 +47,7 @@
     {
       id: "6200000000000006"
       x: -1.02d
-      y: -7.35d
+      y: -8.40d
       shape: "circle"
       optional: true
       dependencies: ["6200000000000005"]
@@ -66,7 +66,7 @@
     {
       id: "5200000000001001"
       x: 1.02d
-      y: -7.35d
+      y: -8.40d
       shape: "circle"
       optional: true
       dependencies: ["6200000000000006"]
@@ -82,7 +82,7 @@
     {
       id: "6200000000000016"
       x: 3.07d
-      y: -7.35d
+      y: -8.40d
       shape: "circle"
       optional: true
       dependencies: ["5200000000001001"]
@@ -101,7 +101,7 @@
     {
       id: "5200000000001201"
       x: -5.12d
-      y: -5.25d
+      y: -6.30d
       shape: "circle"
       optional: true
       dependencies: ["5200000000000802"]
@@ -116,7 +116,7 @@
     {
       id: "5200000000000402"
       x: -3.07d
-      y: -5.25d
+      y: -6.30d
       shape: "circle"
       optional: true
       dependencies: ["5200000000001201"]
@@ -134,7 +134,7 @@
     {
       id: "5200000000000403"
       x: -1.02d
-      y: -5.25d
+      y: -6.30d
       shape: "circle"
       optional: true
       dependencies: ["5200000000000402"]
@@ -152,7 +152,7 @@
     {
       id: "5200000000001002"
       x: 1.02d
-      y: -5.25d
+      y: -6.30d
       shape: "circle"
       optional: true
       dependencies: ["5200000000000403"]
@@ -167,7 +167,7 @@
     {
       id: "6200000000000012"
       x: 3.07d
-      y: -5.25d
+      y: -6.30d
       shape: "circle"
       optional: true
       dependencies: ["5200000000001002"]
@@ -185,7 +185,7 @@
     {
       id: "6200000000000013"
       x: 5.12d
-      y: -5.25d
+      y: -6.30d
       shape: "circle"
       optional: true
       dependencies: ["6200000000000012"]
@@ -203,7 +203,7 @@
     {
       id: "6200000000000010"
       x: -5.12d
-      y: -3.15d
+      y: -4.20d
       shape: "circle"
       optional: true
       dependencies: ["5200000000001121"]
@@ -222,7 +222,7 @@
     {
       id: "6200000000000011"
       x: -3.07d
-      y: -3.15d
+      y: -4.20d
       shape: "circle"
       optional: true
       dependencies: ["6200000000000010"]
@@ -241,7 +241,7 @@
     {
       id: "5200000000001203"
       x: -1.02d
-      y: -3.15d
+      y: -4.20d
       shape: "circle"
       optional: true
       dependencies: ["6200000000000011"]
@@ -256,7 +256,7 @@
     {
       id: "5200000000001003"
       x: 1.02d
-      y: -3.15d
+      y: -4.20d
       shape: "circle"
       optional: true
       dependencies: ["5200000000001203"]
@@ -271,7 +271,7 @@
     {
       id: "5200000000001209"
       x: 3.07d
-      y: -3.15d
+      y: -4.20d
       shape: "circle"
       optional: true
       dependencies: ["5200000000001003"]
@@ -286,7 +286,7 @@
     {
       id: "5200000000000405"
       x: -5.12d
-      y: -1.05d
+      y: -2.10d
       shape: "circle"
       optional: true
       dependencies: ["5200000000001307"]
@@ -304,7 +304,7 @@
     {
       id: "6200000000000017"
       x: -3.07d
-      y: -1.05d
+      y: -2.10d
       shape: "circle"
       optional: true
       dependencies: ["5200000000000405"]
@@ -322,7 +322,7 @@
     {
       id: "5200000000001005"
       x: -1.02d
-      y: -1.05d
+      y: -2.10d
       shape: "circle"
       optional: true
       dependencies: ["6200000000000017"]
@@ -337,7 +337,7 @@
     {
       id: "5200000000001006"
       x: 1.02d
-      y: -1.05d
+      y: -2.10d
       shape: "circle"
       optional: true
       dependencies: ["5200000000001005"]
@@ -352,7 +352,7 @@
     {
       id: "5200000000001007"
       x: 3.07d
-      y: -1.05d
+      y: -2.10d
       shape: "circle"
       optional: true
       dependencies: ["5200000000001006"]
@@ -367,7 +367,7 @@
     {
       id: "5200000000001380"
       x: -5.12d
-      y: 1.05d
+      y: 0.00d
       shape: "circle"
       optional: true
       dependencies: ["5200000000001323"]
@@ -382,7 +382,7 @@
     {
       id: "5200000000001381"
       x: -3.07d
-      y: 1.05d
+      y: 0.00d
       shape: "circle"
       optional: true
       dependencies: ["5200000000001380"]
@@ -397,7 +397,7 @@
     {
       id: "5200000000001382"
       x: -1.02d
-      y: 1.05d
+      y: 0.00d
       shape: "circle"
       optional: true
       dependencies: ["5200000000001381"]
@@ -412,7 +412,7 @@
     {
       id: "5200000000001383"
       x: 1.02d
-      y: 1.05d
+      y: 0.00d
       shape: "circle"
       optional: true
       dependencies: ["5200000000001382"]
@@ -427,7 +427,7 @@
     {
       id: "5200000000001384"
       x: 3.07d
-      y: 1.05d
+      y: 0.00d
       shape: "circle"
       optional: true
       dependencies: ["5200000000001383"]
@@ -442,7 +442,7 @@
     {
       id: "5200000000001385"
       x: 5.12d
-      y: 1.05d
+      y: 0.00d
       shape: "circle"
       optional: true
       dependencies: ["5200000000001384"]
@@ -455,9 +455,69 @@
       }]
     }
     {
+      id: "5200000000001551"
+      x: 5.12d
+      y: 2.10d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000001385"]
+      icon: { id: "sencly:graphite" }
+      tasks: [{
+        id: "5300000000001551"
+        type: "sencly:dispatch"
+        proof: "order_process_tar_graphite"
+        focus: "sencly:graphite"
+      }]
+    }
+    {
+      id: "5200000000001552"
+      x: 3.07d
+      y: 2.10d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000001551"]
+      icon: { id: "sencly:alloy_steel" }
+      tasks: [{
+        id: "5300000000001552"
+        type: "sencly:dispatch"
+        proof: "order_process_pellet_sinter"
+        focus: "sencly:alloy_steel"
+      }]
+    }
+    {
+      id: "5200000000001553"
+      x: 1.02d
+      y: 2.10d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000001552"]
+      icon: { id: "sencly:fractionator" }
+      tasks: [{
+        id: "5300000000001553"
+        type: "sencly:dispatch"
+        proof: "order_process_helium_cryo_regen"
+        focus: "sencly:fractionator"
+      }]
+    }
+    {
+      id: "5200000000001554"
+      x: -1.02d
+      y: 2.10d
+      shape: "circle"
+      optional: true
+      dependencies: ["5200000000001553"]
+      icon: { id: "sencly:graviton_lens" }
+      tasks: [{
+        id: "5300000000001554"
+        type: "sencly:dispatch"
+        proof: "order_process_spent_lens_polish"
+        focus: "sencly:graviton_lens"
+      }]
+    }
+    {
       id: "5200000000001008"
       x: -5.12d
-      y: 3.15d
+      y: 4.20d
       shape: "circle"
       optional: true
       dependencies: ["5200000000001108"]
@@ -472,7 +532,7 @@
     {
       id: "5200000000001009"
       x: -3.07d
-      y: 3.15d
+      y: 4.20d
       shape: "circle"
       optional: true
       dependencies: ["5200000000001008"]
@@ -487,7 +547,7 @@
     {
       id: "5200000000001010"
       x: -1.02d
-      y: 3.15d
+      y: 4.20d
       shape: "circle"
       optional: true
       dependencies: ["5200000000001009"]
@@ -502,7 +562,7 @@
     {
       id: "5200000000001386"
       x: 1.02d
-      y: 3.15d
+      y: 4.20d
       shape: "circle"
       optional: true
       dependencies: ["5200000000001010"]
@@ -517,7 +577,7 @@
     {
       id: "5200000000001387"
       x: 3.07d
-      y: 3.15d
+      y: 4.20d
       shape: "circle"
       optional: true
       dependencies: ["5200000000001386"]
@@ -532,7 +592,7 @@
     {
       id: "5200000000001412"
       x: -5.12d
-      y: 5.25d
+      y: 6.30d
       shape: "circle"
       optional: true
       dependencies: ["5200000000000802"]
@@ -547,7 +607,7 @@
     {
       id: "5200000000001413"
       x: -3.07d
-      y: 5.25d
+      y: 6.30d
       shape: "circle"
       optional: true
       dependencies: ["5200000000001412"]
@@ -562,7 +622,7 @@
     {
       id: "5200000000001414"
       x: -5.12d
-      y: 7.35d
+      y: 8.40d
       shape: "circle"
       optional: true
       dependencies: ["5200000000000001"]

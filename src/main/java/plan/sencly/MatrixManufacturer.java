@@ -29,7 +29,7 @@ import net.neoforged.neoforge.items.wrapper.InvWrapper;
 import plan.sencly.multiblock.MultiblockBlueprint;
 import plan.sencly.multiblock.MultiblockHost;
 
-/** The production side of a matrix lab tower. Research never reads this inventory. */
+/** Matrix lab tower: manufactures matrices in manufacturing mode, or consumes belt-fed matrices for team research. */
 public final class MatrixManufacturer extends BaseContainerBlockEntity implements IEnergyStorage, WorldlyContainer, MultiblockHost {
     static final Supplier<BlockEntityType<MatrixManufacturer>> TYPE = Industry.TYPES.register("matrix_lab",
         () -> BlockEntityType.Builder.of(MatrixManufacturer::new, MatrixContent.LAB.get()).build(null));
@@ -153,11 +153,20 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
         data.putBoolean("Formed", formed);
         data.putInt("Tiers", tiers);
         data.putInt("Missing", missingCount);
+        data.putInt("FE", energy);
         if (!manufacturing) {
             data.putString("Mode", "research");
+            int stored = 0;
+            for (int i = 0; i < OUT; i++) {
+                ItemStack st = items.get(i);
+                if (!st.isEmpty() && Research.matrixIndex(st.getItem()) >= 0) stored += st.getCount();
+            }
+            data.putInt("StoredMatrices", stored);
+            if (level instanceof ServerLevel server) {
+                Research.writeLabResearchStatus(server, researchTeam, data);
+            }
             return;
         }
-        data.putInt("FE", energy);
         if (!formed && !hasInputs(RECIPES.stream().filter(b -> !b.needsTower()).findFirst().orElseThrow())) {
             data.putString("Mode", "unformed");
             return;
@@ -191,10 +200,17 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
         if (level instanceof ServerLevel server && (checkTicks++ % 20 == 0)) {
             checkAndUpdate(server);
         }
-        if (!manufacturing && formed && level instanceof ServerLevel server) {
-            int ran = Research.labTick(server,researchTeam,Math.min(tiers,energy/RATE));
-            if (ran!=0) { energy-=ran*RATE; setChanged(); }
-            WorkshopVisual.set(level,worldPosition,ran>0);
+        if (!manufacturing && level instanceof ServerLevel server) {
+            int legacyRan = formed ? Research.labTick(server, researchTeam, Math.min(tiers, energy / RATE)) : 0;
+            if (legacyRan != 0) { energy -= legacyRan * RATE; setChanged(); }
+            boolean active = Research.researchLabTick(
+                server, researchTeam, worldPosition, formed, tiers, energy >= RATE, items, OUT,
+                () -> { energy -= RATE; setChanged(); },
+                () -> {
+                    MachineFx.MATRIX.pulse(level, worldPosition, Direction.NORTH, true);
+                    setChanged();
+                });
+            WorkshopVisual.set(level, worldPosition, legacyRan > 0 || active);
             return;
         }
         Batch batch = manufacturing && energy >= RATE ? nextBatch() : null;
@@ -263,8 +279,38 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
     @Override protected Component getDefaultName() {
         return Component.translatable(formed?"lab.sencly.tower":"lab.sencly.bench",tiers);
     }
+    /** Conveniently hand-load a matrix stack into a research-mode lab's belt buffer. */
+    int insertMatrixHand(ItemStack held) {
+        if (isRemoved() || manufacturing || held.isEmpty() || Research.matrixIndex(held.getItem()) < 0) return 0;
+        int before = held.getCount();
+        // First merge into an existing slot of the same matrix type.
+        for (int i = 0; i < OUT && !held.isEmpty(); i++) {
+            ItemStack slot = items.get(i);
+            if (!slot.isEmpty() && ItemStack.isSameItemSameComponents(slot, held)) {
+                int space = Math.min(slot.getMaxStackSize(), getMaxStackSize()) - slot.getCount();
+                if (space > 0) {
+                    int take = Math.min(space, held.getCount());
+                    slot.grow(take);
+                    held.shrink(take);
+                }
+            }
+        }
+        // Otherwise place into an empty input slot.
+        for (int i = 0; i < OUT && !held.isEmpty(); i++) {
+            if (items.get(i).isEmpty()) {
+                int take = Math.min(Math.min(held.getMaxStackSize(), getMaxStackSize()), held.getCount());
+                items.set(i, held.split(take));
+                break;
+            }
+        }
+        int moved = before - held.getCount();
+        if (moved > 0) setChanged();
+        return moved;
+    }
+
     @Override public boolean canPlaceItem(int slot, ItemStack stack) {
-        if (isRemoved() || !manufacturing || slot < 0 || slot >= OUT || stack.isEmpty()) return false;
+        if (isRemoved() || slot < 0 || slot >= OUT || stack.isEmpty()) return false;
+        if (!manufacturing) return Research.matrixIndex(stack.getItem()) >= 0;
         String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
         for (Batch batch : RECIPES) if (batch.inputs().containsKey(id) && technologyAllows(batch)) return true;
         return false;
@@ -303,7 +349,7 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
         return accepted;
     }
     @Override public int extractEnergy(int amount, boolean simulate) { return 0; }
-    @Override public boolean canReceive() { return !isRemoved() && (manufacturing || formed) && energy < CAPACITY; }
+    @Override public boolean canReceive() { return !isRemoved() && energy < CAPACITY; }
     @Override public boolean canExtract() { return false; }
     @Override public int getEnergyStored() { return isRemoved() ? 0 : energy; }
     @Override public int getMaxEnergyStored() { return CAPACITY; }

@@ -46,14 +46,11 @@ public final class ControlDeckTest {
         assert !ControlDeck.inside(0,0,0,0,0,1);
         assert ControlDeck.inside(-4,-7,-5,-9,3,4);
         assert ControlDeck.inside(Integer.MAX_VALUE,5,Integer.MAX_VALUE-1,4,16,6);
-        // 1280x720 at GUI scales 3 and 2, including the breakpoint for group labels.
-        for(int w:new int[]{419,604})for(int h=212;h<=392;h++){
-            var layout=new TeamTechScreen.TreeLayout(4,22,w,h);
-            checkGrid(layout,TeamTechNet.CAT_TECH,4,5);
-            checkGrid(layout,TeamTechNet.CAT_PERSONAL,6,5);
-            checkGrid(layout,TeamTechNet.CAT_INFINITE,2,2);
-            assert layout.top(TeamTechNet.CAT_TECH,0)==layout.top(TeamTechNet.CAT_TECH,5);
-        }
+        // Verify horizontal DAG layout across all 40 tech nodes, 30 personal ranks, and 4 infinite tracks.
+        var layout = new TeamTechScreen.TreeLayout();
+        checkHorizontalDag(layout);
+        checkCategoryGrid(layout, TeamTechNet.CAT_PERSONAL, 6, 5);
+        checkCategoryGrid(layout, TeamTechNet.CAT_INFINITE, 2, 2);
     }
     private static void checkReadouts(){
         for(int width:new int[]{320,410,560,854})for(int height:new int[]{240,282,342}){
@@ -109,18 +106,39 @@ public final class ControlDeckTest {
         assert motion.glow(10,10,20,10,false)==0; // previous page no longer painted
         assert motion.glow(10,10,20,10,true)==start;
     }
-    private static void checkGrid(TeamTechScreen.TreeLayout layout,int tab,int columns,int rows){
+    private static void checkHorizontalDag(TeamTechScreen.TreeLayout layout){
+        var nodes = plan.sencly.research.ResearchTree.NODES;
+        assert TeamTechNet.HORIZONTAL_DAG.keySet().equals(nodes.keySet()) : "Missing or extra DAG layout key";
+        int cw = layout.cardWidth(TeamTechNet.CAT_TECH), ch = layout.cardHeight(TeamTechNet.CAT_TECH);
+        assert cw >= 120 && ch >= 38;
+        var placed = new java.util.ArrayList<int[]>();
+        for (var entry : nodes.entrySet()) {
+            int[] pos = TeamTechNet.layout(entry.getKey(), 0);
+            int x = layout.worldX(TeamTechNet.CAT_TECH, pos[1]);
+            int y = layout.worldY(TeamTechNet.CAT_TECH, pos[0]);
+            for (int[] other : placed) {
+                boolean overlap = x < other[0] + cw + 8 && x + cw + 8 > other[0]
+                    && y < other[1] + ch + 8 && y + ch + 8 > other[1];
+                assert !overlap : "Overlapping tech cards for " + entry.getKey();
+            }
+            placed.add(new int[]{x, y});
+            for (String pid : entry.getValue().parents()) {
+                int[] pPos = TeamTechNet.layout(pid, 0);
+                int px = layout.worldX(TeamTechNet.CAT_TECH, pPos[1]);
+                assert px + cw < x : "Parent " + pid + " not strictly left of " + entry.getKey();
+            }
+        }
+    }
+    private static void checkCategoryGrid(TeamTechScreen.TreeLayout layout,int tab,int columns,int rows){
         int w=layout.cardWidth(tab),h=layout.cardHeight(tab);
-        assert w>=26&&h>=22;
+        assert w>=80&&h>=36;
         for(int c=0;c<columns;c++){
-            int x=layout.left(tab,c);
-            assert x>layout.x()&&x+w<layout.sideX();
-            if(c+1<columns)assert x+w<layout.left(tab,c+1);
+            int x=layout.worldX(tab,c);
+            if(c+1<columns)assert x+w<layout.worldX(tab,c+1);
         }
         for(int r=0;r<rows;r++){
-            int top=layout.top(tab,r);
-            assert top>layout.y()+41&&top+h<=layout.y()+layout.h()-16;
-            if(r+1<rows)assert top+h<layout.top(tab,r+1);
+            int y=layout.worldY(tab,r);
+            if(r+1<rows)assert y+h<layout.worldY(tab,r+1);
         }
     }
 }

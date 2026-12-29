@@ -1,7 +1,7 @@
 {
   "type": "sencly:assembly",
   "requires": "mechanization",
-  "ticks": 62,
+  "ticks": 60,
   "category": "redstone",
   "pattern": [
     "AB",

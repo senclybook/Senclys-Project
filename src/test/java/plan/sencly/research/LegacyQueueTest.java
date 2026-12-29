@@ -107,8 +107,32 @@ public final class LegacyQueueTest {
         var record = infinite.getCompound("Teams").getCompound(IMPORTER.toString());
         record.getCompound("Infinite").putInt("lab_overclock", 7);
         expect(TeamProgress.read(infinite, null).teams.get(IMPORTER).infinite.get("lab_overclock") == 7, "lost infinite research");
+
+        // Version 5 DSP-style remote queue & partial invested matrix preservation round-trip.
+        var v5 = TeamProgress.read(clean, null);
+        var imp = v5.entry(IMPORTER);
+        imp.queue.add("wet_separation");
+        imp.queue.add("perk:stride_1");
+        imp.queue.add("inf:mining_yield");
+        imp.invested.put("wet_separation", new int[]{50, 30, 0, 0, 0, 0});
+        imp.invested.put("flight_gear", new int[]{20, 10, 0, 0, 0, 0}); // partial preserved even when not in queue!
+        imp.colorWork.put("wet_separation", new int[]{1200, 800, 0, 0, 0, 0});
+        var v5Saved = v5.save(new CompoundTag(), null);
+        var v5Read = TeamProgress.read(v5Saved, null);
+        expect(v5Read.valid && !v5Read.isDirty(), "v5 round-trip valid");
+        var v5Row = v5Read.teams.get(IMPORTER);
+        expect(v5Row.queue.equals(List.of("wet_separation", "perk:stride_1", "inf:mining_yield")), "v5 queue order");
+        expect(Arrays.equals(v5Row.invested.get("wet_separation"), new int[]{50, 30, 0, 0, 0, 0}), "v5 active invested");
+        expect(Arrays.equals(v5Row.invested.get("flight_gear"), new int[]{20, 10, 0, 0, 0, 0}), "v5 paused invested preserved");
+        expect(Arrays.equals(v5Row.colorWork.get("wet_separation"), new int[]{1200, 800, 0, 0, 0, 0}), "v5 per-color work");
+        // Corrupt v5 invested array must fail validation.
+        var badInv = v5Saved.copy();
+        badInv.getCompound("Teams").getCompound(IMPORTER.toString()).getCompound("Invested")
+            .putIntArray("wet_separation", new int[]{-1, 0, 0, 0, 0, 0});
+        invalid(badInv);
+
         var future = conflict.copy();
-        future.putInt("Version", 5);
+        future.putInt("Version", TeamProgress.SCHEMA + 1);
         invalid(future);
         var repeated = conflict.copy();
         var jobs = repeated.getCompound("Teams").getCompound(IMPORTER.toString()).getList("ResearchJobs", Tag.TAG_COMPOUND);

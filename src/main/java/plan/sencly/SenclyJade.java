@@ -63,7 +63,21 @@ public final class SenclyJade implements IWailaPlugin {
                 tip.add(MatrixManufacturer.item(status.getString("LockedProduct")).getDescription()
                     .copy().withStyle(ChatFormatting.YELLOW));
             }
-            if (!research) {
+            if (research) {
+                int fe = status.getInt("FE");
+                int stored = status.getInt("StoredMatrices");
+                if (status.contains("TargetName")) {
+                    int pct = status.getInt("ResearchPct");
+                    int eta = status.getInt("ResearchEta");
+                    boolean active = status.getBoolean("ResearchActive");
+                    String etaText = eta > 0 ? (eta >= 60 ? (eta / 60) + "分" + (eta % 60) + "秒" : eta + "秒") : "等待矩阵";
+                    tip.add(Component.literal((active ? "正在研究：" : "已选课题：")
+                        + status.getString("TargetName") + "  " + pct + "% · " + etaText)
+                        .withStyle(active ? ChatFormatting.AQUA : ChatFormatting.GOLD));
+                }
+                tip.add(Component.literal("矩阵缓存 " + stored + " 个 · " + fe + " FE")
+                    .withStyle(stored > 0 ? ChatFormatting.WHITE : ChatFormatting.GRAY));
+            } else {
                 var line = Component.literal(status.getInt("FE") + " FE");
                 if (status.contains("Product")) {
                     line.append(" · ").append(MatrixManufacturer.item(status.getString("Product")).getDescription())

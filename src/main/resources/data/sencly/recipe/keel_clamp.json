@@ -1,7 +1,7 @@
 {
   "type": "sencly:assembly",
   "requires": "shipbuilding",
-  "ticks": 76,
+  "ticks": 75,
   "category": "redstone",
   "pattern": [
     "AB",

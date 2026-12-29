@@ -1,7 +1,7 @@
 {
   "type": "sencly:assembly",
   "requires": "titanium_metallurgy",
-  "ticks": 184,
+  "ticks": 185,
   "category": "redstone",
   "pattern": [
     "AB",

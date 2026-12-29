@@ -1,7 +1,7 @@
 {
   "type": "sencly:assembly",
   "requires": "chemistry",
-  "ticks": 46,
+  "ticks": 45,
   "category": "redstone",
   "pattern": [
     "AB",

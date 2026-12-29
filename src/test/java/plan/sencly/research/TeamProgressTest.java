@@ -29,7 +29,7 @@ public final class TeamProgressTest {
         var ledger = new TeamProgress();
         check(ledger.migrate(player, a, old) && old.equals(copy));
         check(ledger.adopt(a, Set.of("metallurgy","chemistry","mechanization")));
-        var wallet = new Cost(12,8,0);
+        var wallet = NODES.get("structure").cost();
         var paid = new ArrayList<Cost>();
         check(unlock(ledger.entry(a).known,Set.of("alloy_steel","plastic_sheet"),"structure",wallet,paid::add) == Result.PAID);
         check(unlock(ledger.entry(a).known,Set.of("alloy_steel","plastic_sheet"),"structure",wallet,paid::add) == Result.DONE);

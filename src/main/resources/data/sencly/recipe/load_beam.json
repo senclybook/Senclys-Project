@@ -1,7 +1,7 @@
 {
   "type": "sencly:assembly",
   "requires": "energy",
-  "ticks": 36,
+  "ticks": 35,
   "category": "redstone",
   "pattern": [
     "AB",

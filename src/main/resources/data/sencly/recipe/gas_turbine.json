@@ -1,7 +1,7 @@
 {
   "type": "sencly:assembly",
   "requires": "grid_engineering",
-  "ticks": 136,
+  "ticks": 135,
   "category": "redstone",
   "pattern": [
     "AB",

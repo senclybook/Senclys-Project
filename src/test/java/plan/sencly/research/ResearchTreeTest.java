@@ -11,7 +11,7 @@ public final class ResearchTreeTest {
     }
 
     public static void main(String[] args) {
-        var budget = new Cost(200,200,200,200,200,200);
+        var budget = new Cost(10000,10000,10000,10000,10000,10000);
         var a = new Node("one",List.of("two"),budget);
         var b = new Node("two",List.of("one"),budget);
         invalid(() -> validate(List.of(a,b)));
@@ -24,7 +24,7 @@ public final class ResearchTreeTest {
         var spent = new ArrayList<Cost>();
         check(unlock(known,Set.of(),"lost",budget,spent::add)==Result.UNKNOWN);
         check(unlock(known,Set.of(),"energy",budget,spent::add)==Result.LOCKED);
-        check(unlock(known,Set.of("power_data"),"energy",new Cost(3,0,0),spent::add)==Result.SHORT);
+        check(unlock(known,Set.of("power_data"),"energy",new Cost(59,0,0),spent::add)==Result.SHORT);
         check(known.isEmpty() && spent.isEmpty());
 
         for (var node : NODES.values()) {
@@ -35,7 +35,7 @@ public final class ResearchTreeTest {
                 facts.add(group.split("/")[0]);
             }
             if (node.cost().deepSpace()>0)
-                check(unlock(known,facts,node.id(),new Cost(200,200,200,200,200),spent::add)==Result.SHORT);
+                check(unlock(known,facts,node.id(),new Cost(10000,10000,10000,10000,10000),spent::add)==Result.SHORT);
             check(unlock(known,facts,node.id(),budget,spent::add)==Result.PAID);
             check(unlock(known,Set.of(),node.id(),budget,spent::add)==Result.DONE);
             check(spent.size()==known.size() && spent.getLast().equals(node.cost()));

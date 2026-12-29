@@ -281,7 +281,11 @@ public final class MatrixJei implements IModPlugin {
             extras.addRecipeArrow().setPosition(65, 13);
             if (!job.gate().isBlank()) extras.addText(Component.translatable(plan.sencly.research.ResearchTree.NODES.get(job.gate()).titleKey()),getWidth(),11)
                 .setPosition(0,58).setColor(0xFF315579).setTextAlignment(HorizontalAlignment.CENTER);
-            extras.addText(tr("jei.batch",job.ticks()*20,((job.ticks()+Machine.STEP-1)/Machine.STEP)*Machine.STEP/20.0),getWidth(),12)
+            int effTicks = ((job.ticks() + Machine.STEP - 1) / Machine.STEP) * Machine.STEP;
+            double secs = effTicks / 20.0;
+            double perMin = 1200.0 * job.output().getCount() / Math.max(1, effTicks);
+            String rateStr = perMin == Math.rint(perMin) ? Long.toString((long) perMin) : String.format(Locale.ROOT, "%.1f", perMin);
+            extras.addText(tr("jei.batch_rate", job.ticks() * 20, String.format(Locale.ROOT, "%.1f", secs), rateStr), getWidth(), 12)
                 .setPosition(0, 45).setColor(0xFF0F766E).setTextAlignment(HorizontalAlignment.CENTER);
         }
     }
@@ -319,7 +323,10 @@ public final class MatrixJei implements IModPlugin {
         @Override public void createRecipeExtras(IRecipeExtrasBuilder extras, Batch batch, IFocusGroup focus) {
             extras.addRecipeArrow().setPosition(82, 5);
             int rate = MatrixManufacturer.RATE;
-            var cost = Component.literal(rate + " FE/t  ·  " + batch.ticks() / 20 + " s  ·  " + rate * batch.ticks() + " FE");
+            double secs = batch.ticks() / 20.0;
+            double perMin = 1200.0 * MatrixManufacturer.OUTPUT_COUNT / Math.max(1, batch.ticks());
+            String rateStr = perMin == Math.rint(perMin) ? Long.toString((long) perMin) : String.format(Locale.ROOT, "%.1f", perMin);
+            var cost = Component.literal(rate + " FE/t · " + String.format(Locale.ROOT, "%.1f", secs) + " 秒 · " + rateStr + "/分");
             extras.addText(cost, getWidth(), 12).setPosition(0, 29)
                 .setColor(0xFF353535).setTextAlignment(HorizontalAlignment.CENTER);
             if (batch.needsTower()) {
@@ -327,7 +334,9 @@ public final class MatrixJei implements IModPlugin {
                 extras.addText(Component.translatable("jei.sencly.matrix.requires", technology), getWidth(), 12)
                     .setPosition(0, 41).setColor(0xFF8E5318).setTextAlignment(HorizontalAlignment.CENTER);
             } else {
-                extras.addText(tr("jei.bench",batch.ticks()/10.0),getWidth(),12)
+                double benchPerMin = perMin * 0.5;
+                String benchRate = benchPerMin == Math.rint(benchPerMin) ? Long.toString((long) benchPerMin) : String.format(Locale.ROOT, "%.1f", benchPerMin);
+                extras.addText(tr("jei.bench_rate", String.format(Locale.ROOT, "%.1f", batch.ticks() / 10.0), benchRate), getWidth(), 12)
                     .setPosition(0, 41).setColor(0xFF0F766E).setTextAlignment(HorizontalAlignment.CENTER);
             }
         }
@@ -374,7 +383,10 @@ public final class MatrixJei implements IModPlugin {
         }
         @Override public void createRecipeExtras(IRecipeExtrasBuilder b,FabricationRecipe r,IFocusGroup focus) {
             b.addRecipeArrow().setPosition(86,14);
-            Component[] lines={Component.literal(r.rate()+" FE/t   "+r.ticks()/20.0+" s   "+r.rate()*r.ticks()+" FE"),
+            double secs = r.ticks() / 20.0;
+            double perMin = 1200.0 * r.result().getCount() / Math.max(1, r.ticks());
+            String rateStr = perMin == Math.rint(perMin) ? Long.toString((long) perMin) : String.format(Locale.ROOT, "%.1f", perMin);
+            Component[] lines={Component.literal(r.rate()+" FE/t · "+String.format(Locale.ROOT,"%.1f",secs)+" 秒 · "+rateStr+"/分"),
                 Component.translatable("research.sencly."+r.requires()),
                 Component.translatable("works.sencly."+(r.hot()?"jei_phase":station==1?"jei_clean":station==2?"jei_line":"jei_heat"),r.sections()),
                 Component.translatable("works.sencly.inlet",GridPhysics.inletMark(r.rate()))};

@@ -124,8 +124,14 @@ final class ProcessJei implements IRecipeCategory<ProcessJei.Card> {
             for(int i=0;i<list.size();i++)
                 text(g,Component.literal(list.get(i).getAmount()+" mB"),5+132*k+29*i,101,27,0xffcfeaf1);
         }
-        text(g,Component.literal(w.minK()+"–"+w.maxK()+" K     "+w.minBar()+"–"+w.maxBar()+" bar"),6,117,151,0xfff3c382);
-        text(g,Component.literal((r.generator()?"+":"")+r.rate()+" FE/t · "+r.ticks()+" t"),147,117,100,0xff6edcc7);
+        text(g,Component.literal(w.minK()+"–"+w.maxK()+" K   "+w.minBar()+"–"+w.maxBar()+" bar"),6,117,120,0xfff3c382);
+        double secs = r.ticks() / 20.0;
+        String rateSuffix = "";
+        if (!r.products().isEmpty()) {
+            double pm = 1200.0 * r.products().getFirst().getCount() / Math.max(1, r.ticks());
+            rateSuffix = " · " + (pm == Math.rint(pm) ? Long.toString((long) pm) : String.format(Locale.ROOT, "%.1f", pm)) + "/分";
+        }
+        text(g,Component.literal((r.generator()?"+":"")+r.rate()+" FE/t · "+String.format(Locale.ROOT,"%.1f",secs)+"秒"+rateSuffix),128,117,121,0xff6edcc7);
         var total=String.format(Locale.ROOT,"%,d",(long)r.rate()*r.ticks());
         var cost=!r.launch().isEmpty()
             ?translatable("plant.sencly.yard_cost",r.inputs().size(),r.inputs().stream().mapToInt(ItemStack::getCount).sum(),total)

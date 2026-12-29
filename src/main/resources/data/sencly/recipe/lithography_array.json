@@ -1,7 +1,7 @@
 {
   "type": "sencly:assembly",
   "requires": "lithography",
-  "ticks": 216,
+  "ticks": 215,
   "category": "redstone",
   "pattern": [
     "AB",

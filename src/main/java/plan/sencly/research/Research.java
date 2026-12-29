@@ -34,7 +34,12 @@ import static plan.sencly.research.ResearchTree.*;
 
 public final class Research extends SavedData {
     private static final String KEY = "sencly_research";
-    private static final List<ResourceLocation> MATRICES = List.of(
+    /** 15 ticks (0.75s) per matrix unit per color at 1.0x tower speed = 80/min per color (exact 1:1 with Blue Matrix Lab!). */
+    public static final int TICKS_PER_MATRIX = 15;
+    public static final int WORK_UNIT = TICKS_PER_MATRIX * 200; // Denominator 200 matches lab speedNumerator * (100+overclock)
+    /** Standard 1-tier Matrix Tower baseline production rates in tenths/min from StudyOrders (80, 48, 34.3, 24, 20, 12 / min). */
+    public static final int[] BASELINE_TOWER_RATE_TENTHS = {800, 480, 343, 240, 200, 120};
+    public static final List<ResourceLocation> MATRICES = List.of(
         ResourceLocation.parse("sencly:power_data"),
         ResourceLocation.parse("sencly:material_data"),
         ResourceLocation.parse("sencly:fabrication_data"),
@@ -44,6 +49,20 @@ public final class Research extends SavedData {
     private final Set<String> known = new TreeSet<>();
     private boolean valid = true;
     private Research() {}
+
+    public static int matrixIndex(Item item) {
+        if (item == null) return -1;
+        return MATRICES.indexOf(BuiltInRegistries.ITEM.getKey(item));
+    }
+
+    public static Item matrixItem(int index) {
+        if (index < 0 || index >= MATRICES.size()) return null;
+        return BuiltInRegistries.ITEM.getOptional(MATRICES.get(index)).orElse(null);
+    }
+
+    public static int queueCapacity(Set<String> known) {
+        return known.contains("parallel_lab") ? 8 : 3;
+    }
 
     public static void initialize(IEventBus bus) {
         DeferredRegister<RecipeSerializer<?>> types = DeferredRegister.create(Registries.RECIPE_SERIALIZER, "sencly");
@@ -417,19 +436,421 @@ public final class Research extends SavedData {
         return record!=null && record.facts.contains(event);
     }
 
+    /** Live per-color snapshot of a team's belt-fed research labs, factory production rates, and bottleneck ETA. */
+    public record ResearchTelemetry(int onlineLabs, int activeLabs, int poweredLabs,
+            int[] colorRateTenths, int[] colorProdPerMin, int potentialRatePerMinTenths,
+            int waitingMatrixMask, String activeTarget, int activeEtaSeconds, int bottleneckColor) {
+        public static final ResearchTelemetry EMPTY = new ResearchTelemetry(
+            0, 0, 0, new int[6], new int[6], 0, 0, "", -1, -1);
+    }
+
     /** Resolve the team once per panel update rather than once per edge. */
-    public record Overview(Set<String> known,Set<String> facts,Map<String,Integer> work) {
+    public record Overview(Set<String> known, Set<String> facts, Map<String,Integer> work,
+            List<String> queue, Map<String,int[]> invested, Map<String,int[]> colorWork,
+            ResearchTelemetry telemetry) {
         public String evidence(Node node) {
             if(known.contains(node.id()))return "";
             if(work.containsKey(node.id()))return "#"+((work.get(node.id())+19)/20);
             return node.missing(facts,known);
         }
+        public int[] paidFor(String targetId) {
+            int[] arr = invested.get(targetId);
+            return arr == null ? new int[6] : arr.clone();
+        }
+        public int queueIndex(String targetId) {
+            return queue.indexOf(targetId);
+        }
+        /** Equal-weight average progress across all required matrix colors (0..1000). */
+        public int progressPermille(String targetId, int[] cost) {
+            int[] paid = invested.get(targetId);
+            int[] sub = colorWork.get(targetId);
+            int colors = 0;
+            double sumFrac = 0.0;
+            for (int i = 0; i < 6; i++) {
+                if (cost[i] <= 0) continue;
+                colors++;
+                long p = paid == null ? 0L : Math.min(paid[i], cost[i]);
+                long w = (p >= cost[i] || sub == null) ? 0L : Math.clamp(sub[i], 0, WORK_UNIT - 1);
+                sumFrac += Math.min(1.0, (p * (double) WORK_UNIT + w) / (cost[i] * (double) WORK_UNIT));
+            }
+            if (colors == 0) return 0;
+            return (int) Math.clamp(Math.round(sumFrac / colors * 1000.0), 0L, 1000L);
+        }
     }
+
+    private static plan.sencly.personal.PersonalTech.Node findPersonalNode(String id) {
+        for (var n : plan.sencly.personal.PersonalTech.nodes()) if (n.id().equals(id)) return n;
+        return null;
+    }
+
+    private static int[] targetCost(TeamProgress.Entry entry, String target) {
+        if (target == null || target.isEmpty()) return null;
+        if (target.startsWith("perk:")) {
+            var pn = findPersonalNode(target.substring(5));
+            if (pn == null) return null;
+            int[] arr = new int[6];
+            int idx = MATRICES.indexOf(ResourceLocation.fromNamespaceAndPath("sencly", pn.tier().matrix()));
+            if (idx >= 0) arr[idx] = pn.tier().cost();
+            return arr;
+        }
+        if (target.startsWith("inf:")) {
+            var track = InfiniteTech.byId(target.substring(4));
+            if (track == null) return null;
+            int lvl = entry.infinite.getOrDefault(track.id, 0);
+            return track.nextCost(lvl).quantities();
+        }
+        var node = NODES.get(target);
+        return node == null ? null : node.cost().quantities();
+    }
+
+    private static boolean isTargetDone(TeamProgress.Entry entry, String target) {
+        if (target.startsWith("perk:")) {
+            var pn = findPersonalNode(target.substring(5));
+            return pn != null && plan.sencly.personal.PersonalTech.rank(entry.personal, pn.track()) >= pn.rank();
+        }
+        if (target.startsWith("inf:")) {
+            var track = InfiniteTech.byId(target.substring(4));
+            return track == null || entry.infinite.getOrDefault(track.id, 0) >= InfiniteTech.MAX_LEVEL;
+        }
+        return entry.known.contains(target);
+    }
+
+    private static boolean isTargetReady(TeamProgress.Entry entry, String target) {
+        if (target == null || target.isEmpty() || isTargetDone(entry, target)) return false;
+        if (target.startsWith("perk:")) {
+            var pn = findPersonalNode(target.substring(5));
+            return pn != null && plan.sencly.personal.PersonalTech.rank(entry.personal, pn.track()) + 1 == pn.rank();
+        }
+        if (target.startsWith("inf:")) {
+            var track = InfiniteTech.byId(target.substring(4));
+            return track != null && entry.known.contains(InfiniteTech.GATE)
+                && entry.infinite.getOrDefault(track.id, 0) < InfiniteTech.MAX_LEVEL;
+        }
+        var node = NODES.get(target);
+        return node != null && !entry.work.containsKey(target)
+            && entry.known.containsAll(node.parents()) && node.missing(entry.facts, entry.known).isEmpty();
+    }
+
+    private static Component targetTitle(String target) {
+        if (target.startsWith("perk:")) {
+            var pn = findPersonalNode(target.substring(5));
+            return pn == null ? Component.literal(target) : pn.track().title(pn.rank());
+        }
+        if (target.startsWith("inf:")) {
+            var track = InfiniteTech.byId(target.substring(4));
+            return track == null ? Component.literal(target) : Component.translatable(track.titleKey());
+        }
+        var node = NODES.get(target);
+        return node == null ? Component.literal(target) : Component.translatable(node.titleKey());
+    }
+
+    private static void pruneQueue(TeamProgress.Entry entry) {
+        entry.queue.removeIf(t -> targetCost(entry, t) == null || isTargetDone(entry, t));
+    }
+
+    private static String firstRunnableTarget(TeamProgress.Entry entry) {
+        for (String target : entry.queue) {
+            if (isTargetReady(entry, target)) return target;
+        }
+        return "";
+    }
+
+    private static ResearchTelemetry computeTelemetry(ServerLevel level, UUID team, TeamProgress.Entry entry, long now) {
+        entry.labPulses.entrySet().removeIf(e -> now - e.getValue().tick() > 40);
+        int online = 0, active = 0, powered = 0;
+        long potentialStepSum = 0;
+        long[] activeColorSteps = new long[6];
+        int unionStoredMask = 0;
+        for (var pulse : entry.labPulses.values()) {
+            online++;
+            if (pulse.powered()) powered++;
+            potentialStepSum += pulse.step();
+            unionStoredMask |= pulse.storedMask();
+            if (pulse.active()) {
+                active++;
+                for (int c = 0; c < 6; c++) {
+                    if ((pulse.activeColorMask() & (1 << c)) != 0) activeColorSteps[c] += pulse.step();
+                }
+            }
+        }
+        int[] colorRates = new int[6];
+        int[] colorProd = new int[6];
+        for (int c = 0; c < 6; c++) {
+            colorRates[c] = (int) Math.min(Integer.MAX_VALUE, activeColorSteps[c] * 12000L / WORK_UNIT);
+            colorProd[c] = plan.sencly.FactoryTelemetry.producedPerMin(level, team, MATRICES.get(c).toString());
+        }
+        String current = firstRunnableTarget(entry);
+        int waitingMask = 0;
+        int etaSec = -1;
+        int bottleneck = -1;
+        if (!current.isEmpty()) {
+            int[] req = targetCost(entry, current);
+            int[] paid = entry.invested.get(current);
+            int[] sub = entry.colorWork.get(current);
+            if (req != null) {
+                int maxColorEta = 0;
+                boolean blocked = false;
+                for (int c = 0; c < 6; c++) {
+                    int rem = Math.max(0, req[c] - (paid == null ? 0 : paid[c]));
+                    if (rem <= 0) continue;
+                    if (activeColorSteps[c] <= 0) {
+                        blocked = true;
+                        waitingMask |= (1 << c);
+                        if (bottleneck < 0) bottleneck = c;
+                    } else {
+                        long remWork = Math.max(0L, (long) rem * WORK_UNIT - (sub == null ? 0 : sub[c]));
+                        long ticksLeft = (remWork + activeColorSteps[c] - 1) / activeColorSteps[c];
+                        int cEta = (int) Math.max(1L, (ticksLeft + 19) / 20);
+                        if (cEta >= maxColorEta) {
+                            maxColorEta = cEta;
+                            if (!blocked) bottleneck = c;
+                        }
+                    }
+                }
+                if (!blocked && maxColorEta > 0) etaSec = maxColorEta;
+            }
+        }
+        int potTenths = (int) Math.min(Integer.MAX_VALUE, potentialStepSum * 12000L / WORK_UNIT);
+        return new ResearchTelemetry(online, active, powered, colorRates, colorProd, potTenths, waitingMask, current, etaSec, bottleneck);
+    }
+
     public static Overview overview(ServerPlayer p,UUID key) {
         var db=ledger(p);
-        if(db==null||key==null||!key.equals(teamId(p)))return new Overview(Set.of(),Set.of(),Map.of());
+        if(db==null||key==null||!key.equals(teamId(p)))
+            return new Overview(Set.of(),Set.of(),Map.of(),List.of(),Map.of(),Map.of(),ResearchTelemetry.EMPTY);
         var row=db.entry(key);
-        return new Overview(Set.copyOf(row.known),Set.copyOf(row.facts),Map.copyOf(row.work));
+        pruneQueue(row);
+        var invCopy = new LinkedHashMap<String, int[]>();
+        row.invested.forEach((k, v) -> invCopy.put(k, v.clone()));
+        var cwCopy = new LinkedHashMap<String, int[]>();
+        row.colorWork.forEach((k, v) -> cwCopy.put(k, v.clone()));
+        long now = p.serverLevel().getServer().overworld().getGameTime();
+        return new Overview(Set.copyOf(row.known),Set.copyOf(row.facts),Map.copyOf(row.work),
+            List.copyOf(row.queue),Collections.unmodifiableMap(invCopy),Collections.unmodifiableMap(cwCopy),
+            computeTelemetry(p.serverLevel(), key, row, now));
+    }
+
+    /** Remote DSP-style queue management from the Holographic Tech Tree UI. Never deducts player inventory. */
+    public static String queueTarget(ServerPlayer p, String target, boolean prioritize) {
+        var server = p.serverLevel().getServer();
+        if (!server.isSameThread()) return "tech.sencly.pending";
+        var db = ledger(server);
+        UUID key = teamId(p);
+        if (db == null || key == null) return "text.sencly.tech.unavailable";
+        if (!prepareSubmission(p)) return "text.sencly.tech.needed";
+        var entry = db.entry(key);
+        pruneQueue(entry);
+        if (targetCost(entry, target) == null) return "text.sencly.tech.unknown";
+        if (isTargetDone(entry, target)) return "text.sencly.tech.repeat";
+        if (!isTargetReady(entry, target)) return "tech.sencly.pending";
+        int existing = entry.queue.indexOf(target);
+        if (existing >= 0) {
+            if (prioritize && existing > 0) {
+                entry.queue.remove(existing);
+                entry.queue.add(0, target);
+                db.setDirty();
+                return "tech.sencly.prioritized";
+            }
+            return "tech.sencly.already_queued";
+        }
+        if (entry.queue.size() >= queueCapacity(entry.known)) return "tech.sencly.queue_full";
+        if (prioritize || entry.queue.isEmpty()) entry.queue.add(0, target);
+        else entry.queue.add(target);
+        entry.treeUnlocked = true;
+        db.setDirty();
+        p.playNotifySound(SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.PLAYERS, 0.55f, 1.35f);
+        return (prioritize || entry.queue.size() == 1) ? "tech.sencly.started" : "tech.sencly.queued";
+    }
+
+    /** Remove a target from the research queue while preserving all matrices already consumed for it. */
+    public static String cancelTarget(ServerPlayer p, String target) {
+        var server = p.serverLevel().getServer();
+        if (!server.isSameThread()) return "tech.sencly.pending";
+        var db = ledger(server);
+        UUID key = teamId(p);
+        if (db == null || key == null) return "text.sencly.tech.unavailable";
+        var entry = db.entry(key);
+        if (!entry.queue.remove(target)) return "tech.sencly.pending";
+        db.setDirty();
+        p.playNotifySound(SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.PLAYERS, 0.5f, 0.85f);
+        return "tech.sencly.dequeued";
+    }
+
+    /** Belt-fed research lab tick: consumes all currently-needed matrix colors present in parallel (DSP-style). */
+    public static boolean researchLabTick(
+            ServerLevel world, UUID team, BlockPos pos,
+            boolean formed, int tiers, boolean hasPower,
+            net.minecraft.core.NonNullList<ItemStack> slots, int inputSlots,
+            Runnable onConsumeEnergy, Runnable onMatrixConsumed) {
+        if (team == null || !world.getServer().isSameThread()) return false;
+        var db = ledger(world.getServer());
+        if (db == null) return false;
+        var entry = db.entry(team);
+        pruneQueue(entry);
+        long now = world.getServer().overworld().getGameTime();
+        long labKey = pos.asLong() ^ ((long) world.dimension().location().hashCode() << 32);
+
+        // Unified 1:1 speed with MatrixManufacturer: unformed bench = 0.5x (40/min/color), 1-tier = 1.0x (80/min), 4-tier = 2.5x (200/min).
+        int baseMult = formed ? plan.sencly.multiblock.MultiblockBlueprint.speedNumerator(tiers) : 1;
+        int bonus = InfiniteTech.Track.LAB_OVERCLOCK.bonusPercent(
+            entry.infinite.getOrDefault(InfiniteTech.Track.LAB_OVERCLOCK.id, 0));
+        int step = baseMult * (100 + bonus);
+
+        int storedMask = maskOf(slots, inputSlots);
+        String active = firstRunnableTarget(entry);
+        if (active.isEmpty()) {
+            entry.labPulses.put(labKey, new TeamProgress.LabPulse(now, step, 0, storedMask, hasPower));
+            return false;
+        }
+        int[] req = targetCost(entry, active);
+        if (req == null) {
+            entry.labPulses.put(labKey, new TeamProgress.LabPulse(now, step, 0, storedMask, hasPower));
+            return false;
+        }
+        int[] paid = entry.invested.computeIfAbsent(active, k -> new int[6]);
+        int[] cw = entry.colorWork.computeIfAbsent(active, k -> new int[6]);
+
+        int runnableColorMask = 0;
+        for (int c = 0; c < 6; c++) {
+            if (req[c] > paid[c] && (storedMask & (1 << c)) != 0) runnableColorMask |= (1 << c);
+        }
+        if (!hasPower || runnableColorMask == 0) {
+            entry.labPulses.put(labKey, new TeamProgress.LabPulse(now, step, 0, storedMask, hasPower));
+            return false;
+        }
+
+        entry.labPulses.put(labKey, new TeamProgress.LabPulse(now, step, runnableColorMask, storedMask, true));
+        onConsumeEnergy.run();
+        boolean anyConsumed = false;
+        for (int c = 0; c < 6; c++) {
+            if ((runnableColorMask & (1 << c)) == 0) continue;
+            cw[c] += step;
+            while (cw[c] >= WORK_UNIT && paid[c] < req[c]) {
+                if (!consumeOneMatrix(slots, inputSlots, c)) {
+                    cw[c] = WORK_UNIT - 1;
+                    break;
+                }
+                paid[c]++;
+                cw[c] -= WORK_UNIT;
+                anyConsumed = true;
+                Item matItem = matrixItem(c);
+                if (matItem != null) plan.sencly.FactoryTelemetry.consumed(world, team, matItem, 1);
+            }
+            if (paid[c] >= req[c]) cw[c] = 0;
+        }
+        if (anyConsumed) onMatrixConsumed.run();
+        if (allPaid(req, paid)) {
+            completeQueuedTarget(world.getServer(), team, entry, active);
+        }
+        db.setDirty();
+        return true;
+    }
+
+    private static int maskOf(net.minecraft.core.NonNullList<ItemStack> slots, int inputSlots) {
+        int mask = 0;
+        for (int s = 0; s < inputSlots; s++) {
+            ItemStack st = slots.get(s);
+            if (!st.isEmpty()) {
+                int idx = matrixIndex(st.getItem());
+                if (idx >= 0) mask |= (1 << idx);
+            }
+        }
+        return mask;
+    }
+
+    private static boolean consumeOneMatrix(net.minecraft.core.NonNullList<ItemStack> slots, int inputSlots, int idx) {
+        Item wanted = matrixItem(idx);
+        if (wanted == null) return false;
+        for (int s = 0; s < inputSlots; s++) {
+            ItemStack st = slots.get(s);
+            if (!st.isEmpty() && st.is(wanted)) {
+                st.shrink(1);
+                if (st.isEmpty()) slots.set(s, ItemStack.EMPTY);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean allPaid(int[] req, int[] paid) {
+        for (int i = 0; i < 6; i++) if (paid[i] < req[i]) return false;
+        return true;
+    }
+
+    private static void completeQueuedTarget(MinecraftServer server, UUID team, TeamProgress.Entry entry, String target) {
+        entry.queue.remove(target);
+        entry.invested.remove(target);
+        entry.colorWork.remove(target);
+        entry.treeUnlocked = true;
+        entry.facts.add("lab_run");
+        Component title = targetTitle(target);
+        if (target.startsWith("perk:")) {
+            var pn = findPersonalNode(target.substring(5));
+            if (pn != null) {
+                plan.sencly.personal.PersonalTech.save(entry.personal, pn);
+                for (var member : server.getPlayerList().getPlayers()) {
+                    if (team.equals(teamId(member))) {
+                        plan.sencly.personal.PersonalTech.restore(member);
+                        member.sendSystemMessage(tr("perk.done", pn.track().title(pn.rank()), pn.track().effect(pn.rank())));
+                        member.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 0.75f, 1.15f);
+                    }
+                }
+            }
+        } else if (target.startsWith("inf:")) {
+            var track = InfiniteTech.byId(target.substring(4));
+            if (track != null) {
+                int next = entry.infinite.getOrDefault(track.id, 0) + 1;
+                entry.infinite.put(track.id, next);
+                entry.facts.add("infinite_research");
+                for (var member : server.getPlayerList().getPlayers()) {
+                    if (team.equals(teamId(member))) {
+                        member.sendSystemMessage(Component.translatable("infinite.sencly.done",
+                            Component.translatable(track.titleKey()), next, track.bonusPercent(next)));
+                        member.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 0.75f, 1.25f);
+                    }
+                }
+            }
+        } else {
+            entry.known.add(target);
+            refreshTeamCrafting(server, team);
+            for (var member : server.getPlayerList().getPlayers()) {
+                if (team.equals(teamId(member))) {
+                    member.sendSystemMessage(Component.translatable("message.sencly.queued_done", title));
+                    member.displayClientMessage(Component.translatable("message.sencly.queued_done", title), true);
+                    member.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 0.8f, 1.1f);
+                }
+            }
+        }
+    }
+
+    /** Fill live research-mode status fields for Jade without exposing private inventories. */
+    public static void writeLabResearchStatus(ServerLevel world, UUID team, CompoundTag data) {
+        if (team == null || !world.getServer().isSameThread()) return;
+        var db = ledger(world.getServer());
+        if (db == null) return;
+        var entry = db.entry(team);
+        pruneQueue(entry);
+        var tel = computeTelemetry(world, team, entry, world.getServer().overworld().getGameTime());
+        if (tel.activeTarget().isEmpty()) return;
+        int[] req = targetCost(entry, tel.activeTarget());
+        if (req == null) return;
+        int[] paid = entry.invested.get(tel.activeTarget());
+        int[] sub = entry.colorWork.get(tel.activeTarget());
+        int colors = 0;
+        double sumFrac = 0.0;
+        for (int i = 0; i < 6; i++) {
+            if (req[i] <= 0) continue;
+            colors++;
+            long p = paid == null ? 0L : Math.min(paid[i], req[i]);
+            long w = (p >= req[i] || sub == null) ? 0L : Math.clamp(sub[i], 0, WORK_UNIT - 1);
+            sumFrac += Math.min(1.0, (p * (double) WORK_UNIT + w) / (req[i] * (double) WORK_UNIT));
+        }
+        int pct = colors <= 0 ? 0 : (int) Math.clamp(Math.round(sumFrac / colors * 100.0), 0L, 100L);
+        data.putString("TargetId", tel.activeTarget());
+        data.putString("TargetName", targetTitle(tel.activeTarget()).getString());
+        data.putInt("ResearchPct", pct);
+        data.putInt("ResearchEta", tel.activeEtaSeconds());
+        data.putBoolean("ResearchActive", tel.activeLabs() > 0 && tel.waitingMatrixMask() == 0);
     }
 
     /** One lab tier services one paid job per tick. Multiple labs cannot accelerate the same job twice. */

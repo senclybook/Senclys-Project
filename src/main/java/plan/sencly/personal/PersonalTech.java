@@ -72,12 +72,12 @@ public final class PersonalTech {
 
     public record Tier(String matrix, int cost) {}
     public static final List<Tier> TIERS = List.of(
-            new Tier("power_data",4),
-            new Tier("material_data",8),
-            new Tier("fabrication_data",8),
-            new Tier("routing_data",10),
-            new Tier("orbital_data",12),
-            new Tier("deep_space_data",12));
+            new Tier("power_data", 60),
+            new Tier("material_data", 120),
+            new Tier("fabrication_data", 180),
+            new Tier("routing_data", 240),
+            new Tier("orbital_data", 320),
+            new Tier("deep_space_data", 480));
 
     public record Node(Track track, int rank) {
         public String id() { return track.id + "_" + rank; }

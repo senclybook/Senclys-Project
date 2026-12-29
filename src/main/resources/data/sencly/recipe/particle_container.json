@@ -22,6 +22,6 @@
     "id": "sencly:particle_container",
     "count": 2
   },
-  "ticks": 168,
+  "ticks": 170,
   "requires": "precision"
 }

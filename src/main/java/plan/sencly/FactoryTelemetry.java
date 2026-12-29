@@ -130,6 +130,16 @@ public final class FactoryTelemetry {
             .stations.put(key, new StationEntry(dim, pos.immutable(), interstellar, status, Math.clamp(energyPct, 0, 100), sec));
     }
 
+    /** Read live 60-second factory production rate (items/min) for an item ID on a team. */
+    public static int producedPerMin(ServerLevel level, UUID team, String itemId) {
+        if (level == null || team == null || itemId == null) return 0;
+        var board = BOARDS.get(team);
+        var counter = board == null ? null : board.items.get(itemId);
+        if (counter == null) return 0;
+        long nowSec = level.getServer().overworld().getGameTime() / 20L;
+        return counter.totalProduced(nowSec);
+    }
+
     public static void clearAll() { BOARDS.clear(); latest = null; }
 
     @SubscribeEvent

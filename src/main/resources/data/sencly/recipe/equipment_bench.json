@@ -1,7 +1,7 @@
 {
   "type": "sencly:assembly",
   "requires": "precision",
-  "ticks": 112,
+  "ticks": 110,
   "category": "redstone",
   "pattern": [
     "AB",

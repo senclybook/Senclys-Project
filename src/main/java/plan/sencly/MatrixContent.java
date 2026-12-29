@@ -133,7 +133,21 @@ public final class MatrixContent {
                 lab.checkAndUpdate(server.serverLevel());
                 server.openMenu(lab);
             } else {
-                Research.interact(server, server.getMainHandItem());
+                ItemStack held = server.getMainHandItem();
+                if (!player.isShiftKeyDown() && Research.matrixIndex(held.getItem()) >= 0) {
+                    Component itemName = held.getHoverName().copy();
+                    int loaded = lab.insertMatrixHand(held);
+                    if (loaded > 0) {
+                        server.getInventory().setChanged();
+                        server.containerMenu.broadcastChanges();
+                        server.playNotifySound(net.minecraft.sounds.SoundEvents.ITEM_FRAME_ADD_ITEM,
+                            net.minecraft.sounds.SoundSource.BLOCKS, 0.7f, 1.25f);
+                        server.displayClientMessage(Component.translatable("message.sencly.matrix_lab.loaded",
+                            itemName, loaded), true);
+                        return;
+                    }
+                }
+                Research.interact(server, held);
             }
         }
 

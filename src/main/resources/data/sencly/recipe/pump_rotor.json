@@ -1,7 +1,7 @@
 {
   "type": "sencly:assembly",
   "requires": "wet_separation",
-  "ticks": 86,
+  "ticks": 85,
   "category": "redstone",
   "pattern": [
     "AB",

@@ -1,0 +1,45 @@
+{
+  "type": "sencly:process",
+  "station": "processing_array",
+  "ticks": 180,
+  "rate": 1800,
+  "requires": "antimatter_engineering",
+  "inputs": [
+    {
+      "id": "sencly:spent_catalyst",
+      "count": 2
+    },
+    {
+      "id": "sencly:birefringent_grain",
+      "count": 2
+    },
+    {
+      "id": "sencly:casimir_crystal",
+      "count": 1
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:graviton_lens",
+      "count": 2
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:coolant",
+      "amount": 300
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:hot_coolant",
+      "amount": 300
+    }
+  ],
+  "window": {
+    "min_k": 290,
+    "max_k": 360,
+    "min_bar": 2,
+    "max_bar": 8
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "type": "sencly:process",
+  "station": "blast_stack",
+  "ticks": 160,
+  "rate": 900,
+  "requires": "industrial_furnace",
+  "inputs": [
+    {
+      "id": "sencly:recovery_pellet",
+      "count": 6
+    },
+    {
+      "id": "sencly:coke",
+      "count": 2
+    }
+  ],
+  "products": [
+    {
+      "id": "sencly:alloy_steel",
+      "count": 6
+    },
+    {
+      "id": "sencly:washed_sand",
+      "count": 2
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:oxygen",
+      "amount": 250
+    }
+  ],
+  "window": {
+    "min_k": 1350,
+    "max_k": 1750,
+    "min_bar": 2,
+    "max_bar": 8
+  }
+}

@@ -1,9 +1,7 @@
 {
   "type": "sencly:fabrication",
-  "station": "orbital_line",
   "requires": "interstellar_logistics",
-  "ticks": 200,
-  "rate": 2600,
+  "station": "orbital_line",
   "inputs": [
     {
       "id": "sencly:maglev_motor",
@@ -24,10 +22,20 @@
     {
       "id": "sencly:titanium_frame",
       "count": 1
+    },
+    {
+      "id": "sencly:routing_chip",
+      "count": 2
+    },
+    {
+      "id": "sencly:flight_computer",
+      "count": 1
     }
   ],
+  "ticks": 300,
+  "rate": 4800,
   "result": {
     "id": "sencly:warp_drive",
-    "count": 2
+    "count": 1
   }
 }

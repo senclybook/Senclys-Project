@@ -18,10 +18,18 @@
     {
       "id": "sencly:photonic_core",
       "count": 1
+    },
+    {
+      "id": "sencly:process_seal",
+      "count": 2
+    },
+    {
+      "id": "sencly:heat_exchanger",
+      "count": 2
     }
   ],
-  "ticks": 180,
-  "rate": 1200,
+  "ticks": 260,
+  "rate": 4000,
   "result": {
     "id": "sencly:cryopump",
     "count": 2

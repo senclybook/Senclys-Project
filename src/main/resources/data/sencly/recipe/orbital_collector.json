@@ -26,10 +26,18 @@
     {
       "id": "sencly:energy_cell",
       "count": 1
+    },
+    {
+      "id": "sencly:control_rack",
+      "count": 1
+    },
+    {
+      "id": "sencly:heat_exchanger",
+      "count": 2
     }
   ],
-  "ticks": 480,
-  "rate": 4800,
+  "ticks": 360,
+  "rate": 6400,
   "result": {
     "id": "sencly:orbital_collector",
     "count": 1

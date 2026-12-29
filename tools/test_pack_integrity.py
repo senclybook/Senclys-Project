@@ -176,6 +176,7 @@ class Pack(unittest.TestCase):
         for rel in (
             "src/main/java/plan/sencly/PowerWireHud.java",
             "src/main/java/plan/sencly/ControlDeck.java",
+            "src/main/java/plan/sencly/FactoryMotion.java",
             "src/main/java/plan/sencly/LandmarkRenderer.java",
             "src/main/java/plan/sencly/multiblock/IndustrialShells.java",
             "src/main/java/plan/sencly/multiblock/MultiblockPreviewRenderer.java",

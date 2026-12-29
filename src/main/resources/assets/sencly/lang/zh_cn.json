@@ -3215,5 +3215,9 @@
   "process.sencly.line_arm": "装配线机械臂总成压合",
   "process.sencly.line_rail": "装配线滑轨精锻成型",
   "process.sencly.laser_turret": "激光哨塔光路总装",
-  "process.sencly.he_shell": "高爆炮弹酸洗装药"
+  "process.sencly.he_shell": "高爆炮弹酸洗装药",
+  "process.sencly.process_pellet_sinter": "再生矿团富氧烧结炼钢",
+  "process.sencly.process_tar_graphite": "煤焦油真空石墨化",
+  "process.sencly.process_helium_cryo_regen": "聚变尾氦深冷回冷循环",
+  "process.sencly.process_spent_lens_polish": "失效催化体引力透镜翻新"
 }

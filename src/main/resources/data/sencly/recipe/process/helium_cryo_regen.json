@@ -1,0 +1,31 @@
+{
+  "type": "sencly:process",
+  "station": "fractionator",
+  "ticks": 180,
+  "rate": 1600,
+  "requires": "fusion",
+  "inputs": [],
+  "products": [],
+  "feeds": [
+    {
+      "id": "sencly:helium",
+      "amount": 500
+    },
+    {
+      "id": "sencly:hot_coolant",
+      "amount": 2000
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:coolant",
+      "amount": 2000
+    }
+  ],
+  "window": {
+    "min_k": 30,
+    "max_k": 90,
+    "min_bar": 12,
+    "max_bar": 40
+  }
+}

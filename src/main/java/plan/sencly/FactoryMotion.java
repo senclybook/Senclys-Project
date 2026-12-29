@@ -9,6 +9,8 @@ import net.minecraft.client.ParticleStatus;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import plan.sencly.multiblock.MultiblockBlocks;
@@ -22,6 +24,7 @@ import net.minecraft.world.phys.AABB;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import static plan.sencly.WorkshopParts.part;
 
@@ -35,6 +38,13 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
 
     @SubscribeEvent public static void models(net.neoforged.neoforge.client.event.ModelEvent.RegisterAdditional e){
         WorkshopShell.register(e);
+    }
+
+    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e){
+        views.clear();
+        plumes=0;
+        plumeTick=Long.MIN_VALUE;
+        Arrays.fill(plumeCount,0);
     }
 
     // One client cache per live controller. Values never retain a world or block entity.
@@ -171,7 +181,11 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
     }
     @Override public AABB getRenderBoundingBox(ProcessPlant plant){return view(plant).bounds;}
     @Override public int getViewDistance(){return 96;}
-    private static final Block STEEL=Blocks.LIGHT_GRAY_CONCRETE,RAIL=Blocks.POLISHED_DEEPSLATE;
+    private static Block steel(){return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("sencly","clean_casing"));}
+    private static Block rail(){return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("sencly","dyson_casing"));}
+    private static Block orange(){return MultiblockBlocks.KIT.get(Role.SERVICE).get();}
+    private static Block cyan(){return MultiblockBlocks.KIT.get(Role.GUIDE).get();}
+    private static Block lamp(){return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("sencly","focus_array"));}
     private static final int LIT=LightTexture.FULL_BRIGHT;
     @Override public void render(ProcessPlant plant,float partial,PoseStack pose,MultiBufferSource buffers,int light,int overlay){
         var level=plant.getLevel();
@@ -243,14 +257,15 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
     }
     private static void excavators(float time,PoseStack pose,MultiBufferSource buf,int light){
         Minecraft mc=Minecraft.getInstance();
+        Block RAIL=rail(), STEEL=steel(), ORANGE=orange(), CYAN=cyan();
         for(int i=-1;i<=1;i++){
             float y=1.89f+Mth.sin(time*.103f+i*2)*.52f;
             for(int side=-1;side<=1;side+=2){
                 float z=-4+side*.56f;
                 part(mc,pose,buf,RAIL,i*2,1.8f,z,.14f,2.28f,.12f,light);
-                part(mc,pose,buf,Blocks.ORANGE_CONCRETE,i*2,y,z,.62f,.39f,.17f,light);
+                part(mc,pose,buf,ORANGE,i*2,y,z,.62f,.39f,.17f,light);
                 part(mc,pose,buf,STEEL,i*2,y+.25f,z,.48f,.11f,.18f,light);
-                part(mc,pose,buf,Blocks.SEA_LANTERN,i*2,y,z+side*.1f,.22f,.075f,.04f,LIT);
+                part(mc,pose,buf,CYAN,i*2,y,z+side*.1f,.22f,.075f,.04f,LIT);
             }
             pose.pushPose();
             pose.translate(i*2,.45f,-3.42f);
@@ -286,6 +301,7 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
 
     private static void reflux(View v,float time,PoseStack pose,MultiBufferSource buf,int light){
         var mc=Minecraft.getInstance();
+        Block RAIL=rail(), CYAN=cyan(), ORANGE=orange();
         float sweep=(time%36f)/36f*3;
         for(int side=-1;side<=1;side+=2) {
             int exposed=side<0?v.negative:v.positive;
@@ -300,7 +316,7 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
                 for(float y=low+phase;y<high;y+=3f) {
                     float half=Math.min(.17f,Math.min(y-low,high-y));
                     if(half<.015f)continue;
-                    part(mc,pose,buf,side==1?Blocks.CYAN_CONCRETE:Blocks.ORANGE_CONCRETE,
+                    part(mc,pose,buf,side==1?CYAN:ORANGE,
                         side*2.64f,y,-2,.08f,half*2,.185f,LIT);
                 }
             }
@@ -308,17 +324,19 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
     }
     private static void rotor(float time,PoseStack pose,MultiBufferSource buf,int light){
         Minecraft mc=Minecraft.getInstance();
+        Block RAIL=rail(), STEEL=steel(), CYAN=cyan();
         // The raised hub shares the recessed belt drive on the top of each machine.
         pose.translate(.20,1.008,-.19);
         pose.mulPose(Axis.YP.rotationDegrees((time*8)%360));
         for(int i=0;i<3;i++){
-            part(mc,pose,buf,i==0?Blocks.CYAN_CONCRETE:STEEL,.116f,0,0,.16f,.028f,.046f,i==0?LIT:light);
+            part(mc,pose,buf,i==0?CYAN:STEEL,.116f,0,0,.16f,.028f,.046f,i==0?LIT:light);
             pose.mulPose(Axis.YP.rotationDegrees(120));
         }
         part(mc,pose,buf,RAIL,0,0,0,.094f,.06f,.094f,light);
     }
     private static void dock(int signal,float time,PoseStack pose,MultiBufferSource buf,int light){
         var mc=Minecraft.getInstance();
+        Block RAIL=rail(), STEEL=steel(), ORANGE=orange(), CYAN=cyan(), LAMP=lamp();
         int step=signal&255,stage=step==0?-1:Math.min(6,step/18);
         boolean running=(signal&32768)!=0,complete=step==120;
         float phase=running?Mth.sin(time*.13f):0;
@@ -326,7 +344,7 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
             part(mc,pose,buf,RAIL,.62f*side,.24f,0,.44f,.48f,4.8f,light);
             for(int k=-1;k<=1;k++){
                 part(mc,pose,buf,STEEL,side*.63f,.58f,k*2,.28f,.36f,.42f,light);
-                part(mc,pose,buf,Blocks.ORANGE_CONCRETE,side*.63f,.78f,k*2,.46f,.08f,.48f,light);
+                part(mc,pose,buf,ORANGE,side*.63f,.78f,k*2,.46f,.08f,.48f,light);
             }
             part(mc,pose,buf,RAIL,side*5.47f,4.35f,0,.24f,.32f,10.74f,light);
         }
@@ -334,16 +352,16 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
             int side=i%2==0?-1:1;
             float z=5-(i/2)*5;
             boolean missing=!complete&&(signal&(1<<(8+i)))!=0;
-            Block lamp=missing?Blocks.RED_CONCRETE:stage==i?Blocks.ORANGE_CONCRETE:
-                stage>i?Blocks.SEA_LANTERN:Blocks.CYAN_CONCRETE;
-            part(mc,pose,buf,lamp,side*5,1.1f,z,.78f,.15f,.78f,LIT);
+            Block beacon=missing?Blocks.RED_CONCRETE:stage==i?ORANGE:
+                stage>i?LAMP:CYAN;
+            part(mc,pose,buf,beacon,side*5,1.1f,z,.78f,.15f,.78f,LIT);
             if(stage==i){
-                part(mc,pose,buf,lamp,side*5,1.76f+.08f*phase,z,.12f,1.22f,.12f,LIT);
+                part(mc,pose,buf,beacon,side*5,1.76f+.08f*phase,z,.12f,1.22f,.12f,LIT);
             }
         }
         boolean wet=(signal&16384)==0;
         for(int side=-1;side<=1;side+=2){
-            part(mc,pose,buf,wet||complete?Blocks.CYAN_CONCRETE:Blocks.RED_CONCRETE,
+            part(mc,pose,buf,wet||complete?CYAN:Blocks.RED_CONCRETE,
                 side*3,.10f,5.35f,.14f,.12f,1.3f,LIT);
         }
         if(stage>=0&&!complete){
@@ -367,9 +385,9 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
             float x=stage==4?3f:stage==2?.42f:1f;
             x=side*(x+.22f*phase);
             float drop=stage>=0&&stage<6?.42f:.62f;
-            part(mc,pose,buf,Blocks.ORANGE_CONCRETE,x,4.34f,z,.64f,.42f,.64f,light);
+            part(mc,pose,buf,ORANGE,x,4.34f,z,.64f,.42f,.64f,light);
             part(mc,pose,buf,RAIL,x,4.18f-drop*.5f,z,.17f,drop,.17f,light);
-            part(mc,pose,buf,running?Blocks.SEA_LANTERN:STEEL,x,4.11f-drop,z,.24f,.21f,.24f,running?LIT:light);
+            part(mc,pose,buf,running?LAMP:STEEL,x,4.11f-drop,z,.24f,.21f,.24f,running?LIT:light);
         }
     }
 }

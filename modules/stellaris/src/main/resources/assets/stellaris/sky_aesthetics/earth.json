@@ -1,0 +1,39 @@
+{
+  "sky_objects": [],
+  "moon": {
+    "moon_phase": true,
+    "texture": "minecraft:textures/environment/moon_phases.png",
+    "height": 75.0,
+    "size": 75.0
+  },
+  "stars": {
+    "scale": 0.05,
+    "color": [
+      255,
+      255,
+      255
+    ],
+    "vanilla": true,
+    "moving_stars": false,
+    "count": 100000,
+    "all_days_visible": false
+  },
+  "sky_color": {
+    "sunset_alpha_modifier": 1
+  },
+  "fog_settings": {
+    "fog": true
+  },
+  "weather": true,
+  "sun": {
+    "texture": "minecraft:textures/environment/sun.png",
+    "height": 450.0,
+    "size": 135.0
+  },
+  "world": "minecraft:overworld",
+  "id": "stellaris:earth_sky",
+  "cloud_settings": {
+    "cloud": false,
+    "cloud_height": 300
+  }
+}

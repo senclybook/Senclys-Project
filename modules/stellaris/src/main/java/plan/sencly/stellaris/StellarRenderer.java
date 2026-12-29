@@ -89,7 +89,7 @@ final class StellarRenderer{
                 }
             }
             if(y<-.19||home&&mc.level.getRainLevel(partial)>.85f)return;
-            float d=84,r=home?8.2f:(float)Math.clamp(10000/body.orbit(),4.25,11);
+            float d=PlanetSky.SUN_DISTANCE,r=home?8.2f:PlanetSky.sunRadius(body);
             float sc=r/94.4f;
             if(visible)OrbitPainter.draw(out,pose,body.system(),d*x,d*y,0,sc,-x,-y,0,time,false);
             if(!home){
@@ -97,7 +97,7 @@ final class StellarRenderer{
                     drawBlackHoleAura(out,pose,d*x,d*y,0,r,-x,-y,0);
                     drawShadedSphere(out,pose,d*x,d*y,0,r,0x05030a,0x0c0718,false,0,1,0,0);
                 }else{
-                    drawSolarCoronaDisc(out,pose,d*x,d*y,0,r,body.star().color(),body.star().corona(),-x,-y,0);
+                    // The atmospheric halo is already in the colour-only sky pass.
                     drawShadedSphere(out,pose,d*x,d*y,0,r,body.star().color(),body.star().corona(),true,
                         0,1,0,(float)((time%120000)*.0015));
                 }

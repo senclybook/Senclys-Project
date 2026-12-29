@@ -1,24 +1,37 @@
 {
-  "type": "sencly:research_shaped",
+  "type": "sencly:process",
+  "station": "sequencer",
+  "ticks": 120,
+  "rate": 280,
   "requires": "structure",
-  "category": "misc",
-  "pattern": [
-    " P ",
-    "SLS"
-  ],
-  "key": {
-    "S": {
-      "item": "sencly:alloy_steel"
+  "inputs": [
+    {
+      "id": "sencly:plastic_sheet",
+      "count": 2
     },
-    "P": {
-      "item": "sencly:plastic_sheet"
+    {
+      "id": "sencly:alloy_steel",
+      "count": 2
     },
-    "L": {
-      "item": "sencly:crystal_lattice"
+    {
+      "id": "sencly:crystal_lattice",
+      "count": 1
+    },
+    {
+      "id": "sencly:process_seal",
+      "count": 1
     }
-  },
-  "result": {
-    "id": "sencly:structure_substrate",
-    "count": 4
+  ],
+  "products": [
+    {
+      "id": "sencly:structure_substrate",
+      "count": 4
+    }
+  ],
+  "window": {
+    "min_k": 340,
+    "max_k": 460,
+    "min_bar": 4,
+    "max_bar": 12
   }
 }

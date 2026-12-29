@@ -1,26 +1,43 @@
 {
-  "type": "sencly:assembly",
+  "type": "sencly:fabrication",
   "requires": "antimatter_engineering",
-  "ticks": 640,
-  "category": "redstone",
-  "pattern": [
-    "AB",
-    "CD"
-  ],
-  "key": {
-    "A": {
-      "item": "sencly:gantry_hoist"
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:gantry_hoist",
+      "count": 2
     },
-    "B": {
-      "item": "sencly:ray_receiver"
+    {
+      "id": "sencly:ray_receiver",
+      "count": 2
     },
-    "C": {
-      "item": "sencly:orbital_collector"
+    {
+      "id": "sencly:orbital_collector",
+      "count": 2
     },
-    "D": {
-      "item": "sencly:critical_photon"
+    {
+      "id": "sencly:stellar_frame",
+      "count": 8
+    },
+    {
+      "id": "sencly:superconducting_link",
+      "count": 16
+    },
+    {
+      "id": "sencly:quantum_core",
+      "count": 2
+    },
+    {
+      "id": "sencly:cryopump",
+      "count": 2
+    },
+    {
+      "id": "sencly:critical_photon",
+      "count": 4
     }
-  },
+  ],
+  "ticks": 720,
+  "rate": 32000,
   "result": {
     "id": "sencly:space_elevator",
     "count": 1

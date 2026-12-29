@@ -1,9 +1,7 @@
 {
   "type": "sencly:fabrication",
-  "station": "lithography_array",
   "requires": "lithography",
-  "ticks": 120,
-  "rate": 480,
+  "station": "lithography_array",
   "inputs": [
     {
       "id": "sencly:silicon_wafer",
@@ -20,8 +18,18 @@
     {
       "id": "sencly:micro_crystal",
       "count": 1
+    },
+    {
+      "id": "sencly:crystal_lattice",
+      "count": 1
+    },
+    {
+      "id": "sencly:graphene",
+      "count": 1
     }
   ],
+  "ticks": 160,
+  "rate": 820,
   "result": {
     "id": "sencly:logic_die",
     "count": 8

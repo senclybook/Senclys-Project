@@ -1,0 +1,14 @@
+{
+  "type": "create:pressing",
+  "ingredients": [
+    {
+      "item": "sencly:coil"
+    }
+  ],
+  "results": [
+    {
+      "id": "sencly:motor",
+      "count": 1
+    }
+  ]
+}

@@ -1,24 +1,37 @@
 {
-  "type": "sencly:research_shaped",
+  "type": "sencly:process",
+  "station": "servo_press",
+  "ticks": 140,
+  "rate": 540,
   "requires": "orbital_fabrication",
-  "category": "misc",
-  "pattern": [
-    "AAA",
-    "BTB"
-  ],
-  "key": {
-    "A": {
-      "item": "sencly:alloy_steel"
+  "inputs": [
+    {
+      "id": "sencly:alloy_steel",
+      "count": 3
     },
-    "B": {
-      "item": "sencly:belt"
+    {
+      "id": "sencly:timing_belt",
+      "count": 2
     },
-    "T": {
-      "item": "sencly:titanium_frame"
+    {
+      "id": "sencly:titanium_frame",
+      "count": 1
+    },
+    {
+      "id": "sencly:roller_set",
+      "count": 1
     }
-  },
-  "result": {
-    "id": "sencly:line_rail",
-    "count": 6
+  ],
+  "products": [
+    {
+      "id": "sencly:line_rail",
+      "count": 6
+    }
+  ],
+  "window": {
+    "min_k": 400,
+    "max_k": 580,
+    "min_bar": 6,
+    "max_bar": 16
   }
 }

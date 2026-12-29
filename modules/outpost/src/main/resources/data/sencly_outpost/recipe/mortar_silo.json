@@ -1,18 +1,31 @@
 {
-  "type": "sencly:research_shaped",
+  "type": "sencly:fabrication",
   "requires": "planetary_logistics",
-  "category": "misc",
-  "pattern": [
-    "T T",
-    "TPT",
-    "FAF"
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:titanium_frame",
+      "count": 4
+    },
+    {
+      "id": "sencly:photonic_core",
+      "count": 1
+    },
+    {
+      "id": "sencly:alloy_steel",
+      "count": 2
+    },
+    {
+      "id": "sencly_outpost:arc_sentry",
+      "count": 1
+    },
+    {
+      "id": "sencly:hydraulic_clamp",
+      "count": 2
+    }
   ],
-  "key": {
-    "T": { "item": "sencly:titanium_frame" },
-    "P": { "item": "sencly:photonic_core" },
-    "F": { "item": "sencly:alloy_steel" },
-    "A": { "item": "sencly_outpost:arc_sentry" }
-  },
+  "ticks": 240,
+  "rate": 4000,
   "result": {
     "id": "sencly_outpost:mortar_silo",
     "count": 1

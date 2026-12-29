@@ -1,20 +1,35 @@
 {
-  "type": "sencly:research_shaped",
+  "type": "sencly:fabrication",
   "requires": "orbital_fabrication",
-  "category": "misc",
-  "pattern": [
-    "LPL",
-    "TMT",
-    "FBF"
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:focus_lens",
+      "count": 2
+    },
+    {
+      "id": "sencly:photonic_core",
+      "count": 1
+    },
+    {
+      "id": "sencly:titanium_frame",
+      "count": 2
+    },
+    {
+      "id": "sencly:maglev_motor",
+      "count": 1
+    },
+    {
+      "id": "sencly:alloy_steel",
+      "count": 2
+    },
+    {
+      "id": "sencly:particle_container",
+      "count": 2
+    }
   ],
-  "key": {
-    "L": { "item": "sencly:focus_lens" },
-    "P": { "item": "sencly:photonic_core" },
-    "T": { "item": "sencly:titanium_frame" },
-    "M": { "item": "sencly:maglev_motor" },
-    "F": { "item": "sencly:alloy_steel" },
-    "B": { "item": "sencly:particle_container" }
-  },
+  "ticks": 300,
+  "rate": 6000,
   "result": {
     "id": "sencly_stellaris:pulse_cannon_module",
     "count": 1

@@ -24,7 +24,7 @@ final class WorkshopImports {
             if(!h.id().getNamespace().equals("sencly"))continue;
             var type=BuiltInRegistries.RECIPE_SERIALIZER.getKey(h.value().getSerializer());
             boolean casting=FOUNDRY.equals(type);
-            if(!casting&&!(PRESSING.equals(type)&&h.id().getPath().equals("star_alloy")))continue;
+            if(!casting&&!PRESSING.equals(type))continue;
             var data=Recipe.CODEC.encodeStart(ops,h.value()).result().orElse(null);
             if(!(data instanceof JsonObject spec))continue;
             var job=read(spec,casting);

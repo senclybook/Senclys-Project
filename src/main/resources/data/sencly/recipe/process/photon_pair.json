@@ -1,10 +1,9 @@
 {
   "type": "sencly:process",
   "station": "processing_array",
-  "ticks": 360,
-  "rate": 7200,
+  "ticks": 200,
+  "rate": 4800,
   "requires": "antimatter_engineering",
-  "stages": 3,
   "inputs": [
     {
       "id": "sencly:critical_photon",
@@ -21,6 +20,7 @@
       "count": 2
     }
   ],
+  "stages": 4,
   "feeds": [
     {
       "id": "sencly:coolant",
@@ -37,6 +37,11 @@
       "amount": 250
     }
   ],
+  "catalyst": {
+    "id": "sencly:graviton_lens",
+    "count": 1
+  },
+  "life": 32,
   "window": {
     "min_k": 60,
     "max_k": 110,

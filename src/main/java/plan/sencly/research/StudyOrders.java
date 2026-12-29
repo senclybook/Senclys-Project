@@ -23,10 +23,11 @@ public final class StudyOrders {
             "sencly:coil",1,"sencly:vacuum_tube",1)),
         new Batch("sencly:fabrication_data",140,Map.of("sencly:structure_substrate",1,"sencly:processor",1,
             "sencly:micro_crystal",1,"sencly:process_board",1)),
-        new Batch("sencly:routing_data",180,Map.of("sencly_stellaris:titanium_alloy",1,"sencly:nav_module",1,
-            "sencly:silicon_wafer",2,"sencly:plastic_sheet",2)),
-        new Batch("sencly:orbital_data",220,Map.of("sencly:routing_data",1,"sencly:graviton_lens",1,
-            "sencly:casimir_crystal",1,"sencly:nav_module",1)),
-        new Batch("sencly:deep_space_data",360,Map.of("sencly:routing_data",1,"sencly:orbital_data",1,
-            "sencly:antimatter",2,"sencly:critical_photon",2)));
+        new Batch("sencly:routing_data",200,Map.of("sencly_stellaris:titanium_alloy",1,"sencly:nav_module",1,
+            "sencly:logic_die",2,"sencly:organic_crystal",1,"sencly:silicon_wafer",2,"sencly:plastic_sheet",2)),
+        new Batch("sencly:orbital_data",240,Map.of("sencly:routing_data",1,"sencly:graviton_lens",1,
+            "sencly:casimir_crystal",1,"sencly:photonic_core",1,"sencly:carbon_nanotube",2)),
+        new Batch("sencly:deep_space_data",400,Map.of("sencly:power_data",1,"sencly:material_data",1,
+            "sencly:fabrication_data",1,"sencly:routing_data",1,"sencly:orbital_data",1,
+            "sencly:antimatter",2,"sencly:critical_photon",2,"sencly:strange_matter",1)));
 }

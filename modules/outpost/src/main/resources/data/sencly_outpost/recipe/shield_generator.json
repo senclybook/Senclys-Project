@@ -1,19 +1,35 @@
 {
-  "type": "sencly:research_shaped",
+  "type": "sencly:fabrication",
   "requires": "interstellar_logistics",
-  "category": "misc",
-  "pattern": [
-    " P ",
-    "TCT",
-    "GMG"
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:photonic_core",
+      "count": 2
+    },
+    {
+      "id": "sencly:titanium_frame",
+      "count": 2
+    },
+    {
+      "id": "sencly:casimir_crystal",
+      "count": 2
+    },
+    {
+      "id": "sencly:grid_cell",
+      "count": 2
+    },
+    {
+      "id": "sencly:maglev_motor",
+      "count": 1
+    },
+    {
+      "id": "sencly:field_coil",
+      "count": 2
+    }
   ],
-  "key": {
-    "P": { "item": "sencly:photonic_core" },
-    "T": { "item": "sencly:titanium_frame" },
-    "C": { "item": "sencly:casimir_crystal" },
-    "G": { "item": "sencly:grid_cell" },
-    "M": { "item": "sencly:maglev_motor" }
-  },
+  "ticks": 340,
+  "rate": 8000,
   "result": {
     "id": "sencly_outpost:shield_generator",
     "count": 1

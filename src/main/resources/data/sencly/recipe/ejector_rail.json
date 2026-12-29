@@ -1,26 +1,31 @@
 {
-  "type": "sencly:research_shaped",
+  "type": "sencly:fabrication",
   "requires": "dyson_swarm",
-  "category": "misc",
-  "pattern": [
-    "RRR",
-    "SMS",
-    " C "
-  ],
-  "key": {
-    "R": {
-      "item": "sencly:stellar_alloy"
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:stellar_alloy",
+      "count": 3
     },
-    "S": {
-      "item": "sencly:superconducting_ring"
+    {
+      "id": "sencly:superconducting_ring",
+      "count": 2
     },
-    "M": {
-      "item": "sencly:maglev_motor"
+    {
+      "id": "sencly:maglev_motor",
+      "count": 1
     },
-    "C": {
-      "item": "sencly:guide_rail"
+    {
+      "id": "sencly:guide_rail",
+      "count": 1
+    },
+    {
+      "id": "sencly:field_coil",
+      "count": 1
     }
-  },
+  ],
+  "ticks": 300,
+  "rate": 8000,
   "result": {
     "id": "sencly:ejector_rail",
     "count": 8

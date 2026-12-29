@@ -1,8 +1,8 @@
 {
   "type": "sencly:process",
   "station": "processing_array",
-  "ticks": 85,
-  "rate": 1400,
+  "ticks": 150,
+  "rate": 2400,
   "requires": "parallel_fabrication",
   "inputs": [
     {
@@ -28,12 +28,26 @@
     {
       "id": "minecraft:water",
       "amount": 400
+    },
+    {
+      "id": "sencly:coolant",
+      "amount": 250
     }
   ],
   "discharges": [
     {
       "id": "sencly:spent_wash",
       "amount": 380
+    },
+    {
+      "id": "sencly:hot_coolant",
+      "amount": 250
     }
-  ]
+  ],
+  "window": {
+    "min_k": 310,
+    "max_k": 380,
+    "min_bar": 2,
+    "max_bar": 8
+  }
 }

@@ -1,26 +1,31 @@
 {
-  "type": "sencly:research_shaped",
+  "type": "sencly:fabrication",
   "requires": "dyson_swarm",
-  "category": "misc",
-  "pattern": [
-    "SPS",
-    "TFT",
-    "S S"
-  ],
-  "key": {
-    "S": {
-      "item": "sencly:stellar_alloy"
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:stellar_alloy",
+      "count": 4
     },
-    "T": {
-      "item": "sencly:titanium_frame"
+    {
+      "id": "sencly:hydraulic_clamp",
+      "count": 1
     },
-    "F": {
-      "item": "sencly:stellar_frame"
+    {
+      "id": "sencly:titanium_frame",
+      "count": 2
     },
-    "P": {
-      "item": "sencly:hydraulic_clamp"
+    {
+      "id": "sencly:stellar_frame",
+      "count": 1
+    },
+    {
+      "id": "sencly:load_beam",
+      "count": 2
     }
-  },
+  ],
+  "ticks": 300,
+  "rate": 8000,
   "result": {
     "id": "sencly:silo_brace",
     "count": 12

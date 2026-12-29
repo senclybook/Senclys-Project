@@ -1,29 +1,35 @@
 {
-  "type": "sencly:research_shaped",
+  "type": "sencly:fabrication",
   "requires": "dyson_swarm",
-  "category": "misc",
-  "pattern": [
-    "PPP",
-    "GLG",
-    "STS"
-  ],
-  "key": {
-    "P": {
-      "item": "sencly:photon_film"
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:photon_film",
+      "count": 3
     },
-    "G": {
-      "item": "sencly:research_glass"
+    {
+      "id": "sencly:research_glass",
+      "count": 2
     },
-    "L": {
-      "item": "sencly:focus_lens"
+    {
+      "id": "sencly:focus_lens",
+      "count": 1
     },
-    "S": {
-      "item": "sencly:stellar_alloy"
+    {
+      "id": "sencly:stellar_alloy",
+      "count": 2
     },
-    "T": {
-      "item": "sencly:cryopump"
+    {
+      "id": "sencly:cryopump",
+      "count": 1
+    },
+    {
+      "id": "sencly:thermal_tile",
+      "count": 2
     }
-  },
+  ],
+  "ticks": 300,
+  "rate": 8000,
   "result": {
     "id": "sencly:receiver_mirror",
     "count": 12

@@ -1,21 +1,41 @@
 {
-  "type": "sencly:research_shaped",
+  "type": "sencly:process",
+  "station": "servo_press",
+  "ticks": 180,
+  "rate": 520,
   "requires": "precision",
-  "category": "misc",
-  "pattern": [
-    " L ",
-    "CPC",
-    "FAF"
+  "inputs": [
+    {
+      "id": "sencly:focus_lens",
+      "count": 1
+    },
+    {
+      "id": "sencly:coil",
+      "count": 2
+    },
+    {
+      "id": "sencly:particle_container",
+      "count": 1
+    },
+    {
+      "id": "sencly:sealed_frame",
+      "count": 2
+    },
+    {
+      "id": "sencly_outpost:arc_sentry",
+      "count": 1
+    }
   ],
-  "key": {
-    "L": { "item": "sencly:focus_lens" },
-    "C": { "item": "sencly:coil" },
-    "P": { "item": "sencly:particle_container" },
-    "F": { "item": "sencly:sealed_frame" },
-    "A": { "item": "sencly_outpost:arc_sentry" }
-  },
-  "result": {
-    "id": "sencly_outpost:laser_turret",
-    "count": 1
+  "products": [
+    {
+      "id": "sencly_outpost:laser_turret",
+      "count": 1
+    }
+  ],
+  "window": {
+    "min_k": 380,
+    "max_k": 540,
+    "min_bar": 4,
+    "max_bar": 12
   }
 }

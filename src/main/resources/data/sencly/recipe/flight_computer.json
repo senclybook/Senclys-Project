@@ -1,9 +1,7 @@
 {
   "type": "sencly:fabrication",
-  "station": "lithography_array",
   "requires": "lithography",
-  "ticks": 140,
-  "rate": 640,
+  "station": "lithography_array",
   "inputs": [
     {
       "id": "sencly:logic_die",
@@ -20,8 +18,18 @@
     {
       "id": "sencly:relay_board",
       "count": 1
+    },
+    {
+      "id": "sencly:crystal_lattice",
+      "count": 1
+    },
+    {
+      "id": "sencly:process_seal",
+      "count": 1
     }
   ],
+  "ticks": 240,
+  "rate": 1400,
   "result": {
     "id": "sencly:flight_computer",
     "count": 2

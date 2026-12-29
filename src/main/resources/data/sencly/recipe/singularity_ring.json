@@ -1,26 +1,43 @@
 {
-  "type": "sencly:assembly",
+  "type": "sencly:fabrication",
   "requires": "artificial_star",
-  "ticks": 800,
-  "category": "redstone",
-  "pattern": [
-    "AB",
-    "CD"
-  ],
-  "key": {
-    "A": {
-      "item": "sencly:quantum_core"
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:artificial_star_core",
+      "count": 2
     },
-    "B": {
-      "item": "sencly:annihilation_sphere"
+    {
+      "id": "sencly:annihilation_sphere",
+      "count": 4
     },
-    "C": {
-      "item": "sencly:artificial_star_core"
+    {
+      "id": "sencly:quantum_core",
+      "count": 4
     },
-    "D": {
-      "item": "sencly:graviton_lens"
+    {
+      "id": "sencly:graviton_lens",
+      "count": 6
+    },
+    {
+      "id": "sencly:stellar_frame",
+      "count": 12
+    },
+    {
+      "id": "sencly:field_coil",
+      "count": 16
+    },
+    {
+      "id": "sencly:superconducting_link",
+      "count": 24
+    },
+    {
+      "id": "sencly:strange_matter",
+      "count": 6
     }
-  },
+  ],
+  "ticks": 960,
+  "rate": 40000,
   "result": {
     "id": "sencly:singularity_ring",
     "count": 1

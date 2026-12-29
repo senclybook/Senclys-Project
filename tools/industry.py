@@ -142,7 +142,7 @@ class Workcell:
         if job["type"] == "oritech:foundry":
             return key.startswith(S) and self.key in {"casting_pot", "casting"}
         if job["type"] == "create:pressing":
-            return key == S + "star_alloy" and self.key == "press_train"
+            return key.startswith(S) and self.key == "press_train"
         if job["type"] == S + "assembly":
             return self.source == "assembler"
         if job.get("station") != self.source:

@@ -1,28 +1,49 @@
 {
-  "type": "sencly:research_shaped",
+  "type": "sencly:process",
+  "station": "servo_press",
+  "ticks": 140,
+  "rate": 420,
   "requires": "precision",
-  "category": "misc",
-  "pattern": [
-    "SPS",
-    "GFG",
-    "SPS"
-  ],
-  "key": {
-    "S": {
-      "item": "sencly:alloy_steel"
+  "inputs": [
+    {
+      "id": "sencly:alloy_steel",
+      "count": 4
     },
-    "P": {
-      "item": "sencly:plastic_sheet"
+    {
+      "id": "sencly:plastic_sheet",
+      "count": 2
     },
-    "G": {
-      "item": "sencly:research_glass"
+    {
+      "id": "sencly:research_glass",
+      "count": 2
     },
-    "F": {
-      "item": "sencly:sealed_frame"
+    {
+      "id": "sencly:sealed_frame",
+      "count": 1
     }
-  },
-  "result": {
-    "id": "sencly:clean_casing",
-    "count": 12
+  ],
+  "products": [
+    {
+      "id": "sencly:clean_casing",
+      "count": 12
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:coolant",
+      "amount": 150
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:hot_coolant",
+      "amount": 150
+    }
+  ],
+  "window": {
+    "min_k": 420,
+    "max_k": 620,
+    "min_bar": 4,
+    "max_bar": 12
   }
 }

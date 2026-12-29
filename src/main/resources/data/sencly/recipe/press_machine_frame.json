@@ -1,0 +1,14 @@
+{
+  "type": "create:pressing",
+  "ingredients": [
+    {
+      "item": "oritech:steel_ingot"
+    }
+  ],
+  "results": [
+    {
+      "id": "sencly:machine_frame",
+      "count": 2
+    }
+  ]
+}

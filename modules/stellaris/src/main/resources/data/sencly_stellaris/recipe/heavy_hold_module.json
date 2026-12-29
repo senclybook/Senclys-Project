@@ -1,18 +1,31 @@
 {
-  "type": "sencly:research_shaped",
+  "type": "sencly:fabrication",
   "requires": "interstellar_logistics",
-  "category": "misc",
-  "pattern": [
-    "TCT",
-    "GMG",
-    "TCT"
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:titanium_frame",
+      "count": 4
+    },
+    {
+      "id": "sencly:cargo_carousel",
+      "count": 2
+    },
+    {
+      "id": "sencly:gantry_hoist",
+      "count": 2
+    },
+    {
+      "id": "sencly:maglev_motor",
+      "count": 1
+    },
+    {
+      "id": "sencly:load_beam",
+      "count": 4
+    }
   ],
-  "key": {
-    "T": { "item": "sencly:titanium_frame" },
-    "C": { "item": "sencly:cargo_carousel" },
-    "G": { "item": "sencly:gantry_hoist" },
-    "M": { "item": "sencly:maglev_motor" }
-  },
+  "ticks": 340,
+  "rate": 8000,
   "result": {
     "id": "sencly_stellaris:heavy_hold_module",
     "count": 1

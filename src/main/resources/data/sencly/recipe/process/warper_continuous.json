@@ -4,8 +4,10 @@
   "requires": "stellar_materials",
   "requires_selection": true,
   "stages": 4,
-  "ticks": 340,
+  "ticks": 360,
   "rate": 8000,
+  "catalyst": { "id": "sencly:particle_container", "count": 1 },
+  "window": { "min_k": 60, "max_k": 110, "min_bar": 12, "max_bar": 40 },
   "inputs": [
     { "id": "sencly:superconducting_ring", "count": 2 },
     { "id": "sencly:carbon_nanotube", "count": 6 },
@@ -16,12 +18,12 @@
   ],
   "feeds": [
     { "id": "sencly:hydrogen", "amount": 500 },
-    { "id": "sencly:coolant", "amount": 450 }
+    { "id": "sencly:coolant", "amount": 850 }
   ],
   "products": [
     { "id": "sencly:space_warper", "count": 18 }
   ],
   "discharges": [
-    { "id": "sencly:hot_coolant", "amount": 450 }
+    { "id": "sencly:hot_coolant", "amount": 850 }
   ]
 }

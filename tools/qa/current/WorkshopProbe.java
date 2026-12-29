@@ -132,7 +132,8 @@ final class WorkshopProbe {
             require(port.drain(medium,EXECUTE).getAmount()==medium.getAmount(),"discharge "+name);
         }
         if(!job.catalyst().isEmpty()){
-            require(saved(world,pos).getCompound("Catalysis").getInt("sencly:nickel_mesh")==1,"mesh wear");
+            if(job.life()>0)require(saved(world,pos).getCompound("Catalysis")
+                .getInt(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(job.catalyst().getItem()).toString())==1,"catalyst wear");
             plant.removeItem(PlantStock.CATALYST,1);
         }
         require(plant.isEmpty()&&plant.fluids.empty(),"unspent stock "+name);

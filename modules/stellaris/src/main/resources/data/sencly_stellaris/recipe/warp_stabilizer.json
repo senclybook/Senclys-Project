@@ -1,18 +1,31 @@
 {
-  "type": "sencly:research_shaped",
+  "type": "sencly:fabrication",
   "requires": "gravity_matrix",
-  "category": "misc",
-  "pattern": [
-    " S ",
-    "TWT",
-    " P "
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:superconducting_ring",
+      "count": 2
+    },
+    {
+      "id": "sencly:titanium_frame",
+      "count": 2
+    },
+    {
+      "id": "sencly:warp_drive",
+      "count": 1
+    },
+    {
+      "id": "sencly:pressure_frame",
+      "count": 2
+    },
+    {
+      "id": "sencly:graviton_lens",
+      "count": 2
+    }
   ],
-  "key": {
-    "S": { "item": "sencly:superconducting_ring" },
-    "T": { "item": "sencly:titanium_frame" },
-    "W": { "item": "sencly:warp_drive" },
-    "P": { "item": "sencly:pressure_frame" }
-  },
+  "ticks": 400,
+  "rate": 12000,
   "result": {
     "id": "sencly_stellaris:warp_stabilizer",
     "count": 1

@@ -1,23 +1,27 @@
 {
   "type": "sencly:fabrication",
-  "station": "induction_furnace",
   "requires": "titanium_metallurgy",
-  "ticks": 140,
-  "rate": 620,
+  "station": "induction_furnace",
   "inputs": [
     {
+      "id": "sencly:titanium_crystal",
+      "count": 2
+    },
+    {
       "id": "sencly_stellaris:titanium_ingot",
-      "count": 3
+      "count": 2
     },
     {
       "id": "sencly:alloy_steel",
-      "count": 1
+      "count": 2
     },
     {
       "id": "sencly:graphite",
-      "count": 1
+      "count": 2
     }
   ],
+  "ticks": 180,
+  "rate": 900,
   "result": {
     "id": "sencly_stellaris:titanium_alloy",
     "count": 6

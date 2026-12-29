@@ -2,9 +2,8 @@
   "type": "sencly:process",
   "station": "processing_array",
   "ticks": 240,
-  "rate": 3200,
+  "rate": 3600,
   "requires": "gravity_matrix",
-  "stages": 2,
   "inputs": [
     {
       "id": "sencly:superconducting_ring",
@@ -29,10 +28,31 @@
       "count": 3
     }
   ],
+  "stages": 2,
   "feeds": [
     {
       "id": "sencly:hydrogen",
       "amount": 500
+    },
+    {
+      "id": "sencly:coolant",
+      "amount": 400
     }
-  ]
+  ],
+  "discharges": [
+    {
+      "id": "sencly:hot_coolant",
+      "amount": 400
+    }
+  ],
+  "catalyst": {
+    "id": "sencly:particle_container",
+    "count": 1
+  },
+  "window": {
+    "min_k": 60,
+    "max_k": 110,
+    "min_bar": 12,
+    "max_bar": 40
+  }
 }

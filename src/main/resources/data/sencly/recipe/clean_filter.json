@@ -1,25 +1,43 @@
 {
-  "type": "sencly:research_shaped",
+  "type": "sencly:process",
+  "station": "servo_press",
+  "ticks": 140,
+  "rate": 480,
   "requires": "lithography",
-  "category": "misc",
-  "pattern": [
-    "PPP",
-    "GSG",
-    "PPP"
-  ],
-  "key": {
-    "P": {
-      "item": "sencly:plastic_sheet"
+  "inputs": [
+    {
+      "id": "sencly:plastic_sheet",
+      "count": 6
     },
-    "G": {
-      "item": "sencly:research_glass"
+    {
+      "id": "sencly:research_glass",
+      "count": 2
     },
-    "S": {
-      "item": "sencly:servo_motor"
+    {
+      "id": "sencly:servo_motor",
+      "count": 1
+    },
+    {
+      "id": "sencly:insulating_tape",
+      "count": 2
     }
-  },
-  "result": {
-    "id": "sencly:clean_filter",
-    "count": 6
+  ],
+  "products": [
+    {
+      "id": "sencly:clean_filter",
+      "count": 6
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:hydrogen",
+      "amount": 250
+    }
+  ],
+  "window": {
+    "min_k": 300,
+    "max_k": 420,
+    "min_bar": 4,
+    "max_bar": 10
   }
 }

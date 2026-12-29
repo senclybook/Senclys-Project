@@ -340,9 +340,9 @@ tech	expedition	planetary_logistics	14 12 8 0 0 0	defense/field_supply	sencly:lo
 study	sencly:power_data		60	4	minecraft:glass*2 minecraft:redstone*1 sencly:coil*1
 study	sencly:material_data	energy	100	4	sencly:circuit*1 sencly:coil*1 sencly:energy_substrate*1 sencly:vacuum_tube*1
 study	sencly:fabrication_data	structure	140	4	sencly:micro_crystal*1 sencly:process_board*1 sencly:processor*1 sencly:structure_substrate*1
-study	sencly:routing_data	information_matrix	180	4	sencly:nav_module*1 sencly:plastic_sheet*2 sencly:silicon_wafer*2 sencly_stellaris:titanium_alloy*1
-study	sencly:orbital_data	gravity_matrix	220	4	sencly:casimir_crystal*1 sencly:graviton_lens*1 sencly:nav_module*1 sencly:routing_data*1
-study	sencly:deep_space_data	universe_matrix	360	4	sencly:antimatter*2 sencly:critical_photon*2 sencly:orbital_data*1 sencly:routing_data*1
+study	sencly:routing_data	information_matrix	200	4	sencly:logic_die*2 sencly:nav_module*1 sencly:organic_crystal*1 sencly:plastic_sheet*2 sencly:silicon_wafer*2 sencly_stellaris:titanium_alloy*1
+study	sencly:orbital_data	gravity_matrix	240	4	sencly:carbon_nanotube*2 sencly:casimir_crystal*1 sencly:graviton_lens*1 sencly:photonic_core*1 sencly:routing_data*1
+study	sencly:deep_space_data	universe_matrix	400	4	sencly:antimatter*2 sencly:critical_photon*2 sencly:fabrication_data*1 sencly:material_data*1 sencly:orbital_data*1 sencly:power_data*1 sencly:routing_data*1 sencly:strange_matter*1
 bus	sencly:energy_hatch	1000
 bus	sencly:plant_power_inlet	4000
 bus	sencly:grid_power_inlet	16000

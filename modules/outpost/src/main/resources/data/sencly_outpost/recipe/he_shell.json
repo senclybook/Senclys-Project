@@ -1,20 +1,49 @@
 {
-  "type": "sencly:research_shaped",
+  "type": "sencly:process",
+  "station": "chemical_reactor",
+  "ticks": 140,
+  "rate": 480,
   "requires": "planetary_logistics",
-  "category": "misc",
-  "pattern": [
-    " A ",
-    "SFS",
-    " C "
+  "inputs": [
+    {
+      "id": "sencly:alloy_steel",
+      "count": 1
+    },
+    {
+      "id": "sencly:sulfur_dust",
+      "count": 2
+    },
+    {
+      "id": "sencly:refined_fuel",
+      "count": 1
+    },
+    {
+      "id": "sencly_outpost:coil_round",
+      "count": 1
+    }
   ],
-  "key": {
-    "A": { "item": "sencly:alloy_steel" },
-    "S": { "item": "sencly:sulfur_dust" },
-    "F": { "item": "sencly:refined_fuel" },
-    "C": { "item": "sencly_outpost:coil_round" }
-  },
-  "result": {
-    "id": "sencly_outpost:he_shell",
-    "count": 8
+  "products": [
+    {
+      "id": "sencly_outpost:he_shell",
+      "count": 8
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:sulfuric_solution",
+      "amount": 100
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:spent_wash",
+      "amount": 100
+    }
+  ],
+  "window": {
+    "min_k": 340,
+    "max_k": 460,
+    "min_bar": 4,
+    "max_bar": 12
   }
 }

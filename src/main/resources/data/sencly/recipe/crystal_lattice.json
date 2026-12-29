@@ -1,25 +1,39 @@
 {
-  "type": "sencly:research_shaped",
+  "type": "sencly:process",
+  "station": "chemical_reactor",
+  "ticks": 140,
+  "rate": 360,
   "requires": "structure",
-  "category": "misc",
-  "pattern": [
-    " G ",
-    "MWM",
-    " G "
-  ],
-  "key": {
-    "G": {
-      "item": "minecraft:glass"
+  "inputs": [
+    {
+      "id": "minecraft:glass",
+      "count": 2
     },
-    "M": {
-      "item": "sencly:micro_crystal"
+    {
+      "id": "sencly:micro_crystal",
+      "count": 2
     },
-    "W": {
-      "item": "sencly:silicon_wafer"
+    {
+      "id": "sencly:silicon_wafer",
+      "count": 1
     }
-  },
-  "result": {
-    "id": "sencly:crystal_lattice",
-    "count": 4
+  ],
+  "products": [
+    {
+      "id": "sencly:crystal_lattice",
+      "count": 4
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:distillate",
+      "amount": 200
+    }
+  ],
+  "window": {
+    "min_k": 320,
+    "max_k": 440,
+    "min_bar": 4,
+    "max_bar": 12
   }
 }

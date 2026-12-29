@@ -1,8 +1,8 @@
 {
   "type": "sencly:process",
   "station": "sequencer",
-  "ticks": 80,
-  "rate": 155,
+  "ticks": 120,
+  "rate": 260,
   "requires": "chemistry",
   "inputs": [
     {
@@ -31,5 +31,11 @@
       "id": "sencly:spent_wash",
       "amount": 100
     }
-  ]
+  ],
+  "window": {
+    "min_k": 300,
+    "max_k": 380,
+    "min_bar": 2,
+    "max_bar": 6
+  }
 }

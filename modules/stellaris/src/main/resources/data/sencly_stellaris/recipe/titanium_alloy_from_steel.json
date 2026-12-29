@@ -1,19 +1,23 @@
 {
   "type": "sencly:fabrication",
-  "station": "induction_furnace",
   "requires": "titanium_metallurgy",
-  "ticks": 120,
-  "rate": 480,
+  "station": "induction_furnace",
   "inputs": [
     {
       "id": "sencly_stellaris:titanium_ingot",
-      "count": 2
+      "count": 4
     },
     {
       "id": "oritech:steel_ingot",
+      "count": 4
+    },
+    {
+      "id": "sencly:coke",
       "count": 2
     }
   ],
+  "ticks": 260,
+  "rate": 1200,
   "result": {
     "id": "sencly_stellaris:titanium_alloy",
     "count": 2

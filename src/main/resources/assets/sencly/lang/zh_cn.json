@@ -3206,5 +3206,14 @@
   "plant.sencly.browse": "点击查看本机配方",
   "plant.sencly.browse_hint": "查看本机全部配方，点 ＋ 选定工单",
   "plant.sencly.commission": "在 %s 段%s生产一批",
-  "plant.sencly.added_recipe": "需%s · 选单运行"
+  "plant.sencly.added_recipe": "需%s · 选单运行",
+  "process.sencly.crystal_lattice": "光晶格化学沉积",
+  "process.sencly.structure_substrate": "结构基片精压成形",
+  "process.sencly.clean_casing": "洁净间壳体热压封装",
+  "process.sencly.clean_filter": "洁净空气滤网氢化封边",
+  "process.sencly.focus_array": "聚焦光路镀膜校准",
+  "process.sencly.line_arm": "装配线机械臂总成压合",
+  "process.sencly.line_rail": "装配线滑轨精锻成型",
+  "process.sencly.laser_turret": "激光哨塔光路总装",
+  "process.sencly.he_shell": "高爆炮弹酸洗装药"
 }

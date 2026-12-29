@@ -1,28 +1,37 @@
 {
-  "type": "sencly:assembly",
+  "type": "sencly:fabrication",
   "requires": "antimatter_engineering",
-  "ticks": 200,
-  "category": "redstone",
-  "pattern": [
-    "AB",
-    "CD"
-  ],
-  "key": {
-    "A": {
-      "item": "sencly:stellar_frame"
+  "station": "orbital_line",
+  "inputs": [
+    {
+      "id": "sencly:stellar_frame",
+      "count": 2
     },
-    "B": {
-      "item": "sencly:guidance_beacon"
+    {
+      "id": "sencly:guidance_beacon",
+      "count": 2
     },
-    "C": {
-      "item": "sencly:routing_chip"
+    {
+      "id": "sencly:routing_chip",
+      "count": 2
     },
-    "D": {
-      "item": "sencly:field_coil"
+    {
+      "id": "sencly:field_coil",
+      "count": 2
+    },
+    {
+      "id": "sencly:superconducting_ring",
+      "count": 2
+    },
+    {
+      "id": "sencly:pressure_frame",
+      "count": 2
     }
-  },
+  ],
+  "ticks": 360,
+  "rate": 12000,
   "result": {
     "id": "sencly:landmark_anchor",
-    "count": 1
+    "count": 2
   }
 }

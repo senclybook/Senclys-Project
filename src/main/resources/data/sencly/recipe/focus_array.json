@@ -1,27 +1,53 @@
 {
-  "type": "sencly:research_shaped",
+  "type": "sencly:process",
+  "station": "chemical_reactor",
+  "ticks": 160,
+  "rate": 560,
   "requires": "lithography",
-  "category": "misc",
-  "pattern": [
-    "GLG",
-    "RPR"
-  ],
-  "key": {
-    "G": {
-      "item": "sencly:research_glass"
+  "inputs": [
+    {
+      "id": "sencly:research_glass",
+      "count": 2
     },
-    "L": {
-      "item": "sencly:focus_lens"
+    {
+      "id": "sencly:focus_lens",
+      "count": 1
     },
-    "R": {
-      "item": "sencly:relay_board"
+    {
+      "id": "sencly:relay_board",
+      "count": 2
     },
-    "P": {
-      "item": "sencly:processor"
+    {
+      "id": "sencly:processor",
+      "count": 1
+    },
+    {
+      "id": "sencly:photoresist",
+      "count": 1
     }
-  },
-  "result": {
-    "id": "sencly:focus_array",
-    "count": 4
+  ],
+  "products": [
+    {
+      "id": "sencly:focus_array",
+      "count": 4
+    }
+  ],
+  "feeds": [
+    {
+      "id": "sencly:coolant",
+      "amount": 200
+    }
+  ],
+  "discharges": [
+    {
+      "id": "sencly:hot_coolant",
+      "amount": 200
+    }
+  ],
+  "window": {
+    "min_k": 340,
+    "max_k": 480,
+    "min_bar": 4,
+    "max_bar": 12
   }
 }

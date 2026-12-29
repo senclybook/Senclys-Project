@@ -1,9 +1,7 @@
 {
   "type": "sencly:fabrication",
-  "station": "lithography_array",
   "requires": "stellar_materials",
-  "ticks": 220,
-  "rate": 3200,
+  "station": "lithography_array",
   "inputs": [
     {
       "id": "sencly:photonic_core",
@@ -24,8 +22,18 @@
     {
       "id": "sencly:stellar_alloy",
       "count": 1
+    },
+    {
+      "id": "sencly:casimir_crystal",
+      "count": 2
+    },
+    {
+      "id": "sencly:superconducting_ring",
+      "count": 1
     }
   ],
+  "ticks": 280,
+  "rate": 3200,
   "result": {
     "id": "sencly:quantum_core",
     "count": 4

@@ -21,11 +21,16 @@ CDN_PATHS = {
 }
 
 
+def cdn_path(parts):
+    # Modrinth percent-encodes '+' in some filenames. No other escapes are valid.
+    return parts.path.replace("%2B", "+") if parts.netloc == "cdn.modrinth.com" else parts.path
+
+
 def valid_url(url):
     parts = urlsplit(url)
     pattern = CDN_PATHS.get(parts.netloc)
     return (parts.scheme == "https" and not parts.query and not parts.fragment
-            and pattern is not None and re.fullmatch(pattern, parts.path) is not None)
+            and pattern is not None and re.fullmatch(pattern, cdn_path(parts)) is not None)
 
 
 class LockedCDNRedirects(HTTPRedirectHandler):
@@ -35,9 +40,9 @@ class LockedCDNRedirects(HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def digest(path):
+def digest(path, algorithm="sha256"):
     with path.open("rb") as source:
-        return hashlib.file_digest(source, "sha256").hexdigest()
+        return hashlib.file_digest(source, algorithm).hexdigest()
 
 
 def entries():
@@ -52,16 +57,21 @@ def entries():
         if filename.casefold() in seen:
             raise ValueError(f"Duplicate JAR filename: {filename}")
         seen.add(filename.casefold())
-        if not valid_url(url) or urlsplit(url).path.rsplit("/", 1)[-1] != filename:
+        if not valid_url(url) or cdn_path(urlsplit(url)).rsplit("/", 1)[-1] != filename:
             raise ValueError(f"Invalid locked CDN download URL for {filename}")
         if not re.fullmatch(r"[a-f0-9]{64}", sha):
             raise ValueError(f"Invalid SHA-256 for {filename}")
-        yield filename, url, sha
+        sha512 = entry.get("sha512")
+        if "sha512" in entry and (not isinstance(sha512, str) or not re.fullmatch(r"[a-f0-9]{128}", sha512)):
+            raise ValueError(f"Invalid SHA-512 for {filename}")
+        yield filename, url, sha, sha512
 
 
-def check(path, expected):
+def check(path, expected, sha512=None):
     if path.is_symlink() or not path.is_file() or digest(path) != expected:
         raise ValueError(f"Invalid file or SHA-256 mismatch (not overwritten): {path}")
+    if sha512 is not None and digest(path, "sha512") != sha512:
+        raise ValueError(f"SHA-512 mismatch (not overwritten): {path}")
 
 
 def check_staging_directory(directory):
@@ -86,26 +96,26 @@ def stage(directory, verify_only):
     if not verify_only:
         directory.mkdir(parents=True, exist_ok=True)
     missing = []
-    for filename, url, sha in locked:
+    for filename, url, sha, sha512 in locked:
         target = directory / filename
         if target.exists() or target.is_symlink() or verify_only:
-            check(target, sha)
+            check(target, sha, sha512)
             print(f"Verified {target.name}")
         else:
-            missing.append((target, url, sha))
+            missing.append((target, url, sha, sha512))
     opener = build_opener(LockedCDNRedirects())
-    for target, url, sha in missing:
+    for target, url, sha, sha512 in missing:
         with tempfile.TemporaryDirectory(prefix=".addon-", dir=directory) as tmp:
             part = Path(tmp) / "download.part"
             request = Request(url, headers={"User-Agent": "Sencly-locked-addons/1.0"})
             with opener.open(request, timeout=45) as response, part.open("xb") as out:
                 shutil.copyfileobj(response, out)
-            check(part, sha)
+            check(part, sha, sha512)
             # Publish atomically; unlike replace(), hard-link creation never overwrites.
             try:
                 os.link(part, target)
             except FileExistsError:
-                check(target, sha)
+                check(target, sha, sha512)
             print(f"Verified {target.name}")
 
 

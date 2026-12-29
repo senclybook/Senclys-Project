@@ -61,15 +61,18 @@ public final class WorksScreen extends AbstractContainerScreen<WorksMenu> {
         int id=button((int)x-leftPos,(int)y-topPos);
         if (id<0 || key!=0) return super.mouseClicked(x,y,key);
         if (id==4&&!hasShiftDown()||id<4&&menu.paid()) return true;
-        FxSounds.Client.click(machine);
+        ControlDeck.click(machine);
         minecraft.gameMode.handleInventoryButtonClick(menu.containerId,id);
         return true;
     }
     @Override protected void renderLabels(GuiGraphics g,int mx,int my) {}
     @Override protected void renderBg(GuiGraphics g,float partial,int mouseX,int mouseY) {
-        int mx=mouseX-leftPos,my=mouseY-topPos;
-        g.pose().pushPose();
-        g.pose().translate(leftPos,topPos,0);
+        try(var panel=enter(g,mouseX,mouseY)){
+            g.pose().translate(leftPos,topPos,0);
+            drawDeck(g,mouseX-leftPos,mouseY-topPos);
+        }
+    }
+    private void drawDeck(GuiGraphics g,int mx,int my) {
         int accent=stateColor();
         frame(g,0,0,imageWidth,imageHeight,accent);
         text(g,title.getString(),14,6,110,ICE);
@@ -122,7 +125,6 @@ public final class WorksScreen extends AbstractContainerScreen<WorksMenu> {
             ControlDeck.button(g,X[i],111,W[i],17,Component.literal(labels[id]),tint,button(mx,my)==id,!busy);
         }
         g.fill(10,132,216,133,EDGE);
-        g.pose().popPose();
     }
     @Override public void render(GuiGraphics g,int mx,int my,float partial) {
         super.render(g,mx,my,partial);

@@ -1,5 +1,6 @@
 """Keep repeat diagnostic worlds independent from staged jars and candidate evidence."""
 import importlib.util
+import json
 from pathlib import Path
 import sys
 import tempfile
@@ -26,6 +27,24 @@ class TrialRootTest(unittest.TestCase):
             release = importlib.util.spec_from_file_location("qa_test_release", tools / "release_check.py")
             self.release = importlib.util.module_from_spec(release)
             release.loader.exec_module(self.release)
+
+    def test_client_only_addons_stay_out_of_server_folder(self):
+        lock = Path(__file__).resolve().parents[1] / "mods.lock.json"
+        b = self.h.b
+        b.LOCK = json.loads(lock.read_text(encoding="utf8"))
+        b.PACK, b.MODULE_BY_JAR = self.base / "pack", {}
+        for directory in (b.PACK / "config", b.PACK / "kubejs", b.STAGE / "mods"):
+            directory.mkdir(parents=True)
+        for entry in b.LOCK.values():
+            (b.STAGE / "mods" / entry["file"]).touch()
+        with patch.object(self.h, "candidate_data"), patch.object(self.h, "names", return_value=""):
+            server = self.h.folder(self.report, "runtime", None)
+            client = self.h.folder(self.report, "client", None, server=False)
+        for key, entry in b.LOCK.items():
+            self.assertTrue((client / "mods" / entry["file"]).is_file(), key)
+            if "side" in entry:
+                self.assertEqual(entry["side"] == "client", key in self.h.CLIENT_ONLY, key)
+                self.assertEqual(entry["side"] == "both", (server / "mods" / entry["file"]).is_file(), key)
 
     def test_accepts_report_directory_or_summary(self):
         proof = self.report / "summary.json"

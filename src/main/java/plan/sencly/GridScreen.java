@@ -31,7 +31,7 @@ final class GridScreen extends Screen{
     @Override public boolean mouseClicked(double x,double y,int button){
         if(button==0){
             int hit=ui.hit(x-(width-W)/2,y-(height-H)/2);
-            if(hit==1||hit==2){estimates=hit==2;FxSounds.Client.click();return true;}
+            if(hit==1||hit==2){estimates=hit==2;ControlDeck.click();return true;}
         }
         return super.mouseClicked(x,y,button);
     }
@@ -86,22 +86,28 @@ final class GridScreen extends Screen{
     @Override public void render(GuiGraphics g,int x,int y,float delta){
         hoverLines=null;
         int left=(width-W)/2,top=(height-H)/2;
-        int band=data.getInt("Band"),cap=Math.max(GridPhysics.rating(band),data.getInt("Limit"));
-        int amps=GridPhysics.current(cap,band);
         String state=data.getString("State");
         boolean cooling=state.equals("hot")&&data.getLong("PeakPct")<=100;
-        int[] flow=data.getIntArray("Flow");
-        int load=0,loss=0,discharge=0;
         int status=cooling?AMBER:state.equals("normal")?TEAL:ROSE;
         g.fill(0,0,width,height,VEIL);
-        ui.start(g,left,top,W,H,x,y,status);
+        try(var panel=ui.start(g,left,top,W,H,x,y,status)){
+            drawDeck(g,x-left,y-top,state,cooling,status);
+        }
+        if(hoverLines!=null)g.renderComponentTooltip(font,hoverLines,x,y);
+        else if(ui.hover!=null)g.renderComponentTooltip(font,java.util.List.of(ui.hover),x,y);
+    }
+    private void drawDeck(GuiGraphics g,int mx,int my,String state,boolean cooling,int status){
+        int band=data.getInt("Band"),cap=Math.max(GridPhysics.rating(band),data.getInt("Limit"));
+        int amps=GridPhysics.current(cap,band);
+        int[] flow=data.getIntArray("Flow");
+        int load=0,loss=0,discharge=0;
         ui.text(title,15,6,204,ICE);
         Component headline=tr(cooling?"diag.cooling":state);
         int label=Math.clamp(font.width(headline)+14,52,164);
         badge(g,W-label-8,4,label,headline,status);
         ui.text(tr("diag.line",GridPhysics.voltage(band),amps,cap,data.getInt("Length")),8,23,220,BLUE);
         ui.text(tr("peers",data.getInt("Sources"),data.getInt("Loads")),238,23,154,FAINT);
-        summary(g,x-left,y-top,amps);
+        summary(g,mx,my,amps);
         ui.key(1,8,100,76,tr("diag.live"),estimates?FAINT:BLUE);
         ui.key(2,86,100,76,tr("diag.plots"),estimates?BLUE:FAINT);
         int heat=data.getInt("Heat");
@@ -116,7 +122,7 @@ final class GridScreen extends Screen{
             g.fill(sx,172-h,sx+3,172,TEAL);
             g.fill(sx,172-h,sx+3,172-h+scale(flow[i+LENGTH],cap,40),AMBER);
             g.fill(sx,172-scale(flow[i+LENGTH*2],cap,40),sx+3,172,BLUE);
-            if(x-left>=sx&&x-left<sx+4&&y-top>=132&&y-top<=172)
+            if(mx>=sx&&mx<sx+4&&my>=132&&my<=172)
                 ui.hover=tr("point",LENGTH-i,flow[i],flow[i+LENGTH],flow[i+2*LENGTH]);
         }
         load/=20;loss/=20;discharge/=20;
@@ -153,7 +159,7 @@ final class GridScreen extends Screen{
                 g.fill(dx,mark,dx+124,mark+1,AMBER);
             }
             ui.text(i==0?tr("local",cap):i==1?tr("distant",length,net):tr("deficit",Math.max(0,target-base)),dx,166,124,i<2?BLUE:AMBER);
-            if(x-left>=dx&&x-left<dx+124&&y-top>=119&&y-top<177)ui.hover=i==2?tr("help2",solar,target):tr("help"+i);
+            if(mx>=dx&&mx<dx+124&&my>=119&&my<177)ui.hover=i==2?tr("help2",solar,target):tr("help"+i);
         }
         ui.line(8,180,384);
         long bank=data.getLong("Bank"),storage=data.getLong("Storage");
@@ -166,8 +172,5 @@ final class GridScreen extends Screen{
         else if(cooling)tip="cooling";
         Component advice=tip.equals("trip")?tr("tip_trip",data.getInt("Wait")):tr(tip.equals("cooling")?"diag.cooling_help":"tip_"+tip);
         ui.text(advice,8,213,384,tip.equals("ok")?TEAL:tip.equals("blown")||tip.equals("trip")||tip.equals("mismatch")?ROSE:AMBER);
-        ui.finish();
-        if(hoverLines!=null)g.renderComponentTooltip(font,hoverLines,x,y);
-        else if(ui.hover!=null)g.renderComponentTooltip(font,java.util.List.of(ui.hover),x,y);
     }
 }

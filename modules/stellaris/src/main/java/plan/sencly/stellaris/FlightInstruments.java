@@ -45,9 +45,14 @@ final class FlightInstruments{
         return OrbitView.sails()==0&&OrbitView.built()==0?"":"  ·  "+
             net.minecraft.network.chat.Component.translatable("flight.sencly.orbit",OrbitView.sails(),OrbitView.built()).getString();
     }
+    // Jade uses the top centre. On the home world the rescue beacon is centred at
+    // clamp(h/6, 46, 72) with a 9 px lower edge. Reserve its lane without a module dependency.
+    static int telemetryY(int height,boolean home){
+        return home?Math.clamp(height/6,46,72)+12:44;
+    }
     static void render(RenderGuiEvent.Post event,float pulseFovBoost){
         var mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null || mc.options.hideGui) return;
+        if (mc.player == null || mc.level == null || mc.options.hideGui || mc.screen instanceof ChartScreen) return;
         GuiGraphics gg = event.getGuiGraphics();
         Font font = mc.font;
         int w = gg.guiWidth();
@@ -92,10 +97,10 @@ final class FlightInstruments{
             +(inSpace?orbitStatus():"");
         int topW=Math.min(w-8,font.width(topText)+18);
         int topX = (w - topW) / 2;
-        // Keep the telemetry below Jade's top-centre tooltip so the two texts never cover each other.
-        gg.fill(topX, 44, topX + topW, 60, 0x990A1624);
-        gg.fill(topX, 59, topX + topW, 60, 0xCC4EE2EC);
-        draw(gg,topText,topX+9,48,topW-18,0xffe6faff);
+        int topY=telemetryY(h,mc.level.dimension()==net.minecraft.world.level.Level.OVERWORLD);
+        gg.fill(topX, topY, topX + topW, topY+16, 0x990A1624);
+        gg.fill(topX, topY+15, topX + topW, topY+16, 0xCC4EE2EC);
+        draw(gg,topText,topX+9,topY+4,topW-18,0xffe6faff);
 
         // 3. Left flight gauges (auto-fit width so Chinese/ASCII telemetry never clips at any GUI scale)
         int maxFuel = ship.clientMaxFuel();
@@ -146,8 +151,8 @@ final class FlightInstruments{
 
         int hw=Math.min(w-8,font.width(hint)+16);
         int hx = (w - hw) / 2;
-        gg.fill(hx, 63, hx + hw, 77, 0x7709131F);
-        draw(gg,hint,hx+8,66,hw-16,0xffcce8f8);
+        gg.fill(hx, topY+19, hx + hw, topY+33, 0x7709131F);
+        draw(gg,hint,hx+8,topY+22,hw-16,0xffcce8f8);
         if (inSpace) {
             renderSpacePlanetMarkers(gg,font,mc,ship,w,h,lw,pulseFovBoost);
         }

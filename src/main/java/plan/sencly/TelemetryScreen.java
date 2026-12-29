@@ -92,7 +92,7 @@ public final class TelemetryScreen extends Screen {
     }
 
     private void selectTab(int next) {
-        FxSounds.Client.click();
+        ControlDeck.click();
         tab = next;
         scroll = 0;
         setFocused(null);
@@ -126,7 +126,7 @@ public final class TelemetryScreen extends Screen {
         if (!search.isMouseOver(mx, my)) setFocused(null);
         if (TeamTechScreen.clickConsoleBar(left, top, 1, mx, my)) return true;
         int rx = (int) mx - left, ry = (int) my - top;
-        if (rx >= W - 20 && rx < W && ry >= 0 && ry < 22) { FxSounds.Client.click(); onClose(); return true; }
+        if (rx >= W - 20 && rx < W && ry >= 0 && ry < 22) { ControlDeck.click(); onClose(); return true; }
         if (ry >= 0 && ry < 22 && rx >= 0 && rx < 240) {
             selectTab(Math.min(2, rx / 80));
             return true;
@@ -138,14 +138,14 @@ public final class TelemetryScreen extends Screen {
         if (tab == 0 && inside(rx, ry, W - UNIT_LEFT, 26, UNIT_WIDTH, 16)) {
             boolean wantSecond = rx >= W - UNIT_LEFT + UNIT_WIDTH / 2;
             if (wantSecond != perSecond) {
-                FxSounds.Client.click();
+                ControlDeck.click();
                 perSecond = wantSecond;
             }
             return true;
         }
         if (tab == 0 && ry >= 26 && ry < 42 && rx >= W - 96 && rx < W - 8) {
             filtered = null;
-            FxSounds.Client.click();
+            ControlDeck.click();
             sort = (sort + 1) % 4;
             scroll = 0;
             return true;
@@ -174,6 +174,12 @@ public final class TelemetryScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mx, int my, float partial) {
         g.fill(0, 0, width, height, VEIL);
+        List<Component> tips;
+        try (var panel = enter(g, mx, my)) { tips = drawDeck(g, mx, my, partial); }
+        if (!tips.isEmpty()) g.renderComponentTooltip(font, tips, mx, my);
+    }
+
+    private List<Component> drawDeck(GuiGraphics g, int mx, int my, float partial) {
         TeamTechScreen.renderConsoleBar(g, font, left, top, 1, mx, my);
         frame(g, left, top, W, H, TEAL);
         int edge = left + W;
@@ -181,8 +187,7 @@ public final class TelemetryScreen extends Screen {
         for (int i = 0; i < 3; i++) {
             int x = left + i * 80;
             boolean over = inside(mx, my, x, top, 80, 22);
-            if (i == tab || over) g.fill(x + 12, top + (over ? 18 : 19), x + 77, top + 20, i == tab ? BLUE : FAINT);
-            center(g, Component.translatable(tabKeys[i]), x + 12, top + 6, 65, over ? ICE : i == tab ? BLUE : FAINT);
+            headerTab(g, x, top, 80, 22, Component.translatable(tabKeys[i]), i == tab, over);
         }
         if (!view.teamName().isBlank()) fit(g, Component.literal(view.teamName()), left + 247, top + 6, W - 270, FAINT);
         button(g, edge - 19, top + 3, 15, 14, Component.literal("×"), ROSE, inside(mx, my, edge - 20, top, 20, 22), true);
@@ -207,7 +212,7 @@ public final class TelemetryScreen extends Screen {
         }
         fit(g, message, left + 8, footer + 5, available, FAINT);
         if (inside(mx, my, left + 8, footer, available, 16) && font.width(message) > available) tips = List.of(message);
-        if (!tips.isEmpty()) g.renderComponentTooltip(font, tips, mx, my);
+        return tips;
     }
 
     private static int group(ItemRow row) {
@@ -266,12 +271,15 @@ public final class TelemetryScreen extends Screen {
         var unit = label(perSecond ? "second" : "minute");
         int ux = edge - UNIT_LEFT;
         boolean focus = inside(mx, my, ux, top + 26, UNIT_WIDTH, 16);
-        plate(g, ux, top + 26, UNIT_WIDTH, 16, focus ? ICE : EDGE);
+        plate(g, ux, top + 26, UNIT_WIDTH, 16, blend(EDGE, ICE, glow(g, ux, top + 26, UNIT_WIDTH, 16, focus)));
         for (int i = 0; i < 2; i++) {
             boolean on = (i == 1) == perSecond;
             int x = ux + i * UNIT_WIDTH / 2;
-            plate(g, x + 1, top + 27, UNIT_WIDTH / 2 - 2, 14, on ? BLUE : WELL);
-            center(g, label(i == 1 ? "second" : "minute"), x + 1, top + 30, UNIT_WIDTH / 2 - 2, on ? WELL : focus ? ICE : FAINT);
+            int half = UNIT_WIDTH / 2;
+            float light = glow(g, x, top + 26, half, 16, inside(mx, my, x, top + 26, half, 16));
+            int dip = press(g, x, top + 26, half, 16);
+            plate(g, x + 1, top + 27 + dip, half - 2, 14 - dip, on ? blend(BLUE, ICE, light) : blend(WELL, RAISED, light));
+            center(g, label(i == 1 ? "second" : "minute"), x + 1, top + 30 + dip, half - 2, on ? WELL : blend(FAINT, ICE, light));
         }
         String[] sorts = {"", "prod", "cons", "net"};
         var order = sort == 0 ? label("groups") : Component.translatable("telemetry.sencly.sort." + sorts[sort]);
@@ -301,7 +309,8 @@ public final class TelemetryScreen extends Screen {
                 case 2 -> row.target() > 0 ? AMBER : TEAL;
                 default -> FAINT;
             };
-            plate(g, left + 8, y, W - 16, 20, over ? RAISED : (i & 1) == 0 ? PANEL : WELL);
+            float light = glow(g, left + 8, y, W - 16, 20, over);
+            plate(g, left + 8, y, W - 16, 20, blend((i & 1) == 0 ? PANEL : WELL, RAISED, light));
             plate(g, left + 13, y + 7, 5, 5, ink);
             g.renderItem(icon(row.itemId()), left + 23, y + 2);
             fit(g, Component.literal(resourceName(row)), left + 44, y + 6, W - 265, ICE);
@@ -375,7 +384,8 @@ public final class TelemetryScreen extends Screen {
             };
             boolean over = inside(mx, my, left + 8, y, W - 16, 20);
             if (over) tips = List.of(location, coordinates, state);
-            plate(g, left + 8, y, W - 16, 20, over ? RAISED : (i & 1) == 0 ? PANEL : WELL);
+            float light = glow(g, left + 8, y, W - 16, 20, over);
+            plate(g, left + 8, y, W - 16, 20, blend((i & 1) == 0 ? PANEL : WELL, RAISED, light));
             fit(g, location, left + 14, y + 6, W - 240, ICE);
             fit(g, coordinates, left + W - 222, y + 6, 108, FAINT);
             right(g, a.energyPct() + "%", left + W - 77, y + 6, a.energyPct() < 20 ? ROSE : TEAL);

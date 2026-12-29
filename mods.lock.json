@@ -180,5 +180,12 @@
     "sha256": "c3908b14549addaa18951c473d2d1f67a3df61bcf5599c6031e71ca5685bf14c",
     "url": "https://cdn.modrinth.com/data/hi2dSXTu/versions/NKEMiRIu/elevatorid-neoforge-1.21.1-1.11.4.jar",
     "side": "both"
+  },
+  "wick": {
+    "file": "wick-neoforge-1.1.2+mc1.21-1.21.1.jar",
+    "sha256": "dc40de93b5ecc8ee3a005541611467ebb9de59d68bc42929f8cd1c37c390837b",
+    "sha512": "af4796d91d65c8bfc7151807a9856b0b50c24911038a6ed14730d0069d726779ee7636c1af06d38bad2b8d3c179a4bd5ca132e49865593d7bd441cce1f338815",
+    "url": "https://cdn.modrinth.com/data/g0DJOFN8/versions/RTmMcL3b/wick-neoforge-1.1.2%2Bmc1.21-1.21.1.jar",
+    "side": "client"
   }
 }

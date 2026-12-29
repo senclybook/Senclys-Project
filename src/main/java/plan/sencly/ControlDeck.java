@@ -1,5 +1,7 @@
 package plan.sencly;
 
+import com.mojang.blaze3d.systems.RenderSystem;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
@@ -7,15 +9,21 @@ import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
 
 /** Console surfaces and controls. All bounds are half-open, in GUI pixels. */
-public final class ControlDeck {
+public final class ControlDeck implements AutoCloseable {
     public static final int ICE=0xffe7f4ff, BLUE=0xff89cfff, TEAL=0xff5ae8d4, AMBER=0xffffc36d,
         ROSE=0xffff847f, FAINT=0xff9cb6cb, BASE=0xff091625, EDGE=0xff29445b,
         WELL=0xff07121e, PANEL=0xff10263a, RAISED=0xff18344b, VEIL=0xa006101c;
@@ -42,6 +50,88 @@ public final class ControlDeck {
         return x>=left&&y>=top&&x<(long)left+w&&y<(long)top+h;
     }
     private static int alpha(int color,int a){return color&0xffffff|a<<24;}
+
+    /** A panel always renders its controls, even at t=0. The transforms are visual only. */
+    public static float enterProgress(long openMillis){
+        return DeckMotion.progress(openMillis,Util.getMillis());
+    }
+
+    private static WeakReference<Screen> owner=new WeakReference<>(null);
+    private static DeckMotion motion;
+
+    // Observe input only. Hit testing, cancellation and widget dispatch belong to the host screen.
+    @EventBusSubscriber(modid="sencly",value=Dist.CLIENT)
+    public static final class Input {
+        private Input(){}
+        @SubscribeEvent public static void down(ScreenEvent.MouseButtonPressed.Pre event){
+            if(owner.get()==event.getScreen())motion.down(event.getMouseX(),event.getMouseY(),event.getButton());
+        }
+        @SubscribeEvent public static void up(ScreenEvent.MouseButtonReleased.Pre event){
+            if(owner.get()==event.getScreen())motion.up(event.getButton());
+        }
+        @SubscribeEvent public static void close(ScreenEvent.Closing event){
+            if(owner.get()==event.getScreen()){owner.clear();motion=null;}
+        }
+        @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event){
+            owner.clear();motion=null;
+        }
+    }
+
+    /** One cue per accepted action. The machine's synchronized mute switch remains authoritative. */
+    public static void click(){click(null);}
+    public static void click(BlockPos source){
+        if(motion!=null)motion.activate(Util.getMillis());
+        FxSounds.Client.click(source);
+    }
+
+    /** Scope the fade to this panel. Never tint subsequent tooltips or external HUDs. */
+    public static final class Panel implements AutoCloseable {
+        private final GuiGraphics canvas;
+        private final float[] tint;
+        private Panel(GuiGraphics canvas,float progress){
+            this.canvas=canvas;
+            if(progress<1){
+                canvas.flush();
+                tint=RenderSystem.getShaderColor().clone();
+                canvas.setColor(tint[0],tint[1],tint[2],tint[3]*progress);
+            }else tint=null;
+            canvas.pose().pushPose();
+            canvas.pose().translate(0,motion.lift,0);
+        }
+        @Override public void close(){
+            try {
+                if(tint!=null){
+                    try {canvas.flush();}
+                    finally {canvas.setColor(tint[0],tint[1],tint[2],tint[3]);}
+                }
+            }finally{canvas.pose().popPose();}
+        }
+    }
+    public static Panel enter(GuiGraphics g,int mx,int my){
+        var screen=Minecraft.getInstance().screen;
+        long now=Util.getMillis();
+        if(motion==null||owner.get()!=screen){
+            owner=new WeakReference<>(screen);
+            motion=new DeckMotion(now);
+        }
+        return new Panel(g,motion.begin(mx,my,now));
+    }
+
+    // Accept local coordinates in translated panels as well as absolute widget coordinates.
+    private static int screenX(GuiGraphics g,int x){return x+Math.round(g.pose().last().pose().m30());}
+    private static int screenY(GuiGraphics g,int y){return y+Math.round(g.pose().last().pose().m31())-motion.lift;}
+    public static float glow(GuiGraphics g,int x,int y,int w,int h,boolean over){
+        return motion==null?(over?1:0):motion.glow(screenX(g,x),screenY(g,y),w,h,over);
+    }
+    public static int press(GuiGraphics g,int x,int y,int w,int h){
+        return motion!=null&&motion.pressed(screenX(g,x),screenY(g,y),w,h)?1:0;
+    }
+
+    static int blend(int from,int to,float amount){
+        if(amount<=0)return from;
+        if(amount>=1)return to;
+        return net.minecraft.util.FastColor.ARGB32.lerp(amount,from,to);
+    }
 
     public static void frame(GuiGraphics g,int x,int y,int w,int h,int accent){
         int right=x+w,bottom=y+h;
@@ -77,6 +167,12 @@ public final class ControlDeck {
         g.fillGradient(x+1,y+1,x+w-1,y+h-1,alpha(accent,15),alpha(accent,3));
         g.fill(x+2,y,x+w-2,y+1,alpha(accent,43));
         g.fill(x,y+2,x+2,y+h-2,accent);
+        boolean over=motion!=null&&inside(motion.mouseX,motion.mouseY,screenX(g,x),screenY(g,y),w,h);
+        float light=glow(g,x,y,w,h,over);
+        if(light>0){
+            g.fillGradient(x+2,y+1,x+w-1,y+h-1,alpha(BLUE,Math.round(26*light)),alpha(TEAL,Math.round(6*light)));
+            g.renderOutline(x,y,w,h,alpha(blend(accent,ICE,.5f),Math.round(124*light)));
+        }
     }
     public static void badge(GuiGraphics g,int x,int y,Component value,int color){
         badge(g,x,y,Minecraft.getInstance().font.width(value)+12,value,color);
@@ -165,11 +261,30 @@ public final class ControlDeck {
     public static void button(GuiGraphics g,int x,int y,int w,int h,Component label,int color,boolean over,boolean enabled){
         if(w<5||h<6)return;
         int ink=enabled?color:FAINT;
-        boolean focus=enabled&&over;
-        plate(g,x,y,w,h,focus?ICE:enabled?alpha(ink,134):EDGE);
-        g.fillGradient(x+1,y+1,x+w-1,y+h-1,focus?0xff315977:enabled?RAISED:PANEL,focus?RAISED:BASE);
-        if(enabled)g.fill(x+2,y+h-(focus?2:1),x+w-2,y+h,focus?ink:alpha(ink,185));
-        center(g,label,x+2,y+Math.max(1,(h-Minecraft.getInstance().font.lineHeight)/2),w-4,focus?ICE:ink);
+        float light=glow(g,x,y,w,h,enabled&&over);
+        if(!enabled)light=0;
+        int dip=enabled?press(g,x,y,w,h):0;
+        y+=dip;h-=dip;
+        plate(g,x,y,w,h,blend(enabled?alpha(ink,134):EDGE,ICE,light));
+        g.fillGradient(x+1,y+1,x+w-1,y+h-1,blend(enabled?RAISED:PANEL,0xff315977,light),
+            blend(BASE,RAISED,light));
+        if(enabled)g.fill(x+2,y+h-1,x+w-2,y+h,alpha(ink,185+Math.round(70*light)));
+        if(light>0){
+            g.fill(x+2,y+h-2,x+w-2,y+h-1,alpha(ink,Math.round(204*light)));
+            g.fill(x+2,y+1,x+w-2,y+2,alpha(TEAL,Math.round(46*light)));
+        }
+        center(g,label,x+2,y+Math.max(1,(h-Minecraft.getInstance().font.lineHeight+dip)/2),w-4,blend(ink,ICE,light));
+    }
+
+    static void headerTab(GuiGraphics g,int x,int y,int w,int h,Component label,boolean selected,boolean over){
+        float light=glow(g,x,y,w,h,over);
+        int dip=press(g,x,y,w,h);
+        if(light>0){
+            g.fillGradient(x+11,y+1,x+w-2,y+19,alpha(BLUE,0),alpha(BLUE,Math.round(light*42)));
+            g.fill(x+11,y+18,x+w-2,y+20,alpha(TEAL,Math.round(light*195)));
+        }
+        if(selected)g.fill(x+11,y+19,x+w-2,y+20,BLUE);
+        center(g,label,x+11,y+6+dip,w-13,blend(selected?BLUE:FAINT,ICE,light));
     }
     /** Keep vanilla widget focus, narration, dispatch and keyboard activation. */
     static Button widget(int x,int y,int w,int h,Component label,Button.OnPress action,BooleanSupplier selected){
@@ -182,19 +297,28 @@ public final class ControlDeck {
                 button(canvas,getX(),getY(),getWidth(),getHeight(),getMessage(),on?BLUE:ICE,isHoveredOrFocused(),active);
                 if(on)canvas.fill(getX()+2,getY()+3,getX()+4,getY()+getHeight()-3,BLUE);
             }
-            @Override public void playDownSound(SoundManager sound){FxSounds.Client.click(source);}
+            @Override public void playDownSound(SoundManager sound){ControlDeck.click(source);}
         };
     }
 
-    void start(GuiGraphics canvas,int left,int top,int width,int height,int x,int y){
-        start(canvas,left,top,width,height,x,y,TEAL);
+    private Panel panel;
+    ControlDeck start(GuiGraphics canvas,int left,int top,int width,int height,int x,int y){
+        return start(canvas,left,top,width,height,x,y,TEAL);
     }
-    void start(GuiGraphics canvas,int left,int top,int width,int height,int x,int y,int accent){
+    ControlDeck start(GuiGraphics canvas,int left,int top,int width,int height,int x,int y,int accent){
+        panel=enter(canvas,x,y);
         g=canvas;buttons.clear();hover=null;mouseX=x-left;mouseY=y-top;
-        g.pose().pushPose();g.pose().translate(left,top,0);
-        frame(g,0,0,width,height,accent);
+        try {
+            g.pose().translate(left,top,0);
+            frame(g,0,0,width,height,accent);
+            return this;
+        }catch(RuntimeException|Error ex){close();throw ex;}
     }
-    void finish(){g.pose().popPose();}
+    @Override public void close(){
+        var current=panel;panel=null;g=null;
+        if(current!=null)current.close();
+    }
+    void finish(){close();}
     void text(Component c,int x,int y,int width,int color){
         fit(g,c,x,y,width,color);
         if(inside(mouseX,mouseY,x,y,width,10)&&Minecraft.getInstance().font.width(c)>width)hover=c;

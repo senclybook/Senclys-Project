@@ -12,6 +12,7 @@ import static plan.sencly.ControlDeck.*;
 final class FreightScreen extends Screen{
     private static final int W=312,H=222;
     private final ControlDeck ui=new ControlDeck();
+    private final net.minecraft.core.BlockPos machine;
     private CompoundTag state,draft;
     private int left,top,orderIndex,tripIndex,tab,ticks;
     private boolean edited;
@@ -19,6 +20,7 @@ final class FreightScreen extends Screen{
     private long selection;
     private FreightScreen(CompoundTag state){
         super(f("dispatch"));this.state=state;
+        machine=state.contains("Anchor")?FxSounds.Client.target(LogisticsTower.TowerBE.class):null;
         tab=state.contains("Bay")&&state.getInt("Bay")>=0?1:0;
         select(0);
     }
@@ -105,6 +107,7 @@ final class FreightScreen extends Screen{
     @Override public boolean mouseClicked(double x,double y,int button){
         int id=ui.hit(x-left,y-top);
         if(id<0)return super.mouseClicked(x,y,button);
+        ControlDeck.click(machine);
         int dir=button==1?-1:1,page=state.getInt("Page");
         if((id==4||id==6||id==7)&&confirm!=id){confirm=id;return true;}
         confirm=-1;
@@ -239,12 +242,12 @@ final class FreightScreen extends Screen{
     }
     @Override public void render(GuiGraphics g,int mouseX,int mouseY,float partial){
         renderTransparentBackground(g);
-        ui.start(g,left,top,W,H,mouseX,mouseY);
-        ui.text(title,13,6,93,ICE);
-        if(state.getBoolean("Terminal"))button(10,109,4,57,"orders",tab==0?TEAL:FAINT);
-        button(11,169,4,66,"traffic",tab==1?TEAL:FAINT);
-        if(tab==0)orders(g);else flights(g);
-        ui.finish();
+        try(var panel=ui.start(g,left,top,W,H,mouseX,mouseY)){
+            ui.text(title,13,6,93,ICE);
+            if(state.getBoolean("Terminal"))button(10,109,4,57,"orders",tab==0?TEAL:FAINT);
+            button(11,169,4,66,"traffic",tab==1?TEAL:FAINT);
+            if(tab==0)orders(g);else flights(g);
+        }
         if(ui.hover!=null)g.renderTooltip(font,ui.hover,mouseX,mouseY);
     }
 }

@@ -1,0 +1,10 @@
+{
+  "match": {
+    "items": [
+      "sencly:extractor",
+      "sencly:extractor_mk2",
+      "sencly:extractor_mk3"
+    ]
+  },
+  "luminance": 9
+}

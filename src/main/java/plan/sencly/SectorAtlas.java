@@ -329,7 +329,11 @@ public final class SectorAtlas {
     public boolean active(int slot){return slot>=0&&slot<=SLOTS&&routes.containsKey(dimension(slot));}
     public static int cruiseCost(Planet origin,Planet destination){
         if(origin.slot()==destination.slot())return 0;
-        if(origin.system()!=destination.system())return 980;
-        return 520+(int)Math.ceil(origin.distance(destination)*.18);
+        return estimateCruise(origin.system(),destination.system(),origin.distance(destination));
+    }
+    /** One-way chart estimate, also used for a fly-by to a collector's operating radius. */
+    public static int estimateCruise(int originSystem,int destinationSystem,double distance){
+        if(originSystem!=destinationSystem)return 980;
+        return 520+(int)Math.ceil(distance*.18);
     }
 }

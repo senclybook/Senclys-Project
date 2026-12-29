@@ -342,4 +342,8 @@
       }]
     }
   ]
+  images: [
+    { height: 0.72d, image: "sencly:textures/quests/banner_logistics.png", rotation: 0.0d, width: 5.76d, x: 0.0d, y: -5.75d }
+    { height: 4.5d, image: "sencly:textures/quests/iso_logistics.png", rotation: 0.0d, width: 4.5d, x: 0.0d, y: -8.65d }
+  ]
 }

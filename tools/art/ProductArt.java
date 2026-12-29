@@ -950,55 +950,124 @@ public final class ProductArt {
         for(int layer=1;layer<=2;layer++){
             begin(256,128);
             if(layer==1){
-                sidePanel(8,0,8,8,SHELL);sidePanel(16,0,8,8,STEEL);
+                // Helmet top & bottom crowns (sculpted white ceramic + titanium ridge)
+                sidePanel(8,0,8,8,SHELL);
+                rect(ORANGE,36,4,24,4);rect(WHITE,38,8,20,3);rect(DARK,46,2,4,28);
+                rect(MINT,47,12,2,8);
+                sidePanel(16,0,8,8,STEEL);
                 for(int i=0;i<4;i++){
-                    int x=i*8;
+                    int x=i*8, px=x*4;
                     sidePanel(x,8,8,8,SHELL);
+                    // Micro panel seams & collar bevel
+                    rect(WHITE,px+3,34,26,2);
+                    rect(ORANGE,px+2,38,28,3);
                     tile(x,14,8,2,STEEL);tile(x,15,8,1,DARK);
                     if(i==0||i==2){
-                        tile(x+1,10,6,4,STEEL);tile(x+2,10,4,4,ORANGE);
-                        tile(x+3,11,2,2,YELLOW);tile(x+3,14,2,1,MINT);
+                        // Side comms ear-pods (white-orange aerospace housing + cyan LED)
+                        plate(px+4,41,24,14,STEEL,2);
+                        plate(px+7,43,18,10,ORANGE,2);
+                        rect(YELLOW,px+11,45,10,5);
+                        rect(MINT,px+12,56,8,3);
                     }
                 }
-                tile(8,10,8,4,DARK);tile(8,10,8,3,SEA);
-                rect(MINT,32,40,32,4);rect(ICE,35,41,9,2);
-                line(MINT,2,35,48,42,43);line(MINT,2,42,48,49,43);
-                tile(9,14,6,1,WHITE);tile(11,14,2,1,DARK);tile(27,11,2,3,ORANGE);
-                tile(16,0,1,8,SHADOW);
-                for(int x:new int[]{44,48}) sidePanel(x,16,4,4,SHELL);
+                // Panoramic cyan-teal EVA visor on front face (x=32..64, y=40..56)
+                plate(32,39,32,17,DARK,2);
+                rect(SEA,34,41,28,13);
+                rect(MINT,34,41,28,4);
+                rect(ICE,36,42,11,2);
+                line(ICE,2,37,51,45,43);line(MINT,2,44,52,53,43);
+                // Chin respirator grille
+                rect(SHELL,36,56,24,5);
+                for(int g=0;g<4;g++)rect(DARK,39+g*5,57,3,4);
+                // Rear life-support ridge
+                plate(106,42,12,15,STEEL,2);rect(ORANGE,108,44,8,9);rect(MINT,110,54,4,2);
+                // Shoulder caps & articulated white-orange-titanium arms (x=160..224)
+                for(int x:new int[]{44,48}){
+                    sidePanel(x,16,4,4,SHELL);
+                    rect(ORANGE,x*4+2,66,12,4);
+                }
                 for(int x:new int[]{40,44,48,52}){
-                    sidePanel(x,20,4,12,DARK);sidePanel(x,20,4,5,SHELL);
-                    tile(x,22,4,1,ORANGE);sidePanel(x,26,4,4,STEEL);
-                    tile(x,29,4,1,SHELL);tile(x+1,27,2,1,MINT);
+                    int px=x*4;
+                    sidePanel(x,20,4,12,DARK);
+                    // Ceramic-white & safety-orange layered shoulder pauldron
+                    sidePanel(x,20,4,5,SHELL);
+                    rect(ORANGE,px+1,82,14,5);rect(WHITE,px+2,80,12,2);
+                    rect(ORANGE,px+1,94,14,3);
+                    // Elbow mechanical hinge + ceramic forearm gauntlet with cyan telemetry strip
+                    rect(STEEL,px+2,100,12,6);
+                    sidePanel(x,27,4,4,SHELL);
+                    rect(DARK,px+2,110,12,5);
+                    rect(MINT,px+4,111,8,3);
+                    rect(ORANGE,px+1,122,14,3);
                 }
             }
+            // Torso top/bottom & base pressure suit (x=64..160)
             for(int x:new int[]{20,28})sidePanel(x,16,8,4,STEEL);
             for(int x:new int[]{16,20,28,32}){
-                int w=x==16||x==28?4:8;
+                int w=x==16||x==28?4:8, px=x*4, pw=w*4;
                 sidePanel(x,20,w,12,layer==1?STEEL:DARK);
-                for(int i=0;i<3;i++)tile(x,26+2*i,w,1,SHADOW);
+                // Ribbed dark-titanium pressure undersuit
+                for(int i=0;i<3;i++)rect(SHADOW,px+2,104+i*7,pw-4,3);
                 tile(x,30,w,1,DARK);
                 if(layer==1){
-                    sidePanel(x,20,w,6,SHELL);tile(x,21,w,1,WHITE);
-                    tile(x,24,w,1,ORANGE);tile(x,30,w,1,DARK);
+                    // High-contrast ceramic-white thoracic armor plates + bold safety-orange harness bands
+                    sidePanel(x,20,w,7,SHELL);
+                    rect(WHITE,px+2,82,pw-4,3);
+                    rect(ORANGE,px+1,88,pw-2,4);
+                    rect(ORANGE,px+1,102,pw-2,4);
+                    rect(STEEL,px+2,108,pw-4,10);
+                    rect(SHELL,px+4,110,pw-8,5);
+                }else{
+                    // Layer 2 waist utility belt (white-orange hip armor + central cyan buckle)
+                    rect(SHELL,px+2,108,pw-4,10);
+                    rect(ORANGE,px+1,111,pw-2,4);
+                    if(x==20)rect(MINT,px+12,111,8,5);
                 }
             }
             if(layer==1){
-                sidePanel(22,20,4,6,DARK);tile(23,22,2,1,MINT);tile(23,24,2,1,ORANGE);
-                sidePanel(33,20,6,10,DARK);
-                for(int x:new int[]{33,37}){sidePanel(x,21,2,8,STEEL);tile(x,22,2,1,ORANGE);tile(x,27,2,1,MINT);}
-                tile(35,21,2,5,SHELL);tile(23,30,2,1,ORANGE);
+                // Front chest telemetry core (dark titanium bezel + glowing cyan core + amber readouts)
+                plate(86,82,20,24,DARK,2);
+                rect(STEEL,88,84,16,20);
+                rect(MINT,91,87,10,6);rect(ICE,92,88,6,2);
+                rect(ORANGE,90,96,12,4);rect(YELLOW,92,97,8,2);
+                rect(ORANGE,92,120,8,4);
+                // Rear dual EVA oxygen / thruster manifold pack
+                plate(131,81,26,38,DARK,2);
+                for(int rx:new int[]{133,147}){
+                    plate(rx,83,8,33,SHELL,2);
+                    rect(ORANGE,rx+1,87,6,4);
+                    rect(ORANGE,rx+1,102,6,3);
+                    rect(MINT,rx+2,110,4,4);
+                }
+                rect(STEEL,141,85,6,22);rect(MINT,142,92,4,8);
             }
+            // Legs (layer 2) & Magnetic Boots (layer 1)
             for(int x:new int[]{4,8})sidePanel(x,16,4,4,DARK);
             for(int x:new int[]{0,4,8,12}){
+                int px=x*4;
                 if(layer==2){
-                    sidePanel(x,20,4,12,DARK);sidePanel(x,21,4,5,SHELL);
-                    sidePanel(x,27,4,4,STEEL);tile(x,23,4,1,ORANGE);
-                    if(x==4){tile(x,26,4,1,LINE);tile(x+1,27,2,1,RIM);}
+                    sidePanel(x,20,4,12,DARK);
+                    // Ceramic-white thigh armor plates + safety-orange trim
+                    sidePanel(x,20,4,6,SHELL);
+                    rect(ORANGE,px+1,88,14,4);
+                    rect(WHITE,px+2,82,12,2);
+                    // Sculpted orange-titanium articulated knee guard + shin plating
+                    sidePanel(x,27,4,4,STEEL);
+                    rect(SHELL,px+2,110,12,10);
+                    if(x==4){
+                        plate(px+2,101,12,9,ORANGE,2);
+                        rect(MINT,px+5,104,6,3);
+                    }
                 }else{
-                    sidePanel(x,27,4,5,STEEL);
-                    tile(x,27,4,1,SHELL);tile(x,29,4,1,ORANGE);tile(x,31,4,1,DARK);
-                    if(x==4||x==12)tile(x+1,30,2,1,MINT);
+                    // Heavy White-Orange Aerospace mag-lock boots
+                    sidePanel(x,27,4,5,SHELL);
+                    rect(ORANGE,px+1,111,14,4);
+                    rect(STEEL,px+1,118,14,6);
+                    rect(DARK,px+1,123,14,5);
+                    if(x==4||x==12){
+                        rect(MINT,px+3,120,10,3);
+                        rect(ICE,px+5,121,6,1);
+                    }
                 }
             }
             save("models/armor/eva_layer_"+layer);

@@ -306,4 +306,8 @@
       }]
     }
   ]
+  images: [
+    { height: 0.72d, image: "sencly:textures/quests/banner_materials.png", rotation: 0.0d, width: 5.76d, x: 0.0d, y: -4.70d }
+    { height: 4.5d, image: "sencly:textures/quests/iso_materials.png", rotation: 0.0d, width: 4.5d, x: 0.0d, y: -7.60d }
+  ]
 }

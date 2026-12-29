@@ -120,15 +120,38 @@ public final class StarCoreRenderer implements BlockEntityRenderer<Substation.Un
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(t * .75f));
         pose.mulPose(Axis.XP.rotationDegrees(active?ORBIT_TILT:26f));
-        drawRing(vc, pose.last().pose(), detail, active?ORBIT_RADIUS:1.32f, .045f, 45, 192, 255, active ? 142 : 55);
+        float outerR = active ? ORBIT_RADIUS : 1.32f;
+        drawRing(vc, pose.last().pose(), detail, outerR, .052f, 45, 204, 255, active ? 158 : 55);
+        // 4 White-Orange Aerospace field-stabilizer emitter nodes riding on the outer confinement band
+        if (detail == NEAR && active) {
+            var m = pose.last().pose();
+            for (int k = 0; k < 4; k++) {
+                float a = k * Mth.HALF_PI;
+                float nx = Mth.cos(a) * outerR, nz = Mth.sin(a) * outerR;
+                pose.pushPose();
+                pose.translate(nx, 0, nz);
+                drawCube(vc, pose.last().pose(), .085f, 255, 148, 42, 210);
+                drawCube(vc, pose.last().pose(), .048f, 225, 252, 255, 240);
+                pose.popPose();
+            }
+        }
         pose.popPose();
 
         if (detail == NEAR) {
             pose.pushPose();
             pose.mulPose(Axis.YP.rotationDegrees(-t * 1.6f));
             pose.mulPose(Axis.ZP.rotationDegrees(32f));
-            drawRing(vc, pose.last().pose(), detail, 1.18f, 0.06f, 255, 200, 95, active ? 165 : 45);
+            drawRing(vc, pose.last().pose(), detail, 1.18f, 0.065f, 255, 200, 95, active ? 178 : 45);
             pose.popPose();
+
+            if (active) {
+                // Counter-tilted translucent cyan meridian magnetic containment arc inside the 9x9x9 chamber
+                pose.pushPose();
+                pose.mulPose(Axis.YP.rotationDegrees(t * 1.15f + 45f));
+                pose.mulPose(Axis.XP.rotationDegrees(-58f));
+                drawRing(vc, pose.last().pose(), detail, 1.44f, 0.032f, 118, 242, 255, (int)(112 + 26 * wave));
+                pose.popPose();
+            }
         }
 
         pose.popPose();

@@ -11,7 +11,7 @@
       x: -5.12d
       y: 0.00d
       shape: "hexagon"
-      size: 1.15d
+      size: 1.5d
       icon: { id: "sencly:terminal" }
       tasks: [{
         id: "5300000000000001"
@@ -24,7 +24,7 @@
       id: "5200000000000002"
       x: -3.07d
       y: 0.00d
-      shape: "hexagon"
+      shape: "rsquare"
       size: 1.15d
       dependencies: ["5200000000000001"]
       icon: { id: "sencly:visor" }
@@ -39,7 +39,7 @@
       id: "5200000000000003"
       x: -1.02d
       y: 0.00d
-      shape: "hexagon"
+      shape: "rsquare"
       size: 1.15d
       dependencies: ["5200000000000002"]
       icon: { id: "sencly:miner" }
@@ -59,7 +59,7 @@
       id: "5200000000000013"
       x: 1.02d
       y: 0.00d
-      shape: "hexagon"
+      shape: "rsquare"
       size: 1.15d
       dependencies: ["5200000000000003"]
       icon: { id: "sencly:belt" }
@@ -77,7 +77,7 @@
       id: "5200000000000010"
       x: 3.07d
       y: 0.00d
-      shape: "hexagon"
+      shape: "rsquare"
       size: 1.15d
       dependencies: ["5200000000000013"]
       icon: { id: "sencly:miner" }
@@ -95,7 +95,7 @@
       id: "5200000000000014"
       x: 5.12d
       y: 0.00d
-      shape: "hexagon"
+      shape: "rsquare"
       size: 1.15d
       dependencies: ["5200000000000010"]
       icon: { id: "minecraft:iron_ingot" }
@@ -113,7 +113,7 @@
       id: "5200000000000007"
       x: 5.12d
       y: 2.10d
-      shape: "hexagon"
+      shape: "rsquare"
       size: 1.15d
       dependencies: ["5200000000000014"]
       icon: { id: "sencly:handoff" }
@@ -128,7 +128,7 @@
       id: "5200000000000008"
       x: 3.07d
       y: 2.10d
-      shape: "hexagon"
+      shape: "rsquare"
       size: 1.15d
       dependencies: ["5200000000000007"]
       icon: { id: "sencly:handoff" }
@@ -143,7 +143,7 @@
       id: "5200000000000009"
       x: 1.02d
       y: 2.10d
-      shape: "hexagon"
+      shape: "rsquare"
       size: 1.15d
       dependencies: ["5200000000000008"]
       icon: { id: "sencly:warehouse" }
@@ -158,7 +158,7 @@
       id: "5200000000000802"
       x: -1.02d
       y: 2.10d
-      shape: "hexagon"
+      shape: "rsquare"
       size: 1.15d
       dependencies: ["5200000000000009"]
       icon: { id: "sencly:assembler" }
@@ -176,7 +176,7 @@
       id: "6200000000000007"
       x: -3.07d
       y: 2.10d
-      shape: "hexagon"
+      shape: "rsquare"
       size: 1.15d
       dependencies: ["5200000000000802"]
       icon: { id: "sencly:circuit" }
@@ -195,7 +195,7 @@
       x: -5.12d
       y: 2.10d
       shape: "hexagon"
-      size: 1.15d
+      size: 1.5d
       dependencies: ["6200000000000007"]
       icon: { id: "sencly:power_data" }
       tasks: [{
@@ -304,5 +304,9 @@
         { id: "5400000000000103", type: "item", item: { count: 1, id: "minecraft:baked_potato" }, count: 4 }
       ]
     }
+  ]
+  images: [
+    { height: 0.72d, image: "sencly:textures/quests/banner_guide.png", rotation: 0.0d, width: 5.76d, x: 0.0d, y: -3.65d }
+    { height: 4.5d, image: "sencly:textures/quests/iso_guide.png", rotation: 0.0d, width: 4.5d, x: 0.0d, y: -6.55d }
   ]
 }

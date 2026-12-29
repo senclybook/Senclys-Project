@@ -248,10 +248,11 @@ final class PlanetMap {
             double f=sky.fbm(x,y,z,3,6), knots=sky.fbm(z,y,x,8,5);
             double latitude=y+.19*f+.08*Math.sin(a*3);
             double dust=smooth(.025,.16,Math.abs(latitude+knots*.17));
-            double alpha=smooth(.98,.12,Math.abs(latitude))*(.4+.6*dust)*(.42+.52*f+.46*knots)*smooth(1,.79,Math.abs(y));
-            int c=tint(0x7358cb,0x83dfff,.41+f);
+            double alpha=smooth(.98,.10,Math.abs(latitude))*(.38+.62*dust)*(.44+.52*f+.48*knots)*smooth(1,.78,Math.abs(y));
+            int c=tint(0x7c54dc,0x64dcff,.38+f);
+            c=tint(c,0xffc288,smooth(.55,.92,f*knots)*.34);
             // The vanilla texture shader discards alpha below .1. Encode the faint dust in RGB.
-            rgb[j*WIDTH+i]=0xff000000|tint(0x020307,c,Math.clamp(alpha,0,1)*.34);
+            rgb[j*WIDTH+i]=0xff000000|tint(0x03040b,c,Math.clamp(alpha,0,1)*.52);
         }
         return rgb;
     }

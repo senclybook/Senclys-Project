@@ -78,6 +78,7 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
                     case "mining_field" -> box.inflate(8,5,8);
                     case "chemical_reactor" -> box.inflate(3,1,3).expandTowards(0,FIRST_RACK+ROWS,0);
                     case "blast_stack" -> box.inflate(1).expandTowards(depth.getStepX()*3,10,depth.getStepZ()*3);
+                    case "fusion_station" -> box.inflate(6,2,6).expandTowards(depth.getStepX()*10,8,depth.getStepZ()*10);
                     default -> p.productionHall()
                         ?box.inflate(3.5,1,3.5).expandTowards(depth.getStepX()*9,8,depth.getStepZ()*9):box.inflate(.2);
                 };
@@ -205,8 +206,9 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
         long now=level.getGameTime();
         float time=(float)(now%72000)+partial;
         boolean hall=plant.productionHall();
-        boolean mine=plant.station.equals("mining_field"),tower=plant.station.equals("chemical_reactor");
-        if(!yard && !mine) {
+        boolean mine=plant.station.equals("mining_field"),tower=plant.station.equals("chemical_reactor"),
+            fusion=plant.station.equals("fusion_station");
+        if(!yard && !mine && !fusion) {
             var p=plant.getBlockPos();
             var eye=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
             double distance=eye.distanceToSqr(p.getX()+.5,p.getY()+.5,p.getZ()+.5);
@@ -250,9 +252,58 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
             }
             dock(plant.yardSignal,time,pose,buffers,light);
         }else if(mine)excavators(time,pose,buffers,light);
+        else if(fusion)fusionTorus(time,pose,buffers,light);
         else if(tower)reflux(v,time,pose,buffers,light);
         else if(hall)WorkshopMotion.render(plant,time,pose,buffers,light,overlay,working);
         else rotor(time,pose,buffers,light);
+        pose.popPose();
+    }
+    private static void fusionTorus(float time,PoseStack pose,MultiBufferSource buf,int light){
+        var mc=Minecraft.getInstance();
+        Block STEEL=steel(), ORANGE=orange(), CYAN=cyan(), RAIL=rail();
+        float pulse=.82f+.18f*Mth.sin(time*.11f);
+        // Center of the Ring Fusion Station is 5 blocks behind the controller, rising to y=5.5
+        pose.pushPose();
+        pose.translate(0,5.25f,-5.0f);
+        // 4 rotating White-Orange magnetic trim emitters sweeping around the upper torus ring
+        pose.pushPose();
+        pose.mulPose(Axis.YP.rotationDegrees((time*1.35f)%360f));
+        for(int i=0;i<4;i++){
+            part(mc,pose,buf,STEEL,2.45f,.18f,0,.46f,.26f,.46f,light);
+            part(mc,pose,buf,ORANGE,2.45f,.34f,0,.52f,.10f,.52f,light);
+            part(mc,pose,buf,CYAN,2.10f,.18f,0,.16f,.16f,.28f,LIT);
+            part(mc,pose,buf,RAIL,3.65f,-.05f,0,.22f,.32f,.22f,light);
+            pose.mulPose(Axis.YP.rotationDegrees(90));
+        }
+        pose.popPose();
+        // Glowing plasma torus & counter-rotating cyan/amber containment rings
+        var vc=buf.getBuffer(RenderType.lightning());
+        int segs=32;
+        for(int ring=0;ring<2;ring++){
+            float r=ring==0?2.18f:3.55f;
+            float yOff=ring==0?-2.05f:.45f+.10f*Mth.sin(time*.09f);
+            float h=ring==0?.18f:.07f;
+            int red=ring==0?68:255, grn=ring==0?230:176, blu=ring==0?255:68;
+            int alpha=(int)((ring==0?175:130)*pulse);
+            pose.pushPose();
+            pose.translate(0,yOff,0);
+            pose.mulPose(Axis.YP.rotationDegrees(ring==0?time*2.2f:-time*1.1f));
+            var m=pose.last().pose();
+            for(int i=0;i<segs;i++){
+                float a0=i*Mth.TWO_PI/segs, a1=(i+1)*Mth.TWO_PI/segs;
+                float x0=Mth.cos(a0)*r, z0=Mth.sin(a0)*r, x1=Mth.cos(a1)*r, z1=Mth.sin(a1)*r;
+                int a=i%4==0?alpha/2:alpha;
+                vc.addVertex(m,x0,-h,z0).setColor(red,grn,blu,a);
+                vc.addVertex(m,x1,-h,z1).setColor(red,grn,blu,a);
+                vc.addVertex(m,x1,h,z1).setColor(red,grn,blu,a);
+                vc.addVertex(m,x0,h,z0).setColor(red,grn,blu,a);
+                vc.addVertex(m,x1,-h,z1).setColor(red,grn,blu,a);
+                vc.addVertex(m,x0,-h,z0).setColor(red,grn,blu,a);
+                vc.addVertex(m,x0,h,z0).setColor(red,grn,blu,a);
+                vc.addVertex(m,x1,h,z1).setColor(red,grn,blu,a);
+            }
+            pose.popPose();
+        }
         pose.popPose();
     }
     private static void excavators(float time,PoseStack pose,MultiBufferSource buf,int light){

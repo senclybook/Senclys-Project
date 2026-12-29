@@ -107,14 +107,74 @@ def log():
     return chapters, entries
 
 
+MILESTONES = {
+    code(k) for k in (
+        "1", "804", "810", "812", "1213", "814", "1318", "819",
+        "820", "1324", "1325", "1333", "1336", "1125", "1106",
+        "1344", "1404", "1405",
+    )
+}
+
+CHAPTER_ART = {
+    "guide": ("iso_guide", "banner_guide"),
+    "sencly": ("iso_sencly", "banner_sencly"),
+    "workshop": ("iso_workshop", "banner_workshop"),
+    "research": ("iso_research", "banner_research"),
+    "routes": ("iso_routes", "banner_routes"),
+    "gravity": ("iso_gravity", "banner_gravity"),
+    "dyson": ("iso_dyson", "banner_dyson"),
+    "stellar": ("iso_stellar", "banner_stellar"),
+    "stage_materials": ("iso_materials", "banner_materials"),
+    "stage_logistics": ("iso_logistics", "banner_logistics"),
+    "stage_starcore": ("iso_starcore", "banner_starcore"),
+    "stage_expedition": ("iso_expedition", "banner_expedition"),
+    "stage_ladder": ("iso_ladder", "banner_ladder"),
+}
+
+_CYAN_TERMS = re.compile(
+    r"(矩阵研究站|研究塔|全息结构投影仪|施工箱|电磁感应炉|气氛还原炉|化工反应塔|化工塔|"
+    r"隔膜电解槽|定序装配机|洁净光刻间|多轴伺服压机|轨道船坞主控|轨道船坞|船坞|"
+    r"精装线|并列加工阵列|行星货站|星际港|物流塔|连续分馏塔|分馏塔|双釜连续反应器|连续反应器|"
+    r"热风高炉塔|热风高炉|环形聚变电站|电磁轨道弹射器|垂直发射井|射线接收站|人造恒星反应堆|人造恒星|"
+    r"微型恒星电站|机械动力压机|装配台|工业仓库 Mk\.I|工业仓库|短驳货台|星港调度器|"
+    r"主变电站|远航干线|远航电缆|轨道采集器|产线蓝图册|优先分流合流器|行星护盾发生器|"
+    r"热能激光塔|重型迫击炮井|轨道太空电梯|奇点校准环|伴生方尖碑|地热发电站|恒星系星图仪)"
+)
+_GOLD_TERMS = re.compile(
+    r"(电磁矩阵|能量矩阵|结构矩阵|信息矩阵|引力矩阵|宇宙矩阵|飞控计算机|远辰级运输舰|远辰星际飞船|"
+    r"空间翘曲器|反物质燃料棒|临界光子|太阳帆|运载火箭|超导环|星钢|钛合金|矢量飞行背包|舱外服|"
+    r"JEI ＋|仅看增量 Δ|稳态直供|一键拆解|生产统计|无限研究|54 格|192,000|224,000|120,000 FE)"
+)
+_GREEN_TERMS = re.compile(r"(零燃料|免弹药|双倍|翻倍|捷径|原位扩|自动检修|无损回收|零坠落悬停|不消耗物品)")
+
+
+def highlight_zh(line: str) -> str:
+    """Color-code key machines (&b), milestones/tips (&6), and bonuses (&a) for fast FTB scanning."""
+    if "&" in line:
+        return line
+    out = _CYAN_TERMS.sub(r"&b\1&r", line)
+    out = _GOLD_TERMS.sub(r"&6\1&r", out)
+    out = _GREEN_TERMS.sub(r"&a\1&r", out)
+    return out
+
+
 def step_text(entry, x, y):
     q = entry.id
     tid = q[0] + "3" + q[2:]
     lines = ["    {", f'      id: "{q}"', f"      x: {x:.2f}d", f"      y: {y:.2f}d"]
+    is_milestone = (not entry.optional) and (q in MILESTONES or len(entry.parents) > 1)
+    is_machine = ("operate_" in entry.proof) or ("order_process_" in entry.proof)
     if entry.optional:
-        lines.extend(['      shape: "circle"', '      optional: true'])
+        if is_machine:
+            lines.extend(['      shape: "gear"', '      size: 1.15d', '      optional: true'])
+        else:
+            lines.extend(['      shape: "circle"', '      optional: true'])
+    elif is_milestone:
+        lines.extend(['      shape: "hexagon"', '      size: 1.5d'])
+    elif is_machine:
+        lines.extend(['      shape: "gear"', '      size: 1.25d'])
     else:
-        lines.extend(['      shape: "hexagon"', '      size: 1.15d'])
+        lines.extend(['      shape: "rsquare"', '      size: 1.15d'])
     if entry.parents:
         lines.append("      dependencies: [" + ", ".join(map(quoted, entry.parents)) + "]")
         if len(entry.parents) > 1:
@@ -128,6 +188,21 @@ def step_text(entry, x, y):
                       "        count: 1L", "        consume_items: false"])
     lines.extend(["      }]", "    }"])
     return "\n".join(lines)
+
+
+def chapter_images(chapter_name: str, min_y: float) -> list[str]:
+    art = CHAPTER_ART.get(chapter_name)
+    if not art:
+        return []
+    iso_name, banner_name = art
+    banner_y = min_y - 1.55
+    iso_y = min_y - 4.45
+    return [
+        "  images: [",
+        f'    {{ height: 0.72d, image: "sencly:textures/quests/{banner_name}.png", rotation: 0.0d, width: 5.76d, x: 0.0d, y: {banner_y:.2f}d }}',
+        f'    {{ height: 4.5d, image: "sencly:textures/quests/{iso_name}.png", rotation: 0.0d, width: 4.5d, x: 0.0d, y: {iso_y:.2f}d }}',
+        "  ]",
+    ]
 
 
 def render():
@@ -150,7 +225,7 @@ def render():
             title = "前置任务 · " + " ＋ ".join(steps[q].title[0] for q in step.parents)
         lines.extend([f"{key}.title: {quoted(step.title[0])}", f"{key}.quest_subtitle: {quoted(title)}",
                       f"{key}.quest_desc: ["])
-        lines += ["    " + quoted(line) for line in step.body[0].split("~")]
+        lines += ["    " + quoted(highlight_zh(line)) for line in step.body[0].split("~")]
         lines.append("  ]")
     artifacts["lang/zh_cn.snbt"] = "\n".join([*lines, "}", ""])
     for sequence, ch in enumerate(chapters.values()):
@@ -188,10 +263,12 @@ def render():
             at[e.id] = start + direction * e.col, y, direction
         mid_x = (min(p[0] for p in at.values()) + max(p[0] for p in at.values())) / 2
         mid_y = (min(p[1] for p in at.values()) + max(p[1] for p in at.values())) / 2
+        min_canvas_y = min((b - mid_y) * 2.1 for _, b, _ in at.values())
         for e in records:
             a, b, _ = at[e.id]
             lines.append(step_text(e, (a-mid_x)*2.05, (b-mid_y)*2.1))
-        text = "\n".join([*lines, "  ]", "}", ""])
+        img_block = chapter_images(ch.name, min_canvas_y)
+        text = "\n".join([*lines, "  ]", *img_block, "}", ""])
         artifacts[f"chapters/{ch.name}.snbt"] = reward_overlay.QUEST.sub(lambda m: reward_overlay.render(m, rewards, seen), text)
     if set(rewards) - seen:
         raise ValueError(f"Orphan rewards {set(rewards)-seen}")

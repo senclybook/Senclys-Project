@@ -288,6 +288,11 @@ public final class LandmarkRenderer<T extends LandmarkController> implements Blo
             for (int i = 0; i < c.count; i += c.count/8) {
                 segment(v,m,c,i,10.18f,10.64f,0,0,ICE,145,SNOW,222);
                 box(v,m,c.x[i]*10.6f,0,c.z[i]*10.6f,.14f,.34f,.14f,WHITE,207);
+                if (i % (c.count/4) == 0) {
+                    // Cardinal white-orange approach pylons on the orbital docking crown
+                    box(v,m,c.x[i]*10.95f,.42f,c.z[i]*10.95f,.24f,.55f,.24f,0xfe892d,195);
+                    box(v,m,c.x[i]*10.95f,.98f,c.z[i]*10.95f,.16f,.12f,.16f,SNOW,235);
+                }
             }
             // Four short, tapered curtains sweep the outside of the docking ledge.
             for (int k = 0; k < 4; k++) for (int i = 0; i < c.count/12; i++) {
@@ -458,18 +463,43 @@ public final class LandmarkRenderer<T extends LandmarkController> implements Blo
                 pose.mulPose(Axis.YP.rotationDegrees(t*(i == 1 ? -.75f : .55f)));
                 var m = pose.last().pose();
                 if (!emissive) {
-                    torus(v,m,c,r,.09f,.094f,i == 1 ? 0x483831 : STEEL,255);
+                    torus(v,m,c,r,.10f,.104f,i == 1 ? 0x3b302d : STEEL,255);
+                    // White-Orange Aerospace stabilizer collars & orange clamp ribs on our original gimbals
+                    if (lod == NEAR) {
+                        for (int k = 0; k < c.count; k += c.count/6) {
+                            float cx = c.x[k]*r, cz = c.z[k]*r;
+                            box(v,m,cx,0,cz,.19f,.18f,.19f,TITANIUM,255);
+                            box(v,m,cx,0,cz,.22f,.065f,.22f,0xfe892d,255);
+                        }
+                    }
                     continue;
                 }
-                strip(v,m,c,r+.10f,r+.10f,-.062f,.062f,rgb,179,rgb,220);
-                strip(v,m,c,r-.10f,r-.10f,-.049f,.049f,rgb,140,rgb,177);
+                strip(v,m,c,r+.11f,r+.11f,-.068f,.068f,rgb,186,rgb,226);
+                strip(v,m,c,r-.11f,r-.11f,-.052f,.052f,rgb,144,rgb,182);
                 for (int side = -1; side <= 1; side += 2) {
-                    float y = side*.102f;
-                    strip(v,m,c,r-.087f,r+.087f,y,y,rgb,97,rgb,172);
+                    float y = side*.112f;
+                    strip(v,m,c,r-.092f,r+.092f,y,y,rgb,102,rgb,178);
                     for (int k = 0; k < c.count; k += c.count/6)
-                        segment(v,m,c,k,r-.25f,r+.25f,y,y,WHITE,175,rgb,104);
+                        segment(v,m,c,k,r-.27f,r+.27f,y,y,WHITE,185,rgb,112);
                 }
             } finally { pose.popPose(); }
+        }
+        // Subtle outer translucent cyan gravitational containment wireframe arcs around our singularity chamber
+        if (emissive && lod == NEAR) {
+            float pulse = .78f + .22f * Mth.sin(t * Mth.TWO_PI / 90f);
+            for (int arc = 0; arc < 2; arc++) {
+                pose.pushPose();
+                try {
+                    pose.mulPose(Axis.YP.rotationDegrees(arc * 90f + t * (arc == 0 ? .18f : -.14f)));
+                    pose.mulPose(Axis.XP.rotationDegrees(arc == 0 ? 64f : -64f));
+                    var m = pose.last().pose();
+                    float wr = 8.85f + arc * .45f;
+                    strip(v,m,c,wr-.032f,wr+.032f,0,0,ICE,(int)(96*pulse),TEAL,(int)(42*pulse));
+                    strip(v,m,c,wr,wr,-.032f,.032f,TEAL,(int)(84*pulse),ICE,(int)(84*pulse));
+                    for (int k = 0; k < c.count; k += c.count/8)
+                        segment(v,m,c,k,wr-.22f,wr+.22f,0,0,SNOW,(int)(140*pulse),TEAL,(int)(45*pulse));
+                } finally { pose.popPose(); }
+            }
         }
     }
 

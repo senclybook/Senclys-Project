@@ -65,7 +65,8 @@
       id: "5200000000000304"
       x: 2.05d
       y: -3.15d
-      shape: "circle"
+      shape: "gear"
+      size: 1.15d
       optional: true
       dependencies: ["5200000000000019"]
       icon: { id: "sencly:mineral_separator" }
@@ -83,7 +84,8 @@
       id: "5200000000001354"
       x: 4.10d
       y: -3.15d
-      shape: "circle"
+      shape: "gear"
+      size: 1.15d
       optional: true
       dependencies: ["5200000000000304"]
       icon: { id: "sencly:wash_plant" }
@@ -98,7 +100,8 @@
       id: "5200000000000401"
       x: -4.10d
       y: -1.05d
-      shape: "circle"
+      shape: "gear"
+      size: 1.15d
       optional: true
       dependencies: ["5200000000001305"]
       icon: { id: "sencly:wash_plant" }
@@ -116,7 +119,8 @@
       id: "5200000000001355"
       x: -2.05d
       y: -1.05d
-      shape: "circle"
+      shape: "gear"
+      size: 1.15d
       optional: true
       dependencies: ["5200000000000401"]
       icon: { id: "sencly:wash_plant" }
@@ -131,7 +135,8 @@
       id: "5200000000001356"
       x: 0.00d
       y: -1.05d
-      shape: "circle"
+      shape: "gear"
+      size: 1.15d
       optional: true
       dependencies: ["5200000000001355"]
       icon: { id: "sencly:vacuum_furnace" }
@@ -146,7 +151,8 @@
       id: "5200000000001357"
       x: 2.05d
       y: -1.05d
-      shape: "circle"
+      shape: "gear"
+      size: 1.15d
       optional: true
       dependencies: ["5200000000001356"]
       icon: { id: "sencly:chemical_reactor" }
@@ -161,7 +167,8 @@
       id: "5200000000001358"
       x: 4.10d
       y: -1.05d
-      shape: "circle"
+      shape: "gear"
+      size: 1.15d
       optional: true
       dependencies: ["5200000000001357"]
       icon: { id: "sencly:chemical_reactor" }
@@ -176,7 +183,8 @@
       id: "5200000000001359"
       x: -4.10d
       y: 1.05d
-      shape: "circle"
+      shape: "gear"
+      size: 1.15d
       optional: true
       dependencies: ["5200000000001305"]
       icon: { id: "sencly:electrolyzer" }
@@ -191,7 +199,8 @@
       id: "5200000000001360"
       x: -2.05d
       y: 1.05d
-      shape: "circle"
+      shape: "gear"
+      size: 1.15d
       optional: true
       dependencies: ["5200000000001359"]
       icon: { id: "sencly:electrolyzer" }
@@ -206,7 +215,8 @@
       id: "5200000000001361"
       x: 0.00d
       y: 1.05d
-      shape: "circle"
+      shape: "gear"
+      size: 1.15d
       optional: true
       dependencies: ["5200000000001360"]
       icon: { id: "sencly:wash_plant" }
@@ -221,7 +231,8 @@
       id: "5200000000001362"
       x: 2.05d
       y: 1.05d
-      shape: "circle"
+      shape: "gear"
+      size: 1.15d
       optional: true
       dependencies: ["5200000000001361"]
       icon: { id: "sencly:chemical_reactor" }
@@ -236,7 +247,8 @@
       id: "5200000000001363"
       x: -4.10d
       y: 3.15d
-      shape: "circle"
+      shape: "gear"
+      size: 1.15d
       optional: true
       dependencies: ["5200000000000819"]
       icon: { id: "sencly:wash_plant" }
@@ -251,7 +263,8 @@
       id: "5200000000001364"
       x: -2.05d
       y: 3.15d
-      shape: "circle"
+      shape: "gear"
+      size: 1.15d
       optional: true
       dependencies: ["5200000000001363"]
       icon: { id: "sencly:chemical_reactor" }
@@ -266,7 +279,8 @@
       id: "5200000000001365"
       x: 0.00d
       y: 3.15d
-      shape: "circle"
+      shape: "gear"
+      size: 1.15d
       optional: true
       dependencies: ["5200000000001364"]
       icon: { id: "sencly:mining_field" }
@@ -277,5 +291,9 @@
         focus: "sencly:mining_field"
       }]
     }
+  ]
+  images: [
+    { height: 0.72d, image: "sencly:textures/quests/banner_starcore.png", rotation: 0.0d, width: 5.76d, x: 0.0d, y: -4.70d }
+    { height: 4.5d, image: "sencly:textures/quests/iso_starcore.png", rotation: 0.0d, width: 4.5d, x: 0.0d, y: -7.60d }
   ]
 }

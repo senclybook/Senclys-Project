@@ -118,7 +118,8 @@
       id: "5200000000000504"
       x: -8.20d
       y: -4.20d
-      shape: "circle"
+      shape: "gear"
+      size: 1.15d
       optional: true
       dependencies: ["5200000000001210"]
       icon: { id: "sencly:visor_mk2" }
@@ -136,7 +137,8 @@
       id: "5200000000000505"
       x: -6.15d
       y: -4.20d
-      shape: "circle"
+      shape: "gear"
+      size: 1.15d
       optional: true
       dependencies: ["5200000000000504"]
       icon: { id: "sencly:extractor_mk2" }
@@ -154,7 +156,8 @@
       id: "5200000000000908"
       x: -4.10d
       y: -4.20d
-      shape: "circle"
+      shape: "gear"
+      size: 1.15d
       optional: true
       dependencies: ["5200000000000505"]
       icon: { id: "sencly:jetpack" }
@@ -184,7 +187,8 @@
       id: "5200000000001371"
       x: -8.20d
       y: -2.10d
-      shape: "circle"
+      shape: "gear"
+      size: 1.15d
       optional: true
       dependencies: ["5200000000000819"]
       icon: { id: "sencly:extractor_mk3" }
@@ -199,7 +203,8 @@
       id: "5200000000001372"
       x: -6.15d
       y: -2.10d
-      shape: "circle"
+      shape: "gear"
+      size: 1.15d
       optional: true
       dependencies: ["5200000000001371"]
       icon: { id: "sencly:service_kit" }
@@ -561,7 +566,8 @@
       id: "5200000000001431"
       x: 6.15d
       y: 6.30d
-      shape: "circle"
+      shape: "gear"
+      size: 1.15d
       optional: true
       dependencies: ["5200000000001430"]
       icon: { id: "sencly:fire_ice" }
@@ -572,5 +578,9 @@
         focus: "sencly:fire_ice"
       }]
     }
+  ]
+  images: [
+    { height: 0.72d, image: "sencly:textures/quests/banner_expedition.png", rotation: 0.0d, width: 5.76d, x: 0.0d, y: -7.85d }
+    { height: 4.5d, image: "sencly:textures/quests/iso_expedition.png", rotation: 0.0d, width: 4.5d, x: 0.0d, y: -10.75d }
   ]
 }

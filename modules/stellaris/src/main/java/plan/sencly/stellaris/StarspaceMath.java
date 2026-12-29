@@ -14,31 +14,86 @@ public final class StarspaceMath {
     public static final double EXIT_ALTITUDE = 380.0;
     public static final double REENTRY_ALTITUDE = 330.0;
     public static final double ATMO_FADE_START = 225.0;
-    public static final double MIN_SPACE_Y = -200.0;
-    public static final double MAX_SPACE_Y = 460.0;
+    public static final double MIN_SPACE_Y = -360.0;
+    public static final double MAX_SPACE_Y = 640.0;
+    public static final double DECK_X = 0.0, DECK_Y = 114.0, DECK_Z = -1280.0;
+    public static final double CRUISE_MAX_SPEED = 2.4, PULSE_MAX_SPEED = 14.0;
+    public static final double PLANET_MAX_SPEED = 1.25;
+    public static final int PULSE_TICKS = 12, WARP_TICKS = 40, WAKE_TICKS = 16;
+    public static final double APPROACH_RANGE = 1200, FRICTION_SHELL = 95, ENTRY_SPEED = 1.4;
+    public static final double EXIT_CLEARANCE = 48, WARP_CLEARANCE = 168;
 
-    /** Legacy observation platform remains outside every approach shell. */
-    public static final double DECK_X = 0.0;
-    public static final double DECK_Y = 114.0;
-    public static final double DECK_Z = -613.0;
-
-    public static final double CRUISE_MAX_SPEED = 1.85;       // ~37 m/s normal flight in space
-    public static final double PULSE_MAX_SPEED = 5.60;        // ~112 m/s Pulse Drive in space
-    public static double pulseThrust(boolean gravityUpgrade) {
-        return gravityUpgrade ? 1.24 : 0.80;
+    public static double pulseSpeed(boolean gravity, boolean stabilizer) {
+        double base = gravity ? 22.0 / 1.35 : PULSE_MAX_SPEED;
+        return base * (stabilizer ? 1.35 : 1);
     }
 
-    public static final double PLANET_MAX_SPEED = 1.25;       // ~25 m/s atmospheric flight
+    public static double pulseThrust(boolean gravity) {
+        return gravity ? .12 : .095;
+    }
 
-    // Smoothstep keeps the radial limit continuous at both ends, including boosted pulse flight.
-    static final double APPROACH_RANGE=160;
-    static double approachSpeed(double clearance){
-        double t=Math.clamp(clearance/APPROACH_RANGE,0,1);
-        return .85+(8.5*1.35-.85)*t*t*(3-2*t);
+    /** Zero means a real reposition, e.g. a jump between systems. Ordinary network
+     * batches can cover five ticks at 22 m/t. Catch up faster than the hull, but cap
+     * each correction so a delayed batch cannot move the camera 40–55 m in one tick. */
+    static int interpolationSteps(double distanceSq,int requested,boolean fast) {
+        if (distanceSq>(fast ? 112*112 : 64*64)) return 0;
+        int normal=Math.clamp(requested,1,fast ? 2 : 3);
+        return fast ? Math.max(normal,(int)Math.ceil(Math.sqrt(distanceSq)/34)) : normal;
     }
-    static double braking(double clearance,double closingSpeed){
-        return clearance>=APPROACH_RANGE?0:Math.max(0,closingSpeed-approachSpeed(clearance));
+
+    /** Ease into the well early, while keeping both ends flat. Speeds are blocks/tick. */
+    public static double gravityWellCap(double clearance, double maximum) {
+        double x = Math.clamp(clearance / APPROACH_RANGE, 0, 1);
+        // A tangential launch spends longer near the edge of the source atmosphere. Ease
+        // out of that inner region a little earlier, keeping zero slope at both endpoints.
+        double t = 1 - (1-x)*(1-x)*(1-.24*x);
+        return ENTRY_SPEED + (maximum - ENTRY_SPEED) * t * t * (3 - 2 * t);
     }
+
+    public static double clearance(List<Body> bodies, double x, double y, double z) {
+        double nearest = Double.POSITIVE_INFINITY;
+        for (var body : bodies) nearest = Math.min(nearest, body.distanceTo(x,y,z) - body.atmoRadius());
+        return nearest;
+    }
+
+    static double approachSpeed(double gap) {
+        return gravityWellCap(gap, PULSE_MAX_SPEED);
+    }
+
+    // Limit inward velocity only. Leave tangential motion, reverse and docking controls available.
+    static double braking(double gap, double closingSpeed) {
+        return braking(gap, closingSpeed, PULSE_MAX_SPEED);
+    }
+    static double braking(double gap, double closingSpeed, double maximum) {
+        double limit = Math.min(gravityWellCap(gap, maximum), Math.max(.85, gap + .05));
+        return Math.max(0, closingSpeed - limit);
+    }
+
+    /** Straight-line time to the entry shell, integrating acceleration and both gravity wells. */
+    static int pulseTicks(List<Body> bodies, Body target, double x, double y, double z, double speed,
+                          double maximum, double response, int charge) {
+        double d = target.distanceTo(x,y,z);
+        double left = d - target.atmoRadius();
+        if (left <= 0) return 0;
+        double nx=(target.x-x)/d, ny=(target.y-y)/d, nz=(target.z-z)/d;
+        int ticks = Math.clamp(charge, 0, PULSE_TICKS);
+        while (left > 0 && ticks < 3600) {
+            double cap = gravityWellCap(clearance(bodies,x,y,z), maximum);
+            speed = Math.min(cap, speed + (maximum-speed)*response);
+            x += speed*nx; y += speed*ny; z += speed*nz;
+            left -= speed;
+            ticks++;
+        }
+        return ticks;
+    }
+
+    /** The planet and star define the ascending meridian of a circular inclined orbit. */
+    public static Vec3d orbitPoint(Body star, Body body, double phase) {
+        double x=body.x-star.x, y=body.y-star.y, z=body.z-star.z;
+        double c=Math.cos(phase), s=Math.sin(phase)*Math.sqrt(x*x+y*y+z*z)/Math.max(1,Math.hypot(x,z));
+        return new Vec3d(star.x+x*c-z*s, star.y+y*c, star.z+z*c+x*s);
+    }
+
     static int arrivalSeconds(double clearance,double closedLastTick,double speed){
         // Client position interpolation can jump after a teleport. Never exceed the synced hull speed.
         double closing=Math.min(speed,20*closedLastTick);
@@ -133,8 +188,8 @@ public final class StarspaceMath {
     public static List<double[]> derelicts(int system) {
         int dx = Math.clamp(system, 0, SectorAtlas.SYSTEMS - 1) * SectorAtlas.SYSTEM_GAP;
         return List.of(
-            new double[]{dx + 620.0, 148.0, 540.0},
-            new double[]{dx - 680.0, 174.0, -590.0}
+            new double[]{dx + 5430.0, 211.0, 4450.0},
+            new double[]{dx - 6100.0, 83.0, -3700.0}
         );
     }
     static List<Body> visible(List<Body> all,int system){
@@ -147,31 +202,23 @@ public final class StarspaceMath {
         return Optional.empty();
     }
 
-    /** Computes a safe outer-orbit departure point outside the planet's atmosphere, facing toward the neighboring world. */
     public static SpawnPose exitSpawnPos(List<Body> bodies, String fromDimensionId) {
-        Body origin = findByDimension(bodies, fromDimensionId).orElse(bodies.get(1));
-        int sys = systemOf(origin.x());
-        Body lookTarget = origin.id.equals("home") ? bodies.get(2) : bodies.get(1);
-        if(sys>0)for(var next:bodies){
-            if(!next.star&&next!=origin&&systemOf(next.x())==sys){lookTarget=next;break;}
-        }
-        return exitSpawnPos(bodies,fromDimensionId,lookTarget.dimensionId);
+        return exitSpawnPos(bodies, fromDimensionId, 0f, -12f);
     }
-    public static SpawnPose exitSpawnPos(List<Body> bodies,String fromDimensionId,String targetDimension){
-        Body origin=findByDimension(bodies,fromDimensionId).orElse(bodies.get(1));
-        Body lookTarget=findByDimension(bodies,targetDimension).orElse(bodies.get(1));
-        double dx = lookTarget.x - origin.x;
-        double dz = lookTarget.z - origin.z;
-        double horiz = Math.hypot(dx, dz);
-        double nx = horiz > 1e-4 ? dx / horiz : 1.0;
-        double nz = horiz > 1e-4 ? dz / horiz : 0.0;
-        double clearance = origin.atmoRadius + 64.0;
-        double sx = origin.x + nx * clearance;
-        double sy = origin.y + 28.0;
-        double sz = origin.z + nz * clearance;
-        float yaw = (float) Math.toDegrees(Math.atan2(-nx, nz));
-        float pitch=(float)-Math.toDegrees(Math.atan2(lookTarget.y-sy,Math.max(1,horiz-clearance)));
-        return new SpawnPose(sx,sy,sz,yaw,pitch);
+
+    /** Keep the v4 callable signature for integrations. Navigation no longer rotates the pilot. */
+    public static SpawnPose exitSpawnPos(List<Body> bodies,String fromDimensionId,String targetDimension) {
+        return exitSpawnPos(bodies,fromDimensionId);
+    }
+
+    /** Keep pilot heading. The radial and flight vectors differ by ~65 degrees at insertion. */
+    public static SpawnPose exitSpawnPos(List<Body> bodies, String fromDimensionId, float yaw, float pitch) {
+        Body origin = findByDimension(bodies, fromDimensionId).orElse(bodies.get(1));
+        double angle = Math.toRadians(yaw);
+        double d = origin.atmoRadius + EXIT_CLEARANCE;
+        double ahead = d * .32;
+        return new SpawnPose(origin.x - Math.sin(angle) * ahead, origin.y + Math.sqrt(d*d-ahead*ahead),
+            origin.z + Math.cos(angle) * ahead, yaw, Math.clamp(pitch-10f, -28f, -6f));
     }
 
     /** Returns the landable body whose atmospheric entry shell contains (px, py, pz), if any. */
@@ -221,46 +268,25 @@ public final class StarspaceMath {
         return t * t * (3.0 - 2.0 * t);
     }
 
-    /**
-     * Generates 24 deterministic physical asteroid clusters along the orbital flight belt between
-     * the first two charted neighbors while staying safely clear of every planet's atmosphere shell.
-     */
+    /** World coordinates and stable, disjoint IDs. Do not recycle pre-expansion PlacedIds (0..95). */
     public static List<AsteroidCluster> asteroidClusters(long seed, List<Body> bodies) {
-        Random rng = new Random(seed ^ 0xA57E201D4491L);
-        List<AsteroidCluster> clusters = new ArrayList<>(24);
-        Body home = bodies.get(1);
-        Body first = bodies.get(2);
-        // 8 clusters along the scenic homeworld to first colony flight corridor + 16 around the outer belt
-        for (int i = 0; i < 24; i++) {
-            double x, y, z;
-            boolean rich;
-            if (i < 8) {
-                double t = 0.22 + (i + 0.5) * (0.56 / 8.0);
-                double perpX = -(first.z - home.z);
-                double perpZ = (first.x - home.x);
-                double plen = Math.max(1.0, Math.hypot(perpX, perpZ));
-                double offset = ((i % 2 == 0) ? 1 : -1) * (95.0 + rng.nextDouble() * 140.0);
-                x = home.x + (first.x - home.x) * t + (perpX / plen) * offset;
-                z = home.z + (first.z - home.z) * t + (perpZ / plen) * offset;
-                y = 110.0 + rng.nextDouble() * 95.0;
-                rich = (i % 3 == 0);
-            } else {
-                double angle = ((i - 8) / 16.0) * Math.PI * 2.0 + rng.nextDouble() * 0.25;
-                double orbit = 2280.0 + (rng.nextDouble() - 0.5) * 320.0;
-                x = Math.cos(angle) * orbit;
-                z = Math.sin(angle) * orbit;
-                y = 90.0 + rng.nextDouble() * 130.0;
-                rich = (i % 2 == 0);
-            }
-            boolean clear = true;
-            for (Body b : bodies) {
-                if (b.distanceTo(x, y, z) < b.atmoRadius + 90.0) {
-                    clear = false;
-                    break;
-                }
-            }
-            if (clear) {
-                clusters.add(new AsteroidCluster(i, x, y, z, 4 + rng.nextInt(3), rich));
+        List<AsteroidCluster> clusters = new ArrayList<>(SectorAtlas.SYSTEMS * 28);
+        for (var star : bodies) {
+            if (!star.star()) continue;
+            int system = systemOf(star.x);
+            var random = new Random(SectorAtlas.mix(seed ^ 0xA57E201D4491L ^ system));
+            int count = 24 + random.nextInt(9);
+            double phase = random.nextDouble() * Math.TAU;
+            // These gaps stay clear even when a world rolls the largest possible atmosphere.
+            double belt = system == 0 ? 5500 : 4950;
+            for (int i=0; i<count; i++) {
+                double a = phase + (i + random.nextDouble()*.42) * Math.TAU/count;
+                double radius = belt + random.nextDouble()*460 - 230;
+                double x = star.x + Math.cos(a)*radius, z = star.z + Math.sin(a)*radius;
+                double y = star.y + Math.sin(a+phase)*96 + random.nextDouble()*40 - 20;
+                if (clearance(bodies,x,y,z) < 155) continue;
+                clusters.add(new AsteroidCluster(3000+system*32+i, x, y, z,
+                    4+random.nextInt(3), i%3==0 || random.nextInt(5)==0));
             }
         }
         return List.copyOf(clusters);

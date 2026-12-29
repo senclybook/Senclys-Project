@@ -80,7 +80,7 @@ final class FlightDeck {
         }
         panel(FLAT,tint,-.126f,.126f,-.868f,-.847f,.819f,.839f);
         panel(HALO,(tint&0xffffff)|0x65000000,-.215f,.215f,-.945f,-.759f,.701f,.796f);
-        float heat=Math.min(1f,ship.getReentryTicks()/12f);
+        float heat=Math.max(ship.entryHeat(),Math.min(1f,ship.getReentryTicks()/12f));
         for(int s:SIDES){
             int edge=heat>0?0xffff812e:pulse?0xffccfff8:0xff63e4f7;
             post(FLAT,edge,s,.927f,.86f,.006f,.68f,.90f);

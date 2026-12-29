@@ -38,7 +38,7 @@
   "stellaris.sencly.nav.no_giant": "本星系无气态行星",
   "stellaris.sencly.nav.gas_only": "只能在轨道上部署，无法着陆",
   "stellaris.sencly.nav.course": "目标航线 %s",
-  "stellaris.sencly.nav.holding": "距离 %s m · 尚未靠近目标",
-  "stellaris.sencly.nav.brake": "入轨减速 · 剩余 %s m · 限速 %s m/s",
+  "stellaris.sencly.nav.holding": "%s · 等待接近",
+  "stellaris.sencly.nav.brake": "重力井限速 %s m/s",
   "stellaris.sencly.nav.unsafe": "附近没有干燥平地，已取消着陆。"
 }

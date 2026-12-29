@@ -90,7 +90,8 @@ public final class PlanetSky extends DimensionSpecialEffects {
                 if (detail>0 && planet.landscape()==SectorAtlas.Landscape.GLACIER && light.daylight()<.35f)
                     aurora(out,matrix,clock,longitude,light,detail);
             }
-            if (planet.star().starClass()!=SectorAtlas.StarClass.BLACK_HOLE && WorldAtlas.client().active(planet.slot()))
+            var atlas = WorldAtlas.client();
+            if (planet.star().starClass()!=SectorAtlas.StarClass.BLACK_HOLE && atlas!=null && atlas.active(planet.slot()))
                 sunGlow(out,stack.last().pose(),planet,light,(float)Math.cos(angle));
         } finally {
             stack.popPose();
@@ -129,7 +130,7 @@ public final class PlanetSky extends DimensionSpecialEffects {
     // Keep the apparent stellar limb aligned with the body and orbit renderer.
     static final float SUN_DISTANCE=84;
     static float sunRadius(SectorAtlas.Planet planet) {
-        return (float)Math.clamp(10000/planet.orbit(),4.25,11);
+        return (float)Math.clamp((double)SUN_DISTANCE*planet.star().starClass().radius/planet.orbit(),1.5,11);
     }
 
     /** One continuous scattering profile, behind the star and never writing depth over terrain or orbit trails. */

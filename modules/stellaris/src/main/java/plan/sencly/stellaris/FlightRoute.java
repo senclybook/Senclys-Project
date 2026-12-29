@@ -63,7 +63,7 @@ final class FlightRoute {
         if(destination.system()>=1&&!pilot.isCreative()&&!Research.isUnlocked(pilot,Stellaris.TECH_GRAVITY)){
             warn(pilot,"warp_locked");return;
         }
-        var spawn=StarspaceMath.exitSpawnPos(bodies,dim,destination.dimension());
+        var spawn=StarspaceMath.exitSpawnPos(bodies,dim,ship.getYRot(),ship.getXRot());
         double[] old=known?ship.returnCoords.putIfAbsent(dim,new double[]{ship.getX(),ship.getZ()}):null;
         boolean left=false;
         try{
@@ -100,10 +100,15 @@ final class FlightRoute {
         var bodies=StarshipNet.serverBodies(pilot.server);
         if(bodies.isEmpty()){warn(pilot,"invalid");return;}
         for(var body:bodies){
-            if(!body.star()||body.distanceTo(ship.getX(),ship.getY(),ship.getZ())>=body.atmoRadius())continue;
-            repel(body,2.2);warn(pilot,"corona");return;
+            if (!body.star() && !body.gasGiant()) continue;
+            // A giant's deployRadius is a working orbit, not its cloud surface.
+            double limit = body.star() ? body.atmoRadius() : body.radius() + 12;
+            if (body.distanceTo(ship.getX(), ship.getY(), ship.getZ()) >= limit) continue;
+            repel(body,2.2);
+            if (body.star()) warn(pilot,"corona");
+            return;
         }
-        if(ship.tickCount%20==0)SpaceSites.nearby(space,ship,bodies);
+        if(ship.tickCount%4==0)SpaceSites.nearby(space,ship,bodies);
         var target=StarspaceMath.reentryTarget(bodies,ship.getX(),ship.getY(),ship.getZ()).orElse(null);
         if(target==null)return;
         int slot=SectorAtlas.slot(target.dimensionId());

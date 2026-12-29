@@ -10,6 +10,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -17,6 +18,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
@@ -31,6 +33,7 @@ import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -40,6 +43,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import plan.sencly.Sencly;
 import plan.sencly.FxSounds;
@@ -53,6 +57,8 @@ import plan.sencly.research.Research;
  * high-speed Pulse Drive between rendered 3D planets, physical asteroid belts, and atmospheric re-entry landing.
  */
 public final class StarshipEntity extends Entity implements Shipyard.Vessel {
+    // Short-lived, per-entity tickets only. No forced chunks or saved ticket state.
+    private static final TicketType<Integer> APPROACH=TicketType.create("sencly_flight",Integer::compare,10);
     private static final double SEAT_Y = 1.22;
     private static final double SEAT_FORWARD = 0.32;
     public static final int MAX_FUEL = 10_000;
@@ -91,6 +97,19 @@ public final class StarshipEntity extends Entity implements Shipyard.Vessel {
     private static final EntityDataAccessor<Integer> DATA_INTEGRITY =
         SynchedEntityData.defineId(StarshipEntity.class, EntityDataSerializers.INT);
 
+    // Positive warp ticks count up to the jump, negative ticks count down the exit wake.
+    // These transient effects and pending charges never enter a ship's saved cargo or NBT.
+    private static final EntityDataAccessor<Integer> DATA_IGNITION =
+        SynchedEntityData.defineId(StarshipEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_WARP =
+        SynchedEntityData.defineId(StarshipEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_HEAT =
+        SynchedEntityData.defineId(StarshipEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> DATA_GRAVITY =
+        SynchedEntityData.defineId(StarshipEntity.class, EntityDataSerializers.BOOLEAN);
+    private StarspaceMath.Body warpTarget;
+    private int warpCourse;
+    private UUID warpPilot;
     private byte inputForward, inputStrafe, inputVertical;
     private boolean inputPulse;
     private int inputFreshTicks;
@@ -105,7 +124,8 @@ public final class StarshipEntity extends Entity implements Shipyard.Vessel {
     private float targetYaw, targetPitch;
     // Remember last launch (X, Z) per planet dimension so re-entry returns above the player's own base/outpost!
     final Map<String, double[]> returnCoords = new LinkedHashMap<>();
-    // Client-side smooth interpolation state (60-144 FPS butter-smooth flight!)
+    // Client interpolation for this server-controlled vehicle.
+    private boolean pilotedFlight;
     private int lerpSteps;
     private double lerpX, lerpY, lerpZ;
     private double lerpYRot, lerpXRot;
@@ -133,6 +153,10 @@ public final class StarshipEntity extends Entity implements Shipyard.Vessel {
         builder.define(DATA_ROLL, 0);
         builder.define(DATA_MODULES, 0);
         builder.define(DATA_INTEGRITY, 100);
+        builder.define(DATA_IGNITION, 0);
+        builder.define(DATA_WARP, 0);
+        builder.define(DATA_HEAT, 0);
+        builder.define(DATA_GRAVITY, false);
     }
 
     void syncHoldState() {
@@ -150,22 +174,28 @@ public final class StarshipEntity extends Entity implements Shipyard.Vessel {
     public int clientMaxIntegrity() { return hasHeavyHold() ? 150 : 100; }
     public int getFuel() { return entityData.get(DATA_FUEL); }
     public void setFuel(int fuel) { entityData.set(DATA_FUEL, Mth.clamp(fuel, 0, maxFuel())); }
+    public int ignitionTicks() { return entityData.get(DATA_IGNITION); }
+    public int warpTicks() { return entityData.get(DATA_WARP); }
+    public float entryHeat() { return Math.max(entityData.get(DATA_HEAT) / 100f, getReentryTicks() / 90f); }
+    boolean gravityDrive() { return entityData.get(DATA_GRAVITY); }
+    double pulseLimit() { return StarspaceMath.pulseSpeed(gravityDrive(), hasWarpStabilizer()); }
     public boolean isPulseActive() { return entityData.get(DATA_PULSE); }
     public float getDisplaySpeed() { return entityData.get(DATA_SPEED) / 100.0f; }
     public int getReentryTicks() { return entityData.get(DATA_REENTRY); }
     public float getRollDegrees() { return entityData.get(DATA_ROLL) / 10.0f; }
     public boolean isInStarSpace() { return level().dimension().equals(STAR_SPACE_KEY); }
     public boolean isFastOrReentering() {
-        return isPulseActive() || getReentryTicks() > 0 || getDisplaySpeed() > 6.5f;
+        return warpTicks()!=0 || isPulseActive() || entryHeat()>0 || getDisplaySpeed()>6.5f;
     }
 
     @Override
     public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps) {
-        if (distanceToSqr(x, y, z) > 4096.0) {
+        boolean fast=isInStarSpace() && (isPulseActive() || getDisplaySpeed()>150);
+        lerpSteps=StarspaceMath.interpolationSteps(distanceToSqr(x,y,z),steps,fast);
+        if (lerpSteps==0) {
             setPos(x, y, z);
             setYRot(yRot);
             setXRot(xRot);
-            this.lerpSteps = 0;
             return;
         }
         this.lerpX = x;
@@ -173,7 +203,6 @@ public final class StarshipEntity extends Entity implements Shipyard.Vessel {
         this.lerpZ = z;
         this.lerpYRot = yRot;
         this.lerpXRot = xRot;
-        this.lerpSteps = Math.max(1, Math.min(steps, 3));
     }
 
     void applyPilotInput(byte forward, byte strafe, byte vertical, boolean pulse, float yaw, float pitch) {
@@ -205,12 +234,22 @@ public final class StarshipEntity extends Entity implements Shipyard.Vessel {
         boolean wasPilot = passenger == getFirstPassenger();
         super.removePassenger(passenger);
         if (wasPilot) {
+            pilotedFlight=false;
             clearPilotInput();
+            if (!level().isClientSide) {
+                resetDrive();
+                entityData.set(DATA_HEAT, 0);
+            }
             if (!transitioning && passenger instanceof ServerPlayer pilot) StarshipNet.finishTransit(pilot);
             if (!transitioning && level() instanceof ServerLevel && onGround() && !isRemoved())
                 emit(FxSounds.SHIP_STOW.get(), .36f, 1f);
         }
     }
+
+    // During a pulse even an intermediate collision step can enter a section whose
+    // blocks are loaded but whose entities have not started ticking. Keep a piloted
+    // ship in the entity tracker like its rider. This does not hold any chunk tickets.
+    @Override public boolean isAlwaysTicking() { return pilotedFlight; }
 
     @Override public boolean isPickable() { return !isRemoved(); }
     @Override public boolean canBeCollidedWith() { return true; }
@@ -334,6 +373,9 @@ public final class StarshipEntity extends Entity implements Shipyard.Vessel {
     @Override
     public void tick() {
         super.tick();
+        // Enable only from an actual tick: a newly spawned ship must first enter
+        // normal tracking, even if the pilot already boarded on a dimension change.
+        pilotedFlight=isInStarSpace() && getFirstPassenger() instanceof Player;
         if (transitionCooldown > 0) transitionCooldown--;
         if (warnCooldown > 0) warnCooldown--;
         if (laserCooldown > 0) laserCooldown--;
@@ -384,6 +426,10 @@ public final class StarshipEntity extends Entity implements Shipyard.Vessel {
             clearPilotInput();
         }
 
+        if (warpTarget != null) {
+            chargeWarp(pilot, pilot.serverLevel());
+            return;
+        }
         // Smooth aerospace orientation following pilot mouse look
         float yawDiff = Mth.wrapDegrees(targetYaw - getYRot());
         setYRot(getYRot() + yawDiff * 0.32f);
@@ -393,7 +439,14 @@ public final class StarshipEntity extends Entity implements Shipyard.Vessel {
 
         boolean inSpace = isInStarSpace();
         boolean hasFuel = getFuel() > 0 || pilot.isCreative();
-        boolean pulsing = inSpace && inputPulse && hasFuel && hold.integrity>=20;
+        boolean waking = warpTicks()<0;
+        if (waking) entityData.set(DATA_WARP, warpTicks()+1);
+        boolean requested = inSpace && !waking && inputPulse && hasFuel && hold.integrity>=20;
+        if (requested && ignitionTicks()==0)
+            emit(FxSounds.SHIP_IGNITION.get(), .40f, .88f);
+        int charge = requested ? Math.min(StarspaceMath.PULSE_TICKS, ignitionTicks()+1) : 0;
+        boolean pulsing = requested && ignitionTicks()==StarspaceMath.PULSE_TICKS;
+        entityData.set(DATA_IGNITION, charge);
         entityData.set(DATA_PULSE, pulsing);
 
         Vec3 look = Vec3.directionFromRotation(getXRot(), getYRot()).normalize();
@@ -403,52 +456,12 @@ public final class StarshipEntity extends Entity implements Shipyard.Vessel {
         Vec3 vel = getDeltaMovement();
         if (inSpace) {
             if(tickCount%100==0)FlightChart.updateInstruments(pilot);
-            var bodies = StarspaceMath.visible(StarshipNet.serverBodies(pilot.server), StarspaceMath.systemOf(getX()));
-            var locked = StarspaceMath.targetUnderReticle(bodies, getX(), getY(), getZ(), look.x, look.y, look.z, 11.0);
-            if (pulsing) {
-                Vec3 pulseDir = look;
-                // Gentle target lock guidance toward planet under reticle (current star system only)
-                if (locked.isPresent() && locked.get().landable()) {
-                    var target = locked.get();
-                    Vec3 toTarget = new Vec3(target.x() - getX(), target.y() - getY(), target.z() - getZ()).normalize();
-                    pulseDir = look.scale(0.82).add(toTarget.scale(0.18)).normalize();
-                }
-                double thrust = StarspaceMath.pulseThrust(Research.isUnlocked(pilot, Stellaris.TECH_GRAVITY)) * (hold.warpStabilizer ? 1.35 : 1.0);
-                vel = vel.scale(0.86).add(pulseDir.scale(thrust));
-                double maxPulse = (Research.isUnlocked(pilot, Stellaris.TECH_GRAVITY)
-                    ? 8.5 : StarspaceMath.PULSE_MAX_SPEED) * (hold.warpStabilizer ? 1.35 : 1.0);
-                if (vel.length() > maxPulse) {
-                    vel = vel.normalize().scale(maxPulse);
-                }
-                if (!pilot.isCreative() && tickCount % (hold.warpStabilizer ? 7 : 4) == 0) setFuel(getFuel() - 2);
-            } else {
-                Vec3 accel = Vec3.ZERO;
-                if (hasFuel || inputForward <= 0) {
-                    accel = accel.add(look.scale(inputForward * 0.16));
-                    accel = accel.add(right.scale(inputStrafe * 0.12));
-                    accel = accel.add(0, inputVertical * 0.12, 0);
-                }
-                vel = vel.scale(0.92).add(accel);
-                if (vel.length() > StarspaceMath.CRUISE_MAX_SPEED) {
-                    vel = vel.normalize().scale(StarspaceMath.CRUISE_MAX_SPEED);
-                }
-                if (!pilot.isCreative() && accel.lengthSqr() > 1e-4 && tickCount % 16 == 0) {
-                    setFuel(getFuel() - 1);
-                }
-            }
-            // Brake only inward motion. Reverse thrust, strafe and manual course changes remain available.
-            if(locked.isPresent()&&locked.get().landable()){
-                var target=locked.get();
-                var delta=new Vec3(target.x()-getX(),target.y()-getY(),target.z()-getZ());
-                double gap=delta.length()-target.atmoRadius();
-                if(gap<StarspaceMath.APPROACH_RANGE){
-                    Vec3 axis=delta.normalize();
-                    vel=vel.subtract(axis.scale(StarspaceMath.braking(gap,vel.dot(axis))));
-                }
-            }
-            // Soft altitude envelope in star_space
-            if (getY() < StarspaceMath.MIN_SPACE_Y && vel.y < 0) vel = new Vec3(vel.x, 0.2, vel.z);
-            if (getY() > StarspaceMath.MAX_SPACE_Y && vel.y > 0) vel = new Vec3(vel.x, -0.2, vel.z);
+            var bodies = StarshipNet.serverBodies(pilot.server);
+            if (waking) vel = vel.scale(.86);
+            else vel = spaceMotion(pilot, bodies, look, right, vel, hasFuel, pulsing);
+            // The altitude envelope lies inside the dimension, including the seated pilot.
+            double y = Math.clamp(getY()+vel.y, StarspaceMath.MIN_SPACE_Y, StarspaceMath.MAX_SPACE_Y);
+            vel = new Vec3(vel.x, y-getY(), vel.z);
         } else {
             // Planetary VTOL & atmospheric flight: W/S drive along the horizon, Space/Ctrl control altitude.
             // (Using the 3D look vector here made W dive into the floor when the camera aimed slightly down.)
@@ -471,8 +484,9 @@ public final class StarshipEntity extends Entity implements Shipyard.Vessel {
             if (!onGround() && inputVertical == 0 && inputForward == 0 && getReentryTicks() == 0) {
                 vel = new Vec3(vel.x, vel.y * 0.80, vel.z); // VTOL hover lock
             }
-            if (getReentryTicks() > 0 && vel.y > -0.45) {
-                vel = new Vec3(vel.x, Math.max(-0.95, vel.y - 0.04), vel.z);
+            if (getReentryTicks() > 0) {
+                double descent = -.34 - .85 * getReentryTicks()/90.0;
+                vel = new Vec3(vel.x, Mth.lerp(.32,vel.y,descent+inputVertical*.14),vel.z);
             }
             if (vel.length() > StarspaceMath.PLANET_MAX_SPEED) {
                 vel = vel.normalize().scale(StarspaceMath.PLANET_MAX_SPEED);
@@ -484,17 +498,13 @@ public final class StarshipEntity extends Entity implements Shipyard.Vessel {
         }
 
         if(inSpace)vel=route.approachLimit(pilot,vel);
-        setDeltaMovement(vel);
-        move(MoverType.SELF, vel);
-        if (level() instanceof ServerLevel sl) {
-            positionRider(pilot, Entity::setPos);
-            sl.getChunkSource().move(pilot);
-        }
-        if(horizontalCollision&&vel.horizontalDistanceSqr()>.94)hold.impact(pilot,inSpace?12:6);
-        if(verticalCollision&&vel.y<-.89)hold.impact(pilot,5);
+        Vec3 start = position();
+        moveHull(pilot, vel, inSpace);
+        var actual = position().subtract(start);
+        if (inSpace) updateEntryHeat(StarshipNet.serverBodies(pilot.server), actual);
         fallDistance = 0.0f;
         pilot.fallDistance = 0.0f;
-        entityData.set(DATA_SPEED, (int) Math.round(vel.length() * 20.0 * 100.0));
+        entityData.set(DATA_SPEED, (int) Math.round(actual.length()*2000));
 
         // Dimension transitions & space interactions
         if (transitionCooldown == 0 && level() instanceof ServerLevel serverLevel) {
@@ -506,11 +516,138 @@ public final class StarshipEntity extends Entity implements Shipyard.Vessel {
         }
     }
 
+    private Vec3 spaceMotion(ServerPlayer pilot, List<StarspaceMath.Body> bodies, Vec3 look, Vec3 right,
+                              Vec3 vel, boolean hasFuel, boolean pulsing) {
+        if (tickCount%20==0 || ignitionTicks()==1)
+            entityData.set(DATA_GRAVITY, Research.isUnlocked(pilot,Stellaris.TECH_GRAVITY));
+        double maximum = pulseLimit();
+        if (pulsing) {
+            var locked = StarspaceMath.targetUnderReticle(StarspaceMath.visible(bodies, StarspaceMath.systemOf(getX())),
+                getX(),getY(),getZ(),look.x,look.y,look.z,11);
+            if (locked.isPresent() && (locked.get().landable() || locked.get().gasGiant())) {
+                var b = locked.get();
+                var aim = new Vec3(b.x()-getX(),b.y()-getY(),b.z()-getZ()).normalize();
+                look = look.lerp(aim,.18).normalize();
+            }
+            double free = StarspaceMath.clearance(bodies,getX(),getY(),getZ());
+            double cap = StarspaceMath.gravityWellCap(free,maximum);
+            vel = vel.lerp(look.scale(maximum),StarspaceMath.pulseThrust(gravityDrive()));
+            if (vel.lengthSqr()>cap*cap) vel=vel.normalize().scale(cap);
+            if (!pilot.isCreative() && tickCount%(hold.warpStabilizer?7:4)==0) setFuel(getFuel()-2);
+        } else {
+            Vec3 accel = Vec3.ZERO;
+            if (hasFuel || inputForward <= 0)
+                accel = look.scale(inputForward*.16).add(right.scale(inputStrafe*.14)).add(0,inputVertical*.14,0);
+            // Bleed off residual pulse speed instead of clipping to cruise speed in a single tick.
+            double cap = Math.max(StarspaceMath.CRUISE_MAX_SPEED,vel.length()*.86);
+            vel=vel.scale(.94).add(accel);
+            if (vel.lengthSqr()>cap*cap) vel=vel.normalize().scale(cap);
+            if (!pilot.isCreative() && accel.lengthSqr()>1e-4 && tickCount%16==0) setFuel(getFuel()-1);
+        }
+        // Braking is independent of the reticle. Looking around during approach must not turn it off.
+        for (var b : bodies) {
+            double gap=b.distanceTo(getX(),getY(),getZ())-b.atmoRadius();
+            if (gap>=StarspaceMath.APPROACH_RANGE) continue;
+            Vec3 axis = new Vec3(b.x()-getX(),b.y()-getY(),b.z()-getZ()).normalize();
+            if (b.gasGiant()) gap+=b.atmoRadius()-b.radius()-12;
+            vel=vel.subtract(axis.scale(StarspaceMath.braking(gap,vel.dot(axis),maximum)));
+        }
+        return vel;
+    }
+
+    private void updateEntryHeat(List<StarspaceMath.Body> bodies, Vec3 motion) {
+        int heat=0;
+        for (var body:bodies) {
+            if (!body.landable()) continue;
+            double d=body.distanceTo(getX(),getY(),getZ());
+            double free=d-body.atmoRadius();
+            if (free>=StarspaceMath.FRICTION_SHELL) continue;
+            // The launch tangent is also inside this shell, but its radial velocity is outward.
+            if (motion.dot(new Vec3(body.x()-getX(),body.y()-getY(),body.z()-getZ())) <= .01*d) continue;
+            heat = Math.clamp(Math.round(100*(1-free/StarspaceMath.FRICTION_SHELL)),1,100);
+            break;
+        }
+        entityData.set(DATA_HEAT, heat);
+    }
+
+    private void moveHull(ServerPlayer pilot, Vec3 vel, boolean inSpace) {
+        var world = pilot.serverLevel();
+        if (inSpace && vel.lengthSqr()>.001) {
+            var path = getBoundingBox().expandTowards(vel);
+            var chunks = world.getChunkSource();
+            // More than a half-chunk per tick can outrun the moving player ticket. Give the
+            // server four ticks of lead time and let a changed course expire automatically.
+            if (vel.horizontalDistanceSqr()>64) {
+                var ahead=BlockPos.containing(position().add(vel.scale(4)));
+                if (world.getWorldBorder().isWithinBounds(ahead))
+                    chunks.addRegionTicket(APPROACH,new ChunkPos(ahead),3,getId());
+            }
+            // Collision queries skip absent chunks. Verify the actual sweep even after a sharp turn.
+            for(int x=Mth.floor(path.minX)>>4;x<=Mth.floor(path.maxX)>>4;x++)
+                for(int z=Mth.floor(path.minZ)>>4;z<=Mth.floor(path.maxZ)>>4;z++)
+                    if(chunks.getChunkNow(x,z)==null) world.getChunk(x,z);
+        }
+        int steps = inSpace ? Math.max(1,(int)Math.ceil(vel.length()/3.0)) : 1;
+        var step = vel.scale(1.0/steps);
+        setDeltaMovement(vel);
+        for(int i=0;i<steps;i++){
+            if (inSpace && world.getBlockCollisions(pilot,pilot.getBoundingBox().expandTowards(step)).iterator().hasNext()) {
+                setDeltaMovement(Vec3.ZERO);
+                break;
+            }
+            move(MoverType.SELF,step);
+            if (horizontalCollision||verticalCollision) {
+                if (horizontalCollision&&vel.horizontalDistanceSqr()>.94) hold.impact(pilot,inSpace?12:6);
+                if (verticalCollision&&vel.y<-.89) hold.impact(pilot,5);
+                break;
+            }
+            if (steps>1) positionRider(pilot,Entity::setPos);
+        }
+        positionRider(pilot,Entity::setPos);
+        world.getChunkSource().move(pilot);
+    }
+
+    // A lit chunk may enter the send queue after both the hull tick and the watch event.
+    // In 1.21.1 TrackedEntity calls this hook immediately before its isChunkTracked check,
+    // including checks triggered by player look packets between ticks. Leave vanilla's
+    // permission and view-distance checks intact and prioritise only the seated pilot.
+    @Override
+    public boolean broadcastToPlayer(ServerPlayer player) {
+        if (!super.broadcastToPlayer(player)) return false;
+        if (getFirstPassenger() == player && player.level() == level() && isInStarSpace()
+                && player.connection != null && player.server.isSameThread()) {
+            syncSeatChunk(player);
+        }
+        return true;
+    }
+
+    /**
+     * ChunkMap removes even a mounted pilot's ship if its chunk is still pending when
+     * tracking is updated. Prioritise only that one already watched, send-ready chunk.
+     * No extra view distance, new chunk request or change to other players' queues.
+     */
+    private void syncSeatChunk(ServerPlayer pilot) {
+        ChunkPos pos=chunkPosition();
+        var sender=pilot.connection.chunkSender;
+        if (!sender.isPending(pos.toLong()) || !pilot.getChunkTrackingView().contains(pos.x,pos.z)) return;
+        var world=pilot.serverLevel();
+        var chunk=world.getChunkSource().chunkMap.getChunkToSend(pos.toLong());
+        if (chunk==null) return;
+        var data=new ClientboundLevelChunkWithLightPacket(chunk,world.getLightEngine(),null,null);
+        var packet=chunk.getAuxLightManager(pos).sendLightDataTo(data);
+        // For a pending entry dropChunk only dequeues it. Never call it for a sent
+        // chunk, where it would instead unload the terrain on the client.
+        if (!sender.isPending(pos.toLong())) return;
+        sender.dropChunk(pilot,pos);
+        pilot.connection.send(packet);
+        EventHooks.fireChunkSent(pilot,chunk,world);
+    }
+
     boolean recoverHome(ServerPlayer pilot){return route.recover(pilot);}
 
     /** The beam only extracts valid asteroid material with a clear, protected path. */
     public boolean fireMiningLaser(ServerPlayer pilot) {
-        if (!(level() instanceof ServerLevel sl) || laserCooldown > 0) return false;
+        if (!(level() instanceof ServerLevel sl) || laserCooldown > 0 || warpTarget!=null) return false;
         if (!isInStarSpace() && !hold.pulseCannon) return false;
         int cost = hold.warpStabilizer ? 2 : 4;
         if (!pilot.isCreative() && getFuel() < cost) {
@@ -618,12 +755,15 @@ public final class StarshipEntity extends Entity implements Shipyard.Vessel {
         return simulated;
     }
 
-    /**
-     * Mid-game Space Warper Hyperdrive Jump (unlocked via Gravity Matrix):
-     * consumes 1 sencly:space_warper and warps straight to the outer approach of the locked 3D planet.
-     */
+    /** Press once to lock and charge. A second press cancels before the debit. */
     public boolean hyperdriveWarp(ServerPlayer pilot) {
-        if (!(level() instanceof ServerLevel sl) || !isInStarSpace() || warpCooldown > 0) return false;
+        if (!(level() instanceof ServerLevel sl) || !isInStarSpace() || warpCooldown > 0
+                || getFirstPassenger()!=pilot) return false;
+        if (warpTarget!=null) {
+            resetDrive();
+            FlightChart.tell(pilot,"warp_cancel");
+            return false;
+        }
         if (!pilot.isCreative() && !Research.isUnlocked(pilot, Stellaris.TECH_GRAVITY)) {
             FlightChart.tell(pilot,"warp_locked");
             return false;
@@ -650,65 +790,123 @@ public final class StarshipEntity extends Entity implements Shipyard.Vessel {
         return warpToTarget(pilot, sl, targetOpt.get());
     }
 
-    boolean warpToTarget(ServerPlayer pilot, ServerLevel sl, StarspaceMath.Body target) {
-        var targetKey = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(target.dimensionId()));
-        if (pilot.server.getLevel(targetKey) == null) {
+    private void resetDrive() {
+        warpTarget=null;
+        warpPilot=null;
+        entityData.set(DATA_WARP,0);
+        entityData.set(DATA_IGNITION,0);
+        entityData.set(DATA_PULSE,false);
+    }
+
+    private boolean warpReady(ServerPlayer pilot, StarspaceMath.Body target) {
+        if (!isInStarSpace() || getFirstPassenger()!=pilot || !target.landable()) return false;
+        if (!pilot.isCreative()) {
+            if (!Research.isUnlocked(pilot,Stellaris.TECH_GRAVITY)) {
+                FlightChart.tell(pilot,"warp_locked");
+                return false;
+            }
+            if (getFuel()<1) {
+                FlightChart.tell(pilot,"low_tank",1);
+                return false;
+            }
+            if (findWarper(pilot).isEmpty()) {
+                FlightChart.tell(pilot,"need_warper");
+                return false;
+            }
+        }
+        var key=ResourceKey.create(Registries.DIMENSION,ResourceLocation.parse(target.dimensionId()));
+        if (pilot.server.getLevel(key)==null || !StarshipNet.serverBodies(pilot.server).contains(target)) {
             FlightChart.tell(pilot,"unavailable");
             return false;
         }
-        double dist = target.distanceTo(getX(), getY(), getZ());
-        if (dist <= target.atmoRadius() + 55.0) {
+        return true;
+    }
+
+    boolean warpToTarget(ServerPlayer pilot, ServerLevel sl, StarspaceMath.Body target) {
+        if (warpTarget!=null || warpCooldown>0 || sl!=level() || !warpReady(pilot,target)) return false;
+        if (target.distanceTo(getX(),getY(),getZ())<=target.atmoRadius()+StarspaceMath.WARP_CLEARANCE) {
             FlightChart.tell(pilot,"warp_near",target.label());
             return false;
         }
-        if (!pilot.isCreative() && findWarper(pilot).isEmpty()) {
-            FlightChart.tell(pilot,"need_warper");
-            return false;
+        resetDrive();
+        entityData.set(DATA_HEAT,0);
+        warpPilot=pilot.getUUID();
+        warpCourse=pilot.getPersistentData().getInt("SenclyCourse");
+        warpTarget=target;
+        setDeltaMovement(Vec3.ZERO);
+        entityData.set(DATA_SPEED,0);
+        emit(FxSounds.SHIP_WARP_CHARGE.get(), .55f, .92f);
+        return true;
+    }
+
+    /** Freeze the destination, never reserve cargo. Revalidate the seat, route and exit before debiting. */
+    private void chargeWarp(ServerPlayer pilot, ServerLevel sl) {
+        if (!pilot.getUUID().equals(warpPilot) || pilot.getPersistentData().getInt("SenclyCourse")!=warpCourse) {
+            resetDrive();
+            FlightChart.tell(pilot,"warp_cancel");
+            return;
         }
-
-        Vec3 fromTarget = new Vec3(getX() - target.x(), getY() - target.y(), getZ() - target.z());
-        if (fromTarget.lengthSqr() < 1.0) fromTarget = new Vec3(0, 0, 1);
-        fromTarget = fromTarget.normalize();
-        double arriveDist = target.atmoRadius() + 38.0;
-        double destX = target.x() + fromTarget.x * arriveDist;
-        double destY = Mth.clamp(target.y() + fromTarget.y * arriveDist, StarspaceMath.MIN_SPACE_Y + 20.0, StarspaceMath.MAX_SPACE_Y - 20.0);
-        double destZ = target.z() + fromTarget.z * arriveDist;
-
-        if (!canWarpArrive(sl, new Vec3(destX, destY, destZ), pilot)) {
+        var target=warpTarget;
+        if (!warpReady(pilot,target)) {
+            resetDrive();
+            return;
+        }
+        var fromTarget = position().subtract(target.x(),target.y(),target.z()).normalize();
+        int ticks=warpTicks()+1;
+        float face=(float)Math.toDegrees(Math.atan2(fromTarget.x,-fromTarget.z));
+        float pitch=(float)Math.toDegrees(Math.asin(fromTarget.y));
+        setYRot(getYRot()+Mth.wrapDegrees(face-getYRot())*.28f);
+        setXRot(Mth.lerp(.28f,getXRot(),pitch));
+        entityData.set(DATA_ROLL,0);
+        positionRider(pilot,Entity::setPos);
+        if (ticks < StarspaceMath.WARP_TICKS) {
+            if (ticks==StarspaceMath.WARP_TICKS-6) {
+                var approach=new Vec3(target.x(),target.y(),target.z()).add(
+                    fromTarget.scale(target.atmoRadius()+StarspaceMath.WARP_CLEARANCE));
+                var point=BlockPos.containing(approach);
+                if (sl.getWorldBorder().isWithinBounds(point))
+                    sl.getChunkSource().addRegionTicket(APPROACH,new ChunkPos(point),3,getId());
+            }
+            entityData.set(DATA_WARP,ticks);
+            return;
+        }
+        resetDrive();
+        double arriveDist=target.atmoRadius()+StarspaceMath.WARP_CLEARANCE;
+        var exit = new Vec3(target.x(),target.y(),target.z()).add(fromTarget.scale(arriveDist));
+        if (exit.y<StarspaceMath.MIN_SPACE_Y || exit.y>StarspaceMath.MAX_SPACE_Y ||
+                !canWarpArrive(sl,exit,pilot)) {
             FlightChart.tell(pilot,"warp_blocked");
-            return false;
+            return;
         }
         if (!pilot.isCreative() && !consumeWarper(pilot)) {
             FlightChart.tell(pilot,"need_warper");
-            return false;
+            return;
         }
-
         // The warp is instantaneous. Observers hear their end of the jump. The pilot hears
         // both cues relative to the listener so teleporting cannot strand a sound at the origin.
         boolean audible = !FactoryMute.muted(sl, blockPosition());
-        StarshipNet.transit(pilot, audible && !FactoryMute.muted(sl, BlockPos.containing(destX,destY,destZ)));
+        StarshipNet.transit(pilot, audible && !FactoryMute.muted(sl, BlockPos.containing(exit.x,exit.y,exit.z)));
         if (audible) sl.playSound(pilot, blockPosition(), FxSounds.SHIP_WARP_CHARGE.get(), SoundSource.PLAYERS, .52f, 1f);
-        sl.sendParticles(ParticleTypes.PORTAL, getX(), getY() + 0.8, getZ(), 30, 1.2, 1.0, 1.2, 0.35);
-        setPos(destX,destY,destZ);
-        setDeltaMovement(fromTarget.scale(-.6));
-        float face=(float)Math.toDegrees(Math.atan2(fromTarget.x,-fromTarget.z));
-        float pitch=(float)Math.toDegrees(Math.asin(fromTarget.y));
-        setYRot(face);setXRot(pitch);targetYaw=face;targetPitch=pitch;
-        positionRider(pilot, Entity::setPos);
+        sl.sendParticles(ParticleTypes.REVERSE_PORTAL,getX(),getY()+.8,getZ(),36,1.4,.9,1.4,.22);
+        setPos(exit.x,exit.y,exit.z);
+        setDeltaMovement(fromTarget.scale(-2.4));
+        setYRot(face);setXRot(pitch);
+        clearPilotInput();
+        entityData.set(DATA_WARP,-StarspaceMath.WAKE_TICKS);
+        positionRider(pilot,Entity::setPos);
         sl.getChunkSource().move(pilot);
-        this.hasImpulse = true;
+        hasImpulse=true;
         pilot.connection.send(new net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket(this));
-        pilot.connection.teleport(destX,destY+SEAT_Y,destZ,face,pitch);
+        pilot.connection.teleport(pilot.getX(),pilot.getY(),pilot.getZ(),face,pitch);
         StarshipNet.syncPlayer(pilot);
-        warpCooldown = 60;
-        int destSlot = plan.sencly.SectorAtlas.slot(target.dimensionId());
-        if (destSlot >= 0) FlightChart.active(pilot, destSlot);
-        sl.sendParticles(ParticleTypes.END_ROD, destX, destY + 0.8, destZ, 32, 1.4, 1.0, 1.4, 0.12);
+        warpCooldown=60;
+        int slot=plan.sencly.SectorAtlas.slot(target.dimensionId());
+        if (slot>=0) FlightChart.active(pilot,slot);
+        sl.sendParticles(ParticleTypes.END_ROD,exit.x,exit.y+.8,exit.z,32,1.4,1,1.4,.12);
         if (!FactoryMute.muted(sl, blockPosition())) {
             sl.playSound(pilot, blockPosition(), FxSounds.SHIP_WARP_BOOM.get(), SoundSource.PLAYERS, .56f, 1f);
         }
         FlightChart.tell(pilot,"warped",target.label(),Math.round(arriveDist));
-        return true;
     }
 
     private boolean canWarpArrive(ServerLevel space, Vec3 dest, ServerPlayer pilot) {
@@ -796,6 +994,9 @@ public final class StarshipEntity extends Entity implements Shipyard.Vessel {
         nextShip.targetPitch = pitch;
         nextShip.transitionCooldown = 65;
         nextShip.entityData.set(DATA_REENTRY, reentryTicks);
+        // Preserve momentum through the airlock without drifting off the verified 9x9 landing column.
+        nextShip.setDeltaMovement(reentryTicks > 0 ? new Vec3(0,-1.2,0)
+            : Vec3.directionFromRotation(pitch,yaw).scale(1.35).add(0,.28,0));
         if (!dest.addFreshEntity(nextShip)) {
             FlightChart.tell(pilot,"transfer_fail");
             return false;

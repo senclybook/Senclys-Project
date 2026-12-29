@@ -34,13 +34,14 @@ final class FieldKit {
     static final DeferredItem<Wrench> WRENCH=Sencly.ITEMS.registerItem("wrench",Wrench::new);
     static final DeferredItem<Visor> VISOR=Sencly.ITEMS.registerItem("visor",p->new Visor(p,64));
     static final DeferredItem<Visor> VISOR2=Sencly.ITEMS.registerItem("visor_mk2",p->new Visor(p,96));
-    static final DeferredItem<Extractor> LASER=Sencly.ITEMS.registerItem("extractor",p->new Extractor(p,16,20,4000,100));
-    static final DeferredItem<Extractor> LASER2=Sencly.ITEMS.registerItem("extractor_mk2",p->new Extractor(p,32,10,12000,80));
+    static final DeferredItem<Extractor> LASER=Sencly.ITEMS.registerItem("extractor",p->new Extractor(p,16,20,4000,100,1));
+    static final DeferredItem<Extractor> LASER2=Sencly.ITEMS.registerItem("extractor_mk2",p->new Extractor(p,32,10,12000,80,3));
 
-    static final DeferredItem<Extractor> LASER3=Sencly.ITEMS.registerItem("extractor_mk3",p->new Extractor(p,48,5,32000,60));
+    static final DeferredItem<Extractor> LASER3=Sencly.ITEMS.registerItem("extractor_mk3",p->new Extractor(p,48,5,32000,60,5));
 
     static void register(IEventBus bus) {
         bus.addListener(FieldKit::capabilities);
+        bus.addListener(LaserWork::register);
     }
     private static void capabilities(RegisterCapabilitiesEvent event) {
         event.registerItem(Capabilities.EnergyStorage.ITEM,(stack,ctx)->new Battery(stack),LASER.get(),LASER2.get(),LASER3.get(),CELL.get());
@@ -202,10 +203,10 @@ final class FieldKit {
         @Override public boolean canExtract() { return stack.getItem() instanceof Cell; }
     }
     static final class Extractor extends Item {
-        final int range,period,capacity,cost;
-        Extractor(Properties props,int range,int period,int capacity,int cost) {
+        final int range,period,capacity,cost,width;
+        Extractor(Properties props,int range,int period,int capacity,int cost,int width) {
             super(props.durability(range*40+1));
-            this.range=range; this.period=period; this.capacity=capacity; this.cost=cost;
+            this.range=range; this.period=period; this.capacity=capacity; this.cost=cost; this.width=width;
         }
         @Override public boolean isBarVisible(ItemStack s) { return true; }
         @Override public int getBarWidth(ItemStack s) { return Math.round(13f*new Battery(s).getEnergyStored()/capacity); }
@@ -213,7 +214,12 @@ final class FieldKit {
         @Override public void appendHoverText(ItemStack s,TooltipContext ctx,List<Component> out,TooltipFlag f) {
             out.add(Component.translatable("gear.sencly.charge",new Battery(s).getEnergyStored(),capacity,cost).withStyle(ChatFormatting.AQUA));
             WorkshopGear.condition(s,out);
-            ItemHints.append(out, range > 32 ? "extractor_mk3" : range > 16 ? "extractor_mk2" : "extractor", range, 20 / period);
+            ItemHints.append(out, width==5 ? "extractor_mk3" : width==3 ? "extractor_mk2" : "extractor", range, 20 / period);
+            if(width>1) {
+                out.add(tr("laser.setting",LaserWork.mode(s).label(width),Component.keybind("key.sencly.extractor_mode")).withStyle(ChatFormatting.GOLD));
+                out.add(tr("laser.controls").withStyle(ChatFormatting.GRAY));
+                if(width==5) out.add(tr("laser.grade_help").withStyle(ChatFormatting.GRAY));
+            }
         }
         @Override public int getUseDuration(ItemStack stack,LivingEntity user) { return 72000; }
         @Override public InteractionResult useOn(UseOnContext c) {
@@ -270,18 +276,33 @@ final class FieldKit {
                 if(!l.isClientSide) note(p,p.mayBuild()?"low":"mode");
                 return InteractionResultHolder.fail(stack);
             }
+            if(LaserWork.mode(stack)!=LaserWork.Mode.POINT && p instanceof ServerPlayer server
+                    && !LaserWork.begin(server,this,stack)) return InteractionResultHolder.fail(stack);
             p.startUsingItem(hand);
             return InteractionResultHolder.consume(stack);
         }
-        private static void note(Player p,String key,Object... args) {
+        @Override public void releaseUsing(ItemStack stack,Level level,LivingEntity user,int left) {
+            if(user instanceof ServerPlayer p && LaserWork.mode(stack)!=LaserWork.Mode.POINT)
+                LaserWork.release(p,this,stack,getUseDuration(stack,user)-left);
+        }
+        static void note(Player p,String key,Object... args) {
             p.displayClientMessage(tr("laser."+key,args).withStyle(ChatFormatting.AQUA),true);
         }
+        @Override public boolean canAttackBlock(BlockState state,Level level,BlockPos pos,Player p) {
+            // The area head is a powered tool. Ordinary left clicks cannot use its extra harvest rules.
+            return LaserWork.mode(p.getMainHandItem())==LaserWork.Mode.POINT || p.isUsingItem();
+        }
         @Override public boolean isCorrectToolForDrops(ItemStack stack,BlockState state) {
+            return canMineOre(state) || (LaserWork.mode(stack)!=LaserWork.Mode.POINT
+                && state.is(LaserPlot.TERRAIN) && !state.is(BlockTags.INCORRECT_FOR_DIAMOND_TOOL));
+        }
+        boolean canMineOre(BlockState state) {
             return state.is(Tags.Blocks.ORES) && state.is(BlockTags.MINEABLE_WITH_PICKAXE) &&
-                !state.is(range>16?BlockTags.INCORRECT_FOR_DIAMOND_TOOL:BlockTags.INCORRECT_FOR_IRON_TOOL);
+                !state.is(width>1?BlockTags.INCORRECT_FOR_DIAMOND_TOOL:BlockTags.INCORRECT_FOR_IRON_TOOL);
         }
         @Override public void onUseTick(Level level,LivingEntity user,ItemStack stack,int left) {
             if(level.isClientSide || !(user instanceof Player p) || !p.mayBuild() || p.isSpectator() || p.getMainHandItem()!=stack) return;
+            if(LaserWork.mode(stack)!=LaserWork.Mode.POINT) return;
             int elapsed=getUseDuration(stack,p)-left;
             var hit=p.pick(range,0,false);
             if(!(hit instanceof BlockHitResult block) || hit.getType()!=HitResult.Type.BLOCK) {
@@ -291,14 +312,14 @@ final class FieldKit {
             BlockPos at=block.getBlockPos();
             if(!level.hasChunkAt(at)) return;
             var state=level.getBlockState(at);
-            if(!(state.getBlock() instanceof Industry.Deposit) && !isCorrectToolForDrops(stack,state)) {
+            if(!(state.getBlock() instanceof Industry.Deposit) && !canMineOre(state)) {
                 if(elapsed%20==0) note(p,"blocked");
                 return;
             }
             if(elapsed%period!=0 || !(p instanceof ServerPlayer server)) return;
             var battery=new Battery(stack);
-            if(WorkshopGear.wornOut(stack)||battery.getEnergyStored()<cost || !level.mayInteract(p,at) ||
-                    !level.getWorldBorder().isWithinBounds(at)) { p.stopUsingItem(); return; }
+            if(WorkshopGear.wornOut(stack)||battery.getEnergyStored()<cost ||
+                    !plan.sencly.multiblock.MultiblockHost.editAllowed(server,at)) { p.stopUsingItem(); return; }
             if(state.getBlock() instanceof Industry.Deposit deposit) {
                 Item material=deposit.material();
                 if(material==Items.AIR) {

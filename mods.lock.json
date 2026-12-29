@@ -163,12 +163,6 @@
     "url": "https://cdn.modrinth.com/data/gvQqBUqZ/versions/DDUrRVCA/lithium-neoforge-0.15.4+mc1.21.1.jar",
     "side": "both"
   },
-  "ftbultimine": {
-    "file": "ftb-ultimine-neoforge-2101.1.9.jar",
-    "sha256": "543e04a01b8c6bb4767db8ef430303082c8843d38864dd651531b7790d2907cc",
-    "url": "https://maven.ftb.dev/releases/dev/ftb/mods/ftb-ultimine-neoforge/2101.1.9/ftb-ultimine-neoforge-2101.1.9.jar",
-    "side": "both"
-  },
   "constructionsticks": {
     "file": "ConstructionSticks-1.21.1-1.5.1.jar",
     "sha256": "de65ed362e6026ede6a9e7de931c190676557d203be3c367c6140e5cdffe526f",

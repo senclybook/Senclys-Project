@@ -1,5 +1,9 @@
 package plan.sencly;
 
+import com.google.gson.JsonParser;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
@@ -9,7 +13,29 @@ public final class BeamShapeTest {
         if (!ok) throw new AssertionError(msg);
     }
 
-    public static void main(String[] args) {
+    // Check the actual front of the glass, not the protective prongs extending past it.
+    private static void checkEmitter(String name, int width, String glass) throws IOException {
+        var file = Path.of("src/main/resources/assets/sencly/models/item/gear/physical", name + ".json");
+        var model = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+        int found = 0;
+        for (var element : model.getAsJsonArray("elements")) {
+            var part = element.getAsJsonObject();
+            var face = part.getAsJsonObject("faces").getAsJsonObject("north");
+            if (face == null || !glass.equals(face.get("texture").getAsString())) continue;
+            var lo = part.getAsJsonArray("from");
+            var hi = part.getAsJsonArray("to");
+            var expected = new Vector4f((lo.get(0).getAsFloat() + hi.get(0).getAsFloat()) / 32f,
+                (lo.get(1).getAsFloat() + hi.get(1).getAsFloat()) / 32f, lo.get(2).getAsFloat() / 16f, 1f);
+            check(expected.equals(BeamShape.aperture(width), 1e-5f), name + " laser missed its emitter");
+            found++;
+        }
+        check(found == 1, name + " needs one front lens");
+    }
+
+    public static void main(String[] args) throws IOException {
+        checkEmitter("extractor", 1, "#iris");
+        checkEmitter("extractor_mk2", 3, "#iris");
+        checkEmitter("extractor_mk3", 5, "#prism");
         // Verify unprojectNdc maps any (ndcX, ndcY) across arbitrary world FOV, aspect ratio, depth, and camera orientation
         // back to the exact same screen pixel (< 1e-4 NDC error) when transformed by worldProjection * worldModelView.
         float[] fovs = {50f, 70f, 90f, 110f};

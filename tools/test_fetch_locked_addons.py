@@ -13,7 +13,7 @@ import fetch_locked_addons as fetch
 class LockedAddonsTest(unittest.TestCase):
     def test_locked_sources(self):
         items = list(fetch.entries())
-        self.assertEqual(len(items), 15)
+        self.assertEqual(len(items), 14)
         for name, url, expected, sha512 in items:
             self.assertTrue(fetch.valid_url(url))
             self.assertEqual(len(expected), 64)

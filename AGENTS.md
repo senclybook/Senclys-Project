@@ -56,7 +56,7 @@
    - 拒绝臃肿无用的中间道具和过多快捷键；开局存储直接引导**工业仓库 Mk.I**（不使用原版木桶），保持已移除采运手册与开局调度器/找矿功能的精简开局；
    - 任务书保持 6 章完整成长弧（当前主线 284 任务：库存识别成品＋严格里程碑）；新增或改动任务必须遵循 `tools/story.py` 的 3 字段中文格式（`spec|zh|copy`）。
 7. **配套第三方模组生态**：
-   - 已锁定并集成：`ModernUI`（矢量中文字体 + `pack/config/ModernUI/`）、`ImmediatelyFast`、`EntityCulling`、`Lithium`、`FTB Ultimine`、`Construction Sticks`、`ElevatorMod` 等；
+   - 已锁定并集成：`ModernUI`（矢量中文字体 + `pack/config/ModernUI/`）、`ImmediatelyFast`、`EntityCulling`、`Lithium`、`Wick`（纯客户端动态光源）、`Construction Sticks`、`ElevatorMod` 等（原 `FTB Ultimine` 已由自研动力激光范围采集/平整地形替代）；
    - 新增纯客户端模组必须同步登记到 `mods.lock.json`、`tools/fetch_locked_addons.py`、`tools/test_fetch_locked_addons.py` 与 `tools/harness.py` 的 `CLIENT_ONLY`（确保专用服不加载客户端模组）。
 
 ---

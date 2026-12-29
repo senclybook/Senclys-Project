@@ -10,6 +10,16 @@ final class BeamShape {
     static final float NOZZLE_Y = (32.0f - 3.5f) / 32.0f;
     static final float NOZZLE_Z = 0.5f;
 
+    // Front face centres in the same 16-unit space as the baked winding, cooler and prism.
+    static Vector4f aperture(int width) {
+        return switch(width) {
+            case 1 -> new Vector4f(.5f,12f/16,.5f/16,1);
+            case 3 -> new Vector4f(.5f,12.25f/16,-4f/16,1);
+            case 5 -> new Vector4f(.5f,12.5f/16,-6.5f/16,1);
+            default -> throw new IllegalArgumentException("Unknown extractor head "+width);
+        };
+    }
+
     interface Sink { void quad(Vec3 a,Vec3 b,Vec3 c,Vec3 d,int color); }
 
     // Third-person world-space fallback matching the extended hand/nozzle position.

@@ -2688,6 +2688,8 @@
   "giant.sencly.hydrogen_giant": "气态巨星 · 氢气 / 重氢（可部署轨道采集器）",
   "giant.sencly.ice_giant": "冰巨星 · 氢气 / 可燃冰（可部署轨道采集器）",
   "cockpit.sencly.collector": "抵达采集轨道后右键部署采集器",
+  "cockpit.sencly.collector_ready": "已入轨 · 右键轨道采集器即可部署",
+  "cockpit.sencly.collector_range": "距部署轨道 %s · 靠近后右键部署",
   "item.sencly.orbital_collector": "轨道采集器",
   "tip.sencly.orbital_collector": "飞到气态巨星或冰巨星的赤道附近，右键部署。每颗星最多 8 台。",
   "tip.sencly.orbital_collector.2": "自动采集氢气、重氢或可燃冰，星际港可派货船运回。",

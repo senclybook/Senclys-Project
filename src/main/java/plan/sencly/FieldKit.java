@@ -346,7 +346,8 @@ final class FieldKit {
                     new net.minecraft.core.particles.BlockParticleOption(net.minecraft.core.particles.ParticleTypes.BLOCK,state),
                     false,face.x,face.y,face.z,5,.018,.018,.018,.065);
             }
-            level.playSound(null,at,SoundEvents.AMETHYST_BLOCK_HIT,SoundSource.BLOCKS,.5f,1.55f);
+            if(!FactoryMute.muted(level,at))
+                level.playSound(null,at,FxSounds.LASER_BEAM.get(),SoundSource.BLOCKS,.28f,1.22f);
             note(p,"done",battery.getEnergyStored(),capacity);
             if(battery.getEnergyStored()<cost||WorkshopGear.wornOut(stack)) p.stopUsingItem();
         }

@@ -32,10 +32,16 @@ public final class Wreck {
     private final ServerLevel world;
     private final BlockPos base;
     private final Direction front;
-    private static final Block HULL=Blocks.LIGHT_GRAY_CONCRETE, EDGE=Blocks.GRAY_CONCRETE,
-        STRIPE=Blocks.ORANGE_CONCRETE, DECK=Blocks.POLISHED_DEEPSLATE, LAMP=Blocks.SHROOMLIGHT;
+    private static Block senclyBlock(String id, Block fallback) {
+        return BuiltInRegistries.BLOCK.getOptional(ResourceLocation.fromNamespaceAndPath("sencly", id)).orElse(fallback);
+    }
+    private static Block hullBlock() { return senclyBlock("clean_casing", Blocks.WHITE_CONCRETE); }
+    private static Block edgeBlock() { return senclyBlock("dyson_casing", Blocks.POLISHED_DEEPSLATE); }
+    private static Block stripeBlock() { return senclyBlock("service_panel", Blocks.ORANGE_CONCRETE); }
+    private static Block deckBlock() { return senclyBlock("load_beam", Blocks.POLISHED_DEEPSLATE); }
+    private static Block lampBlock() { return senclyBlock("guidance_beacon", Blocks.SEA_LANTERN); }
     static Block create(String id) {
-        return BuiltInRegistries.BLOCK.getOptional(ResourceLocation.fromNamespaceAndPath("create",id)).orElse(EDGE);
+        return BuiltInRegistries.BLOCK.getOptional(ResourceLocation.fromNamespaceAndPath("create",id)).orElse(edgeBlock());
     }
     private Wreck(ServerLevel world,BlockPos base,Direction front) {
         this.world=world;
@@ -292,14 +298,15 @@ public final class Wreck {
         if(shell==Shell.FUSELAGE) hull();
         else if(shell==Shell.CABIN) cabin();
         else {
-            place(0,1,0,STRIPE);
-            place(0,2,0,Blocks.SEA_LANTERN);
+            place(0,1,0,stripeBlock());
+            place(0,2,0,lampBlock());
         }
         return true;
     }
     private void cabin() {
+        var HULL=hullBlock(); var EDGE=edgeBlock(); var STRIPE=stripeBlock(); var DECK=deckBlock(); var LAMP=lampBlock();
         // A detached rescue hatch remains readable even where a full fuselage would cut into a hill.
-        place(0,2,0,Blocks.SEA_LANTERN);
+        place(0,2,0,LAMP);
         for(int x=-2;x<=2;x++) {
             for(int z=1;z<=3;z++) {
                 place(x,0,z,DECK);
@@ -334,6 +341,7 @@ public final class Wreck {
         return world.setBlock(p,state,Block.UPDATE_CLIENTS);
     }
     private void brace(int x,int z,int top) {
+        var DECK=deckBlock();
         for(int y=top;y>=-4;y--) {
             var p=point(x,y,z);
             if(!world.hasChunkAt(p) || !open(world.getBlockState(p))) break;
@@ -342,8 +350,9 @@ public final class Wreck {
     }
 
     private void hull() {
-        var steel=create("industrial_iron_block");
-        var machine=create("andesite_casing");
+        var HULL=hullBlock(); var EDGE=edgeBlock(); var STRIPE=stripeBlock(); var DECK=deckBlock(); var LAMP=lampBlock();
+        var steel=senclyBlock("dyson_casing",create("industrial_iron_block"));
+        var machine=senclyBlock("machine_casing",create("andesite_casing"));
         for(int z=1;z<=10;z++) {
             int span=z>7?3:4;
             for(int x=-span;x<=span;x++) {
@@ -383,7 +392,7 @@ public final class Wreck {
             for(int y=1;y<=2;y++) place(s,y,0,STRIPE);
             place(s,0,0,DECK);
         }
-        place(0,2,0,Blocks.SEA_LANTERN);
+        place(0,2,0,LAMP);
         for(int x=-2;x<=2;x++) place(x,4,1,Math.abs(x)==2?LAMP:EDGE);
         for(int x=-3;x<=3;x++) for(int y=1;y<=3;y++)
             place(x,y,6,y==2 && Math.abs(x)<3?machine:EDGE);

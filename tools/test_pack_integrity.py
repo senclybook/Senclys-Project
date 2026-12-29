@@ -175,6 +175,9 @@ class Pack(unittest.TestCase):
         self.assertEqual([], core_mixins, f"sencly-core must remain 100% Mixin-free: {core_mixins}")
         for rel in (
             "src/main/java/plan/sencly/PowerWireHud.java",
+            "src/main/java/plan/sencly/ControlDeck.java",
+            "src/main/java/plan/sencly/LandmarkRenderer.java",
+            "src/main/java/plan/sencly/multiblock/IndustrialShells.java",
             "src/main/java/plan/sencly/multiblock/MultiblockPreviewRenderer.java",
             "modules/stellaris/src/main/java/plan/sencly/stellaris/StarshipClient.java",
             "modules/arrival/src/main/java/plan/sencly/arrival/Opening.java",

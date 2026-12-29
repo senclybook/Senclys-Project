@@ -22,6 +22,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.ChunkRenderTypeSet;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
@@ -201,6 +202,16 @@ public final class IndustrialShells {
             var block = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(panel.block()));
             next.put(pos.asLong(), new Skin(site, block, site.turn, normal, panel));
         }
+    }
+
+    @SubscribeEvent
+    public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
+        world = null;
+        sites.clear();
+        discovered.clear();
+        ShellSweep.clear();
+        view = new Long2ObjectOpenHashMap<>();
+        ticks = 0;
     }
 
     @SubscribeEvent

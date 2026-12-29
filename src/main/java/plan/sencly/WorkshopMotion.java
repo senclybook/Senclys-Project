@@ -6,19 +6,26 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.util.Mth;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
+import plan.sencly.multiblock.MultiblockBlocks;
+import plan.sencly.multiblock.MultiblockBlueprint.Role;
 import static plan.sencly.WorkshopParts.part;
 
 /** Local axes match WorkshopShapes. The drive paths are reserved by AIR slots in the blueprint. */
 final class WorkshopMotion {
     private WorkshopMotion(){}
-    private static final Block BODY=Blocks.POLISHED_DEEPSLATE,STEEL=Blocks.LIGHT_GRAY_CONCRETE,
-        GUIDE=Blocks.ORANGE_CONCRETE,ICE=Blocks.SEA_LANTERN,HOT=Blocks.SHROOMLIGHT;
+    private static Block body(){return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("sencly","dyson_casing"));}
+    private static Block steel(){return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("sencly","clean_casing"));}
+    private static Block guide(){return MultiblockBlocks.KIT.get(Role.SERVICE).get();}
+    private static Block ice(){return MultiblockBlocks.KIT.get(Role.GUIDE).get();}
+    private static Block hot(){return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("sencly","focus_array"));}
     private static final int LIT=LightTexture.FULL_BRIGHT;
 
     static void render(ProcessPlant machine,float time,PoseStack pose,MultiBufferSource buf,int light,
                        int overlay,boolean working){
+        Block BODY=body(), STEEL=steel(), GUIDE=guide(), ICE=ice(), HOT=hot();
         int count=machine.builtBays;
         for(int bay=0;bay<count;bay++){
             boolean driven=working&&(bay==0||machine.rearDrive);

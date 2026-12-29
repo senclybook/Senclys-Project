@@ -21,10 +21,10 @@ public record OpeningCue(BlockPos wreck) implements CustomPacketPayload {
 
     record Caption(float from, float to, Component text) {}
     static final List<Caption> CAPTIONS=List.of(
-        new Caption(.22f,1.86f,Component.translatable("arrival.sencly.airlock")),
-        new Caption(1.93f,4.10f,Component.translatable("arrival.sencly.escape")),
-        new Caption(4.44f,6.30f,Component.translatable("arrival.sencly.silence")),
-        new Caption(6.96f,8.70f,Component.translatable("arrival.sencly.contact"))
+        new Caption(.35f,2.10f,Component.translatable("arrival.sencly.airlock")),
+        new Caption(2.25f,4.10f,Component.translatable("arrival.sencly.escape")),
+        new Caption(4.25f,6.05f,Component.translatable("arrival.sencly.silence")),
+        new Caption(6.65f,8.20f,Component.translatable("arrival.sencly.contact"))
     );
     static final Component SKIP=Component.translatable("arrival.sencly.skip");
 

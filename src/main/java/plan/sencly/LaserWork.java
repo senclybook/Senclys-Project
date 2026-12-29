@@ -136,7 +136,8 @@ final class LaserWork {
             done++;
         }
         if(done>0) {
-            level.playSound(null,plot.origin(),SoundEvents.AMETHYST_BLOCK_HIT,SoundSource.BLOCKS,.65f,1.15f);
+            if(!FactoryMute.muted(level,plot.origin()))
+                level.playSound(null,plot.origin(),FxSounds.LASER_BEAM.get(),SoundSource.BLOCKS,.36f,1.08f);
             p.getCooldowns().addCooldown(tool,4);
         }
         note(p,done==plot.steps().size()?"complete":"interrupted",done,done*tool.cost);

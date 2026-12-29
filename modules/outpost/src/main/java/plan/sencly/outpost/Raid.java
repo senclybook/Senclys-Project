@@ -292,6 +292,8 @@ public final class Raid {
                 }
             }
             level.sendParticles(ParticleTypes.FIREWORK, front.getX() + 0.5, front.getY() + 1.5, front.getZ() + 0.5, 45, 0.6, 0.5, 0.6, 0.16);
+            if (!plan.sencly.FactoryMute.muted(level, front))
+                level.playSound(null, front, plan.sencly.FxSounds.TECH_COMPLETE.get(), net.minecraft.sounds.SoundSource.BLOCKS, .65f, 1.04f);
         }
         for (ServerPlayer p : level.players()) if (p.getUUID().equals(commander) || p.distanceToSqr(Vec3.atCenterOf(front)) <= 40*40) tell(p, message);
     }

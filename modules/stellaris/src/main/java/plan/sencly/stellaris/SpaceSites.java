@@ -48,6 +48,11 @@ final class SpaceSites {
     // Keep v4 station flags and structures intact. New coordinates need their own placement IDs.
     private static final int OBSERVATION_DECK_BASE = 5000, LEGACY_DECK_BASE = 2000;
 
+    private static BlockState senclyState(String id, Block fallback) {
+        return BuiltInRegistries.BLOCK.getOptional(ResourceLocation.fromNamespaceAndPath("sencly", id))
+            .orElse(fallback).defaultBlockState();
+    }
+
     /**
      * Lazily materializes the physical Solar Orbital Observation Deck once per save
      * at (DECK_X, DECK_Y, DECK_Z) overlooking the central Sun & live 3D Dyson Sphere megastructure.
@@ -61,16 +66,16 @@ final class SpaceSites {
         int by = (int) Math.round(StarspaceMath.DECK_Y);
         int bz = (int) Math.round(StarspaceMath.DECK_Z);
 
-        BlockState deckTile = Blocks.DEEPSLATE_TILES.defaultBlockState();
-        BlockState deckArmor = Blocks.POLISHED_DEEPSLATE.defaultBlockState();
-        BlockState deckBrick = Blocks.DEEPSLATE_BRICKS.defaultBlockState();
+        BlockState deckTile = senclyState("clean_casing", Blocks.WHITE_CONCRETE);
+        BlockState deckArmor = senclyState("machine_casing", Blocks.POLISHED_DEEPSLATE);
+        BlockState deckBrick = senclyState("load_beam", Blocks.DEEPSLATE_BRICKS);
         BlockState deckSlab = Blocks.POLISHED_DEEPSLATE_SLAB.defaultBlockState();
         BlockState rail = Blocks.IRON_BARS.defaultBlockState();
         BlockState glass = Blocks.LIGHT_BLUE_STAINED_GLASS_PANE.defaultBlockState();
-        BlockState warmLight = Blocks.SHROOMLIGHT.defaultBlockState();
-        BlockState cyanLight = Blocks.SEA_LANTERN.defaultBlockState();
-        BlockState dysonCasing = Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState();
-        BlockState machineCasing = Blocks.POLISHED_DEEPSLATE.defaultBlockState();
+        BlockState warmLight = senclyState("service_panel", Blocks.ORANGE_CONCRETE);
+        BlockState cyanLight = senclyState("guidance_beacon", Blocks.SEA_LANTERN);
+        BlockState dysonCasing = senclyState("dyson_casing", Blocks.POLISHED_BLACKSTONE_BRICKS);
+        BlockState machineCasing = senclyState("clean_casing", Blocks.WHITE_CONCRETE);
 
         // 1. Starship Landing Pad (13x11 at dz = -14..-4, top at y = by - 1)
         for (int dx = -6; dx <= 6; dx++) {
@@ -157,18 +162,19 @@ final class SpaceSites {
 
     private static void placeDerelictFreighter(ServerLevel space, int bx, int by, int bz, int system, long seed) {
         Random rng = new Random(seed);
-        BlockState hull = Blocks.POLISHED_DEEPSLATE.defaultBlockState();
-        BlockState rib = Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState();
+        BlockState hull = senclyState("clean_casing", Blocks.WHITE_CONCRETE);
+        BlockState rib = senclyState("dyson_casing", Blocks.POLISHED_BLACKSTONE_BRICKS);
+        BlockState trim = senclyState("service_panel", Blocks.ORANGE_CONCRETE);
         BlockState glass = Blocks.CYAN_STAINED_GLASS.defaultBlockState();
-        BlockState beacon = Blocks.SHROOMLIGHT.defaultBlockState();
-        // 13x5x7 broken freighter hull floating in star_space
+        BlockState beacon = senclyState("guidance_beacon", Blocks.SEA_LANTERN);
+        // 13x5x7 broken white-orange freighter hull floating in star_space
         for (int dx = -6; dx <= 6; dx++) {
             for (int dz = -3; dz <= 3; dz++) {
                 boolean rim = Math.abs(dx) == 6 || Math.abs(dz) == 3;
                 if (rng.nextInt(12) == 0 && Math.abs(dx) > 2) continue; // battle damage hull breach
                 setDeckBlock(space, bx + dx, by, bz + dz, rim ? rib : hull);
                 if (rim && (dx % 3 == 0 || Math.abs(dx) == 6)) {
-                    setDeckBlock(space, bx + dx, by + 1, bz + dz, rib);
+                    setDeckBlock(space, bx + dx, by + 1, bz + dz, Math.abs(dx) == 3 ? trim : rib);
                     setDeckBlock(space, bx + dx, by + 2, bz + dz, rib);
                 }
                 if (Math.abs(dx) <= 4 && Math.abs(dz) <= 2 && rng.nextInt(5) != 0) {
@@ -179,7 +185,7 @@ final class SpaceSites {
         // Distress beacons at fore and aft
         setDeckBlock(space, bx - 6, by + 3, bz, beacon);
         setDeckBlock(space, bx + 6, by + 3, bz, beacon);
-        setDeckBlock(space, bx, by + 4, bz, Blocks.SEA_LANTERN.defaultBlockState());
+        setDeckBlock(space, bx, by + 4, bz, beacon);
         // Salvage vault crate inside the freighter hold
         PlanetStructures.placeSalvageCrate(space, bx, by + 1, bz, Math.max(1, system), rng, PlanetStructures.TAG_SPACE_SALVAGE);
     }

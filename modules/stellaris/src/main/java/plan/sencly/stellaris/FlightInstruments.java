@@ -376,8 +376,17 @@ final class FlightInstruments{
                     c4=0xFFFFBA65;
                 }
             } else if (t.gasGiant()) {
-                r4=tr("collector");
-                c4 = 0xFF7BFFB0;
+                var giant=atlas==null?null:atlas.gasGiant(curSys).orElse(null);
+                if(giant!=null&&dist<=giant.deployRadius()){
+                    r4=tr("collector_ready");
+                    c4=0xFF63F7D4;
+                }else if(giant!=null){
+                    r4=tr("collector_range",length(dist-giant.deployRadius()));
+                    c4=0xFFFFD088;
+                }else{
+                    r4=tr("collector");
+                    c4=0xFF7BFFB0;
+                }
                 if(survey!=null)r5=NavText.collectors(survey,curSys).getString();
             } else {
                 r4=tr("avoid");

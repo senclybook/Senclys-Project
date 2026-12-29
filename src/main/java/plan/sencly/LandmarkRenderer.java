@@ -44,6 +44,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
@@ -82,6 +83,7 @@ public final class LandmarkRenderer<T extends LandmarkController> implements Blo
     }
     @SubscribeEvent public static void bake(ModelEvent.ModifyBakingResult event) { LandmarkFinish.bake(event); }
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) { LandmarkFinish.tick(); }
+    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { LandmarkFinish.clear(); }
 
     /** Only solids write depth. Coloured plasma filters the sky before the additive highlights. */
     private static final class Pass extends RenderStateShard {
@@ -1045,6 +1047,12 @@ final class LandmarkFinish {
         if (finish == null || finish.assembled < 0) return -1;
         long age = unit.getLevel().getGameTime() - finish.assembled;
         return age >= 0 && age < 32 ? (age + partial)/32f : -1;
+    }
+
+    static void clear() {
+        live.clear();
+        panels = new Long2ObjectOpenHashMap<>();
+        LandmarkController.CLIENT_HUBS.clear();
     }
 
     // A null finish means that this client actually saw the site under construction.

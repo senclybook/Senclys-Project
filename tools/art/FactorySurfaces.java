@@ -222,12 +222,24 @@ final class FactorySurfaces {
         begin(1);bar(0,0,64,64,TI);
         for(int y=0;y<64;y+=16)band(0,y+1,64,14);
         save("safety");
-        frame();plate(5,5,54,54,5,SLATE);
-        plate(5,5,54,8,2,ORANGE);plate(5,51,54,8,2,ORANGE);
-        for(int y:new int[]{6,52})bar(14,y,36,2,PEARL);
-        for(int x:new int[]{8,53})bar(x,18,3,28,WHITE);
-        for(int x=0;x<=10;x++)bar(23+x,22,1,20,x<5?VOID:SNOW);
-        for(int j=0;j<9;j++)bar(33+j,22+j,1,2*(10-j),SNOW);
+        // Sleek architectural matte dark-titanium landing-pad / factory plaza deck (berth_deck top)
+        begin(1);
+        int apBase=mix(RAIL,SLATE,.28), apSeam=mix(GRAPHITE,TI,.30), apLit=mix(SLATE,ALLOY,.36);
+        int apMid=mix(apBase,TI,.25);
+        for(int y=0;y<64;y++)for(int x=0;x<64;x++){
+            int c=mix(apBase,y<30?apLit:apMid,Math.abs(30-y)*.004);
+            if((y&7)==0)c=mix(c,apMid,.07);
+            pixel(x,y,c);
+        }
+        // Hairline 1 px architectural expansion seam & subtle beveled catch-light
+        bar(0,0,64,1,apSeam);bar(0,0,1,64,apSeam);
+        bar(0,63,64,1,apSeam);bar(63,0,1,64,apSeam);
+        bar(1,1,62,1,apLit);bar(1,1,1,62,apLit);
+        // Subtle recessed inner deck seam & minimalist micro corner alignment ticks
+        bar(6,47,52,1,mix(apBase,GRAPHITE,.40));bar(6,48,52,1,mix(apBase,ALLOY,.22));
+        for(int x:new int[]{5,57})for(int y:new int[]{5,57}){
+            bar(x,y,2,2,mix(apBase,ALLOY,.30));pixel(x,y,mix(apBase,SATIN,.32));
+        }
         save("apron");
         frame();vents(13,7,38,9);
         for(int x:new int[]{7,50})plate(x,1,7,62,1,SNOW);
@@ -667,15 +679,47 @@ final class FactorySurfaces {
         for(int x:new int[]{7,56})bolt(x,32);save("lock");
         stock(RAIL);vents(3,3,58,10);save("louvre");
         stock(TI);for(int i=0;i<8;i++)plate(i*8,0,6,64,0,ALLOY);save("fin");
-        stock(RAIL);
-        for(int y=0;y<64;y+=8)for(int i=0;i<4;i++)bar(i*16+((y/8)%2)*8,y,7,2,0x415161);
+        // Sleek matte dark-titanium aerospace deck floor (berth_deck): calm architectural panel with hairline seam
+        int deckBase=mix(RAIL,TI,.32), deckSeam=mix(GRAPHITE,TI,.35), deckLit=mix(RAIL,ALLOY,.28);
+        stock(deckBase);
+        for(int y=0;y<64;y++)for(int x=0;x<64;x++){
+            int c=mix(deckBase,y<32?deckLit:TI,Math.abs(32-y)*.004);
+            if((y&3)==0)c=mix(c,TI,.06);
+            pixel(x,y,c);
+        }
+        bar(0,0,64,1,deckSeam);bar(0,0,1,64,deckSeam);
+        bar(0,63,64,1,deckSeam);bar(63,0,1,64,deckSeam);
+        bar(1,1,62,1,deckLit);bar(1,1,1,62,deckLit);
+        // Subtle architectural expansion joint & minimal anti-slip micro-tabs
+        bar(2,44,60,1,mix(deckBase,GRAPHITE,.42));bar(2,45,60,1,mix(deckBase,ALLOY,.18));
+        for(int x:new int[]{5,57})for(int y:new int[]{5,57}){
+            bar(x,y,2,2,mix(deckBase,ALLOY,.35));pixel(x,y,mix(deckBase,SATIN,.35));
+        }
+        for(int x:new int[]{14,30,46})bar(x,20,4,1,mix(deckBase,ALLOY,.28));
         save("tread");
         for(String name:new String[]{"machine","logistics","chem","dyson","clean","thermal","cell"})cover(name);
-        stock(PEARL);
-        plate(0,0,64,64,5,TI);plate(2,2,60,60,4,COOL);plate(5,5,54,54,4,PEARL);
-        for(int x:new int[]{7,56})for(int y:new int[]{7,55})bolt(x,y);
-        plate(14,15,36,33,5,ALLOY);plate(16,17,32,29,4,CERAMIC);bar(21,29,22,5,RAIL);
-        bar(22,30,15,1,GRAPHITE);bar(17,4,30,5,TANGERINE);save("cap");
+        // Clean, serene White-Orange Aerospace ceramic top panel (cap): zero heavy waffle borders or chunky center slots
+        int capBase=mix(PEARL,CERAMIC,.35), capSeam=mix(CERAMIC,ALLOY,.30), capSoft=mix(CERAMIC,SATIN,.22);
+        int capHi=0xfcfcf7;
+        stock(capBase);
+        for(int y=0;y<64;y++)for(int x=0;x<64;x++){
+            int c=mix(capBase,y<28?capHi:CERAMIC,Math.abs(28-y)*.0045);
+            if((x&7)==0)c=mix(c,CERAMIC,.05);
+            pixel(x,y,c);
+        }
+        // Hairline 1 px architectural expansion seam & subtle sunlit bevel
+        bar(0,0,64,1,capSeam);bar(0,0,1,64,capSeam);
+        bar(0,63,64,1,capSeam);bar(63,0,1,64,capSeam);
+        bar(1,1,62,1,capHi);bar(1,1,1,62,capHi);
+        bar(2,62,61,1,capSoft);bar(62,2,1,61,capSoft);
+        // Subtle recessed inner panel line & 4 minimalist corner micro-fasteners
+        bar(6,49,52,1,capSoft);bar(6,50,52,1,capHi);
+        for(int x:new int[]{5,57})for(int y:new int[]{5,57}){
+            bar(x,y,2,2,capSeam);pixel(x,y,capHi);
+        }
+        // Restrained aerospace orange index micro-tab tucked cleanly on one seam
+        bar(24,4,16,2,mix(TANGERINE,PEARL,.18));bar(24,6,16,1,capSoft);
+        save("cap");
         stock(RAIL);
         for(int y=2;y<64;y+=6){
             bar(0,y,64,4,ALLOY);bar(0,y,64,1,SATIN);bar(0,y+3,64,1,GRAPHITE);

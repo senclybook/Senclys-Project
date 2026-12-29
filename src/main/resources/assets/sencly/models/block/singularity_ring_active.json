@@ -1,0 +1,8 @@
+{
+  "parent": "sencly:block/singularity_ring",
+  "textures": {
+    "screen": "sencly:block/workshop/display_power",
+    "state": "sencly:block/workshop/state_4",
+    "accent": "sencly:block/workshop/tube_1"
+  }
+}

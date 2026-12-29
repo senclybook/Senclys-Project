@@ -1,0 +1,8 @@
+{
+  "parent": "sencly:block/space_elevator",
+  "textures": {
+    "screen": "sencly:block/workshop/display_route",
+    "state": "sencly:block/workshop/state_4",
+    "accent": "sencly:block/lamp"
+  }
+}

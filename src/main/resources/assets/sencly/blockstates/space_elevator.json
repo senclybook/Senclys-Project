@@ -1,0 +1,36 @@
+{
+  "variants": {
+    "facing=north,working=false": {
+      "model": "sencly:block/space_elevator",
+      "y": 0
+    },
+    "facing=east,working=false": {
+      "model": "sencly:block/space_elevator",
+      "y": 90
+    },
+    "facing=south,working=false": {
+      "model": "sencly:block/space_elevator",
+      "y": 180
+    },
+    "facing=west,working=false": {
+      "model": "sencly:block/space_elevator",
+      "y": 270
+    },
+    "facing=north,working=true": {
+      "model": "sencly:block/space_elevator_active",
+      "y": 0
+    },
+    "facing=east,working=true": {
+      "model": "sencly:block/space_elevator_active",
+      "y": 90
+    },
+    "facing=south,working=true": {
+      "model": "sencly:block/space_elevator_active",
+      "y": 180
+    },
+    "facing=west,working=true": {
+      "model": "sencly:block/space_elevator_active",
+      "y": 270
+    }
+  }
+}

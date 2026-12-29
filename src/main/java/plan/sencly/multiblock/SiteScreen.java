@@ -24,6 +24,9 @@ final class SiteScreen extends Screen {
     private final AssemblyView view=new AssemblyView();
     private int left,top,page;
     private int partsToAdd;
+    private boolean showTowers;
+    private long surveyTick = Long.MIN_VALUE;
+    private List<LandmarkModules.Survey> socketStates = List.of();
     private List<Slot> shown=List.of();
     private List<Bill> additions=List.of();
     private List<Bill> bills(){return view.mode==DELTA?additions:data.bills();}
@@ -48,7 +51,8 @@ final class SiteScreen extends Screen {
     private void set(Hologram next){
         boolean switched=data==null||data.tiers()!=next.tiers()||data.baseTier()!=next.baseTier()
             ||!data.origin().equals(next.origin())||!data.blueprint().equals(next.blueprint());
-        if(switched){page=0;view.focus="";dismantleArmed=0;}
+        surveyTick = Long.MIN_VALUE;
+        if(switched){showTowers=false;page=0;view.focus="";dismantleArmed=0;}
         data=next;view.layer=data.layer();sent=0;
         var bp=data.design();
         dimensions=bp.dimensions(data.tiers());
@@ -130,6 +134,7 @@ final class SiteScreen extends Screen {
         change(data.version(),data.tiers(),data.facing(),data.layer(),data.whole(),false,choices);
     }
     private void layer(int delta){
+        showTowers=false;
         var levels=data.design().layers(data.tiers());
         int target=levels.get(Math.floorMod(levels.indexOf(data.layer())+delta,levels.size()));
         change(data.version(),data.tiers(),data.facing(),target,data.whole(),false);
@@ -180,11 +185,23 @@ final class SiteScreen extends Screen {
         card(g,6,23,158,120,data.delta()?BLUE:TEAL);
         g.fill(8,25,163,142,WELL);
         for(int i=15;i<162;i+=12)for(int j=30;j<142;j+=12)g.fill(i,j,i+1,j+1,EDGE);
-        view.draw(g,shown,7,25,156,117,mx,my);
+        var towers=LandmarkModules.sockets(bp);
+        if(!towers.isEmpty())surveyTowers(towers);
+        if(showTowers && !towers.isEmpty()){
+            view.hovered=null;
+            drawTowers(g,towers,mx,my);
+        }else view.draw(g,shown,7,25,156,117,mx,my);
         var hovered=view.hovered;
         boolean star=bp.path().equals("artificial_star"),hub=bp.path().equals("interstellar_tower");
         if(hovered!=null)text(g,name(hovered.preferredBlockId()),7,146,156,ICE);
-        else if((star||hub)&&version==MultiblockBlueprint.VERSION){
+        else if(!towers.isEmpty()){
+            long count=socketStates.stream().filter(LandmarkModules.Survey::complete).count();
+            int ink=count==towers.size()?TEAL:BLUE;
+            card(g,7,144,156,13,ink);
+            text(g,translatable("megahub.sencly.summary",count,towers.size()),12,146,148,ink);
+            hit.add(new Hit(7,144,156,13,true,()->showTowers=!showTowers));
+            if(inside(mx,my,7,144,156,13))tierHelp(bp,tiers);
+        }else if((star||hub)&&version==MultiblockBlueprint.VERSION){
             var slots=star?StarCooling.SOCKETS:TierBenefits.FREIGHT_SOCKETS;
             int count=sockets(slots,star?Role.CHILLER:Role.WORK_CELL,false);
             int ink=count<0?FAINT:count==slots.size()?TEAL:BLUE;
@@ -197,6 +214,7 @@ final class SiteScreen extends Screen {
             }
         }else text(g,translatable("build.sencly.drag"),7,146,156,FAINT);
         button(g,7,158,40,translatable(view.mode==DELTA?"multiblock.sencly.tier.delta":"build.sencly.view_"+view.mode),view.mode==DELTA?TEAL:BLUE,mx,my,()->{
+            showTowers=false;
             view.mode=(view.mode+1)%(data.delta()?5:4);
             if(data.delta()){page=0;view.focus="";}
             MultiblockPreviewRenderer.select(data,view.mode,view.focus);
@@ -209,7 +227,9 @@ final class SiteScreen extends Screen {
             Facing next=switch(face){case NORTH->Facing.EAST;case EAST->Facing.SOUTH;case SOUTH->Facing.WEST;case WEST->Facing.NORTH;};
             change(version,tiers,next,ly,whole,false);
         });
-        button(g,7,176,51,bp==MultiblockBlueprint.ARTIFICIAL_STAR?translatable("megastructure.sencly.sockets"):translatable("build.sencly.tier",tiers),BLUE,mx,my,
+        if(!towers.isEmpty())button(g,7,176,51,translatable("megahub.sencly."+(showTowers?"body":"modules")),
+            showTowers?TEAL:BLUE,mx,my,()->showTowers=!showTowers);
+        else button(g,7,176,51,bp==MultiblockBlueprint.ARTIFICIAL_STAR?translatable("megastructure.sencly.sockets"):translatable("build.sencly.tier",tiers),BLUE,mx,my,
             ()->change(version,tiers%bp.maxTiers()+1,face,ly,true,false));
         if(mx>=7&&mx<58&&my>=176&&my<191||mx>=7&&mx<305&&my>=5&&my<20)tierHelp(bp,tiers);
         if(data.delta()){
@@ -242,6 +262,7 @@ final class SiteScreen extends Screen {
             int index=page*7+i;if(index>=bill.size())break;
             var b=bill.get(index);int y=39+i*18;
             Hit row=new Hit(169,y,136,17,true,()->{
+                showTowers=false;
                 view.focus=b.id().equals(view.focus)?"":b.id();
                 MultiblockPreviewRenderer.select(data,view.mode,view.focus);
             });hit.add(row);
@@ -306,6 +327,56 @@ final class SiteScreen extends Screen {
             data.canBuild()?BLUE:FAINT,mx,my,()->{if(data.canBuild())change(version,tiers,face,ly,whole,true);});
     }
 
+    // Local block checks only. A missing client chunk must not look like an empty socket.
+    private void surveyTowers(List<LandmarkModules.Socket> towers){
+        var world=Minecraft.getInstance().level;
+        long now=world==null?0:world.getGameTime();
+        if(surveyTick!=Long.MIN_VALUE && now>=surveyTick && now-surveyTick<10)return;
+        surveyTick=now;
+        var at=MultiblockHost.toPos(data.origin());
+        socketStates=towers.stream().map(slot->slot.inspect(at,data.facing(),p->{
+            var pos=MultiblockHost.toBlockPos(p);
+            if(world==null||!world.dimension().location().equals(data.dimension())||!world.hasChunkAt(pos))return null;
+            return BuiltInRegistries.BLOCK.getKey(world.getBlockState(pos).getBlock()).toString();
+        })).toList();
+    }
+
+    private void drawTowers(GuiGraphics g,List<LandmarkModules.Socket> towers,int mx,int my){
+        var origin=MultiblockHost.toPos(data.origin());
+        String key="megahub.sencly.";
+        section(g,9,26,151,translatable(key+"foot"));
+        for(int i=0;i<towers.size();i++){
+            var socket=towers.get(i);
+            var check=socketStates.get(i);
+            int y=39+26*i,ink=check.unloaded()?FAINT:check.complete()?TEAL:AMBER;
+            var anchor=MultiblockHost.toBlockPos(socket.location(origin,data.facing()));
+            var title=translatable(socket.kind().key());
+            card(g,9,y,152,24,ink);
+            text(g,title,14,y+2,95,ICE);
+            text(g,translatable(key+check.state()),111,y+2,49,ink);
+            text(g,Component.literal(anchor.toShortString()),14,y+13,144,FAINT);
+            if(inside(mx,my,9,y,152,24)){
+                hoverLines.add(title);
+                hoverLines.add(translatable(socket.kind().key()+".gain"));
+                towerInstructions();
+                hoverLines.add(translatable(key+"column",name(socket.kind().column)));
+                if(check.missing()!=null){
+                    var pos=socket.position(origin,data.facing(),check.missing());
+                    hoverLines.add(translatable(key+"missing",name(check.missing().id()),MultiblockHost.toBlockPos(pos).toShortString()));
+                }
+            }
+        }
+        if(towers.size()==2){
+            var fitted=(int)socketStates.stream().filter(LandmarkModules.Survey::complete).count();
+            text(g,translatable(key+"calibrated",LandmarkModules.lanes(fitted),LandmarkModules.discount(fitted)),12,97,147,TEAL);
+            text(g,translatable(key+"reaction"),12,112,147,ICE);
+            text(g,translatable(key+"resonance"),12,127,147,FAINT);
+        }
+    }
+    private void towerInstructions(){
+        for(int i=1;i<=3;i++)hoverLines.add(translatable("megahub.sencly.tower."+i));
+    }
+
     private void tierHelp(MultiblockBlueprint bp,int tier){
         if(bp.version()!=MultiblockBlueprint.VERSION)return;
         String key="multiblock.sencly.tier.";
@@ -319,6 +390,12 @@ final class SiteScreen extends Screen {
                 hoverLines.add(translatable("megastructure.sencly.freight",tier,TierBenefits.saving(tier)));
                 hoverLines.add(translatable("megastructure.sencly.freight_slots"));
                 sockets(TierBenefits.FREIGHT_SOCKETS,Role.WORK_CELL,true);
+            }
+            case "space_elevator","singularity_ring" -> {
+                hoverLines.add(translatable("megahub.sencly."+bp.path()+".tip"));
+                hoverLines.add(translatable("megahub.sencly."+bp.path()+".use"));
+                towerInstructions();
+                hoverLines.add(translatable("megahub.sencly.hover"));
             }
             case "artificial_star" -> {
                 hoverLines.add(translatable("megastructure.sencly.star_slots"));

@@ -80,6 +80,8 @@ public final class ProductionPolicy {
         bind("annihilation_containment","annihilation_sphere antimatter_fuel_rod");
         bind("universe_matrix","deep_space_data");
         bind("artificial_star","artificial_star_core stellar_generator");
+        bind("antimatter_engineering","space_elevator landmark_anchor");
+        bind("artificial_star","singularity_ring");
     }
 
     public static Map<String,String> products() { return Collections.unmodifiableMap(GATES); }

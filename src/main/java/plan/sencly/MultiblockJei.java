@@ -144,6 +144,9 @@ final class MultiblockJei {
             Set<String> variants=new LinkedHashSet<>();
             entry.bill.substitutes.values().forEach(variants::addAll);
             variants.removeAll(entry.counts.keySet());
+            // Optional towers are searchable without adding their materials to the controller bill.
+            if(!LandmarkModules.sockets(entry.blueprint).isEmpty())
+                builder.addInvisibleIngredients(RecipeIngredientRole.CATALYST).addItemStack(new ItemStack(MultiblockBlocks.LANDMARK_ANCHOR.get()));
             if(!variants.isEmpty())builder.addInvisibleIngredients(RecipeIngredientRole.INPUT)
                 .addItemStacks(variants.stream().map(id->new ItemStack(blockOf(id))).toList());
         }
@@ -278,6 +281,8 @@ final class MultiblockJei {
                 int pad=Math.max(2,(right-left-Minecraft.getInstance().font.width(label))/2);
                 text(g,Component.literal(label),left+pad,5,right-left-2*pad,active?GOLD:PALE);
             }
+            var towers=LandmarkModules.sockets(bp);
+            if(!towers.isEmpty())tab(g,181,3,107,translatable("megahub.sencly.optional",towers.size()),GOLD);
             view.draw(g,entry.slots,4,19,145,113,mx,my);
             text(g,entry.tiers>1?translatable(JEI+"bill",bill.total,bill.added)
                 :translatable("plan.sencly.total",bill.total),154,21,94,CYAN);
@@ -311,7 +316,17 @@ final class MultiblockJei {
         }
         @Override public void getTooltip(ITooltipBuilder tooltip,Entry entry,IRecipeSlotsView slots,double x,double y){
             var state=entry.state();var hit=state.camera.hovered;
-            if(y>=134&&y<=148&&x>=222){
+            var towers=LandmarkModules.sockets(entry.blueprint);
+            if(!towers.isEmpty()&&x>=181&&x<288&&y>=3&&y<16){
+                tooltip.add(translatable("megahub.sencly."+entry.blueprint.path()+".use"));
+                for(int i=1;i<=3;i++)tooltip.add(translatable("megahub.sencly.tower."+i));
+                for(var slot:towers){
+                    var foot=slot.foot();
+                    tooltip.add(translatable("megahub.sencly.offset",translatable(slot.kind().key()),name(slot.kind().column),
+                        foot.x(),foot.y(),foot.z()));
+                }
+                tooltip.add(translatable("megahub.sencly.rotate"));
+            }else if(y>=134&&y<=148&&x>=222){
                 tooltip.add(translatable("plan.sencly.pin_help"));
                 tooltip.add(translatable("plan.sencly.pin_detail"));
             }else if(y>=134&&y<=148&&x>=153){
@@ -319,7 +334,9 @@ final class MultiblockJei {
             }else if(viewport(x,y)&&hit!=null){
                 tooltip.add(name(hit.preferredBlockId()));
                 tooltip.add(translatable(hit.role().label));
-                tooltip.add(translatable("tip.sencly."+hit.preferredBlockId().substring(7)));
+                tooltip.add(translatable(hit.role()==Role.CONTROLLER&&!towers.isEmpty()
+                    ?"megahub.sencly."+entry.blueprint.path()+".tip"
+                    :"tip.sencly."+hit.preferredBlockId().substring(7)));
                 if(hit.role().port())tooltip.add(translatable("plan.sencly.connection",hit.lx(),hit.ly(),hit.lz()));
             }else if(x>=153&&x<250&&y>=19&&y<34){
                 tooltip.add(translatable("plan.sencly.total",entry.bill.total));

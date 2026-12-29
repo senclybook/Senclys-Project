@@ -17,6 +17,8 @@
     "sencly:fabricator",
     "sencly:matrix_lab",
     "sencly:machine",
+    "sencly:space_elevator",
+    "sencly:singularity_ring",
     "sencly_outpost:shield_generator",
     "sencly_outpost:relay",
     "sencly_outpost:arc_sentry",

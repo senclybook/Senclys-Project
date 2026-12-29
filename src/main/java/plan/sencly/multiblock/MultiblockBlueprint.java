@@ -220,11 +220,14 @@ public final class MultiblockBlueprint {
         PROCESSING_ARRAY=FactoryShapes.array(),
         SHIPYARD=FactoryShapes.shipyard(),
         FUSION_STATION=FactoryShapes.fusion(),
-        ARTIFICIAL_STAR=FactoryShapes.artificialStar();
+        ARTIFICIAL_STAR=FactoryShapes.artificialStar(),
+        SPACE_ELEVATOR=LandmarkShapes.elevator(),
+        SINGULARITY_RING=LandmarkShapes.ring();
     public static final List<MultiblockBlueprint> ALL=List.of(MATRIX_TOWER,CHEMICAL_TOWER,
             INDUCTION_FURNACE,WASH_PLANT,LITHOGRAPHY_ARRAY,SHIPYARD,MINING_FIELD,ORBITAL_LINE,
             PLANETARY_TOWER,BLAST_STACK,FRACTIONATOR,REACTION_PLANT,PROCESSING_ARRAY,INTERSTELLAR_TOWER,
-            FUSION_STATION,RAIL_EJECTOR,RAY_RECEIVER,VERTICAL_SILO,ARTIFICIAL_STAR);
+            FUSION_STATION,RAIL_EJECTOR,RAY_RECEIVER,VERTICAL_SILO,ARTIFICIAL_STAR,
+            SPACE_ELEVATOR,SINGULARITY_RING);
     /** Existing revision-two stacks can grow from their original roof or loading bay. */
     private static final Map<String,List<MultiblockBlueprint>> ANCHORS=Map.of(
         CHEMICAL_TOWER.id,List.of(CHEMICAL_TOWER,FactoryShapes.tower(true,2),FactoryShapes.tower(true,3),FactoryShapes.tower(true,4)),

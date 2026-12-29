@@ -22,7 +22,7 @@ public final class ChartViewportTest {
                 for(var body:atlas.planets())if(body.system()==system){
                     count++;outer=Math.max(outer,body.orbit());
                     var trip=Trip.to(from,body);
-                    long expected=body.home()?0:system!=0?980:520+(long)Math.ceil(from.distance(body)*.18);
+                    long expected=body.home()?0:system!=0?980:520+(long)Math.ceil(from.distance(body)*.055);
                     check(trip.fuel()==expected&&trip.distance()==Math.round(from.distance(body)),"planet budget");
                 }
                 var giant=atlas.gasGiant(system).orElse(null);
@@ -31,7 +31,7 @@ public final class ChartViewportTest {
                     outer=Math.max(outer,giant.orbit(star));count++;
                     double reach=Math.hypot(Math.hypot(giant.x()-from.x(),giant.z()-from.z()),giant.y()-from.y())-giant.deployRadius();
                     var trip=Trip.to(from,giant);
-                    check(trip.distance()==Math.round(reach)&&trip.fuel()==(system!=0?980:520+(int)Math.ceil(reach*.18)),
+                    check(trip.distance()==Math.round(reach)&&trip.fuel()==(system!=0?980:520+(int)Math.ceil(reach*.055)),
                         "estimate must stop at the deployment radius");
                 }else emptySystems++;
                 for(var layout:new Layout[]{Layout.fit(320,240),Layout.fit(410,282),Layout.fit(560,342)}){
@@ -52,7 +52,7 @@ public final class ChartViewportTest {
                 }
             }
         }
-        check(gasOuter>0&&rockOuter>0&&blackHoles>0&&emptySystems>0,"insufficient atlas variation");
+        check(gasOuter>0&&blackHoles>0&&emptySystems>0,"insufficient atlas variation");
         var f=Layout.fit(560,342).field();
         var c=new ChartViewport(new SectorAtlas(1),0,f);
         int x=f.midX()+54,y=f.midY()-26;

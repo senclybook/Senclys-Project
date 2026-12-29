@@ -46,6 +46,8 @@ def registered_blocks():
             if path.stem == "ProcessMachines":
                 names = re.search(r'\bNAMES\s*=\s*List\.of\((.*?)\);', text, re.S)[1]
                 ids.update(re.findall(r'"(\w+)"', names))
+            if path.stem == "ProcessSeries":
+                ids.update(re.findall(r'\b(?:cell|hall)\("(\w+)"', text))
             if path.stem == "MultiblockBlueprint":
                 # MultiblockBlocks.KIT registers Role.BEAM through the end of the enum.
                 roles = re.search(r'\bBEAM\(".*?;', text, re.S)[0]

@@ -167,14 +167,15 @@ public final class PlanetSky extends DimensionSpecialEffects {
         return (Math.clamp(Math.round(255*opacity),0,255)<<24) | rgb;
     }
 
-    /** Stars and the inclined dust lane are built once, in sky coordinates. No texture or per-star allocations. */
+    /** Stars and the inclined cosmic dust lane are built once, in sky coordinates. No texture or per-star allocations. */
     private static final class StarMap {
-        private static final int FIELD=2150, DUST=2100, LENGTH=224, WIDTH=28;
+        private static final int FIELD=2400, DUST=2450, LENGTH=240, WIDTH=34;
         private static final Star[] STARS=new Star[FIELD+DUST];
         private static final Cloud[] MIST=new Cloud[(LENGTH+1)*(WIDTH+1)];
-        private static final int[] TYPES={0xafd4ff,0xdcefff,0xfff9ee,0xffe3bd,0xa8c2ff,0xe5dcff};
+        private static final int[] TYPES={0x98caff,0xdcf2ff,0xfff8ec,0xffd28e,0xb8a4ff,0xe6c8ff,0x7ce6ff};
         private static final float TILT=.86f, SIDE=(float)Math.sqrt(1-TILT*TILT);
-        private static final float CELL_RADIUS=(float)Math.hypot(1.18*Math.PI/LENGTH,.62/WIDTH)+.001f;
+        private static final float BAND_SPAN=.78f;
+        private static final float CELL_RADIUS=(float)Math.hypot(1.18*Math.PI/LENGTH,BAND_SPAN/WIDTH)+.001f;
         private record Star(float x,float y,float z,float radius,int color,float alpha) {}
         private record Cloud(float x,float y,float z,int color,float alpha) {
             void emit(VertexConsumer out,Matrix4f m,float strength) {
@@ -182,7 +183,7 @@ public final class PlanetSky extends DimensionSpecialEffects {
             }
         }
         private static float lane(float a) {
-            return .029f*Mth.sin(5*a)+.012f*Mth.cos(13*a)+.007f*Mth.sin(27*a);
+            return .034f*Mth.sin(5*a)+.015f*Mth.cos(13*a)+.008f*Mth.sin(27*a);
         }
         static {
             Random rand = new Random(0x3f78bc3b61L);
@@ -192,31 +193,50 @@ public final class PlanetSky extends DimensionSpecialEffects {
                 float y=rand.nextFloat(), r=Mth.sqrt(1-y*y);
                 float x=Mth.cos(2*a)*r, z=Mth.sin(2*a)*r;
                 if (dust) {
-                    float b=lane(a)+(float)rand.nextGaussian()*.085f;
+                    float b=lane(a)+(float)rand.nextGaussian()*.095f;
                     float c=Mth.cos(b), s=Mth.sin(b);
                     x=Mth.cos(a)*c;
                     y=Mth.sin(a)*c*TILT+s*SIDE;
                     z=Mth.sin(a)*c*SIDE-s*TILT;
                 }
                 float mag=rand.nextFloat();
-                float radius=dust?.0005f+mag*.00043f:mag>.982f?.00245f:mag>.83f?.00143f:.00062f+mag*.00044f;
-                float bright=dust?.17f+mag*.28f:.32f+mag*.67f;
-                STARS[i]=new Star(x,y,z,radius,TYPES[rand.nextInt(TYPES.length)],bright*smooth(.015f,.27f,y));
+                float radius=dust?.00048f+mag*.00046f:mag>.978f?.00255f:mag>.82f?.00145f:.00060f+mag*.00044f;
+                float bright=dust?.19f+mag*.34f:.34f+mag*.66f;
+                STARS[i]=new Star(x,y,z,radius,TYPES[rand.nextInt(TYPES.length)],bright*smooth(.015f,.26f,y));
             }
             for (int i=0;i<=LENGTH;i++) {
                 float a=(i/(float)LENGTH*1.18f-.09f)*Mth.PI;
+                float center=lane(a);
+                float riftWave=.018f*Mth.sin(9*a+1.1f)+.010f*Mth.cos(17*a);
                 for (int j=0;j<=WIDTH;j++) {
-                    float b=(j/(float)WIDTH-.5f)*.62f;
+                    float b=(j/(float)WIDTH-.5f)*BAND_SPAN;
                     float c=Mth.cos(b), s=Mth.sin(b);
                     float x=Mth.cos(a)*c,y=Mth.sin(a)*c*TILT+s*SIDE,z=Mth.sin(a)*c*SIDE-s*TILT;
-                    float v=Math.abs(b-lane(a));
-                    float core=1-smooth(0,.15f,v);
-                    float filaments=.58f+.18f*Mth.cos(a*21-b*14)+.12f*Mth.sin(51*a+85*b)+rand.nextFloat()*.25f;
-                    float alpha=(.115f*(1-smooth(.02f,.28f,v))+.34f*core)*filaments;
-                    alpha*=.22f+.78f*smooth(0,.039f,v);
-                    int color=mix(0x7853ba,0x6cacfc,.52f+.38f*Mth.cos(7*a+19*b));
-                    color=mix(color,0xf4e4fe,core*filaments*.59f);
-                    MIST[i*(WIDTH+1)+j]=new Cloud(x,y,z,color,alpha*smooth(.02f,.36f,y));
+                    float v=Math.abs(b-center);
+                    float riftDist=Math.abs(b-(center+riftWave));
+                    float outer=1-smooth(.03f,.38f,v);
+                    float core=1-smooth(0,.175f,v);
+                    float filaments=.46f+.22f*Mth.cos(a*19-b*16)+.15f*Mth.sin(43*a+72*b)
+                        +.09f*Mth.cos(79*a-54*b)+rand.nextFloat()*.20f;
+                    // Sinuous dark Great Rift slicing through the core + glowing ionization rim along its flank
+                    float rift=.14f+.86f*smooth(.008f,.056f,riftDist);
+                    float rim=smooth(.015f,.050f,riftDist)*(1-smooth(.050f,.105f,riftDist))*core;
+
+                    // Rich saturated cosmic palette: deep royal sapphire, electric violet, orchid-magenta,
+                    // luminous teal-cyan wisps & warm dusty-amber galactic core knots (zero pale washout!)
+                    float blueViolet=.50f+.44f*Mth.cos(6*a+15*b);
+                    int base=mix(0x1e38a8,0x6e26c8,blueViolet);
+                    float magenta=smooth(.34f,.86f,.50f+.38f*Mth.sin(9*a-14*b+.5f)+.18f*Mth.cos(27*a+33*b));
+                    int color=mix(base,0xc4369a,magenta*(.35f+.55f*core));
+                    float cyan=smooth(.44f,.90f,.50f+.34f*Mth.cos(13*a-25*b)+.22f*Mth.sin(37*a+49*b));
+                    color=mix(color,0x28ccf0,(cyan*.48f+rim*.42f)*smooth(.35f,.95f,filaments));
+                    float goldKnot=core*smooth(.46f,.94f,.50f+.45f*Mth.sin(3*a-.35f)+.22f*Mth.cos(15*a+19*b))
+                        *smooth(.50f,.95f,filaments)*rift;
+                    color=mix(color,0xf6b25e,goldKnot*.78f);
+
+                    float alpha=(.135f*outer+.44f*core+rim*.16f)*filaments*rift;
+                    alpha=Math.clamp(alpha,0,.64f);
+                    MIST[i*(WIDTH+1)+j]=new Cloud(x,y,z,color,alpha*smooth(.02f,.34f,y));
                 }
             }
         }
@@ -239,11 +259,11 @@ public final class PlanetSky extends DimensionSpecialEffects {
                 matrix.transformPosition(s.x,s.y,s.z,v);
                 float light=s.alpha*strength;
                 float r=s.radius;
-                if (r>.002f) {
-                    light*=.89f+.11f*Mth.sin(clock*(Mth.TWO_PI/80)+s.x*91);
-                    point(out,v,4*r,r*.31f,s.color,light*.45f);
-                    point(out,v,r*.31f,4*r,s.color,light*.45f);
-                    point(out,v,r*2.4f,r*2.4f,s.color,light*.12f);
+                if (r>.00185f) {
+                    light*=.88f+.12f*Mth.sin(clock*(Mth.TWO_PI/80)+s.x*91);
+                    point(out,v,4.4f*r,r*.28f,s.color,light*.48f);
+                    point(out,v,r*.28f,4.4f*r,s.color,light*.48f);
+                    point(out,v,r*2.5f,r*2.5f,s.color,light*.14f);
                 }
                 point(out,v,r,r,s.color,light);
             }

@@ -441,7 +441,12 @@
     }
   ]
   images: [
-    { height: 0.72d, image: "sencly:textures/quests/banner_dyson.png", rotation: 0.0d, width: 5.76d, x: 0.0d, y: -5.75d }
-    { height: 4.5d, image: "sencly:textures/quests/iso_dyson.png", rotation: 0.0d, width: 4.5d, x: 0.0d, y: -8.65d }
+    { height: 0.40d, image: "sencly:textures/quests/div_dyson_fleet.png", rotation: 0.0d, width: 3.20d, x: -8.80d, y: -4.20d }
+    { height: 0.40d, image: "sencly:textures/quests/div_dyson_swarm.png", rotation: 0.0d, width: 3.20d, x: -6.75d, y: -2.10d }
+    { height: 0.40d, image: "sencly:textures/quests/div_dyson_antimatter.png", rotation: 0.0d, width: 3.20d, x: -6.75d, y: 0.00d }
+    { height: 0.40d, image: "sencly:textures/quests/div_dyson_landmark.png", rotation: 0.0d, width: 3.20d, x: -6.75d, y: 2.10d }
+    { height: 0.40d, image: "sencly:textures/quests/div_dyson_network.png", rotation: 0.0d, width: 3.20d, x: -6.75d, y: 4.20d }
+    { height: 0.72d, image: "sencly:textures/quests/banner_dyson.png", rotation: 0.0d, width: 5.76d, x: 0.00d, y: -5.81d }
+    { height: 4.50d, image: "sencly:textures/quests/iso_dyson.png", rotation: 0.0d, width: 4.50d, x: 0.00d, y: -8.70d }
   ]
 }

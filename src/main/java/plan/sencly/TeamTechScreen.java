@@ -71,14 +71,65 @@ public final class TeamTechScreen extends Screen {
     };
     private static final int CONSOLE_TAB_W = 74, CONSOLE_TAB_H = 17, CONSOLE_TAB_GAP = 3;
 
+    // Unified Modern Aerospace Industrial UI palette (dark-titanium slate + safety-orange & plasma-cyan trim)
+    public static final int AERO_SLATE = 0xE8101620;
+    public static final int AERO_PANEL = 0xF0141C28;
+    public static final int AERO_HEADER = 0xF2172130;
+    public static final int AERO_STEEL = 0xFF2E3E52;
+    public static final int AERO_ORANGE = 0xFFF28524;
+    public static final int AERO_CYAN = 0xFF3CE6F2;
+
+    /** Crisp dark-titanium translucent slate backdrop with safety-orange & plasma-cyan aerospace header trim. */
+    public static void aeroShell(GuiGraphics g, int x, int y, int w, int h, int statusAccent) {
+        int right = x + w, bottom = y + h;
+        g.fill(x + 1, y + 1, right - 1, bottom - 1, AERO_SLATE);
+        g.fillGradient(x + 2, y + 2, right - 2, y + 20, AERO_HEADER, 0xEC111824);
+        g.renderOutline(x + 1, y + 1, w - 2, h - 2, AERO_STEEL);
+        int orangeW = Math.clamp(w / 4, 34, 96);
+        int cyanW = Math.clamp(w / 3, 44, 136);
+        g.fill(x + 2, y + 1, x + 2 + orangeW, y + 3, AERO_ORANGE);
+        g.fill(x + 4 + orangeW, y + 1, Math.min(right - 2, x + 4 + orangeW + cyanW), y + 2, AERO_CYAN);
+        g.fill(x + 2, y + 20, right - 2, y + 21, AERO_STEEL);
+        g.fill(x + 2, y + 20, x + 2 + Math.min(orangeW, w / 5), y + 21, statusAccent);
+        g.fill(x + 6, y + 5, x + 8, y + 16, AERO_ORANGE);
+        g.fill(x + 9, y + 5, x + 10, y + 16, AERO_CYAN);
+        g.fill(x + 1, bottom - 4, x + 2, bottom - 1, AERO_CYAN);
+        g.fill(x + 1, bottom - 2, x + 5, bottom - 1, AERO_CYAN);
+        g.fill(right - 2, bottom - 4, right - 1, bottom - 1, AERO_ORANGE);
+        g.fill(right - 5, bottom - 2, right - 1, bottom - 1, AERO_ORANGE);
+    }
+
+    /** Recessed dark-titanium slate viewport/panel with crisp 1px steel-slate border. */
+    public static void aeroSurface(GuiGraphics g, int x, int y, int w, int h, boolean elevated) {
+        if (w < 4 || h < 4) return;
+        g.fill(x, y, x + w, y + h, elevated ? AERO_PANEL : AERO_SLATE);
+        g.renderOutline(x, y, w, h, AERO_STEEL);
+    }
+
+    /** High-contrast dark-titanium status pill with colored left telemetry rail & steel border. */
+    public static void aeroPill(GuiGraphics g, int x, int y, int w, int h, int accent) {
+        if (w < 6 || h < 6) return;
+        g.fill(x, y, x + w, y + h, AERO_PANEL);
+        g.renderOutline(x, y, w, h, AERO_STEEL);
+        g.fill(x + 1, y + 1, x + 3, y + h - 1, accent);
+    }
+
     static void renderConsoleBar(GuiGraphics g, Font font, int panelLeft, int panelTop, int activeIndex, int mx, int my) {
         int barY = Math.max(2, panelTop - 19);
         for (int i = 0; i < CONSOLE_TABS.length; i++) {
             int tx = panelLeft + i * (CONSOLE_TAB_W + CONSOLE_TAB_GAP);
             boolean active = i == activeIndex;
             boolean hover = !active && inside(mx, my, tx, barY, CONSOLE_TAB_W, CONSOLE_TAB_H);
-            button(g,tx,barY,CONSOLE_TAB_W,CONSOLE_TAB_H,Component.translatable(CONSOLE_TABS[i]),active?BLUE:FAINT,hover,true);
-            if(active) g.fill(tx+2,barY+CONSOLE_TAB_H-2,tx+CONSOLE_TAB_W-2,barY+CONSOLE_TAB_H,BLUE);
+            g.fill(tx, barY, tx + CONSOLE_TAB_W, barY + CONSOLE_TAB_H, active ? AERO_HEADER : hover ? AERO_PANEL : AERO_SLATE);
+            g.renderOutline(tx, barY, CONSOLE_TAB_W, CONSOLE_TAB_H, active ? AERO_CYAN : hover ? 0xFF4B647F : AERO_STEEL);
+            if (active) {
+                g.fill(tx + 1, barY + 1, tx + 22, barY + 3, AERO_ORANGE);
+                g.fill(tx + 23, barY + 1, tx + CONSOLE_TAB_W - 1, barY + 2, AERO_CYAN);
+                g.fill(tx + 1, barY + CONSOLE_TAB_H - 1, tx + CONSOLE_TAB_W - 1, barY + CONSOLE_TAB_H, AERO_CYAN);
+            } else if (hover) {
+                g.fill(tx + 1, barY + 1, tx + 16, barY + 2, AERO_ORANGE);
+            }
+            center(g, Component.translatable(CONSOLE_TABS[i]), tx + 3, barY + 5, CONSOLE_TAB_W - 6, active ? ICE : hover ? BLUE : FAINT);
         }
     }
 
@@ -390,9 +441,12 @@ public final class TeamTechScreen extends Screen {
         fit(g,team,x+label,y+6,w-label-24,view.team().isEmpty()?AMBER:FAINT);
         button(g,x+w-19,y+3,15,14,Component.literal("×"),ROSE,inside(mx,my,x+w-20,y,20,20),true);
 
+        // Recessed dark-titanium telemetry wallet bar
+        aeroSurface(g,x+5,y+21,w-10,19,true);
         int cell=(w-96)/6;
         for(int i=0;i<6;i++){
             int left=x+6+i*cell;
+            if(i>0)g.fill(left-2,y+24,left-1,y+37,AERO_STEEL);
             g.renderItem(iconStack(WALLET_ITEMS[i]),left,y+23);
             String labelText=(cell>=72?local("currency."+i)+" ":"")+have[i];
             fit(g,Component.literal(labelText),left+18,y+27,cell-21,ICE);
@@ -400,13 +454,13 @@ public final class TeamTechScreen extends Screen {
         int barX=x+w-87;
         if(tab==CAT_INFINITE){
             long total=list.stream().mapToLong(Node::rank).sum();
-            badge(g,barX,y+24,79,tr("tech.total_lv",total),TEAL);
+            badge(g,barX,y+24,79,tr("tech.total_lv",total),AERO_CYAN);
         } else {
             long count=list.stream().filter(Node::done).count();
             fit(g,tr("tech.count",count,list.size()),barX,y+22,79,FAINT);
-            meter(g,barX,y+33,79,6,count,list.size(),TEAL);
+            meter(g,barX,y+33,79,6,count,list.size(),AERO_CYAN);
         }
-        g.fill(x+6,y+41,x+w-6,y+42,EDGE);
+        g.fill(x+6,y+41,x+w-6,y+42,AERO_STEEL);
         return cell;
     }
 
@@ -434,14 +488,25 @@ public final class TeamTechScreen extends Screen {
         int ink=ink(status);
         int border=switch(status){
             case "ready" -> pulse;
-            case "done","running" -> TEAL;
-            default -> EDGE;
+            case "done","running" -> AERO_CYAN;
+            default -> AERO_STEEL;
         };
         if(n.done()||status.equals("ready")||focus)
-            g.renderOutline(a-1,b-1,bw+2,bh+2,(focus?BLUE:border)&0xffffff|0x4a000000);
-        plate(g,a,b,bw,bh,blend(focus?BLUE:border,ICE,light));
-        plate(g,a+1,b+1,bw-2,bh-2,blend(focus?RAISED:n.done()?PANEL:WELL,0xff244563,light));
-        if(focus)g.fill(a+3,b+bh-2,a+bw-3,b+bh,BLUE);
+            g.renderOutline(a-1,b-1,bw+2,bh+2,(focus?AERO_CYAN:border)&0xffffff|0x52000000);
+        int fill=blend(focus?0xF41B293C:n.done()?AERO_PANEL:AERO_SLATE,0xF422354D,light);
+        g.fill(a,b,a+bw,b+bh,fill);
+        g.renderOutline(a,b,bw,bh,blend(focus?AERO_CYAN:border,ICE,light));
+        int rail=switch(status){
+            case "done","running" -> AERO_CYAN;
+            case "ready" -> AERO_ORANGE;
+            case "poor" -> AMBER;
+            default -> AERO_STEEL;
+        };
+        g.fill(a+1,b+1,a+3,b+bh-1,rail);
+        if(focus){
+            g.fill(a+3,b+1,a+Math.min(bw-2,24),b+2,AERO_ORANGE);
+            g.fill(a+3,b+bh-2,a+bw-3,b+bh-1,AERO_CYAN);
+        }
         if(tab==CAT_PERSONAL){
             String rank=n.col()<ROMANS.length?ROMANS[n.col()]:Integer.toString(n.col()+1);
             center(g,Component.literal(rank),a+2,b+bh/2-(bh>=36?11:4),bw-4,ink);
@@ -558,23 +623,31 @@ public final class TeamTechScreen extends Screen {
         String hint,why;
         try(var panel=enter(g,mx,my)){
             renderConsoleBar(g,font,x,y,0,mx,my);
-            frame(g,x,y,w,h,TEAL);
+            frame(g,x,y,w,h,AERO_CYAN);
+            aeroShell(g,x,y,w,h,AERO_ORANGE);
+            // Recessed dark-titanium engineering graph viewport with subtle dot grid
+            int gx=x+5,gy=y+43,gw=layout.sideX()-x-9,gh=h-61;
+            aeroSurface(g,gx,gy,gw,gh,false);
+            for(int dx=gx+10;dx<gx+gw-4;dx+=16)
+                for(int dy=gy+10;dy<gy+gh-4;dy+=16)
+                    g.fill(dx,dy,dx+1,dy+1,0x283CE6F2);
             var list=visible();
             int[] have=balances();
             cell=header(g,mx,my,list,have);
-            int pulse=lerpColor(PANEL,AMBER,.76f+.24f*(float)Math.sin(net.minecraft.Util.getMillis()/300.0));
+            int pulse=lerpColor(AERO_STEEL,AERO_ORANGE,.72f+.28f*(float)Math.sin(net.minecraft.Util.getMillis()/300.0));
             for(var n:list){
                 for(String id:n.parents()){
                     var parent=list.stream().filter(p->p.id().equals(id)).findFirst().orElse(null);
-                    if(parent!=null)drawConnector(g,parent,n,!parent.done()?EDGE:state(n).equals("ready")?pulse:TEAL);
+                    if(parent!=null)drawConnector(g,parent,n,!parent.done()?AERO_STEEL:state(n).equals("ready")?pulse:AERO_CYAN);
                 }
             }
             if(tab==CAT_TECH && layout.headers()){
                 for(int i=0;i<5;i++){
                     int cy=y+45+layout.pitch()*i;
                     var heading=Component.translatable("tech.sencly.group."+(5*page+i));
-                    g.fill(x+6,cy-1,x+Math.min(layout.graph(),font.width(heading)+17),cy+10,BASE);
-                    section(g,x+8,cy,layout.graph()-6,heading);
+                    g.fill(x+7,cy-1,x+Math.min(layout.graph(),font.width(heading)+18),cy+10,AERO_HEADER);
+                    g.fill(x+7,cy,x+9,cy+9,AERO_ORANGE);
+                    section(g,x+11,cy,layout.graph()-9,heading);
                 }
             } else if(tab==CAT_INFINITE){
                 section(g,x+8,y+45,layout.graph()-6,Component.translatable("infinite.sencly.banner"));
@@ -587,8 +660,11 @@ public final class TeamTechScreen extends Screen {
             }
             current=selected();
             why=details(g,current,have,mx,my);
+            // Recessed footer telemetry bar
+            aeroSurface(g,x+5,y+h-16,layout.sideX()-x-9,13,true);
+            g.fill(x+6,y+h-15,x+8,y+h-4,noticeTicks>0?noticeColor:AERO_CYAN);
             hint=noticeTicks>0?notice:local(tab==CAT_PERSONAL?"hint_perk":tab==CAT_INFINITE?"hint_infinite":queue()?"hint_lab":"hint");
-            fit(g,Component.literal(hint),x+8,y+h-14,layout.graph()-4,noticeTicks>0?noticeColor:FAINT);
+            fit(g,Component.literal(hint),x+11,y+h-13,layout.graph()-7,noticeTicks>0?noticeColor:FAINT);
         }
         if(why!=null)g.renderTooltip(font,Component.literal(why),mx,my);
         if(hovered!=null)renderNodeTooltip(g,hovered,mx,my);

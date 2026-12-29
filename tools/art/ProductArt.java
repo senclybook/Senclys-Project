@@ -898,29 +898,10 @@ public final class ProductArt {
     private void gear()throws IOException{
         icon();chest(STEEL,MINT,0);finish("sealed_liner");
         icon();chest(COPPER,YELLOW,1);finish("thermal_jacket");
-        icon();chest(SHELL,ORANGE,2);finish("eva_chest");
-        icon();poly(LINE,7,17,19,6,45,6,57,17,57,46,45,57,18,57,7,46);
-        poly(SHELL,10,18,20,9,44,9,54,18,54,45,43,54,19,54,10,45);
-        poly(STEEL,11,32,54,32,54,44,43,54,20,54,11,44);
-        plate(4,21,12,25,ORANGE,2);plate(48,21,12,25,ORANGE,2);
-        plate(12,18,40,23,DARK,3);rect(SEA,16,21,32,15);
-        poly(MINT,16,22,41,22,30,30,16,35);rect(ICE,19,22,14,3);
-        rect(WHITE,22,11,19,3);plate(19,40,26,14,SHELL,2);
-        for(int i=0;i<4;i++)rect(DARK,23+i*5,44,3,6);
-        finish("eva_helmet");
-        icon();plate(10,8,44,20,SHELL,3);plate(8,9,48,10,DARK,2);plate(26,9,12,12,ORANGE,2);
-        for(int x:new int[]{10,35}){
-            plate(x,19,19,38,SHELL,3);plate(x-1,34,21,14,STEEL,3);
-            rect(ORANGE,x+3,39,13,5);rect(DARK,x+5,51,10,3);
-        }
-        finish("eva_legs");
-        icon();
-        for(int x:new int[]{5,34}){
-            plate(x+4,10,20,35,SHELL,3);rect(ORANGE,x+6,17,16,7);
-            plate(x,35,25,21,RIM,3);rect(DARK,x+1,47,23,7);
-            rect(MINT,x+6,48,14,3);
-        }
-        finish("eva_boots");
+        evaChestIcon();finish("eva_chest");
+        evaHelmetIcon();finish("eva_helmet");
+        evaLegsIcon();finish("eva_legs");
+        evaBootsIcon();finish("eva_boots");
         icon();plate(6,20,52,26,STEEL,3);
         for(int i=0;i<5;i++){
             int x=8+i*10;
@@ -936,138 +917,465 @@ public final class ProductArt {
         pen.setTransform(new java.awt.geom.AffineTransform());
         finish("extractor_mk3");
     }
-    private void tile(int x,int y,int w,int h,int c){
-        rect(c,x*4,y*4,w*4,h*4);
+    // White-Orange Aerospace EVA exosuit palette & smooth-shaded Java2D helpers.
+    private static final int EVA_WHITE_HI=0xf7fafc, EVA_WHITE_MID=0xe2eaf0, EVA_WHITE_LO=0xb6c6d3, EVA_WHITE_SH=0x889cad,
+        EVA_ORG_HI=0xffb04c, EVA_ORG_MID=0xf28524, EVA_ORG_LO=0xc25614, EVA_ORG_DARK=0x7a300c,
+        EVA_CARB_HI=0x495b6d, EVA_CARB_MID=0x2a3847, EVA_CARB_LO=0x18222e, EVA_CARB_DEEP=0x0d141d,
+        EVA_CYAN_GLINT=0xeaffff, EVA_CYAN_HI=0x4ff3ff, EVA_CYAN_MID=0x1ab5c4, EVA_CYAN_LO=0x0b4c5d, EVA_CYAN_DEEP=0x062634;
+
+    private void gradRect(int x,int y,int w,int h,int c1,int c2,boolean horizontal){
+        if(w<=0||h<=0)return;
+        pen.setPaint(horizontal
+            ?new GradientPaint(x,y,new Color(c1,true),x+w,y,new Color(c2,true))
+            :new GradientPaint(x,y,new Color(c1,true),x,y+h,new Color(c2,true)));
+        pen.fillRect(x,y,w,h);
     }
-    private void sidePanel(int x,int y,int w,int h,int c){
-        tile(x,y,w,h,c);
-        rect(tone(c,.58),x*4,y*4,2,h*4);
-        rect(tone(c,.78),(x+w)*4-3,y*4,3,h*4);
-        rect(mix(c,WHITE,.52),x*4+2,y*4,w*4-4,2);
-        rect(DARK,x*4,(y+h)*4-3,w*4,3);
+    private void cylRect(int x,int y,int w,int h,int shadow,int hi,int mid,int deep){
+        if(w<=0||h<=0)return;
+        int split=Math.max(1,(int)Math.round(w*0.35));
+        gradRect(x,y,split,h,0xff000000|shadow,0xff000000|hi,true);
+        int midEnd=Math.max(split+1,(int)Math.round(w*0.76));
+        gradRect(x+split,y,midEnd-split,h,0xff000000|hi,0xff000000|mid,true);
+        if(midEnd<w)gradRect(x+midEnd,y,w-midEnd,h,0xff000000|mid,0xff000000|deep,true);
     }
+    private void bevelPlate(int x,int y,int w,int h,int topCol,int botCol,int borderCol){
+        if(w<3||h<3)return;
+        rect(borderCol,x,y,w,h);
+        gradRect(x+1,y+1,w-2,h-2,0xff000000|topCol,0xff000000|botCol,false);
+        pen.setColor(new Color(255,255,255,115));
+        pen.fillRect(x+1,y+1,w-2,1);
+        pen.setColor(new Color(255,255,255,55));
+        pen.fillRect(x+1,y+2,1,Math.max(0,h-4));
+        pen.setColor(new Color(10,18,28,115));
+        pen.fillRect(x+1,y+h-2,w-2,1);
+        pen.setColor(new Color(10,18,28,70));
+        pen.fillRect(x+w-2,y+2,1,Math.max(0,h-4));
+    }
+    private void cylPlate(int x,int y,int w,int h,int sh,int hi,int mid,int deep,int borderCol){
+        if(w<3||h<3)return;
+        rect(borderCol,x,y,w,h);
+        cylRect(x+1,y+1,w-2,h-2,sh,hi,mid,deep);
+        pen.setColor(new Color(255,255,255,120));
+        pen.fillRect(x+1,y+1,w-2,1);
+        pen.setColor(new Color(10,18,28,110));
+        pen.fillRect(x+1,y+h-2,w-2,1);
+    }
+    private void seamH(int x,int y,int w){
+        if(w<=0)return;
+        pen.setColor(new Color(12,20,30,175));
+        pen.fillRect(x,y,w,1);
+        pen.setColor(new Color(255,255,255,95));
+        pen.fillRect(x,y+1,w,1);
+    }
+    private void seamV(int x,int y,int h){
+        if(h<=0)return;
+        pen.setColor(new Color(12,20,30,170));
+        pen.fillRect(x,y,1,h);
+        pen.setColor(new Color(255,255,255,85));
+        pen.fillRect(x+1,y,1,h);
+    }
+    private void bolt(int x,int y){
+        pen.setColor(new Color(14,22,32,210));
+        pen.fillRect(x,y,2,2);
+        pen.setColor(new Color(210,226,238,225));
+        pen.fillRect(x,y,1,1);
+    }
+    private void ribbedSuit(int x,int y,int w,int h){
+        if(w<=0||h<=0)return;
+        cylRect(x,y,w,h,EVA_CARB_DEEP,EVA_CARB_MID,EVA_CARB_LO,EVA_CARB_DEEP);
+        for(int ry=y+1;ry<y+h-1;ry+=4){
+            pen.setColor(new Color(10,16,24,185));
+            pen.fillRect(x+1,ry,w-2,1);
+            if(ry+1<y+h-1){
+                pen.setColor(new Color(125,152,175,65));
+                pen.fillRect(x+1,ry+1,w-2,1);
+            }
+        }
+        // Subtle carbon weave highlights
+        pen.setColor(new Color(180,205,225,22));
+        for(int ry=y+2;ry<y+h-1;ry+=4)
+            for(int rx=x+((ry>>1)&3);rx<x+w-1;rx+=4)
+                pen.fillRect(rx,ry,2,1);
+    }
+    private void glowStrip(int x,int y,int w,int h,int core,int halo){
+        if(w<=0||h<=0)return;
+        pen.setColor(new Color((halo>>16)&255,(halo>>8)&255,halo&255,95));
+        pen.fillRect(x-1,y-1,w+2,h+2);
+        gradRect(x,y,w,h,0xff000000|EVA_CYAN_GLINT,0xff000000|core,false);
+        if(w>=4&&h>=2){
+            pen.setColor(new Color(255,255,255,205));
+            pen.fillRect(x+1,y,Math.max(1,w-2),1);
+        }
+    }
+    private void drawGlassVisor(int x,int y,int w,int h){
+        // Beveled armored visor bezel
+        bevelPlate(x,y,w,h,EVA_CARB_HI,EVA_CARB_DEEP,EVA_CARB_DEEP);
+        int ix=x+2,iy=y+2,iw=w-4,ih=h-4;
+        // Seamless multi-stop curved cyan-teal glass gradient (zero mid-visor step)
+        int midH=Math.max(3,(int)Math.round(ih*0.52));
+        gradRect(ix,iy,iw,midH,0xff46f1fc,0xff138396,false);
+        gradRect(ix,iy+midH,iw,ih-midH,0xff138396,0xff062533,false);
+        // Inner cyan HUD rim trace
+        pen.setColor(new Color(92,248,255,155));
+        pen.fillRect(ix,iy,iw,1);
+        pen.setColor(new Color(52,230,245,135));
+        pen.fillRect(ix,iy+ih-1,iw,1);
+        pen.fillRect(ix,iy,1,ih);
+        pen.fillRect(ix+iw-1,iy,1,ih);
+        // Soft curved inner reflection & crisp diagonal specular glass sheen
+        var prevClip=pen.getClip();
+        var prevAA=pen.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
+        pen.setClip(ix,iy,iw,ih);
+        pen.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+        pen.setPaint(new GradientPaint(ix,iy,new Color(210,255,255,155),ix+iw*0.55f,iy+ih*0.65f,new Color(50,235,248,0)));
+        pen.fillOval(ix-iw/5,iy-ih/2,iw,ih+2);
+        // Primary bright diagonal sheen
+        Polygon sheen1=new Polygon(
+            new int[]{ix+iw/6,ix+iw/6+Math.max(3,iw/6),ix+iw/6-Math.max(2,iw/10),ix+iw/6-Math.max(5,iw/5)},
+            new int[]{iy-1,iy-1,iy+ih+1,iy+ih+1},4);
+        pen.setColor(new Color(235,255,255,170));
+        pen.fillPolygon(sheen1);
+        // Secondary crisp specular streak
+        Polygon sheen2=new Polygon(
+            new int[]{ix+iw/2,ix+iw/2+Math.max(2,iw/11),ix+iw/2-Math.max(3,iw/7),ix+iw/2-Math.max(5,iw/5)},
+            new int[]{iy-1,iy-1,iy+ih+1,iy+ih+1},4);
+        pen.setColor(new Color(175,252,255,125));
+        pen.fillPolygon(sheen2);
+        // Subtle HUD tick marks inside right corner of visor
+        pen.setRenderingHint(RenderingHints.KEY_ANTIALIASING,prevAA);
+        pen.setColor(new Color(150,255,255,175));
+        pen.fillRect(ix+iw-5,iy+2,3,1);
+        pen.fillRect(ix+iw-4,iy+4,2,1);
+        pen.setClip(prevClip);
+    }
+    private void evaHelmetIcon(){
+        icon();
+        // Dark crisp outer silhouette
+        poly(LINE,7,17,19,5,45,5,57,17,57,46,45,58,18,58,7,46);
+        var prevClip=pen.getClip();
+        Polygon dome=new Polygon(new int[]{10,20,44,54,54,43,19,10},new int[]{18,8,8,18,45,55,55,45},8);
+        pen.setClip(dome);
+        cylRect(10,8,44,47,EVA_WHITE_LO,EVA_WHITE_HI,EVA_WHITE_MID,EVA_WHITE_SH);
+        // Lower shaded jaw titanium housing
+        gradRect(10,36,44,19,0xff3a4d60,0xff1a2533,false);
+        // Forehead brow trim & central dorsal crest
+        gradRect(12,13,40,4,0xffffb04c,0xffe4751c,false);
+        rect(EVA_CARB_LO,29,8,6,10);
+        glowStrip(31,10,2,5,EVA_CYAN_HI,EVA_CYAN_MID);
+        seamH(11,17,42);
+        pen.setClip(prevClip);
+        // Sculpted orange side comms ear-pods
+        bevelPlate(3,20,12,26,EVA_ORG_HI,EVA_ORG_LO,LINE);
+        bevelPlate(49,20,12,26,EVA_ORG_HI,EVA_ORG_LO,LINE);
+        rect(EVA_CARB_LO,5,39,8,4);glowStrip(6,40,6,2,EVA_CYAN_HI,EVA_CYAN_MID);
+        rect(EVA_CARB_LO,51,39,8,4);glowStrip(52,40,6,2,EVA_CYAN_HI,EVA_CYAN_MID);
+        bolt(6,23);bolt(56,23);
+        // Panoramic cyan-teal glass visor
+        drawGlassVisor(12,18,40,22);
+        // Chin respirator guard
+        bevelPlate(18,41,28,14,EVA_WHITE_HI,EVA_WHITE_LO,LINE);
+        rect(EVA_CARB_DEEP,21,44,22,8);
+        for(int i=0;i<4;i++)gradRect(23+i*5,45,3,6,0xff667d92,0xff243241,false);
+        bolt(19,43);bolt(43,43);
+    }
+    private void evaChestIcon(){
+        icon();
+        poly(LINE,5,16,19,5,27,5,29,11,35,11,39,5,46,5,59,15,61,31,50,35,50,58,14,58,14,35,3,31);
+        var prevClip=pen.getClip();
+        Polygon body=new Polygon(
+            new int[]{8,21,29,35,43,56,58,47,47,17,17,6},
+            new int[]{17,8,15,15,8,17,29,32,55,55,32,29},12);
+        pen.setClip(body);
+        ribbedSuit(6,8,52,48);
+        // Sculpted white ceramic clavicle yoke & thoracic armor plates
+        cylPlate(16,8,12,6,EVA_WHITE_LO,EVA_WHITE_HI,EVA_WHITE_MID,EVA_WHITE_SH,EVA_CARB_DEEP);
+        cylPlate(36,8,12,6,EVA_WHITE_LO,EVA_WHITE_HI,EVA_WHITE_MID,EVA_WHITE_SH,EVA_CARB_DEEP);
+        cylPlate(16,12,32,28,EVA_WHITE_LO,EVA_WHITE_HI,EVA_WHITE_MID,EVA_WHITE_SH,EVA_CARB_DEEP);
+        seamH(17,26,30);
+        // Waist armored utility belt
+        bevelPlate(15,43,34,11,EVA_WHITE_MID,EVA_WHITE_SH,EVA_CARB_DEEP);
+        gradRect(16,46,32,4,0xfff28524,0xffba5112,false);
+        pen.setClip(prevClip);
+        // Layered White-Orange shoulder pauldrons
+        for(int sx:new int[]{5,41}){
+            bevelPlate(sx,11,18,18,EVA_WHITE_HI,EVA_WHITE_LO,LINE);
+            gradRect(sx+2,16,14,6,0xffffb04c,0xffcc5d16,false);
+            seamH(sx+2,22,14);
+            bolt(sx+3,13);bolt(sx+13,13);
+        }
+        // Central chest reactor core + telemetry housing
+        bevelPlate(21,16,22,25,EVA_CARB_HI,EVA_CARB_DEEP,LINE);
+        glowStrip(26,20,12,7,EVA_CYAN_HI,EVA_CYAN_MID);
+        // Telemetry bars
+        gradRect(25,30,14,3,0xffffb04c,0xffe4751c,false);
+        gradRect(25,35,9,2,0xff4ff3ff,0xff1ab5c4,false);
+        bolt(23,18);bolt(39,18);bolt(23,37);bolt(39,37);
+        // Lower ceramic hip guards + central cyan buckle
+        bevelPlate(27,44,10,9,EVA_CARB_HI,EVA_CARB_DEEP,LINE);
+        glowStrip(29,46,6,4,EVA_CYAN_HI,EVA_CYAN_MID);
+    }
+    private void evaLegsIcon(){
+        icon();
+        // Waist belt
+        bevelPlate(9,6,46,16,EVA_WHITE_HI,EVA_WHITE_LO,LINE);
+        gradRect(11,10,42,6,0xff2c3b4a,0xff18222e,false);
+        gradRect(11,11,42,4,0xffffac4b,0xffcb5b16,false);
+        bevelPlate(26,7,12,13,EVA_CARB_HI,EVA_CARB_DEEP,LINE);
+        glowStrip(29,11,6,5,EVA_CYAN_HI,EVA_CYAN_MID);
+        // Left & Right armored legs
+        for(int x:new int[]{9,35}){
+            rect(LINE,x,19,20,40);
+            ribbedSuit(x+2,21,16,36);
+            // Ceramic-white thigh plate
+            cylPlate(x+1,20,18,16,EVA_WHITE_LO,EVA_WHITE_HI,EVA_WHITE_MID,EVA_WHITE_SH,LINE);
+            gradRect(x+3,28,14,3,0xfff28524,0xffc25614,false);
+            bolt(x+3,22);bolt(x+15,22);
+            // Sculpted orange-titanium knee guard
+            bevelPlate(x-1,34,22,12,EVA_CARB_HI,EVA_CARB_DEEP,LINE);
+            bevelPlate(x+2,36,16,8,EVA_ORG_HI,EVA_ORG_LO,EVA_CARB_DEEP);
+            glowStrip(x+6,39,8,2,EVA_CYAN_HI,EVA_CYAN_MID);
+            // Lower shin ceramic greave
+            cylPlate(x+2,46,16,12,EVA_WHITE_LO,EVA_WHITE_HI,EVA_WHITE_MID,EVA_WHITE_SH,LINE);
+            rect(EVA_CARB_DEEP,x+4,53,12,3);
+        }
+    }
+    private void evaBootsIcon(){
+        icon();
+        for(int x:new int[]{4,34}){
+            // Upper ceramic boot shaft
+            cylPlate(x+4,9,20,32,EVA_WHITE_LO,EVA_WHITE_HI,EVA_WHITE_MID,EVA_WHITE_SH,LINE);
+            gradRect(x+6,16,16,6,0xffffb04c,0xffc85a14,false);
+            seamH(x+6,23,16);
+            bolt(x+7,12);bolt(x+19,12);
+            // Heavy armored toe & ankle housing
+            bevelPlate(x,34,26,23,EVA_WHITE_MID,EVA_WHITE_SH,LINE);
+            bevelPlate(x+1,42,24,14,EVA_CARB_HI,EVA_CARB_DEEP,LINE);
+            // Glowing cyan magnetic sole lock strip
+            glowStrip(x+5,47,16,4,EVA_CYAN_HI,EVA_CYAN_MID);
+            rect(EVA_CARB_DEEP,x+2,53,22,2);
+        }
+    }
+
     private void armor()throws IOException{
         for(int layer=1;layer<=2;layer++){
             begin(256,128);
             if(layer==1){
-                // Helmet top & bottom crowns (sculpted white ceramic + titanium ridge)
-                sidePanel(8,0,8,8,SHELL);
-                rect(ORANGE,36,4,24,4);rect(WHITE,38,8,20,3);rect(DARK,46,2,4,28);
-                rect(MINT,47,12,2,8);
-                sidePanel(16,0,8,8,STEEL);
+                // ================= HELMET (Layer 1) =================
+                // Top crown (32, 0, 32x32)
+                cylPlate(32,0,32,32,EVA_WHITE_LO,EVA_WHITE_HI,EVA_WHITE_MID,EVA_WHITE_SH,EVA_CARB_DEEP);
+                seamH(34,10,28);seamH(34,21,28);
+                // Twin safety-orange longitudinal aero stripes + central spine channel
+                gradRect(36,3,7,26,0xffffb04c,0xffc65a14,false);
+                gradRect(53,3,7,26,0xffffb04c,0xffc65a14,false);
+                bevelPlate(44,2,8,28,EVA_CARB_HI,EVA_CARB_DEEP,EVA_CARB_DEEP);
+                glowStrip(47,10,2,10,EVA_CYAN_HI,EVA_CYAN_MID);
+                bolt(35,4);bolt(59,4);bolt(35,26);bolt(59,26);
+
+                // Bottom neck seal ring (64, 0, 32x32)
+                bevelPlate(64,0,32,32,EVA_CARB_HI,EVA_CARB_DEEP,EVA_CARB_DEEP);
+                bevelPlate(69,5,22,22,EVA_CARB_MID,EVA_CARB_DEEP,EVA_CARB_DEEP);
+                rect(EVA_CARB_DEEP,73,9,14,14);
+                for(int bx:new int[]{67,91})for(int by:new int[]{3,27})bolt(bx,by);
+
+                // All 4 helmet faces: Right(0), Front(32), Left(64), Back(96), y=32..64
                 for(int i=0;i<4;i++){
-                    int x=i*8, px=x*4;
-                    sidePanel(x,8,8,8,SHELL);
-                    // Micro panel seams & collar bevel
-                    rect(WHITE,px+3,34,26,2);
-                    rect(ORANGE,px+2,38,28,3);
-                    tile(x,14,8,2,STEEL);tile(x,15,8,1,DARK);
+                    int px=i*32;
+                    cylPlate(px,32,32,32,EVA_WHITE_LO,EVA_WHITE_HI,EVA_WHITE_MID,EVA_WHITE_SH,EVA_CARB_DEEP);
+                    // Crisp upper brow highlight & safety-orange wraparound helmet band
+                    gradRect(px+2,33,28,3,0xfff7fafc,0xffdce6ee,false);
+                    gradRect(px+1,36,30,3,0xffffb04c,0xffd16218,false);
+                    seamH(px+2,39,28);
+                    // Lower titanium locking neck collar (y=58..64)
+                    bevelPlate(px,58,32,6,EVA_CARB_HI,EVA_CARB_DEEP,EVA_CARB_DEEP);
+                    gradRect(px+2,61,28,2,0xff1e2a36,0xff0f161f,false);
                     if(i==0||i==2){
-                        // Side comms ear-pods (white-orange aerospace housing + cyan LED)
-                        plate(px+4,41,24,14,STEEL,2);
-                        plate(px+7,43,18,10,ORANGE,2);
-                        rect(YELLOW,px+11,45,10,5);
-                        rect(MINT,px+12,56,8,3);
+                        // Sculpted side comms ear-pods (titanium chassis + curved orange acoustic shell + cyan LED)
+                        bevelPlate(px+4,41,24,15,EVA_CARB_HI,EVA_CARB_DEEP,EVA_CARB_DEEP);
+                        cylPlate(px+7,43,18,10,EVA_ORG_LO,EVA_ORG_HI,EVA_ORG_MID,EVA_ORG_DARK,EVA_CARB_DEEP);
+                        seamV(px+15,44,8);
+                        bolt(px+6,42);bolt(px+24,42);bolt(px+6,53);bolt(px+24,53);
+                        glowStrip(px+12,55,8,2,EVA_CYAN_HI,EVA_CYAN_MID);
                     }
                 }
-                // Panoramic cyan-teal EVA visor on front face (x=32..64, y=40..56)
-                plate(32,39,32,17,DARK,2);
-                rect(SEA,34,41,28,13);
-                rect(MINT,34,41,28,4);
-                rect(ICE,36,42,11,2);
-                line(ICE,2,37,51,45,43);line(MINT,2,44,52,53,43);
-                // Chin respirator grille
-                rect(SHELL,36,56,24,5);
-                for(int g=0;g<4;g++)rect(DARK,39+g*5,57,3,4);
-                // Rear life-support ridge
-                plate(106,42,12,15,STEEL,2);rect(ORANGE,108,44,8,9);rect(MINT,110,54,4,2);
-                // Shoulder caps & articulated white-orange-titanium arms (x=160..224)
-                for(int x:new int[]{44,48}){
-                    sidePanel(x,16,4,4,SHELL);
-                    rect(ORANGE,x*4+2,66,12,4);
-                }
-                for(int x:new int[]{40,44,48,52}){
-                    int px=x*4;
-                    sidePanel(x,20,4,12,DARK);
-                    // Ceramic-white & safety-orange layered shoulder pauldron
-                    sidePanel(x,20,4,5,SHELL);
-                    rect(ORANGE,px+1,82,14,5);rect(WHITE,px+2,80,12,2);
-                    rect(ORANGE,px+1,94,14,3);
-                    // Elbow mechanical hinge + ceramic forearm gauntlet with cyan telemetry strip
-                    rect(STEEL,px+2,100,12,6);
-                    sidePanel(x,27,4,4,SHELL);
-                    rect(DARK,px+2,110,12,5);
-                    rect(MINT,px+4,111,8,3);
-                    rect(ORANGE,px+1,122,14,3);
+                // Front face (32, 32, 32x32): Multi-layer glass-gradient panoramic cyan-teal visor + respirator
+                drawGlassVisor(33,39,30,16);
+                // Ceramic cheek fairings & recessed titanium chin respirator grille
+                bevelPlate(36,55,24,8,EVA_WHITE_HI,EVA_WHITE_LO,EVA_CARB_DEEP);
+                rect(EVA_CARB_DEEP,39,57,18,5);
+                for(int g=0;g<5;g++)gradRect(40+g*3+(g>0?1:0),58,2,4,0xff688096,0xff243241,false);
+                glowStrip(34,56,2,2,EVA_CYAN_HI,EVA_CYAN_MID);
+                glowStrip(60,56,2,2,EVA_CYAN_HI,EVA_CYAN_MID);
+
+                // Back face (96, 32, 32x32): Occipital life-support telemetry & exhaust module
+                bevelPlate(104,41,16,16,EVA_CARB_HI,EVA_CARB_DEEP,EVA_CARB_DEEP);
+                bevelPlate(107,43,10,8,EVA_ORG_HI,EVA_ORG_LO,EVA_CARB_DEEP);
+                glowStrip(109,53,6,2,EVA_CYAN_HI,EVA_CYAN_MID);
+                bolt(105,42);bolt(117,42);
+
+                // ================= ARMS (Layer 1: x=160..224, y=64..128) =================
+                // Top shoulder cap (176, 64, 16x16) & bottom cuff (192, 64, 16x16)
+                cylPlate(176,64,16,16,EVA_WHITE_LO,EVA_WHITE_HI,EVA_WHITE_MID,EVA_WHITE_SH,EVA_CARB_DEEP);
+                gradRect(178,69,12,5,0xffffb04c,0xffc65a14,false);
+                bolt(178,66);bolt(188,66);bolt(178,76);bolt(188,76);
+                bevelPlate(192,64,16,16,EVA_CARB_HI,EVA_CARB_DEEP,EVA_CARB_DEEP);
+                rect(EVA_CARB_LO,195,67,10,10);
+
+                for(int idx=0;idx<4;idx++){
+                    int px=160+idx*16; // 160=outer, 176=front, 192=inner, 208=back
+                    // Carbon-titanium ribbed pressure sleeve base
+                    ribbedSuit(px,80,16,48);
+                    // Layered Ceramic-White & Safety-Orange sculpted shoulder pauldron (y=80..98)
+                    cylPlate(px,80,16,18,EVA_WHITE_LO,EVA_WHITE_HI,EVA_WHITE_MID,EVA_WHITE_SH,EVA_CARB_DEEP);
+                    gradRect(px+1,83,14,5,0xffffb04c,0xffc85b14,false);
+                    seamH(px+1,89,14);
+                    gradRect(px+1,93,14,3,0xfff28524,0xffb64e12,false);
+                    bolt(px+2,81);bolt(px+12,81);
+                    if(idx==0){
+                        // Outer shoulder mission chevron & vent
+                        bevelPlate(px+4,90,8,5,EVA_CARB_HI,EVA_CARB_DEEP,EVA_CARB_DEEP);
+                        glowStrip(px+6,91,4,2,EVA_CYAN_HI,EVA_CYAN_MID);
+                    }
+                    // Articulated mechanical elbow hinge (y=98..107)
+                    bevelPlate(px+1,99,14,7,EVA_CARB_HI,EVA_CARB_LO,EVA_CARB_DEEP);
+                    seamH(px+2,102,12);
+                    // Sculpted ceramic-white forearm gauntlet (y=107..128)
+                    cylPlate(px,107,16,16,EVA_WHITE_LO,EVA_WHITE_HI,EVA_WHITE_MID,EVA_WHITE_SH,EVA_CARB_DEEP);
+                    // Wrist telemetry strip & orange cuff lock
+                    bevelPlate(px+2,110,12,6,EVA_CARB_HI,EVA_CARB_DEEP,EVA_CARB_DEEP);
+                    glowStrip(px+4,112,8,2,EVA_CYAN_HI,EVA_CYAN_MID);
+                    gradRect(px+1,120,14,3,0xffffab48,0xffc25614,false);
+                    bevelPlate(px,123,16,5,EVA_CARB_HI,EVA_CARB_DEEP,EVA_CARB_DEEP);
                 }
             }
-            // Torso top/bottom & base pressure suit (x=64..160)
-            for(int x:new int[]{20,28})sidePanel(x,16,8,4,STEEL);
-            for(int x:new int[]{16,20,28,32}){
-                int w=x==16||x==28?4:8, px=x*4, pw=w*4;
-                sidePanel(x,20,w,12,layer==1?STEEL:DARK);
-                // Ribbed dark-titanium pressure undersuit
-                for(int i=0;i<3;i++)rect(SHADOW,px+2,104+i*7,pw-4,3);
-                tile(x,30,w,1,DARK);
+
+            // ================= TORSO (Layer 1 = Chestplate, Layer 2 = Waist Belt) =================
+            // Top & Bottom torso caps (80,64,32x16) and (112,64,32x16)
+            bevelPlate(80,64,32,16,EVA_WHITE_MID,EVA_WHITE_SH,EVA_CARB_DEEP);
+            bevelPlate(86,67,20,10,EVA_CARB_MID,EVA_CARB_DEEP,EVA_CARB_DEEP);
+            gradRect(82,66,4,12,0xffffae4b,0xffc65814,false);
+            gradRect(106,66,4,12,0xffffae4b,0xffc65814,false);
+            bevelPlate(112,64,32,16,EVA_CARB_HI,EVA_CARB_DEEP,EVA_CARB_DEEP);
+
+            int[] torsoX={64,80,112,128};
+            int[] torsoW={16,32,16,32};
+            for(int t=0;t<4;t++){
+                int px=torsoX[t], pw=torsoW[t];
+                ribbedSuit(px,80,pw,48);
                 if(layer==1){
-                    // High-contrast ceramic-white thoracic armor plates + bold safety-orange harness bands
-                    sidePanel(x,20,w,7,SHELL);
-                    rect(WHITE,px+2,82,pw-4,3);
-                    rect(ORANGE,px+1,88,pw-2,4);
-                    rect(ORANGE,px+1,102,pw-2,4);
-                    rect(STEEL,px+2,108,pw-4,10);
-                    rect(SHELL,px+4,110,pw-8,5);
+                    // High-contrast ceramic-white sculpted thoracic carapace
+                    cylPlate(px,80,pw,28,EVA_WHITE_LO,EVA_WHITE_HI,EVA_WHITE_MID,EVA_WHITE_SH,EVA_CARB_DEEP);
+                    gradRect(px+1,82,pw-2,2,0xfff7fafc,0xffdfe9f1,false);
+                    // Bold safety-orange EVA harness bands across upper & lower chest
+                    gradRect(px+1,86,pw-2,4,0xffffb04c,0xffc95c15,false);
+                    seamH(px+2,91,pw-4);
+                    gradRect(px+1,102,pw-2,4,0xffffa846,0xffc05312,false);
+                    // Segmented abdominal armor & hip waist plate
+                    bevelPlate(px+1,108,pw-2,12,EVA_CARB_HI,EVA_CARB_LO,EVA_CARB_DEEP);
+                    cylPlate(px+3,110,pw-6,7,EVA_WHITE_LO,EVA_WHITE_HI,EVA_WHITE_MID,EVA_WHITE_SH,EVA_CARB_DEEP);
+                    bevelPlate(px,121,pw,7,EVA_CARB_MID,EVA_CARB_DEEP,EVA_CARB_DEEP);
+                    bolt(px+2,82);bolt(px+pw-4,82);
+                    bolt(px+2,118);bolt(px+pw-4,118);
                 }else{
-                    // Layer 2 waist utility belt (white-orange hip armor + central cyan buckle)
-                    rect(SHELL,px+2,108,pw-4,10);
-                    rect(ORANGE,px+1,111,pw-2,4);
-                    if(x==20)rect(MINT,px+12,111,8,5);
+                    // Layer 2 waist utility belt & armored hip girdle (y=107..125)
+                    cylPlate(px,107,pw,16,EVA_WHITE_LO,EVA_WHITE_HI,EVA_WHITE_MID,EVA_WHITE_SH,EVA_CARB_DEEP);
+                    gradRect(px+1,112,pw-2,5,0xffffae4a,0xffc45714,false);
+                    seamH(px+2,118,pw-4);
+                    bevelPlate(px,123,pw,5,EVA_CARB_MID,EVA_CARB_DEEP,EVA_CARB_DEEP);
+                    if(t==1){
+                        // Front belt quick-release titanium buckle with glowing cyan lock
+                        bevelPlate(px+10,109,12,11,EVA_CARB_HI,EVA_CARB_DEEP,EVA_CARB_DEEP);
+                        glowStrip(px+13,112,6,5,EVA_CYAN_HI,EVA_CYAN_MID);
+                    }else if(t==0||t==2){
+                        // Side utility clamps
+                        bevelPlate(px+4,110,8,9,EVA_CARB_HI,EVA_CARB_DEEP,EVA_CARB_DEEP);
+                        bolt(px+7,113);
+                    }
                 }
             }
             if(layer==1){
-                // Front chest telemetry core (dark titanium bezel + glowing cyan core + amber readouts)
-                plate(86,82,20,24,DARK,2);
-                rect(STEEL,88,84,16,20);
-                rect(MINT,91,87,10,6);rect(ICE,92,88,6,2);
-                rect(ORANGE,90,96,12,4);rect(YELLOW,92,97,8,2);
-                rect(ORANGE,92,120,8,4);
-                // Rear dual EVA oxygen / thruster manifold pack
-                plate(131,81,26,38,DARK,2);
-                for(int rx:new int[]{133,147}){
-                    plate(rx,83,8,33,SHELL,2);
-                    rect(ORANGE,rx+1,87,6,4);
-                    rect(ORANGE,rx+1,102,6,3);
-                    rect(MINT,rx+2,110,4,4);
+                // Front chest reactor core + telemetry HUD deck (80..112, y=80..128)
+                bevelPlate(86,82,20,25,EVA_CARB_HI,EVA_CARB_DEEP,EVA_CARB_DEEP);
+                bevelPlate(88,84,16,21,EVA_CARB_MID,EVA_CARB_DEEP,EVA_CARB_DEEP);
+                // Glowing cyan reactor core with radial-style nested bloom
+                pen.setColor(new Color(45,235,248,95));
+                pen.fillOval(89,85,14,10);
+                glowStrip(91,87,10,6,EVA_CYAN_HI,EVA_CYAN_MID);
+                rect(EVA_CYAN_GLINT,94,89,4,2);
+                // Crisp telemetry status bars (orange/amber power & cyan O2)
+                gradRect(90,96,12,3,0xffffb04c,0xffe47218,false);
+                gradRect(90,101,8,2,0xff4ff3ff,0xff18aebf,false);
+                rect(EVA_ORG_HI,99,101,3,2);
+                bolt(87,83);bolt(103,83);bolt(87,104);bolt(103,104);
+                // Central waist latch
+                bevelPlate(91,119,10,7,EVA_ORG_HI,EVA_ORG_LO,EVA_CARB_DEEP);
+
+                // Rear dual-tank EVA thruster & life-support backpack (128..160, y=80..128)
+                bevelPlate(130,81,28,39,EVA_CARB_HI,EVA_CARB_DEEP,EVA_CARB_DEEP);
+                // Central titanium spine manifold & cooling louvers
+                bevelPlate(141,83,6,34,EVA_CARB_MID,EVA_CARB_DEEP,EVA_CARB_DEEP);
+                glowStrip(143,90,2,12,EVA_CYAN_HI,EVA_CYAN_MID);
+                for(int ly=105;ly<=113;ly+=3)rect(EVA_CARB_HI,142,ly,4,1);
+                // Twin cylindrical ceramic-white O2 / propellant tanks
+                for(int rx:new int[]{132,148}){
+                    cylPlate(rx,83,8,34,EVA_WHITE_LO,EVA_WHITE_HI,EVA_WHITE_MID,EVA_WHITE_SH,EVA_CARB_DEEP);
+                    bevelPlate(rx+1,82,6,3,EVA_CARB_HI,EVA_CARB_DEEP,EVA_CARB_DEEP);
+                    gradRect(rx+1,88,6,4,0xffffb04c,0xffc65a14,false);
+                    gradRect(rx+1,102,6,3,0xffffa846,0xffc05312,false);
+                    bevelPlate(rx+1,109,6,6,EVA_CARB_HI,EVA_CARB_DEEP,EVA_CARB_DEEP);
+                    glowStrip(rx+2,111,4,2,EVA_CYAN_HI,EVA_CYAN_MID);
                 }
-                rect(STEEL,141,85,6,22);rect(MINT,142,92,4,8);
+                bolt(131,82);bolt(155,82);bolt(131,117);bolt(155,117);
             }
-            // Legs (layer 2) & Magnetic Boots (layer 1)
-            for(int x:new int[]{4,8})sidePanel(x,16,4,4,DARK);
-            for(int x:new int[]{0,4,8,12}){
-                int px=x*4;
+
+            // ================= LEGS (Layer 2) & MAGNETIC BOOTS (Layer 1) =================
+            // Top leg cap (16, 64, 16x16) & bottom boot sole (32, 64, 16x16)
+            bevelPlate(16,64,16,16,EVA_CARB_MID,EVA_CARB_DEEP,EVA_CARB_DEEP);
+            bevelPlate(32,64,16,16,EVA_CARB_HI,EVA_CARB_DEEP,EVA_CARB_DEEP);
+            if(layer==1){
+                // Magnetic boot sole lock pads on bottom face!
+                for(int sy:new int[]{67,74}){
+                    bevelPlate(34,sy,12,4,EVA_CARB_MID,EVA_CARB_DEEP,EVA_CARB_DEEP);
+                    glowStrip(36,sy+1,8,2,EVA_CYAN_HI,EVA_CYAN_MID);
+                }
+            }
+            for(int idx=0;idx<4;idx++){
+                int px=idx*16; // 0=outer, 16=front, 32=inner, 48=back
                 if(layer==2){
-                    sidePanel(x,20,4,12,DARK);
-                    // Ceramic-white thigh armor plates + safety-orange trim
-                    sidePanel(x,20,4,6,SHELL);
-                    rect(ORANGE,px+1,88,14,4);
-                    rect(WHITE,px+2,82,12,2);
-                    // Sculpted orange-titanium articulated knee guard + shin plating
-                    sidePanel(x,27,4,4,STEEL);
-                    rect(SHELL,px+2,110,12,10);
-                    if(x==4){
-                        plate(px+2,101,12,9,ORANGE,2);
-                        rect(MINT,px+5,104,6,3);
+                    // Ribbed carbon-titanium pressure leggings base
+                    ribbedSuit(px,80,16,48);
+                    // Sculpted ceramic-white thigh armor plates (y=80..100)
+                    cylPlate(px,80,16,20,EVA_WHITE_LO,EVA_WHITE_HI,EVA_WHITE_MID,EVA_WHITE_SH,EVA_CARB_DEEP);
+                    gradRect(px+1,87,14,4,0xffffae4b,0xffc65814,false);
+                    seamH(px+1,93,14);
+                    bolt(px+2,82);bolt(px+12,82);
+                    // Articulated knee joint & shin armor greave (y=100..128)
+                    bevelPlate(px+1,100,14,10,EVA_CARB_HI,EVA_CARB_DEEP,EVA_CARB_DEEP);
+                    cylPlate(px+1,110,14,15,EVA_WHITE_LO,EVA_WHITE_HI,EVA_WHITE_MID,EVA_WHITE_SH,EVA_CARB_DEEP);
+                    bevelPlate(px,124,16,4,EVA_CARB_MID,EVA_CARB_DEEP,EVA_CARB_DEEP);
+                    if(idx==1){
+                        // Sculpted safety-orange & titanium front knee guard + cyan shock strip
+                        bevelPlate(px+1,99,14,12,EVA_CARB_HI,EVA_CARB_DEEP,EVA_CARB_DEEP);
+                        bevelPlate(px+3,101,10,8,EVA_ORG_HI,EVA_ORG_LO,EVA_CARB_DEEP);
+                        glowStrip(px+5,104,6,2,EVA_CYAN_HI,EVA_CYAN_MID);
+                        bolt(px+2,100);bolt(px+12,100);
+                    }else if(idx==0){
+                        // Side knee shock piston
+                        bevelPlate(px+5,101,6,9,EVA_ORG_MID,EVA_ORG_DARK,EVA_CARB_DEEP);
                     }
                 }else{
-                    // Heavy White-Orange Aerospace mag-lock boots
-                    sidePanel(x,27,4,5,SHELL);
-                    rect(ORANGE,px+1,111,14,4);
-                    rect(STEEL,px+1,118,14,6);
-                    rect(DARK,px+1,123,14,5);
-                    if(x==4||x==12){
-                        rect(MINT,px+3,120,10,3);
-                        rect(ICE,px+5,121,6,1);
+                    // Layer 1: Armored White-Orange Aerospace Magnetic Boots (y=106..128)
+                    cylPlate(px,106,16,13,EVA_WHITE_LO,EVA_WHITE_HI,EVA_WHITE_MID,EVA_WHITE_SH,EVA_CARB_DEEP);
+                    gradRect(px+1,110,14,4,0xffffb04c,0xffc65914,false);
+                    seamH(px+1,115,14);
+                    bolt(px+2,108);bolt(px+12,108);
+                    // Heavy titanium armored toe/heel chassis + magnetic sole lock strip
+                    bevelPlate(px,118,16,10,EVA_CARB_HI,EVA_CARB_DEEP,EVA_CARB_DEEP);
+                    if(idx==1||idx==3){
+                        glowStrip(px+3,121,10,3,EVA_CYAN_HI,EVA_CYAN_MID);
+                    }else{
+                        glowStrip(px+4,122,8,2,EVA_CYAN_HI,EVA_CYAN_MID);
                     }
+                    rect(EVA_CARB_DEEP,px,126,16,2);
                 }
             }
             save("models/armor/eva_layer_"+layer);

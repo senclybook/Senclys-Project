@@ -399,7 +399,11 @@
     }
   ]
   images: [
-    { height: 0.72d, image: "sencly:textures/quests/banner_gravity.png", rotation: 0.0d, width: 5.76d, x: 0.0d, y: -6.80d }
-    { height: 4.5d, image: "sencly:textures/quests/iso_gravity.png", rotation: 0.0d, width: 4.5d, x: 0.0d, y: -9.70d }
+    { height: 0.40d, image: "sencly:textures/quests/div_gravity_chem.png", rotation: 0.0d, width: 3.20d, x: -7.78d, y: -5.25d }
+    { height: 0.40d, image: "sencly:textures/quests/div_gravity_fusion.png", rotation: 0.0d, width: 3.20d, x: -7.78d, y: -2.10d }
+    { height: 0.40d, image: "sencly:textures/quests/div_gravity_warp.png", rotation: 0.0d, width: 3.20d, x: -5.72d, y: 2.10d }
+    { height: 0.40d, image: "sencly:textures/quests/div_gravity_exotic.png", rotation: 0.0d, width: 3.20d, x: -7.78d, y: 5.25d }
+    { height: 0.72d, image: "sencly:textures/quests/banner_gravity.png", rotation: 0.0d, width: 5.76d, x: 0.00d, y: -6.86d }
+    { height: 4.50d, image: "sencly:textures/quests/iso_gravity.png", rotation: 0.0d, width: 4.50d, x: 0.00d, y: -9.75d }
   ]
 }

@@ -25,9 +25,10 @@ import plan.sencly.multiblock.CoreDetail;
 import plan.sencly.multiblock.MultiblockBlocks;
 import plan.sencly.multiblock.MultiblockBlueprint.Role;
 import plan.sencly.multiblock.MultiblockHost;
+import static plan.sencly.MegastructureDetail.*;
 import static plan.sencly.multiblock.CoreDetail.*;
 
-/** Renders the glowing 3D miniature star and dual magnetic containment rings inside a formed Artificial Star reactor. */
+/** Renders the glowing 3D miniature star, solar prominences, geodesic containment rings, and White-Orange coil shoes inside a formed Artificial Star reactor. */
 @EventBusSubscriber(modid = "sencly", value = Dist.CLIENT)
 public final class StarCoreRenderer implements BlockEntityRenderer<Substation.Unit> {
     StarCoreRenderer(BlockEntityRendererProvider.Context ctx) {}
@@ -60,7 +61,7 @@ public final class StarCoreRenderer implements BlockEntityRenderer<Substation.Un
     @Override
     public AABB getRenderBoundingBox(Substation.Unit unit) {
         return unit instanceof Substation.StarUnit star && star.formed
-            ? new AABB(chamber(star)).inflate(ORBIT_RADIUS,1.1,ORBIT_RADIUS)
+            ? new AABB(chamber(star)).inflate(ORBIT_RADIUS + 0.7, 1.6, ORBIT_RADIUS + 0.7)
             : new AABB(unit.getBlockPos());
     }
 
@@ -78,83 +79,248 @@ public final class StarCoreRenderer implements BlockEntityRenderer<Substation.Un
         // Fuel can be present while the reactor is paused or its buffer is full.
         // The casing also lights up when the bus drains stored FE with the reactor stopped.
         boolean active = star.clientActive;
-        float t = active ? clock(unit, partial) : 0;
-        float wave = Mth.sin(t * (Mth.TWO_PI / 60));
+        float t = active ? clock(unit, partial) : 0f;
+        float wave = Mth.sin(t * (Mth.TWO_PI / 60f));
         float pulse = active ? 1.0f + .065f * wave : .62f;
+        float outerR = active ? ORBIT_RADIUS : 1.32f;
 
         pose.pushPose();
-        move(pose,unit.getBlockPos(),center);
+        try {
+            move(pose, unit.getBlockPos(), center);
 
-        // The completed housing has open viewing ports on all four sides.
-        // Rotate the plasma, keeping the silhouette round from every port.
-        pose.pushPose();
-        pose.mulPose(Axis.ZP.rotationDegrees(18));
-        pose.mulPose(Axis.YP.rotationDegrees(t * 1.45f));
-        var shell = detail == NEAR ? Photosphere.CLOSE : detail == MEDIUM ? Photosphere.MID : Photosphere.FAR;
-        shell.draw(buffer.getBuffer(Photosphere.SURFACE), pose.last(), .81f * pulse, active);
-        pose.popPose();
-        if (detail == DISTANT) {
+            // PASS 1: Depth-writing opaque photosphere + directional-shaded White-Orange emitter shoes.
+            pose.pushPose();
+            pose.mulPose(Axis.ZP.rotationDegrees(18f));
+            pose.mulPose(Axis.YP.rotationDegrees(t * 1.45f));
+            var shell = detail == NEAR ? Photosphere.CLOSE : detail == MEDIUM ? Photosphere.MID : Photosphere.FAR;
+            shell.draw(buffer.getBuffer(Photosphere.SURFACE), pose.last(), .81f * pulse, active);
+            pose.popPose();
+            if (detail == DISTANT) return;
+
+            if (active) {
+                var body = buffer.getBuffer(SOLID);
+                pose.pushPose();
+                pose.mulPose(Axis.YP.rotationDegrees(t * .75f));
+                pose.mulPose(Axis.XP.rotationDegrees(ORBIT_TILT));
+                emitterShoesSolid(pose, body, detail, outerR);
+                pose.popPose();
+            }
+
+            // PASS 2: Additive glow — prominences, front lens echo, specular corona, field nozzles & geodesic rings.
+            VertexConsumer vc = buffer.getBuffer(LIGHT);
+            if (active) {
+                // 4 animated curved solar prominence plasma loops erupting off the spinning photosphere
+                pose.pushPose();
+                pose.mulPose(Axis.ZP.rotationDegrees(18f));
+                pose.mulPose(Axis.YP.rotationDegrees(t * 1.45f));
+                drawProminences(pose, vc, detail, .77f * pulse, t);
+                pose.popPose();
+            }
+
+            if (active && detail == NEAR) {
+                // The central optical injector is solid. Echo the pulse on its front lens
+                // while keeping the 3D core depth-tested behind the real viewing windows.
+                var lens = unit.getBlockPos().above(STAR_Y);
+                if (unit.getLevel().getBlockState(lens).is(IndustrialWorks.FOCUS_ARRAY.get())) {
+                    pose.pushPose();
+                    pose.translate(lens.getX() - center.getX(), 0, lens.getZ() - center.getZ());
+                    faceRing(vc, pose, Direction.valueOf(star.front.name()), t * 2f, .24f + .025f * wave, 255, 175, 62);
+                    pose.popPose();
+                }
+                pose.pushPose();
+                pose.mulPose(Minecraft.getInstance().gameRenderer.getMainCamera().rotation());
+                pose.mulPose(Axis.ZP.rotationDegrees(t * .45f));
+                corona(vc, pose.last().pose(), wave, t);
+                pose.popPose();
+            }
+
+            // Outer blue-cyan magnetic confinement band + inward-directed emitter nozzles on the 4 shoes
+            pose.pushPose();
+            pose.mulPose(Axis.YP.rotationDegrees(t * .75f));
+            pose.mulPose(Axis.XP.rotationDegrees(active ? ORBIT_TILT : 26f));
+            drawRing(vc, pose.last().pose(), detail, outerR, .056f, 45, 204, 255, active ? 168 : 55);
+            if (active) {
+                if (detail == NEAR) {
+                    drawRing(vc, pose.last().pose(), detail, outerR - .04f, .020f, 184, 249, 255, (int) (132 + 24 * wave));
+                }
+                emitterShoesGlow(pose, vc, detail, outerR, wave, t);
+            }
+            pose.popPose();
+
+            // 3 interlocking translucent cyan/gold geodesic containment rings inside the 5x3x5 open chamber
+            geodesicContainment(pose, vc, detail, active, wave, t);
+        } finally { pose.popPose(); }
+    }
+
+    /** 4 sculpted directional-shaded White-Orange magnetic field-emitter shoes mounted on the outer r=5.5 band. */
+    private static void emitterShoesSolid(PoseStack pose, VertexConsumer body, CoreDetail detail, float outerR) {
+        var c = detail == NEAR ? C48 : C24;
+        // Slim structural dark-titanium carrier rail backing the luminous blue magnetic ring
+        shadedTorus(body, pose.last().pose(), c, outerR + 0.085f, 0f, 0.038f, 0.042f, TITANIUM, 1f);
+        for (int k = 0; k < 4; k++) {
+            pose.pushPose();
+            try {
+                pose.mulPose(Axis.YP.rotationDegrees(-k * 90f));
+                pose.translate(outerR, 0f, 0f);
+                var m = pose.last().pose();
+                // Dark-titanium structural coil cradle hugging the outer band
+                shadedBevelBox(body, m, 0.14f, 0f, 0f, 0.20f, 0.20f, 0.36f, 0.04f, TITANIUM_DARK, 1f);
+                // Sculpted ceramic-white main outer cowl hood
+                shadedBevelBox(body, m, 0.22f, 0f, 0f, 0.18f, 0.23f, 0.32f, 0.055f, CERAMIC, 1f);
+                // Curved flanking ceramic armor cheek wings sweeping tangentially along the ring
+                for (int s = -1; s <= 1; s += 2) {
+                    pose.pushPose();
+                    try {
+                        pose.translate(0.14f, 0f, s * 0.42f);
+                        pose.mulPose(Axis.YP.rotationDegrees(s * 14f));
+                        var wm = pose.last().pose();
+                        shadedTaperX(body, wm, 0f, 0f, 0f, 0.15f, 0.15f, 0.16f, 0.19f, 0.20f, CERAMIC_SHADE, 1f);
+                        shadedBox(body, wm, 0.04f, 0f, s * 0.06f, 0.17f, 0.055f, 0.12f, ORANGE);
+                    } finally { pose.popPose(); }
+                }
+                // Central safety-orange magnetic field-coil collar + upper/lower yoke caps
+                shadedBevelBox(body, m, 0.24f, 0f, 0f, 0.21f, 0.088f, 0.22f, 0.025f, ORANGE, 1f);
+                if (detail == NEAR) {
+                    for (int s = -1; s <= 1; s += 2) {
+                        shadedBox(body, m, 0.22f, s * 0.22f, 0f, 0.14f, 0.042f, 0.24f, CERAMIC_BRIGHT);
+                        shadedBox(body, m, 0.16f, s * 0.19f, 0f, 0.10f, 0.036f, 0.30f, ORANGE_DEEP);
+                    }
+                    // Paired upper & lower cooling louver fins framing the central rear optical status bar
+                    for (int s = -1; s <= 1; s += 2) {
+                        shadedBox(body, m, 0.435f, s * 0.125f, 0f, 0.042f, 0.018f, 0.19f, SLATE);
+                        shadedBox(body, m, 0.428f, s * 0.075f, 0f, 0.036f, 0.015f, 0.175f, TITANIUM);
+                    }
+                }
+                // Inward-directed dark-titanium field nozzle barrel (r=5.36 stays cleanly clear of 5.15 casing corners)
+                shadedTaperX(body, m, -0.08f, 0f, 0f, 0.085f, 0.115f, 0.15f, 0.16f, 0.21f, TITANIUM, 1f);
+                shadedBox(body, m, -0.15f, 0f, 0f, 0.024f, 0.092f, 0.125f, GRAPHITE);
+            } finally { pose.popPose(); }
+        }
+    }
+
+    /** Glowing cyan field nozzles & inward flux lances on the 4 magnetic emitter shoes. */
+    private static void emitterShoesGlow(PoseStack pose, VertexConsumer vc, CoreDetail detail,
+                                         float outerR, float wave, float t) {
+        for (int k = 0; k < 4; k++) {
+            float p = 0.80f + 0.20f * Mth.sin(t * 0.15f + k * Mth.HALF_PI);
+            pose.pushPose();
+            try {
+                pose.mulPose(Axis.YP.rotationDegrees(-k * 90f));
+                pose.translate(outerR, 0f, 0f);
+                var m = pose.last().pose();
+                // Recessed glowing cyan nozzle lens directed inward toward the star
+                flatBox(vc, m, -0.172f, 0f, 0f, 0.022f, 0.078f, 0.108f, CYAN, (int) (228 * p));
+                flatBox(vc, m, -0.184f, 0f, 0f, 0.016f, 0.048f, 0.072f, SNOW, (int) (245 * p));
+                // Inward magnetic field lance tapering cleanly toward the reactor's outer field ring
+                ribbon(vc, m, -0.18f, 0f, 0f, -0.58f, 0f, 0f, 0f, 0.068f, 0f, CYAN, (int) (145 * p), 0);
+                ribbon(vc, m, -0.18f, 0f, 0f, -0.58f, 0f, 0f, 0f, 0f, 0.082f, CYAN, (int) (145 * p), 0);
+                ribbon(vc, m, -0.18f, 0f, 0f, -0.44f, 0f, 0f, 0f, 0.028f, 0f, ICE_WHITE, (int) (210 * p), 0);
+                if (detail == NEAR) {
+                    // Exterior cyan & solar-gold telemetry status bars cleanly proud of the ceramic cowl
+                    flatBox(vc, m, 0.464f, 0f, 0f, 0.014f, 0.036f, 0.145f, CYAN, (int) (208 * p));
+                    flatBox(vc, m, 0.22f, 0.272f, 0f, 0.085f, 0.014f, 0.14f, GOLD, (int) (186 + 32 * wave));
+                    for (int s = -1; s <= 1; s += 2) {
+                        flatBox(vc, m, 0.22f, 0f, s * 0.342f, 0.095f, 0.028f, 0.014f, GOLD, (int) (186 + 32 * wave));
+                    }
+                }
+            } finally { pose.popPose(); }
+        }
+    }
+
+    // 4 solar prominence configurations: {lonDeg, latDeg, rollDeg, spanRad, archH}
+    private static final float[][] PROMINENCES = {
+        { 15f,  22f,  18f, 1.12f, 0.42f},
+        {108f, -18f, -24f, 1.02f, 0.37f},
+        {198f,  14f,  30f, 1.18f, 0.44f},
+        {286f, -24f, -16f, 0.96f, 0.34f}
+    };
+
+    /** 4 animated curved golden-orange solar prominence plasma loops arching gracefully off the photosphere. */
+    private static void drawProminences(PoseStack pose, VertexConsumer vc, CoreDetail detail, float baseR, float t) {
+        int count = detail == NEAR ? PROMINENCES.length : 2;
+        int steps = detail == NEAR ? 18 : 10;
+        for (int i = 0; i < count; i++) {
+            float[] cfg = PROMINENCES[i];
+            float breathe = 0.88f + 0.16f * Mth.sin(t * 0.075f + i * 1.65f);
+            float archH = cfg[4] * breathe;
+            float wavePhase = t * 0.14f + i * 2.1f;
+            pose.pushPose();
+            try {
+                pose.mulPose(Axis.YP.rotationDegrees(cfg[0]));
+                pose.mulPose(Axis.ZP.rotationDegrees(cfg[1]));
+                pose.mulPose(Axis.XP.rotationDegrees(cfg[2]));
+                var m = pose.last().pose();
+                solarProminence(vc, m, baseR, archH, cfg[3], steps, 0.056f, wavePhase,
+                    ORANGE_BRIGHT, 162, SOLAR_WHITE, 232);
+                if (detail == NEAR) {
+                    // Glowing anchor footpoints erupting from the photosphere surface
+                    float half = cfg[3] * 0.5f;
+                    float fx = baseR * Mth.cos(half), fy = baseR * Mth.sin(half);
+                    flatBox(vc, m, fx, fy, 0f, 0.055f, 0.055f, 0.055f, SOLAR_WHITE, 195);
+                    flatBox(vc, m, fx, -fy, 0f, 0.055f, 0.055f, 0.055f, SOLAR_WHITE, 195);
+                }
+            } finally { pose.popPose(); }
+        }
+    }
+
+    /** 3 interlocking translucent cyan/gold geodesic containment rings with harmonic phase modulation. */
+    private static void geodesicContainment(PoseStack pose, VertexConsumer vc, CoreDetail detail,
+                                            boolean active, float wave, float t) {
+        if (detail != NEAR) {
+            pose.pushPose();
+            pose.mulPose(Axis.YP.rotationDegrees(-t * 1.6f));
+            pose.mulPose(Axis.ZP.rotationDegrees(30f));
+            drawRing(vc, pose.last().pose(), detail, 1.18f, 0.052f, 255, 196, 84, active ? 155 : 42);
             pose.popPose();
             return;
         }
-        VertexConsumer vc = buffer.getBuffer(RenderType.lightning());
-        if (active && detail == NEAR) {
-            // The central optical injector is solid. Echo the pulse on its front lens
-            // while keeping the 3D core depth-tested behind the real viewing windows.
-            var lens=unit.getBlockPos().above(STAR_Y);
-            if(unit.getLevel().getBlockState(lens).is(IndustrialWorks.FOCUS_ARRAY.get())){
-                pose.pushPose();
-                pose.translate(lens.getX()-center.getX(),0,lens.getZ()-center.getZ());
-                faceRing(vc,pose,Direction.valueOf(star.front.name()),t*2,.24f+.025f*wave,255,175,62);
-                pose.popPose();
-            }
-            pose.pushPose();
-            pose.mulPose(Minecraft.getInstance().gameRenderer.getMainCamera().rotation());
-            pose.mulPose(Axis.ZP.rotationDegrees(t*.45f));
-            corona(vc,pose.last().pose(),wave);
-            pose.popPose();
-        }
-
-        // At eye level the solid field coils hide the central chamber. Keep the blue
-        // confinement band just clear of their corners, and the amber ring inside.
+        // Ring 1: Solar gold equatorial-tilted inner geodesic ring (r=1.18)
         pose.pushPose();
-        pose.mulPose(Axis.YP.rotationDegrees(t * .75f));
-        pose.mulPose(Axis.XP.rotationDegrees(active?ORBIT_TILT:26f));
-        float outerR = active ? ORBIT_RADIUS : 1.32f;
-        drawRing(vc, pose.last().pose(), detail, outerR, .052f, 45, 204, 255, active ? 158 : 55);
-        // 4 White-Orange Aerospace field-stabilizer emitter nodes riding on the outer confinement band
-        if (detail == NEAR && active) {
-            var m = pose.last().pose();
-            for (int k = 0; k < 4; k++) {
-                float a = k * Mth.HALF_PI;
-                float nx = Mth.cos(a) * outerR, nz = Mth.sin(a) * outerR;
-                pose.pushPose();
-                pose.translate(nx, 0, nz);
-                drawCube(vc, pose.last().pose(), .085f, 255, 148, 42, 210);
-                drawCube(vc, pose.last().pose(), .048f, 225, 252, 255, 240);
-                pose.popPose();
-            }
-        }
-        pose.popPose();
-
-        if (detail == NEAR) {
-            pose.pushPose();
+        try {
             pose.mulPose(Axis.YP.rotationDegrees(-t * 1.6f));
-            pose.mulPose(Axis.ZP.rotationDegrees(32f));
-            drawRing(vc, pose.last().pose(), detail, 1.18f, 0.065f, 255, 200, 95, active ? 178 : 45);
-            pose.popPose();
+            pose.mulPose(Axis.ZP.rotationDegrees(30f));
+            var m = pose.last().pose();
+            geodesicRing(vc, m, C32, 1.18f, 0.048f, GOLD, SOLAR_WHITE, active ? 176 : 45, t * 0.12f, 3, active);
+        } finally { pose.popPose(); }
 
-            if (active) {
-                // Counter-tilted translucent cyan meridian magnetic containment arc inside the 9x9x9 chamber
-                pose.pushPose();
-                pose.mulPose(Axis.YP.rotationDegrees(t * 1.15f + 45f));
-                pose.mulPose(Axis.XP.rotationDegrees(-58f));
-                drawRing(vc, pose.last().pose(), detail, 1.44f, 0.032f, 118, 242, 255, (int)(112 + 26 * wave));
-                pose.popPose();
+        if (!active) return;
+
+        // Ring 2: Plasma cyan meridian geodesic ring (r=1.38, max |y|=1.12 < 1.50)
+        pose.pushPose();
+        try {
+            pose.mulPose(Axis.YP.rotationDegrees(t * 1.15f + 45f));
+            pose.mulPose(Axis.XP.rotationDegrees(-54f));
+            var m = pose.last().pose();
+            geodesicRing(vc, m, C32, 1.38f, 0.032f, CYAN, ICE_WHITE, (int) (132 + 24 * wave), -t * 0.10f, 4, true);
+        } finally { pose.popPose(); }
+
+        // Ring 3: Ice-cyan & solar-gold counter-meridian geodesic lattice (r=1.50, max |y|=1.09 < 1.50)
+        pose.pushPose();
+        try {
+            pose.mulPose(Axis.YP.rotationDegrees(-t * 0.85f + 120f));
+            pose.mulPose(Axis.XP.rotationDegrees(42f));
+            pose.mulPose(Axis.ZP.rotationDegrees(-22f));
+            var m = pose.last().pose();
+            geodesicRing(vc, m, C32, 1.50f, 0.024f, ICE, GOLD, (int) (112 + 20 * wave), t * 0.08f, 6, true);
+        } finally { pose.popPose(); }
+    }
+
+    private static void geodesicRing(VertexConsumer vc, Matrix4f m, Circle c, float radius, float halfH,
+                                     int mainRgb, int accentRgb, int baseAlpha, float phase,
+                                     int harmonics, boolean nodes) {
+        for (int i = 0; i < c.count; i++) {
+            float theta = i * Mth.TWO_PI / c.count;
+            float mod = 0.52f + 0.48f * Mth.cos(theta * harmonics + phase);
+            int a = (int) (baseAlpha * mod);
+            segment(vc, m, c, i, radius, radius, -halfH, halfH, mainRgb, a, mainRgb, a);
+            segment(vc, m, c, i, radius - halfH * 0.85f, radius + halfH * 0.85f, 0f, 0f,
+                accentRgb, (int) (a * 0.65f), mainRgb, (int) (a * 0.35f));
+            if (nodes && i % (c.count / 6) == 0) {
+                segment(vc, m, c, i, radius - 0.10f, radius + 0.10f, 0f, 0f,
+                    accentRgb, (int) Math.min(240, baseAlpha * 1.25f), mainRgb, baseAlpha / 3);
+                flatBox(vc, m, c.x[i] * radius, 0f, c.z[i] * radius, 0.036f, 0.036f, 0.036f, accentRgb, 215);
             }
         }
-
-        pose.popPose();
     }
 
     /** The base inlet sits directly below the controller. Keep the shared process renderer's side pipes. */
@@ -285,15 +451,38 @@ public final class StarCoreRenderer implements BlockEntityRenderer<Substation.Un
         quad(vc, m, -r, -r, -r, -r, -r, r, -r, r, r, -r, r, -r, red, green, blue, alpha);
     }
 
-    private static void corona(VertexConsumer vc, Matrix4f m, float wave) {
-        // The longer fins pulse in counterphase with the main rim.
-        for (int i=0;i<NEAR.segments;i++) {
-            int j=i+1;
-            float r=1.16f + .11f*wave + (i%3==0 ? .16f-.18f*wave : 0);
-            vc.addVertex(m,.67f*NEAR.x(i),.67f*NEAR.z(i),0).setColor(255,186,74,167);
-            vc.addVertex(m,r*NEAR.x(i),r*NEAR.z(i),0).setColor(255,92,18,0);
-            vc.addVertex(m,r*NEAR.x(j),r*NEAR.z(j),0).setColor(255,92,18,0);
-            vc.addVertex(m,.67f*NEAR.x(j),.67f*NEAR.z(j),0).setColor(255,186,74,167);
+    private static void corona(VertexConsumer vc, Matrix4f m, float wave, float t) {
+        // Layered solar corona: incandescent white-gold rim + billowing orange halo + 8 crisp specular starlight fins.
+        for (int i = 0; i < NEAR.segments; i++) {
+            int j = i + 1;
+            float x0 = NEAR.x(i), y0 = NEAR.z(i), x1 = NEAR.x(j), y1 = NEAR.z(j);
+            float rOuter = 1.15f + .10f * wave + (i % 3 == 0 ? .15f - .16f * wave : 0f);
+            vc.addVertex(m, .67f * x0, .67f * y0, 0f).setColor(255, 186, 74, 165);
+            vc.addVertex(m, rOuter * x0, rOuter * y0, 0f).setColor(255, 92, 18, 0);
+            vc.addVertex(m, rOuter * x1, rOuter * y1, 0f).setColor(255, 92, 18, 0);
+            vc.addVertex(m, .67f * x1, .67f * y1, 0f).setColor(255, 186, 74, 165);
+
+            float rRim = 0.94f + .05f * wave;
+            vc.addVertex(m, .72f * x0, .72f * y0, 0f).setColor(255, 244, 208, 175);
+            vc.addVertex(m, rRim * x0, rRim * y0, 0f).setColor(255, 174, 56, 0);
+            vc.addVertex(m, rRim * x1, rRim * y1, 0f).setColor(255, 174, 56, 0);
+            vc.addVertex(m, .72f * x1, .72f * y1, 0f).setColor(255, 244, 208, 175);
+        }
+        // 8 crisp specular corona fins staying cleanly inside the 5x3x5 interior chamber (max r <= 1.44)
+        for (int k = 0; k < 8; k++) {
+            float angle = k * (Mth.TWO_PI / 8f) + t * 0.008f;
+            float cx = Mth.cos(angle), cy = Mth.sin(angle);
+            float tx = -cy, ty = cx;
+            float pulse = 0.5f + 0.5f * Mth.sin(t * 0.11f + k * 1.15f);
+            float tip = (k % 2 == 0 ? 1.32f : 1.18f) + 0.11f * pulse;
+            float baseW = k % 2 == 0 ? 0.072f : 0.048f;
+            float bx = 0.76f * cx, by = 0.76f * cy;
+            float px = tip * cx, py = tip * cy;
+            int a = (int) ((k % 2 == 0 ? 185 : 138) * (0.75f + 0.25f * pulse));
+            vc.addVertex(m, bx - tx * baseW, by - ty * baseW, 0f).setColor(255, 244, 208, a);
+            vc.addVertex(m, bx + tx * baseW, by + ty * baseW, 0f).setColor(255, 244, 208, a);
+            vc.addVertex(m, px + tx * 0.008f, py + ty * 0.008f, 0f).setColor(255, 174, 56, 0);
+            vc.addVertex(m, px - tx * 0.008f, py - ty * 0.008f, 0f).setColor(255, 174, 56, 0);
         }
     }
 

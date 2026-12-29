@@ -267,7 +267,10 @@
     }
   ]
   images: [
-    { height: 0.72d, image: "sencly:textures/quests/banner_research.png", rotation: 0.0d, width: 5.76d, x: 0.0d, y: -4.70d }
-    { height: 4.5d, image: "sencly:textures/quests/iso_research.png", rotation: 0.0d, width: 4.5d, x: 0.0d, y: -7.60d }
+    { height: 0.40d, image: "sencly:textures/quests/div_research_survey.png", rotation: 0.0d, width: 3.20d, x: -3.68d, y: -3.15d }
+    { height: 0.40d, image: "sencly:textures/quests/div_research_hull.png", rotation: 0.0d, width: 3.20d, x: -7.78d, y: 0.00d }
+    { height: 0.40d, image: "sencly:textures/quests/div_research_flight.png", rotation: 0.0d, width: 3.20d, x: -5.72d, y: 3.15d }
+    { height: 0.72d, image: "sencly:textures/quests/banner_research.png", rotation: 0.0d, width: 5.76d, x: 0.00d, y: -4.76d }
+    { height: 4.50d, image: "sencly:textures/quests/iso_research.png", rotation: 0.0d, width: 4.50d, x: 0.00d, y: -7.65d }
   ]
 }

@@ -647,7 +647,12 @@
     }
   ]
   images: [
-    { height: 0.72d, image: "sencly:textures/quests/banner_ladder.png", rotation: 0.0d, width: 5.76d, x: 0.0d, y: -9.95d }
-    { height: 4.5d, image: "sencly:textures/quests/iso_ladder.png", rotation: 0.0d, width: 4.5d, x: 0.0d, y: -12.85d }
+    { height: 0.40d, image: "sencly:textures/quests/div_lad_parts.png", rotation: 0.0d, width: 3.20d, x: -7.78d, y: -7.35d }
+    { height: 0.40d, image: "sencly:textures/quests/div_lad_proj.png", rotation: 0.0d, width: 3.20d, x: -7.78d, y: -3.15d }
+    { height: 0.40d, image: "sencly:textures/quests/div_lad_petro.png", rotation: 0.0d, width: 3.20d, x: -7.78d, y: 0.00d }
+    { height: 0.40d, image: "sencly:textures/quests/div_lad_recycle.png", rotation: 0.0d, width: 3.20d, x: -3.68d, y: 2.10d }
+    { height: 0.40d, image: "sencly:textures/quests/div_lad_endgame.png", rotation: 0.0d, width: 3.20d, x: -7.78d, y: 6.30d }
+    { height: 0.72d, image: "sencly:textures/quests/banner_ladder.png", rotation: 0.0d, width: 5.76d, x: 0.00d, y: -10.01d }
+    { height: 4.50d, image: "sencly:textures/quests/iso_ladder.png", rotation: 0.0d, width: 4.50d, x: 0.00d, y: -12.90d }
   ]
 }

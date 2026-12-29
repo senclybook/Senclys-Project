@@ -156,11 +156,14 @@ public final class TowerScreen extends AbstractContainerScreen<TowerMenu>{
         return FreightSlots.SteadySupply.eligible(i,LogisticsMath.Mode.byOrdinal(r.getInt("Mode")),
             r.getString("Filter"),r.getInt("Proven"));
     }
-    private void header(int x,int y){
+    private void header(GuiGraphics g,int x,int y){
         var t=menu.view;
-        ui.text(d("power",t.getInt("Energy")),13,6,97,BLUE);
-        ui.text(menu.large()?d("fleet",t.getInt("Drones"),t.getInt("Vessels")):d("drones",t.getInt("Drones")),114,6,128,TEAL);
-        ui.text(d("tier_"+Math.clamp(t.getInt("Tier"),1,3)),248,6,61,ICE);
+        TeamTechScreen.aeroPill(g,12,4,99,13,TeamTechScreen.AERO_CYAN);
+        TeamTechScreen.aeroPill(g,113,4,130,13,TeamTechScreen.AERO_ORANGE);
+        TeamTechScreen.aeroPill(g,245,4,63,13,TeamTechScreen.AERO_CYAN);
+        ui.text(d("power",t.getInt("Energy")),16,6,92,TeamTechScreen.AERO_CYAN);
+        ui.text(menu.large()?d("fleet",t.getInt("Drones"),t.getInt("Vessels")):d("drones",t.getInt("Drones")),118,6,122,ICE);
+        ui.text(d("tier_"+Math.clamp(t.getInt("Tier"),1,3)),250,6,56,TeamTechScreen.AERO_ORANGE);
         if(y>=1&&y<19){
             if(x<111&&menu.large())ui.hover=f("orbit_fee",t.getInt("OrbitalFE"),LogisticsMath.Vehicle.WARP.fuel(0));
             else if(x>=111&&x<244)ui.hover=f("live",t.getInt("Active"),t.getInt("Trips"));
@@ -184,8 +187,14 @@ public final class TowerScreen extends AbstractContainerScreen<TowerMenu>{
         int count=r.getInt("Count"),target=r.getInt("Target"),moving=r.getInt("Airborne");
         boolean tank=tank(i),picked=choosing&&selected==i;
         int color=tint(mode);
-        g.fill(5,y,309,y+24,selected==i?0xff183040:0xff102434);
-        g.fill(5,y+2,7,y+22,selected==i?TEAL:EDGE);
+        g.fill(5,y,309,y+24,selected==i?0xF41A283A:TeamTechScreen.AERO_PANEL);
+        g.renderOutline(5,y,304,24,selected==i?TeamTechScreen.AERO_CYAN:TeamTechScreen.AERO_STEEL);
+        g.fill(6,y+1,8,y+23,selected==i?TeamTechScreen.AERO_ORANGE:mode==1?TeamTechScreen.AERO_CYAN:mode==2?TeamTechScreen.AERO_ORANGE:TeamTechScreen.AERO_STEEL);
+        if(target>0){
+            int barW=Math.clamp((int)(122L*Math.min(count,target)/target),0,122);
+            g.fill(30,y+22,152,y+23,TeamTechScreen.AERO_STEEL);
+            if(barW>0)g.fill(30,y+22,30+barW,y+23,mode==2?TeamTechScreen.AERO_ORANGE:TeamTechScreen.AERO_CYAN);
+        }
         String id=material(r);
         if(tank){
             ui.text(f("tank_"+(i%2),(i-FreightSlots.GOODS)/2+1),8,y+7,21,i%2==0?BLUE:VIOLET);
@@ -225,7 +234,11 @@ public final class TowerScreen extends AbstractContainerScreen<TowerMenu>{
             mode!=1?d("supply_only",rate):d("direct_help",rate,FreightSlots.SteadySupply.COST);
         ui.key(base+STEADY,263,y+4,44,16,on?d("on"):d("direct"),on?TEAL:eligible?BLUE:FAINT,help);
     }
-    private void advanced(int x,int y){
+    private void advanced(GuiGraphics g,int x,int y){
+        TeamTechScreen.aeroSurface(g,6,36,149,97,true);
+        TeamTechScreen.aeroSurface(g,159,36,150,97,true);
+        g.fill(7,37,9,132,TeamTechScreen.AERO_ORANGE);
+        g.fill(160,37,162,132,TeamTechScreen.AERO_CYAN);
         var live=rule(selected);
         ui.text(f("mode_"+draft.getInt("Mode")),9,42,42,tint(draft.getInt("Mode")));
         ui.text(f("held",live.getInt("Held"),live.getInt("Pending")),50,42,104,FAINT);
@@ -250,14 +263,17 @@ public final class TowerScreen extends AbstractContainerScreen<TowerMenu>{
         ui.text(d(tank(selected)?"steps_mb":"steps"),163,118,142,FAINT);
     }
     private void inventory(GuiGraphics g){
-        ui.line(6,137,302);
+        g.fill(6,136,308,137,TeamTechScreen.AERO_STEEL);
+        g.fill(6,136,54,137,TeamTechScreen.AERO_ORANGE);
+        TeamTechScreen.aeroSurface(g,6,140,164,84,true);
+        TeamTechScreen.aeroSurface(g,176,140,133,84,true);
         for(int i=LogisticsTower.SIZE;i<menu.slots.size();i++){
-            var slot=menu.getSlot(i);g.renderOutline(slot.x-1,slot.y-1,18,18,choosing&&slot.hasItem()?TEAL:EDGE);
+            var slot=menu.getSlot(i);g.renderOutline(slot.x-1,slot.y-1,18,18,choosing&&slot.hasItem()?TeamTechScreen.AERO_CYAN:TeamTechScreen.AERO_STEEL);
         }
-        g.fill(173,142,174,222,EDGE);
+        g.fill(173,142,174,222,TeamTechScreen.AERO_STEEL);
         for(int i=LogisticsTower.CARGO_SLOTS;i<LogisticsTower.SIZE;i++)if(menu.enabled(i)){
             int x=TowerMenu.x(i),y=TowerMenu.y(i);
-            g.fill(x,y,x+16,y+16,0xff172d3d);g.renderOutline(x-1,y-1,18,18,EDGE);
+            g.fill(x,y,x+16,y+16,TeamTechScreen.AERO_SLATE);g.renderOutline(x-1,y-1,18,18,TeamTechScreen.AERO_STEEL);
             ui.text(f("gear_"+i),x-5,y+20,31,FAINT);
         }
         if(choosing){
@@ -280,9 +296,10 @@ public final class TowerScreen extends AbstractContainerScreen<TowerMenu>{
     }
     @Override protected void renderBg(GuiGraphics g,float dt,int mx,int my){
         try(var panel=ui.start(g,leftPos,topPos,imageWidth,imageHeight,mx,my)){
+            TeamTechScreen.aeroShell(g,0,0,imageWidth,imageHeight,TeamTechScreen.AERO_ORANGE);
             int x=mx-leftPos,y=my-topPos;
-            header(x,y);
-            if(menu.details)advanced(x,y);
+            header(g,x,y);
+            if(menu.details)advanced(g,x,y);
             else for(int j=0;j<TowerMenu.ROWS;j++)row(g,menu.page*TowerMenu.ROWS+j,x,y);
             inventory(g);
         }

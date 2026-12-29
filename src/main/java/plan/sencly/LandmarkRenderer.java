@@ -1,9 +1,7 @@
 package plan.sencly;
 
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.math.Axis;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.ArrayList;
@@ -16,7 +14,6 @@ import java.util.Set;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.BlockModelShaper;
 import net.minecraft.client.renderer.block.model.BakedQuad;
@@ -62,15 +59,14 @@ import plan.sencly.multiblock.MultiblockBlueprint;
 import plan.sencly.multiblock.MultiblockBlueprint.Facing;
 import plan.sencly.multiblock.MultiblockBlueprint.Role;
 import plan.sencly.multiblock.MultiblockHost;
+import static plan.sencly.MegastructureDetail.*;
 import static plan.sencly.multiblock.CoreDetail.*;
 import static plan.sencly.multiblock.LandmarkShapes.*;
 
 /** Only the live, moving parts use a BER. The fitted armour stays in normal chunk meshes. */
 @EventBusSubscriber(modid = "sencly", value = Dist.CLIENT)
 public final class LandmarkRenderer<T extends LandmarkController> implements BlockEntityRenderer<T> {
-    private static final int TEAL = 0x24e4ee, ICE = 0x63e4f7, BLUE = 0x337aff, VIOLET = 0x6852ea;
-    private static final int GOLD = 0xffae38, WHITE = 0xfff7da, SNOW = 0xccfff8;
-    private static final int STEEL = 0x233040, TITANIUM = 0xf4f4eb, CARBON = 0x111927, BLACK = 0x030207;
+    private static final int TEAL = CYAN, BLUE = DEEP_BLUE, WHITE = SOLAR_WHITE;
     private static final int RANGE = 192;
     private static final float HORIZON = 1.65f, CABLE_TOP = 220;
     private final boolean lift;
@@ -85,37 +81,8 @@ public final class LandmarkRenderer<T extends LandmarkController> implements Blo
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) { LandmarkFinish.tick(); }
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { LandmarkFinish.clear(); }
 
-    /** Only solids write depth. Coloured plasma filters the sky before the additive highlights. */
-    private static final class Pass extends RenderStateShard {
-        private Pass() { super("sencly_landmark", () -> {}, () -> {}); }
-        private static final RenderType SOLID = create("sencly_horizon", NO_TRANSPARENCY);
-        private static final RenderType PLASMA = create("sencly_disk", TRANSLUCENT_TRANSPARENCY);
-        private static final RenderType LIGHT = create("sencly_field", LIGHTNING_TRANSPARENCY);
-        private static RenderType create(String name, TransparencyStateShard blend) {
-            return RenderType.create(name, DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS,
-                65536, false, false, RenderType.CompositeState.builder().setShaderState(POSITION_COLOR_SHADER)
-                .setTransparencyState(blend)
-                .setDepthTestState(LEQUAL_DEPTH_TEST).setCullState(NO_CULL)
-                .setWriteMaskState(blend == NO_TRANSPARENCY ? COLOR_DEPTH_WRITE : COLOR_WRITE).createCompositeState(false));
-        }
-    }
-
-    private static final class Circle {
-        final int count;
-        final float[] x, z;
-        Circle(int count) {
-            this.count = count;
-            x = new float[count+1]; z = new float[count+1];
-            for (int i = 0; i < count; i++) {
-                double angle = 2*Math.PI*i/count;
-                x[i] = (float)Math.cos(angle); z[i] = (float)Math.sin(angle);
-            }
-            x[count] = 1; z[count] = 0;
-        }
-    }
-    private static final Circle FINE = new Circle(48), HALF = new Circle(24), COARSE = new Circle(12);
     private static Circle circle(CoreDetail detail) {
-        return detail == NEAR ? FINE : detail == MEDIUM ? HALF : COARSE;
+        return detail == NEAR ? C48 : detail == MEDIUM ? C24 : C12;
     }
 
     private static boolean lit(LandmarkController unit) {
@@ -161,14 +128,14 @@ public final class LandmarkRenderer<T extends LandmarkController> implements Blo
         try {
             pose.translate(at.getX()-origin.getX()+.5, lift ? 0 : RING_Y+.5, at.getZ()-origin.getZ()+.5);
             float sweep = lod == DISTANT ? -1 : LandmarkFinish.sweep(be, partial);
-            if (sweep >= 0) commissioning(pose.last().pose(), buffers.getBuffer(Pass.PLASMA), lod, sweep);
+            if (sweep >= 0) commissioning(pose.last().pose(), buffers.getBuffer(PLASMA), lod, sweep);
             if (!lit(be)) return;
             if (!lift) singularity(pose, buffers, camera, at, lod, t);
             // Local +Z points into the building. Leave camera-aligned lensing in world space.
             pose.mulPose(Axis.YP.rotationDegrees(180 - be.getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING).toYRot()));
             if (lift) elevator(pose, buffers, lod, t);
             if (lod != DISTANT && be.syncedModules() != 0) {
-                bridges(be, pose.last().pose(), buffers.getBuffer(Pass.LIGHT), lod, t);
+                bridges(be, pose.last().pose(), buffers.getBuffer(LIGHT), lod, t);
             }
         } finally { pose.popPose(); }
     }
@@ -191,47 +158,124 @@ public final class LandmarkRenderer<T extends LandmarkController> implements Blo
 
     private static void elevator(PoseStack pose, MultiBufferSource buffers, CoreDetail lod, float t) {
         if (lod == DISTANT) {
-            cable(buffers.getBuffer(Pass.LIGHT), pose.last().pose(), lod, t);
+            cable(buffers.getBuffer(LIGHT), pose.last().pose(), lod, t);
             return;
         }
-        var m = pose.last().pose();
-        var body = buffers.getBuffer(Pass.SOLID);
-        float phase = t * (Mth.TWO_PI/100), height = 16*Mth.cos(phase);
+        float phase = t * (Mth.TWO_PI / 100f), height = 16f * Mth.cos(phase);
+        var body = buffers.getBuffer(SOLID);
+        elevatorCabinsSolid(pose.last().pose(), body, lod, height);
+        dockingSolid(pose, body, lod, t);
+
+        var glow = buffers.getBuffer(LIGHT);
+        cable(glow, pose.last().pose(), lod, t);
+        elevatorCabinsGlow(pose, glow, lod, phase, height, t);
+        dockingGlow(pose, glow, lod, t);
+    }
+
+    /** Twin sculpted White-Orange Aerospace orbital cabins staying strictly inside the 3x3 shaft opening. */
+    private static void elevatorCabinsSolid(Matrix4f m, VertexConsumer body, CoreDetail lod, float height) {
         for (int side = -1; side <= 1; side += 2) {
-            float x = .84f*side, y = 17 + side*height;
-            box(body,m,x,y,0,.49f,1.42f,.94f,CARBON,255);
+            float x = 0.84f * side, y = 17f + side * height;
+            // Central dark-titanium pressurized chassis core
+            shadedBox(body, m, x, y, 0f, 0.44f, 0.64f, 0.84f, TITANIUM_DARK);
+            // Recessed panoramic window bay backing (front/back + outer flank)
+            shadedBox(body, m, x, y + 0.04f, 0f, 0.455f, 0.28f, 0.865f, GRAPHITE);
+            // Sculpted dark-titanium upper/lower window sill ledges & corner mullions
+            shadedBox(body, m, x, y + 0.35f, 0f, 0.485f, 0.055f, 0.90f, TITANIUM);
+            shadedBox(body, m, x, y - 0.27f, 0f, 0.485f, 0.055f, 0.90f, TITANIUM);
             for (int end = -1; end <= 1; end += 2) {
-                box(body,m,x,y+.81f*end,0,.56f,.42f,1.02f,TITANIUM,255);
-                box(body,m,x,y+1.26f*end,0,.59f,.12f,1.07f,STEEL,255);
-                box(body,m,x,y+.96f*end,0,.57f,.075f,1.03f,0xfe892d,255);
-                if (lod == NEAR) {
-                    box(body,m,x+.49f*end,y,0,.062f,.92f,.78f,STEEL,255);
-                    box(body,m,x,y,1.02f*end,.072f,1.17f,.035f,CARBON,255);
+                // Aerodynamic multi-step ceramic nose & tail cones
+                float shY = y + 0.78f * end;
+                float coneY = y + 1.17f * end;
+                float tipY = y + 1.44f * end;
+                if (end > 0) {
+                    shadedFrustumY(body, m, x, shY, 0f, 0.50f, 0.95f, 0.43f, 0.82f, 0.20f, CERAMIC, 1f);
+                    shadedFrustumY(body, m, x, coneY, 0f, 0.42f, 0.80f, 0.22f, 0.42f, 0.20f, CERAMIC_BRIGHT, 1f);
+                    shadedFrustumY(body, m, x, tipY, 0f, 0.21f, 0.40f, 0.13f, 0.24f, 0.075f, TITANIUM, 1f);
+                } else {
+                    shadedFrustumY(body, m, x, shY, 0f, 0.43f, 0.82f, 0.50f, 0.95f, 0.20f, CERAMIC, 1f);
+                    shadedFrustumY(body, m, x, coneY, 0f, 0.24f, 0.48f, 0.42f, 0.80f, 0.20f, CERAMIC_SHADE, 1f);
+                    shadedFrustumY(body, m, x, tipY, 0f, 0.18f, 0.38f, 0.23f, 0.46f, 0.07f, TITANIUM, 1f);
+                }
+                // Industrial safety-orange docking bumper rails wrapping upper & lower shoulders
+                shadedBox(body, m, x, y + 0.61f * end, 0f, 0.53f, 0.064f, 0.99f, ORANGE);
+                shadedBox(body, m, x, y + 0.61f * end, 1.00f * end, 0.46f, 0.078f, 0.036f, ORANGE_DEEP);
+                // Recessed vertical titanium window mullions on front & back faces
+                shadedBox(body, m, x + 0.36f * end, y + 0.04f, 0.885f, 0.045f, 0.31f, 0.032f, SLATE);
+                shadedBox(body, m, x + 0.36f * end, y + 0.04f, -0.885f, 0.045f, 0.31f, 0.032f, SLATE);
+            }
+            if (lod != NEAR) continue;
+            // Center vertical mullions on panoramic windows & ceramic side rib armor
+            shadedBox(body, m, x, y + 0.04f, 0.89f, 0.035f, 0.31f, 0.030f, TITANIUM);
+            shadedBox(body, m, x, y + 0.04f, -0.89f, 0.035f, 0.31f, 0.030f, TITANIUM);
+            shadedBox(body, m, x + 0.475f * side, y + 0.04f, 0.58f, 0.032f, 0.31f, 0.048f, SLATE);
+            shadedBox(body, m, x + 0.475f * side, y + 0.04f, -0.58f, 0.032f, 0.31f, 0.048f, SLATE);
+            // Articulated lateral magnetic rail-clamp bogies gripping both vertical tracks
+            for (int flank = -1; flank <= 1; flank += 2) {
+                float bx = x + flank * (flank == side ? 0.50f : 0.47f);
+                shadedBox(body, m, bx, y, 0f, 0.042f, 0.68f, 0.14f, TITANIUM);
+                for (int end = -1; end <= 1; end += 2) {
+                    float by = y + 0.46f * end;
+                    shadedBox(body, m, bx, by, 0f, 0.068f, 0.16f, 0.34f, TITANIUM_DARK);
+                    shadedBox(body, m, bx - flank * 0.02f, by, 0f, 0.045f, 0.12f, 0.24f, CERAMIC);
+                    shadedBox(body, m, bx + flank * 0.042f, by, 0f, 0.032f, 0.085f, 0.28f, ORANGE);
                 }
             }
-        }
-        var light = buffers.getBuffer(Pass.LIGHT);
-        cable(light,m,lod,t);
-        for (int side = -1; side <= 1; side += 2) {
-            float x = .84f*side, y = 17 + side*height;
-            int color = side < 0 ? TEAL : GOLD;
-            box(light,m,x,17,0,.035f,17,.035f,ICE,115);
-            for (int end = -1; end <= 1; end += 2) {
-                box(light,m,x,y+.06f,end, .50f,.23f,.021f,color,204);
-                box(light,m,x,y+1.36f*end,0,.55f,.041f,1.075f,color,158);
+            // Multi-layered twin thruster nozzle cowlings under lower tail cone
+            for (int nz = -1; nz <= 1; nz += 2) {
+                float tz = nz * 0.25f;
+                shadedCylinder(body, m, C12, x, y - 1.46f, tz, 0.175f, 0.12f, -0.15f, 0.04f, TITANIUM_DARK, 1f, false, true);
+                shadedCylinder(body, m, C12, x, y - 1.44f, tz, 0.145f, 0.145f, 0.01f, 0.055f, ORANGE_DEEP, 1f, false, false);
+                shadedCylinder(body, m, C12, x, y - 1.46f, tz, 0.115f, 0.085f, -0.145f, 0.02f, GRAPHITE, 1f, false, true);
             }
-            box(light,m,x,y,0,.55f,.18f,.96f,color,130);
-            if (lod != NEAR) continue;
-            pose.pushPose();
-            try {
-                pose.translate(x,y-1.42,0);
-                float tail = .28f + 2.5f * Math.abs(Mth.sin(phase));
-                var motor = pose.last().pose();
-                strip(light,motor,COARSE,.4f,.06f,0,-tail,color,97,BLUE,0);
-                strip(light,motor,COARSE,.23f,.045f,0,-.64f*tail,SNOW,220,color,0);
-            } finally { pose.popPose(); }
         }
-        docking(pose,light,lod,t);
+    }
+
+    private static void elevatorCabinsGlow(PoseStack pose, VertexConsumer light, CoreDetail lod,
+                                           float phase, float height, float t) {
+        var m = pose.last().pose();
+        float vel = Math.abs(Mth.sin(phase));
+        float pulse = 0.85f + 0.15f * Mth.sin(t * 0.18f);
+        for (int side = -1; side <= 1; side += 2) {
+            float x = 0.84f * side, y = 17f + side * height;
+            int accent = side < 0 ? TEAL : GOLD;
+            // Vertical magnetic guide beam along each shaft track
+            flatBox(light, m, x, 17f, 0f, 0.032f, 17f, 0.032f, ICE, 105);
+            // Glowing cyan panoramic observation glass (front, back, outer flank)
+            for (int end = -1; end <= 1; end += 2) {
+                flatBox(light, m, x, y + 0.04f, 0.875f * end, 0.42f, 0.24f, 0.018f, TEAL, (int) (198 * pulse));
+                flatBox(light, m, x, y + 0.14f, 0.882f * end, 0.39f, 0.055f, 0.014f, ICE_WHITE, (int) (168 * pulse));
+                // Navigation trim beacons on upper & lower orange docking bumpers
+                flatBox(light, m, x, y + 0.61f * end, 1.02f * end, 0.32f, 0.032f, 0.018f, accent, 215);
+            }
+            flatBox(light, m, x + 0.468f * side, y + 0.04f, 0f, 0.018f, 0.24f, 0.72f, TEAL, (int) (185 * pulse));
+            flatBox(light, m, x + 0.474f * side, y + 0.14f, 0f, 0.012f, 0.05f, 0.68f, SNOW, (int) (145 * pulse));
+            if (lod != NEAR) continue;
+            // Multi-layered dynamic twin thruster exhaust plumes
+            float tail = 0.38f + 2.75f * vel;
+            for (int nz = -1; nz <= 1; nz += 2) {
+                pose.pushPose();
+                try {
+                    pose.translate(x, y - 1.56f, nz * 0.25f);
+                    var motor = pose.last().pose();
+                    strip(light, motor, C12, 0.145f, 0.045f, 0f, -tail, BLUE, 74, BLUE, 0);
+                    strip(light, motor, C12, 0.115f, 0.032f, 0f, -0.78f * tail, accent, 156, BLUE, 0);
+                    strip(light, motor, C12, 0.068f, 0.018f, 0f, -0.48f * tail, SNOW, 232, accent, 0);
+                } finally { pose.popPose(); }
+            }
+            // Subtle upper attitude braking micro-jets near top turnaround
+            float apex = side * Mth.cos(phase);
+            if (apex > 0.76f) {
+                float brake = (apex - 0.76f) / 0.24f;
+                pose.pushPose();
+                try {
+                    pose.translate(x, y + 1.52f, 0f);
+                    var topJet = pose.last().pose();
+                    strip(light, topJet, C8, 0.11f, 0.03f, 0f, 0.85f * brake, ICE, (int) (165 * brake), BLUE, 0);
+                    strip(light, topJet, C8, 0.055f, 0.015f, 0f, 0.45f * brake, SNOW, (int) (215 * brake), ICE, 0);
+                } finally { pose.popPose(); }
+            }
+        }
     }
 
     private static float fade(float y) {
@@ -241,7 +285,7 @@ public final class LandmarkRenderer<T extends LandmarkController> implements Blo
 
     private static void cable(VertexConsumer v, Matrix4f m, CoreDetail lod, float t) {
         // A white conductor and cyan sheath remain legible at the far LOD.
-        var c = lod == NEAR ? HALF : COARSE;
+        var c = lod == NEAR ? C24 : C12;
         float last = -.75f;
         for (int i = 0; i <= 8; i++) {
             float y = CABLE_TOP - 50 + i*6.25f, a = fade(last), b = fade(y);
@@ -276,51 +320,173 @@ public final class LandmarkRenderer<T extends LandmarkController> implements Blo
         }
     }
 
-    private static void docking(PoseStack pose, VertexConsumer v, CoreDetail lod, float t) {
+    /** High-altitude y=35.5 orbital docking crown solid White-Orange-Titanium ring truss & 4 cantilevered gantries. */
+    private static void dockingSolid(PoseStack pose, VertexConsumer body, CoreDetail lod, float t) {
         var c = circle(lod);
         pose.pushPose();
         try {
-            pose.translate(0,35.5,0);
-            pose.mulPose(Axis.YP.rotationDegrees(t*.3f));
+            pose.translate(0.0, 35.5, 0.0);
+            pose.mulPose(Axis.YP.rotationDegrees(t * 0.25f));
             var m = pose.last().pose();
-            torus(v,m,c,10.6f,.086f,.105f,TEAL,94);
-            strip(v,m,c,10.7f,11.13f,0,0,ICE,74,BLUE,0);
-            for (int i = 0; i < c.count; i += c.count/8) {
-                segment(v,m,c,i,10.18f,10.64f,0,0,ICE,145,SNOW,222);
-                box(v,m,c.x[i]*10.6f,0,c.z[i]*10.6f,.14f,.34f,.14f,WHITE,207);
-                if (i % (c.count/4) == 0) {
-                    // Cardinal white-orange approach pylons on the orbital docking crown
-                    box(v,m,c.x[i]*10.95f,.42f,c.z[i]*10.95f,.24f,.55f,.24f,0xfe892d,195);
-                    box(v,m,c.x[i]*10.95f,.98f,c.z[i]*10.95f,.16f,.12f,.16f,SNOW,235);
+            // Dark-titanium continuous structural underside ring (r=10.88 clears the r_max=10.51 octagonal deck corners)
+            if (lod == NEAR) {
+                shadedBevelRing(body, m, c, 10.88f, -0.18f, 0.25f, 0.13f, 0.04f, TITANIUM_DARK, 1f);
+                shadedTorus(body, m, C24, 10.61f, -0.02f, 0.065f, 0.09f, TITANIUM, 1f);
+            } else {
+                shadedTorus(body, m, c, 10.88f, -0.16f, 0.24f, 0.13f, TITANIUM_DARK, 1f);
+            }
+            // 8 beveled ceramic-white segmented outer armor arches symmetrically framed by 8 orange joints
+            int step = c.count / 8;
+            int archSpan = Math.max(1, step - 2);
+            for (int k = 0; k < 8; k++) {
+                int start = k * step + 1;
+                shadedRingArc(body, m, c, start, archSpan, 10.92f, 0.08f, 0.29f, 0.15f, 0.05f, CERAMIC, 1f, true);
+                if (lod == NEAR && archSpan > 2) {
+                    shadedRingArc(body, m, c, start + 1, archSpan - 2, 11.12f, 0.21f, 0.11f, 0.055f, 0.02f, CERAMIC_BRIGHT, 1f, true);
+                }
+                // Expansion-joint titanium saddle + safety-orange lock collar at exact k * 45 deg
+                if (k % 2 == 1) {
+                    pose.pushPose();
+                    try {
+                        pose.mulPose(Axis.YP.rotationDegrees(-k * 45f));
+                        pose.translate(10.90f, 0.02f, 0f);
+                        var jm = pose.last().pose();
+                        shadedBox(body, jm, 0f, -0.02f, 0f, 0.34f, 0.24f, 0.22f, TITANIUM);
+                        shadedBox(body, jm, 0.04f, 0.12f, 0f, 0.32f, 0.09f, 0.16f, ORANGE);
+                    } finally { pose.popPose(); }
                 }
             }
-            // Four short, tapered curtains sweep the outside of the docking ledge.
-            for (int k = 0; k < 4; k++) for (int i = 0; i < c.count/12; i++) {
-                int n = k*c.count/4 + i;
-                segment(v,m,c,n,10.48f,10.14f,0,-4.6f,ICE,79,BLUE,0);
+            // 4 cantilevered White-Orange orbital docking gantry arms extending into open sky (r=11.05..13.60)
+            for (int arm = 0; arm < 4; arm++) {
+                pose.pushPose();
+                try {
+                    pose.mulPose(Axis.YP.rotationDegrees(-arm * 90f));
+                    var am = pose.last().pose();
+                    // Root mounting collar clamping onto the ring truss
+                    shadedBevelBox(body, am, 11.12f, 0.04f, 0f, 0.34f, 0.34f, 0.64f, 0.07f, TITANIUM_DARK, 1f);
+                    shadedBox(body, am, 11.16f, 0.32f, 0f, 0.26f, 0.10f, 0.58f, ORANGE);
+                    // Twin parallel tapered ceramic-white cantilevered gantry booms (flanking z=+-0.44)
+                    for (int s = -1; s <= 1; s += 2) {
+                        float z = s * 0.44f;
+                        shadedTaperX(body, am, 12.32f, 0.22f, z, 1.04f, 0.15f, 0.15f, 0.095f, 0.11f, CERAMIC, 1f);
+                        shadedTaperX(body, am, 12.24f, -0.18f, z, 0.96f, 0.11f, 0.12f, 0.075f, 0.09f, TITANIUM, 1f);
+                        // Safety-orange landing guide strip along upper outer edge
+                        shadedBox(body, am, 12.34f, 0.365f, z + s * 0.04f, 0.98f, 0.042f, 0.068f, ORANGE);
+                        // Terminal mooring clamp jaw at gantry tip
+                        shadedBevelBox(body, am, 13.48f, 0.14f, z, 0.16f, 0.26f, 0.14f, 0.04f, CERAMIC_SHADE, 1f);
+                        shadedBox(body, am, 13.58f, 0.14f, z, 0.06f, 0.19f, 0.11f, ORANGE_DEEP);
+                        if (lod == NEAR) {
+                            // Underside diagonal cantilever brace sweeping down under the ring
+                            shadedStrut(body, am, 10.82f, -0.92f, z * 0.85f, 12.68f, -0.20f, z, 0.075f, TITANIUM_DARK, 1f);
+                            // Zigzag truss cross-struts between upper & lower gantry booms
+                            shadedStrut(body, am, 11.45f, 0.18f, z, 12.05f, -0.16f, z, 0.048f, SLATE, 1f);
+                            shadedStrut(body, am, 12.05f, -0.16f, z, 12.68f, 0.18f, z, 0.048f, SLATE, 1f);
+                            shadedStrut(body, am, 12.68f, 0.18f, z, 13.24f, -0.14f, z, 0.044f, SLATE, 1f);
+                        }
+                    }
+                    // Cross-ties joining the twin gantry booms into a rigid aerospace berth frame
+                    shadedBox(body, am, 11.88f, 0.04f, 0f, 0.12f, 0.11f, 0.44f, TITANIUM);
+                    shadedBox(body, am, 12.82f, 0.04f, 0f, 0.11f, 0.10f, 0.44f, CERAMIC_SHADE);
+                } finally { pose.popPose(); }
             }
-            pose.mulPose(Axis.YP.rotationDegrees(-t*.8f));
-            m = pose.last().pose();
-            torus(v,m,c,6.6f,.072f,.064f,GOLD,105);
-            for (int i = 0; i < c.count; i += 2)
-                segment(v,m,c,i,6.2f,6.55f,0,0,WHITE,45,GOLD,189);
+            // Counter-rotating inner magnetic tensioning ring (r=6.42 clears the r>6.7 recessed deck constraint)
+            pose.mulPose(Axis.YP.rotationDegrees(-t * 0.90f));
+            var im = pose.last().pose();
+            if (lod == NEAR) {
+                shadedBevelRing(body, im, c, 6.42f, 0f, 0.115f, 0.105f, 0.032f, TITANIUM, 1f);
+            } else {
+                shadedTorus(body, im, c, 6.42f, 0f, 0.11f, 0.10f, TITANIUM, 1f);
+            }
+            for (int k = 0; k < 8; k++) {
+                pose.pushPose();
+                try {
+                    pose.mulPose(Axis.YP.rotationDegrees(-k * 45f));
+                    pose.translate(6.42f, 0f, 0f);
+                    var sm = pose.last().pose();
+                    shadedBevelBox(body, sm, 0f, 0.04f, 0f, 0.17f, 0.14f, 0.24f, 0.035f, CERAMIC, 1f);
+                    shadedBox(body, sm, 0.02f, 0.12f, 0f, 0.185f, 0.048f, 0.14f, ORANGE);
+                } finally { pose.popPose(); }
+            }
+        } finally { pose.popPose(); }
+    }
+
+    /** High-altitude y=35.5 orbital docking crown approach beacons, curtains & counter-rotating flux rails. */
+    private static void dockingGlow(PoseStack pose, VertexConsumer v, CoreDetail lod, float t) {
+        var c = circle(lod);
+        pose.pushPose();
+        try {
+            pose.translate(0.0, 35.5, 0.0);
+            pose.mulPose(Axis.YP.rotationDegrees(t * 0.25f));
+            var m = pose.last().pose();
+            // Outer orbital cyan containment rim & soft halo skirt
+            strip(v, m, c, 11.23f, 11.65f, 0.04f, 0.04f, ICE, 82, BLUE, 0);
+            strip(v, m, c, 10.52f, 10.52f, -0.14f, 0.18f, TEAL, 118, ICE, 152);
+            // Four sweeping tapered holographic approach curtains below the docking ledge
+            for (int k = 0; k < 4; k++) {
+                for (int i = 0; i < c.count / 12; i++) {
+                    int n = k * c.count / 4 + i;
+                    segment(v, m, c, n, 10.66f, 10.22f, -0.26f, -4.6f, ICE, 84, BLUE, 0);
+                }
+            }
+            // Sequential animated cyan/amber approach beacons along all 4 cantilevered gantry arms
+            float wavePos = 3.0f - ((t * 0.16f) % 4.0f);
+            float strobe = 0.65f + 0.35f * Mth.sin(t * 0.35f);
+            for (int arm = 0; arm < 4; arm++) {
+                pose.pushPose();
+                try {
+                    pose.mulPose(Axis.YP.rotationDegrees(-arm * 90f));
+                    var am = pose.last().pose();
+                    for (int idx = 0; idx < 4; idx++) {
+                        float bx = 11.55f + idx * 0.58f;
+                        float dist = Math.abs(idx - wavePos);
+                        float wrapDist = Math.min(dist, 4.0f - dist);
+                        float hit = Mth.clamp(1.0f - wrapDist * 0.85f, 0f, 1f);
+                        int beaconRgb = hit > 0.35f ? (idx == 3 ? SNOW : TEAL) : AMBER;
+                        int alpha = (int) (96 + 152 * hit);
+                        for (int s = -1; s <= 1; s += 2) {
+                            float bz = s * 0.48f;
+                            flatBox(v, am, bx, 0.44f, bz, 0.12f, 0.048f, 0.052f, beaconRgb, alpha);
+                            if (hit > 0.45f) {
+                                flatBox(v, am, bx, 0.48f, bz, 0.08f, 0.075f, 0.04f, SNOW, (int) (210 * hit));
+                            }
+                        }
+                    }
+                    // Tip mooring docking beacon & inward alignment laser guide
+                    for (int s = -1; s <= 1; s += 2) {
+                        flatBox(v, am, 13.66f, 0.14f, s * 0.44f, 0.055f, 0.14f, 0.065f,
+                            arm % 2 == 0 ? ICE : ORANGE_BRIGHT, (int) (210 * strobe));
+                    }
+                    ribbon(v, am, 13.45f, 0.04f, 0f, 11.20f, 0.04f, 0f, 0f, 0f, 0.06f, TEAL, 128, 42);
+                } finally { pose.popPose(); }
+            }
+            // Counter-rotating inner magnetic tensioning ring glow rails & harmonic ticks
+            pose.mulPose(Axis.YP.rotationDegrees(-t * 0.90f));
+            var im = pose.last().pose();
+            strip(v, im, c, 6.22f, 6.22f, -0.08f, 0.08f, GOLD, 175, WHITE, 195);
+            strip(v, im, c, 6.61f, 6.61f, -0.06f, 0.06f, TEAL, 138, ICE, 165);
+            for (int i = 0; i < c.count; i += 2) {
+                segment(v, im, c, i, 5.98f, 6.24f, 0f, 0f, WHITE, 48, GOLD, 192);
+            }
         } finally { pose.popPose(); }
     }
 
 
     private static void singularity(PoseStack pose, MultiBufferSource buffers, Camera camera, BlockPos at,
                                     CoreDetail lod, float t) {
-        var body = buffers.getBuffer(Pass.SOLID);
+        var body = buffers.getBuffer(SOLID);
         // A uniform depth-writing horizon. Never add a UV seam or a lit pole.
         int bands = lod == DISTANT ? 8 : 16;
-        var sphere = lod == DISTANT ? COARSE : HALF;
+        var sphere = lod == DISTANT ? C12 : C24;
         for (int j = 0; j < bands; j++) {
             float a = Mth.PI*(j/(float)bands-.5f), b = a + Mth.PI/bands;
             strip(body,pose.last().pose(),sphere,HORIZON*Mth.cos(a),HORIZON*Mth.cos(b),
                 HORIZON*Mth.sin(a),HORIZON*Mth.sin(b),BLACK,255,BLACK,255);
         }
-        if (lod != DISTANT) gimbals(pose,body,lod,t,false);
-        var plasma = buffers.getBuffer(Pass.PLASMA);
+        if (lod != DISTANT) {
+            gimbalsSolid(pose, body, lod, t);
+            focusSolid(pose, body, lod);
+        }
+        var plasma = buffers.getBuffer(PLASMA);
         pose.pushPose();
         try {
             pose.mulPose(Axis.XP.rotationDegrees(16));
@@ -328,15 +494,16 @@ public final class LandmarkRenderer<T extends LandmarkController> implements Blo
         } finally { pose.popPose(); }
         // The lensed light wraps around the projected horizon, even over a bright foreground band.
         lens(pose,plasma,camera,at,lod,t);
-        var glow = buffers.getBuffer(Pass.LIGHT);
+        var glow = buffers.getBuffer(LIGHT);
         pose.pushPose();
         try {
             pose.mulPose(Axis.XP.rotationDegrees(16));
             jets(glow,pose.last().pose(),lod,t);
         } finally { pose.popPose(); }
         if (lod != DISTANT) {
-            gimbals(pose,glow,lod,t,true);
-            focus(pose,glow,lod,t);
+            gimbalsGlow(pose, glow, lod, t);
+            focusGlow(pose, glow, lod, t);
+            containmentField(pose, glow, lod, t);
         }
     }
 
@@ -356,7 +523,7 @@ public final class LandmarkRenderer<T extends LandmarkController> implements Blo
             pose.translate(0,0, HORIZON*HORIZON / (range + Math.sqrt(range*range - HORIZON*HORIZON)));
             pose.mulPose(Axis.XP.rotationDegrees(90));
             var m = pose.last().pose();
-            Circle c = lod == DISTANT ? HALF : circle(lod);
+            Circle c = lod == DISTANT ? C24 : circle(lod);
             int pulse = (int)(115+15*Mth.sin(t*Mth.TWO_PI/60));
             strip(v,m,c,1.66f,1.74f,0,0,WHITE,255,WHITE,254);
             strip(v,m,c,1.74f,1.92f,0,0,WHITE,230,0xffd276,pulse);
@@ -377,7 +544,7 @@ public final class LandmarkRenderer<T extends LandmarkController> implements Blo
     // r^(-3/2), rounded to whole revolutions over the animation clock.
     private static final float[] EDGES = {2.1f,2.53f,3.0f,4.3f,5.7f,7.4f};
     private static final float[] SPIN = {4.1f,3.15f,2.05f,1.30f,.85f};
-    private static final int[] PLASMA = {WHITE,0xffdc87,GOLD,0x71e0ff,0x7266ff,0x4430cf};
+    private static final int[] PLASMA_BAND = {WHITE,0xffdc87,GOLD,0x71e0ff,0x7266ff,0x4430cf};
     private static final int[] OPACITY = {245,220,185,136,85,0};
     private static void disk(PoseStack pose, VertexConsumer v, CoreDetail lod, float t) {
         var c = circle(lod);
@@ -392,13 +559,13 @@ public final class LandmarkRenderer<T extends LandmarkController> implements Blo
                 pose.mulPose(Axis.YP.rotationDegrees(t*SPIN[k]+k*71));
                 var m = pose.last().pose();
                 float r = EDGES[k], s = EDGES[k+1];
-                strip(v,m,c,r,s,0,0,PLASMA[k],OPACITY[k],PLASMA[k+1],OPACITY[k+1]);
+                strip(v,m,c,r,s,0,0,PLASMA_BAND[k],OPACITY[k],PLASMA_BAND[k+1],OPACITY[k+1]);
                 // Raised hot rims and tapered streaks make the disk readable edge-on.
                 float thickness = .06f + k*.021f;
-                strip(v,m,c,r,r,-thickness,thickness,PLASMA[k],52,PLASMA[k],64);
+                strip(v,m,c,r,r,-thickness,thickness,PLASMA_BAND[k],52,PLASMA_BAND[k],64);
                 if (lod == NEAR) {
-                    strip(v,m,c,r,s,thickness*.6f,0,PLASMA[k],34,PLASMA[k+1],0);
-                    strip(v,m,c,r,s,-thickness*.6f,0,PLASMA[k],34,PLASMA[k+1],0);
+                    strip(v,m,c,r,s,thickness*.6f,0,PLASMA_BAND[k],34,PLASMA_BAND[k+1],0);
+                    strip(v,m,c,r,s,-thickness*.6f,0,PLASMA_BAND[k],34,PLASMA_BAND[k+1],0);
                 }
                 int trails = lod == NEAR ? 7 : 2;
                 for (int i = 0; i < trails; i++) {
@@ -430,7 +597,7 @@ public final class LandmarkRenderer<T extends LandmarkController> implements Blo
     }
 
     private static void jets(VertexConsumer v, Matrix4f m, CoreDetail lod, float t) {
-        var c = lod == NEAR ? HALF : COARSE;
+        var c = lod == NEAR ? C24 : C12;
         for (int pole = -1; pole <= 1; pole += 2) {
             float base = 1.69f*pole, tip = 13*pole;
             strip(v,m,c,.15f,.035f,base,tip,SNOW,189,SNOW,0);
@@ -443,7 +610,7 @@ public final class LandmarkRenderer<T extends LandmarkController> implements Blo
             for (int i = 0; i < count; i++) {
                 float f = (i/(float)count + t/50f)%1, angle = (f*2.5f - t/120f)*Mth.TWO_PI*pole;
                 float radius = .35f+.71f*f;
-                box(v,m,radius*Mth.cos(angle),pole*(1.84f+f*11),radius*Mth.sin(angle),
+                flatBox(v,m,radius*Mth.cos(angle),pole*(1.84f+f*11),radius*Mth.sin(angle),
                     .047f,.115f,.047f,i%3 == 0 ? SNOW : ICE,(int)(219*(1-f*f)));
             }
         }
@@ -451,74 +618,236 @@ public final class LandmarkRenderer<T extends LandmarkController> implements Blo
 
     private static final float[] RADII = {5.8f,6.8f,7.9f};
     private static final float[] TILTS = {38,-54,76};
-    private static void gimbals(PoseStack pose, VertexConsumer v, CoreDetail lod, float t, boolean emissive) {
+
+    private static void gimbalPose(PoseStack pose, int i, float t) {
+        pose.mulPose(Axis.YP.rotationDegrees(i * 60f + t * (i == 1 ? -0.2f : 0.15f)));
+        pose.mulPose(Axis.XP.rotationDegrees(TILTS[i]));
+        pose.mulPose(Axis.YP.rotationDegrees(t * (i == 1 ? -0.75f : 0.55f)));
+    }
+
+    /** 3 nested directional-shaded aerospace gimbals with ceramic outer armor arches & 6 hydraulic clamps per ring. */
+    private static void gimbalsSolid(PoseStack pose, VertexConsumer v, CoreDetail lod, float t) {
+        var c = circle(lod);
+        int sector = c.count / 6;
+        int archSpan = Math.max(1, sector - 2);
+        for (int i = 0; i < 3; i++) {
+            pose.pushPose();
+            try {
+                float r = RADII[i];
+                int chassis = i == 1 ? 0x2F2B34 : TITANIUM;
+                gimbalPose(pose, i, t);
+                var m = pose.last().pose();
+                // Dark-titanium structural inner chassis + recessed inner stiffening flange
+                if (lod == NEAR) {
+                    shadedBevelRing(v, m, c, r, 0f, 0.115f, 0.115f, 0.036f, chassis, 1f);
+                    shadedTorus(v, m, C24, r - 0.125f, 0f, 0.028f, 0.068f, TITANIUM_DARK, 1f);
+                } else {
+                    shadedTorus(v, m, c, r, 0f, 0.108f, 0.108f, chassis, 1f);
+                }
+                // 6 beveled ceramic-white outer armor arches spanning cleanly between clamps
+                for (int k = 0; k < 6; k++) {
+                    int start = k * sector + 1;
+                    shadedRingArc(v, m, c, start, archSpan, r + 0.055f, 0f, 0.095f, 0.132f, 0.035f, CERAMIC, 1f, true);
+                    if (lod == NEAR && archSpan > 2) {
+                        shadedRingArc(v, m, c, start + 1, archSpan - 2, r + 0.145f, 0f, 0.030f, 0.070f, 0.015f, CERAMIC_SHADE, 1f, true);
+                    }
+                    // Multi-part sculpted industrial safety-orange hydraulic clamp module tangent to the ring
+                    pose.pushPose();
+                    try {
+                        pose.mulPose(Axis.YP.rotationDegrees(-k * 60f));
+                        pose.translate(r, 0f, 0f);
+                        var cm = pose.last().pose();
+                        // Base dark-titanium saddle hugging the ring
+                        shadedBox(v, cm, 0f, 0f, 0f, 0.195f, 0.185f, 0.235f, TITANIUM_DARK);
+                        // Twin beveled ceramic-white cheek plates flanking the hydraulic saddle
+                        for (int s = -1; s <= 1; s += 2) {
+                            shadedBevelBox(v, cm, 0.02f, 0f, s * 0.255f, 0.22f, 0.165f, 0.066f, 0.028f, CERAMIC, 1f);
+                        }
+                        // Central protruding industrial safety-orange hydraulic clamp collar
+                        shadedBevelBox(v, cm, 0.025f, 0f, 0f, 0.245f, 0.088f, 0.165f, 0.024f, ORANGE, 1f);
+                        if (lod == NEAR) {
+                            // Upper & lower hydraulic lock cylinders & paired outer cooling fins
+                            for (int s = -1; s <= 1; s += 2) {
+                                shadedBox(v, cm, 0.03f, s * 0.168f, 0f, 0.135f, 0.048f, 0.115f, ORANGE_DEEP);
+                                shadedBox(v, cm, 0.268f, s * 0.118f, 0f, 0.042f, 0.018f, 0.148f, SLATE);
+                                shadedBox(v, cm, 0.262f, s * 0.068f, 0f, 0.034f, 0.015f, 0.136f, TITANIUM);
+                            }
+                            // Recessed dark inner bezel framing the inward optical slit
+                            shadedBox(v, cm, -0.228f, 0f, 0f, 0.016f, 0.105f, 0.128f, GRAPHITE);
+                        }
+                    } finally { pose.popPose(); }
+                }
+            } finally { pose.popPose(); }
+        }
+    }
+
+    private static void gimbalsGlow(PoseStack pose, VertexConsumer v, CoreDetail lod, float t) {
         var c = circle(lod);
         for (int i = 0; i < 3; i++) {
             pose.pushPose();
             try {
                 float r = RADII[i];
                 int rgb = i == 1 ? GOLD : i == 2 ? TEAL : ICE;
-                pose.mulPose(Axis.YP.rotationDegrees(i*60 + t*(i == 1 ? -.2f : .15f)));
-                pose.mulPose(Axis.XP.rotationDegrees(TILTS[i]));
-                pose.mulPose(Axis.YP.rotationDegrees(t*(i == 1 ? -.75f : .55f)));
+                gimbalPose(pose, i, t);
                 var m = pose.last().pose();
-                if (!emissive) {
-                    torus(v,m,c,r,.10f,.104f,i == 1 ? 0x3b302d : STEEL,255);
-                    // White-Orange Aerospace stabilizer collars & orange clamp ribs on our original gimbals
-                    if (lod == NEAR) {
-                        for (int k = 0; k < c.count; k += c.count/6) {
-                            float cx = c.x[k]*r, cz = c.z[k]*r;
-                            box(v,m,cx,0,cz,.19f,.18f,.19f,TITANIUM,255);
-                            box(v,m,cx,0,cz,.22f,.065f,.22f,0xfe892d,255);
-                        }
-                    }
-                    continue;
-                }
-                strip(v,m,c,r+.11f,r+.11f,-.068f,.068f,rgb,186,rgb,226);
-                strip(v,m,c,r-.11f,r-.11f,-.052f,.052f,rgb,144,rgb,182);
+                // Continuous inner & outer luminous containment rails cleanly proud of titanium & ceramic rims
+                strip(v, m, c, r + 0.160f, r + 0.160f, -0.052f, 0.052f, rgb, 178, rgb, 218);
+                strip(v, m, c, r - 0.160f, r - 0.160f, -0.048f, 0.048f, rgb, 148, rgb, 188);
                 for (int side = -1; side <= 1; side += 2) {
-                    float y = side*.112f;
-                    strip(v,m,c,r-.092f,r+.092f,y,y,rgb,102,rgb,178);
-                    for (int k = 0; k < c.count; k += c.count/6)
-                        segment(v,m,c,k,r-.27f,r+.27f,y,y,WHITE,185,rgb,112);
+                    float y = side * 0.142f;
+                    strip(v, m, c, r - 0.095f, r + 0.095f, y, y, rgb, 96, rgb, 168);
+                    for (int k = 0; k < c.count; k += c.count / 6) {
+                        segment(v, m, c, k, r - 0.28f, r + 0.28f, y, y, WHITE, 182, rgb, 108);
+                    }
+                }
+                // Glowing cyan/amber optical status slits mounted cleanly on all 6 clamps
+                for (int k = 0; k < 6; k++) {
+                    float pulse = 0.78f + 0.22f * Mth.sin(t * 0.14f + k * 1.05f + i * 2.1f);
+                    pose.pushPose();
+                    try {
+                        pose.mulPose(Axis.YP.rotationDegrees(-k * 60f));
+                        pose.translate(r, 0f, 0f);
+                        var cm = pose.last().pose();
+                        flatBox(v, cm, 0.280f, 0f, 0f, 0.015f, 0.038f, 0.118f, rgb, (int) (232 * pulse));
+                        flatBox(v, cm, -0.248f, 0f, 0f, 0.014f, 0.068f, 0.098f, i == 1 ? WHITE : SNOW, (int) (238 * pulse));
+                        if (lod == NEAR) {
+                            flatBox(v, cm, -0.260f, 0f, 0f, 0.012f, 0.096f, 0.125f, rgb, (int) (136 * pulse));
+                        }
+                    } finally { pose.popPose(); }
                 }
             } finally { pose.popPose(); }
         }
-        // Subtle outer translucent cyan gravitational containment wireframe arcs around our singularity chamber
-        if (emissive && lod == NEAR) {
-            float pulse = .78f + .22f * Mth.sin(t * Mth.TWO_PI / 90f);
-            for (int arc = 0; arc < 2; arc++) {
-                pose.pushPose();
-                try {
-                    pose.mulPose(Axis.YP.rotationDegrees(arc * 90f + t * (arc == 0 ? .18f : -.14f)));
-                    pose.mulPose(Axis.XP.rotationDegrees(arc == 0 ? 64f : -64f));
-                    var m = pose.last().pose();
-                    float wr = 8.85f + arc * .45f;
-                    strip(v,m,c,wr-.032f,wr+.032f,0,0,ICE,(int)(96*pulse),TEAL,(int)(42*pulse));
-                    strip(v,m,c,wr,wr,-.032f,.032f,TEAL,(int)(84*pulse),ICE,(int)(84*pulse));
-                    for (int k = 0; k < c.count; k += c.count/8)
-                        segment(v,m,c,k,wr-.22f,wr+.22f,0,0,SNOW,(int)(140*pulse),TEAL,(int)(45*pulse));
-                } finally { pose.popPose(); }
-            }
-        }
     }
 
-    private static void focus(PoseStack pose, VertexConsumer v, CoreDetail lod, float t) {
+    /** 4 sculpted White-Orange-Titanium axial emitter pylons seated at r=7.3..8.3 on the cardinal OPTICS axes. */
+    private static void focusSolid(PoseStack pose, VertexConsumer v, CoreDetail lod) {
         pose.pushPose();
         try {
             for (int axis = 0; axis < 4; axis++) {
                 var m = pose.last().pose();
-                int color = axis%2 == 0 ? TEAL : GOLD;
-                ribbon(v,m,7.58f,0,0,1.88f,0,0,0,.047f,0,color,181,110);
-                ribbon(v,m,7.58f,0,0,1.88f,0,0,0,0,.047f,color,181,110);
-                box(v,m,7.49f,0,0,.08f,.28f,.28f,color,166);
-                if (lod == NEAR) for (int j = 0; j < 5; j++) {
-                    float u = (t/36 + axis*.17f+j*.2f)%1;
-                    box(v,m,7.48f-5.53f*u,0,0,.17f,.083f,.083f,WHITE,(int)(195*(1-u)));
+                // Rear dark-titanium mounting collar seated onto the cardinal OPTICS socket (r=8.06..8.36)
+                shadedBevelBox(v, m, 8.21f, 0f, 0f, 0.15f, 0.48f, 0.48f, 0.06f, TITANIUM_DARK, 1f);
+                // Multi-step tapered ceramic-white housing shrouds (r=7.56..8.08)
+                shadedTaperX(v, m, 7.95f, 0f, 0f, 0.13f, 0.37f, 0.37f, 0.44f, 0.44f, CERAMIC, 1f);
+                shadedTaperX(v, m, 7.69f, 0f, 0f, 0.13f, 0.28f, 0.28f, 0.36f, 0.36f, CERAMIC_BRIGHT, 1f);
+                // Safety-orange accelerator focusing collar (r=7.40..7.58)
+                shadedTaperX(v, m, 7.49f, 0f, 0f, 0.09f, 0.26f, 0.26f, 0.31f, 0.31f, ORANGE, 1f);
+                shadedBox(v, m, 7.42f, 0f, 0f, 0.032f, 0.275f, 0.275f, ORANGE_DEEP);
+                // Recessed dark-titanium emitter muzzle throat framing the plasma lens
+                shadedBox(v, m, 7.38f, 0f, 0f, 0.035f, 0.20f, 0.20f, GRAPHITE);
+                if (lod == NEAR) {
+                    // 4 protruding ceramic-tipped focusing prongs around muzzle (reaching r=7.26)
+                    for (int s = -1; s <= 1; s += 2) {
+                        shadedTaperX(v, m, 7.35f, s * 0.24f, 0f, 0.10f, 0.038f, 0.072f, 0.058f, 0.095f, CERAMIC_SHADE, 1f);
+                        shadedTaperX(v, m, 7.35f, 0f, s * 0.24f, 0.10f, 0.072f, 0.038f, 0.095f, 0.058f, CERAMIC_SHADE, 1f);
+                        // Dark-titanium longitudinal heatsink fin banks on +-Y and +-Z flanks
+                        for (int f = -1; f <= 1; f++) {
+                            float off = f * 0.12f;
+                            shadedBox(v, m, 7.90f, s * 0.43f, off, 0.24f, 0.055f, 0.022f, f == 0 ? SLATE : TITANIUM);
+                            shadedBox(v, m, 7.90f, off, s * 0.43f, 0.24f, 0.022f, 0.055f, f == 0 ? SLATE : TITANIUM);
+                        }
+                    }
                 }
-                pose.mulPose(Axis.YP.rotationDegrees(90));
+                pose.mulPose(Axis.YP.rotationDegrees(90f));
             }
         } finally { pose.popPose(); }
+    }
+
+    /** Layered core + sheath axial calibration beams, recessed glowing plasma lenses & inward flux packets. */
+    private static void focusGlow(PoseStack pose, VertexConsumer v, CoreDetail lod, float t) {
+        pose.pushPose();
+        try {
+            for (int axis = 0; axis < 4; axis++) {
+                var m = pose.last().pose();
+                int color = axis % 2 == 0 ? TEAL : GOLD;
+                int core = axis % 2 == 0 ? SNOW : WHITE;
+                float lensPulse = 0.84f + 0.16f * Mth.sin(t * 0.16f + axis * Mth.HALF_PI);
+                // Recessed glowing plasma lens inside the pylon muzzle
+                flatBox(v, m, 7.34f, 0f, 0f, 0.032f, 0.175f, 0.175f, color, (int) (218 * lensPulse));
+                flatBox(v, m, 7.31f, 0f, 0f, 0.024f, 0.105f, 0.105f, core, (int) (245 * lensPulse));
+                // Inner incandescent core beam filament
+                ribbon(v, m, 7.34f, 0f, 0f, 1.84f, 0f, 0f, 0f, 0.026f, 0f, core, 232, 162);
+                ribbon(v, m, 7.34f, 0f, 0f, 1.84f, 0f, 0f, 0f, 0f, 0.026f, core, 232, 162);
+                // Mid luminous plasma beam
+                ribbon(v, m, 7.34f, 0f, 0f, 1.86f, 0f, 0f, 0f, 0.056f, 0f, color, 182, 112);
+                ribbon(v, m, 7.34f, 0f, 0f, 1.86f, 0f, 0f, 0f, 0f, 0.056f, color, 182, 112);
+                if (lod == NEAR) {
+                    // Outer translucent magnetic energy sheath + muzzle flare
+                    ribbon(v, m, 7.34f, 0f, 0f, 1.92f, 0f, 0f, 0f, 0.115f, 0f, color, 72, 22);
+                    ribbon(v, m, 7.34f, 0f, 0f, 1.92f, 0f, 0f, 0f, 0f, 0.115f, color, 72, 22);
+                    ribbon(v, m, 7.34f, 0f, 0f, 6.55f, 0f, 0f, 0f, 0.19f, 0f, color, 92, 0);
+                    ribbon(v, m, 7.34f, 0f, 0f, 6.55f, 0f, 0f, 0f, 0f, 0.19f, color, 92, 0);
+                    // Side telemetry status slits cleanly proud of the sloped ceramic pylon housing
+                    for (int s = -1; s <= 1; s += 2) {
+                        flatBox(v, m, 7.74f, 0f, s * 0.355f, 0.13f, 0.028f, 0.015f, color, 196);
+                    }
+                    // 5 pulsing inward flux packets driving into the singularity
+                    for (int j = 0; j < 5; j++) {
+                        float u = (t / 34f + axis * 0.17f + j * 0.2f) % 1f;
+                        float px = 7.30f - 5.42f * u;
+                        float fade = 1f - u * 0.85f;
+                        flatBox(v, m, px, 0f, 0f, 0.19f, 0.052f, 0.052f, core, (int) (225 * fade));
+                        flatBox(v, m, px + 0.06f, 0f, 0f, 0.26f, 0.095f, 0.095f, color, (int) (115 * fade));
+                    }
+                }
+                pose.mulPose(Axis.YP.rotationDegrees(90f));
+            }
+        } finally { pose.popPose(); }
+    }
+
+    /** Crisp translucent cyan multi-arc geodesic containment lattice (r=8.8..9.6) framing the singularity cleanly. */
+    private static void containmentField(PoseStack pose, VertexConsumer v, CoreDetail lod, float t) {
+        var c = circle(lod);
+        float pulse = 0.80f + 0.20f * Mth.sin(t * Mth.TWO_PI / 90f);
+        int arcs = lod == NEAR ? 3 : 2;
+        for (int arc = 0; arc < arcs; arc++) {
+            pose.pushPose();
+            try {
+                float dir = arc == 1 ? -1f : 1f;
+                float r = 8.85f + arc * 0.36f;
+                float yaw = arc * 60f + t * (arc == 0 ? 0.16f : arc == 1 ? -0.13f : 0.09f);
+                float pitch = arc == 0 ? 56f : arc == 1 ? -56f : 14f;
+                float roll = arc == 1 ? 12f : arc == 2 ? -10f : 0f;
+                pose.mulPose(Axis.YP.rotationDegrees(yaw));
+                pose.mulPose(Axis.XP.rotationDegrees(pitch));
+                if (roll != 0f) pose.mulPose(Axis.ZP.rotationDegrees(roll));
+                var m = pose.last().pose();
+                float opacity = (arc == 2 ? 0.72f : 1.0f) * pulse;
+                // Twin razor-crisp translucent cyan geodesic wireframe rails
+                strip(v, m, c, r - 0.045f, r - 0.012f, 0f, 0f, ICE, (int) (96 * opacity), TEAL, (int) (54 * opacity));
+                strip(v, m, c, r + 0.012f, r + 0.045f, 0f, 0f, TEAL, (int) (54 * opacity), ICE, (int) (96 * opacity));
+                strip(v, m, c, r, r, -0.028f, 0.028f, TEAL, (int) (72 * opacity), ICE, (int) (72 * opacity));
+                // Geodesic lattice cross-bracing ticks
+                int tickStep = Math.max(2, c.count / 12);
+                for (int k = 0; k < c.count; k += tickStep) {
+                    segment(v, m, c, k, r - 0.17f, r + 0.17f, 0f, 0f, SNOW, (int) (132 * opacity), TEAL, (int) (36 * opacity));
+                }
+                if (lod != NEAR) continue;
+                // Delicate harmonic energy ribbon undulating gently along the geodesic ring
+                float phase = t * 0.06f * dir + arc * 1.9f;
+                float px = 0f, py = 0f, pz = 0f;
+                for (int i = 0; i <= c.count; i++) {
+                    int idx = i % c.count;
+                    float theta = i * Mth.TWO_PI / c.count;
+                    float wave = Mth.sin(theta * 4f + phase);
+                    float rr = r + 0.08f * Mth.cos(theta * 4f + phase);
+                    float x = c.x[idx] * rr, y = 0.18f * wave, z = c.z[idx] * rr;
+                    if (i > 0) {
+                        int ha = (int) ((44 + 34 * Math.abs(wave)) * opacity);
+                        ribbon(v, m, px, py, pz, x, y, z, 0f, 0.032f, 0f, ICE_WHITE, ha, ha);
+                    }
+                    px = x; py = y; pz = z;
+                }
+                // 6 animated orbital phase nodes gliding smoothly along each geodesic track
+                for (int n = 0; n < 6; n++) {
+                    float theta = n * (Mth.TWO_PI / 6f) + t * 0.014f * dir;
+                    float nx = Mth.cos(theta) * r, nz = Mth.sin(theta) * r;
+                    int nodeRgb = n % 2 == 0 ? SNOW : ICE;
+                    flatBox(v, m, nx, 0f, nz, 0.085f, 0.085f, 0.085f, nodeRgb, (int) (188 * opacity));
+                    flatBox(v, m, nx, 0f, nz, 0.145f, 0.032f, 0.145f, TEAL, (int) (108 * opacity));
+                }
+            } finally { pose.popPose(); }
+        }
     }
 
 
@@ -557,59 +886,14 @@ public final class LandmarkRenderer<T extends LandmarkController> implements Blo
                         ribbon(v,m,px,py,pz,bx,by,bz,-z*.23f/d,0,x*.23f/d,rgb,27,25);
                         float bead = (t/60f + strand*.25f + i*.125f)*12 % 6;
                         float k = bead - ((j-1)%6);
-                        if (k >= 0 && k < 1) box(v,m,Mth.lerp(k,px,bx),Mth.lerp(k,py,by),
+                        if (k >= 0 && k < 1) flatBox(v,m,Mth.lerp(k,px,bx),Mth.lerp(k,py,by),
                             Mth.lerp(k,pz,bz),.135f,.135f,.135f,SNOW,214);
                     }
                     px = bx; py = by; pz = bz;
                 }
             }
-            box(v,m,x,y,z,.29f,.14f,.29f,color,148);
+            flatBox(v,m,x,y,z,.29f,.14f,.29f,color,148);
         }
-    }
-
-
-    // Each radial strip shares its endpoints with its neighbours. A single pass is
-    // visible from both sides, including inside the station and below the equator.
-    private static void strip(VertexConsumer v, Matrix4f m, Circle c, float inner, float outer,
-                              float y0, float y1, int from, int a, int to, int b) {
-        for (int i = 0; i < c.count; i++)
-            segment(v,m,c,i,inner,outer,y0,y1,from,a,to,b);
-    }
-    private static void segment(VertexConsumer v, Matrix4f m, Circle c, int i, float r, float s,
-                                float y, float h, int from, int a, int to, int b) {
-        vertex(v,m,c.x[i]*r,y,c.z[i]*r,from,a);
-        vertex(v,m,c.x[i]*s,h,c.z[i]*s,to,b);
-        vertex(v,m,c.x[i+1]*s,h,c.z[i+1]*s,to,b);
-        vertex(v,m,c.x[i+1]*r,y,c.z[i+1]*r,from,a);
-    }
-
-    /** Rectangular tube with top, bottom and two vertical walls. */
-    private static void torus(VertexConsumer v, Matrix4f m, Circle c, float r, float w, float h, int rgb, int a) {
-        strip(v,m,c,r-w,r+w,h,h,rgb,a,rgb,a);
-        strip(v,m,c,r-w,r+w,-h,-h,rgb,a,rgb,a);
-        strip(v,m,c,r+w,r+w,-h,h,rgb,a,rgb,a);
-        strip(v,m,c,r-w,r-w,-h,h,rgb,a,rgb,a);
-    }
-
-    private static void ribbon(VertexConsumer v, Matrix4f m, float ax,float ay,float az, float bx,float by,float bz,
-                               float dx,float dy,float dz,int rgb,int a,int b) {
-        vertex(v,m,ax-dx,ay-dy,az-dz,rgb,a);
-        vertex(v,m,ax+dx,ay+dy,az+dz,rgb,a);
-        vertex(v,m,bx+dx,by+dy,bz+dz,rgb,b);
-        vertex(v,m,bx-dx,by-dy,bz-dz,rgb,b);
-    }
-    private static void vertex(VertexConsumer v, Matrix4f m, float x,float y,float z,int color,int alpha) {
-        v.addVertex(m,x,y,z).setColor(alpha << 24 | color);
-    }
-    private static void box(VertexConsumer v, Matrix4f m, float x, float y, float z,
-                            float w, float h, float d, int color, int alpha) {
-        float a = x-w, b = x+w, c = y-h, e = y+h, f = z-d, g = z+d;
-        ribbon(v,m,x,c,g,x,e,g,w,0,0,color,alpha,alpha);
-        ribbon(v,m,x,c,f,x,e,f,w,0,0,color,alpha,alpha);
-        ribbon(v,m,a,e,z,b,e,z,0,0,d,color,alpha,alpha);
-        ribbon(v,m,a,c,z,b,c,z,0,0,d,color,alpha,alpha);
-        ribbon(v,m,b,c,z,b,e,z,0,0,d,color,alpha,alpha);
-        ribbon(v,m,a,c,z,a,e,z,0,0,d,color,alpha,alpha);
     }
 }
 

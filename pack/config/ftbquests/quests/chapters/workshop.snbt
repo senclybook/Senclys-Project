@@ -262,7 +262,10 @@
     }
   ]
   images: [
-    { height: 0.72d, image: "sencly:textures/quests/banner_workshop.png", rotation: 0.0d, width: 5.76d, x: 0.0d, y: -3.65d }
-    { height: 4.5d, image: "sencly:textures/quests/iso_workshop.png", rotation: 0.0d, width: 4.5d, x: 0.0d, y: -6.55d }
+    { height: 0.40d, image: "sencly:textures/quests/div_workshop_lab.png", rotation: 0.0d, width: 3.20d, x: -0.60d, y: -2.10d }
+    { height: 0.40d, image: "sencly:textures/quests/div_workshop_wafer.png", rotation: 0.0d, width: 3.20d, x: -6.75d, y: 0.00d }
+    { height: 0.40d, image: "sencly:textures/quests/div_workshop_litho.png", rotation: 0.0d, width: 3.20d, x: -8.80d, y: 2.10d }
+    { height: 0.72d, image: "sencly:textures/quests/banner_workshop.png", rotation: 0.0d, width: 5.76d, x: 0.00d, y: -3.71d }
+    { height: 4.50d, image: "sencly:textures/quests/iso_workshop.png", rotation: 0.0d, width: 4.50d, x: 0.00d, y: -6.60d }
   ]
 }

@@ -343,7 +343,11 @@
     }
   ]
   images: [
-    { height: 0.72d, image: "sencly:textures/quests/banner_logistics.png", rotation: 0.0d, width: 5.76d, x: 0.0d, y: -5.75d }
-    { height: 4.5d, image: "sencly:textures/quests/iso_logistics.png", rotation: 0.0d, width: 4.5d, x: 0.0d, y: -8.65d }
+    { height: 0.40d, image: "sencly:textures/quests/div_log_sort.png", rotation: 0.0d, width: 3.20d, x: -8.80d, y: -4.20d }
+    { height: 0.40d, image: "sencly:textures/quests/div_log_maglev.png", rotation: 0.0d, width: 3.20d, x: -8.80d, y: -2.10d }
+    { height: 0.40d, image: "sencly:textures/quests/div_log_shuttle.png", rotation: 0.0d, width: 3.20d, x: -8.80d, y: 1.05d }
+    { height: 0.40d, image: "sencly:textures/quests/div_log_fluid.png", rotation: 0.0d, width: 3.20d, x: -8.80d, y: 4.20d }
+    { height: 0.72d, image: "sencly:textures/quests/banner_logistics.png", rotation: 0.0d, width: 5.76d, x: 0.00d, y: -5.81d }
+    { height: 4.50d, image: "sencly:textures/quests/iso_logistics.png", rotation: 0.0d, width: 4.50d, x: 0.00d, y: -8.70d }
   ]
 }

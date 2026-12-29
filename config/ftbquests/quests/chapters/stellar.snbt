@@ -339,7 +339,11 @@
     }
   ]
   images: [
-    { height: 0.72d, image: "sencly:textures/quests/banner_stellar.png", rotation: 0.0d, width: 5.76d, x: 0.0d, y: -4.70d }
-    { height: 4.5d, image: "sencly:textures/quests/iso_stellar.png", rotation: 0.0d, width: 4.5d, x: 0.0d, y: -7.60d }
+    { height: 0.40d, image: "sencly:textures/quests/div_stellar_dyson.png", rotation: 0.0d, width: 3.20d, x: -7.78d, y: -3.15d }
+    { height: 0.40d, image: "sencly:textures/quests/div_stellar_reactor.png", rotation: 0.0d, width: 3.20d, x: -7.78d, y: -1.05d }
+    { height: 0.40d, image: "sencly:textures/quests/div_stellar_mega.png", rotation: 0.0d, width: 3.20d, x: -7.78d, y: 1.05d }
+    { height: 0.40d, image: "sencly:textures/quests/div_stellar_infinite.png", rotation: 0.0d, width: 3.20d, x: -7.78d, y: 3.15d }
+    { height: 0.72d, image: "sencly:textures/quests/banner_stellar.png", rotation: 0.0d, width: 5.76d, x: 0.00d, y: -4.76d }
+    { height: 4.50d, image: "sencly:textures/quests/iso_stellar.png", rotation: 0.0d, width: 4.50d, x: 0.00d, y: -7.65d }
   ]
 }

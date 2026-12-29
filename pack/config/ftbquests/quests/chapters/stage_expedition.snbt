@@ -580,7 +580,11 @@
     }
   ]
   images: [
-    { height: 0.72d, image: "sencly:textures/quests/banner_expedition.png", rotation: 0.0d, width: 5.76d, x: 0.0d, y: -7.85d }
-    { height: 4.5d, image: "sencly:textures/quests/iso_expedition.png", rotation: 0.0d, width: 4.5d, x: 0.0d, y: -10.75d }
+    { height: 0.40d, image: "sencly:textures/quests/div_exp_gear.png", rotation: 0.0d, width: 3.20d, x: -10.85d, y: -4.20d }
+    { height: 0.40d, image: "sencly:textures/quests/div_exp_defense.png", rotation: 0.0d, width: 3.20d, x: -10.85d, y: 1.05d }
+    { height: 0.40d, image: "sencly:textures/quests/div_exp_desk.png", rotation: 0.0d, width: 3.20d, x: -10.85d, y: 4.20d }
+    { height: 0.40d, image: "sencly:textures/quests/div_exp_deep.png", rotation: 0.0d, width: 3.20d, x: -10.85d, y: 6.30d }
+    { height: 0.72d, image: "sencly:textures/quests/banner_expedition.png", rotation: 0.0d, width: 5.76d, x: 0.00d, y: -7.91d }
+    { height: 4.50d, image: "sencly:textures/quests/iso_expedition.png", rotation: 0.0d, width: 4.50d, x: 0.00d, y: -10.80d }
   ]
 }

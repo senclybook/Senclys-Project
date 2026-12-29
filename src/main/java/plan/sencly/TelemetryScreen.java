@@ -181,15 +181,20 @@ public final class TelemetryScreen extends Screen {
 
     private List<Component> drawDeck(GuiGraphics g, int mx, int my, float partial) {
         TeamTechScreen.renderConsoleBar(g, font, left, top, 1, mx, my);
-        frame(g, left, top, W, H, TEAL);
+        frame(g, left, top, W, H, TeamTechScreen.AERO_CYAN);
+        TeamTechScreen.aeroShell(g, left, top, W, H, TeamTechScreen.AERO_CYAN);
         int edge = left + W;
         String[] tabKeys = {"telemetry.sencly.tab.prod", "telemetry.sencly.tab.power", "telemetry.sencly.tab.stations"};
         for (int i = 0; i < 3; i++) {
             int x = left + i * 80;
             boolean over = inside(mx, my, x, top, 80, 22);
             headerTab(g, x, top, 80, 22, Component.translatable(tabKeys[i]), i == tab, over);
+            if (i == tab) g.fill(x + 11, top + 19, x + 78, top + 21, TeamTechScreen.AERO_ORANGE);
         }
-        if (!view.teamName().isBlank()) fit(g, Component.literal(view.teamName()), left + 247, top + 6, W - 270, FAINT);
+        if (!view.teamName().isBlank()) {
+            TeamTechScreen.aeroPill(g, left + 244, top + 4, Math.max(24, W - 266), 13, TeamTechScreen.AERO_CYAN);
+            fit(g, Component.literal(view.teamName()), left + 249, top + 6, W - 274, ICE);
+        }
         button(g, edge - 19, top + 3, 15, 14, Component.literal("×"), ROSE, inside(mx, my, edge - 20, top, 20, 22), true);
 
         List<Component> tips = List.of();
@@ -201,16 +206,17 @@ public final class TelemetryScreen extends Screen {
         else tips = renderStations(g, mx, my);
 
         int footer = top + H - 18;
-        g.fill(left + 8, footer, edge - 8, footer + 1, EDGE);
+        TeamTechScreen.aeroSurface(g, left + 6, footer, W - 12, 14, true);
+        g.fill(left + 7, footer + 2, left + 9, footer + 12, TeamTechScreen.AERO_ORANGE);
         var message = tab == 0 ? label("rule") : Component.translatable("telemetry.sencly.footer");
-        int available = W - 16;
+        int available = W - 22;
         if (tab == 0) {
             int size = rows().size();
             String count = size == 0 ? "0" : (scroll + 1) + "–" + Math.min(scroll + capacity(), size) + "/" + size;
-            right(g, count, edge - 8, footer + 5, BLUE);
-            available -= font.width(count) + 10;
+            right(g, count, edge - 10, footer + 3, TeamTechScreen.AERO_CYAN);
+            available -= font.width(count) + 12;
         }
-        fit(g, message, left + 8, footer + 5, available, FAINT);
+        fit(g, message, left + 12, footer + 3, available, FAINT);
         if (inside(mx, my, left + 8, footer, available, 16) && font.width(message) > available) tips = List.of(message);
         return tips;
     }
@@ -284,7 +290,8 @@ public final class TelemetryScreen extends Screen {
         String[] sorts = {"", "prod", "cons", "net"};
         var order = sort == 0 ? label("groups") : Component.translatable("telemetry.sencly.sort." + sorts[sort]);
         button(g, edge - 96, top + 26, 88, 16, order, BLUE, inside(mx, my, edge - 96, top + 26, 88, 16), true);
-        section(g, left + 9, top + 48, W - 234, label("item"));
+        TeamTechScreen.aeroSurface(g, left + 7, top + 45, W - 14, 14, true);
+        section(g, left + 10, top + 48, W - 235, label("item"));
         center(g, label("net").copy().append(unit), edge - 217, top + 48, 78, FAINT);
         center(g, label("progress"), edge - 132, top + 48, 117, FAINT);
 
@@ -292,6 +299,7 @@ public final class TelemetryScreen extends Screen {
         int visible = capacity();
         scroll = Math.clamp(scroll, 0, Math.max(0, rows.size() - visible));
         if (rows.isEmpty()) {
+            TeamTechScreen.aeroSurface(g, left + 7, top + 60, W - 14, H - 80, false);
             center(g, view.items().isEmpty() ? Component.translatable("telemetry.sencly.prod.empty") : label("none"),
                 left + 12, top + H / 2, W - 24, FAINT);
             return List.of();
@@ -305,20 +313,21 @@ public final class TelemetryScreen extends Screen {
             if (over) hovered = row;
             int ink = switch (group(row)) {
                 case 0 -> ROSE;
-                case 1 -> TEAL;
-                case 2 -> row.target() > 0 ? AMBER : TEAL;
+                case 1 -> TeamTechScreen.AERO_CYAN;
+                case 2 -> row.target() > 0 ? TeamTechScreen.AERO_ORANGE : TeamTechScreen.AERO_CYAN;
                 default -> FAINT;
             };
             float light = glow(g, left + 8, y, W - 16, 20, over);
-            plate(g, left + 8, y, W - 16, 20, blend((i & 1) == 0 ? PANEL : WELL, RAISED, light));
-            plate(g, left + 13, y + 7, 5, 5, ink);
+            g.fill(left + 8, y, edge - 8, y + 20, blend((i & 1) == 0 ? TeamTechScreen.AERO_PANEL : TeamTechScreen.AERO_SLATE, 0xF41E2B3E, light));
+            g.renderOutline(left + 8, y, W - 16, 20, over ? TeamTechScreen.AERO_CYAN : TeamTechScreen.AERO_STEEL);
+            g.fill(left + 9, y + 1, left + 11, y + 19, ink);
             g.renderItem(icon(row.itemId()), left + 23, y + 2);
             fit(g, Component.literal(resourceName(row)), left + 44, y + 6, W - 265, ICE);
             right(g, (row.net() > 0 ? "+" : "") + rate(row.net(), true), edge - 149, y + 6, ink);
             if (row.target() > 0) {
                 int seconds = row.steadySeconds();
                 meter(g, edge - 132, y + 6, 68, 7, seconds, FactoryTelemetry.WINDOW_SECONDS, ink);
-                if (seconds == FactoryTelemetry.WINDOW_SECONDS) badge(g, edge - 60, y + 3, 48, label("qualified"), TEAL);
+                if (seconds == FactoryTelemetry.WINDOW_SECONDS) badge(g, edge - 60, y + 3, 48, label("qualified"), TeamTechScreen.AERO_CYAN);
                 else center(g, Component.literal(seconds + "/" + FactoryTelemetry.WINDOW_SECONDS), edge - 60, y + 6, 48, ink);
             } else center(g, Component.literal("—"), edge - 132, y + 6, 117, FAINT);
         }
@@ -379,16 +388,18 @@ public final class TelemetryScreen extends Screen {
             var state = Component.translatable("telemetry.sencly.status." + a.status());
             int ink = switch (a.status()) {
                 case "low_power" -> ROSE;
-                case "full", "stalled" -> AMBER;
-                default -> TEAL;
+                case "full", "stalled" -> TeamTechScreen.AERO_ORANGE;
+                default -> TeamTechScreen.AERO_CYAN;
             };
             boolean over = inside(mx, my, left + 8, y, W - 16, 20);
             if (over) tips = List.of(location, coordinates, state);
             float light = glow(g, left + 8, y, W - 16, 20, over);
-            plate(g, left + 8, y, W - 16, 20, blend((i & 1) == 0 ? PANEL : WELL, RAISED, light));
-            fit(g, location, left + 14, y + 6, W - 240, ICE);
+            g.fill(left + 8, y, left + W - 8, y + 20, blend((i & 1) == 0 ? TeamTechScreen.AERO_PANEL : TeamTechScreen.AERO_SLATE, 0xF41E2B3E, light));
+            g.renderOutline(left + 8, y, W - 16, 20, over ? TeamTechScreen.AERO_CYAN : TeamTechScreen.AERO_STEEL);
+            g.fill(left + 9, y + 1, left + 11, y + 19, ink);
+            fit(g, location, left + 15, y + 6, W - 241, ICE);
             fit(g, coordinates, left + W - 222, y + 6, 108, FAINT);
-            right(g, a.energyPct() + "%", left + W - 77, y + 6, a.energyPct() < 20 ? ROSE : TEAL);
+            right(g, a.energyPct() + "%", left + W - 77, y + 6, a.energyPct() < 20 ? ROSE : TeamTechScreen.AERO_CYAN);
             badge(g, left + W - 69, y + 3, 57, state, ink);
         }
         return tips;

@@ -40,15 +40,15 @@ public final class SkyEvolutionRenderer {
 
     private static final class SkyTexPass extends RenderStateShard {
         private SkyTexPass() { super("sencly_sky_tex", () -> {}, () -> {}); }
-        static final RenderType NEBULA = create("sencly_cosmic_nebula", NEBULA_TEX);
-        static final RenderType GIANT = create("sencly_ringed_giant", GIANT_TEX);
-        static final RenderType RINGS = create("sencly_giant_rings", RINGS_TEX);
-        private static RenderType create(String name, ResourceLocation tex) {
+        static final RenderType NEBULA = create("sencly_cosmic_nebula", NEBULA_TEX, ADDITIVE_TRANSPARENCY);
+        static final RenderType GIANT = create("sencly_ringed_giant", GIANT_TEX, TRANSLUCENT_TRANSPARENCY);
+        static final RenderType RINGS = create("sencly_giant_rings", RINGS_TEX, TRANSLUCENT_TRANSPARENCY);
+        private static RenderType create(String name, ResourceLocation tex, TransparencyStateShard blend) {
             return RenderType.create(name, DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS,
                 65536, false, false, RenderType.CompositeState.builder()
                 .setShaderState(new ShaderStateShard(net.minecraft.client.renderer.GameRenderer::getPositionTexColorShader))
                 .setTextureState(new TextureStateShard(tex, true, false))
-                .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                .setTransparencyState(blend)
                 .setDepthTestState(NO_DEPTH_TEST)
                 .setWriteMaskState(COLOR_WRITE)
                 .setCullState(NO_CULL)
@@ -88,7 +88,7 @@ public final class SkyEvolutionRenderer {
         float night = SkyEpoch.nightFactor(sunY);
         boolean fine = detail >= 2;
 
-        boolean showBackdrop = overworld && (night > 0.02f || rainFade > 0.35f);
+        boolean showBackdrop = overworld && (night > 0.01f || rainFade > 0.35f);
         if (!showBackdrop && !sky.anyVisible()) return;
 
         PoseStack pose = event.getPoseStack();
@@ -99,8 +99,8 @@ public final class SkyEvolutionRenderer {
             PoseStack.Pose mat = pose.last();
 
             if (showBackdrop) {
-                if (night > 0.02f) {
-                    drawCosmicNebulaDome(buffers, mat, sunAngle, night * rainFade, fine);
+                if (night > 0.05f) {
+                    drawCosmicNebulaDome(buffers, mat, sunAngle, night, rainFade, fine);
                 }
                 drawRingedCompanionGiant(buffers, mat, sunAngle, night, rainFade);
             }
@@ -137,20 +137,26 @@ public final class SkyEvolutionRenderer {
 
     // ---- 0A. Deep-space cosmic nebula dome (natural homeworld night astronomy) ----
     private static void drawCosmicNebulaDome(net.minecraft.client.renderer.MultiBufferSource.BufferSource buffers,
-                                             PoseStack.Pose mat, double sunAngle, float vis, boolean fine) {
-        float alpha = Math.clamp(vis * 0.86f, 0.0f, 0.86f);
+                                             PoseStack.Pose mat, double sunAngle, float night, float rainFade,
+                                             boolean fine) {
+        // Delayed smooth curve: twilight reveals the ringed giant first; deep night unveils full cosmic nebula + stars
+        // without washing out glowing Orbital Rings / Solar Sails / Dyson Swarm / Star-Lanes rendered in front.
+        float reveal = smoothstep(0.14f, 0.94f, night);
+        float alpha = Math.clamp(reveal * rainFade * 0.88f, 0.0f, 0.88f);
         if (alpha <= 0.01f) return;
-        int a = Math.clamp((int) (alpha * 255f), 0, 255);
-        int cols = fine ? 32 : 20, rows = fine ? 14 : 10;
+        // Premultiplied RGB with ADDITIVE_TRANSPARENCY & alpha=255: avoids MC 1.21.1's `color.a < 0.1` discard contour!
+        int v = Math.clamp((int) (alpha * 255f), 0, 255);
+        int cols = fine ? 48 : 28, rows = fine ? 18 : 12;
         double rad = 126.0;
         double spin = sunAngle * 0.35;
         VertexConsumer out = buffers.getBuffer(SkyTexPass.NEBULA);
         for (int j = 0; j < rows; j++) {
             float v0 = (float) j / rows;
             float v1 = (float) (j + 1) / rows;
-            // Elevation from +88 deg (near zenith) down to -10 deg below horizon
-            double el0 = Math.toRadians(88.0 - v0 * 98.0);
-            double el1 = Math.toRadians(88.0 - v1 * 98.0);
+            // Elevation from +89 deg (near zenith) down to -4 deg below horizon;
+            // premultiplied RGB fades smoothly to (0,0,0) for v > 0.78 (~+16 deg down to horizon) for zero hard edge.
+            double el0 = Math.toRadians(89.0 - v0 * 93.0);
+            double el1 = Math.toRadians(89.0 - v1 * 93.0);
             double c0 = Math.cos(el0) * rad, y0 = Math.sin(el0) * rad;
             double c1 = Math.cos(el1) * rad, y1 = Math.sin(el1) * rad;
             for (int i = 0; i < cols; i++) {
@@ -162,31 +168,34 @@ public final class SkyEvolutionRenderer {
                 float x10 = (float) (Math.cos(az1) * c0), z10 = (float) (Math.sin(az1) * c0);
                 float x11 = (float) (Math.cos(az1) * c1), z11 = (float) (Math.sin(az1) * c1);
                 float x01 = (float) (Math.cos(az0) * c1), z01 = (float) (Math.sin(az0) * c1);
-                out.addVertex(mat, x00, (float) y0, z00).setUv(u0, v0).setColor(255, 255, 255, a);
-                out.addVertex(mat, x10, (float) y0, z10).setUv(u1, v0).setColor(255, 255, 255, a);
-                out.addVertex(mat, x11, (float) y1, z11).setUv(u1, v1).setColor(255, 255, 255, a);
-                out.addVertex(mat, x01, (float) y1, z01).setUv(u0, v1).setColor(255, 255, 255, a);
+                out.addVertex(mat, x00, (float) y0, z00).setUv(u0, v0).setColor(v, v, v, 255);
+                out.addVertex(mat, x10, (float) y0, z10).setUv(u1, v0).setColor(v, v, v, 255);
+                out.addVertex(mat, x11, (float) y1, z11).setUv(u1, v1).setColor(v, v, v, 255);
+                out.addVertex(mat, x01, (float) y1, z01).setUv(u0, v1).setColor(v, v, v, 255);
             }
         }
         buffers.endBatch(SkyTexPass.NEBULA);
     }
 
-    // ---- 0B. Swirling ringed ice-giant companion planet (back ring -> planet -> front ring) ----
+    // ---- 0B. Swirling ringed ice-giant companion planet (48-segment seamless polar ring: far arc -> planet -> near arc) ----
     private static void drawRingedCompanionGiant(net.minecraft.client.renderer.MultiBufferSource.BufferSource buffers,
                                                  PoseStack.Pose mat, double sunAngle, float night, float rainFade) {
-        // Subtle ghostly blue crescent by day, vivid high-contrast ringed giant at dusk & night
-        float vis = (0.14f + 0.84f * night) * rainFade;
+        // Early twilight blooms the ringed companion giant first; subtle daytime crescent lingers in clear sky.
+        float duskReveal = smoothstep(0.0f, 0.58f, night);
+        float vis = (0.11f + 0.86f * duskReveal) * rainFade;
         if (vis <= 0.02f) return;
         int alpha = Math.clamp((int) (vis * 255f), 0, 255);
-        int ringAlpha = Math.clamp((int) ((0.10f + 0.84f * night) * rainFade * 255f), 0, 255);
-        int tintR = (int) (185 + 70 * night), tintG = (int) (212 + 43 * night), tintB = 255;
+        int ringAlpha = Math.clamp((int) ((0.07f + 0.87f * duskReveal) * rainFade * 255f), 0, 255);
+        int tintR = (int) (192 + 63 * duskReveal), tintG = (int) (220 + 35 * duskReveal), tintB = 255;
 
         double az = Math.toRadians(38.0) + sunAngle * 0.12;
-        double el = Math.toRadians(27.0);
+        double el = Math.toRadians(28.0);
         Vec3 center = domePoint(az, el, 118.0);
-        Vec3 toCam = center.scale(-1.0).normalize();
-        Vec3 right = toCam.cross(new Vec3(0, 1, 0)).normalize();
-        Vec3 up = right.cross(toCam).normalize();
+        // True right-handed screen basis {right, up, toCam}: guarantees zero horizontal UV mirroring
+        // so planet sunlit terminator and raytraced ring shadow stay 100% aligned.
+        Vec3 forward = center.normalize();
+        Vec3 right = forward.cross(new Vec3(0, 1, 0)).normalize();
+        Vec3 up = right.cross(forward).normalize();
 
         // Roll planet & ring system by -24 deg so rings sweep diagonally across the sky
         double roll = Math.toRadians(-24.0);
@@ -194,21 +203,25 @@ public final class SkyEvolutionRenderer {
         Vec3 rAxis = right.scale(cr).add(up.scale(sr));
         Vec3 uAxis = up.scale(cr).subtract(right.scale(sr));
 
-        double planetR = 16.0;
-        double ringRX = planetR * 2.38;
-        double ringRY = planetR * 0.68; // Perspective foreshortening of tilted equatorial ring plane
+        // Exact synchronized proportions matching tools/art/sky_art.py:
+        // SPHERE_TEX_FRAC = 0.43 (0.86 of half-quad), RING_OUTER_RATIO = 2.40, RING_INNER_RATIO = 1.15,
+        // RING_PITCH_DEG = 20.0, RING_TEX_FRAC = 0.49
+        double planetR = 16.8;
+        double sphereR = planetR * 0.86;
+        double ringRX = sphereR * 2.40;
+        double ringRY = ringRX * Math.sin(Math.toRadians(20.0));
+        double rInnerNorm = 1.15 / 2.40;
+        float ringUvScale = 0.49f;
+        int totalSegs = 48;
+        int halfSegs = totalSegs / 2;
 
-        // 1) Far half of rings (behind the planet disc: v = 0.0 .. 0.5)
+        // 1) Far polar arc (theta = 0 .. pi, arcing smoothly behind the planet)
         VertexConsumer rings = buffers.getBuffer(SkyTexPass.RINGS);
-        emitTexQuad(rings, mat,
-            center.subtract(rAxis.scale(ringRX)).add(uAxis.scale(ringRY)),
-            center.add(rAxis.scale(ringRX)).add(uAxis.scale(ringRY)),
-            center.add(rAxis.scale(ringRX)),
-            center.subtract(rAxis.scale(ringRX)),
-            0f, 0f, 1f, 0.5f, tintR, tintG, tintB, ringAlpha);
+        emitPolarRingArc(rings, mat, center, rAxis, uAxis, ringRX, ringRY, rInnerNorm, ringUvScale,
+            0, halfSegs, totalSegs, tintR, tintG, tintB, ringAlpha);
         buffers.endBatch(SkyTexPass.RINGS);
 
-        // 2) Swirling sapphire ice-giant sphere disc
+        // 2) Swirling sapphire ice-giant sphere disc (exact 1:1 orientation, no mirroring)
         VertexConsumer giant = buffers.getBuffer(SkyTexPass.GIANT);
         emitTexQuad(giant, mat,
             center.subtract(rAxis.scale(planetR)).add(uAxis.scale(planetR)),
@@ -218,15 +231,54 @@ public final class SkyEvolutionRenderer {
             0f, 0f, 1f, 1f, tintR, tintG, tintB, alpha);
         buffers.endBatch(SkyTexPass.GIANT);
 
-        // 3) Near half of rings (wrapping in front of the planet disc: v = 0.5 .. 1.0)
+        // 3) Near polar arc (theta = pi .. 2*pi, wrapping seamlessly in front of the planet)
         rings = buffers.getBuffer(SkyTexPass.RINGS);
-        emitTexQuad(rings, mat,
-            center.subtract(rAxis.scale(ringRX)),
-            center.add(rAxis.scale(ringRX)),
-            center.add(rAxis.scale(ringRX)).subtract(uAxis.scale(ringRY)),
-            center.subtract(rAxis.scale(ringRX)).subtract(uAxis.scale(ringRY)),
-            0f, 0.5f, 1f, 1f, tintR, tintG, tintB, ringAlpha);
+        emitPolarRingArc(rings, mat, center, rAxis, uAxis, ringRX, ringRY, rInnerNorm, ringUvScale,
+            halfSegs, totalSegs, totalSegs, tintR, tintG, tintB, ringAlpha);
         buffers.endBatch(SkyTexPass.RINGS);
+    }
+
+    private static void emitPolarRingArc(VertexConsumer out, PoseStack.Pose mat, Vec3 center,
+                                         Vec3 rAxis, Vec3 uAxis, double ringRX, double ringRY,
+                                         double rInnerNorm, float uvScale, int startSeg, int endSeg,
+                                         int totalSegs, int r, int g, int b, int a) {
+        for (int i = startSeg; i < endSeg; i++) {
+            double t0 = (Math.TAU * i) / totalSegs;
+            double t1 = (Math.TAU * (i + 1)) / totalSegs;
+            double c0 = Math.cos(t0), s0 = Math.sin(t0);
+            double c1 = Math.cos(t1), s1 = Math.sin(t1);
+
+            Vec3 in0 = ringPoint(center, rAxis, uAxis, ringRX, ringRY, rInnerNorm, c0, s0);
+            Vec3 out0 = ringPoint(center, rAxis, uAxis, ringRX, ringRY, 1.0, c0, s0);
+            Vec3 out1 = ringPoint(center, rAxis, uAxis, ringRX, ringRY, 1.0, c1, s1);
+            Vec3 in1 = ringPoint(center, rAxis, uAxis, ringRX, ringRY, rInnerNorm, c1, s1);
+
+            float ui0 = (float) (0.5 + uvScale * rInnerNorm * c0);
+            float vi0 = (float) (0.5 - uvScale * rInnerNorm * s0);
+            float uo0 = (float) (0.5 + uvScale * c0);
+            float vo0 = (float) (0.5 - uvScale * s0);
+            float uo1 = (float) (0.5 + uvScale * c1);
+            float vo1 = (float) (0.5 - uvScale * s1);
+            float ui1 = (float) (0.5 + uvScale * rInnerNorm * c1);
+            float vi1 = (float) (0.5 - uvScale * rInnerNorm * s1);
+
+            out.addVertex(mat, (float) in0.x, (float) in0.y, (float) in0.z).setUv(ui0, vi0).setColor(r, g, b, a);
+            out.addVertex(mat, (float) out0.x, (float) out0.y, (float) out0.z).setUv(uo0, vo0).setColor(r, g, b, a);
+            out.addVertex(mat, (float) out1.x, (float) out1.y, (float) out1.z).setUv(uo1, vo1).setColor(r, g, b, a);
+            out.addVertex(mat, (float) in1.x, (float) in1.y, (float) in1.z).setUv(ui1, vi1).setColor(r, g, b, a);
+        }
+    }
+
+    private static Vec3 ringPoint(Vec3 center, Vec3 rAxis, Vec3 uAxis, double ringRX, double ringRY,
+                                  double rNorm, double cosT, double sinT) {
+        return center
+            .add(rAxis.scale(ringRX * rNorm * cosT))
+            .add(uAxis.scale(ringRY * rNorm * sinT));
+    }
+
+    private static float smoothstep(float edge0, float edge1, float x) {
+        float t = Math.clamp((x - edge0) / (edge1 - edge0), 0.0f, 1.0f);
+        return t * t * (3.0f - 2.0f * t);
     }
 
     private static void emitTexQuad(VertexConsumer out, PoseStack.Pose mat,

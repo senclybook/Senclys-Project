@@ -75,13 +75,17 @@ public final class WorksScreen extends AbstractContainerScreen<WorksMenu> {
     private void drawDeck(GuiGraphics g,int mx,int my) {
         int accent=stateColor();
         frame(g,0,0,imageWidth,imageHeight,accent);
+        TeamTechScreen.aeroShell(g,0,0,imageWidth,imageHeight,accent);
         text(g,title.getString(),14,6,110,ICE);
         String charge=menu.energy()+" FE";
-        text(g,charge,Math.max(128,217-font.width(charge)),6,89,menu.energy()==0?ROSE:TEAL);
-        meter(g,7,20,212,5,menu.energy(),Fabricator.CAPACITY,menu.energy()==0?ROSE:TEAL);
-        card(g,6,48,214,15,BLUE);
-        card(g,86,65,102,41,accent);
-        plate(g,6,135,214,82,PANEL);
+        int chargeW=Math.min(89,font.width(charge)+10);
+        TeamTechScreen.aeroPill(g,219-chargeW,4,chargeW,13,menu.energy()==0?ROSE:TeamTechScreen.AERO_CYAN);
+        text(g,charge,221-chargeW+3,6,chargeW-6,menu.energy()==0?ROSE:TeamTechScreen.AERO_CYAN);
+        meter(g,7,20,212,5,menu.energy(),Fabricator.CAPACITY,menu.energy()==0?ROSE:TeamTechScreen.AERO_CYAN);
+        TeamTechScreen.aeroSurface(g,6,26,214,21,true);
+        TeamTechScreen.aeroPill(g,6,48,214,15,TeamTechScreen.AERO_CYAN);
+        TeamTechScreen.aeroPill(g,86,65,102,41,accent);
+        TeamTechScreen.aeroSurface(g,6,135,214,82,true);
         hover=ItemStack.EMPTY;
         var recipe=menu.preview();
         if(recipe!=null) {
@@ -90,23 +94,24 @@ public final class WorksScreen extends AbstractContainerScreen<WorksMenu> {
                 int x=10+i*19;
                 var cost=recipe.inputs().get(i);
                 int qty=cost.getCount()*n;
-                slot(g,x,28,menu.stocked(cost)>=qty?TEAL:AMBER);
+                slot(g,x,28,menu.stocked(cost)>=qty?TeamTechScreen.AERO_CYAN:TeamTechScreen.AERO_ORANGE);
                 g.renderItem(cost,x,28);
                 g.renderItemDecorations(font,cost,x,28,""+qty);
                 if(mx>=x && mx<x+17 && my>=27 && my<46) hover=cost;
             }
-            text(g,"→",171,32,15,TEAL);
-            plate(g,190,26,23,21,RAISED);
-            slot(g,193,28,TEAL);
+            text(g,"→",171,32,15,TeamTechScreen.AERO_ORANGE);
+            g.fill(190,26,213,47,TeamTechScreen.AERO_HEADER);
+            g.renderOutline(190,26,23,21,TeamTechScreen.AERO_CYAN);
+            slot(g,193,28,TeamTechScreen.AERO_CYAN);
             g.renderItem(recipe.result(),193,28);
             g.renderItemDecorations(font,recipe.result(),193,28,""+recipe.result().getCount()*n);
             if(mx>=188 && mx<218 && my>=26 && my<47) hover=recipe.result();
             text(g,(menu.shown()+1)+"/"+menu.count()+"  "+Component.translatable("research.sencly."+recipe.requires()).getString(),12,51,109,FAINT);
-            text(g,menu.actual()+"/"+menu.demand()+" FE/t",125,51,91,BLUE);
+            text(g,menu.actual()+"/"+menu.demand()+" FE/t",125,51,91,TeamTechScreen.AERO_CYAN);
         }
         for(var slot:menu.slots) {
             int x=slot.x,y=slot.y;
-            slot(g,x,y,slot.index==8?TEAL:EDGE);
+            slot(g,x,y,slot.index==8?TeamTechScreen.AERO_CYAN:TeamTechScreen.AERO_STEEL);
         }
         badge(g,91,68,93,Component.literal(status()),accent);
         meter(g,91,83,93,6,menu.progress(),recipe==null?0:recipe.ticks(),accent);
@@ -121,10 +126,11 @@ public final class WorksScreen extends AbstractContainerScreen<WorksMenu> {
         for(int i=0;i<X.length;i++) {
             int id=action(i);
             boolean busy=id<4&&menu.paid();
-            int tint=id==4?ROSE:id==6?TEAL:id==5?AMBER:BLUE;
+            int tint=id==4?ROSE:id==6?TeamTechScreen.AERO_CYAN:id==5?TeamTechScreen.AERO_ORANGE:BLUE;
             ControlDeck.button(g,X[i],111,W[i],17,Component.literal(labels[id]),tint,button(mx,my)==id,!busy);
         }
-        g.fill(10,132,216,133,EDGE);
+        g.fill(6,132,220,133,TeamTechScreen.AERO_STEEL);
+        g.fill(6,132,58,133,TeamTechScreen.AERO_ORANGE);
     }
     @Override public void render(GuiGraphics g,int mx,int my,float partial) {
         super.render(g,mx,my,partial);

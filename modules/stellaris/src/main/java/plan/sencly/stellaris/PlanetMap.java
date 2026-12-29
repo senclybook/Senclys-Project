@@ -239,20 +239,29 @@ final class PlanetMap {
         return value(color,.90+.11*thermal+.11*flare);
     }
 
-    /** A wraparound luminous dust lane. Bright knots, dark dust and a broad low-intensity fringe. */
+    /** A wraparound luminous cosmic dust lane: rich violet-sapphire-magenta-cyan filaments, warm core knots & dark dust rift. */
     static int[] milkyWay() {
         var sky=new PlanetMap(new Seed(0x52d0997L,null,null,StarClass.BLUE_WHITE,0));
         int[] rgb=new int[WIDTH*HEIGHT];
         for(int j=0;j<HEIGHT;j++)for(int i=0;i<WIDTH;i++){
             double a=i*Math.TAU/WIDTH, x=Math.cos(a), z=Math.sin(a), y=2.0*j/HEIGHT-1;
-            double f=sky.fbm(x,y,z,3,6), knots=sky.fbm(z,y,x,8,5);
-            double latitude=y+.19*f+.08*Math.sin(a*3);
-            double dust=smooth(.025,.16,Math.abs(latitude+knots*.17));
-            double alpha=smooth(.98,.10,Math.abs(latitude))*(.38+.62*dust)*(.44+.52*f+.48*knots)*smooth(1,.78,Math.abs(y));
-            int c=tint(0x7c54dc,0x64dcff,.38+f);
-            c=tint(c,0xffc288,smooth(.55,.92,f*knots)*.34);
+            double warp=sky.fbm(x+1.3,y,z-.9,2.4,4);
+            double f=sky.fbm(x+warp*.18,y+warp*.14,z-warp*.16,3.2,6);
+            double knots=sky.fbm(z-warp*.14,y,x+warp*.18,7.8,5);
+            double ridge=Math.clamp(1-Math.abs(sky.fbm(z,y+warp*.20,x,6.5,5))*1.45,0,1);
+            double latitude=y+.20*f+.085*Math.sin(a*3);
+            double riftDist=Math.abs(latitude+knots*.18+.035*Math.sin(a*5));
+            double dust=smooth(.024,.175,riftDist);
+            double rim=smooth(.03,.11,riftDist)*(1-smooth(.11,.22,riftDist));
+            double env=smooth(.98,.08,Math.abs(latitude))*smooth(1,.76,Math.abs(y));
+            double density=(.36+.56*Math.max(0,f+.5)+.44*Math.max(0,knots+.4)+.30*ridge*ridge);
+            double alpha=env*(.24+.76*dust)*density;
+            int c=tint(0x1b36a6,0x7628d4,.45+f*.75);
+            c=tint(c,0xc83a9e,smooth(.15,.72,f+knots*.55)*.62);
+            c=tint(c,0x28d6f4,smooth(.42,.88,ridge+rim*.55)*.54);
+            c=tint(c,0xf6b45e,smooth(.42,.86,(f+.5)*(knots+.5)*dust)*.52);
             // The vanilla texture shader discards alpha below .1. Encode the faint dust in RGB.
-            rgb[j*WIDTH+i]=0xff000000|tint(0x03040b,c,Math.clamp(alpha,0,1)*.52);
+            rgb[j*WIDTH+i]=0xff000000|tint(0x03040b,c,Math.clamp(alpha,0,1)*.66);
         }
         return rgb;
     }

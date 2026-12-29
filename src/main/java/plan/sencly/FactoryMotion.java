@@ -199,6 +199,13 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
         pose.mulPose(v.orientation);
         if(yard){
             pose.translate(0,0,-7);
+            // The travelling bridge is seven blocks behind the recessed
+            // controller. Sample the open assembly bay at the suspended jig.
+            var jig=plant.getBlockPos().relative(v.front.getOpposite(),7).above(3);
+            if(level.hasChunkAt(jig)){
+                int air=LevelRenderer.getLightColor(level,jig);
+                light=LightTexture.pack(Math.max(9,LightTexture.block(air)),LightTexture.sky(air));
+            }
             dock(plant.yardSignal,time,pose,buffers,light);
         }else if(mine)excavators(time,pose,buffers,light);
         else if(tower)reflux(v,time,pose,buffers,light);

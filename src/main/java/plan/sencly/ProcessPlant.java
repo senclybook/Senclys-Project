@@ -54,9 +54,8 @@ class ProcessPlant extends BaseContainerBlockEntity implements IEnergyStorage,Wo
                     if(!have.is(need.getItem())||have.getCount()<need.getCount())missing|=1<<(i/4);
                 }
                 int step=work.progress<=0?0:Math.clamp(work.progress*120L/(order.ticks()*1000L),1,119);
-                for(int i=PlantStock.OUTPUT;i<PlantStock.SIZE;i++){
-                    if(!itemsPort.stacks.get(i).isEmpty()){step=120;break;}
-                }
+                if(work.state==PlantWork.Status.MOORED)step=120;
+                else if(work.state==PlantWork.Status.BERTH)step=0;
                 next=step|missing<<8|(fluids.supplied(order,1)?0:1<<14)|(work.active()?1<<15:0)|1<<16;
             }
         }
@@ -220,7 +219,7 @@ class ProcessPlant extends BaseContainerBlockEntity implements IEnergyStorage,Wo
         publishYard(world);
         if(old!=work.state || checkTimer==19){
             int signal=switch(work.state){
-                case INPUT,PRODUCT,FEED,DRAIN,CATALYST,COOLANT,BUFFER -> 1;
+                case INPUT,PRODUCT,FEED,DRAIN,CATALYST,COOLANT,BUFFER,BERTH,SHAFT,LAUNCH -> 1;
                 case LOCKED,POWER,UNDERVOLTAGE,STAGE,DEPOSIT,SERVICE,OFFLINE -> 2;
                 default -> 0;
             };

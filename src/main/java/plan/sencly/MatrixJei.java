@@ -76,7 +76,7 @@ public final class MatrixJei implements IModPlugin {
 
     @Override public void registerModInfo(IModInfoRegistration registration) {
         registration.addModAliases("sencly", alias("name"),alias("title"));
-        if (BuiltInRegistries.ITEM.containsKey(ResourceLocation.parse("sencly_stellaris:starship"))) {
+        if (BuiltInRegistries.ITEM.containsKey(ResourceLocation.parse("sencly_stellaris:star_chart"))) {
             registration.addModAliases("sencly_stellaris",alias("name"),alias("title"));
         }
         registration.addModAliases("create",alias("create"));
@@ -114,7 +114,7 @@ public final class MatrixJei implements IModPlugin {
             "matrix_lab", "chemical_reactor", "planetary_tower", "interstellar_tower",
             "rail_ejector","vertical_silo","ray_receiver","shipyard","construction_crate","liquid_inlet","gas_inlet","liquid_outlet","gas_outlet","input_bus","output_bus");
         route(registration, "space", "sencly_stellaris:star_chart", "sencly_stellaris:orbital_thruster",
-            "sencly_stellaris:starship", "titanium_deposit", "sencly_stellaris:raw_titanium", "sencly_stellaris:titanium_dust",
+            "shipyard", "titanium_deposit", "sencly_stellaris:raw_titanium", "sencly_stellaris:titanium_dust",
             "sencly_stellaris:titanium_ingot", "sencly_stellaris:titanium_alloy", "refined_fuel",
             "space_warper", "solar_sail", "graviton_lens", "carrier_rocket", "rail_ejector",
             "vertical_silo", "ray_receiver");
@@ -198,8 +198,8 @@ public final class MatrixJei implements IModPlugin {
                 new ItemStack(LogisticsTower.DRONE.get()), new ItemStack(LogisticsTower.VESSEL.get())),
             VanillaTypes.ITEM_STACK,
             tr("jei.freight"));
-        BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse("sencly_stellaris:starship")).ifPresent(ship ->
-            registration.addIngredientInfo(List.of(new ItemStack(ship), new ItemStack(Sencly.WARPER.get())),
+        BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse("sencly_stellaris:star_chart")).ifPresent(chart ->
+            registration.addIngredientInfo(List.of(new ItemStack(chart), new ItemStack(ProcessMachines.BLOCKS.get("shipyard").get()), new ItemStack(Sencly.WARPER.get())),
                 VanillaTypes.ITEM_STACK,
                 tr("jei.flight",net.minecraft.network.chat.Component.keybind("key.sencly_stellaris.chart"))));
         registration.addIngredientInfo(

@@ -27,6 +27,10 @@ final class ShipHold extends SimpleContainer {
         for(int i=0;i<getContainerSize();i++)total+=CargoVolume.units(getItem(i));
         return (int)Math.min(CargoVolume.UNRATED,total);
     }
+    void commission(UUID team){
+        if(owner!=null)throw new IllegalStateException("Hull already commissioned");
+        owner=Objects.requireNonNull(team);
+    }
     boolean belongs(ServerPlayer player){
         return player.isCreative()||owner==null||owner.equals(Research.teamId(player));
     }

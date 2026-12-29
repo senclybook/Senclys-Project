@@ -6,7 +6,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -42,6 +42,9 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import plan.sencly.Sencly;
+import plan.sencly.FxSounds;
+import plan.sencly.FactoryMute;
+import plan.sencly.Shipyard;
 import plan.sencly.research.Research;
 
 /**
@@ -49,7 +52,7 @@ import plan.sencly.research.Research;
  * Supports planetary VTOL/atmospheric flight, seamless climb past Y=380 into 3D star_space,
  * high-speed Pulse Drive between rendered 3D planets, physical asteroid belts, and atmospheric re-entry landing.
  */
-public final class StarshipEntity extends Entity {
+public final class StarshipEntity extends Entity implements Shipyard.Vessel {
     private static final double SEAT_Y = 1.22;
     private static final double SEAT_FORWARD = 0.32;
     public static final int MAX_FUEL = 10_000;
@@ -98,7 +101,6 @@ public final class StarshipEntity extends Entity {
     private int warnCooldown;
     private int laserCooldown;
     private int warpCooldown;
-    private int anvilCost;
     final ShipHold hold=new ShipHold(this);
     private float targetYaw, targetPitch;
     // Remember last launch (X, Z) per planet dimension so re-entry returns above the player's own base/outpost!
@@ -202,7 +204,12 @@ public final class StarshipEntity extends Entity {
     protected void removePassenger(Entity passenger) {
         boolean wasPilot = passenger == getFirstPassenger();
         super.removePassenger(passenger);
-        if (wasPilot) clearPilotInput();
+        if (wasPilot) {
+            clearPilotInput();
+            if (!transitioning && passenger instanceof ServerPlayer pilot) StarshipNet.finishTransit(pilot);
+            if (!transitioning && level() instanceof ServerLevel && onGround() && !isRemoved())
+                emit(FxSounds.SHIP_STOW.get(), .36f, 1f);
+        }
     }
 
     @Override public boolean isPickable() { return !isRemoved(); }
@@ -280,12 +287,20 @@ public final class StarshipEntity extends Entity {
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
-        if (level().isClientSide || isRemoved()) return true;
-        if (source.getEntity() instanceof ServerPlayer sp && getPassengers().isEmpty() && sp.isShiftKeyDown()) {
-            packIntoInventory(sp);
-            return true;
-        }
+        // A hull stays moored, even when struck with an empty hand.
         return false;
+    }
+
+    @Override
+    public void commission(UUID team, Direction bow) {
+        hold.commission(team);
+        setYRot(bow.toYRot());
+        yRotO = targetYaw = getYRot();
+    }
+
+    private void emit(net.minecraft.sounds.SoundEvent cue, float volume, float pitch) {
+        if (level() instanceof ServerLevel world && !FactoryMute.muted(world, blockPosition()))
+            world.playSound(null, blockPosition(), cue, SoundSource.PLAYERS, volume, pitch);
     }
 
     @Override
@@ -297,51 +312,23 @@ public final class StarshipEntity extends Entity {
             if(!hold.claim(sp)){FlightChart.tell(sp,"other");return InteractionResult.FAIL;}
             if(hold.tool(sp,stack))return InteractionResult.CONSUME;
             if(FlightStores.refuel(this,sp,hand))return InteractionResult.CONSUME;
-            if (sp.isShiftKeyDown() && stack.isEmpty() && getPassengers().isEmpty()) {
-                packIntoInventory(sp);
+            if (!stack.isEmpty()) return InteractionResult.PASS;
+            if (sp.isShiftKeyDown()) {
+                if (hold.mayHandle(sp)) FlightChart.tell(sp, "moored", getFuel()*100/maxFuel(), hold.load(), hold.capacity);
+                else FlightChart.tell(sp, "park");
                 return InteractionResult.CONSUME;
             }
             if (getPassengers().isEmpty()) {
                 if (sp.startRiding(this) && sp.getVehicle() == this) {
                     StarshipNet.syncPlayer(sp);
-                    FlightChart.tell(sp,"boarding",FlightChart.key("chart"),FlightChart.key("pulse_drive"));
+                    emit(FxSounds.SHIP_IGNITION.get(), .46f, 1f);
+                    FlightChart.tell(sp,"boarding",FlightChart.key("chart"),FlightChart.key("pulse_drive"),
+                            net.minecraft.network.chat.Component.keybind("key.togglePerspective"));
                 }
                 return InteractionResult.CONSUME;
             }
         }
         return InteractionResult.sidedSuccess(level().isClientSide);
-    }
-
-    void restoreAnvilData(ItemStack stack) {
-        setCustomName(stack.get(DataComponents.CUSTOM_NAME));
-        anvilCost = stack.getOrDefault(DataComponents.REPAIR_COST, 0);
-    }
-
-    void packIntoInventory(ServerPlayer sp) {
-        if (isRemoved() || isVehicle()) return;
-        if(!hold.claim(sp)){FlightChart.tell(sp,"other");return;}
-        if(!hold.isEmpty()){FlightChart.tell(sp,"empty");return;}
-        if (sp.isSpectator() || !sp.mayBuild() || !level().mayInteract(sp, blockPosition())) {
-            FlightChart.tell(sp,"protected");
-            return;
-        }
-        // A stowed starship is indivisible. Reserve a real slot rather than dropping
-        // it out of an overflowing inventory (especially dangerous during EVA).
-        var inventory = sp.getInventory();
-        int freeSlot = inventory.getFreeSlot();
-        if (freeSlot < 0) {
-            FlightChart.tell(sp,"full");
-            return;
-        }
-        ItemStack shipItem = StarshipItem.createPacked(getFuel(), encodedReturnCoords(), maxFuel());
-        net.minecraft.world.item.component.CustomData.update(DataComponents.CUSTOM_DATA,shipItem,hold::save);
-        if (hasCustomName()) shipItem.set(DataComponents.CUSTOM_NAME, getCustomName());
-        if (anvilCost > 0) shipItem.set(DataComponents.REPAIR_COST, anvilCost);
-        inventory.setItem(freeSlot, shipItem);
-        inventory.setChanged();
-        level().playSound(null, blockPosition(), SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.PLAYERS, 0.8f, 1.1f);
-        FlightChart.tell(sp,"stowed", getFuel()*100/maxFuel());
-        discard();
     }
 
     @Override
@@ -362,7 +349,6 @@ public final class StarshipEntity extends Entity {
                 lerpSteps--;
                 setPos(nx, ny, nz);
             }
-            tickClientParticles();
             return;
         }
         if (getReentryTicks() > 0) {
@@ -566,7 +552,7 @@ public final class StarshipEntity extends Entity {
                 Mth.lerp(t, start.x, stop.x), Mth.lerp(t, start.y, stop.y), Mth.lerp(t, start.z, stop.z),
                 1, 0.02, 0.02, 0.02, 0.0);
         }
-        sl.playSound(null, blockPosition(), SoundEvents.BEACON_AMBIENT, SoundSource.PLAYERS, 0.35f, 1.85f);
+        emit(FxSounds.LASER_BEAM.get(), .24f, hold.pulseCannon ? 1.07f : 1f);
 
         // In planetary atmosphere, Pulse Cannon engages hostile mobs without griefing terrain/bases.
         if (!isInStarSpace()) return true;
@@ -697,6 +683,11 @@ public final class StarshipEntity extends Entity {
             return false;
         }
 
+        // The warp is instantaneous. Observers hear their end of the jump. The pilot hears
+        // both cues relative to the listener so teleporting cannot strand a sound at the origin.
+        boolean audible = !FactoryMute.muted(sl, blockPosition());
+        StarshipNet.transit(pilot, audible && !FactoryMute.muted(sl, BlockPos.containing(destX,destY,destZ)));
+        if (audible) sl.playSound(pilot, blockPosition(), FxSounds.SHIP_WARP_CHARGE.get(), SoundSource.PLAYERS, .52f, 1f);
         sl.sendParticles(ParticleTypes.PORTAL, getX(), getY() + 0.8, getZ(), 30, 1.2, 1.0, 1.2, 0.35);
         setPos(destX,destY,destZ);
         setDeltaMovement(fromTarget.scale(-.6));
@@ -713,7 +704,9 @@ public final class StarshipEntity extends Entity {
         int destSlot = plan.sencly.SectorAtlas.slot(target.dimensionId());
         if (destSlot >= 0) FlightChart.active(pilot, destSlot);
         sl.sendParticles(ParticleTypes.END_ROD, destX, destY + 0.8, destZ, 32, 1.4, 1.0, 1.4, 0.12);
-        sl.playSound(null, blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.0f, 0.85f);
+        if (!FactoryMute.muted(sl, blockPosition())) {
+            sl.playSound(pilot, blockPosition(), FxSounds.SHIP_WARP_BOOM.get(), SoundSource.PLAYERS, .56f, 1f);
+        }
         FlightChart.tell(pilot,"warped",target.label(),Math.round(arriveDist));
         return true;
     }
@@ -798,7 +791,6 @@ public final class StarshipEntity extends Entity {
         hold.duplicateTo(nextShip.hold);
         nextShip.setFuel(fuel);
         nextShip.setCustomName(getCustomName());
-        nextShip.anvilCost = anvilCost;
         nextShip.setXRot(pitch);
         nextShip.targetYaw = yaw;
         nextShip.targetPitch = pitch;
@@ -812,6 +804,7 @@ public final class StarshipEntity extends Entity {
         transitioning = true;
         var source = pilot.serverLevel();
         try {
+            StarshipNet.transit(pilot, false);
             pilot.stopRiding();
             if (pilot.getVehicle() != null) {
                 FlightChart.tell(pilot,"cockpit_lock");
@@ -824,7 +817,7 @@ public final class StarshipEntity extends Entity {
                 nextShip.hold.transferred(source,newPilot);
                 discard();
                 StarshipNet.syncPlayer(newPilot);
-                dest.playSound(null, BlockPos.containing(arrival), SoundEvents.ENDER_DRAGON_FLAP, SoundSource.PLAYERS, 0.9f, 0.6f);
+                nextShip.emit(reentryTicks > 0 ? FxSounds.SHIP_REENTRY.get() : FxSounds.SHIP_IGNITION.get(), .52f, .94f);
             } else {
                 if (pilot.serverLevel() != source) {
                     pilot.teleportTo(source, getX(), getY(), getZ(), getYRot(), getXRot());
@@ -834,47 +827,21 @@ public final class StarshipEntity extends Entity {
             }
         } finally {
             transitioning = false;
-            if (!committed) nextShip.discard();
+            if (!committed) {
+                nextShip.discard();
+                // A cancelled transfer may have already returned the pilot to this ship.
+                if (pilot.getVehicle() != this) StarshipNet.finishTransit(pilot);
+            }
         }
         return committed;
     }
 
     public static void ensureObservationDeck(ServerLevel world){SpaceSites.ensureObservationDeck(world,0);}
 
-    private void tickClientParticles() {
-        if (getPassengers().isEmpty()) return;
-        Vec3 look = Vec3.directionFromRotation(getXRot(), getYRot()).normalize();
-        Vec3 back = position().subtract(look.scale(2.0)).add(0, 0.55, 0);
-        if (isPulseActive()) {
-            for (int i = 0; i < 4; i++) {
-                level().addParticle(ParticleTypes.SOUL_FIRE_FLAME,
-                    back.x + (random.nextDouble() - 0.5) * 0.7,
-                    back.y + (random.nextDouble() - 0.5) * 0.4,
-                    back.z + (random.nextDouble() - 0.5) * 0.7,
-                    -look.x * 0.6, -look.y * 0.6, -look.z * 0.6);
-            }
-        } else if (getDisplaySpeed() > 3.0f) {
-            level().addParticle(ParticleTypes.ELECTRIC_SPARK,
-                back.x + (random.nextDouble() - 0.5) * 0.5, back.y, back.z + (random.nextDouble() - 0.5) * 0.5,
-                -look.x * 0.25, -look.y * 0.25, -look.z * 0.25);
-        }
-        if (getReentryTicks() > 0) {
-            Vec3 nose = position().add(look.scale(1.8)).add(0, 0.4, 0);
-            for (int i = 0; i < 4; i++) {
-                level().addParticle(ParticleTypes.FLAME,
-                    nose.x + (random.nextDouble() - 0.5) * 1.4,
-                    nose.y + (random.nextDouble() - 0.5) * 0.6,
-                    nose.z + (random.nextDouble() - 0.5) * 1.4,
-                    0, 0.35, 0);
-            }
-        }
-    }
-
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         hold.load(tag);
         if (tag.contains("Fuel")) setFuel(tag.getInt("Fuel"));
-        anvilCost = Math.max(0, tag.getInt("AnvilCost"));
         transitionCooldown = tag.getInt("Cooldown");
         entityData.set(DATA_REENTRY, tag.getInt("Reentry"));
         restoreReturnCoords(tag.getCompound("ReturnCoords"));
@@ -894,7 +861,6 @@ public final class StarshipEntity extends Entity {
     protected void addAdditionalSaveData(CompoundTag tag) {
         hold.save(tag);
         tag.putInt("Fuel", getFuel());
-        if (anvilCost > 0) tag.putInt("AnvilCost", anvilCost);
         tag.putInt("Cooldown", transitionCooldown);
         tag.putInt("Reentry", getReentryTicks());
         if (!returnCoords.isEmpty()) tag.put("ReturnCoords", encodedReturnCoords());

@@ -76,17 +76,20 @@ public final class PlantScreen extends AbstractContainerScreen<PlantMenu>{
             key(g,-1,x,195,w,mx,my,translatable("plant.sencly.back"),BLUE);
             return;
         }
-        if(dock)line(g,translatable("plant.sencly.part_"+Math.min(6,fraction*6/900)),x,138,w,AMBER);
+        if(menu.state()==PlantWork.Status.MOORED)line(g,translatable("plant.sencly.berthed"),x,138,w,TEAL);
+        else if(dock)line(g,translatable("plant.sencly.part_"+Math.min(6,fraction*6/900)),x,138,w,AMBER);
         else if(recipe!=null){
             int need=menu.demand();
             boolean shortfall=!generator&&need>menu.large(22)&&menu.val(16)>0;
             line(g,generator?Component.literal("+"+recipe.rate()+" FE/t"):translatable("plant.sencly.rate_now",need),
                 x,138,w,shortfall?AMBER:BLUE);
         }
-        if(recipe!=null&&!generator&&mx>=x&&mx<x+w&&my>=135&&my<151)
+        if(recipe!=null&&!generator&&menu.state()!=PlantWork.Status.MOORED&&mx>=x&&mx<x+w&&my>=135&&my<151)
             hover=translatable("plant.sencly.grid_detail",menu.singleDemand(),menu.demand(),menu.large(22));
         if(menu.held()&&menu.paid()&&menu.val(21)==0){
             key(g,8,x,153,w,mx,my,translatable("plant.sencly.stop"),AMBER);
+        }else if(menu.state()==PlantWork.Status.MOORED){
+            line(g,translatable("plant.sencly.next_ship"),x,156,w,FAINT);
         }else if(menu.val(20)>=100){
             key(g,7,x,153,w,mx,my,translatable("plant.sencly.wear",menu.val(20)),AMBER);
         }else if(menu.paid()||menu.val(21)>0){
@@ -103,7 +106,7 @@ public final class PlantScreen extends AbstractContainerScreen<PlantMenu>{
     private int stateColor(){
         if(menu.held())return AMBER;
         return switch(menu.state()){
-            case WORKING,GENERATING,TEST -> TEAL;
+            case WORKING,GENERATING,TEST,MOORED -> TEAL;
             case STRUCTURE,POWER,UNDERVOLTAGE,COOLANT,OFFLINE,SERVICE -> ROSE;
             default -> AMBER;
         };
@@ -130,24 +133,28 @@ public final class PlantScreen extends AbstractContainerScreen<PlantMenu>{
         key(g,2,42,21,35,mx,my,translatable("plant.sencly.auto"),menu.val(15)==1?TEAL:FAINT);
         var shown=menu.shown();var recipe=shown==null?null:shown.value();
         boolean dock=menu.station().equals("shipyard");
+        boolean moored=menu.state()==PlantWork.Status.MOORED;
         int progress=menu.large(5),goal=recipe==null?1:recipe.ticks()*1000;
         if(recipe!=null&&recipe.generator()&&menu.val(21)>0)progress=Math.max(0,goal-menu.val(21)*1000);
-        int fraction=Math.clamp((int)(progress*1000L/goal),0,1000);
+        int fraction=moored?1000:Math.clamp((int)(progress*1000L/goal),0,1000);
         line(g,shown==null?translatable("plant.sencly.wait"):translatable("process.sencly."+shown.id().getPath().replace('/','_')),
                 83,24,141,ICE);
-        line(g,translatable("plant.sencly.stages",menu.val(16),menu.val(13),menu.val(14)),227,24,62,BLUE);
+        var layout=dock?translatable("plant.sencly.yard_layout",slotsCount())
+                :translatable("plant.sencly.stages",menu.val(16),menu.val(13),menu.val(14));
+        line(g,layout,227,24,62,BLUE);
         for(int i=0;i<slotsCount();i++){
             int x=PlantMenu.ix(i),y=PlantMenu.iy(i);
             int group=i/4;
             int stroke=dock&&group==fraction*6/900?AMBER:dock&&group<fraction*6/900?TEAL:EDGE;
-            if(dock&&recipe!=null&&i<recipe.inputs().size()){
+            if(moored)stroke=EDGE;
+            else if(dock&&recipe!=null&&i<recipe.inputs().size()){
                 var required=recipe.inputs().get(i);
                 var have=menu.getSlot(i).getItem();
                 if(!have.is(required.getItem())||have.getCount()<required.getCount())stroke=ROSE;
                 else if(fraction==0)stroke=TEAL;
             }
             slot(g,x,y,stroke);
-            if(recipe!=null&&i<recipe.inputs().size()&&!menu.getSlot(i).hasItem()
+            if(!moored&&recipe!=null&&i<recipe.inputs().size()&&!menu.getSlot(i).hasItem()
                     &&(dock||!menu.hasInput(recipe.inputs().get(i)))){
                 var need=recipe.inputs().get(i);
                 g.renderItem(need,x,y);
@@ -165,9 +172,14 @@ public final class PlantScreen extends AbstractContainerScreen<PlantMenu>{
                 line(g,Component.literal(w.minK()+"–"+w.maxK()+" K    "+w.minBar()+"–"+w.maxBar()+" bar"),10,78,144,FAINT);
             }
         }
-        line(g,translatable("plant.sencly.tool"),167,43,38,AMBER);
-        line(g,translatable("plant.sencly.result"),210,43,75,TEAL);
+        line(g,translatable(dock?"plant.sencly.rig":"plant.sencly.tool"),167,43,38,AMBER);
+        if(dock){
+            line(g,translatable("plant.sencly.delivery"),200,43,84,TEAL);
+            line(g,translatable(moored?"plant.sencly.board":"plant.sencly.clearance"),199,61,86,BLUE);
+            if(mx>=195&&mx<286&&my>=42&&my<76)hover=translatable("plant.sencly.ship_help");
+        }else line(g,translatable("plant.sencly.result"),210,43,75,TEAL);
         for(int i=0;i<5;i++){
+            if(i>0&&!menu.getSlot(PlantStock.OUTPUT+i-1).isActive())continue;
             int x=i==0?169:210+(i-1)*19;
             slot(g,x,58,i==0?AMBER:TEAL);
         }
@@ -197,7 +209,7 @@ public final class PlantScreen extends AbstractContainerScreen<PlantMenu>{
             plate(g,x,107,31,23,PANEL);
             int color=i<4?BLUE:TEAL;
             if(tank.isEmpty()){
-                if(recipe!=null&&i<recipe.feeds().size()&&!menu.hasFluid(recipe.feeds().get(i))){
+                if(!moored&&recipe!=null&&i<recipe.feeds().size()&&!menu.hasFluid(recipe.feeds().get(i))){
                     var need=recipe.feeds().get(i);
                     line(g,need.getHoverName(),x+1,108,30,AMBER);
                     line(g,Component.literal("−"+need.getAmount()),x+1,117,28,AMBER);

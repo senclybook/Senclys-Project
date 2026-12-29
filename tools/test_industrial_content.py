@@ -57,6 +57,10 @@ class Chain(unittest.TestCase):
         self.assertEqual(len(edges), 1)
         ship = self.g.jobs[edges[0].name]
         self.assertEqual(ship["station"], "shipyard")
+        self.assertEqual(ship["launch"], SS + "starship")
+        self.assertEqual(ship["catalyst"]["id"], S + "launch_cradle")
+        self.assertFalse(industry.results(ship))  # no inventory copy of a crewed vessel
+        self.assertGreaterEqual(sum(i["count"] for i in ship["inputs"]), 160)
         self.assertEqual(len(ship["inputs"]), 24)
         self.assertEqual(len(set(i["id"] for i in ship["inputs"])), 24)
         self.assertTrue({S + "hydrogen", S + "propellant"} <= set(industry.costs(ship)))

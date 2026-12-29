@@ -39,7 +39,7 @@ public final class DispatchRecognitionTest {
         strict("order_process_polymerization","sencly:polyethylene");
         strict("sample_return","sencly_stellaris:raw_titanium");
         strict("sample_stored|titanium_alloy","sencly_stellaris:titanium_alloy");
-        strict("ground_test+starship","sencly_stellaris:starship");
+        strict("ground_test+starship","sencly:shipyard");
         strict("tech.artificial_star+artificial_star_core","sencly:artificial_star_core");
         for(String rule:List.of("","tech.energy","power_data|","power_data+","power_data|material_data",
                 "power_data+survey","ground_test","orbit_departure","alien_landing","second_system",

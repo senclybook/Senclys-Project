@@ -293,6 +293,10 @@ class ProductionGraph:
             if job.get("neoforge:conditions"):
                 continue
             inputs, targets = set(costs(job)), set(results(job))
+            # A commissioned hull is a world entity. Its dependency and team fact
+            # belong in the graph, never in the manifest of inventory outputs.
+            if vessel := job.get("launch"):
+                targets.add(vessel)
             if job.get("catalyst"):
                 inputs.add(job["catalyst"]["id"])
                 if job.get("life"):
@@ -321,6 +325,8 @@ class ProductionGraph:
                 else:
                     products = results(job)
                 targets.update(event(*(k.split(":")[1] for k in products if own(k))))
+                if job.get("launch"):
+                    targets.update(event(job["launch"].split(":")[1]))
                 if "station" in job:
                     targets.update(event("operate_" + job["station"]))
             self.add(key, needs, targets)

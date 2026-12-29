@@ -58,7 +58,7 @@ public final class ProductionPolicy {
         bind("orbital_survey","sencly_stellaris:star_chart");
         bind("flight_gear","jetpack visor_mk2 extractor_mk2 eva_helmet eva_chest eva_legs eva_boots");
         bind("shipbuilding","shipyard keel_section propellant_tank avionics_bay thruster_pair attitude_pack heat_shield keel_clamp berth_deck hydraulic_clamp sencly_stellaris:orbital_thruster");
-        bind("interstellar_flight","sencly_stellaris:starship geothermal_generator");
+        bind("interstellar_flight","geothermal_generator");
         bind("titanium_metallurgy","sencly_stellaris:titanium_alloy titanium_frame miner_mk3");
         bind("orbital_fabrication","maglev_motor photonic_core ducted_fan line_arm line_rail orbital_line logistics_casing work_cell");
         bind("planetary_logistics","planetary_tower logistics_drone grid_cable grid_power_inlet grid_cell combined_cycle nav_module freight_trunk");

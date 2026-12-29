@@ -8,6 +8,9 @@ version="0.1.0"
 displayName="Sencly · 星系规划"
 description="按存档生成两套恒星系统、可着陆的行星地表和可往返的货运航线。"
 
+[[mixins]]
+config="sencly_stellaris.mixins.json"
+
 [[dependencies.sencly_stellaris]]
 modId="sencly"
 type="required"

@@ -15,7 +15,7 @@ import plan.sencly.research.ResearchTree;
 /** Data-pack production order. Pressure and temperature are game controls in whole bar and kelvin. */
 public record ProcessRecipe(String station,String requires,List<ItemStack> inputs,List<ItemStack> products,
         List<FluidStack> feeds,List<FluidStack> discharges,ItemStack catalyst,int life,int stages,
-        int ticks,int rate,Window window,String deposit,boolean requiresSelection) implements Recipe<RecipeInput> {
+        int ticks,int rate,Window window,String deposit,boolean requiresSelection,String launch) implements Recipe<RecipeInput> {
     public record Window(int minK,int maxK,int minBar,int maxBar) {
         static final Window AMBIENT=new Window(273,350,1,4);
         static final Codec<Window> CODEC=RecordCodecBuilder.create(i->i.group(
@@ -49,7 +49,8 @@ public record ProcessRecipe(String station,String requires,List<ItemStack> input
             Codec.intRange(1,64000).fieldOf("rate").forGetter(ProcessRecipe::rate),
             Window.CODEC.optionalFieldOf("window",Window.AMBIENT).forGetter(ProcessRecipe::window),
             Codec.STRING.optionalFieldOf("deposit","").forGetter(ProcessRecipe::deposit),
-            Codec.BOOL.optionalFieldOf("requires_selection",false).forGetter(ProcessRecipe::requiresSelection)
+            Codec.BOOL.optionalFieldOf("requires_selection",false).forGetter(ProcessRecipe::requiresSelection),
+            Codec.STRING.optionalFieldOf("launch","").forGetter(ProcessRecipe::launch)
         ).apply(i,ProcessRecipe::new));
         private final StreamCodec<RegistryFriendlyByteBuf,ProcessRecipe> stream=ByteBufCodecs.fromCodecWithRegistries(codec.codec());
         @Override public MapCodec<ProcessRecipe> codec(){return codec;}
@@ -60,7 +61,10 @@ public record ProcessRecipe(String station,String requires,List<ItemStack> input
                 ||!ProcessMachines.NAMES.contains(station)||feeds.size()>4||discharges.size()>4
                 ||inputs.size()>(station.equals("shipyard")?24:8)||products.size()>4
                 ||inputs.isEmpty()&&feeds.isEmpty()&&deposit.isEmpty()
-                ||products.isEmpty()&&discharges.isEmpty()&&!station.equals("fusion_station")
+                ||products.isEmpty()&&discharges.isEmpty()&&launch.isEmpty()&&!station.equals("fusion_station")
+                ||!launch.isEmpty()&&(!station.equals("shipyard")||!launch.equals(Shipyard.VESSEL)
+                    ||!products.isEmpty()||!discharges.isEmpty()||!deposit.isEmpty()||life!=0
+                    ||!requires.equals("interstellar_flight")||inputs.size()!=24||catalyst.isEmpty())
                 ||life>0&&catalyst.isEmpty()||!catalyst.isEmpty()&&catalyst.getCount()!=1)
             throw new IllegalArgumentException("Invalid process "+station+" / "+requires);
         HashSet<Item> used=new HashSet<>();

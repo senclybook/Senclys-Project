@@ -12,7 +12,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 
-import static plan.sencly.TransportHull.part;
+import static plan.sencly.WorkshopParts.part;
 
 /** Workpieces travel down the actual assembly lane. The paired arms pivot about the installed mounts. */
 final class LineMotion implements BlockEntityRenderer<Fabricator> {

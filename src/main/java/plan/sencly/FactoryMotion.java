@@ -23,7 +23,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
-import static plan.sencly.TransportHull.part;
+import static plan.sencly.WorkshopParts.part;
 
 @EventBusSubscriber(modid="sencly",value=Dist.CLIENT)
 public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
@@ -317,14 +317,14 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
             part(mc,pose,buf,wet||complete?Blocks.CYAN_CONCRETE:Blocks.RED_CONCRETE,
                 side*3,.10f,5.35f,.14f,.12f,1.3f,LIT);
         }
-        if(stage>=0){
+        if(stage>=0&&!complete){
             pose.pushPose();
-            pose.translate(0,1.35,0);
-            float flare=!complete&&stage==6&&running?.68f+.32f*phase:0;
+            float flare=stage==6&&running?.68f+.32f*phase:0;
             TransportHull.render(pose,buf,light,stage,flare>0,flare);
             pose.popPose();
         }
-        float z=stage<0||stage>=6?-4.4f:switch(stage){
+        if(stage<0||complete)return; // Retract the gantry before the vessel departs.
+        float z=stage>=6?-5.91f:switch(stage){
             case 0 -> 1.3f;
             case 1 -> .2f;
             case 2 -> 2.4f;
@@ -337,7 +337,7 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
         for(int side=-1;side<=1;side+=2){
             float x=stage==4?3f:stage==2?.42f:1f;
             x=side*(x+.22f*phase);
-            float drop=stage>=0&&stage<6?stage==2?1.32f:2.1f:.62f;
+            float drop=stage>=0&&stage<6?.42f:.62f;
             part(mc,pose,buf,Blocks.ORANGE_CONCRETE,x,4.34f,z,.64f,.42f,.64f,light);
             part(mc,pose,buf,RAIL,x,4.18f-drop*.5f,z,.17f,drop,.17f,light);
             part(mc,pose,buf,running?Blocks.SEA_LANTERN:STEEL,x,4.11f-drop,z,.24f,.21f,.24f,running?LIT:light);

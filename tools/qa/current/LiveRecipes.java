@@ -44,6 +44,7 @@ final class LiveRecipes {
         boolean hot=false;
         if(r instanceof ProcessRecipe p){
             p.inputs().forEach(i->add(in,i));p.products().forEach(i->add(out,i));
+            require(p.launch().equals(spec.has("launch")?spec.get("launch").getAsString():""),id+" entity delivery");
             p.feeds().forEach(i->add(in,i));p.discharges().forEach(i->add(out,i));
             ticks=p.ticks();rate=p.rate();stages=p.stages();gate=p.requires();station=p.station();
             life=p.life();tool=p.catalyst().isEmpty()?"":key(p.catalyst());deposit=p.deposit();

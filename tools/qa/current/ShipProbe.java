@@ -4,7 +4,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.*;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Blocks;
 import plan.sencly.stellaris.*;
 import plan.sencly.research.Research;
 import static plan.sencly.Fixture.*;
@@ -14,21 +13,19 @@ final class ShipProbe {
     static final int PAD_HEIGHT=225;
     private final int actor,slot;
     private final BlockPos pad;
-    private final StarshipEntity firstShip;
+    private StarshipEntity vessel;
     private final SectorAtlas.Planet body;
     private int leg,wait;
     private final java.util.UUID team;
 
-    ShipProbe(ServerPlayer pilot,int actor,BlockPos pad,ItemStack hull){
-        this.actor=actor;slot=actor+1;this.pad=pad;
+    ShipProbe(ServerPlayer pilot,int actor,StarshipEntity ship){
+        this.actor=actor;slot=actor+1;this.pad=ship.blockPosition().below();vessel=ship;
         team=Research.teamId(pilot);
         var world=pilot.serverLevel();
         require(world.dimension()==Level.OVERWORLD&&!pilot.isCreative()&&Stellaris.canDepart(pilot)
                 &&!Research.isUnlocked(pilot,"gravity_matrix"),"first flight prerequisites");
-        for(var at:BlockPos.betweenClosed(pad.offset(-7,0,-7),pad.offset(7,0,7)))
-            world.setBlock(at,Blocks.SMOOTH_STONE.defaultBlockState(),18);
         pilot.teleportTo(world,pad.getX()+.5,pad.getY()+1,pad.getZ()-4.5,0,8);
-        firstShip=FlightBridge.deploy(pilot,pad,hull);
+        require(vessel.isAlive()&&vessel.level()==world,"commissioning failed");
         body=WorldAtlas.get(pilot.server).slot(slot);
         require(body.system()==0&&body.titanium(),"near world resource");
     }
@@ -37,7 +34,7 @@ final class ShipProbe {
         require(++wait<3500,"flight timeout pilot "+actor+" leg "+leg+" "+p.level().dimension()+" "+p.position());
         if(leg==0){
             if(wait<60||!Batch.ready("ramp."+actor))return false;
-            FlightBridge.board(p,firstShip,slot);next();
+            FlightBridge.board(p,vessel,slot);next();
             return false;
         }
         if(leg==6){
@@ -45,8 +42,8 @@ final class ShipProbe {
             plan.sencly.research.TeamSeed.prepare(p.serverLevel(),team,"gravity_matrix");
             p.getInventory().add(new ItemStack(Sencly.WARPER.get(),2));
             p.teleportTo(p.serverLevel(),pad.getX()+.5,pad.getY()+1,pad.getZ()-4.5,0,8);
-            var refit=FlightBridge.deploy(p,pad,FlightBridge.packed(p));
-            FlightBridge.board(p,refit,5);
+            require(vessel.isAlive()&&vessel.distanceToSqr(p)<100,"lost parked hull");
+            FlightBridge.board(p,vessel,5);
             next();
             return false;
         }
@@ -75,7 +72,7 @@ final class ShipProbe {
             require(FlightBridge.carried(ship,body)&&ship.distanceToSqr(pad.getCenter())<=16,"wrong origin or missing cargo");
             int fuel=ship.getFuel();
             require(fuel>0&&fuel<StarshipEntity.DEFAULT_START_FUEL-200,"fuel "+fuel);
-            FlightBridge.unpack(p,ship);
+            FlightBridge.unload(p,ship);vessel=ship;
             pass("Pilot "+actor+" completed "+body.code()+" and returned its signed field sample, "+fuel+" fuel left");
             next();return actor==1;
         }else if(leg==7&&ship.isInStarSpace()&&WorldAtlas.system(w,ship.getX())==1&&Batch.ready("outpost."+actor)){
@@ -89,8 +86,8 @@ final class ShipProbe {
         }else if(leg==8&&wait>=160&&Batch.ready("home-course."+actor)){
             require(FlightBridge.targetsHome(p),"return chart selected a different system");
         }else if(leg==9&&w.dimension()==Level.OVERWORLD&&Batch.ready("jump-home."+actor)){
-            require(ship.distanceToSqr(pad.getCenter())<=16,"lost old pad after redeploy");
-            FlightBridge.unpack(p,ship);
+            require(ship.distanceToSqr(pad.getCenter())<=16,"lost home berth after relaunch");
+            FlightBridge.unload(p,ship);vessel=ship;
             pass("Commissioned vessel relaunched, two player-initiated jumps and two warp charges");
             next();return true;
         }

@@ -36,6 +36,9 @@ public final class ServerProbe {
                 TeamSeed.prepare(world,TEAM);
             }
             world.setChunkForced(0,0,true);
+            var berth=new ChunkPos(ShipyardProbe.SITE);
+            world.setChunkForced(berth.x,berth.z,true);
+            world.getChunkAt(ShipyardProbe.SITE);
             world.getChunkAt(BASE);
             active=true;
         }catch(Throwable e){finish(server,e);}
@@ -58,7 +61,7 @@ public final class ServerProbe {
                     ChemistryProbe.inspect(world);
                     WorkshopProbe.inspect(world);
                     drawing=new DrawingProbe(world);
-                    ShipyardProbe.assemble(world,new net.minecraft.core.BlockPos(48,236,21),TEAM);
+                    ShipyardProbe.assemble(world,ShipyardProbe.SITE,TEAM);
                 }
                 freight=new FreightProbe(world,PHASE.equals("resume"));
                 if(line==null){generation=new GeneratorProbe(world);pipes=new FluidLine(world);}
@@ -83,7 +86,10 @@ public final class ServerProbe {
                 }
                 if(!orders.tick())return;
                 require(generation.done()&&pipes.done(),"shortened generator or fluid run");
+                ShipyardProbe.resumed(world,TEAM);
             }
+            var berth=new ChunkPos(ShipyardProbe.SITE);
+            world.setChunkForced(berth.x,berth.z,false);
             world.setChunkForced(0,0,false);
             active=false;
             finish(event.getServer(),null);

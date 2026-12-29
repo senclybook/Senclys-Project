@@ -25,7 +25,7 @@ def name(key, labels):
         return labels.get("research.sencly." + path, path)
     if not path:
         return name("sencly:" + ns, labels)
-    for category in ("block", "item", "fluid"):
+    for category in ("block", "item", "fluid", "entity"):
         mark = ".".join((category, ns, path))
         if mark in labels:
             return labels[mark]

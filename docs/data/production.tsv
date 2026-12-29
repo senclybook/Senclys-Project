@@ -181,7 +181,6 @@ gate	sencly:keel_clamp	shipbuilding
 gate	sencly:berth_deck	shipbuilding
 gate	sencly:hydraulic_clamp	shipbuilding
 gate	sencly_stellaris:orbital_thruster	shipbuilding
-gate	sencly_stellaris:starship	interstellar_flight
 gate	sencly:geothermal_generator	interstellar_flight
 gate	sencly_stellaris:titanium_alloy	titanium_metallurgy
 gate	sencly:titanium_frame	titanium_metallurgy
@@ -268,7 +267,7 @@ tech	lithography	precision	14 10 6 0 0 0	silicon_wafer	sencly:lithography_array
 tech	orbital_survey	structure	10 8 4 0 0 0		sencly_stellaris:star_chart
 tech	flight_gear	precision	10 8 4 0 0 0		sencly:jetpack
 tech	shipbuilding	lithography orbital_survey	14 10 8 0 0 0	flight_computer survey	sencly:shipyard
-tech	interstellar_flight	shipbuilding	18 14 10 0 0 0	orbital_thruster	sencly_stellaris:starship
+tech	interstellar_flight	shipbuilding	18 14 10 0 0 0	orbital_thruster	sencly_stellaris:orbital_thruster
 tech	titanium_metallurgy	interstellar_flight	20 14 10 0 0 0	sample_return	sencly_stellaris:titanium_alloy
 tech	orbital_fabrication	titanium_metallurgy	22 16 12 0 0 0	titanium_alloy	sencly:orbital_line
 tech	planetary_logistics	orbital_fabrication	22 18 12 0 0 0	photonic_core	sencly:planetary_tower

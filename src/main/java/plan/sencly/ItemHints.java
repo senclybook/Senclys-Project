@@ -14,6 +14,9 @@ final class ItemHints {
         String key = "tip.sencly." + id;
         out.add(Component.translatable(key, args).withStyle(ChatFormatting.AQUA));
         out.add(Component.translatable(key + ".2").withStyle(ChatFormatting.GRAY));
+        String hall=ProcessSeries.expansion(id);
+        if(!hall.isEmpty())out.add(Component.translatable("tip.sencly.expand_to",
+            Component.translatable("block.sencly."+hall)).withStyle(ChatFormatting.GOLD));
         switch (id) {
             case "assembler", "splitter", "sorter", "visor_mk2", "extractor", "extractor_mk2" ->
                 out.add(Component.translatable(key + ".3").withStyle(ChatFormatting.GRAY));

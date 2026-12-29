@@ -1,0 +1,22 @@
+{
+  "type": "sencly:process",
+  "station": "fractionator",
+  "requires": "cold_chain",
+  "requires_selection": true,
+  "stages": 3,
+  "ticks": 80,
+  "rate": 2600,
+  "feeds": [
+    { "id": "sencly:hot_coolant", "amount": 4000 },
+    { "id": "minecraft:water", "amount": 250 }
+  ],
+  "discharges": [
+    { "id": "sencly:coolant", "amount": 4000 }
+  ],
+  "window": {
+    "min_k": 270,
+    "max_k": 310,
+    "min_bar": 4,
+    "max_bar": 12
+  }
+}

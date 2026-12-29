@@ -1,0 +1,17 @@
+{
+  "type": "sencly:assembly",
+  "requires": "wet_separation",
+  "ticks": 115,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": { "item": "sencly:feed_pump" },
+    "B": { "item": "sencly:sealed_bearing" },
+    "C": { "item": "sencly:chem_casing" },
+    "D": { "item": "sencly:roller_set" }
+  },
+  "result": { "id": "sencly:drum_washer", "count": 1 }
+}

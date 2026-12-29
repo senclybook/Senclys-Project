@@ -1,0 +1,28 @@
+{
+  "type": "sencly:process",
+  "station": "electrolyzer",
+  "requires": "titanium_metallurgy",
+  "requires_selection": true,
+  "ticks": 160,
+  "rate": 1600,
+  "inputs": [
+    { "id": "sencly:leach_residue", "count": 6 }
+  ],
+  "feeds": [
+    { "id": "sencly:spent_wash", "amount": 1800 },
+    { "id": "sencly:hydrogen", "amount": 250 }
+  ],
+  "products": [
+    { "id": "sencly:nickel_ingot", "count": 2 }
+  ],
+  "discharges": [
+    { "id": "sencly:sulfuric_solution", "amount": 800 },
+    { "id": "minecraft:water", "amount": 1000 }
+  ],
+  "window": {
+    "min_k": 300,
+    "max_k": 365,
+    "min_bar": 2,
+    "max_bar": 6
+  }
+}

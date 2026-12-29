@@ -1,0 +1,17 @@
+{
+  "type": "sencly:assembly",
+  "requires": "mechanization",
+  "ticks": 155,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": { "item": "sencly:crusher" },
+    "B": { "item": "sencly:crusher" },
+    "C": { "item": "sencly:roller_set" },
+    "D": { "item": "sencly:timing_tensioner" }
+  },
+  "result": { "id": "sencly:roller_mill", "count": 1 }
+}

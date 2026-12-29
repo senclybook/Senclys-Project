@@ -1,0 +1,17 @@
+{
+  "type": "sencly:assembly",
+  "requires": "chemistry",
+  "ticks": 105,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": { "item": "sencly:feed_pump" },
+    "B": { "item": "sencly:research_glass" },
+    "C": { "item": "sencly:chem_casing" },
+    "D": { "item": "sencly:relay_board" }
+  },
+  "result": { "id": "sencly:bench_reactor", "count": 1 }
+}

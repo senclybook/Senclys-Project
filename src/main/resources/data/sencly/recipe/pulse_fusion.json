@@ -1,0 +1,16 @@
+{
+  "type": "sencly:fabrication",
+  "station": "orbital_line",
+  "requires": "fusion",
+  "ticks": 570,
+  "rate": 12100,
+  "inputs": [
+    { "id": "sencly:field_coil", "count": 4 },
+    { "id": "sencly:cryopump", "count": 2 },
+    { "id": "sencly:superconducting_ring", "count": 8 },
+    { "id": "sencly:generator_bus", "count": 1 },
+    { "id": "sencly:pressure_frame", "count": 4 },
+    { "id": "sencly:control_rack", "count": 2 }
+  ],
+  "result": { "id": "sencly:pulse_fusion", "count": 1 }
+}

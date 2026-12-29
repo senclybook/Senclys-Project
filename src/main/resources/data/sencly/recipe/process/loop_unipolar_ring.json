@@ -1,0 +1,31 @@
+{
+  "type": "sencly:process",
+  "station": "processing_array",
+  "requires": "gravity_matrix",
+  "requires_selection": true,
+  "stages": 3,
+  "ticks": 180,
+  "rate": 6400,
+  "inputs": [
+    { "id": "sencly:unipolar_magnet", "count": 4 },
+    { "id": "sencly:titanium_frame", "count": 1 },
+    { "id": "sencly:photonic_core", "count": 2 },
+    { "id": "sencly:routing_data", "count": 1 },
+    { "id": "sencly:copper_bus", "count": 1 }
+  ],
+  "feeds": [
+    { "id": "sencly:coolant", "amount": 750 }
+  ],
+  "products": [
+    { "id": "sencly:superconducting_ring", "count": 8 }
+  ],
+  "discharges": [
+    { "id": "sencly:hot_coolant", "amount": 750 }
+  ],
+  "window": {
+    "min_k": 65,
+    "max_k": 110,
+    "min_bar": 1,
+    "max_bar": 4
+  }
+}

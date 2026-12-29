@@ -281,6 +281,9 @@ final class Fabricator extends BaseContainerBlockEntity implements MultiblockHos
             else out.grow(count);
             Research.record(world,team,"operate_"+STATIONS.get(station));
             Research.produced(world,team,items.get(OUTPUT));
+            if(recipe.sections()>1)
+                Research.record(world,team,ProcessSeries.prototype(net.minecraft.core.registries.BuiltInRegistries.ITEM
+                    .getKey(recipe.result().getItem()).toString()));
             FreightOrders.consumed(world,team,used);
             for(var taken:used)if(!taken.isEmpty())FactoryTelemetry.consumed(world,team,taken.getItem(),taken.getCount());
             FactoryTelemetry.produced(world,team,recipe.result().getItem(),count);

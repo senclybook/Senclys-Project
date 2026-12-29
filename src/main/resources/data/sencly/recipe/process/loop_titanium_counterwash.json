@@ -1,0 +1,29 @@
+{
+  "type": "sencly:process",
+  "station": "wash_plant",
+  "requires": "titanium_metallurgy",
+  "requires_selection": true,
+  "ticks": 160,
+  "rate": 480,
+  "inputs": [
+    { "id": "sencly:titaniferous_sand", "count": 8 },
+    { "id": "sencly:nickel_sulfide", "count": 2 }
+  ],
+  "feeds": [
+    { "id": "minecraft:water", "amount": 500 }
+  ],
+  "products": [
+    { "id": "sencly:titanium_concentrate", "count": 3 },
+    { "id": "sencly:iron_concentrate", "count": 6 },
+    { "id": "sencly:nickel_concentrate", "count": 1 }
+  ],
+  "discharges": [
+    { "id": "sencly:spent_wash", "amount": 450 }
+  ],
+  "window": {
+    "min_k": 285,
+    "max_k": 340,
+    "min_bar": 1,
+    "max_bar": 4
+  }
+}

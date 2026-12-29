@@ -35,9 +35,11 @@ final class ProcessMachines {
         "chemical_reactor","wash_plant","fractionator","reaction_plant","blast_stack","processing_array",
         "mining_field","shipyard","fusion_station","mineral_separator","electrolyzer","sequencer",
         "servo_press","vacuum_furnace","oil_derrick","equipment_bench");
+    static final List<String> DEVICES=java.util.stream.Stream.concat(NAMES.stream(),
+        ProcessSeries.ALL.stream().map(ProcessSeries.Model::id)).toList();
     static final Map<String,DeferredBlock<Controller>> BLOCKS=new LinkedHashMap<>();
     static{
-        for(var name:NAMES){
+        for(var name:DEVICES){
             var machine=Industry.BLOCKS.registerBlock(name,p->new Controller(p,name),
                 BlockBehaviour.Properties.of().strength(4,9).sound(SoundType.METAL).requiresCorrectToolForDrops()
                     .pushReaction(PushReaction.BLOCK).lightLevel(s->s.getValue(WorkshopVisual.WORKING)?10:1));

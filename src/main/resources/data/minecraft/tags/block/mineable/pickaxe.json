@@ -135,6 +135,19 @@
     "sencly:stellar_generator",
     "sencly:space_elevator",
     "sencly:singularity_ring",
-    "sencly:landmark_anchor"
+    "sencly:landmark_anchor",
+    "sencly:electrolysis_hall",
+    "sencly:sequencing_line",
+    "sencly:press_train",
+    "sencly:vacuum_battery",
+    "sencly:well_cluster",
+    "sencly:drum_washer",
+    "sencly:bench_reactor",
+    "sencly:precision_cell",
+    "sencly:mask_writer",
+    "sencly:orbital_bench",
+    "sencly:roller_mill",
+    "sencly:pulse_fusion",
+    "sencly:casting_pot"
   ]
 }

@@ -1,0 +1,13 @@
+{
+  "type": "sencly:process",
+  "station": "vacuum_battery",
+  "requires": "metallurgy",
+  "ticks": 20,
+  "rate": 90,
+  "inputs": [
+    { "id": "minecraft:raw_copper", "count": 1 }
+  ],
+  "products": [
+    { "id": "minecraft:copper_ingot", "count": 1 }
+  ]
+}

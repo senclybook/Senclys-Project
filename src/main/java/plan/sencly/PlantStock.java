@@ -20,7 +20,7 @@ final class PlantStock implements IItemHandler {
         if(i<0||i>=OUTPUT||item.isEmpty()||plant.isRemoved())return false;
         if(i==CATALYST)return plant.catalyst(item);
         if(i>=plant.workSlots()||!plant.accepts(item)||plant.catalystOnly(item))return false;
-        if(plant.station.equals("shipyard")){
+        if(plant.shipOrder()){
             var job=plant.primary();
             if(job==null||i>=job.inputs().size()||!item.is(job.inputs().get(i).getItem()))return false;
         }
@@ -66,12 +66,12 @@ final class PlantStock implements IItemHandler {
         return true;
     }
     private boolean matches(ItemStack have,ItemStack request,ProcessRecipe recipe){
-        if(have.isEmpty()||!have.is(request.getItem()))return false;
+        if(have.isEmpty()||!recipe.matchesInput(request,have))return false;
         if(have.has(net.minecraft.core.component.DataComponents.CUSTOM_DATA)&&plant.getLevel() instanceof net.minecraft.server.level.ServerLevel world){
             String target=FreightOrders.requested(world,plant.team,have);
             if(!target.isEmpty()&&plant.jobs().stream().noneMatch(h->h.value()==recipe&&h.id().toString().equals(target)))return false;
         }
-        return have.is(request.getItem())&&(request.getComponentsPatch().isEmpty()||ItemStack.isSameItemSameComponents(have,request));
+        return request.getComponentsPatch().isEmpty()||ItemStack.isSameItemSameComponents(have,request);
     }
     private static boolean store(NonNullList<ItemStack> inventory,ItemStack result,int n){
         int left=result.getCount()*n;
@@ -85,7 +85,7 @@ final class PlantStock implements IItemHandler {
     }
     record Change(NonNullList<ItemStack> after,List<ItemStack> used,int wear){}
     Change quote(ProcessRecipe recipe,int batch,int wear){
-        if(!tool(recipe)||!supplied(recipe,batch))return null;
+        if(batch>1&&WorkshopGear.individual(recipe)||!tool(recipe)||!supplied(recipe,batch))return null;
         var copy=NonNullList.withSize(SIZE,ItemStack.EMPTY);
         for(int i=0;i<SIZE;i++)copy.set(i,stacks.get(i).copy());
         List<ItemStack> used=new ArrayList<>();

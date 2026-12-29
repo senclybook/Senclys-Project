@@ -34,6 +34,8 @@ public final class PlantScreen extends AbstractContainerScreen<PlantMenu>{
         return super.keyPressed(key,scan,modifiers);
     }
     @Override public boolean mouseClicked(double x,double y,int key){
+        if(key==0&&orderTitle((int)x-leftPos,(int)y-topPos)
+                &&ProcessJei.showOrders(menu.station()))return true;
         if(key==0&&minecraft!=null&&minecraft.gameMode!=null)
             for(var entry:keys)if(entry.contains((int)x-leftPos,(int)y-topPos)){
                 if(entry.id==-1){ControlDeck.click(machine);settings=!settings;keys.clear();return true;}
@@ -42,6 +44,10 @@ public final class PlantScreen extends AbstractContainerScreen<PlantMenu>{
                 minecraft.gameMode.handleInventoryButtonClick(menu.containerId,entry.id);return true;
             }
         return super.mouseClicked(x,y,key);
+    }
+    private boolean orderTitle(int x,int y){
+        return x>=81&&x<225&&y>=21&&y<35
+            &&net.neoforged.fml.ModList.get().isLoaded("jei");
     }
     private void line(GuiGraphics g,Component text,int x,int y,int w,int tint){
         fit(g,text,x,y,w,tint);
@@ -65,7 +71,7 @@ public final class PlantScreen extends AbstractContainerScreen<PlantMenu>{
     }
     private void controls(GuiGraphics g,ProcessRecipe recipe,boolean dock,int fraction,int mx,int my){
         int x=190,w=95;
-        boolean generator=menu.station().equals("fusion_station");
+        boolean generator=ProcessSeries.generator(menu.station());
         if(settings){
             if(!generator)key(g,3,x,136,46,mx,my,translatable("plant.sencly.mode_"+menu.val(9)),BLUE);
             if(menu.val(14)>1)key(g,6,x+49,136,46,mx,my,translatable(menu.val(12)==1?"plant.sencly.parallel":"plant.sencly.serial"),TEAL);
@@ -132,16 +138,21 @@ public final class PlantScreen extends AbstractContainerScreen<PlantMenu>{
         key(g,1,25,21,15,mx,my,Component.literal("▶"),BLUE);
         key(g,2,42,21,35,mx,my,translatable("plant.sencly.auto"),menu.val(15)==1?TEAL:FAINT);
         var shown=menu.shown();var recipe=shown==null?null:shown.value();
-        boolean dock=menu.station().equals("shipyard");
+        boolean dock=recipe!=null&&recipe.dock()||ProcessSeries.dock(menu.station());
         boolean moored=menu.state()==PlantWork.Status.MOORED;
         int progress=menu.large(5),goal=recipe==null?1:recipe.ticks()*1000;
         if(recipe!=null&&recipe.generator()&&menu.val(21)>0)progress=Math.max(0,goal-menu.val(21)*1000);
         int fraction=moored?1000:Math.clamp((int)(progress*1000L/goal),0,1000);
-        line(g,shown==null?translatable("plant.sencly.wait"):translatable("process.sencly."+shown.id().getPath().replace('/','_')),
-                83,24,141,ICE);
-        var layout=dock?translatable("plant.sencly.yard_layout",slotsCount())
-                :translatable("plant.sencly.stages",menu.val(16),menu.val(13),menu.val(14));
-        line(g,layout,227,24,62,BLUE);
+        boolean browse=orderTitle(mx,my),canBrowse=net.neoforged.fml.ModList.get().isLoaded("jei");
+        if(canBrowse)line(g,Component.literal("▼"),214,24,10,browse?TEAL:BLUE);
+        if(browse)hover=translatable("plant.sencly.browse_hint");
+        line(g,shown==null?translatable(canBrowse?"plant.sencly.browse":"plant.sencly.wait"):
+                WorkcellOrders.title(shown.id(),shown.value()),83,24,canBrowse?128:141,browse?TEAL:ICE);
+        var unit=ProcessSeries.get(menu.station());
+        var scale=dock?translatable("plant.sencly.yard_layout",slotsCount())
+            :unit!=null&&!unit.hall()?translatable("plant.sencly.single")
+            :translatable("plant.sencly.stages",menu.val(16),menu.val(13),menu.val(14));
+        line(g,scale,227,24,62,BLUE);
         for(int i=0;i<slotsCount();i++){
             int x=PlantMenu.ix(i),y=PlantMenu.iy(i);
             int group=i/4;
@@ -165,7 +176,7 @@ public final class PlantScreen extends AbstractContainerScreen<PlantMenu>{
                 if(mx>=x&&mx<x+16&&my>=y&&my<y+16)hover=translatable("plant.sencly.need",need.getHoverName(),need.getCount());
             }
         }
-        if(!dock){
+        if(!menu.wideDeck()){
             line(g,Component.literal(menu.val(7)+" K    /    "+menu.val(8)+" bar"),10,65,144,BLUE);
             if(recipe!=null){
                 var w=recipe.window();
@@ -194,8 +205,9 @@ public final class PlantScreen extends AbstractContainerScreen<PlantMenu>{
                 if(mx>=186&&mx<208&&my>=57&&my<75)hover=translatable("plant.sencly.life_left",left,recipe.life());
             }
         }
-        var state=menu.held()?translatable("works.sencly.manual_pause"):translatable("plant.sencly.state."+menu.state().key());
+        Component state=menu.held()?translatable("works.sencly.manual_pause"):translatable("plant.sencly.state."+menu.state().key());
         if(!menu.held()&&recipe!=null){
+            if(menu.state()==PlantWork.Status.LOCKED)state=recipe.gateHint(menu.orderGate());
             if(menu.state()==PlantWork.Status.UNDERVOLTAGE)state=translatable("plant.sencly.demand_gap",menu.demand());
             if(menu.state()==PlantWork.Status.STAGE&&recipe.stages()>menu.val(16))
                 state=translatable("plant.sencly.need_stages",recipe.stages());
@@ -228,7 +240,7 @@ public final class PlantScreen extends AbstractContainerScreen<PlantMenu>{
         }
         controls(g,recipe,dock,fraction,mx,my);
     }
-    private int slotsCount(){return menu.station().equals("shipyard")?24:8;}
+    private int slotsCount(){return menu.wideDeck()?24:8;}
     @Override protected void renderLabels(GuiGraphics g,int x,int y){}
     @Override public void render(GuiGraphics g,int x,int y,float dt){
         super.render(g,x,y,dt);if(hover!=null)g.renderTooltip(font,hover,x,y);else renderTooltip(g,x,y);

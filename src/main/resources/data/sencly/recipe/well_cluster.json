@@ -1,0 +1,15 @@
+{
+  "type": "sencly:fabrication",
+  "station": "orbital_line",
+  "requires": "distillation",
+  "ticks": 210,
+  "rate": 2200,
+  "inputs": [
+    { "id": "sencly:oil_derrick", "count": 2 },
+    { "id": "sencly:sealed_manifold", "count": 4 },
+    { "id": "sencly:valve_bank", "count": 4 },
+    { "id": "sencly:titanium_frame", "count": 4 },
+    { "id": "sencly:control_rack", "count": 1 }
+  ],
+  "result": { "id": "sencly:well_cluster", "count": 1 }
+}

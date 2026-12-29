@@ -97,7 +97,7 @@ final class PlantWork {
             case 0 -> changeOrder(-1);
             case 1 -> changeOrder(1);
             case 2 -> {selected="";shown=-1;clear();}
-            case 3 -> {if(plant.station.equals("fusion_station")||!discardUnpaidBatch())return false;mode=(mode+1)%3;}
+            case 3 -> {if(ProcessSeries.generator(plant.station)||!discardUnpaidBatch())return false;mode=(mode+1)%3;}
             case 4 -> heatSetting=(heatSetting+1)%TEMP.length;
             case 5 -> pressureSetting=(pressureSetting+1)%PRESSURE.length;
             case 6 -> {if(burn>0||!discardUnpaidBatch())return false;parallel=!parallel;}
@@ -135,8 +135,11 @@ final class PlantWork {
     private Status requirement(ServerLevel world,ProcessRecipe r,int count){
         if(!plant.allowed(world,r))return Status.LOCKED;
         if(r.stages()>plant.tiers||plant.channels<count)return Status.STAGE;
+        // One serial-numbered item per repair/upgrade. Never duplicate the first input's NBT across a batch.
+        if(count>1&&WorkshopGear.individual(r))
+            return Status.STAGE;
         if(!r.deposit().isEmpty()&&deposit(world,r,count)==null)return Status.DEPOSIT;
-        if(plant.station.equals("shipyard")){
+        if(r.dock()){
             for(int i=PlantStock.OUTPUT;i<PlantStock.SIZE;i++)if(!plant.itemsPort.stacks.get(i).isEmpty())return Status.PRODUCT;
         }
         // Do not flash a missing-parts alarm for the next build while the delivered ship is still here.
@@ -324,7 +327,7 @@ final class PlantWork {
             }
             return r.launch().isEmpty()?Status.WORKING:Status.MOORED;
         }
-        if(plant.station.equals("shipyard")&&progress>=goal*9L/10)return Status.TEST;
+        if(r.dock()&&progress>=goal*9L/10)return Status.TEST;
         return draw<need?Status.BROWNOUT:Status.WORKING;
     }
     private boolean complete(ServerLevel world,ProcessRecipe r){
@@ -386,6 +389,10 @@ final class PlantWork {
         if(!key(r).isEmpty())catalystWear.put(key(r),items.wear());
         clear();plant.setChanged();
         Research.record(world,plant.team,"operate_"+plant.station);
+        // A paid run on the full-size line commissions its grade for the whole team.
+        if(plant.design!=null&&ProcessSeries.calibrates(plant.station))
+            for(int stage=2;stage<=plant.tiers;stage++)
+                Research.record(world,plant.team,ProcessSeries.commissioned(plant.station,stage));
         Research.record(world,plant.team,DispatchGuide.operation(ResourceLocation.parse(completed)));
         for(var out:r.products()){
             Research.produced(world,plant.team,out);
@@ -435,7 +442,7 @@ final class PlantWork {
         nextMooringCheck=0;
         loadBatch(tag);
         serviceTicks=Math.clamp(tag.getInt("Wear"),0,SERVICE_INTERVAL);
-        if(plant.station.equals("fusion_station")){
+        if(ProcessSeries.generator(plant.station)){
             burn=Math.clamp(tag.getInt("Burn"),0,24000);generation=Math.clamp(tag.getInt("Generation"),0,64000);
         }
         catalystWear.clear();

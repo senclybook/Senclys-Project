@@ -82,6 +82,7 @@ public final class ProductionPolicy {
         bind("artificial_star","artificial_star_core stellar_generator");
         bind("antimatter_engineering","space_elevator landmark_anchor");
         bind("artificial_star","singularity_ring");
+        for(var model:plan.sencly.ProcessSeries.ALL)bind(model.gate(),model.id());
     }
 
     public static Map<String,String> products() { return Collections.unmodifiableMap(GATES); }

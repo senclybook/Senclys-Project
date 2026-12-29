@@ -23,8 +23,19 @@ final class ProcessJei implements IRecipeCategory<ProcessJei.Card> {
     record Card(ResourceLocation id,ProcessRecipe recipe){}
     static final Map<String,RecipeType<Card>> TYPES=new LinkedHashMap<>();
     static{
-        for(String id:ProcessMachines.NAMES)
+        for(String id:ProcessMachines.DEVICES)
             TYPES.put(id,RecipeType.create("sencly",id.equals("chemical_reactor")?"chemical_reaction":"process_"+id,Card.class));
+    }
+    static boolean showOrders(String station){
+        var api=MatrixJei.runtime;
+        var level=Minecraft.getInstance().level;
+        var type=TYPES.get(station);
+        if(api==null||level==null||type==null)return false;
+        var category=api.getRecipeManager().getRecipeCategory(type);
+        var cards=ProcessPlant.recipes(level,station).stream().map(h->new Card(h.id(),h.value())).toList();
+        if(category==null||cards.isEmpty())return false;
+        api.getRecipesGui().showRecipes(category,cards,List.of());
+        return true;
     }
     static void categories(IRecipeCategoryRegistration registry){
         for(String id:TYPES.keySet())registry.addRecipeCategories(new ProcessJei(id,registry.getJeiHelpers().getGuiHelper()));
@@ -52,8 +63,13 @@ final class ProcessJei implements IRecipeCategory<ProcessJei.Card> {
     }
     @Override public void setRecipe(IRecipeLayoutBuilder b,Card card,IFocusGroup focus){
         var r=card.recipe();
-        for(int i=0;i<r.inputs().size();i++)b.addInputSlot(6+(i%8)*19,21+(i/8)*19)
-                .setStandardSlotBackground().addItemStack(r.inputs().get(i));
+        for(int i=0;i<r.inputs().size();i++){
+            var slot=b.addInputSlot(6+(i%8)*19,21+(i/8)*19).setStandardSlotBackground();
+            var stack=r.inputs().get(i);
+            var choices=r.alternatives().get(stack.getItem());
+            if(choices==null)slot.addItemStack(stack);
+            else for(var option:choices.getItems())slot.addItemStack(option.copyWithCount(stack.getCount()));
+        }
         if(!r.deposit().isEmpty())b.addSlot(RecipeIngredientRole.CATALYST,6,41).setStandardSlotBackground()
             .addItemStack(new ItemStack(BuiltInRegistries.BLOCK.get(ResourceLocation.parse(r.deposit()))))
             .addRichTooltipCallback((view,tip)->tip.add(translatable("plant.sencly.vein")));
@@ -69,9 +85,13 @@ final class ProcessJei implements IRecipeCategory<ProcessJei.Card> {
     }
     @Override public void draw(Card card,IRecipeSlotsView view,GuiGraphics g,double mx,double my){
         var r=card.recipe();var w=r.window();
+        var model=ProcessSeries.get(name);
+        boolean single=model!=null&&!model.hall();
         g.fill(0,0,254,153,0xff0d2030);g.fill(3,3,251,16,0xff173748);
-        text(g,translatable("process.sencly."+card.id().getPath().replace('/','_')),6,5,145,0xffebf8ff);
-        if(!r.requires().isEmpty())text(g,translatable("research.sencly."+r.requires()),155,5,93,0xff92dfeb);
+        text(g,WorkcellOrders.title(card.id(),r),6,5,145,0xffebf8ff);
+        boolean extra=r.profile()!=null&&r.profile().additional();
+        String gate=extra?r.profile().gate():r.requires();
+        if(!gate.isEmpty())text(g,translatable("research.sencly."+gate),155,5,93,0xff92dfeb);
         if(!r.launch().isEmpty()){
             text(g,translatable("plant.sencly.delivery"),188,22,62,0xff78f4dd);
             text(g,translatable("plant.sencly.clearance"),162,51,85,0xffa4d5e4);
@@ -86,12 +106,18 @@ final class ProcessJei implements IRecipeCategory<ProcessJei.Card> {
                 if(ProcessFluids.gas(feed))gas=true;
                 else liquid=true;
             }
-            var hint=r.feeds().isEmpty()?translatable("plant.sencly.require",r.stages()):
+            var hint=r.feeds().isEmpty()?(single?translatable("plant.sencly.single_ready"):
+                translatable("plant.sencly.require",r.stages())):
                 translatable("plant.sencly."+(gas&&liquid?"feed_both":gas?"feed_gas":"feed_liquid"));
             text(g,hint,6,48,150,0xff9dd2dc);
         }
-        if(r.requiresSelection()&&r.inputs().size()<=8)
-            text(g,translatable("plant.sencly.requires_selection"),6,62,150,0xffffbe78);
+        if(r.needsProof()){
+            if(r.inputs().size()<=8)text(g,r.proofHint(),6,62,166,0xffffbe78);
+            else text(g,r.proofHint(),163,63,87,0xffffbe78);
+        }else if(r.requiresSelection()&&r.inputs().size()<=8)
+            text(g,extra&&!r.requires().isEmpty()&&!gate.equals(r.requires())?
+                translatable("plant.sencly.added_recipe",translatable("research.sencly."+r.requires())):
+                translatable("plant.sencly.requires_selection"),6,62,150,0xffffbe78);
         g.fill(4,77,249,112,0xff153348);g.fill(124,78,125,112,0xff426477);
         for(int k=0;k<2;k++){
             List<FluidStack> list=k==0?r.feeds():r.discharges();
@@ -101,8 +127,10 @@ final class ProcessJei implements IRecipeCategory<ProcessJei.Card> {
         text(g,Component.literal(w.minK()+"–"+w.maxK()+" K     "+w.minBar()+"–"+w.maxBar()+" bar"),6,117,151,0xfff3c382);
         text(g,Component.literal((r.generator()?"+":"")+r.rate()+" FE/t · "+r.ticks()+" t"),147,117,100,0xff6edcc7);
         var total=String.format(Locale.ROOT,"%,d",(long)r.rate()*r.ticks());
-        var cost=r.launch().isEmpty()?translatable(r.generator()?"plant.sencly.yield":"plant.sencly.cost",r.stages(),total)
-                :translatable("plant.sencly.yard_cost",r.inputs().size(),r.inputs().stream().mapToInt(ItemStack::getCount).sum(),total);
+        var cost=!r.launch().isEmpty()
+            ?translatable("plant.sencly.yard_cost",r.inputs().size(),r.inputs().stream().mapToInt(ItemStack::getCount).sum(),total)
+            :single?translatable(r.generator()?"plant.sencly.single_yield":"plant.sencly.single_cost",total)
+            :translatable(r.generator()?"plant.sencly.yield":"plant.sencly.cost",r.stages(),total);
         text(g,cost,6,134,235,0xffbcd9e4);
     }
 }

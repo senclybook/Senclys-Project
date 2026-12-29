@@ -60,11 +60,21 @@ final class JeiProbe {
         var recipes=manager.createRecipeLookup(MultiblockJei.TYPE).get().toList();
         require(recipes.size()==ALL.stream().mapToInt(MultiblockBlueprint::maxTiers).sum(),"JEI stage count "+recipes.size());
         for(var entry:recipes)check(layout(entry),entry.blueprint().materials(entry.tiers(),null,false));
+        require(ProcessJei.TYPES.size()==ProcessMachines.NAMES.size()+13,"unexpected machine categories");
         for(var pair:ProcessJei.TYPES.entrySet()){
             var hits=manager.createRecipeLookup(pair.getValue()).get().toList();
             require(!hits.isEmpty()&&hits.size()==ProcessPlant.recipes(mc.level,pair.getKey()).size(),"JEI missing jobs "+pair.getKey());
-            for(var card:hits)require(manager.createRecipeLayoutDrawable(manager.getRecipeCategory(pair.getValue()),card,
-                api.getJeiHelpers().getFocusFactory().getEmptyFocusGroup()).isPresent(),"JEI layout "+card.id());
+            var category=manager.getRecipeCategory(pair.getValue());
+            boolean chinese="zh_cn".equals(mc.getLanguageManager().getSelected())&&ProcessSeries.get(pair.getKey())!=null;
+            if(chinese)require(!category.getTitle().getString().contains("block.sencly."),"untranslated machine "+pair.getKey());
+            for(var card:hits){
+                if(chinese&&card.recipe().needsProof())require(!card.recipe().proofHint().getString()
+                    .startsWith("plant.sencly."),"untranslated prerequisite "+card.id());
+                if(chinese)require(!WorkcellOrders.title(card.id(),card.recipe()).getString().startsWith("process.sencly."),
+                    "untranslated order "+card.id());
+                require(manager.createRecipeLayoutDrawable(category,card,
+                    api.getJeiHelpers().getFocusFactory().getEmptyFocusGroup()).isPresent(),"JEI layout "+card.id());
+            }
         }
         require(manager.createRecipeLookup(MatrixJei.MATRIX_TYPE).get().count()==6,"matrix tiers");
         require(manager.createRecipeLookup(MatrixJei.COMPAT_TYPE).get().findAny().isPresent(),"compatibility tab empty");

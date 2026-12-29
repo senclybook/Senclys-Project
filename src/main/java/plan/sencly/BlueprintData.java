@@ -108,7 +108,8 @@ public final class BlueprintData {
     public static boolean allowedBlock(String blockId) {
         if (blockId == null || !FACTORY_ID.matcher(blockId).matches()) return false;
         String path = blockId.substring("sencly:".length());
-        if (path.endsWith("_deposit") || path.equals("meteoric_ore") || MULTIBLOCK_CONTROLLERS.contains(path)) return false;
+        if (path.endsWith("_deposit") || path.equals("meteoric_ore") || MULTIBLOCK_CONTROLLERS.contains(path)
+                || plan.sencly.multiblock.MultiblockBlueprint.byId(blockId) != null) return false;
         // Allow belts, splitters, sorters, miners, assemblers, cables, poles, tanks, pipes, casings, hatches, lamps
         return true;
     }

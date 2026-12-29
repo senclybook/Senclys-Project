@@ -1,0 +1,17 @@
+{
+  "type": "sencly:assembly",
+  "requires": "metallurgy",
+  "ticks": 120,
+  "category": "redstone",
+  "pattern": [
+    "AB",
+    "CD"
+  ],
+  "key": {
+    "A": { "item": "sencly:induction_coil" },
+    "B": { "item": "sencly:refractory_lining" },
+    "C": { "item": "sencly:roller_set" },
+    "D": { "item": "sencly:machine_casing" }
+  },
+  "result": { "id": "sencly:casting_pot", "count": 1 }
+}

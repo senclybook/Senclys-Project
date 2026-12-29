@@ -1,0 +1,19 @@
+{
+  "type": "sencly:process",
+  "station": "servo_press",
+  "requires": "shipbuilding",
+  "ticks": 210,
+  "rate": 720,
+  "inputs": [
+    { "id": "sencly:servo_press", "count": 2 },
+    { "id": "sencly:structural_rib", "count": 4 },
+    { "id": "sencly:hydraulic_clamp", "count": 4 },
+    { "id": "sencly:heat_exchanger", "count": 2 },
+    { "id": "sencly:valve_bank", "count": 2 }
+  ],
+  "requires_selection": true,
+  "stages": 1,
+  "products": [
+    { "id": "sencly:press_train", "count": 1 }
+  ]
+}

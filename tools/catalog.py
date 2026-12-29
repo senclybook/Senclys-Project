@@ -79,6 +79,46 @@ def player_index(graph, language):
         group = by_chapter[ch.name]
         main = [s for s in group if not s.optional]
         pages.append(f'| {ch.title[0]} | {len(main)} | {len(group)-len(main)} | {main[-1].title[0] if main else "自由选做"} |')
+    small = [v for v in data.cells.values() if v.inlet]
+    halls = [v for v in data.cells.values() if not v.inlet]
+    pages += [
+        "",
+        "## 先选工序，再定产量",
+        "",
+        f"这一组设备合并为 {len(small)} 台单机和 {len(halls)} 种车间。先在 JEI 搜目标产物，再点加号把工单锁到机器。合并进来的附加工序都需手动选定，不会抢走自动线的原料。",
+        "",
+        "| 用途 | 设备 | 对应产线或单机 | 解锁研究 |",
+        "| --- | --- | --- | --- |",
+    ]
+    for cell in small + halls:
+        sources = []
+        for tool in data.family(cell.key):
+            if tool.source == "oritech:foundry_block":
+                sources.append("vacuum_battery")
+            elif tool.source == "refiner":
+                sources.extend(("smelter", "refiner"))
+            else:
+                sources.append(tool.source)
+        devices = "、".join(name(x, language) for x in dict.fromkeys(sources))
+        detail = language["tip.sencly." + cell.key]
+        gate = name("tech:" + cell.gate, language)
+        pages.append(f"| {detail} | {name(cell.key, language)} | {devices} | {gate} |")
+    pages += [
+        "",
+        "### 什么时候扩建",
+        "",
+        "普通单机一次一批，用时为原工单的两倍，额定功率为 65% 并向上取整。需要连续出货时，车间建一段开两路，再沿主控背面扩一段开四路。每路额定功率为原工单的 90% 并向上取整。材料、能源仓或出口空间不足会减少并行数。",
+        "",
+        "车间外壳和停在原位的机构表示已经成型。启动后能看到运动和灯带。图标旁的琥珀灯提示补料或清空出口，红灯提示检查供电、研究和工况。全息图标出的活动空间要留给机构。",
+        "",
+        "### 高级工单怎么开",
+        "",
+        "研究完成后，队伍在对应的大型产线实际生产一批即可解锁同类高级工单。高段数也能解锁低段工序。化工机的深度浸出和碳材沉积需要三段化工塔，晶体加工需要四段化工塔，深度分馏需要四段分馏塔。精密加工机的复合材料需要两段加工阵列，强冷和引力元件需要四段。普通工单照常运行。",
+        "",
+        "航天装配台复造重件时先在轨道精装线做出同种首件。复造用时为原工单的四倍，额定功率为 40%。整船先在船坞试车，选定整船工单后展开 24 格料位，仍需原船物料和两种燃料。",
+        "",
+        "装配厂整备装备时工时减半，每路额定功率为 180%。维修和带独立数据的工具升级逐件进行，保留名称、电量等信息。小型聚变发电机须先在环形聚变电站点火，每炉发电 1,200 万 FE，同等投料的电站可发电 1,800 万 FE。",
+    ]
     pages += [
         "",
         "## 留出多大场地",

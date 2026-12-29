@@ -1,0 +1,19 @@
+{
+  "type": "sencly:process",
+  "station": "sequencer",
+  "requires": "orbital_fabrication",
+  "ticks": 225,
+  "rate": 640,
+  "inputs": [
+    { "id": "sencly:line_rail", "count": 2 },
+    { "id": "sencly:line_arm", "count": 2 },
+    { "id": "sencly:titanium_frame", "count": 2 },
+    { "id": "sencly:work_cell", "count": 1 },
+    { "id": "sencly:vector_motor", "count": 2 }
+  ],
+  "requires_selection": true,
+  "stages": 1,
+  "products": [
+    { "id": "sencly:orbital_bench", "count": 1 }
+  ]
+}

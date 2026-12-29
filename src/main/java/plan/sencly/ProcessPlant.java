@@ -39,8 +39,26 @@ class ProcessPlant extends BaseContainerBlockEntity implements IEnergyStorage,Wo
     int tiers=1,energy,missing,checkTimer,channels=1,gridLimit;
     private long inputTick=Long.MIN_VALUE;
     private int received;
+    private long outputTick=Long.MIN_VALUE;
+    private int dispatched;
     private boolean exporting;
     int yardSignal;
+    // Construction and load are independent. A two-bay line still has two shells at rest.
+    int builtBays;
+    boolean rearDrive;
+    boolean productionHall(){
+        var model=ProcessSeries.get(station);
+        return model!=null&&model.hall();
+    }
+    private void publishDrive(ServerLevel world){
+        if(!productionHall())return;
+        // Completing a batch clears the paid state one tick before the next admission.
+        boolean next=formed&&tiers>=2&&work.active()&&(work.paid()?work.batch>2:rearDrive);
+        if(next!=rearDrive){
+            rearDrive=next;
+            world.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),Block.UPDATE_CLIENTS);
+        }
+    }
     private void publishYard(ServerLevel world){
         if(!station.equals("shipyard")||world.getGameTime()%5!=0)return;
         int next=0;
@@ -67,12 +85,20 @@ class ProcessPlant extends BaseContainerBlockEntity implements IEnergyStorage,Wo
     @Override public CompoundTag getUpdateTag(HolderLookup.Provider lookup){
         CompoundTag tag=new CompoundTag();
         if(station.equals("shipyard"))tag.putInt("Yard",yardSignal);
+        if(productionHall()){
+            tag.putByte("Bays",(byte)builtBays);
+            tag.putBoolean("RearDrive",rearDrive);
+        }
         return tag;
     }
     @Override public net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket getUpdatePacket(){
-        return station.equals("shipyard")?net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this):null;
+        return station.equals("shipyard")||productionHall()?net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this):null;
     }
-    @Override public void handleUpdateTag(CompoundTag tag,HolderLookup.Provider lookup){yardSignal=tag.getInt("Yard");}
+    @Override public void handleUpdateTag(CompoundTag tag,HolderLookup.Provider lookup){
+        yardSignal=tag.getInt("Yard");
+        builtBays=Math.clamp(tag.getByte("Bays"),0,2);
+        rearDrive=builtBays==2&&tag.getBoolean("RearDrive");
+    }
     @Override public void onDataPacket(net.minecraft.network.Connection connection,
             net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket packet,HolderLookup.Provider lookup){
         handleUpdateTag(packet.getTag(),lookup);
@@ -86,6 +112,15 @@ class ProcessPlant extends BaseContainerBlockEntity implements IEnergyStorage,Wo
         station=type.name;design=type.design;
         front=Facing.valueOf(state.getValue(ProcessMachines.Controller.FACING).name());
         formed=design==null;gridLimit=design==null?4000:0;
+        var model=ProcessSeries.get(station);
+        if(model!=null&&design==null){
+            // The combined cabinet accepts the largest supply. Access is still checked per order.
+            gridLimit=0;
+            for(var tool:ProcessSeries.tools(station)){
+                tiers=Math.max(tiers,tool.stages());
+                gridLimit=Math.max(gridLimit,tool.inlet());
+            }
+        }
     }
     static void invalidateRecipes(){INDEX.clear();}
     static List<RecipeHolder<ProcessRecipe>> recipes(Level level,String machine){
@@ -94,12 +129,22 @@ class ProcessPlant extends BaseContainerBlockEntity implements IEnergyStorage,Wo
             Map<String,List<RecipeHolder<ProcessRecipe>>> map=new HashMap<>();
             for(var holder:manager.getAllRecipesFor(ProcessRecipe.TYPE))
                 map.computeIfAbsent(holder.value().station(),k->new ArrayList<>()).add(holder);
-            map.replaceAll((id,l)->l.stream().sorted(Comparator.comparing(x->x.id().toString())).toList());
+            WorkcellOrders.index(level,map);
+            // Keep the basic menu first when an advanced operation adds many entries.
+            map.replaceAll((id,l)->l.stream().sorted(Comparator
+                .comparing((RecipeHolder<ProcessRecipe> h)->h.value().profile()!=null&&h.value().profile().additional())
+                .thenComparing(h->h.id().toString())).toList());
             return Map.copyOf(map);
         }).getOrDefault(machine,List.of());
     }
     List<RecipeHolder<ProcessRecipe>> jobs(){return recipes(level,station);}
-    int workSlots(){return station.equals("shipyard")?24:8;}
+    boolean shipOrder(){
+        if(ProcessSeries.dock(station))return true;
+        if(!station.equals("orbital_bench")||work.selected.isEmpty())return false;
+        var current=primary();
+        return current!=null&&current.dock();
+    }
+    int workSlots(){return shipOrder()?24:8;}
     ProcessRecipe primary(){
         for(var h:jobs())if(listed(h))return h.value();
         return null;
@@ -120,14 +165,24 @@ class ProcessPlant extends BaseContainerBlockEntity implements IEnergyStorage,Wo
         if(team==null)rebind(key);
         return player.isCreative()||Objects.equals(team,key);
     }
-    boolean allowed(ServerLevel world,ProcessRecipe r){
-        if(!access||!station.equals(r.station())||!ProcessAccess.allowed(world,team,station,r.requires()))return false;
-        for(ItemStack out:r.products())if(!ProcessAccess.allowed(world,team,out,""))return false;
+    enum Gate { OPEN, MACHINE, RESEARCH, SOURCE, OPERATION, PROOF, PRODUCT }
+    boolean allowed(ServerLevel world,ProcessRecipe r){return gate(world,r)==Gate.OPEN;}
+    Gate gate(ServerLevel world,ProcessRecipe r){
+        if(!access||!station.equals(r.station()))return Gate.MACHINE;
+        if(!ProcessAccess.allowed(world,team,station,r.requires()))return Gate.RESEARCH;
+        var model=r.profile();
+        if(model!=null&&!ProcessAccess.allowed(world,team,model.source(),model.gate()))
+            return ProcessAccess.allowed(world,team,model.source(),"")?Gate.OPERATION:Gate.SOURCE;
+        if(r.needsProof()){
+            String product=r.products().isEmpty()?"":BuiltInRegistries.ITEM.getKey(r.products().getFirst().getItem()).toString();
+            if(!Research.hasEvent(world,team,model.proof(product)))return Gate.PROOF;
+        }
+        for(ItemStack out:r.products())if(!ProcessAccess.allowed(world,team,out,""))return Gate.PRODUCT;
         for(var fluid:r.discharges()){
             var medium=BuiltInRegistries.FLUID.getKey(fluid.getFluid()).toString();
-            if(!ProcessAccess.allowed(world,team,medium,""))return false;
+            if(!ProcessAccess.allowed(world,team,medium,""))return Gate.PRODUCT;
         }
-        return true;
+        return Gate.OPEN;
     }
     // Use the same selection rule for automated intake and for starting work.
     boolean listed(RecipeHolder<ProcessRecipe> entry){
@@ -192,11 +247,20 @@ class ProcessPlant extends BaseContainerBlockEntity implements IEnergyStorage,Wo
         }
         return take;
     }
-    @Override public boolean canReceive(){return readyForIO()&&!station.equals("fusion_station");}
-    @Override public boolean canExtract(){return !exporting&&readyForIO()&&station.equals("fusion_station");}
+    @Override public boolean canReceive(){return readyForIO()&&!ProcessSeries.generator(station);}
+    @Override public boolean canExtract(){return !exporting&&readyForIO()&&ProcessSeries.generator(station);}
     @Override public int extractEnergy(int n,boolean simulate){
-        int amount=canExtract()?Math.clamp(n,0,energy):0;
+        if(!canExtract()||level==null)return 0;
+        long now=level.getGameTime();
+        // The field cassette's cable and external capability share one output budget.
+        int limit=energy;
+        if(design==null)limit=Math.min(limit,gridLimit-(outputTick==now?dispatched:0));
+        int amount=Math.clamp(n,0,limit);
         if(!simulate&&amount>0){
+            if(design==null){
+                if(outputTick!=now){outputTick=now;dispatched=0;}
+                dispatched+=amount;
+            }
             energy-=amount;setChanged();
             // Both automated grid delivery and third-party pulls pass through this debit.
             if(level instanceof ServerLevel world)FactoryTelemetry.power(world,team,0,amount);
@@ -217,6 +281,7 @@ class ProcessPlant extends BaseContainerBlockEntity implements IEnergyStorage,Wo
         PlantWork.Status old=work.state;
         work.state=work.advance(world);
         publishYard(world);
+        publishDrive(world);
         if(old!=work.state || checkTimer==19){
             int signal=switch(work.state){
                 case INPUT,PRODUCT,FEED,DRAIN,CATALYST,COOLANT,BUFFER,BERTH,SHAFT,LAUNCH -> 1;
@@ -239,6 +304,16 @@ class ProcessPlant extends BaseContainerBlockEntity implements IEnergyStorage,Wo
                 finally{exporting=false;}
                 if(used>0)e.extractEnergy(used,false);
             }
+        if(design==null&&canExtract()&&energy>0){
+            int offer=extractEnergy(gridLimit,true);
+            if(offer>0){
+                int sent;
+                exporting=true;
+                try{sent=Math.clamp(PowerGrid.distribute(world,worldPosition,offer),0,offer);}
+                finally{exporting=false;}
+                if(sent>0)extractEnergy(sent,false);
+            }
+        }
         int genTick=work.state==PlantWork.Status.GENERATING?work.generation:0;
         if(genTick>0)FactoryTelemetry.power(world,team,genTick,0);
     }
@@ -317,11 +392,18 @@ class ProcessPlant extends BaseContainerBlockEntity implements IEnergyStorage,Wo
                     case "chemical_reactor" -> ChemicalTower.channels(current.version(),tiers);
                     case "reaction_plant","wash_plant" -> 2;
                     case "mining_field" -> 3;
-                    default -> 1;
+                    default -> ProcessSeries.get(station)!=null?2*tiers:1;
                 };
             }
             if(before!=formed){invalidateCapabilities();setChanged();}
+            boolean resize=productionHall()&&builtBays!=tiers;
+            if(resize){
+                builtBays=tiers;
+                if(tiers<2)rearDrive=false;
+            }
             MultiblockVisual.setFormed(world,worldPosition,formed,front);
+            // Extending a bay can leave the formed flag unchanged, as can loading a saved controller.
+            if(resize)world.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),Block.UPDATE_CLIENTS);
             return result;
         }
     }

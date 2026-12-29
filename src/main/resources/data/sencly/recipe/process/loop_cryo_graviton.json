@@ -1,0 +1,32 @@
+{
+  "type": "sencly:process",
+  "station": "processing_array",
+  "requires": "gravity_matrix",
+  "requires_selection": true,
+  "stages": 3,
+  "ticks": 160,
+  "rate": 5200,
+  "inputs": [
+    { "id": "sencly_stellaris:titanium_alloy", "count": 1 },
+    { "id": "sencly:casimir_crystal", "count": 2 },
+    { "id": "sencly:nav_module", "count": 1 },
+    { "id": "sencly:routing_data", "count": 1 },
+    { "id": "sencly:crystal_lattice", "count": 2 }
+  ],
+  "feeds": [
+    { "id": "sencly:coolant", "amount": 1250 },
+    { "id": "sencly:hydrogen", "amount": 250 }
+  ],
+  "products": [
+    { "id": "sencly:graviton_lens", "count": 6 }
+  ],
+  "discharges": [
+    { "id": "sencly:hot_coolant", "amount": 1250 }
+  ],
+  "window": {
+    "min_k": 80,
+    "max_k": 125,
+    "min_bar": 4,
+    "max_bar": 12
+  }
+}

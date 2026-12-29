@@ -21,7 +21,15 @@ final class PlantMenu extends AbstractContainerMenu {
         this(n,inv,plant,new ContainerData(){
             @Override public int get(int i){
                 var w=plant.work;
-                if(i==FLAGS)return (w.held?1:0)|(w.paid()?2:0);
+                if(i==FLAGS){
+                    int flags=(w.held?1:0)|(w.paid()?2:0);
+                    if(w.state==PlantWork.Status.LOCKED&&plant.getLevel() instanceof net.minecraft.server.level.ServerLevel world){
+                        int index=w.displayedIndex();
+                        var jobs=plant.jobs();
+                        if(index>=0&&index<jobs.size())flags|=plant.gate(world,jobs.get(index).value()).ordinal()<<2;
+                    }
+                    return flags;
+                }
                 if(i>FLAGS){
                     int demand=w.displayedDemand(i<=FLAGS+2?1:w.batch);
                     return (i-FLAGS)%2==1?demand&32767:demand>>>15;
@@ -32,7 +40,7 @@ final class PlantMenu extends AbstractContainerMenu {
                     return i%2==0?BuiltInRegistries.FLUID.getId(medium.getFluid()):medium.getAmount();
                 }
                 return switch(i){
-                    case 0->ProcessMachines.NAMES.indexOf(plant.station);
+                    case 0->ProcessMachines.DEVICES.indexOf(plant.station);
                     case 1->w.state.ordinal();case 2->w.displayedIndex();
                     case 3->plant.energy&32767;case 4->plant.energy>>>15;
                     case 5->w.progress&32767;case 6->w.progress>>>15;
@@ -57,7 +65,7 @@ final class PlantMenu extends AbstractContainerMenu {
         for(int i=0;i<PlantStock.BUILD;i++){
             final int slot=i;
             addSlot(new Slot(stock,i,ix(i),iy(i)){
-                @Override public boolean isActive(){return slot<8||station().equals("shipyard");}
+                @Override public boolean isActive(){return slot<8||wideDeck();}
                 @Override public boolean mayPlace(ItemStack stack){return isActive()&&stock.canPlaceItem(slot,stack);}
             });
         }
@@ -73,23 +81,38 @@ final class PlantMenu extends AbstractContainerMenu {
         addDataSlots(fields);
     }
     int val(int i){return data.get(i);}
+    ProcessPlant.Gate orderGate(){
+        var values=ProcessPlant.Gate.values();
+        return values[Math.clamp(val(FLAGS)>>>2,0,values.length-1)];
+    }
     boolean held(){return (val(FLAGS)&1)!=0;}
     boolean paid(){return (val(FLAGS)&2)!=0;}
     int singleDemand(){return large(FLAGS+1);}
     int demand(){return large(FLAGS+3);}
     int large(int low){return (val(low)&32767)|(val(low+1)<<15);}
-    String station(){return ProcessMachines.NAMES.get(Math.clamp(val(0),0,ProcessMachines.NAMES.size()-1));}
+    String station(){return ProcessMachines.DEVICES.get(Math.clamp(val(0),0,ProcessMachines.DEVICES.size()-1));}
     PlantWork.Status state(){return PlantWork.Status.values()[Math.clamp(val(1),0,PlantWork.Status.values().length-1)];}
     RecipeHolder<ProcessRecipe> shown(){
         var jobs=ProcessPlant.recipes(owner.player.level(),station());
         return val(2)>=0&&val(2)<jobs.size()?jobs.get(val(2)):null;
+    }
+    boolean wideDeck(){
+        if(ProcessSeries.dock(station()))return true;
+        if(!station().equals("orbital_bench"))return false;
+        var h=shown();
+        if(h!=null&&h.value().dock())return true;
+        // Leave every occupied slot accessible when the player switches back to a parts job.
+        for(int i=8;i<PlantStock.BUILD;i++)if(!stock.getItem(i).isEmpty())return true;
+        return false;
     }
     boolean hasFluid(FluidStack fluid){
         for(int i=0;i<4;i++)if(FluidStack.isSameFluidSameComponents(tank(i),fluid))return true;
         return false;
     }
     boolean hasInput(ItemStack item){
-        for(int i=0;i<8;i++)if(getSlot(i).getItem().is(item.getItem()))return true;
+        var job=shown();
+        for(int i=0;i<8;i++)if(job==null?getSlot(i).getItem().is(item.getItem()):
+            job.value().matchesInput(item,getSlot(i).getItem()))return true;
         return false;
     }
     FluidStack tank(int index){

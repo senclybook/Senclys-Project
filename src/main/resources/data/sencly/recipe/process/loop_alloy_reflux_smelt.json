@@ -1,0 +1,29 @@
+{
+  "type": "sencly:process",
+  "station": "blast_stack",
+  "requires": "industrial_furnace",
+  "requires_selection": true,
+  "ticks": 160,
+  "rate": 12800,
+  "inputs": [
+    { "id": "sencly:iron_concentrate", "count": 18 },
+    { "id": "sencly:nickel_ingot", "count": 2 },
+    { "id": "sencly:graphite", "count": 4 },
+    { "id": "sencly:graphene", "count": 2 }
+  ],
+  "feeds": [
+    { "id": "sencly:oxygen", "amount": 1500 }
+  ],
+  "products": [
+    { "id": "sencly:alloy_steel", "count": 32 }
+  ],
+  "discharges": [
+    { "id": "sencly:synthesis_gas", "amount": 1500 }
+  ],
+  "window": {
+    "min_k": 1850,
+    "max_k": 2240,
+    "min_bar": 6,
+    "max_bar": 16
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "type": "sencly:process",
+  "station": "chemical_reactor",
+  "requires": "extraction",
+  "requires_selection": true,
+  "stages": 3,
+  "ticks": 120,
+  "rate": 1540,
+  "inputs": [
+    { "id": "sencly:fire_ice", "count": 4 }
+  ],
+  "feeds": [
+    { "id": "minecraft:water", "amount": 250 }
+  ],
+  "products": [
+    { "id": "sencly:graphene", "count": 12 }
+  ],
+  "discharges": [
+    { "id": "sencly:hydrogen", "amount": 2000 }
+  ],
+  "window": {
+    "min_k": 290,
+    "max_k": 370,
+    "min_bar": 4,
+    "max_bar": 10
+  }
+}

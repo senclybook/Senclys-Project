@@ -27,6 +27,9 @@ public final class ControlDeck implements AutoCloseable {
     public static final int ICE=0xffe7f4ff, BLUE=0xff89cfff, TEAL=0xff5ae8d4, AMBER=0xffffc36d,
         ROSE=0xffff847f, FAINT=0xff9cb6cb, BASE=0xff091625, EDGE=0xff29445b,
         WELL=0xff07121e, PANEL=0xff10263a, RAISED=0xff18344b, VEIL=0xa006101c;
+    // White-Orange Aerospace Glass shared accents
+    public static final int AERO_CYAN=0xff3ce6f2, AERO_ORANGE=0xfff28524, AERO_CERAMIC=0xfff4f4eb,
+        AERO_SLATE=0xf00b1420, AERO_STEEL=0xff2b4157;
     // Older consoles still refer to this accent by name.
     static final int VIOLET=0xffc5b1ff;
     private record Key(int id,int x,int y,int w,int h) {
@@ -117,6 +120,28 @@ public final class ControlDeck implements AutoCloseable {
         return new Panel(g,motion.begin(mx,my,now));
     }
 
+    /** Cubic ease-out progress (0..1) for smooth holographic console entry animations. */
+    public static float holoProgress(long openedAtMs,int durationMs){
+        if(durationMs<=0)return 1f;
+        float t=Math.clamp((Util.getMillis()-openedAtMs)/(float)durationMs,0f,1f);
+        float u=1f-t;
+        return 1f-u*u*u;
+    }
+
+    /** Holographic console entry with custom duration (e.g. 300ms) while preserving hover/press tracking. */
+    public static Panel enterHolo(GuiGraphics g,int mx,int my,long openedAtMs,int durationMs){
+        var screen=Minecraft.getInstance().screen;
+        long now=Util.getMillis();
+        if(motion==null||owner.get()!=screen){
+            owner=new WeakReference<>(screen);
+            motion=new DeckMotion(now);
+        }
+        motion.begin(mx,my,now);
+        float progress=holoProgress(openedAtMs,durationMs);
+        motion.lift=Math.round(5f*(1f-progress));
+        return new Panel(g,progress);
+    }
+
     // Accept local coordinates in translated panels as well as absolute widget coordinates.
     private static int screenX(GuiGraphics g,int x){return x+Math.round(g.pose().last().pose().m30());}
     private static int screenY(GuiGraphics g,int y){return y+Math.round(g.pose().last().pose().m31())-motion.lift;}
@@ -138,9 +163,10 @@ public final class ControlDeck implements AutoCloseable {
         g.renderOutline(x-2,y-2,w+4,h+4,0x172ca6de);
         g.renderOutline(x-1,y-1,w+2,h+2,0x383ea4d6);
         g.fillGradient(x,y,right,bottom,0xff0e2134,BASE);
-        g.fillGradient(x+2,y+2,right-2,y+19,0xff1c3d58,0xff112a41);
+        g.fillGradient(x+2,y+2,right-2,y+19,0xff1a364f,0xff102438);
+        g.fill(x+3,y+2,right-3,y+3,0x24f4f4eb);
         g.fill(x+2,y+19,right-2,y+20,0xff38637c);
-        g.fill(x+3,y+19,x+w/3,y+20,alpha(accent,118));
+        g.fill(x+3,y+19,x+w/3,y+20,alpha(accent,132));
         g.fill(x+5,y+4,x+12,y+17,alpha(accent,28));
         g.fill(x+7,y+5,x+10,y+16,accent);
         g.renderOutline(x+1,y+1,w-2,h-2,WELL);
@@ -151,6 +177,213 @@ public final class ControlDeck implements AutoCloseable {
             g.fill(a,cy,a+4,cy+1,TEAL);
             g.fill(cx,b,cx+1,b+4,TEAL);
         }
+    }
+
+    /** Layered White-Orange Aerospace Glass console frame with titanium sheen, corner L-brackets & subtle scanlines. */
+    public static void holoFrame(GuiGraphics g,int x,int y,int w,int h,int accent){
+        if(w<12||h<24)return;
+        int right=x+w,bottom=y+h;
+        // Soft aerospace outer atmospheric glow
+        g.renderOutline(x-2,y-2,w+4,h+4,alpha(accent,22));
+        g.renderOutline(x-1,y-1,w+2,h+2,alpha(AERO_CYAN,48));
+        // Layered deep aerospace slate body (#0B1420 -> #070E18)
+        g.fillGradient(x,y,right,bottom,0xf40b1420,0xf8070e18);
+        // Subtle horizontal scanline glass texture (ultra-low alpha 0x08)
+        for(int sy=y+22;sy<bottom-2;sy+=3){
+            g.fill(x+2,sy,right-2,sy+1,0x08e7f4ff);
+        }
+        // Header titanium bar + ceramic top highlight sheen
+        g.fillGradient(x+2,y+2,right-2,y+19,0xf6152436,0xf40d1928);
+        g.fill(x+2,y+2,right-2,y+3,0x34f4f4eb);
+        // Signature White-Orange Aerospace dual accent strip along top rim
+        int orangeW=Math.clamp(w/4,28,88);
+        int cyanW=Math.clamp(w/3,36,120);
+        g.fill(x+6,y+1,Math.min(right-6,x+6+orangeW),y+2,AERO_ORANGE);
+        g.fill(Math.min(right-6,x+8+orangeW),y+1,Math.min(right-6,x+8+orangeW+cyanW),y+2,AERO_CYAN);
+        // Header divider & state glow
+        g.fill(x+2,y+19,right-2,y+20,AERO_STEEL);
+        g.fill(x+3,y+19,Math.min(right-3,x+Math.max(40,w/3)),y+20,alpha(accent,168));
+        // Left header twin-stripe aerospace beacon (orange + accent)
+        g.fill(x+5,y+4,x+11,y+17,alpha(accent,26));
+        g.fill(x+6,y+5,x+8,y+16,AERO_ORANGE);
+        g.fill(x+9,y+5,x+10,y+16,accent);
+        // Crisp inner rim shadow + outer steel-titanium border
+        g.renderOutline(x+1,y+1,w-2,h-2,0xd8040a12);
+        g.renderOutline(x,y,w,h,0xff36536e);
+        // 4 precision corner L-brackets in accent with ceramic highlight vertex
+        int arm=5;
+        int tip=blend(accent,AERO_CERAMIC,0.35f);
+        // Top-left
+        g.fill(x,y,x+arm,y+1,accent);g.fill(x,y,x+1,y+arm,accent);g.fill(x,y,x+1,y+1,tip);
+        // Top-right
+        g.fill(right-arm,y,right,y+1,accent);g.fill(right-1,y,right,y+arm,accent);g.fill(right-1,y,right,y+1,tip);
+        // Bottom-left
+        g.fill(x,bottom-1,x+arm,bottom,accent);g.fill(x,bottom-arm,x+1,bottom,accent);g.fill(x,bottom-1,x+1,bottom,tip);
+        // Bottom-right
+        g.fill(right-arm,bottom-1,right,bottom,accent);g.fill(right-1,bottom-arm,right,bottom,accent);g.fill(right-1,bottom-1,right,bottom,tip);
+    }
+
+    /** Alias for holoFrame for consistent aerospace shell naming across screens. */
+    public static void holoShell(GuiGraphics g,int x,int y,int w,int h,int accent){
+        holoFrame(g,x,y,w,h,accent);
+    }
+
+    /** Precision aerospace recessed item slot well (18x18 outer bounds around 16x16 slot at x,y). */
+    public static void holoSlotFrame(GuiGraphics g,int x,int y,int accent){
+        int rim=accent==EDGE?AERO_STEEL:alpha(accent,168);
+        g.fill(x-1,y-1,x+17,y+17,rim);
+        g.fillGradient(x,y,x+16,y+16,0xff060e18,0xff0f1e30);
+        // Recessed top-left shadow & subtle bottom-right ceramic gleam
+        g.fill(x,y,x+16,y+1,0x7802060c);
+        g.fill(x,y,x+1,y+16,0x6802060c);
+        g.fill(x+1,y+15,x+16,y+16,0x24f4f4eb);
+        g.fill(x+15,y+1,x+16,y+16,0x1af4f4eb);
+        // Subtle corner accent micro-ticks
+        int tick=accent==EDGE?0xff4d6d87:accent;
+        g.fill(x-1,y-1,x+1,y,tick);g.fill(x-1,y-1,x,y+1,tick);
+        g.fill(x+15,y+16,x+17,y+17,tick);g.fill(x+16,y+15,x+17,y+17,tick);
+    }
+
+    /** Animated aerospace energy/progress bar with recessed track, glossy highlight & traveling specular pulse. */
+    public static void flowBar(GuiGraphics g,int x,int y,int w,int h,long value,long max,int accent,boolean active){
+        if(w<3||h<3)return;
+        g.fill(x,y,x+w,y+h,AERO_STEEL);
+        g.fillGradient(x+1,y+1,x+w-1,y+h-1,0xff050c15,0xff0b1726);
+        g.fill(x+1,y+1,x+w-1,y+2,0x5801050a);
+        int innerW=w-2;
+        int length=pixels(innerW,value,max);
+        int end=x+1+length;
+        if(length>0){
+            int botCol=blend(accent,0xff051220,0.36f);
+            g.fillGradient(x+1,y+1,end,y+h-1,accent,botCol);
+            // Vertical glossy ceramic highlight along top edge
+            g.fill(x+1,y+1,end,y+2,alpha(AERO_CERAMIC,h>=5?118:82));
+            if(h>=5)g.fill(x+1,y+h-2,end,y+h-1,0x48030e1a);
+            // Smooth traveling specular energy pulse sweeping left-to-right whenever active && value > 0
+            if(active&&value>0){
+                int pulseW=Math.clamp(innerW/5,10,24);
+                int cycle=Math.max(1,length+pulseW+10);
+                int pos=(int)((Util.getMillis()/22L)%cycle)-pulseW;
+                int p0=Math.max(x+1,x+1+pos),p1=Math.min(end,x+1+pos+pulseW);
+                if(p0<p1)g.fill(p0,y+1,p1,y+h-1,alpha(ICE,44));
+                int coreW=Math.max(4,pulseW/2);
+                int c0=Math.max(x+1,x+1+pos+(pulseW-coreW)/2),c1=Math.min(end,c0+coreW);
+                if(c0<c1)g.fill(c0,y+1,c1,y+h-1,alpha(AERO_CERAMIC,96));
+                int tip0=Math.max(x+1,c1-2),tip1=Math.min(end,c1);
+                if(tip0<tip1)g.fill(tip0,y+1,tip1,y+h-1,alpha(0xffffffff,138));
+                // Luminous leading edge cap while advancing
+                if(length<innerW)g.fill(Math.max(x+1,end-1),y+1,end,y+h-1,alpha(AERO_CERAMIC,180));
+            }
+        }
+        // Subtle 25% / 50% / 75% aerospace graduation ticks
+        if(w>=40&&h>=4){
+            for(int q=1;q<=3;q++){
+                int mark=x+1+innerW*q/4;
+                int tickH=q==2?h-2:Math.max(2,(h-2)/2+1);
+                g.fill(mark,y+1,mark+1,y+1+tickH,mark<end?0x66041322:0x55476b88);
+            }
+        }
+    }
+
+    /** Vertical aerospace glass fluid tank with 25/50/75% ticks, bright top meniscus & animated rising shimmer. */
+    public static void fluidGauge(GuiGraphics g,int x,int y,int w,int h,int amount,int capacity,int color,boolean active){
+        if(w<4||h<6)return;
+        int right=x+w,bottom=y+h;
+        // Glass cylinder housing
+        g.fill(x,y,right,bottom,AERO_STEEL);
+        g.fillGradient(x+1,y+1,right-1,bottom-1,0xff050c15,0xff0b1828);
+        // Subtle left glass specular reflection
+        if(w>=6)g.fill(x+2,y+2,x+3,bottom-2,0x1af4f4eb);
+        int innerH=h-2;
+        int fillH=pixels(innerH,amount,capacity);
+        if(fillH>0){
+            int topY=bottom-1-fillH;
+            int deep=blend(color,0xff06101b,0.34f);
+            g.fillGradient(x+1,topY,right-1,bottom-1,color,deep);
+            // Left vertical glass gleam inside liquid column
+            if(w>=6)g.fill(x+2,topY+1,x+3,bottom-1,alpha(AERO_CERAMIC,52));
+            // Subtle animated rising shimmer when active
+            if(active&&fillH>=3){
+                int span=fillH+8;
+                int rise=(int)((Util.getMillis()/45L)%span);
+                int sy=bottom-1-rise;
+                int s0=Math.max(topY+1,sy-2),s1=Math.min(bottom-1,sy+1);
+                if(s0<s1)g.fill(x+1,s0,right-1,s1,alpha(ICE,62));
+                if(w>=7&&fillH>=6){
+                    int rise2=(int)(((Util.getMillis()/60L)+span/2)%span);
+                    int by=bottom-2-rise2;
+                    if(by>topY+1&&by<bottom-2)g.fill(x+w/2,by,x+w/2+1,by+1,alpha(AERO_CERAMIC,120));
+                }
+            }
+            // Bright top meniscus line
+            g.fill(x+1,topY,right-1,topY+1,blend(color,AERO_CERAMIC,0.68f));
+            if(fillH>=3)g.fill(x+1,topY+1,right-1,topY+2,alpha(color,185));
+        }
+        // Subtle 25% / 50% / 75% graduation ticks etched on glass
+        for(int q=1;q<=3;q++){
+            int ty=bottom-1-innerH*q/4;
+            int tw=q==2?Math.max(3,w/3):Math.max(2,w/4);
+            int tickCol=q==2?0x98e7f4ff:0x649cb6cb;
+            g.fill(x+1,ty,Math.min(right-1,x+1+tw),ty+1,tickCol);
+            if(w>=8)g.fill(Math.max(x+1,right-1-Math.max(1,tw-1)),ty,right-1,ty+1,0x489cb6cb);
+        }
+    }
+
+    /** Pixel width required by rateBadge(g, x, y, text, accent). */
+    public static int rateBadgeWidth(String text){
+        return Math.max(20,Minecraft.getInstance().font.width(text)+11);
+    }
+
+    /** Sleek compact aerospace telemetry pill displaying live throughput (e.g. "120/min", "+480 FE/t"). */
+    public static void rateBadge(GuiGraphics g,int x,int y,String text,int accent){
+        rateBadge(g,x,y,rateBadgeWidth(text),text,accent);
+    }
+
+    /** Bounded variant of rateBadge that clamps neatly into maxW with zero text overflow. */
+    public static void rateBadge(GuiGraphics g,int x,int y,int maxW,String text,int accent){
+        if(maxW<12||text==null||text.isEmpty())return;
+        int w=maxW;
+        plate(g,x,y,w,12,alpha(accent,124));
+        plate(g,x+1,y+1,w-2,10,0xee07111d);
+        plate(g,x+1,y+1,w-2,10,alpha(accent,26));
+        g.fill(x+1,y+2,x+3,y+10,accent);
+        g.fill(x+3,y+1,x+w-3,y+2,0x2af4f4eb);
+        center(g,Component.literal(text),x+4,y+2,w-6,blend(accent,ICE,0.42f));
+    }
+
+    /** Crisp 5x5 aerospace status LED indicator with gentle sinusoidal halo pulse when pulsing. */
+    public static void statusLed(GuiGraphics g,int x,int y,int color,boolean pulsing){
+        float pulse=pulsing?0.55f+0.45f*(float)Math.sin(Util.getMillis()*0.0052):0.35f;
+        if(pulsing)g.fill(x-2,y-2,x+7,y+7,alpha(color,Math.round(26*pulse)));
+        g.fill(x-1,y-1,x+6,y+6,alpha(color,Math.round((pulsing?76:30)*pulse)));
+        g.fill(x,y,x+5,y+5,0xe6050b13);
+        int core=pulsing?blend(color,AERO_CERAMIC,0.22f*pulse):color;
+        g.fill(x+1,y+1,x+4,y+4,core);
+        g.fill(x+1,y+1,x+2,y+2,alpha(AERO_CERAMIC,pulsing?Math.round(150+85*pulse):125));
+    }
+
+    /** Clean compact items/min formatter (>=100 -> integer 120/min, >=10 -> 18.5/min, <10 -> 2.4/min). */
+    public static String formatPerMin(double itemsPerMin){
+        if(!Double.isFinite(itemsPerMin)||itemsPerMin<=0.0)return "0/min";
+        if(itemsPerMin>=100.0)return Math.round(itemsPerMin)+"/min";
+        if(itemsPerMin<0.1)return "<0.1/min";
+        double rounded=Math.round(itemsPerMin*10.0)/10.0;
+        if(rounded>=100.0)return Math.round(rounded)+"/min";
+        if(rounded==Math.rint(rounded))return (long)rounded+"/min";
+        return String.format(java.util.Locale.ROOT,"%.1f/min",rounded);
+    }
+
+    /** Clean compact mB/min formatter for fluid-only production processes. */
+    public static String formatFluidPerMin(double mbPerMin){
+        if(!Double.isFinite(mbPerMin)||mbPerMin<=0.0)return "0 mB/min";
+        if(mbPerMin>=10000.0){
+            double buckets=mbPerMin/1000.0;
+            return buckets>=100.0
+                ?Math.round(buckets)+" B/min"
+                :String.format(java.util.Locale.ROOT,"%.1f B/min",buckets);
+        }
+        if(mbPerMin>=10.0)return Math.round(mbPerMin)+" mB/min";
+        return String.format(java.util.Locale.ROOT,"%.1f mB/min",mbPerMin);
     }
 
     /** Cut only the outermost pixel on each corner. */
@@ -220,9 +453,7 @@ public final class ControlDeck implements AutoCloseable {
         if(gap<x+w)g.fill(gap,y+4,x+w,y+5,EDGE);
     }
     public static void slot(GuiGraphics g,int x,int y,int edge){
-        g.fill(x-1,y-1,x+17,y+17,edge);
-        g.fillGradient(x,y,x+16,y+16,WELL,0xff112639);
-        g.fill(x+1,y+15,x+15,y+16,alpha(edge,94));
+        holoSlotFrame(g,x,y,edge);
     }
     public static void editFrame(GuiGraphics g,int x,int y,int w,int h,boolean focused){
         plate(g,x,y,w,h,focused?BLUE:0xff42617b);
@@ -265,13 +496,24 @@ public final class ControlDeck implements AutoCloseable {
         if(!enabled)light=0;
         int dip=enabled?press(g,x,y,w,h):0;
         y+=dip;h-=dip;
-        plate(g,x,y,w,h,blend(enabled?alpha(ink,134):EDGE,ICE,light));
-        g.fillGradient(x+1,y+1,x+w-1,y+h-1,blend(enabled?RAISED:PANEL,0xff315977,light),
-            blend(BASE,RAISED,light));
-        if(enabled)g.fill(x+2,y+h-1,x+w-2,y+h,alpha(ink,185+Math.round(70*light)));
+        // Subtle outer hover glow halo
+        if(light>0.04f){
+            g.renderOutline(x-1,y-1,w+2,h+2,alpha(ink,Math.round(54*light)));
+        }
+        plate(g,x,y,w,h,blend(enabled?alpha(ink,142):EDGE,ICE,light*0.85f));
+        g.fillGradient(x+1,y+1,x+w-1,y+h-1,blend(enabled?0xff182e44:PANEL,0xff2b5170,light),
+            blend(0xff0a1523,0xff163047,light));
+        // Crisp beveled top ceramic/titanium highlight
+        g.fill(x+2,y+1,x+w-2,y+2,enabled?blend(0x2ef4f4eb,alpha(AERO_CYAN,122),light):0x14f4f4eb);
+        // Corner accent tick (top-left aerospace notch)
+        if(enabled){
+            int tick=alpha(ink,178+Math.round(77*light));
+            g.fill(x+1,y+1,x+4,y+2,tick);
+            g.fill(x+1,y+1,x+2,y+3,tick);
+            g.fill(x+2,y+h-1,x+w-2,y+h,alpha(ink,188+Math.round(67*light)));
+        }
         if(light>0){
-            g.fill(x+2,y+h-2,x+w-2,y+h-1,alpha(ink,Math.round(204*light)));
-            g.fill(x+2,y+1,x+w-2,y+2,alpha(TEAL,Math.round(46*light)));
+            g.fill(x+2,y+h-2,x+w-2,y+h-1,alpha(ink,Math.round(212*light)));
         }
         center(g,label,x+2,y+Math.max(1,(h-Minecraft.getInstance().font.lineHeight+dip)/2),w-4,blend(ink,ICE,light));
     }

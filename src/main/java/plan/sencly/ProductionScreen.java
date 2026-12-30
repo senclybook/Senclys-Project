@@ -28,6 +28,7 @@ public final class ProductionScreen extends Screen {
     }
 
     static final int W=384;
+    private final long openedAt=net.minecraft.Util.getMillis();
     private int h,pitch;
     private static final String[] LABELS={"capacity","drill","power","renew","sky"};
     static int rowPitch(int screenHeight){return Math.clamp((screenHeight-120)/5,24,31);}
@@ -107,20 +108,22 @@ public final class ProductionScreen extends Screen {
     }
     @Override public void render(GuiGraphics g,int mx,int my,float partial) {
         g.fill(0,0,width,height,VEIL);
-        try(var panel=enter(g,mx,my)){drawDeck(g,mx,my,partial);}
+        try(var panel=enterHolo(g,mx,my,openedAt,260)){drawDeck(g,mx,my,partial);}
         presetTip(g,mx,my);
     }
     private void drawDeck(GuiGraphics g,int mx,int my,float partial) {
         var p=settings();
         apply.active=p.valid();
+        int accent=p.valid()?AERO_CYAN:ROSE;
         super.render(g,mx,my,partial);
         TeamTechScreen.renderConsoleBar(g,font,x,y,2,mx,my);
-        fit(g,title,x+15,y+6,200,ICE);
-        badge(g,x+W-116,y+4,108,tr("settings.scope"),FAINT);
+        statusLed(g,x+14,y+8,accent,p.valid());
+        fit(g,title,x+23,y+6,220,ICE);
+        badge(g,x+W-116,y+4,108,tr("settings.scope"),AERO_CYAN);
         for(int i=0;i<LABELS.length;i++){
             int baseline=y+row(i)+(pitch-22)/2;
             Component label=i==4?Component.translatable("sky.sencly.label"):tr("settings."+LABELS[i]);
-            fit(g,label,x+17,baseline+1,144,ICE);
+            fit(g,label,x+17,baseline+1,i==0?148:190,ICE);
             fit(g,tr("settings.note."+LABELS[i]),x+17,baseline+11,i==0?150:191,FAINT);
         }
         Component summary;
@@ -133,8 +136,9 @@ public final class ProductionScreen extends Screen {
             int mk3=20/Math.max(Machine.STEP,period/4);
             summary=tr("settings.life",life,period/Machine.STEP,mk2,mk3);
         }
-        fit(g,summary,x+10,y+h-46,W-20,p.valid()?TEAL:ROSE);
-        fit(g,tr("settings.explain"),x+10,y+h-35,W-20,FAINT);
+        statusLed(g,x+13,y+h-44,p.valid()?TEAL:ROSE,p.valid());
+        fit(g,summary,x+22,y+h-46,W-34,p.valid()?TEAL:ROSE);
+        fit(g,tr("settings.explain"),x+22,y+h-35,W-34,FAINT);
     }
     private void presetTip(GuiGraphics g,int mx,int my) {
         if(btnFree!=null && btnFree.isHovered()) {
@@ -149,11 +153,17 @@ public final class ProductionScreen extends Screen {
         }
     }
     @Override public void renderBackground(GuiGraphics g,int mx,int my,float partial) {
-        frame(g,x,y,W,h,settings().valid()?TEAL:ROSE);
+        var p=settings();
+        holoFrame(g,x,y,W,h,p.valid()?AERO_CYAN:ROSE);
+        // Subtle aerospace preset divider trim
+        g.fill(x+8,y+43,x+W-8,y+44,AERO_STEEL);
+        g.fill(x+8,y+43,x+78,y+44,AERO_ORANGE);
         for(int i=0;i<5;i++){
-            int tint=i==0&&!settings().valid()?ROSE:i==3&&infinite?FAINT:BLUE;
+            int tint=i==0&&!p.valid()?ROSE:i==3&&infinite?FAINT:i==4?AERO_ORANGE:AERO_CYAN;
             card(g,x+8,y+row(i),W-16,pitch-2,tint);
         }
-        editFrame(g,x+173,y+row(0)+(pitch-19)/2,95,17,capacity.isFocused());
+        editFrame(g,x+173,y+row(0)+(pitch-19)/2,95,17,!infinite&&capacity.isFocused());
+        // Recessed telemetry summary tray above footer actions
+        TeamTechScreen.aeroPill(g,x+8,y+h-49,W-16,24,p.valid()?TEAL:ROSE);
     }
 }

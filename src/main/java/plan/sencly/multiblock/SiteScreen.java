@@ -23,8 +23,9 @@ final class SiteScreen extends Screen {
     private static final int W=312,H=221;
     private Hologram data;
     private final AssemblyView view=new AssemblyView();
+    private final long openedAt=net.minecraft.Util.getMillis();
     private int left,top,page;
-    private int partsToAdd;
+    private int partsToAdd,totalParts,builtParts;
     private boolean showTowers;
     private long surveyTick = Long.MIN_VALUE;
     private List<LandmarkModules.Survey> socketStates = List.of();
@@ -61,8 +62,13 @@ final class SiteScreen extends Screen {
         var drawn=new ArrayList<Slot>();
         var order=new HashMap<BlockPos,Ghost>();
         problem=null;
+        totalParts=0;builtParts=0;
         for(var row:data.ghosts()){
             order.put(row.pos(),row);
+            if(row.role()!=Role.CONTROLLER&&row.role()!=Role.AIR){
+                totalParts++;
+                if(row.state()==BuildPlanner.State.PRESENT)builtParts++;
+            }
             if(row.state()!=BuildPlanner.State.PRESENT&&(problem==null||
                     PreviewRules.priority(row.state())<PreviewRules.priority(problem.state())))problem=row;
         }
@@ -169,7 +175,7 @@ final class SiteScreen extends Screen {
     @Override public void render(GuiGraphics g,int mouseX,int mouseY,float dt){
         hit.clear();hoverLines.clear();
         g.fill(0,0,width,height,VEIL);
-        try(var panel=enter(g,mouseX,mouseY)){
+        try(var panel=enterHolo(g,mouseX,mouseY,openedAt,300)){
             g.pose().translate(left,top,0);
             drawDeck(g,mouseX-left,mouseY-top);
         }
@@ -178,27 +184,53 @@ final class SiteScreen extends Screen {
     private void drawDeck(GuiGraphics g,int mx,int my){
         var bp=data.design();int tiers=data.tiers(),version=data.version(),ly=data.layer();
         boolean whole=data.whole();Facing face=data.facing();
-        int headerAccent=data.delta()?TeamTechScreen.AERO_ORANGE:TeamTechScreen.AERO_CYAN;
-        frame(g,0,0,W,H,headerAccent);
-        TeamTechScreen.aeroShell(g,0,0,W,H,headerAccent);
+        int headerAccent=data.delta()?AERO_ORANGE:AERO_CYAN;
+        int pct=totalParts==0?100:(int)Math.clamp(builtParts*100L/totalParts,0,100);
+        holoFrame(g,0,0,W,H,headerAccent);
         text(g,name(bp.controllerId()),15,6,113,ICE);
         var spec=data.delta()?translatable("multiblock.sencly.tier.delta_spec",data.baseTier(),tiers,dimensions):
             translatable("build.sencly.spec",version,dimensions,tiers,bp.maxTiers());
-        badge(g,132,4,172,spec,headerAccent);
-        // Dark-titanium 3D hologram projection chamber with aerospace corner reticles
+        badge(g,132,4,134,spec,headerAccent);
+        rateBadge(g,268,4,37,pct+"%",pct>=100?TEAL:headerAccent);
+        if(inside(mx,my,268,4,37,13))hoverLines.add(Component.literal(builtParts+" / "+totalParts+" ("+pct+"%)"));
+        // Dark-titanium 3D hologram projection chamber with blueprint grid & precision aerospace corner reticles
         TeamTechScreen.aeroSurface(g,6,23,158,120,false);
-        g.fill(8,25,163,142,0xF20B111A);
-        g.fill(7,24,14,25,TeamTechScreen.AERO_ORANGE);g.fill(7,24,8,31,TeamTechScreen.AERO_ORANGE);
-        g.fill(156,24,163,25,TeamTechScreen.AERO_CYAN);g.fill(162,24,163,31,TeamTechScreen.AERO_CYAN);
-        g.fill(7,141,14,142,TeamTechScreen.AERO_CYAN);g.fill(7,135,8,142,TeamTechScreen.AERO_CYAN);
-        g.fill(156,141,163,142,TeamTechScreen.AERO_ORANGE);g.fill(162,135,163,142,TeamTechScreen.AERO_ORANGE);
-        for(int i=15;i<162;i+=12)for(int j=30;j<142;j+=12)g.fill(i,j,i+1,j+1,0x303CE6F2);
+        g.fillGradient(7,24,163,142,0xf4070e18,0xf40c1929);
+        // Subtle orthographic blueprint grid behind the 3D isometric preview
+        for(int gx=22;gx<162;gx+=16)g.fill(gx,25,gx+1,135,0x163ce6f2);
+        for(int gy=36;gy<135;gy+=16)g.fill(8,gy,162,gy+1,0x163ce6f2);
+        for(int gx=14;gx<162;gx+=16)for(int gy=28;gy<135;gy+=16)g.fill(gx,gy,gx+1,gy+1,0x2e3ce6f2);
+        // Center alignment crosshair & gentle holographic scan sweep
+        g.fill(85,26,86,134,0x1a3ce6f2);
+        g.fill(9,80,161,81,0x1af28524);
+        int scanY=26+(int)((net.minecraft.Util.getMillis()/38L)%108);
+        g.fill(8,scanY,162,scanY+1,0x143ce6f2);
+        // 4 corner reticles
+        g.fill(7,24,14,25,AERO_ORANGE);g.fill(7,24,8,31,AERO_ORANGE);
+        g.fill(156,24,163,25,AERO_CYAN);g.fill(162,24,163,31,AERO_CYAN);
+        g.fill(7,141,14,142,AERO_CYAN);g.fill(7,135,8,142,AERO_CYAN);
+        g.fill(156,141,163,142,AERO_ORANGE);g.fill(162,135,163,142,AERO_ORANGE);
         var towers=LandmarkModules.sockets(bp);
         if(!towers.isEmpty())surveyTowers(towers);
         if(showTowers && !towers.isEmpty()){
             view.hovered=null;
             drawTowers(g,towers,mx,my);
-        }else view.draw(g,shown,7,25,156,117,mx,my);
+        }else{
+            view.draw(g,shown,7,25,156,110,mx,my);
+            float openT=holoProgress(openedAt,300);
+            if(openT<0.992f){
+                int shutter=Math.max(0,Math.round(55f*(1f-openT)));
+                if(shutter>0){
+                    g.fill(7,25,163,25+shutter,0xee070f1a);
+                    g.fill(7,135-shutter,163,135,0xee070f1a);
+                    g.fill(7,25+shutter,163,26+shutter,AERO_CYAN);
+                    g.fill(7,134-shutter,163,135-shutter,AERO_CYAN);
+                }
+            }
+        }
+        // Animated progress flowBar for structure completion %
+        flowBar(g,8,136,154,5,builtParts,Math.max(1,totalParts),pct>=100?TEAL:data.canBuild()?AERO_CYAN:AERO_ORANGE,pct<100||data.canBuild());
+        if(inside(mx,my,8,135,154,7))hoverLines.add(Component.literal(builtParts+" / "+totalParts+" ("+pct+"%)"));
         var hovered=view.hovered;
         boolean star=bp.path().equals("artificial_star"),hub=bp.path().equals("interstellar_tower");
         if(hovered!=null)text(g,name(hovered.preferredBlockId()),7,146,156,ICE);
@@ -206,7 +238,8 @@ final class SiteScreen extends Screen {
             long count=socketStates.stream().filter(LandmarkModules.Survey::complete).count();
             int ink=count==towers.size()?TEAL:BLUE;
             card(g,7,144,156,13,ink);
-            text(g,translatable("megahub.sencly.summary",count,towers.size()),12,146,148,ink);
+            statusLed(g,11,148,ink,count==towers.size());
+            text(g,translatable("megahub.sencly.summary",count,towers.size()),19,146,141,ink);
             hit.add(new Hit(7,144,156,13,true,()->showTowers=!showTowers));
             if(inside(mx,my,7,144,156,13))tierHelp(bp,tiers);
         }else if((star||hub)&&version==MultiblockBlueprint.VERSION){
@@ -214,8 +247,9 @@ final class SiteScreen extends Screen {
             int count=sockets(slots,star?Role.CHILLER:Role.WORK_CELL,false);
             int ink=count<0?FAINT:count==slots.size()?TEAL:BLUE;
             card(g,7,144,156,13,ink);
+            statusLed(g,11,148,ink,count==slots.size());
             text(g,translatable(star?"megastructure.sencly.cooling":"megastructure.sencly.parallel",
-                count<0?"?":count,slots.size()),13,146,146,ink);
+                count<0?"?":count,slots.size()),19,146,140,ink);
             if(inside(mx,my,7,144,156,13)){
                 tierHelp(bp,tiers);
                 hoverLines.add(translatable("build.sencly.drag"));
@@ -277,10 +311,17 @@ final class SiteScreen extends Screen {
             });hit.add(row);
             boolean selected=view.focus.equals(b.id());
             boolean hoveredRow=row.holds(mx,my);
-            g.fill(169,y,305,y+17,selected?0xF41A293C:hoveredRow?0xF2182334:(i&1)==0?TeamTechScreen.AERO_PANEL:TeamTechScreen.AERO_SLATE);
-            if(selected||hoveredRow)g.renderOutline(169,y,136,17,selected?TeamTechScreen.AERO_CYAN:TeamTechScreen.AERO_STEEL);
-            if(selected)g.fill(169,y,171,y+17,TeamTechScreen.AERO_CYAN);
-            else if(b.need()>b.available())g.fill(169,y+1,171,y+16,TeamTechScreen.AERO_ORANGE);
+            float rowGlow=glow(g,169,y,136,17,hoveredRow);
+            int baseBg=(i&1)==0?TeamTechScreen.AERO_PANEL:TeamTechScreen.AERO_SLATE;
+            int rowBg=selected?0xf41a2d42:net.minecraft.util.FastColor.ARGB32.lerp(rowGlow,baseBg,0xf41d3147);
+            g.fill(169,y,305,y+17,rowBg);
+            if(selected||rowGlow>0.04f){
+                int outline=selected?AERO_CYAN:net.minecraft.util.FastColor.ARGB32.lerp(rowGlow,AERO_STEEL,AERO_CYAN);
+                g.renderOutline(169,y,136,17,outline);
+            }
+            if(selected)g.fill(169,y,171,y+17,AERO_CYAN);
+            else if(b.need()>b.available())g.fill(169,y+1,171,y+16,AERO_ORANGE);
+            else if(rowGlow>0.05f)g.fill(169,y+2,171,y+15,TEAL);
             g.renderItem(new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(b.id()))),170,y);
             boolean flexible=interchangeable.containsKey(b.id());
             text(g,name(b.id()),188,y+4,flexible?54:63,ICE);
@@ -301,9 +342,11 @@ final class SiteScreen extends Screen {
         Component message=fault.isEmpty()?translatable(data.canBuild()?"build.sencly.ready":"build.sencly.done"):
             fault.equals("locked")?translatable("build.sencly.locked",translatable("research.sencly."+data.gate())):
             translatable("build.sencly."+fault);
-        int status=fault.isEmpty()?TeamTechScreen.AERO_CYAN:fault.equals("blocked")?TeamTechScreen.AERO_ORANGE:ROSE;
+        int status=fault.isEmpty()?AERO_CYAN:fault.equals("blocked")?AERO_ORANGE:ROSE;
+        boolean pulsingStatus=!fault.isEmpty()||data.canBuild();
         TeamTechScreen.aeroPill(g,167,167,139,28,status);
-        text(g,message,173,170,129,status);
+        statusLed(g,172,172,status,pulsingStatus);
+        text(g,message,181,170,121,status);
         if(data.delta()&&data.canBuild())text(g,translatable("multiblock.sencly.tier.kept",partsToAdd),173,182,129,BLUE);
         else if(problem!=null)text(g,translatable("build.sencly.point",
             translatable(PreviewRules.hint(problem.role(),problem.state())),problem.pos().toShortString()),173,182,129,AMBER);
@@ -366,7 +409,8 @@ final class SiteScreen extends Screen {
             var anchor=MultiblockHost.toBlockPos(socket.location(origin,data.facing()));
             var title=translatable(socket.kind().key());
             card(g,9,y,152,24,ink);
-            text(g,title,14,y+2,95,ICE);
+            statusLed(g,13,y+4,ink,check.complete());
+            text(g,title,22,y+2,88,ICE);
             text(g,translatable(key+check.state()),111,y+2,49,ink);
             text(g,Component.literal(anchor.toShortString()),14,y+13,144,FAINT);
             if(inside(mx,my,9,y,152,24)){
@@ -382,9 +426,9 @@ final class SiteScreen extends Screen {
         }
         if(towers.size()==2){
             var fitted=(int)socketStates.stream().filter(LandmarkModules.Survey::complete).count();
-            text(g,translatable(key+"calibrated",LandmarkModules.lanes(fitted),LandmarkModules.discount(fitted)),12,97,147,TEAL);
-            text(g,translatable(key+"reaction"),12,112,147,ICE);
-            text(g,translatable(key+"resonance"),12,127,147,FAINT);
+            text(g,translatable(key+"calibrated",LandmarkModules.lanes(fitted),LandmarkModules.discount(fitted)),12,95,147,TEAL);
+            text(g,translatable(key+"reaction"),12,109,147,ICE);
+            text(g,translatable(key+"resonance"),12,123,147,FAINT);
         }
     }
     private void towerInstructions(){

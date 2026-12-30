@@ -34,8 +34,151 @@ public final class FactoryTelemetry {
         ACID, 6000, "sencly:refined_fuel", 30,
         "sencly:power_data", 60, "sencly:material_data", 48, "sencly:fabrication_data", 24);
     private static final int MAX_ITEMS = 512, MAX_DIMS = 12, MAX_ALERTS = 32;
+    static final int HISTORY_CAPACITY = 36;
 
     static volatile Snapshot latest;
+
+    record ItemTrend(int[] produced, int[] consumed) {
+        int length() { return produced.length; }
+    }
+
+    record PowerTrend(long[] gen, long[] delivered) {
+        int length() { return gen.length; }
+    }
+
+    private static final class ItemSeries {
+        final int[] prod = new int[HISTORY_CAPACITY];
+        final int[] cons = new int[HISTORY_CAPACITY];
+        int head, count;
+        long lastSeenSeq;
+
+        void push(int p, int c, long seq) {
+            prod[head] = p;
+            cons[head] = c;
+            head = (head + 1) % HISTORY_CAPACITY;
+            if (count < HISTORY_CAPACITY) count++;
+            lastSeenSeq = seq;
+        }
+
+        ItemTrend snapshot() {
+            int n = count;
+            int[] outP = new int[n];
+            int[] outC = new int[n];
+            int start = (head - n + HISTORY_CAPACITY) % HISTORY_CAPACITY;
+            for (int i = 0; i < n; i++) {
+                int idx = (start + i) % HISTORY_CAPACITY;
+                outP[i] = prod[idx];
+                outC[i] = cons[idx];
+            }
+            return new ItemTrend(outP, outC);
+        }
+    }
+
+    private static final class PowerSeries {
+        final long[] gen = new long[HISTORY_CAPACITY];
+        final long[] deliv = new long[HISTORY_CAPACITY];
+        int head, count;
+        long lastSeenSeq;
+
+        void push(long g, long d, long seq) {
+            gen[head] = g;
+            deliv[head] = d;
+            head = (head + 1) % HISTORY_CAPACITY;
+            if (count < HISTORY_CAPACITY) count++;
+            lastSeenSeq = seq;
+        }
+
+        void clear() {
+            head = 0;
+            count = 0;
+            lastSeenSeq = 0;
+        }
+
+        PowerTrend snapshot() {
+            int n = count;
+            long[] outG = new long[n];
+            long[] outD = new long[n];
+            int start = (head - n + HISTORY_CAPACITY) % HISTORY_CAPACITY;
+            for (int i = 0; i < n; i++) {
+                int idx = (start + i) % HISTORY_CAPACITY;
+                outG[i] = gen[idx];
+                outD[i] = deliv[idx];
+            }
+            return new PowerTrend(outG, outD);
+        }
+    }
+
+    private static final Object HISTORY_LOCK = new Object();
+    private static String historyTeam = "";
+    private static long historySeq = 0;
+    private static final Map<String, ItemSeries> ITEM_HISTORY = new HashMap<>();
+    private static final PowerSeries GRID_POWER_HISTORY = new PowerSeries();
+    private static final Map<String, PowerSeries> DIM_POWER_HISTORY = new HashMap<>();
+
+    static void recordClientSnapshot(Snapshot snap) {
+        if (snap == null) return;
+        synchronized (HISTORY_LOCK) {
+            String team = snap.teamName() == null ? "" : snap.teamName();
+            if (!team.equals(historyTeam)) {
+                ITEM_HISTORY.clear();
+                GRID_POWER_HISTORY.clear();
+                DIM_POWER_HISTORY.clear();
+                historyTeam = team;
+                historySeq = 0;
+            }
+            long seq = ++historySeq;
+            for (var r : snap.items()) {
+                ITEM_HISTORY.computeIfAbsent(r.itemId(), k -> new ItemSeries())
+                    .push(r.producedPerMin(), r.consumedPerMin(), seq);
+            }
+            if (ITEM_HISTORY.size() > MAX_ITEMS) {
+                ITEM_HISTORY.values().removeIf(s -> seq - s.lastSeenSeq > HISTORY_CAPACITY);
+            }
+            long totalGen = 0, totalDeliv = 0;
+            for (var p : snap.power()) {
+                totalGen += p.genPerTick();
+                totalDeliv += p.deliveredPerTick();
+                DIM_POWER_HISTORY.computeIfAbsent(p.dimension(), k -> new PowerSeries())
+                    .push(p.genPerTick(), p.deliveredPerTick(), seq);
+            }
+            GRID_POWER_HISTORY.push(totalGen, totalDeliv, seq);
+            if (DIM_POWER_HISTORY.size() > MAX_DIMS * 2) {
+                DIM_POWER_HISTORY.values().removeIf(s -> seq - s.lastSeenSeq > HISTORY_CAPACITY);
+            }
+        }
+    }
+
+    static ItemTrend itemHistory(String itemId) {
+        if (itemId == null) return new ItemTrend(new int[0], new int[0]);
+        synchronized (HISTORY_LOCK) {
+            ItemSeries s = ITEM_HISTORY.get(itemId);
+            return s == null ? new ItemTrend(new int[0], new int[0]) : s.snapshot();
+        }
+    }
+
+    static PowerTrend powerHistory() {
+        synchronized (HISTORY_LOCK) {
+            return GRID_POWER_HISTORY.snapshot();
+        }
+    }
+
+    static PowerTrend dimPowerHistory(String dimension) {
+        if (dimension == null) return new PowerTrend(new long[0], new long[0]);
+        synchronized (HISTORY_LOCK) {
+            PowerSeries s = DIM_POWER_HISTORY.get(dimension);
+            return s == null ? new PowerTrend(new long[0], new long[0]) : s.snapshot();
+        }
+    }
+
+    static void clearClientHistory() {
+        synchronized (HISTORY_LOCK) {
+            ITEM_HISTORY.clear();
+            GRID_POWER_HISTORY.clear();
+            DIM_POWER_HISTORY.clear();
+            historyTeam = "";
+            historySeq = 0;
+        }
+    }
 
     private static final class PowerWindow {
         long currentSec = Long.MIN_VALUE;
@@ -140,7 +283,7 @@ public final class FactoryTelemetry {
         return counter.totalProduced(nowSec);
     }
 
-    public static void clearAll() { BOARDS.clear(); latest = null; }
+    public static void clearAll() { BOARDS.clear(); latest = null; clearClientHistory(); }
 
     @SubscribeEvent
     public static void stopped(ServerStoppedEvent event) { clearAll(); }
@@ -248,7 +391,10 @@ public final class FactoryTelemetry {
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
         var reg = event.registrar("2");
-        reg.playToClient(Snapshot.TYPE, Snapshot.CODEC, (snap, ctx) -> latest = snap);
+        reg.playToClient(Snapshot.TYPE, Snapshot.CODEC, (snap, ctx) -> {
+            recordClientSnapshot(snap);
+            latest = snap;
+        });
         reg.playToServer(Request.TYPE, Request.CODEC, (req, ctx) -> {
             if (!(ctx.player() instanceof ServerPlayer sp) || !sp.isAlive() || sp.isSpectator()) return;
             send(sp, req.open);

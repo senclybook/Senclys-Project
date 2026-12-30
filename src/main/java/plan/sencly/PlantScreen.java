@@ -117,6 +117,53 @@ public final class PlantScreen extends AbstractContainerScreen<PlantMenu>{
             default -> AMBER;
         };
     }
+    private boolean isFlowing(){
+        if(menu.held())return false;
+        return switch(menu.state()){
+            case WORKING,GENERATING,TEST,BROWNOUT,HEAT,CONDENSE,PRESSURE -> true;
+            default -> false;
+        };
+    }
+    private static int fluidTint(net.neoforged.neoforge.fluids.FluidStack stack,int fallback){
+        if(stack.isEmpty())return fallback;
+        var fluid=stack.getFluid();
+        for(var m:ProcessFluids.MEDIA){
+            if(m.source.get()==fluid||m.flowing.get()==fluid)return blend(m.color,ICE,0.14f);
+        }
+        return fallback;
+    }
+    private static String compactFluidAmount(int mb){
+        if(mb>=10000)return String.format(Locale.ROOT,"%.0fB",mb/1000.0);
+        if(mb>=1000)return mb%1000==0?(mb/1000)+"B":String.format(Locale.ROOT,"%.1fB",mb/1000.0);
+        return mb+"mB";
+    }
+    private String throughputBadge(ProcessRecipe recipe){
+        if(recipe==null)return null;
+        if(recipe.generator())return "+"+recipe.rate()+" FE/t";
+        int mode=menu.val(9);
+        double speed=mode==0?55.0/80.0:mode==2?195.0/130.0:1.0;
+        if(menu.state()==PlantWork.Status.BROWNOUT&&menu.demand()>0&&menu.large(17)>0){
+            speed*=Math.min(1.0,(double)menu.large(17)/menu.demand());
+        }
+        int batch;
+        if(menu.paid()){
+            batch=Math.max(1,menu.val(13));
+        }else if(menu.val(12)==1&&!recipe.dock()&&recipe.launch().isEmpty()&&!WorkshopGear.individual(recipe)){
+            int maxCh=Math.max(1,menu.val(14));
+            int cap=menu.large(22),single=menu.singleDemand();
+            batch=cap>0&&single>0?Math.max(1,Math.min(maxCh,cap/single)):maxCh;
+        }else{
+            batch=1;
+        }
+        double cyclesPerMin=1200.0*speed/Math.max(1,recipe.ticks());
+        if(!recipe.products().isEmpty()){
+            return formatPerMin(recipe.products().getFirst().getCount()*batch*cyclesPerMin);
+        }
+        if(!recipe.discharges().isEmpty()){
+            return formatFluidPerMin(recipe.discharges().getFirst().getAmount()*batch*cyclesPerMin);
+        }
+        return formatPerMin(batch*cyclesPerMin);
+    }
     @Override protected void renderBg(GuiGraphics g,float step,int mouseX,int mouseY){
         try(var panel=enter(g,mouseX,mouseY)){
             g.pose().translate(leftPos,topPos,0);
@@ -126,13 +173,17 @@ public final class PlantScreen extends AbstractContainerScreen<PlantMenu>{
     private void drawDeck(GuiGraphics g,int mx,int my){
         keys.clear();hover=null;
         int accent=stateColor();
-        frame(g,0,0,imageWidth,imageHeight,accent);
+        boolean flowing=isFlowing();
+        holoFrame(g,0,0,imageWidth,imageHeight,accent);
         line(g,title,14,6,123,ICE);
         line(g,Component.literal(menu.large(3)+" FE   ·   "+menu.large(17)+" / "+menu.large(22)+" FE/t"),142,3,143,ICE);
-        meter(g,142,13,143,5,menu.large(3),ProcessPlant.CAP,menu.large(3)==0?ROSE:TEAL);
-        plate(g,6,38,153,58,PANEL);
+        flowBar(g,142,13,143,5,menu.large(3),ProcessPlant.CAP,menu.large(3)==0?ROSE:AERO_CYAN,flowing||menu.large(17)>0);
+        // Recessed aerospace input chamber & player inventory tray
+        TeamTechScreen.aeroSurface(g,6,38,153,58,false);
+        g.fill(7,38,52,39,AERO_ORANGE);
         card(g,161,38,127,58,accent);
-        plate(g,6,132,169,81,PANEL);
+        TeamTechScreen.aeroSurface(g,6,132,169,81,false);
+        g.fill(7,132,48,133,AERO_ORANGE);
         card(g,182,132,107,81,settings?BLUE:accent);
         key(g,0,8,21,15,mx,my,Component.literal("◀"),BLUE);
         key(g,1,25,21,15,mx,my,Component.literal("▶"),BLUE);
@@ -144,15 +195,28 @@ public final class PlantScreen extends AbstractContainerScreen<PlantMenu>{
         if(recipe!=null&&recipe.generator()&&menu.val(21)>0)progress=Math.max(0,goal-menu.val(21)*1000);
         int fraction=moored?1000:Math.clamp((int)(progress*1000L/goal),0,1000);
         boolean browse=orderTitle(mx,my),canBrowse=net.neoforged.fml.ModList.get().isLoaded("jei");
-        if(canBrowse)line(g,Component.literal("▼"),214,24,10,browse?TEAL:BLUE);
+        // Interactive aerospace glass header pill behind JEI orderTitle click zone (x: 81..225, y: 21..35)
+        float orderGlow=glow(g,80,21,145,14,browse);
+        plate(g,80,21,145,14,blend(AERO_STEEL,AERO_CYAN,orderGlow));
+        g.fillGradient(81,22,224,34,blend(0xf0101c2b,0xf41a324a,orderGlow),0xf00a1420);
+        g.fill(81,22,83,34,browse?AERO_CYAN:AERO_ORANGE);
+        if(canBrowse)line(g,Component.literal("▼"),214,24,10,browse?AERO_CYAN:BLUE);
         if(browse)hover=translatable("plant.sencly.browse_hint");
         line(g,shown==null?translatable(canBrowse?"plant.sencly.browse":"plant.sencly.wait"):
-                WorkcellOrders.title(shown.id(),shown.value()),83,24,canBrowse?128:141,browse?TEAL:ICE);
+                WorkcellOrders.title(shown.id(),shown.value()),85,24,canBrowse?126:138,browse?AERO_CYAN:ICE);
         var unit=ProcessSeries.get(menu.station());
         var scale=dock?translatable("plant.sencly.yard_layout",slotsCount())
             :unit!=null&&!unit.hall()?translatable("plant.sencly.single")
             :translatable("plant.sencly.stages",menu.val(16),menu.val(13),menu.val(14));
-        line(g,scale,227,24,62,BLUE);
+        // Prominent live throughput rate badge right beside the order header (zero overlap with JEI click zone)
+        String rateStr=throughputBadge(recipe);
+        if(rateStr!=null){
+            int rateAccent=recipe.generator()?TEAL:flowing?AERO_CYAN:BLUE;
+            rateBadge(g,227,22,62,rateStr,rateAccent);
+            if(mx>=227&&mx<289&&my>=21&&my<35)hover=scale;
+        }else{
+            rateBadge(g,227,22,62,scale.getString(),BLUE);
+        }
         for(int i=0;i<slotsCount();i++){
             int x=PlantMenu.ix(i),y=PlantMenu.iy(i);
             int group=i/4;
@@ -164,7 +228,7 @@ public final class PlantScreen extends AbstractContainerScreen<PlantMenu>{
                 if(!have.is(required.getItem())||have.getCount()<required.getCount())stroke=ROSE;
                 else if(fraction==0)stroke=TEAL;
             }
-            slot(g,x,y,stroke);
+            holoSlotFrame(g,x,y,stroke);
             if(!moored&&recipe!=null&&i<recipe.inputs().size()&&!menu.getSlot(i).hasItem()
                     &&(dock||!menu.hasInput(recipe.inputs().get(i)))){
                 var need=recipe.inputs().get(i);
@@ -185,14 +249,20 @@ public final class PlantScreen extends AbstractContainerScreen<PlantMenu>{
         }
         line(g,translatable(dock?"plant.sencly.rig":"plant.sencly.tool"),167,43,38,AMBER);
         if(dock){
-            line(g,translatable("plant.sencly.delivery"),200,43,84,TEAL);
+            line(g,translatable("plant.sencly.delivery"),200,43,52,TEAL);
+            line(g,Component.literal(slotsCount()+"格"),254,43,32,BLUE);
             line(g,translatable(moored?"plant.sencly.board":"plant.sencly.clearance"),199,61,86,BLUE);
             if(mx>=195&&mx<286&&my>=42&&my<76)hover=translatable("plant.sencly.ship_help");
-        }else line(g,translatable("plant.sencly.result"),210,43,75,TEAL);
+        }else{
+            line(g,translatable("plant.sencly.result"),208,43,41,TEAL);
+            Component compactScale=unit!=null&&!unit.hall()?scale:Component.literal(menu.val(16)+"段 "+menu.val(13)+"/"+menu.val(14));
+            line(g,compactScale,250,43,36,BLUE);
+            if(mx>=248&&mx<288&&my>=41&&my<53)hover=scale;
+        }
         for(int i=0;i<5;i++){
             if(i>0&&!menu.getSlot(PlantStock.OUTPUT+i-1).isActive())continue;
             int x=i==0?169:210+(i-1)*19;
-            slot(g,x,58,i==0?AMBER:TEAL);
+            holoSlotFrame(g,x,58,i==0?AMBER:TEAL);
         }
         if(recipe!=null&&!recipe.catalyst().isEmpty()){
             if(!menu.getSlot(PlantStock.CATALYST).hasItem()){
@@ -212,31 +282,40 @@ public final class PlantScreen extends AbstractContainerScreen<PlantMenu>{
             if(menu.state()==PlantWork.Status.STAGE&&recipe.stages()>menu.val(16))
                 state=translatable("plant.sencly.need_stages",recipe.stages());
         }
-        badge(g,166,79,119,state,accent);
+        statusLed(g,167,83,accent,flowing||moored);
+        badge(g,176,79,109,state,accent);
         if(my>=79&&my<=94&&mx>160)hover=state;
-        meter(g,8,98,277,7,fraction,1000,accent);
+        flowBar(g,8,98,277,7,fraction,1000,accent,flowing);
         if(dock)for(int i=1;i<6;i++)g.fill(8+249*i/6,97,9+249*i/6,104,AMBER);
+        // Divider between 4 feed tanks and 4 discharge tanks
+        g.fill(146,108,147,129,AERO_STEEL);
+        g.fill(146,108,147,112,AERO_ORANGE);
         for(int i=0;i<8;i++){
             int x=9+i*34+(i>=4?5:0);var tank=menu.tank(i);
-            plate(g,x,107,31,23,PANEL);
-            int color=i<4?BLUE:TEAL;
+            TeamTechScreen.aeroSurface(g,x,107,31,23,false);
+            int fallback=i<4?BLUE:TEAL;
             if(tank.isEmpty()){
+                fluidGauge(g,x+1,108,8,21,0,ProcessTanks.CAPACITY,fallback,false);
                 if(!moored&&recipe!=null&&i<recipe.feeds().size()&&!menu.hasFluid(recipe.feeds().get(i))){
                     var need=recipe.feeds().get(i);
-                    line(g,need.getHoverName(),x+1,108,30,AMBER);
-                    line(g,Component.literal("−"+need.getAmount()),x+1,117,28,AMBER);
-                    if(mx>=x&&mx<x+31&&my>=108&&my<128)hover=translatable("plant.sencly.feed_needed",
+                    g.renderOutline(x,107,31,23,AMBER);
+                    line(g,need.getHoverName(),x+10,109,20,AMBER);
+                    line(g,Component.literal("−"+compactFluidAmount(need.getAmount())),x+10,119,20,AMBER);
+                    if(mx>=x&&mx<x+31&&my>=107&&my<130)hover=translatable("plant.sencly.feed_needed",
                         need.getHoverName(),need.getAmount());
-                }else line(g,Component.literal((i<4?"↓ ":"↑ ")+(i%4+1)),x+6,113,21,FAINT);
+                }else{
+                    line(g,Component.literal((i<4?"↓":"↑")+(i%4+1)),x+11,114,19,FAINT);
+                }
                 continue;
             }
-            meter(g,x,126,31,4,tank.getAmount(),ProcessTanks.CAPACITY,color);
-            line(g,tank.getHoverName(),x+1,108,30,color);
-            line(g,Component.literal(tank.getAmount()+" mB"),x+1,117,30,ICE);
-            if(mx>=x&&mx<x+31&&my>=108&&my<128)hover=translatable("media.sencly.amount",tank.getHoverName(),tank.getAmount(),ProcessTanks.CAPACITY);
+            int color=fluidTint(tank,fallback);
+            fluidGauge(g,x+1,108,8,21,tank.getAmount(),ProcessTanks.CAPACITY,color,flowing);
+            line(g,tank.getHoverName(),x+10,109,20,color);
+            line(g,Component.literal(compactFluidAmount(tank.getAmount())),x+10,119,20,ICE);
+            if(mx>=x&&mx<x+31&&my>=107&&my<130)hover=translatable("media.sencly.amount",tank.getHoverName(),tank.getAmount(),ProcessTanks.CAPACITY);
         }
         for(int i=PlantStock.SIZE;i<menu.slots.size();i++){
-            var inv=menu.getSlot(i);slot(g,inv.x,inv.y,EDGE);
+            var inv=menu.getSlot(i);holoSlotFrame(g,inv.x,inv.y,EDGE);
         }
         controls(g,recipe,dock,fraction,mx,my);
     }

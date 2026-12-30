@@ -7,8 +7,9 @@ import plan.sencly.*;
 /** Orbital panels and attachment points are drawn from the same paid sockets as the server energy model. */
 final class OrbitPainter{
     private OrbitPainter(){}
-    private static final int STEEL=0x405b73,BRASS=0xc18752,SOLAR=0x265781,
-        COVER=0x8ecbf7,LAMP=0x62fff1,HOT=0xffb456,FAULT=0xf36b54,DARK=0x314355;
+    // Unified White-Orange Aerospace + Plasma-Cyan Dyson visual palette
+    private static final int STEEL=0x384E64,TRIM=0xF28524,SOLAR=0x1E5482,
+        COVER=0x63E4F7,LAMP=0x3CE6F2,ICE_GLINT=0xCCFFF8,HOT=0xFFAE42,FAULT=0xFF6B5E,DARK=0x233140;
 
     private record Frame(VertexConsumer out,PoseStack.Pose frame,Vec3 center,Vec3 toEye,Vec3 right,Vec3 up,
                          double scale,boolean near,boolean fine){
@@ -49,9 +50,10 @@ final class OrbitPainter{
                         int n=fine?Math.max(2,(int)Math.ceil(Math.abs(delta)*15)):1;
                         Vec3 a=position(ring,start,size);
                         for(int i=1;i<=n;i++){
-                            Vec3 b=position(ring,start+delta*done*i/n,size);
+                            double frac=i/(double)n;
+                            Vec3 b=position(ring,start+delta*done*frac,size);
                             if(visible(a.lerp(b,.5))){
-                                beam(a,b,fine?1.05:1.45,rail,1);
+                                beam(a,b,fine?1.08:1.45,rail,1);
                                 if(fine){
                                     Vec3 m=a.lerp(b,.5),dir=b.subtract(a).normalize();
                                     Vec3 normal=dir.cross(m).normalize();
@@ -59,19 +61,25 @@ final class OrbitPainter{
                                         Vec3 d=normal.scale(sign*4.3);
                                         Vec3 l=a.lerp(b,.06).add(d),h=a.lerp(b,.94).add(d);
                                         strip(l,h,normal.scale(3.6),lit?SOLAR:DARK,.93f);
-                                        beam(l.add(d.scale(.82)),h.add(d.scale(.82)),.36,lit?BRASS:STEEL,1);
-                                        beam(l,h,.22,lit?COVER:STEEL,.85f);
+                                        beam(l.add(d.scale(.82)),h.add(d.scale(.82)),.38,lit?TRIM:STEEL,1);
+                                        beam(l,h,.24,lit?COVER:STEEL,.88f);
                                     }
-                                    beam(a,b,.27,status,.88f);
+                                    float pulse=lit?(float)(.78+.22*Math.sin(game*.045+theta+frac*2.0)):.6f;
+                                    beam(a,b,.30,status,pulse);
                                 }
                             }
                             a=b;
                         }
                     }
                     if(visible(p)){
-                        dot(p,fine?2.7:2.0,rail,1);
-                        if(fine&&lit)dot(p,3.8,status,.22f);
-                        dot(p,1.28,status,1);
+                        dot(p,fine?2.75:2.05,rail,1);
+                        if(fine&&lit){
+                            float shimmer=(float)(.18+.12*Math.sin(game*.05+theta));
+                            dot(p,4.6,status,shimmer);
+                            dot(p,2.1,TRIM,.68f);
+                        }
+                        dot(p,1.35,status,1);
+                        if(fine&&lit)dot(p,.62,ICE_GLINT,.92f);
                     }
                 }
             }
@@ -83,12 +91,12 @@ final class OrbitPainter{
                 double distance=size-6+6*band;
                 Vec3 p=position(ring,theta,distance);
                 if(!visible(p))continue;
-                int tint=lit?(i%5==0?LAMP:i%2==0?HOT:0xffffc1):STEEL;
+                int tint=lit?(i%5==0?LAMP:i%3==0?HOT:i%2==0?TRIM:ICE_GLINT):STEEL;
                 if(fine){
-                    Vec3 ahead=position(ring,theta+.014,distance);
-                    beam(p,ahead,.54,tint,.98f);
-                    dot(p,1.26,tint,.24f);
-                }else dot(p,.96,tint,.9f);
+                    Vec3 ahead=position(ring,theta+.015,distance);
+                    beam(p,ahead,.56,tint,.98f);
+                    dot(p,1.4,tint,.26f);
+                }else dot(p,.98,tint,.92f);
             }
         }
     }

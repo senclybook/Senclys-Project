@@ -72,19 +72,34 @@ public final class WorksScreen extends AbstractContainerScreen<WorksMenu> {
             drawDeck(g,mouseX-leftPos,mouseY-topPos);
         }
     }
+    private boolean isRunning(){
+        if(menu.held())return false;
+        return switch(menu.state()){
+            case RUNNING,BROWNOUT,PURGING -> true;
+            default -> false;
+        };
+    }
+    private String throughputText(FabricationRecipe recipe){
+        if(recipe==null)return null;
+        int speed=menu.station()==0&&menu.phase()&&!recipe.hot()?2:1;
+        int maxBatch=Math.max(1,recipe.result().getMaxStackSize()/Math.max(1,recipe.result().getCount()));
+        int effBatch=menu.paid()?menu.batch():(menu.paired()?Math.min(maxBatch,Math.max(1,menu.lanes())):1);
+        double perMin=recipe.result().getCount()*effBatch*speed*1200.0/Math.max(1,recipe.ticks());
+        return formatPerMin(perMin);
+    }
     private void drawDeck(GuiGraphics g,int mx,int my) {
         int accent=stateColor();
-        frame(g,0,0,imageWidth,imageHeight,accent);
-        TeamTechScreen.aeroShell(g,0,0,imageWidth,imageHeight,accent);
+        boolean running=isRunning();
+        holoFrame(g,0,0,imageWidth,imageHeight,accent);
         text(g,title.getString(),14,6,110,ICE);
         String charge=menu.energy()+" FE";
         int chargeW=Math.min(89,font.width(charge)+10);
-        TeamTechScreen.aeroPill(g,219-chargeW,4,chargeW,13,menu.energy()==0?ROSE:TeamTechScreen.AERO_CYAN);
-        text(g,charge,221-chargeW+3,6,chargeW-6,menu.energy()==0?ROSE:TeamTechScreen.AERO_CYAN);
-        meter(g,7,20,212,5,menu.energy(),Fabricator.CAPACITY,menu.energy()==0?ROSE:TeamTechScreen.AERO_CYAN);
+        TeamTechScreen.aeroPill(g,219-chargeW,4,chargeW,13,menu.energy()==0?ROSE:AERO_CYAN);
+        text(g,charge,221-chargeW+3,6,chargeW-6,menu.energy()==0?ROSE:AERO_CYAN);
+        flowBar(g,7,20,212,5,menu.energy(),Fabricator.CAPACITY,menu.energy()==0?ROSE:AERO_CYAN,running||menu.actual()>0);
         TeamTechScreen.aeroSurface(g,6,26,214,21,true);
-        TeamTechScreen.aeroPill(g,6,48,214,15,TeamTechScreen.AERO_CYAN);
-        TeamTechScreen.aeroPill(g,86,65,102,41,accent);
+        TeamTechScreen.aeroPill(g,6,48,214,15,AERO_CYAN);
+        card(g,86,65,102,41,accent);
         TeamTechScreen.aeroSurface(g,6,135,214,82,true);
         hover=ItemStack.EMPTY;
         var recipe=menu.preview();
@@ -94,43 +109,47 @@ public final class WorksScreen extends AbstractContainerScreen<WorksMenu> {
                 int x=10+i*19;
                 var cost=recipe.inputs().get(i);
                 int qty=cost.getCount()*n;
-                slot(g,x,28,menu.stocked(cost)>=qty?TeamTechScreen.AERO_CYAN:TeamTechScreen.AERO_ORANGE);
+                holoSlotFrame(g,x,28,menu.stocked(cost)>=qty?AERO_CYAN:AERO_ORANGE);
                 g.renderItem(cost,x,28);
                 g.renderItemDecorations(font,cost,x,28,""+qty);
                 if(mx>=x && mx<x+17 && my>=27 && my<46) hover=cost;
             }
-            text(g,"→",171,32,15,TeamTechScreen.AERO_ORANGE);
+            text(g,"→",171,32,15,AERO_ORANGE);
             g.fill(190,26,213,47,TeamTechScreen.AERO_HEADER);
-            g.renderOutline(190,26,23,21,TeamTechScreen.AERO_CYAN);
-            slot(g,193,28,TeamTechScreen.AERO_CYAN);
+            g.renderOutline(190,26,23,21,AERO_CYAN);
+            holoSlotFrame(g,193,28,AERO_CYAN);
             g.renderItem(recipe.result(),193,28);
             g.renderItemDecorations(font,recipe.result(),193,28,""+recipe.result().getCount()*n);
             if(mx>=188 && mx<218 && my>=26 && my<47) hover=recipe.result();
-            text(g,(menu.shown()+1)+"/"+menu.count()+"  "+Component.translatable("research.sencly."+recipe.requires()).getString(),12,51,109,FAINT);
-            text(g,menu.actual()+"/"+menu.demand()+" FE/t",125,51,91,TeamTechScreen.AERO_CYAN);
+            text(g,(menu.shown()+1)+"/"+menu.count()+"  "+Component.translatable("research.sencly."+recipe.requires()).getString(),11,51,84,FAINT);
+            text(g,menu.actual()+"/"+menu.demand()+" FE/t",97,51,63,AERO_CYAN);
+            String rateStr=throughputText(recipe);
+            if(rateStr!=null)rateBadge(g,162,49,56,rateStr,running?AERO_CYAN:BLUE);
         }
         for(var slot:menu.slots) {
             int x=slot.x,y=slot.y;
-            slot(g,x,y,slot.index==8?TeamTechScreen.AERO_CYAN:TeamTechScreen.AERO_STEEL);
+            holoSlotFrame(g,x,y,slot.index==8?AERO_CYAN:EDGE);
         }
-        badge(g,91,68,93,Component.literal(status()),accent);
-        meter(g,91,83,93,6,menu.progress(),recipe==null?0:recipe.ticks(),accent);
+        statusLed(g,90,72,accent,running);
+        badge(g,98,68,86,Component.literal(status()),accent);
+        flowBar(g,91,83,93,6,menu.progress(),recipe==null?0:recipe.ticks(),accent,running);
         String mode=switch(menu.station()) {
             case 0 -> msg(menu.phase()?"phase":"induction");
             case 1 -> msg("purity",menu.purity()/2);
             default -> msg("line",menu.sections());
         };
-        text(g,mode+"  ×"+menu.lanes(),92,93,91,FAINT);
+        boolean phaseBoost=menu.station()==0&&menu.phase()&&recipe!=null&&!recipe.hot();
+        text(g,mode+"  ×"+menu.lanes()+(phaseBoost?"  2×":""),91,93,93,phaseBoost?TEAL:FAINT);
         String[] labels={msg(menu.auto()?"auto":"unlock"),"<",">",msg(menu.paired()?"parallel":"single"),
             msg("cancel"),msg("pause"),msg("resume")};
         for(int i=0;i<X.length;i++) {
             int id=action(i);
             boolean busy=id<4&&menu.paid();
-            int tint=id==4?ROSE:id==6?TeamTechScreen.AERO_CYAN:id==5?TeamTechScreen.AERO_ORANGE:BLUE;
+            int tint=id==4?ROSE:id==6?AERO_CYAN:id==5?AERO_ORANGE:BLUE;
             ControlDeck.button(g,X[i],111,W[i],17,Component.literal(labels[id]),tint,button(mx,my)==id,!busy);
         }
-        g.fill(6,132,220,133,TeamTechScreen.AERO_STEEL);
-        g.fill(6,132,58,133,TeamTechScreen.AERO_ORANGE);
+        g.fill(6,132,220,133,AERO_STEEL);
+        g.fill(6,132,58,133,AERO_ORANGE);
     }
     @Override public void render(GuiGraphics g,int mx,int my,float partial) {
         super.render(g,mx,my,partial);

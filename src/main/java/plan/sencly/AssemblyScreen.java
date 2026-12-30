@@ -144,41 +144,53 @@ final class AssemblyScreen extends Screen {
             default -> new State(tr("asm.idle"),AMBER);
         };
     }
+    private static boolean isCrafting(Assembler cell){
+        return cell!=null&&(!cell.cargo.isEmpty()||"craft".equals(cell.state)||"powered".equals(cell.state));
+    }
     private List<Component> readings(GuiGraphics g,Assembler cell,int ticks,int fee,int mx,int my){
-        var cycle=tr("asm.cycle",Math.ceilDiv(ticks,Machine.STEP)*Machine.STEP/20.0);
+        int effTicks=Math.ceilDiv(ticks,Machine.STEP)*Machine.STEP;
+        var cycle=tr("asm.cycle",effTicks/20.0);
         var draw=tr("asm.draw",Production.number(fee));
         if(cell==null){
-            fit(g,cycle,x+191,y+134,107,FAINT);
-            fit(g,draw,x+191,y+147,107,fee==0?TEAL:AMBER);
-            fit(g,tr("asm.estimate"),x+191,y+161,107,FAINT);
+            TeamTechScreen.aeroSurface(g,x+189,y+131,112,41,false);
+            fit(g,cycle,x+193,y+134,104,FAINT);
+            fit(g,draw,x+193,y+146,104,fee==0?TEAL:AMBER);
+            fit(g,tr("asm.estimate"),x+193,y+159,104,FAINT);
             return List.of();
         }
+        boolean running=isCrafting(cell);
         int charge=cell.power.getEnergyStored(),cap=cell.power.getMaxEnergyStored();
-        int tint=charge<fee?ROSE:TEAL;
+        int tint=charge<fee?ROSE:AERO_CYAN;
         int percent=Math.clamp(100L*cell.progress/Math.max(1,ticks),0,100);
         fit(g,cycle,x+191,y+132,78,FAINT);
-        fit(g,Component.literal(percent+"%"),x+272,y+132,26,BLUE);
-        meter(g,x+191,y+143,107,6,cell.progress,ticks,BLUE);
+        fit(g,Component.literal(percent+"%"),x+272,y+132,26,AERO_CYAN);
+        flowBar(g,x+191,y+143,107,6,cell.progress,ticks,AERO_CYAN,running);
         fit(g,tr("asm.batch_fee",fee),x+191,y+152,50,FAINT);
         fit(g,tr("asm.storage",charge),x+245,y+152,53,tint);
-        meter(g,x+191,y+164,107,6,charge,cap,tint);
+        flowBar(g,x+191,y+164,107,6,charge,cap,tint,running&&charge>0);
         return inside(mx,my,x+188,y+131,115,42)?List.of(cycle,draw,
             tr("asm.cost_hint",Production.number(charge),Production.number(cap))):List.of();
     }
     @Override public void render(GuiGraphics g,int mx,int my,float dt){
         var cell=currentMachine();
         var status=cell==null?null:state(cell);
+        boolean running=isCrafting(cell);
         g.fill(0,0,width,height,VEIL);
         ItemStack tip;
         List<Component> help=List.of();
         try(var panel=enter(g,mx,my)){
-            frame(g,x,y,W,H,status!=null?status.color:active==null?AMBER:BLUE);
-            fit(g,title,x+14,y+6,124,ICE);
-            if(status!=null)badge(g,x+141,y+4,80,status.label,status.color);
-            badge(g,x+227,y+4,75,Component.literal(matches.size()+" / "+all.size()),BLUE);
+            int headerAccent=status!=null?status.color:active==null?AMBER:AERO_CYAN;
+            holoFrame(g,x,y,W,H,headerAccent);
+            fit(g,title,x+14,y+6,118,ICE);
+            if(status!=null){
+                statusLed(g,x+135,y+8,status.color,running);
+                badge(g,x+143,y+4,79,status.label,status.color);
+            }
+            badge(g,x+227,y+4,75,Component.literal(matches.size()+" / "+all.size()),AERO_CYAN);
             editFrame(g,x+9,y+25,168,18,filter.isFocused());
-            plate(g,x+6,y+46,177,132,PANEL);
-            card(g,x+185,y+47,120,129,active==null?FAINT:BLUE);
+            TeamTechScreen.aeroSurface(g,x+6,y+46,177,132,false);
+            g.fill(x+7,y+46,x+56,y+47,AERO_ORANGE);
+            card(g,x+185,y+47,120,129,active==null?FAINT:AERO_CYAN);
             super.render(g,mx,my,dt);
             if(filter.isFocused()&&query.isEmpty())fit(g,tr("asm.search"),x+23,y+30,148,FAINT);
             Entry hover=hit(mx,my);
@@ -191,8 +203,8 @@ final class AssemblyScreen extends Screen {
                 float light=glow(g,l,t,CELL,CELL,hover==e);
                 t+=press(g,l,t,CELL,CELL);
                 plate(g,l,t,20,20,blend(active==e?RAISED:BASE,EDGE,light));
-                if(e==active||light>0)g.renderOutline(l,t,20,20,blend(e==active?BLUE:BASE,ICE,light));
-                if(e.recipe instanceof AssemblyRecipe)g.fill(l+1,t+1,l+4,t+4,AMBER);
+                if(e==active||light>0)g.renderOutline(l,t,20,20,blend(e==active?AERO_CYAN:AERO_STEEL,ICE,light));
+                if(e.recipe instanceof AssemblyRecipe)g.fill(l+1,t+1,l+4,t+4,AERO_ORANGE);
                 g.renderItem(e.out,l+2,t+2);
                 g.renderItemDecorations(font,e.out,l+2,t+2);
                 if(e.id.toString().equals(snapshot.current()))g.fill(l+2,t+18,l+18,t+20,TEAL);
@@ -200,20 +212,20 @@ final class AssemblyScreen extends Screen {
             if(maxOffset()>0){
                 int track=ROWS*CELL,thumb=Math.max(8,track*ROWS/(ROWS+maxOffset()));
                 int top=y+49+(track-thumb)*offset/maxOffset();
-                g.fill(x+179,y+49,x+181,y+49+track,EDGE);
-                g.fill(x+179,top,x+181,top+thumb,TEAL);
+                g.fill(x+179,y+49,x+181,y+49+track,AERO_STEEL);
+                g.fill(x+179,top,x+181,top+thumb,AERO_CYAN);
             }
             fit(g,tr("asm.legend"),x+9,y+182,169,FAINT);
             fit(g,tr("asm.sample"),x+9,y+194,169,AMBER);
             if(active!=null){
-                fit(g,active.out.getHoverName(),x+191,y+54,108,ICE);
+                fit(g,active.out.getHoverName(),x+191,y+52,108,ICE);
                 boolean current=active.id.toString().equals(snapshot.current());
-                badge(g,x+254,y+70,46,tr(!current?"asm.preview":cell==null?"asm.current":"asm.synced"),current?TEAL:BLUE);
+                badge(g,x+254,y+67,46,tr(!current?"asm.preview":cell==null?"asm.current":"asm.synced"),current?TEAL:BLUE);
                 var r=active.recipe;
                 int w=r instanceof ShapedRecipe shaped?shaped.getWidth():3;
                 for(int i=0;i<9;i++){
                     int l=x+191+(i%3)*20,t=y+71+(i/3)*20;
-                    ControlDeck.slot(g,l+1,t+1,EDGE);
+                    holoSlotFrame(g,l+1,t+1,EDGE);
                     if(i%3>=w)continue;
                     int j=i/3*w+i%3;
                     if(j>=r.getIngredients().size())continue;
@@ -223,18 +235,21 @@ final class AssemblyScreen extends Screen {
                     g.renderItem(in,l+1,t+1);
                     if(mx>=l&&mx<l+19&&my>=t&&my<t+19)tip=in;
                 }
-                g.drawString(font,"→",x+254,y+96,TEAL,false);
-                ControlDeck.slot(g,x+275,y+93,TEAL);
-                g.renderItem(active.out,x+275,y+93);
-                g.renderItemDecorations(font,active.out,x+275,y+93);
-                if(mx>=x+272&&mx<x+294&&my>=y+90&&my<y+112)tip=active.out;
+                g.drawString(font,"→",x+255,y+91,AERO_ORANGE,false);
+                holoSlotFrame(g,x+275,y+88,AERO_CYAN);
+                g.renderItem(active.out,x+275,y+88);
+                g.renderItemDecorations(font,active.out,x+275,y+88);
+                if(mx>=x+272&&mx<x+294&&my>=y+85&&my<y+107)tip=active.out;
                 int ticks=r instanceof AssemblyRecipe a?a.ticks():40;
                 int fee=r instanceof AssemblyRecipe?ticks*20:0;
+                int effTicks=Math.ceilDiv(ticks,Machine.STEP)*Machine.STEP;
+                double perMin=active.out.getCount()*1200.0/Math.max(1,effTicks);
+                rateBadge(g,x+251,y+111,52,formatPerMin(perMin),current&&running?AERO_CYAN:BLUE);
                 help=readings(g,current?cell:null,ticks,fee,mx,my);
             }else fit(g,tr("asm.no_match"),x+191,y+96,107,FAINT);
         }
         if(!help.isEmpty())g.renderComponentTooltip(font,help,mx,my);
-        if(cell!=null&&inside(mx,my,x+141,y+4,80,13))
+        if(cell!=null&&inside(mx,my,x+134,y+4,88,13))
             g.renderComponentTooltip(font,List.of(cell.job(),cell.status()),mx,my);
         if(!tip.isEmpty())g.renderTooltip(font,tip,mx,my);
     }

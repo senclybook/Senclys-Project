@@ -21,6 +21,7 @@ final class ChartViewport {
         int midY(){return y+h/2;}
     }
     record Layout(int width,int height,Rect field,int side,int tabY,Rect action,boolean wide) {
+        /** Legacy boxed layout contract verified by ChartViewportTest. */
         static Layout fit(int width,int height){
             if(width>=410&&height>=282){
                 int w=Math.min(width-16,480),h=Math.min(height-16,278),s=w/2-12;
@@ -29,11 +30,46 @@ final class ChartViewport {
             }
             return new Layout(312,222,new Rect(7,26,159,160),172,4,new Rect(173,191,132,23),false);
         }
+        /** Full-screen holographic navigation console layout (scale 2 & scale 3 adaptive). */
+        static Layout console(int width,int height){
+            int w=Math.max(312,width),h=Math.max(222,height);
+            boolean wide=w>=460&&h>=260;
+            if(wide){
+                int dockY=h-34;
+                int inspW=Math.clamp(w/3-6,176,218);
+                int side=w-inspW-10;
+                Rect field=new Rect(10,32,Math.max(120,side-18),Math.max(120,dockY-40));
+                Rect action=new Rect(side+8,dockY-34,inspW-16,22);
+                return new Layout(w,h,field,side,dockY+3,action,true);
+            }
+            int dockY=h-29;
+            int inspW=Math.clamp(w*39/100,134,174);
+            int side=w-inspW-6;
+            Rect field=new Rect(6,25,Math.max(120,side-12),Math.max(120,dockY-31));
+            Rect action=new Rect(side+6,dockY-29,inspW-12,19);
+            return new Layout(w,h,field,side,dockY+3,action,false);
+        }
+        boolean bottomDock(){return tabY>height-48;}
         Rect tab(int index,int count){
+            if(bottomDock()){
+                int n=Math.max(1,count);
+                int gap=wide?5:3;
+                int tabW=wide?Math.clamp((width-48-(n-1)*gap)/n,76,108)
+                    :Math.clamp((width-24-(n-1)*gap)/n,58,82);
+                int totalW=n*tabW+(n-1)*gap;
+                int startX=(width-totalW)/2;
+                return new Rect(startX+index*(tabW+gap),tabY,tabW,wide?20:18);
+            }
             int start=wide?side:128;
-            int width=this.width-start-(wide?6:4);
-            int x=start+index*width/count;
-            return new Rect(x,tabY,start+(index+1)*width/count-x-2,wide?17:14);
+            int w=this.width-start-(wide?6:4);
+            int x=start+index*w/count;
+            return new Rect(x,tabY,start+(index+1)*w/count-x-2,wide?17:14);
+        }
+        Rect dock(int count){
+            int n=Math.max(1,count);
+            Rect first=tab(0,n),last=tab(n-1,n);
+            int padX=wide?6:4;
+            return new Rect(first.x()-padX,tabY-3,last.right()-first.x()+padX*2,first.h()+6);
         }
     }
     record Body(int id,String mark,double dx,double dz,double orbit) {}

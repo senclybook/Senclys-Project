@@ -157,6 +157,46 @@ class RenderConfigs(unittest.TestCase):
         for key in ("linearMetrics", "antiAliasing", "computeDeviceFontSize", "allowSDFTextIn2D"):
             self.assertIs(text[key], True, key)
 
+    def test_iris_and_sencly_aero_shaderpack(self):
+        iris_cfg = (CONFIG / "iris.properties").read_text(encoding="utf-8")
+        self.assertIn("shaderPack=Sencly-Aero-Shaders", iris_cfg)
+        self.assertIn("enableShaders=true", iris_cfg)
+        self.assertIn("allowUnknownShaders=true", iris_cfg)
+
+        shaders = ROOT / "pack/shaderpacks/Sencly-Aero-Shaders/shaders"
+        self.assertTrue((shaders / "shaders.properties").is_file())
+        self.assertTrue((shaders / "lang/zh_CN.lang").is_file())
+        self.assertFalse((shaders / "lang/en_US.lang").exists())
+
+        # Iris JCPP PropertiesPreprocessor rejects non-ASCII bytes in .properties files.
+        for prop_name in ("shaders.properties", "dimension.properties", "block.properties"):
+            raw = (shaders / prop_name).read_bytes()
+            self.assertTrue(all(b < 128 for b in raw), f"{prop_name} must stay pure ASCII for Iris JCPP")
+
+        dim_props = (shaders / "dimension.properties").read_text(encoding="utf-8")
+        self.assertIn("sencly_stellaris:star_space", dim_props)
+        for slot in range(1, 15):
+            self.assertIn(f"sencly_stellaris:world_{slot}", dim_props)
+
+        block_props = (shaders / "block.properties").read_text(encoding="utf-8")
+        for token in ("minecraft:water", "sencly:machine_casing", "sencly:berth_deck",
+                      "sencly:singularity_ring", "sencly:space_elevator", "sencly:matrix_lab"):
+            self.assertIn(token, block_props)
+
+        include_re = re.compile(r'^\s*#include\s+"(/[^"]+)"', re.M)
+        checked = 0
+        for world in ("world0", "world-1", "world1", "world10", "world11"):
+            folder = shaders / world
+            self.assertTrue((folder / "deferred.fsh").is_file(), world)
+            self.assertTrue((folder / "final.fsh").is_file(), world)
+            for src in list(folder.glob("*.vsh")) + list(folder.glob("*.fsh")):
+                text = src.read_text(encoding="utf-8")
+                self.assertTrue(text.startswith("#version 330 compatibility"), str(src))
+                for inc in include_re.findall(text):
+                    self.assertTrue((shaders / inc.lstrip("/")).is_file(), f"{src} -> {inc}")
+                    checked += 1
+        self.assertGreaterEqual(checked, 200)
+
 
 if __name__ == "__main__":
     unittest.main()

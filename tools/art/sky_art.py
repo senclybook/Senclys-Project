@@ -829,108 +829,154 @@ def render_dark_sky_preview(
     Image.fromarray(sheet, mode="RGB").save(preview_path, "PNG", optimize=True)
 
 
-def make_cirrus_clouds() -> Image.Image:
-    """1024x1024 seamlessly tileable sculpted high-altitude altocumulus & windswept cirrus cloud texture (RGBA)."""
+def _fbm_tile(s: int, octaves: int, seed: int, freq: int, persistence: float = 0.52, ridged: bool = False) -> np.ndarray:
+    rng = np.random.default_rng(seed)
+    acc = np.zeros((s, s), dtype=np.float32)
+    amp, norm = 0.5, 0.0
+    for o in range(octaves):
+        g = freq * (1 << o)
+        grid = rng.random((g, g), dtype=np.float32)
+        coords = np.linspace(0, g, s, endpoint=False, dtype=np.float32)
+        i0 = np.floor(coords).astype(np.int32)
+        f = coords - i0
+        sf = f * f * f * (f * (f * 6.0 - 15.0) + 10.0)
+        i1 = (i0 + 1) % g
+        v00 = grid[i0[:, None], i0[None, :]]
+        v10 = grid[i0[:, None], i1[None, :]]
+        v01 = grid[i1[:, None], i0[None, :]]
+        v11 = grid[i1[:, None], i1[None, :]]
+        top = v00 + (v10 - v00) * sf[None, :]
+        bot = v01 + (v11 - v01) * sf[None, :]
+        val = top + (bot - top) * sf[:, None]
+        if ridged:
+            val = 1.0 - np.abs(val * 2.0 - 1.0)
+            val = val * val
+        acc += val * amp
+        norm += amp
+        amp *= persistence
+    out = acc / norm
+    std = float(np.std(out)) + 1e-6
+    return np.clip(0.5 + (out - float(np.mean(out))) / (std * 3.4), 0.0, 1.0)
+
+
+def _worley_tile(s: int, cells: int, seed: int) -> np.ndarray:
+    """Seamlessly tileable 2D inverted Worley (cellular billow) noise on an s x s grid (0..1)."""
+    rng = np.random.default_rng(seed)
+    px = rng.random((cells, cells), dtype=np.float32)
+    py = rng.random((cells, cells), dtype=np.float32)
+    coords = np.linspace(0.0, float(cells), s, endpoint=False, dtype=np.float32)
+    ci = np.floor(coords).astype(np.int32)
+    cf = coords - ci
+    min_d2 = np.full((s, s), 9.0, dtype=np.float32)
+    for dy in (-1, 0, 1):
+        ny = (ci + dy) % cells
+        for dx in (-1, 0, 1):
+            nx = (ci + dx) % cells
+            fx = px[ny[:, None], nx[None, :]] + dx - cf[None, :]
+            fy = py[ny[:, None], nx[None, :]] + dy - cf[:, None]
+            d2 = fx * fx + fy * fy
+            np.minimum(min_d2, d2, out=min_d2)
+    # Inverted Worley: bright rounded puffy billow domes (1 at cell core, 0 at ridges)
+    d = np.sqrt(np.clip(min_d2, 0.0, 1.44))
+    return np.clip(1.0 - d / 0.88, 0.0, 1.0)
+
+
+def _sample_p(arr: np.ndarray, ux: np.ndarray, uy: np.ndarray) -> np.ndarray:
+    s = arr.shape[0]
+    fx = np.mod(ux, s)
+    fy = np.mod(uy, s)
+    x0 = np.floor(fx).astype(np.int32) % s
+    y0 = np.floor(fy).astype(np.int32) % s
+    x1 = (x0 + 1) % s
+    y1 = (y0 + 1) % s
+    tx = fx - np.floor(fx)
+    ty = fy - np.floor(fy)
+    return (
+        arr[y0, x0] * (1.0 - tx) * (1.0 - ty)
+        + arr[y0, x1] * tx * (1.0 - ty)
+        + arr[y1, x0] * (1.0 - tx) * ty
+        + arr[y1, x1] * tx * ty
+    )
+
+
+def make_cumulus_volume() -> Image.Image:
+    """1024x1024 seamlessly tileable Perlin-Worley cauliflower billow cumulus texture (RGBA)."""
     s = 1024
-
-    def fbm_tile(octaves: int, seed: int, freq: int, persistence: float = 0.52, ridged: bool = False) -> np.ndarray:
-        rng = np.random.default_rng(seed)
-        acc = np.zeros((s, s), dtype=np.float32)
-        amp, norm = 0.5, 0.0
-        for o in range(octaves):
-            g = freq * (1 << o)
-            grid = rng.random((g, g), dtype=np.float32)
-            coords = np.linspace(0, g, s, endpoint=False, dtype=np.float32)
-            i0 = np.floor(coords).astype(np.int32)
-            f = coords - i0
-            sf = f * f * f * (f * (f * 6.0 - 15.0) + 10.0)
-            i1 = (i0 + 1) % g
-            v00 = grid[i0[:, None], i0[None, :]]
-            v10 = grid[i0[:, None], i1[None, :]]
-            v01 = grid[i1[:, None], i0[None, :]]
-            v11 = grid[i1[:, None], i1[None, :]]
-            top = v00 + (v10 - v00) * sf[None, :]
-            bot = v01 + (v11 - v01) * sf[None, :]
-            val = top + (bot - top) * sf[:, None]
-            if ridged:
-                val = 1.0 - np.abs(val * 2.0 - 1.0)
-                val = val * val
-            acc += val * amp
-            norm += amp
-            amp *= persistence
-        out = acc / norm
-        # Normalize to unit variance centered at 0.5 so density thresholds stay crisp & deterministic
-        std = float(np.std(out)) + 1e-6
-        return np.clip(0.5 + (out - float(np.mean(out))) / (std * 3.4), 0.0, 1.0)
-
-    def sample_p(arr: np.ndarray, ux: np.ndarray, uy: np.ndarray) -> np.ndarray:
-        fx = np.mod(ux, s)
-        fy = np.mod(uy, s)
-        x0 = np.floor(fx).astype(np.int32) % s
-        y0 = np.floor(fy).astype(np.int32) % s
-        x1 = (x0 + 1) % s
-        y1 = (y0 + 1) % s
-        tx = fx - np.floor(fx)
-        ty = fy - np.floor(fy)
-        return (
-            arr[y0, x0] * (1.0 - tx) * (1.0 - ty)
-            + arr[y0, x1] * tx * (1.0 - ty)
-            + arr[y1, x0] * (1.0 - tx) * ty
-            + arr[y1, x1] * tx * ty
-        )
-
-    wx = fbm_tile(4, seed=41117, freq=3)
-    wy = fbm_tile(4, seed=71233, freq=3)
-    base_macro = fbm_tile(5, seed=19381, freq=3, persistence=0.50)
-    base_puff = fbm_tile(6, seed=31415, freq=5, persistence=0.53)
-    base_wisp = fbm_tile(6, seed=88211, freq=6, persistence=0.54, ridged=True)
-    detail = fbm_tile(5, seed=64231, freq=12, persistence=0.48)
-
     yy, xx = np.mgrid[0:s, 0:s].astype(np.float32)
 
-    # Organic wind-sheared coordinate warp (strictly periodic on 1024x1024 torus!)
-    sx = xx + (wx - 0.5) * 165.0 + (wy - 0.5) * 58.0
-    sy = yy + (wy - 0.5) * 125.0 - (wx - 0.5) * 44.0
+    # Organic wind-sheared coordinate warp (periodic on 1024x1024 torus)
+    wx = _fbm_tile(s, 4, seed=41117, freq=3)
+    wy = _fbm_tile(s, 4, seed=71233, freq=3)
+    sx = xx + (wx - 0.5) * 86.0
+    sy = yy + (wy - 0.5) * 72.0
 
-    m = sample_p(base_macro, sx, sy)
-    p = sample_p(base_puff, sx + (detail - 0.5) * 34.0, sy + (wx - 0.5) * 34.0)
-    d = sample_p(detail, sx, sy)
+    # Balanced multi-cluster convective sky coverage (~34% scattered puffy banks, plenty of crisp blue sky!)
+    macro = _sample_p(_fbm_tile(s, 4, seed=19381, freq=4, persistence=0.52), sx, sy)
+    # Multi-octave inverted Worley cellular billow domes
+    w_coarse = _sample_p(_worley_tile(s, 8, seed=31415), sx, sy)
+    w_mid = _sample_p(_worley_tile(s, 16, seed=27182), sx + (wy - 0.5) * 24.0, sy - (wx - 0.5) * 24.0)
+    w_fine = _sample_p(_worley_tile(s, 32, seed=16180), sx, sy)
+    w_micro = _worley_tile(s, 64, seed=64231)
 
-    # 1) Sculpted soft billowy altocumulus banks (~32% sky coverage, lush bright cores & silky feathered rims)
-    bank_field = m * 0.54 + p * 0.34 + d * 0.12
-    cumulus = _smoothstep(0.515, 0.775, bank_field)
-    # Soft billowing outer halo around cloud banks
-    halo = _smoothstep(0.455, 0.675, bank_field) * 0.36
-    puff_alpha = np.clip(np.maximum(cumulus * 0.94, halo), 0.0, 0.95)
+    worley_billow = w_coarse * 0.44 + w_mid * 0.32 + w_fine * 0.16 + w_micro * 0.08
+    # Smooth Perlin-Worley density field with crisp cellular edge erosion (single smooth curve = zero contour rings!)
+    density_field = macro * 0.58 + worley_billow * 0.42 - (1.0 - (w_mid * 0.50 + w_fine * 0.34 + w_micro * 0.16)) * 0.20
+    alpha = _smoothstep(0.415, 0.625, density_field)
+    # Preserve crisp puffy silhouettes while giving wisps delicate feathered transparency
+    alpha = np.clip(np.power(alpha, 0.82) * 0.96, 0.0, 0.96)
 
-    # 2) Windswept high-altitude fibrous cirrus streaks (integer-periodic 2:1 shear keeps 100% seamless tiling!)
-    cx = xx + (wx - 0.5) * 120.0
-    cy = 2.0 * yy - xx + (wy - 0.5) * 95.0
-    wisp_raw = sample_p(base_wisp, cx, cy)
-    cirrus_env = _smoothstep(0.36, 0.72, m * 0.68 + d * 0.32)
-    cirrus = _smoothstep(0.46, 0.80, wisp_raw) * cirrus_env * 0.62
+    # Smooth 3D volumetric puff height for directional sunlight + subtle billow modeling (zero edge-ring artifacts)
+    puff_height = alpha * (0.45 + 0.55 * worley_billow)
+    gx = (np.roll(puff_height, -5, axis=1) - np.roll(puff_height, 5, axis=1)) * 0.55 + (
+        np.roll(puff_height, -15, axis=1) - np.roll(puff_height, 15, axis=1)
+    ) * 0.45
+    gy = (np.roll(puff_height, -5, axis=0) - np.roll(puff_height, 5, axis=0)) * 0.55 + (
+        np.roll(puff_height, -15, axis=0) - np.roll(puff_height, 15, axis=0)
+    ) * 0.45
 
-    alpha = np.clip(np.maximum(puff_alpha, cirrus) + cirrus * (1.0 - puff_alpha) * 0.24, 0.0, 0.96)
+    # Sunward crest illumination + bright turret tops + soft thin-edge silver lining
+    slope_lit = (gx * 0.68 - gy * 0.58) * 0.72
+    turret_bright = _smoothstep(0.28, 0.88, worley_billow) * 0.16
+    edge_glow = (1.0 - alpha) * _smoothstep(0.05, 0.38, alpha) * 0.18
+    lit = np.clip(0.84 + slope_lit * 0.28 + turret_bright + edge_glow, 0.78, 1.0)
 
-    # 3) Multi-scale 3D volumetric sunlight + soft atmospheric underside shading (NO flat paper look!)
-    height = np.clip(cumulus * 0.78 + puff_alpha * 0.22, 0.0, 1.0)
-    gx_f = np.roll(height, -5, axis=1) - np.roll(height, 5, axis=1)
-    gy_f = np.roll(height, -5, axis=0) - np.roll(height, 5, axis=0)
-    gx_c = np.roll(height, -18, axis=1) - np.roll(height, 18, axis=1)
-    gy_c = np.roll(height, -18, axis=0) - np.roll(height, 18, axis=0)
+    # Crisp pure alabaster highlights with clean sky-blue shading inside puff valleys (never grey!)
+    shadow = np.clip((0.96 - lit) / 0.18, 0.0, 1.0)
+    r = np.clip((lit - shadow * 0.042) * 255.0, 0, 255)
+    g = np.clip((lit - shadow * 0.014) * 255.0, 0, 255)
+    b = np.clip((lit + shadow * 0.036) * 255.0, 0, 255)
+    a = np.clip(alpha * 255.0, 0, 255)
 
-    # Sunward crest illumination + crisp forward-scattered silver-lining along thin translucent cloud fringes
-    slope_lit = (gx_f * 0.65 - gy_f * 0.55) * 0.55 + (gx_c * 0.65 - gy_c * 0.55) * 0.85
-    silver_rim = np.exp(-(((alpha - 0.26) / 0.22) ** 2)) * 0.14 + cirrus * 0.10
-    # Thick cloud undersides carry gentle sculpted cool-blue shadow depth (0.74 .. 0.90)
-    belly_ao = 1.0 - _smoothstep(0.30, 0.92, cumulus) * 0.22
-    lit = np.clip(0.84 * belly_ao + slope_lit * 0.34 + silver_rim, 0.66, 1.0)
+    rgba = np.stack([r, g, b, a], axis=-1).astype(np.uint8)
+    return Image.fromarray(rgba, mode="RGBA")
 
-    # Cool skylight fill inside shadowed bellies; warm pure ivory on sunlit tops & thin wisps
-    shadow_cool = np.clip((0.92 - lit) / 0.26, 0.0, 1.0)
-    r = np.clip((lit - shadow_cool * 0.055) * 255.0, 0, 255)
-    g = np.clip((lit - shadow_cool * 0.020) * 255.0, 0, 255)
-    b = np.clip((lit + shadow_cool * 0.045) * 255.0, 0, 255)
+
+def make_cirrus_clouds() -> Image.Image:
+    """1024x1024 seamlessly tileable high-altitude silky windswept ice-crystal cirrus ribbons (RGBA)."""
+    s = 1024
+    yy, xx = np.mgrid[0:s, 0:s].astype(np.float32)
+
+    wx = _fbm_tile(s, 4, seed=51117, freq=3)
+    wy = _fbm_tile(s, 4, seed=81233, freq=3)
+    env_field = _fbm_tile(s, 4, seed=29381, freq=3, persistence=0.48)
+    streak_a = _fbm_tile(s, 6, seed=88211, freq=6, persistence=0.55, ridged=True)
+    streak_b = _fbm_tile(s, 5, seed=94231, freq=10, persistence=0.52, ridged=True)
+
+    # Integer-periodic 3:1 wind shear for delicate parallel stratosphere cirrus feathers
+    cx = xx + (wx - 0.5) * 140.0
+    cy = 3.0 * yy - xx + (wy - 0.5) * 110.0
+    s1 = _sample_p(streak_a, cx, cy)
+    s2 = _sample_p(streak_b, cx + (wy - 0.5) * 45.0, cy - (wx - 0.5) * 45.0)
+    env = _sample_p(env_field, xx + (wx - 0.5) * 80.0, yy + (wy - 0.5) * 80.0)
+
+    wisps = _smoothstep(0.50, 0.86, s1 * 0.68 + s2 * 0.32) * _smoothstep(0.42, 0.76, env)
+    alpha = np.clip(wisps * 0.72, 0.0, 0.76)
+
+    # Ice-crystal cirrus stays luminous bright ivory-white
+    lit = np.clip(0.92 + wisps * 0.08, 0.90, 1.0)
+    r = np.clip(lit * 252.0, 0, 255)
+    g = np.clip(lit * 254.0, 0, 255)
+    b = np.clip(lit * 255.0, 0, 255)
     a = np.clip(alpha * 255.0, 0, 255)
 
     rgba = np.stack([r, g, b, a], axis=-1).astype(np.uint8)
@@ -942,11 +988,13 @@ def generate(dest: Path = OUT, preview_path: Path | None = None) -> list[Path]:
     nebula = make_cosmic_nebula()
     giant = make_ringed_giant()
     rings = make_giant_rings()
+    cumulus = make_cumulus_volume()
     cirrus = make_cirrus_clouds()
     specs = [
         ("cosmic_nebula.png", nebula, {"texture": {"blur": True, "clamp": False}}),
         ("ringed_giant.png", giant, {"texture": {"blur": True, "clamp": True}}),
         ("giant_rings.png", rings, {"texture": {"blur": True, "clamp": True}}),
+        ("cumulus_volume.png", cumulus, {"texture": {"blur": True, "clamp": False}}),
         ("cirrus_clouds.png", cirrus, {"texture": {"blur": True, "clamp": False}}),
     ]
     written = []

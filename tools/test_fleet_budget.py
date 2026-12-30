@@ -96,7 +96,7 @@ class FleetTest(unittest.TestCase):
                              f"-XX:AllocateHeapAt={dst / 'heap'}", "-Dsencly.qa.lean=true"):
                     self.assertEqual(flag in args, fleet)
                 self.assertEqual("mipmapLevels:0" in b.install_pack_files.call_args.args[1], fleet)
-                for cfg in ("fml.toml", "embeddium-options.json"):
+                for cfg in ("fml.toml", "sodium-options.json", "iris.properties"):
                     self.assertEqual((dst / "config" / cfg).exists(), fleet)
         with patch.object(self.h, "launch", lambda dst, command: command):
             self.assertIn("-Dsencly.qa=patrol", self.h.client(self.role("patrol", "patrol"), 0, 0, False))

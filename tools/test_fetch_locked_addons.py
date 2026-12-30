@@ -13,7 +13,7 @@ import fetch_locked_addons as fetch
 class LockedAddonsTest(unittest.TestCase):
     def test_locked_sources(self):
         items = list(fetch.entries())
-        self.assertEqual(len(items), 14)
+        self.assertEqual(len(items), 16)
         for name, url, expected, sha512 in items:
             self.assertTrue(fetch.valid_url(url))
             self.assertEqual(len(expected), 64)
@@ -29,6 +29,16 @@ class LockedAddonsTest(unittest.TestCase):
         self.assertTrue(fetch.valid_url(entry["url"]))
         for escape in ("%2F", "%5C", "%252B", "%2E", "%00"):
             self.assertFalse(fetch.valid_url(entry["url"].replace("%2B", escape)))
+
+    def test_sodium_and_iris_client_lock(self):
+        lock = json.loads(fetch.LOCK.read_text(encoding="utf8"))
+        self.assertNotIn("embeddium", lock)
+        for key, project in (("sodium", "/AANobbMI/"), ("iris", "/YL57xq9U/")):
+            entry = lock[key]
+            self.assertEqual(entry["side"], "client")
+            self.assertIn(project, entry["url"])
+            self.assertEqual(len(entry["sha512"]), 128)
+            self.assertTrue(fetch.valid_url(entry["url"]))
 
     def test_reject_invalid_sha512_and_mismatched_modrinth_names(self):
         entry = json.loads(fetch.LOCK.read_text(encoding="utf8"))["wick"]

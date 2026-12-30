@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import java.lang.reflect.Method;
 import net.minecraft.client.CloudStatus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.DimensionSpecialEffects;
@@ -25,26 +26,25 @@ import net.neoforged.neoforge.client.event.RegisterDimensionSpecialEffectsEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
 /**
- * Pure client-side, zero-Mixin Overworld cloud replacement compatible with vanilla, Embeddium, and Sky Aesthetics:
- * 1. Registers Overworld {@link DimensionSpecialEffects} with {@code cloudLevel = Float.NaN} (paired with our
- *    {@code stellaris/sky_aesthetics/earth.json} {@code "cloud": false} override) so blocky Lego clouds stay off.
- * 2. Renders a gently arched, dual-layer parallax high-altitude altocumulus & cirrus canopy in {@code AFTER_SKY}
- *    using {@code RENDERTYPE_TRANSLUCENT_SHADER} (zero {@code alpha < 0.1} hard cutoff, smooth horizon feathering)
- *    with per-vertex sun-direction forward scattering:
- *    - Sculpted sunlit alabaster clouds by day
- *    - Molten amber-gold & coral-rose solar rim-lit clouds fading into twilight mauve at dawn/sunset
- *    - Gossamer-thin moonlit silver-indigo wisps at night so the cosmic nebula & ringed giant shine cleanly through
- *    - Thickens smoothly into atmospheric storm decks during rain
+ * Pure client-side, zero-Mixin Overworld cloud system compatible with Vanilla, Sodium, and Iris:
+ * 1. Registers Overworld {@link DimensionSpecialEffects} with {@code cloudLevel = Float.NaN} so blocky vanilla clouds stay off.
+ * 2. Automatically yields when an Iris shaderpack is active (so {@code Sencly-Aero-Shaders}'s GLSL raymarched 3D
+ *    volumetric clouds render without double-cloud overlap).
+ * 3. In shader-off mode, renders a genuine multi-slice 3D parallax Perlin-Worley cumulus stack (6 altitude slices in
+ *    FANCY, 3 in FAST) with sunlit alabaster crowns, skylight-blue shadowed undersides, solar Mie silver-lining rims,
+ *    and a separate stratospheric ice-crystal cirrus canopy.
  */
 @EventBusSubscriber(modid = "sencly", value = Dist.CLIENT)
 public final class OverworldCloudEffects extends DimensionSpecialEffects {
+    private static final ResourceLocation CUMULUS_TEX =
+        ResourceLocation.fromNamespaceAndPath("sencly", "textures/sky/cumulus_volume.png");
     private static final ResourceLocation CIRRUS_TEX =
         ResourceLocation.fromNamespaceAndPath("sencly", "textures/sky/cirrus_clouds.png");
 
-    private static final int RINGS = 10;
+    private static final int RINGS = 11;
     private static final int SECTORS = 48;
-    private static final float[] RING_FRAC = { 0.00f, 0.10f, 0.21f, 0.33f, 0.46f, 0.59f, 0.72f, 0.84f, 0.93f, 1.00f };
-    private static final float[] RING_ALPHA = { 1.00f, 1.00f, 0.99f, 0.96f, 0.88f, 0.74f, 0.54f, 0.30f, 0.11f, 0.00f };
+    private static final float[] RING_FRAC = { 0.00f, 0.09f, 0.19f, 0.30f, 0.42f, 0.54f, 0.66f, 0.77f, 0.87f, 0.95f, 1.00f };
+    private static final float[] RING_ALPHA = { 1.00f, 1.00f, 0.99f, 0.97f, 0.91f, 0.80f, 0.64f, 0.42f, 0.20f, 0.06f, 0.00f };
     private static final float[] COS = new float[SECTORS + 1];
     private static final float[] SIN = new float[SECTORS + 1];
     static {
@@ -55,24 +55,53 @@ public final class OverworldCloudEffects extends DimensionSpecialEffects {
         }
     }
 
+    private static volatile boolean irisChecked;
+    private static Object irisInstance;
+    private static Method irisInUse;
+
+    private static boolean isIrisShaderActive() {
+        if (!irisChecked) {
+            irisChecked = true;
+            try {
+                Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+                irisInstance = api.getMethod("getInstance").invoke(null);
+                irisInUse = api.getMethod("isShaderPackInUse");
+            } catch (Throwable ignored) {
+                irisInstance = null;
+                irisInUse = null;
+            }
+        }
+        if (irisInstance == null || irisInUse == null) return false;
+        try {
+            return Boolean.TRUE.equals(irisInUse.invoke(irisInstance));
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     private static final class CloudPass extends RenderStateShard {
-        private CloudPass() { super("sencly_cirrus_clouds", () -> {}, () -> {}); }
-        static final RenderType TYPE = RenderType.create(
-            "sencly_cirrus_clouds",
-            DefaultVertexFormat.BLOCK,
-            VertexFormat.Mode.QUADS,
-            65536,
-            false,
-            false,
-            RenderType.CompositeState.builder()
-                .setShaderState(RENDERTYPE_TRANSLUCENT_SHADER)
-                .setTextureState(new TextureStateShard(CIRRUS_TEX, true, false))
-                .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
-                .setLightmapState(LIGHTMAP)
-                .setDepthTestState(NO_DEPTH_TEST)
-                .setWriteMaskState(COLOR_WRITE)
-                .setCullState(NO_CULL)
-                .createCompositeState(false));
+        private CloudPass() { super("sencly_volumetric_clouds", () -> {}, () -> {}); }
+        static final RenderType CUMULUS = build("sencly_cumulus_volume", CUMULUS_TEX);
+        static final RenderType CIRRUS = build("sencly_cirrus_clouds", CIRRUS_TEX);
+
+        private static RenderType build(String name, ResourceLocation tex) {
+            return RenderType.create(
+                name,
+                DefaultVertexFormat.BLOCK,
+                VertexFormat.Mode.QUADS,
+                65536,
+                false,
+                false,
+                RenderType.CompositeState.builder()
+                    .setShaderState(RENDERTYPE_TRANSLUCENT_SHADER)
+                    .setTextureState(new TextureStateShard(tex, true, false))
+                    .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                    .setLightmapState(LIGHTMAP)
+                    .setDepthTestState(NO_DEPTH_TEST)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .setCullState(NO_CULL)
+                    .createCompositeState(false));
+        }
     }
 
     private OverworldCloudEffects() {
@@ -97,6 +126,7 @@ public final class OverworldCloudEffects extends DimensionSpecialEffects {
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void renderAfterSky(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY) return;
+        if (isIrisShaderActive()) return;
         var mc = Minecraft.getInstance();
         var level = mc.level;
         if (level == null || level.dimension() != Level.OVERWORLD) return;
@@ -113,44 +143,43 @@ public final class OverworldCloudEffects extends DimensionSpecialEffects {
         float sunY = (float) Math.cos(sunAngle);
         float day = smoothstep(-0.10f, 0.24f, sunY);
         float night = 1.0f - day;
-        // Sunset/sunrise warm band peaks right near the horizon
-        float dusk = (float) Math.exp(-Math.pow((sunY - 0.01) / 0.16, 2.0)) * (1.0f - rain * 0.72f);
+        float dusk = (float) Math.exp(-Math.pow((sunY - 0.02) / 0.15, 2.0)) * (1.0f - rain * 0.75f);
         float storm = Math.min(1.0f, rain * 0.78f + thunder * 0.35f);
 
-        // Two-pole atmospheric color model (anti-solar sky-lit side vs sunward forward-scattered side):
-        // Day: crisp alabaster-white + soft cool sky tint on anti-solar side
-        // Dusk: luminous amber-gold toward sun, warm rose-peach mid-sky, twilight mauve-violet opposite sun
-        // Night: delicate moonlit silver-indigo veil
-        float coolR = Mth.lerp(day, 0.50f, 0.93f);
-        float coolG = Mth.lerp(day, 0.58f, 0.96f);
-        float coolB = Mth.lerp(day, 0.84f, 1.00f);
+        // Two-pole volumetric lighting palette:
+        // - Sunlit top/crown: crisp snow-ivory by day, blazing golden-peach at sunset, pale moon-silver at night
+        // - Shadowed cloud underside: airy cerulean skylight blue by day, warm rose-plum at sunset, deep slate at night
+        float topR = Mth.lerp(day, 0.56f, 1.00f);
+        float topG = Mth.lerp(day, 0.66f, 0.995f);
+        float topB = Mth.lerp(day, 0.88f, 0.985f);
 
-        float warmR = Mth.lerp(day, 0.62f, 1.00f);
-        float warmG = Mth.lerp(day, 0.70f, 0.99f);
-        float warmB = Mth.lerp(day, 0.94f, 0.98f);
+        float botR = Mth.lerp(day, 0.34f, 0.71f);
+        float botG = Mth.lerp(day, 0.42f, 0.80f);
+        float botB = Mth.lerp(day, 0.64f, 0.95f);
 
-        // Twilight gradient across the dome (mauve-rose away from sun -> blazing coral-gold toward sun)
-        coolR = Mth.lerp(dusk * 0.80f, coolR, 0.74f);
-        coolG = Mth.lerp(dusk * 0.80f, coolG, 0.56f);
-        coolB = Mth.lerp(dusk * 0.80f, coolB, 0.76f);
+        // Sunset & sunrise vivid under-illumination (golden solar rim, rose-mauve anti-solar shadow)
+        topR = Mth.lerp(dusk * 0.92f, topR, 1.00f);
+        topG = Mth.lerp(dusk * 0.92f, topG, 0.76f);
+        topB = Mth.lerp(dusk * 0.92f, topB, 0.50f);
 
-        warmR = Mth.lerp(dusk * 0.92f, warmR, 1.00f);
-        warmG = Mth.lerp(dusk * 0.92f, warmG, 0.70f);
-        warmB = Mth.lerp(dusk * 0.92f, warmB, 0.44f);
+        botR = Mth.lerp(dusk * 0.84f, botR, 0.62f);
+        botG = Mth.lerp(dusk * 0.84f, botG, 0.44f);
+        botB = Mth.lerp(dusk * 0.84f, botB, 0.60f);
 
         // Storm darkening
-        float stormLum = Mth.lerp(day, 0.22f, 0.56f);
-        coolR = Mth.lerp(storm, coolR, stormLum * 0.90f);
-        coolG = Mth.lerp(storm, coolG, stormLum * 0.95f);
-        coolB = Mth.lerp(storm, coolB, stormLum * 1.08f);
-        warmR = Mth.lerp(storm, warmR, stormLum * 0.98f);
-        warmG = Mth.lerp(storm, warmG, stormLum * 1.00f);
-        warmB = Mth.lerp(storm, warmB, stormLum * 1.06f);
+        float stormTop = Mth.lerp(day, 0.24f, 0.62f);
+        float stormBot = Mth.lerp(day, 0.14f, 0.38f);
+        topR = Mth.lerp(storm, topR, stormTop * 0.92f);
+        topG = Mth.lerp(storm, topG, stormTop * 0.96f);
+        topB = Mth.lerp(storm, topB, stormTop * 1.05f);
+        botR = Mth.lerp(storm, botR, stormBot * 0.88f);
+        botG = Mth.lerp(storm, botG, stormBot * 0.94f);
+        botB = Mth.lerp(storm, botB, stormBot * 1.08f);
 
-        // Sculpted vivid clouds by day & sunset; ultra-clean gossamer wisps at night so the cosmos shines cleanly
-        float baseAlpha = Mth.lerp(day, 0.14f, 0.92f);
-        baseAlpha = Math.max(baseAlpha, dusk * 0.88f);
-        baseAlpha = Mth.lerp(rain, baseAlpha, Mth.lerp(day, 0.54f, 0.94f));
+        // Crisp cumulus by day & sunset; ultra-clean wisps at night so ringed giant & nebula stay crystal-clear
+        float deckAlpha = Mth.lerp(day, 0.10f, 0.92f);
+        deckAlpha = Math.max(deckAlpha, dusk * 0.86f);
+        deckAlpha = Mth.lerp(rain, deckAlpha, Mth.lerp(day, 0.46f, 0.94f));
 
         Vec3 cam = event.getCamera().getPosition();
         double time = (level.getGameTime() % 240000L) + partial;
@@ -165,27 +194,61 @@ public final class OverworldCloudEffects extends DimensionSpecialEffects {
             RenderSystem.setShaderFogEnd(Float.MAX_VALUE);
             pose.mulPose(event.getModelViewMatrix());
             PoseStack.Pose mat = pose.last();
-            VertexConsumer out = buffers.getBuffer(CloudPass.TYPE);
 
-            // Lower sculpted altocumulus/cirrus deck
-            drawCanopy(out, mat, cam.x, cam.z, 26.0f, 24.5f, 104.0f,
-                138.0, time * 0.048, time * 0.020,
-                sunX, sunY, dusk, coolR, coolG, coolB, warmR, warmG, warmB, baseAlpha);
-
-            // Higher stratospheric cirrus veil in FANCY mode for genuine 3D parallax depth
+            // 1) Farthest: high stratospheric ice-crystal cirrus ribbons (drawn behind cumulus deck)
             if (mode == CloudStatus.FANCY) {
-                float uCoolR = Mth.lerp(0.22f, coolR, 0.90f);
-                float uCoolG = Mth.lerp(0.22f, coolG, 0.93f);
-                float uCoolB = Mth.lerp(0.22f, coolB, 1.00f);
-                float uWarmR = Mth.lerp(0.20f, warmR, 1.00f);
-                float uWarmG = Mth.lerp(0.20f, warmG, 0.88f);
-                float uWarmB = Mth.lerp(0.20f, warmB, 0.78f);
-                drawCanopy(out, mat, cam.x, cam.z, 36.0f, 32.5f, 108.0f,
-                    210.0, -time * 0.026 + 74.0, time * 0.028 + 132.0,
-                    sunX, sunY, dusk * 0.85f, uCoolR, uCoolG, uCoolB, uWarmR, uWarmG, uWarmB,
-                    baseAlpha * (0.44f + 0.08f * night));
+                VertexConsumer cirrusOut = buffers.getBuffer(CloudPass.CIRRUS);
+                float cR = Mth.lerp(0.25f, topR, 0.96f);
+                float cG = Mth.lerp(0.25f, topG, 0.98f);
+                float cB = Mth.lerp(0.25f, topB, 1.00f);
+                float cCoolR = Mth.lerp(0.45f, botR, cR);
+                float cCoolG = Mth.lerp(0.45f, botG, cG);
+                float cCoolB = Mth.lerp(0.45f, botB, cB);
+                drawCanopy(cirrusOut, mat, cam.x, cam.z, 44.0f, 38.0f, 118.0f,
+                    225.0, -time * 0.022 + 54.0, time * 0.024 + 118.0,
+                    sunX, sunY, dusk * 0.88f, cCoolR, cCoolG, cCoolB, cR, cG, cB,
+                    Math.min(0.75f, deckAlpha * (0.48f + 0.14f * night)));
+                buffers.endBatch(CloudPass.CIRRUS);
             }
-            buffers.endBatch(CloudPass.TYPE);
+
+            // 2) Multi-slice 3D volumetric cumulus stack (far-to-near: top sunlit crown -> shadowed base belly)
+            int slices = mode == CloudStatus.FANCY ? 6 : 3;
+            VertexConsumer cumOut = buffers.getBuffer(CloudPass.CUMULUS);
+            double driftX = time * 0.044;
+            double driftZ = time * 0.018;
+            float baseApex = 20.5f;
+            float thickness = 8.4f;
+            for (int i = slices - 1; i >= 0; i--) {
+                float h = slices == 1 ? 0.5f : (float) i / (float) (slices - 1);
+                // Vertical dome altitude creates genuine 3D parallax silhouettes when looking across the sky
+                float apexY = baseApex + h * thickness;
+                float domeDrop = apexY - 1.4f;
+                // Subtle sunward volumetric lean + tapering crown scale gives billowing 3D cauliflower turrets
+                double sliceTile = 152.0 - h * 5.5;
+                double sunShiftX = sunX * h * 1.45;
+                double sunShiftZ = 0.25 * h;
+
+                // Vertical light attenuation: shadowed cool base (h=0) -> blazing sunlit alabaster crown (h=1)
+                float vLit = smoothstep(0.0f, 1.0f, h);
+                float sliceCoolR = Mth.lerp(vLit * 0.78f, botR, topR);
+                float sliceCoolG = Mth.lerp(vLit * 0.78f, botG, topG);
+                float sliceCoolB = Mth.lerp(vLit * 0.78f, botB, topB);
+
+                float sliceWarmR = Mth.lerp(0.32f + vLit * 0.68f, botR, topR);
+                float sliceWarmG = Mth.lerp(0.32f + vLit * 0.68f, botG, topG);
+                float sliceWarmB = Mth.lerp(0.32f + vLit * 0.68f, botB, topB);
+
+                // Per-slice density weight: full core in lower-mid body, feathery translucent crown turrets
+                float densityProfile = 0.44f + 0.16f * (float) Math.sin(h * Math.PI);
+                if (slices == 3) densityProfile *= 1.42f;
+                float sliceAlpha = Mth.clamp(deckAlpha * densityProfile, 0.0f, 0.88f);
+
+                drawCanopy(cumOut, mat, cam.x, cam.z, apexY, domeDrop, 112.0f,
+                    sliceTile, driftX + sunShiftX, driftZ + sunShiftZ,
+                    sunX, sunY, dusk * (0.65f + 0.35f * vLit),
+                    sliceCoolR, sliceCoolG, sliceCoolB, sliceWarmR, sliceWarmG, sliceWarmB, sliceAlpha);
+            }
+            buffers.endBatch(CloudPass.CUMULUS);
         } finally {
             RenderSystem.setShaderFogStart(oldFogStart);
             RenderSystem.setShaderFogEnd(oldFogEnd);
@@ -203,9 +266,8 @@ public final class OverworldCloudEffects extends DimensionSpecialEffects {
                                    float layerAlpha) {
         if (layerAlpha <= 0.01f) return;
 
-        // 0.10x stratosphere parallax so clouds glide majestically overhead
-        double baseU = (camX * 0.10 + driftX) / tileScale;
-        double baseV = (camZ * 0.10 + driftZ) / tileScale;
+        double baseU = (camX * 0.095 + driftX) / tileScale;
+        double baseV = (camZ * 0.095 + driftZ) / tileScale;
         baseU -= Math.floor(baseU);
         baseV -= Math.floor(baseV);
 
@@ -249,13 +311,12 @@ public final class OverworldCloudEffects extends DimensionSpecialEffects {
         float sunAlign = Mth.clamp((x * sunX + y * sunY) * invLen, -1.0f, 1.0f);
         float hemi = 0.5f + 0.5f * sunAlign;
         float forward = Math.max(0.0f, sunAlign);
-        float mie = forward * forward * forward;
+        float mie = forward * forward * forward * forward;
 
-        // Smooth solar gradient + bright golden forward-scatter halo near sunrise/sunset
-        float warmMix = Mth.clamp(hemi * 0.72f + mie * 0.48f, 0.0f, 1.0f);
-        float rf = Mth.lerp(warmMix, coolR, warmR) + mie * dusk * 0.14f;
-        float gf = Mth.lerp(warmMix, coolG, warmG) + mie * dusk * 0.10f;
-        float bf = Mth.lerp(warmMix, coolB, warmB) + mie * dusk * 0.04f;
+        float warmMix = Mth.clamp(hemi * 0.68f + mie * 0.56f, 0.0f, 1.0f);
+        float rf = Mth.lerp(warmMix, coolR, warmR) + mie * (0.08f + dusk * 0.18f);
+        float gf = Mth.lerp(warmMix, coolG, warmG) + mie * (0.08f + dusk * 0.11f);
+        float bf = Mth.lerp(warmMix, coolB, warmB) + mie * (0.07f + dusk * 0.03f);
 
         int r = Mth.clamp((int) (rf * 255f), 0, 255);
         int g = Mth.clamp((int) (gf * 255f), 0, 255);

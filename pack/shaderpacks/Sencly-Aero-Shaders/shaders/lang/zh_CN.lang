@@ -1,0 +1,42 @@
+profile.LOW=流畅工业（高帧率）
+profile.MEDIUM=航天标准（推荐）
+profile.HIGH=极致天穹（影院画质）
+
+screen.CLOUDS_SCREEN=3D 体积云与大气
+screen.LIGHTING_SCREEN=光照、阴影与材质
+screen.POST_SCREEN=泛光与航天调色
+
+option.CLOUD_STEPS=体积云步进精度
+option.CLOUD_STEPS.comment=光线步进采样步数。越高云层立体轮廓越细腻，低配可调至 14。
+option.CLOUD_LIGHT_STEPS=云层散射光照步数
+option.CLOUD_LIGHT_STEPS.comment=向太阳方向采样云体自阴影与银边散射的步数。
+option.CLOUD_COVERAGE=积云覆盖率
+option.CLOUD_COVERAGE.comment=调节主世界晴天积云的疏密程度（雨天会自动加厚）。
+option.CLOUD_ALTITUDE=云底高度偏移
+option.CLOUD_ALTITUDE.comment=调节主世界体积云层的海拔基准高度。
+option.CIRRUS_ENABLED=高空冰晶卷云
+option.CIRRUS_ENABLED.comment=开启 760m 高空丝缕状卷云层，增强平流层景深。
+
+option.shadowMapResolution=阴影贴图分辨率
+option.shadowMapResolution.comment=实时太阳阴影精细度。标准 2048，厂区低配可调 1024。
+option.shadowDistance=阴影渲染距离
+option.shadowDistance.comment=实时阴影覆盖半径（方块）。适当增大可完整覆盖巨构投影。
+option.SHADOW_SOFTNESS=软阴影柔化度
+option.SHADOW_SOFTNESS.comment=Vogel 圆盘柔化采样半径。
+option.SSAO_ENABLED=环境光遮蔽 (SSAO)
+option.SSAO_ENABLED.comment=增强白橙工业机器接缝、平台与钢架的立体接触暗部。
+option.CERAMIC_SPECULAR=白橙瓷面与钛钢高光
+option.CERAMIC_SPECULAR.comment=为天书工程陶瓷外壳与金属构件提供洁净的方向高光与雨天微润反射。
+option.WATER_CLOUDS=水面反射体积云
+option.WATER_CLOUDS.comment=在水体 Fresnel 反射中同步映出天空与 3D 积云。
+
+option.BLOOM_STRENGTH=选择性 HDR 泛光强度
+option.BLOOM_STRENGTH.comment=仅对等离子青核心、安全橙灯带、奇点环、人造恒星与太阳触发克制泛光。
+option.BLOOM_THRESHOLD=泛光触发阈值
+option.BLOOM_THRESHOLD.comment=阈值越高越能保持暖瓷白工业外壳纯净不过曝。
+option.EMISSIVE_BOOST=自发光能量增强
+option.EMISSIVE_BOOST.comment=提升等离子导管、六色矩阵、奇点环吸积盘与太空电梯能量轨亮度。
+option.EXPOSURE=整体曝光
+option.EXPOSURE.comment=调节画面整体明暗基准。
+option.SATURATION=色彩鲜活度
+option.SATURATION.comment=微调蓝天、晚霞与白橙工业的色彩张力。

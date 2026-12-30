@@ -25,7 +25,7 @@ RUNTIME = Path(os.getenv("SENCLY_SERVER", b.CACHE / "server-21.1.211")).resolve(
 OLD = b.CACHE / ("legacy-" + BASE[:7])
 JAVA = b.JDK / "bin/java.exe"
 JAVAC = b.JDK / "bin/javac.exe"
-CLIENT_ONLY = {"embeddium", "appleskin", "mousetweaks", "controlling", "searchables",
+CLIENT_ONLY = {"sodium", "iris", "appleskin", "mousetweaks", "controlling", "searchables",
                "moreoverlays", "jecharacters", "jeresources", "findme",
                "athena", "modernui", "immediatelyfast", "entityculling", "wick"}
 MAX_LOG = 3800
@@ -295,11 +295,12 @@ def client(dst, actor, port, opening):
         if not fml.exists():
             fml.write_text("earlyWindowControl = false\n", encoding="utf8")
     if heap:
-        renderer = dst / "config/embeddium-options.json"
+        renderer = dst / "config/sodium-options.json"
         if not renderer.exists():
-            renderer.write_text(json.dumps({"advanced": {"use_advanced_staging_buffers": False,
+            renderer.write_text(json.dumps({"advanced": {"enable_memory_tracing": False,
                                                           "cpu_render_ahead_limit": 1},
                                             "performance": {"chunk_builder_threads": 1}}), encoding="utf8")
+        (dst / "config/iris.properties").write_text("enableShaders=false\nshaderPack=\n", encoding="utf8")
     user = ("Freighter", "Navigator")[actor]
     variables = {"natives_directory": dst / "natives", "launcher_name": "LocalTrial", "launcher_version": "1",
                  "classpath": os.pathsep.join(map(str, b.libraries(profile) + [local])), "version_name": local.stem,

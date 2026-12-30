@@ -139,6 +139,8 @@ def install_pack_files(folder, options):
     check_pack_stage(folder)
     shutil.copytree(PACK / "config", folder / "config", dirs_exist_ok=True)
     shutil.copytree(PACK / "kubejs", folder / "kubejs", dirs_exist_ok=True)
+    if (PACK / "shaderpacks").is_dir():
+        shutil.copytree(PACK / "shaderpacks", folder / "shaderpacks", dirs_exist_ok=True)
     keys = (PACK / "keybindings.txt").read_text(encoding="utf8").strip()
     (folder / "options.txt").write_text(options.rstrip() + "\ntutorialStep:none\n" + keys + "\n", encoding="utf8")
 

@@ -57,7 +57,10 @@ def bundle(verified=None):
         if not folder.exists():
             continue
         for path in sorted(folder.rglob("*")):
-            if path.is_file() and path.suffix in {".java", ".mcmeta", ".toml", ".json", ".snbt", ".txt", ".js", ".png", ".ogg"}:
+            if path.is_file() and path.suffix in {
+                ".java", ".mcmeta", ".toml", ".json", ".snbt", ".txt", ".js", ".png", ".ogg",
+                ".properties", ".fsh", ".vsh", ".glsl", ".lang", ".md",
+            }:
                 files.append(path)
     archive("source", [(path, path.relative_to(ROOT).as_posix()) for path in files])
 

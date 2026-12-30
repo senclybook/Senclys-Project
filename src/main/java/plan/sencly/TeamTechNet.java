@@ -126,7 +126,7 @@ public final class TeamTechNet {
         }
         String localTitle() {
             if (personal()) return tr("perk." + title, col + 1).getString();
-            if (infinite()) return Component.translatable(title).getString() + " Lv." + rank;
+            if (infinite()) return Component.translatable(title).getString() + " " + rank + " 级";
             return Component.translatable(title).getString();
         }
         String localDetail() {
@@ -317,15 +317,17 @@ public final class TeamTechNet {
             int[] req = new int[]{0, 0, 0, 0, 0, nextCost};
             String targetKey = "inf:" + track.id;
             int[] paid = overview.paidFor(targetKey);
-            boolean ready = infReady && lvl < InfiniteTech.MAX_LEVEL;
+            boolean capped = lvl >= InfiniteTech.MAX_LEVEL;
+            boolean ready = infReady && !capped;
             int qSlot = overview.queueIndex(targetKey);
             int permille = overview.progressPermille(targetKey, req);
-            String bonusText = "+" + track.bonusPercent(lvl) + "% → +" + track.bonusPercent(lvl + 1) + "%";
+            String bonusText = "+" + track.bonusPercent(lvl) + "%"
+                + (capped ? "" : " → +" + track.bonusPercent(lvl + 1) + "%");
             nodes.add(new Node(targetKey, track.titleKey(), List.of(InfiniteTech.GATE), bonusText, track.icon,
                 CAT_INFINITE, lvl, infIdx / 2, infIdx % 2,
                 req[0], req[1], req[2], req[3], req[4], req[5],
                 paid[0], paid[1], paid[2], paid[3], paid[4], paid[5],
-                qSlot, permille, false, ready));
+                qSlot, capped ? 1000 : permille, capped, ready));
             infIdx++;
         }
         var tel = overview.telemetry();

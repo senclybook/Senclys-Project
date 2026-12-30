@@ -15,6 +15,8 @@ public final class StudyOrders {
         }
         public String gate(){return ProductionPolicy.minimum(product);}
         public boolean needsTower(){return !gate().isEmpty();}
+        /** One formed tier at 20 TPS. Round once, only for display. */
+        public int perMinuteTenths(){return (12_000 * OUTPUT_COUNT + ticks / 2) / ticks;}
     }
 
     public static final List<Batch> ALL=List.of(

@@ -72,12 +72,12 @@ public final class PersonalTech {
 
     public record Tier(String matrix, int cost) {}
     public static final List<Tier> TIERS = List.of(
-            new Tier("power_data", 60),
-            new Tier("material_data", 120),
-            new Tier("fabrication_data", 180),
-            new Tier("routing_data", 240),
-            new Tier("orbital_data", 320),
-            new Tier("deep_space_data", 480));
+            new Tier("power_data", 16),
+            new Tier("material_data", 24),
+            new Tier("fabrication_data", 32),
+            new Tier("routing_data", 36),
+            new Tier("orbital_data", 40),
+            new Tier("deep_space_data", 48));
 
     public record Node(Track track, int rank) {
         public String id() { return track.id + "_" + rank; }
@@ -138,7 +138,7 @@ public final class PersonalTech {
                 Node next = new Node(track, level + 1);
                 String command = "/" + ROOT + " unlock " + next.id();
                 player.sendSystemMessage(tr("perk.next",track.title(level+1),track.effect(level),track.effect(level+1),
-                        Component.translatable("item.sencly."+next.tier().matrix),next.tier().cost,command)
+                        Component.translatable("item.sencly."+next.tier().matrix),Research.personalDue(player, next),command)
                         .withStyle(s -> s.withClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, command))));
             }
         }
@@ -167,10 +167,11 @@ public final class PersonalTech {
         if (attribute == null || item == null) return fail(player,tr("perk.missing"));
         var slots = new ArrayList<>(player.getInventory().items);
         slots.addAll(player.getInventory().offhand);
-        if (!pay(slots, item, tier.cost))
-            return fail(player,tr("perk.short",item.getDescription(),tier.cost));
+        int due = Research.personalDue(player, node);
+        if (!pay(slots, item, due))
+            return fail(player,tr("perk.short",item.getDescription(),due));
         save(data, node);
-        Research.personalChanged(player);
+        Research.personalChanged(player, node.id());
         refreshTeam(player);
         player.getInventory().setChanged();
         player.containerMenu.broadcastChanges();

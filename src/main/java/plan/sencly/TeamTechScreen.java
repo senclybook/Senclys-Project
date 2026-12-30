@@ -286,13 +286,17 @@ public final class TeamTechScreen extends Screen {
         return Math.max(120, width - 8 - rightReserve - vpLeft());
     }
 
+    private float zoomFloor() {
+        return tab == CAT_INFINITE ? 0.45f : 0.55f;
+    }
+
     private float defaultZoom() {
         int expW = expectedVpWidth();
         int expH = Math.max(100, vpBottom() - vpTop());
         if (tab == CAT_INFINITE) {
-            float zx = (expW - 18f) / (float) (TreeLayout.INF_COL_STEP + TreeLayout.INF_W + 24);
+            float zx = (expW - 12f) / (float) (TreeLayout.INF_COL_STEP + TreeLayout.INF_W);
             float zy = (expH - 20f) / (float) (TreeLayout.INF_ROW_STEP + TreeLayout.INF_H + 44);
-            return Math.clamp(Math.min(zx, zy), 0.58f, 0.94f);
+            return Math.clamp(Math.min(zx, zy), zoomFloor(), 0.94f);
         }
         if (tab == CAT_PERSONAL) {
             float zy = (expH - 16f) / (float) (4 * TreeLayout.PERK_ROW_STEP + TreeLayout.PERK_H + 34);
@@ -312,8 +316,11 @@ public final class TeamTechScreen extends Screen {
             focusInitialCamera(true);
         } else {
             // Re-adapt zoom cleanly when the user changes GUI scale or window size
-            targetZoom = Math.clamp(targetZoom, 0.55f, 1.45f);
-            if (width < 480 && targetZoom > 0.82f) {
+            targetZoom = Math.clamp(targetZoom, zoomFloor(), 1.45f);
+            if (tab == CAT_INFINITE) {
+                targetZoom = zoom = baseZoom;
+                focusInitialCamera(true);
+            } else if (width < 480 && targetZoom > 0.82f) {
                 targetZoom = baseZoom;
                 zoom = baseZoom;
             }
@@ -456,6 +463,10 @@ public final class TeamTechScreen extends Screen {
             targetCamX = 4 + halfVpWorld;
             targetCamY = 24 + 2.0 * TreeLayout.PERK_ROW_STEP + TreeLayout.PERK_H * 0.5;
         } else {
+            if ((TreeLayout.INF_COL_STEP + TreeLayout.INF_W) * targetZoom > expectedVpWidth() && selected() != null) {
+                focusNode(selected(), instant);
+                return;
+            }
             targetCamX = 20 + TreeLayout.INF_COL_STEP * 0.5 + TreeLayout.INF_W * 0.5;
             targetCamY = 24 + TreeLayout.INF_ROW_STEP * 0.5 + TreeLayout.INF_H * 0.5;
         }
@@ -505,7 +516,7 @@ public final class TeamTechScreen extends Screen {
         double beforeWX = screenToWorldX(mx);
         double beforeWY = screenToWorldY(my);
         float factor = dy > 0 ? 1.12f : (1f / 1.12f);
-        targetZoom = Math.clamp(targetZoom * factor, 0.55f, 1.45f);
+        targetZoom = Math.clamp(targetZoom * factor, zoomFloor(), 1.45f);
         zoom = targetZoom;
         double afterWX = screenToWorldX(mx);
         double afterWY = screenToWorldY(my);
@@ -757,6 +768,12 @@ public final class TeamTechScreen extends Screen {
         return String.format(Locale.ROOT, "%.1f", tenths / 10.0);
     }
 
+    // A first batch has just come out of the same station that will now consume it.
+    // Its last minute of production says nothing about the time to process the stock in hand.
+    private boolean benchPreview(Node n) {
+        return !n.active() && !n.done() && n.id().equals("energy") && view.poweredLabs() == 0;
+    }
+
     /** Real per-color bottleneck ETA based on active labs, factory production telemetry, or single-tower StudyOrders rates. */
     private EtaEstimate estimateEta(Node n) {
         if (n.done()) return new EtaEstimate(0, -1, 0, false, false);
@@ -769,13 +786,17 @@ public final class TeamTechScreen extends Screen {
             int br = (bc >= 0 && bc < 6) ? view.colorRateTenths()[bc] : 0;
             return new EtaEstimate(view.activeEtaSeconds(), bc, br, true, false);
         }
+        if (benchPreview(n)) {
+            int ticks = 2 * plan.sencly.research.Research.TICKS_PER_MATRIX;
+            return new EtaEstimate((rem[0] * ticks + 19) / 20, 0, 12000 / ticks, false, false);
+        }
         int maxSec = 0, bottleneck = -1, bRate = 0;
         boolean usedFactory = false;
         int labCapT = view.potentialRatePerMinTenths() > 0 ? view.potentialRatePerMinTenths() : Integer.MAX_VALUE;
         for (int c = 0; c < 6; c++) {
             if (rem[c] <= 0) continue;
             int prodT = view.colorProdPerMin()[c] * 10;
-            int baseT = plan.sencly.research.Research.BASELINE_TOWER_RATE_TENTHS[c];
+            int baseT = plan.sencly.research.Research.baselineRateTenths(c);
             int effT;
             boolean fromFactory;
             if (prodT > 0) {
@@ -800,6 +821,22 @@ public final class TeamTechScreen extends Screen {
     private void drawPerColorPips(GuiGraphics g, int[] counts, int x, int y, int maxW, boolean muted, int textCol, boolean allowWrap) {
         int px = x, py = y;
         int limit = x + maxW;
+        if (!allowWrap) {
+            int needed = 0, colors = 0;
+            for (int count : counts) if (count > 0) {
+                needed += 12 + font.width(compactCount(count));
+                colors++;
+            }
+            // A narrow summary must still represent every remaining color.
+            if (needed - 2 > maxW && colors > 0) {
+                int step = Math.min(12, maxW / colors);
+                for (int i = 0; i < counts.length; i++) if (counts[i] > 0) {
+                    drawMatrixPip(g, px, y + 1, MATRIX_COLORS[i], muted);
+                    px += step;
+                }
+                return;
+            }
+        }
         for (int i = 0; i < 6; i++) {
             if (counts[i] <= 0) continue;
             String num = compactCount(counts[i]);
@@ -1235,7 +1272,8 @@ public final class TeamTechScreen extends Screen {
         int x0 = 20, y0 = 10, totalW = TreeLayout.INF_COL_STEP + TreeLayout.INF_W;
         g.fill(x0, y0 + 13, x0 + totalW, y0 + 14, withAlpha(unlocked ? AERO_CYAN : AMBER, 130));
         g.fill(x0, y0 + 2, x0 + 3, y0 + 11, unlocked ? AERO_CYAN : AMBER);
-        fit(g, Component.translatable("infinite.sencly.banner"), x0 + 8, y0 + 2, totalW - 10, unlocked ? AERO_CYAN : AMBER);
+        fit(g, unlocked ? tr("tech.hint_infinite") : Component.translatable("infinite.sencly.banner"),
+            x0 + 8, y0 + 2, totalW - 10, unlocked ? AERO_CYAN : AMBER);
     }
 
     /** Orthogonal holographic conduit connecting parent right-port → child left-port with animated pulse packets. */
@@ -1406,7 +1444,11 @@ public final class TeamTechScreen extends Screen {
 
         // Second row: Live progress bar + per-color remaining pips (NEVER summed total!)
         if (n.active() || n.hasPartialProgress()) {
-            int barX = tx, barY = y + 21, barW = tw - 4;
+            int[] remaining = n.remaining();
+            int colors = 0;
+            for (int amount : remaining) if (amount > 0) colors++;
+            boolean twoLines = colors >= 4;
+            int barX = tx, barY = y + (twoLines ? 17 : 21), barW = tw - 4;
             g.fill(barX, barY, barX + barW, barY + 4, 0xCC060E18);
             int fillW = Math.max(2, barW * n.progressPermille() / 1000);
             int barCol = n.active() ? (view.waitingMatrixMask() != 0 ? AMBER : AERO_ORANGE) : AERO_CYAN;
@@ -1416,7 +1458,8 @@ public final class TeamTechScreen extends Screen {
                 if (sh < barX + fillW) g.fill(sh, barY, Math.min(barX + fillW, sh + 7), barY + 4, 0x99FFFFFF);
             }
             // Show exact remaining count PER matrix color (never lumped together!)
-            drawPerColorPips(g, n.remaining(), tx, y + 29, tw, false, n.active() ? 0xFFEAF6FF : FAINT);
+            drawPerColorPips(g, remaining, tx, y + (twoLines ? 21 : 29), tw, false,
+                n.active() ? 0xFFEAF6FF : FAINT, twoLines);
         } else {
             int colors = 0;
             for (int v : n.req()) if (v > 0) colors++;
@@ -1469,7 +1512,7 @@ public final class TeamTechScreen extends Screen {
         g.renderOutline(ix, iy, 24, 24, AERO_CYAN);
         g.renderItem(iconStack(n.icon()), ix + 4, iy + 4);
         fit(g, Component.literal(n.localTitle()), x + 40, y + 11, w - 46, ICE);
-        fit(g, Component.literal("下级消耗：宇宙矩阵 ×" + n.deepSpace()), x + 40, y + 24, w - 46, MATRIX_COLORS[5]);
+        fit(g, Component.literal(n.done() ? "已达最高等级" : "下级消耗：宇宙矩阵 ×" + n.deepSpace()), x + 40, y + 24, w - 46, MATRIX_COLORS[5]);
         paragraph(g, n.localDetail(), x + 11, y + 40, w - 20, 26, 0xFFC0D8EE);
         int barW = w - 22;
         g.fill(x + 11, y + h - 11, x + 11 + barW, y + h - 6, 0xCC060E18);
@@ -1569,7 +1612,7 @@ public final class TeamTechScreen extends Screen {
                 g.fill(x + 5, cardY + 6, x + 8, cardY + 9, withAlpha(dotCol, Math.round(140 + 115 * blink)));
                 String statusStr = runningClean
                     ? "研究中 · " + formatDuration(view.activeEtaSeconds())
-                    : (view.waitingMatrixMask() != 0 ? "缺 " + waitingMatrixNames(view.waitingMatrixMask()) : "等待研究站");
+                    : waitReason();
                 fit(g, Component.literal(statusStr), x + 12, cardY + 4, w - 16, dotCol);
                 String pctStr = (active.progressPermille() / 10) + "%";
                 int pw = font.width(pctStr);
@@ -1678,7 +1721,11 @@ public final class TeamTechScreen extends Screen {
         int x = width - w - 8 + slideX;
         int y = 32;
         int h = height - 74;
-        boolean compact = h < 210;
+        int[] req = n.req();
+        int rows = 0;
+        for (int amount : req) if (amount > 0) rows++;
+        boolean compact = h < 210 || h < 188 + rows * 18;
+        int footerTop = y + h - (compact ? 27 : 31);
         int tierCol = nodeTierColor(n);
 
         // Rich frosted backdrop — zero visual bleed from behind!
@@ -1708,7 +1755,7 @@ public final class TeamTechScreen extends Screen {
         String badgeText;
         int badgeCol;
         if (n.done()) { badgeText = "✓ 已解锁"; badgeCol = AERO_CYAN; }
-        else if (n.active()) { badgeText = "▶ 正在研究 (" + (n.progressPermille() / 10) + "%)"; badgeCol = AERO_ORANGE; }
+        else if (n.active()) { badgeText = activeBadge(n); badgeCol = AERO_ORANGE; }
         else if (n.queued()) { badgeText = "● 研究队列 #" + (n.queueSlot() + 1); badgeCol = AMBER; }
         else if (n.ready()) { badgeText = "◆ 可设为研究目标"; badgeCol = AERO_CYAN; }
         else { badgeText = "○ 前置条件未满足"; badgeCol = FAINT; }
@@ -1722,22 +1769,24 @@ public final class TeamTechScreen extends Screen {
         g.fill(x + pad, cy, x + w - pad, cy + 1, withAlpha(HOLO_BORDER, 170));
         cy += compact ? 4 : 6;
 
-        // Description
-        int descMaxH = compact ? 22 : 34;
-        int descH = paragraph(g, n.localDetail(), x + pad, cy, w - pad * 2, descMaxH, 0xFFC8DEF2);
-        cy += Math.max(12, descH) + (compact ? 4 : 6);
+        // Reserve every color, the live status and the action button before wrapping flavor text.
+        int titleH = compact ? 10 : 12;
+        int gap = compact ? 4 : 7;
+        int rowStep = compact ? Math.clamp((footerTop - cy - titleH - 6 - gap - (n.done() ? 0 : 11))
+            / Math.max(1, rows), 12, 15) : 18;
+        int boxH = Math.max(22, 6 + rows * rowStep);
+        int statusH = n.done() ? 0 : compact ? 25 : 45;
+        int descMaxH = Math.min(compact ? 22 : 34, footerTop - cy - titleH - boxH - 2 * gap - statusH);
+        if (descMaxH >= 11) {
+            cy += paragraph(g, n.localDetail(), x + pad, cy, w - pad * 2, descMaxH, 0xFFC8DEF2) + gap;
+        }
 
         // Section: Required Matrices & Remaining Progress
         g.fill(x + pad, cy, x + pad + 2, cy + 8, AERO_ORANGE);
         fit(g, tr("tech.remaining_title"), x + pad + 6, cy, w - pad * 2 - 6, FAINT);
-        cy += compact ? 10 : 12;
+        cy += titleH;
 
-        int[] req = n.req();
         int[] paid = n.paid();
-        int rows = 0;
-        for (int i = 0; i < 6; i++) if (req[i] > 0) rows++;
-        int rowStep = compact ? 15 : 18;
-        int boxH = Math.max(22, 6 + rows * rowStep);
         g.fill(x + pad, cy, x + w - pad, cy + boxH, 0xCC060F1A);
         g.renderOutline(x + pad, cy, w - pad * 2, boxH, withAlpha(HOLO_BORDER, 170));
 
@@ -1753,7 +1802,7 @@ public final class TeamTechScreen extends Screen {
             g.pose().popPose();
 
             String matName = tr("tech.currency." + i).getString();
-            boolean missingNow = n.active() && remAmt > 0 && (view.waitingMatrixMask() & (1 << i)) != 0;
+            boolean missingNow = n.active() && view.poweredLabs() > 0 && remAmt > 0 && (view.waitingMatrixMask() & (1 << i)) != 0;
             fit(g, Component.literal((missingNow ? "▲ " : "") + matName), x + pad + 17, ry + 1, 56, missingNow ? AMBER : ICE);
             String rightTxt = remAmt == 0 ? "✓ " + req[i] + "/" + req[i]
                 : "还需 " + remAmt + " (" + doneAmt + "/" + req[i] + ")";
@@ -1765,6 +1814,10 @@ public final class TeamTechScreen extends Screen {
                 fit(g, Component.literal(rightTxt), x + pad + 72, ry + 1, w - pad * 2 - 76, rCol);
             }
             int bx = x + pad + 17, bw = w - pad * 2 - 21;
+            if (rowStep < 14) {
+                ry += rowStep;
+                continue;
+            }
             int barOff = compact ? 10 : 11;
             g.fill(bx, ry + barOff, bx + bw, ry + barOff + 3, 0xDD040A12);
             if (doneAmt > 0) {
@@ -1774,9 +1827,14 @@ public final class TeamTechScreen extends Screen {
         }
         cy += boxH + (compact ? 4 : 7);
 
-        // Section: Real Per-Color Bottleneck ETA & Lab / Factory Throughput (ALWAYS shown even on GUI Scale 3!)
-        int footerTop = y + h - (compact ? 27 : 31);
-        if (!n.done() && cy + (compact ? 26 : 44) <= footerTop) {
+        // Short windows still show the live reason when there is room for one line only.
+        if (!n.done() && cy + statusH > footerTop && cy + 10 <= footerTop) {
+            EtaEstimate eta = estimateEta(n);
+            String status = eta.seconds() < 0 ? waitReason()
+                : (n.active() ? "预计剩余 " : "预估耗时 ") + formatDuration(eta.seconds());
+            fit(g, Component.literal(status), x + pad, cy, w - pad * 2, eta.seconds() < 0 ? AMBER : AERO_CYAN);
+            cy += 12;
+        } else if (!n.done() && cy + statusH <= footerTop) {
             if (!compact) {
                 g.fill(x + pad, cy, x + pad + 2, cy + 8, AERO_CYAN);
                 fit(g, tr("tech.eta_title"), x + pad + 6, cy, w - pad * 2 - 6, FAINT);
@@ -1793,7 +1851,7 @@ public final class TeamTechScreen extends Screen {
             String timeLabel;
             int timeCol;
             if (liveBlocked) {
-                timeLabel = "等待输入：" + waitingMatrixNames(view.waitingMatrixMask());
+                timeLabel = waitReason();
                 timeCol = AMBER;
             } else if (liveOk) {
                 timeLabel = "预计剩余  " + formatDuration(eta.seconds());
@@ -1809,13 +1867,15 @@ public final class TeamTechScreen extends Screen {
             if (liveOk) {
                 String bName = shortMatName(eta.bottleneckColor());
                 String rate = formatRateTenths(eta.bottleneckRateTenths());
-                labStatus = "● " + view.activeLabs() + " 站并行 · 瓶颈 " + bName + " " + rate + "/分";
+                labStatus = (view.activeLabs() == 1 ? "单站 · " : view.activeLabs() + " 站并行 · ")
+                    + bName + " " + rate + "/分";
                 labCol = AERO_CYAN;
             } else if (liveBlocked) {
-                labStatus = view.onlineLabs() > 0
-                    ? "▲ 在线 " + view.onlineLabs() + " 座研究站 · 请补齐缺色传送带"
-                    : "○ 需将矩阵用传送带接入研究站";
+                labStatus = feedHint();
                 labCol = AMBER;
+            } else if (benchPreview(n)) {
+                labStatus = "单站备齐矩阵 · " + formatRateTenths(eta.bottleneckRateTenths()) + "/分";
+                labCol = FAINT;
             } else if (eta.bottleneckColor() >= 0) {
                 String bName = shortMatName(eta.bottleneckColor());
                 String rate = formatRateTenths(eta.bottleneckRateTenths());
@@ -1823,7 +1883,7 @@ public final class TeamTechScreen extends Screen {
                 labStatus = "瓶颈 " + bName + " · 按" + src + " " + rate + "/分";
                 labCol = eta.factoryBased() ? AERO_CYAN : FAINT;
             } else {
-                labStatus = "○ 传送带接入研究站后自动消耗";
+                labStatus = feedHint();
                 labCol = FAINT;
             }
             fit(g, Component.literal(labStatus), x + pad + 5, cy + (compact ? 14 : 18), w - pad * 2 - 10, labCol);
@@ -1889,6 +1949,25 @@ public final class TeamTechScreen extends Screen {
         }
     }
 
+    private String activeBadge(Node n) {
+        String status = view.activeLabs() == 0 ? "等待开工" : view.waitingMatrixMask() != 0 ? "部分运行" : "正在研究";
+        return "▶ " + status + " (" + n.progressPermille() / 10 + "%)";
+    }
+
+    private String waitReason() {
+        if (view.onlineLabs() == 0) return tr("tech.no_labs").getString();
+        if (view.poweredLabs() == 0) return tr("tech.lab_unpowered").getString();
+        int mask = view.waitingMatrixMask();
+        if (Integer.bitCount(mask) > 1) return tr("tech.lab_missing_count", Integer.bitCount(mask)).getString();
+        return mask == 0 ? tr("tech.lab_sync").getString()
+            : tr("tech.lab_missing", waitingMatrixNames(mask)).getString();
+    }
+
+    private String feedHint() {
+        if (view.onlineLabs() == 0) return tr("tech.lab_mode").getString();
+        return tr(view.poweredLabs() == 0 ? "tech.lab_connect" : "tech.waiting_belt").getString();
+    }
+
     private String waitingMatrixNames(int mask) {
         List<String> names = new ArrayList<>();
         for (int i = 0; i < 6; i++) {
@@ -1925,7 +2004,7 @@ public final class TeamTechScreen extends Screen {
     private void renderHoloTooltip(GuiGraphics g, Node n, int mx, int my) {
         if (n.id().equals(selection) && drawerAnim > 0.7f) return;
         String title = n.localTitle();
-        String state = n.done() ? "✓ 已解锁" : n.active() ? "▶ 研究中 " + (n.progressPermille() / 10) + "%"
+        String state = n.done() ? "✓ 已解锁" : n.active() ? activeBadge(n)
             : n.queued() ? "● 队列 #" + (n.queueSlot() + 1) : n.ready() ? "◆ 可排程研究" : "○ 前置未解锁";
         int stateCol = n.done() ? AERO_CYAN : n.active() ? AERO_ORANGE : n.queued() ? AMBER : n.ready() ? AERO_CYAN : FAINT;
 
@@ -1952,13 +2031,13 @@ public final class TeamTechScreen extends Screen {
         String etaLine;
         int etaCol;
         if (n.active() && eta.seconds() < 0) {
-            etaLine = "▲ 等待输入：" + waitingMatrixNames(view.waitingMatrixMask());
+            etaLine = "▲ " + waitReason();
             etaCol = AMBER;
         } else if (n.active()) {
             etaLine = "预计剩余 " + formatDuration(eta.seconds()) + " · 瓶颈 " + shortMatName(eta.bottleneckColor());
             etaCol = AERO_CYAN;
         } else {
-            String src = eta.factoryBased() ? "产率" : "单塔";
+            String src = benchPreview(n) ? "单站" : eta.factoryBased() ? "产率" : "单塔";
             etaLine = "预估 " + formatDuration(eta.seconds()) + " · 瓶颈 " + shortMatName(eta.bottleneckColor())
                 + " (" + src + " " + formatRateTenths(eta.bottleneckRateTenths()) + "/分)";
             etaCol = 0xFFAECAE0;

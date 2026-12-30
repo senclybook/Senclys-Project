@@ -2,6 +2,8 @@
 from collections import Counter
 from dataclasses import replace
 from graphlib import CycleError, TopologicalSorter
+import json
+import re
 import unittest
 
 import candidate_data as cd
@@ -27,6 +29,26 @@ class FlightContracts(unittest.TestCase):
                 seen.add(parent)
                 pending.extend(self.steps[parent].parents)
         return seen
+
+    def test_research_quests_name_the_actual_selectable_topics(self):
+        lang = json.loads((story.ROOT / "src/main/resources/assets/sencly/lang/zh_cn.json").read_text("utf8"))
+        proofs = set()
+        for step in self.steps.values():
+            topics = re.findall(r"tech\.([a-z_]+)", step.proof)
+            if not topics:
+                continue
+            proofs.add(step.proof)
+            key = step.proof.replace("|", ".or.").replace("+", ".and.")
+            hint = lang["quest.sencly.hint." + key]
+            for topic in topics:
+                title = "「" + lang["research.sencly." + topic] + "」"
+                with self.subTest(proof=step.proof, title=title):
+                    self.assertIn(title, step.body[0])
+                    self.assertIn(title, hint)
+        self.assertGreaterEqual(len(proofs), 12)
+        first = self.steps[quest(1121)].body[0]
+        for phrase in (lang["text.sencly.tech.action_start"], "研究模式", "16 枚电磁矩阵", "供电"):
+            self.assertIn(phrase, first)
 
     def test_main_route_reaches_ending_without_side_jobs(self):
         graph = {q: step.parents for q, step in self.steps.items()}

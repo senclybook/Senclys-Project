@@ -34,11 +34,9 @@ import static plan.sencly.research.ResearchTree.*;
 
 public final class Research extends SavedData {
     private static final String KEY = "sencly_research";
-    /** 15 ticks (0.75s) per matrix unit per color at 1.0x tower speed = 80/min per color (exact 1:1 with Blue Matrix Lab!). */
+    /** One color channel keeps up with one production tower making the fastest matrix. */
     public static final int TICKS_PER_MATRIX = 15;
-    public static final int WORK_UNIT = TICKS_PER_MATRIX * 200; // Denominator 200 matches lab speedNumerator * (100+overclock)
-    /** Standard 1-tier Matrix Tower baseline production rates in tenths/min from StudyOrders (80, 48, 34.3, 24, 20, 12 / min). */
-    public static final int[] BASELINE_TOWER_RATE_TENTHS = {800, 480, 343, 240, 200, 120};
+    public static final int WORK_UNIT = TICKS_PER_MATRIX * 200;
     public static final List<ResourceLocation> MATRICES = List.of(
         ResourceLocation.parse("sencly:power_data"),
         ResourceLocation.parse("sencly:material_data"),
@@ -49,6 +47,11 @@ public final class Research extends SavedData {
     private final Set<String> known = new TreeSet<>();
     private boolean valid = true;
     private Research() {}
+
+    private static final int[] BASE_RATES = MATRICES.stream().mapToInt(key -> StudyOrders.ALL.stream()
+        .filter(order -> order.product().equals(key.toString())).findFirst().orElseThrow().perMinuteTenths()).toArray();
+
+    public static int baselineRateTenths(int index) { return BASE_RATES[index]; }
 
     public static int matrixIndex(Item item) {
         if (item == null) return -1;
@@ -111,6 +114,8 @@ public final class Research extends SavedData {
         if (key == null || state == null) return false;
         var entry = state.entry(key);
         if (entry.treeUnlocked) return false;
+        // A teammate may hand over the first batch before the quest book reaches this task.
+        if (hasPowerSample(p)) entry.facts.add("power_data");
         entry.treeUnlocked = true;
         state.setDirty();
         if (announce) {
@@ -268,11 +273,24 @@ public final class Research extends SavedData {
                 ? null : state.entry(key).personal;
     }
 
-    public static void personalChanged(ServerPlayer p) {
+    /** Commands and machines draw down the same per-team investment, including paused work. */
+    public static int personalDue(ServerPlayer p, plan.sencly.personal.PersonalTech.Node node) {
+        UUID key = teamId(p);
+        var state = ledger(p);
+        int cost = node.tier().cost();
+        if (state == null || key == null) return cost;
+        var paid = state.entry(key).invested.get("perk:" + node.id());
+        return paid == null ? cost : Math.max(0, cost - paid[node.rank() - 1]);
+    }
+
+    public static void personalChanged(ServerPlayer p, String node) {
         var state = ledger(p);
         UUID key = teamId(p);
         if (state != null) {
-            if (key != null) state.entry(key).treeUnlocked = true;
+            if (key != null) {
+                state.entry(key).treeUnlocked = true;
+                state.entry(key).settle("perk:" + node);
+            }
             state.setDirty();
         }
     }
@@ -388,13 +406,13 @@ public final class Research extends SavedData {
         tell(p,tr(entry.treeUnlocked?"tech.start":"tech.awaken",Component.keybind("key.sencly.tech_tree")));
         for (var node : NODES.values()) {
             boolean done = data.entry(key).known.contains(node.id());
-            boolean pending=entry.work.containsKey(node.id());
+            boolean pending=entry.work.containsKey(node.id()) || entry.queue.contains(node.id());
             String need=node.missing(entry.facts,entry.known);
             boolean ready=!done && !pending && need.isEmpty() && entry.known.containsAll(node.parents());
             var text=tr(done?"tech.done":pending?"tech.running":ready?"tech.submit":"tech.locked")
                 .append(" · "+node.id()+" · ").append(Component.translatable(node.titleKey()));
             if(!done && !pending) {
-                text.append("  /  ").append(costLabel(node.cost()));
+                text.append("  /  ").append(costLabel(node.cost().remaining(entry.invested.get(node.id()))));
                 if(!node.parents().isEmpty())text.append("  /  ").append(tr("tech.prereq",parents(node)));
                 if(!need.isBlank())text.append("  /  ").append(Component.translatable("proof.sencly."+need));
             }
@@ -490,7 +508,8 @@ public final class Research extends SavedData {
             if (pn == null) return null;
             int[] arr = new int[6];
             int idx = MATRICES.indexOf(ResourceLocation.fromNamespaceAndPath("sencly", pn.tier().matrix()));
-            if (idx >= 0) arr[idx] = pn.tier().cost();
+            if (idx < 0) return null;
+            arr[idx] = pn.tier().cost();
             return arr;
         }
         if (target.startsWith("inf:")) {
@@ -531,7 +550,7 @@ public final class Research extends SavedData {
             && entry.known.containsAll(node.parents()) && node.missing(entry.facts, entry.known).isEmpty();
     }
 
-    private static Component targetTitle(String target) {
+    public static Component targetTitle(String target) {
         if (target.startsWith("perk:")) {
             var pn = findPersonalNode(target.substring(5));
             return pn == null ? Component.literal(target) : pn.track().title(pn.rank());
@@ -560,13 +579,13 @@ public final class Research extends SavedData {
         int online = 0, active = 0, powered = 0;
         long potentialStepSum = 0;
         long[] activeColorSteps = new long[6];
-        int unionStoredMask = 0;
+        String current = firstRunnableTarget(entry);
         for (var pulse : entry.labPulses.values()) {
             online++;
-            if (pulse.powered()) powered++;
+            if (!pulse.powered()) continue;
+            powered++;
             potentialStepSum += pulse.step();
-            unionStoredMask |= pulse.storedMask();
-            if (pulse.active()) {
+            if (pulse.active() && pulse.target().equals(current)) {
                 active++;
                 for (int c = 0; c < 6; c++) {
                     if ((pulse.activeColorMask() & (1 << c)) != 0) activeColorSteps[c] += pulse.step();
@@ -579,7 +598,6 @@ public final class Research extends SavedData {
             colorRates[c] = (int) Math.min(Integer.MAX_VALUE, activeColorSteps[c] * 12000L / WORK_UNIT);
             colorProd[c] = plan.sencly.FactoryTelemetry.producedPerMin(level, team, MATRICES.get(c).toString());
         }
-        String current = firstRunnableTarget(entry);
         int waitingMask = 0;
         int etaSec = -1;
         int bottleneck = -1;
@@ -594,9 +612,9 @@ public final class Research extends SavedData {
                     int rem = Math.max(0, req[c] - (paid == null ? 0 : paid[c]));
                     if (rem <= 0) continue;
                     if (activeColorSteps[c] <= 0) {
+                        if (!blocked) bottleneck = c;
                         blocked = true;
                         waitingMask |= (1 << c);
-                        if (bottleneck < 0) bottleneck = c;
                     } else {
                         long remWork = Math.max(0L, (long) rem * WORK_UNIT - (sub == null ? 0 : sub[c]));
                         long ticksLeft = (remWork + activeColorSteps[c] - 1) / activeColorSteps[c];
@@ -676,7 +694,7 @@ public final class Research extends SavedData {
         return "tech.sencly.dequeued";
     }
 
-    /** Belt-fed research lab tick: consumes all currently-needed matrix colors present in parallel (DSP-style). */
+    /** Supplied colors progress independently. Unpaid colors wait without blocking the others. */
     public static boolean researchLabTick(
             ServerLevel world, UUID team, BlockPos pos,
             boolean formed, int tiers, boolean hasPower,
@@ -686,8 +704,12 @@ public final class Research extends SavedData {
         var db = ledger(world.getServer());
         if (db == null) return false;
         var entry = db.entry(team);
-        pruneQueue(entry);
         long now = world.getServer().overworld().getGameTime();
+        if (now >= entry.nextLabSweep) {
+            entry.labPulses.values().removeIf(pulse -> now - pulse.tick() > 40);
+            entry.nextLabSweep = now + 200;
+            pruneQueue(entry);
+        }
         long labKey = pos.asLong() ^ ((long) world.dimension().location().hashCode() << 32);
 
         // Unified 1:1 speed with MatrixManufacturer: unformed bench = 0.5x (40/min/color), 1-tier = 1.0x (80/min), 4-tier = 2.5x (200/min).
@@ -696,30 +718,32 @@ public final class Research extends SavedData {
             entry.infinite.getOrDefault(InfiniteTech.Track.LAB_OVERCLOCK.id, 0));
         int step = baseMult * (100 + bonus);
 
-        int storedMask = maskOf(slots, inputSlots);
         String active = firstRunnableTarget(entry);
-        if (active.isEmpty()) {
-            entry.labPulses.put(labKey, new TeamProgress.LabPulse(now, step, 0, storedMask, hasPower));
-            return false;
-        }
-        int[] req = targetCost(entry, active);
-        if (req == null) {
-            entry.labPulses.put(labKey, new TeamProgress.LabPulse(now, step, 0, storedMask, hasPower));
+        int[] req = active.isEmpty() ? null : targetCost(entry, active);
+        if (req == null || !hasPower) {
+            var last = entry.labPulses.get(labKey);
+            if (last == null || last.active() || last.powered() != hasPower || last.step() != step || now - last.tick() >= 20)
+                entry.labPulses.put(labKey, new TeamProgress.LabPulse(now, step, 0, active, hasPower));
             return false;
         }
         int[] paid = entry.invested.computeIfAbsent(active, k -> new int[6]);
         int[] cw = entry.colorWork.computeIfAbsent(active, k -> new int[6]);
 
+        // A preview save can already cover the rebalanced price. Commit the paid project
+        // once, without taking a second matrix or requiring a dummy item in an empty lab.
+        if (allPaid(req, paid)) {
+            completeQueuedTarget(world.getServer(), team, entry, active);
+            entry.labPulses.put(labKey, new TeamProgress.LabPulse(now, step, 0, "", true));
+            db.setDirty();
+            return false;
+        }
+        int storedMask = maskOf(slots, inputSlots);
         int runnableColorMask = 0;
         for (int c = 0; c < 6; c++) {
             if (req[c] > paid[c] && (storedMask & (1 << c)) != 0) runnableColorMask |= (1 << c);
         }
-        if (!hasPower || runnableColorMask == 0) {
-            entry.labPulses.put(labKey, new TeamProgress.LabPulse(now, step, 0, storedMask, hasPower));
-            return false;
-        }
-
-        entry.labPulses.put(labKey, new TeamProgress.LabPulse(now, step, runnableColorMask, storedMask, true));
+        entry.labPulses.put(labKey, new TeamProgress.LabPulse(now, step, runnableColorMask, active, true));
+        if (runnableColorMask == 0) return false;
         onConsumeEnergy.run();
         boolean anyConsumed = false;
         for (int c = 0; c < 6; c++) {
@@ -778,9 +802,7 @@ public final class Research extends SavedData {
     }
 
     private static void completeQueuedTarget(MinecraftServer server, UUID team, TeamProgress.Entry entry, String target) {
-        entry.queue.remove(target);
-        entry.invested.remove(target);
-        entry.colorWork.remove(target);
+        entry.settle(target);
         entry.treeUnlocked = true;
         entry.facts.add("lab_run");
         Component title = targetTitle(target);
@@ -847,7 +869,7 @@ public final class Research extends SavedData {
         }
         int pct = colors <= 0 ? 0 : (int) Math.clamp(Math.round(sumFrac / colors * 100.0), 0L, 100L);
         data.putString("TargetId", tel.activeTarget());
-        data.putString("TargetName", targetTitle(tel.activeTarget()).getString());
+        data.putInt("ResearchMissing", tel.waitingMatrixMask());
         data.putInt("ResearchPct", pct);
         data.putInt("ResearchEta", tel.activeEtaSeconds());
         data.putBoolean("ResearchActive", tel.activeLabs() > 0 && tel.waitingMatrixMask() == 0);
@@ -913,13 +935,15 @@ public final class Research extends SavedData {
         }
         int current = entry.infinite.getOrDefault(track.id, 0);
         if (current >= InfiniteTech.MAX_LEVEL) { tell(p, tr("tech.repeat")); return false; }
-        var cost = track.nextCost(current);
+        String target = "inf:" + track.id;
+        var cost = track.nextCost(current).remaining(entry.invested.get(target));
         var wallet = new Wallet(p);
         if (!wallet.available.covers(cost)) {
             tell(p, tr("tech.short", costLabel(cost), costLabel(wallet.available)));
             return false;
         }
         wallet.pay(cost);
+        entry.settle(target);
         int next = current + 1;
         entry.infinite.put(track.id, next);
         entry.facts.add("infinite_research");
@@ -958,11 +982,12 @@ public final class Research extends SavedData {
             return false;
         }
         if (queue) {
-            Cost quote=node.cost().labCost();
+            Cost quote=node.cost().labCost().remaining(entry.invested.get(id));
             if(!entry.known.contains("parallel_lab")) {tell(p,tr("tech.lab_first"));return false;}
             if(entry.work.size()>=8) {tell(p,tr("tech.full"));return false;}
             if(!wallet.available.covers(quote)){tell(p,tr("tech.short",costLabel(quote),costLabel(wallet.available)));return false;}
             wallet.pay(quote);
+            entry.settle(id);
             entry.work.put(id,100+Arrays.stream(quote.quantities()).sum()*2);
             data.setDirty();
             p.getInventory().setChanged();
@@ -970,19 +995,22 @@ public final class Research extends SavedData {
             p.sendSystemMessage(Component.translatable("message.sencly.queue"));
             return true;
         }
-        switch (unlock(entry.known,entry.facts,id,wallet.available,wallet::pay)) {
+        var paid = entry.invested.get(id);
+        Cost due = node.cost().remaining(paid);
+        switch (unlock(entry.known,entry.facts,id,wallet.available,paid,wallet::pay)) {
             case UNKNOWN -> tell(p,tr("tech.unknown"));
             case DONE -> tell(p,tr("tech.repeat"));
             case LOCKED -> tell(p,tr("tech.prereq",parents(node)));
-            case SHORT -> tell(p,tr("tech.short",costLabel(node.cost()),costLabel(wallet.available)));
+            case SHORT -> tell(p,tr("tech.short",costLabel(due),costLabel(wallet.available)));
             case PAID -> {
-                data.entry(key).treeUnlocked = true;
+                entry.settle(id);
+                entry.treeUnlocked = true;
                 data.setDirty();
                 p.getInventory().setChanged();
                 p.containerMenu.broadcastChanges();
                 p.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.8f, 1.15f);
                 refreshTeamCrafting(server, key);
-                tell(p,tr("tech.paid",Component.translatable(node.titleKey()),costLabel(node.cost())));
+                tell(p,tr("tech.paid",Component.translatable(node.titleKey()),costLabel(due)));
                 return true;
             }
         }

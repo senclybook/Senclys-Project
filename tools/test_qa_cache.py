@@ -1,4 +1,5 @@
 """Keep repeat diagnostic worlds independent from staged jars and candidate evidence."""
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -27,6 +28,54 @@ class TrialRootTest(unittest.TestCase):
             release = importlib.util.spec_from_file_location("qa_test_release", tools / "release_check.py")
             self.release = importlib.util.module_from_spec(release)
             release.loader.exec_module(self.release)
+
+    def test_legacy_folder_uses_only_the_old_manifest(self):
+        h = self.h
+        h.b.MODULE_BY_JAR = {}
+        h.b.LOCK = {"new": {"file": "new.jar"}}
+        for path in ("pack/config", "pack/kubejs", "mods"):
+            (h.OLD / path).mkdir(parents=True)
+        (h.OLD / "mods/first.jar").write_bytes(b"legacy")
+        (h.OLD / "mods/embeddium.jar").touch()
+        lock = {"first": {"file": "first.jar"}, "embeddium": {"file": "embeddium.jar"}}
+        raw = json.dumps(lock).encode()
+        (h.OLD / "mods.lock.json").write_bytes(raw)
+        with self.assertRaisesRegex(RuntimeError, "manifest"):
+            h.legacy_lock()
+        with patch.object(h, "LEGACY_LOCK_SHA256", hashlib.sha256(raw).hexdigest()), \
+                patch.object(h, "names", return_value=""):
+            folder = h.folder(self.report, "baseline", None, old=True)
+        self.assertEqual([p.name for p in (folder / "mods").iterdir()], ["first.jar"])
+        self.assertEqual((folder / "mods/first.jar").read_bytes(), b"legacy")
+
+    def test_legacy_dependency_requires_original_digest(self):
+        b = self.h.b
+        b.ROOT, b.ADDONS = self.base, self.base / "addons"
+        b.digest = lambda f: hashlib.sha256(f.read_bytes()).hexdigest()
+        jar = b.STAGE / "mods/part.jar"
+        jar.parent.mkdir(parents=True)
+        original = {"file": jar.name, "sha256": hashlib.sha256(b"original").hexdigest()}
+        jar.write_bytes(b"candidate")
+        with self.assertRaisesRegex(RuntimeError, "dependency"):
+            self.h.legacy_dependency(original)
+        jar.write_bytes(b"original")
+        self.assertEqual(self.h.legacy_dependency(original), jar)
+
+    def test_removed_legacy_dependency_is_read_from_the_pinned_commit(self):
+        h = self.h
+        h.b.ROOT, h.b.ADDONS = self.base, self.base / "addons"
+        h.b.digest = lambda f: hashlib.sha256(f.read_bytes()).hexdigest()
+        old = {"file": "retired.jar", "sha256": hashlib.sha256(b"retired").hexdigest()}
+
+        def blob(args, *, cwd, stdout, stderr):
+            self.assertEqual(args, ["git", "cat-file", "blob", h.BASE + ":mods/retired.jar"])
+            stdout.write(b"retired")
+            return SimpleNamespace(returncode=0)
+
+        with patch.object(h.subprocess, "run", side_effect=blob):
+            self.assertEqual(h.legacy_dependency(old, self.base).read_bytes(), b"retired")
+            with self.assertRaisesRegex(RuntimeError, "dependency"):
+                h.legacy_dependency(dict(old, sha256="0" * 64), self.base)
 
     def test_client_only_addons_stay_out_of_server_folder(self):
         lock = Path(__file__).resolve().parents[1] / "mods.lock.json"

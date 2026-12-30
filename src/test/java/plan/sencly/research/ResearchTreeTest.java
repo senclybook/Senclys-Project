@@ -24,7 +24,7 @@ public final class ResearchTreeTest {
         var spent = new ArrayList<Cost>();
         check(unlock(known,Set.of(),"lost",budget,spent::add)==Result.UNKNOWN);
         check(unlock(known,Set.of(),"energy",budget,spent::add)==Result.LOCKED);
-        check(unlock(known,Set.of("power_data"),"energy",new Cost(59,0,0),spent::add)==Result.SHORT);
+        check(unlock(known,Set.of("power_data"),"energy",new Cost(NODES.get("energy").cost().power()-1,0,0),spent::add)==Result.SHORT);
         check(known.isEmpty() && spent.isEmpty());
 
         for (var node : NODES.values()) {

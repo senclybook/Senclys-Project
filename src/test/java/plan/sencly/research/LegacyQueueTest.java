@@ -108,7 +108,7 @@ public final class LegacyQueueTest {
         record.getCompound("Infinite").putInt("lab_overclock", 7);
         expect(TeamProgress.read(infinite, null).teams.get(IMPORTER).infinite.get("lab_overclock") == 7, "lost infinite research");
 
-        // Version 5 DSP-style remote queue & partial invested matrix preservation round-trip.
+        // Current saves keep the v4 reader's layout. The one-off preview wrote top-level v5 vectors.
         var v5 = TeamProgress.read(clean, null);
         var imp = v5.entry(IMPORTER);
         imp.queue.add("wet_separation");
@@ -117,9 +117,23 @@ public final class LegacyQueueTest {
         imp.invested.put("wet_separation", new int[]{50, 30, 0, 0, 0, 0});
         imp.invested.put("flight_gear", new int[]{20, 10, 0, 0, 0, 0}); // partial preserved even when not in queue!
         imp.colorWork.put("wet_separation", new int[]{1200, 800, 0, 0, 0, 0});
-        var v5Saved = v5.save(new CompoundTag(), null);
-        var v5Read = TeamProgress.read(v5Saved, null);
-        expect(v5Read.valid && !v5Read.isDirty(), "v5 round-trip valid");
+        var compatible = v5.save(new CompoundTag(), null);
+        expect(compatible.getInt("Version") == 4 && !imp.personal.contains(LabQueueData.KEY), "v4 envelope or leaked ranks");
+        var v5Saved = compatible.copy();
+        v5Saved.putInt("Version", 5);
+        var preview = v5Saved.getCompound("Teams").getCompound(IMPORTER.toString());
+        var personal = preview.getCompound("Personal");
+        var ext = personal.getCompound(LabQueueData.KEY);
+        personal.remove(LabQueueData.KEY);
+        for (String field : List.of("ResearchQueue", "Invested", "ColorWork")) preview.put(field, ext.get(field));
+        var snapshot = v5Saved.copy();
+        var converted = TeamProgress.read(v5Saved, null);
+        expect(converted.valid && converted.isDirty() && v5Saved.equals(snapshot), "schedule migration without mutating v5");
+        expect(compatible.equals(converted.save(new CompoundTag(), null)), "lossless v5 import");
+        var v5Read = TeamProgress.read(compatible, null);
+        expect(v5Read.valid && !v5Read.isDirty(), "v4 extension is stable");
+        expect(!v5Read.entry(OTHER).personal.contains(LabQueueData.KEY) && v5Read.entry(OTHER).queue.isEmpty(),
+            "queue leaked across teams");
         var v5Row = v5Read.teams.get(IMPORTER);
         expect(v5Row.queue.equals(List.of("wet_separation", "perk:stride_1", "inf:mining_yield")), "v5 queue order");
         expect(Arrays.equals(v5Row.invested.get("wet_separation"), new int[]{50, 30, 0, 0, 0, 0}), "v5 active invested");
@@ -131,8 +145,16 @@ public final class LegacyQueueTest {
             .putIntArray("wet_separation", new int[]{-1, 0, 0, 0, 0, 0});
         invalid(badInv);
 
+        var badExt = compatible.copy();
+        var corrupt = badExt.getCompound("Teams").getCompound(IMPORTER.toString())
+            .getCompound("Personal").getCompound(LabQueueData.KEY);
+        corrupt.putInt("Format", 2);
+        invalid(badExt);
+        corrupt.putInt("Format", 1);
+        corrupt.getCompound("ColorWork").putIntArray("wet_separation", new int[]{3000, 0, 0, 0, 0, 0});
+        invalid(badExt);
         var future = conflict.copy();
-        future.putInt("Version", TeamProgress.SCHEMA + 1);
+        future.putInt("Version", TeamProgress.PREVIEW_VERSION + 1);
         invalid(future);
         var repeated = conflict.copy();
         var jobs = repeated.getCompound("Teams").getCompound(IMPORTER.toString()).getList("ResearchJobs", Tag.TAG_COMPOUND);

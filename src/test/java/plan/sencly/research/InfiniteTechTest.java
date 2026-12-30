@@ -10,9 +10,9 @@ public final class InfiniteTechTest {
         check(InfiniteTech.all().size() == 4, "expected 4 infinite tracks");
         for (var track : InfiniteTech.all()) {
             check(InfiniteTech.byId(track.id) == track, "lookup " + track.id);
-            check(track.nextDeepSpaceCost(0) == 200, "lv0 cost " + track.id);
-            check(track.nextDeepSpaceCost(1) == 400, "lv1 cost " + track.id);
-            check(track.nextDeepSpaceCost(9) == 2000, "lv9 cost " + track.id);
+            check(track.nextDeepSpaceCost(0) == 80, "lv0 cost " + track.id);
+            check(track.nextDeepSpaceCost(1) == 160, "lv1 cost " + track.id);
+            check(track.nextDeepSpaceCost(9) == 800, "lv9 cost " + track.id);
             check(track.bonusPercent(0) == 0, "lv0 bonus");
             check(track.bonusPercent(4) == 4 * track.stepPercent, "lv4 bonus");
             check(track.scale(100, 0) == 100, "lv0 scale");

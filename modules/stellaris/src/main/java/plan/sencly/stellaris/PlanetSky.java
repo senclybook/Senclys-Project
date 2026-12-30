@@ -1,6 +1,7 @@
 package plan.sencly.stellaris;
 
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import java.util.Random;
@@ -75,11 +76,13 @@ public final class PlanetSky extends DimensionSpecialEffects {
         float angle = world.getSunAngle(partial);
         var light = sample(planet,angle,event.getCamera().getPosition().y,world.getRainLevel(partial));
         var stack = event.getPoseStack();
-        var buffers = mc.renderBuffers().bufferSource();
         stack.pushPose();
         try {
             stack.mulPose(event.getModelViewMatrix());
-            var out = buffers.getBuffer(SkyPass.TYPE);
+            // Flush immediately via Tesselator + RenderType.draw instead of mc.renderBuffers().bufferSource(),
+            // because Iris's FullyBufferedMultiBufferSource ignores endBatch(RenderType) and defers the sky
+            // until after terrain pushes ModelViewMatrix (tilting the exoplanet horizon with 2x camera rotation!).
+            var out = Tesselator.getInstance().begin(SkyPass.TYPE.mode(), SkyPass.TYPE.format());
             horizon(out,stack.last().pose(),light);
             if (light.stars()>.005f) {
                 float clock = (world.getGameTime()%24000L)+partial;
@@ -93,9 +96,10 @@ public final class PlanetSky extends DimensionSpecialEffects {
             var atlas = WorldAtlas.client();
             if (planet.star().starClass()!=SectorAtlas.StarClass.BLACK_HOLE && atlas!=null && atlas.active(planet.slot()))
                 sunGlow(out,stack.last().pose(),planet,light,(float)Math.cos(angle));
+            var mesh = out.build();
+            if (mesh != null) SkyPass.TYPE.draw(mesh);
         } finally {
             stack.popPose();
-            buffers.endBatch(SkyPass.TYPE);
         }
     }
 

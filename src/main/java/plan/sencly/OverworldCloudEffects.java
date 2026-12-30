@@ -3,9 +3,11 @@ package plan.sencly;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import java.lang.reflect.Method;
+import java.util.function.Consumer;
 import net.minecraft.client.CloudStatus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.DimensionSpecialEffects;
@@ -104,6 +106,15 @@ public final class OverworldCloudEffects extends DimensionSpecialEffects {
         }
     }
 
+    // Flush immediately inside AFTER_SKY while RenderSystem's ModelViewMatrix is still Identity,
+    // bypassing Iris's FullyBufferedMultiBufferSource whose endBatch(RenderType) is a no-op.
+    private static void drawNow(RenderType type, Consumer<VertexConsumer> emit) {
+        var buf = Tesselator.getInstance().begin(type.mode(), type.format());
+        emit.accept(buf);
+        var mesh = buf.build();
+        if (mesh != null) type.draw(mesh);
+    }
+
     private OverworldCloudEffects() {
         super(Float.NaN, true, SkyType.NORMAL, false, false);
     }
@@ -183,7 +194,6 @@ public final class OverworldCloudEffects extends DimensionSpecialEffects {
 
         Vec3 cam = event.getCamera().getPosition();
         double time = (level.getGameTime() % 240000L) + partial;
-        var buffers = mc.renderBuffers().bufferSource();
         PoseStack pose = event.getPoseStack();
 
         float oldFogStart = RenderSystem.getShaderFogStart();
@@ -197,58 +207,59 @@ public final class OverworldCloudEffects extends DimensionSpecialEffects {
 
             // 1) Farthest: high stratospheric ice-crystal cirrus ribbons (drawn behind cumulus deck)
             if (mode == CloudStatus.FANCY) {
-                VertexConsumer cirrusOut = buffers.getBuffer(CloudPass.CIRRUS);
                 float cR = Mth.lerp(0.25f, topR, 0.96f);
                 float cG = Mth.lerp(0.25f, topG, 0.98f);
                 float cB = Mth.lerp(0.25f, topB, 1.00f);
                 float cCoolR = Mth.lerp(0.45f, botR, cR);
                 float cCoolG = Mth.lerp(0.45f, botG, cG);
                 float cCoolB = Mth.lerp(0.45f, botB, cB);
-                drawCanopy(cirrusOut, mat, cam.x, cam.z, 44.0f, 38.0f, 118.0f,
+                float cirrusAlpha = Math.min(0.75f, deckAlpha * (0.48f + 0.14f * night));
+                drawNow(CloudPass.CIRRUS, cirrusOut -> drawCanopy(cirrusOut, mat, cam.x, cam.z, 44.0f, 38.0f, 118.0f,
                     225.0, -time * 0.022 + 54.0, time * 0.024 + 118.0,
-                    sunX, sunY, dusk * 0.88f, cCoolR, cCoolG, cCoolB, cR, cG, cB,
-                    Math.min(0.75f, deckAlpha * (0.48f + 0.14f * night)));
-                buffers.endBatch(CloudPass.CIRRUS);
+                    sunX, sunY, dusk * 0.88f, cCoolR, cCoolG, cCoolB, cR, cG, cB, cirrusAlpha));
             }
 
             // 2) Multi-slice 3D volumetric cumulus stack (far-to-near: top sunlit crown -> shadowed base belly)
             int slices = mode == CloudStatus.FANCY ? 6 : 3;
-            VertexConsumer cumOut = buffers.getBuffer(CloudPass.CUMULUS);
             double driftX = time * 0.044;
             double driftZ = time * 0.018;
             float baseApex = 20.5f;
             float thickness = 8.4f;
-            for (int i = slices - 1; i >= 0; i--) {
-                float h = slices == 1 ? 0.5f : (float) i / (float) (slices - 1);
-                // Vertical dome altitude creates genuine 3D parallax silhouettes when looking across the sky
-                float apexY = baseApex + h * thickness;
-                float domeDrop = apexY - 1.4f;
-                // Subtle sunward volumetric lean + tapering crown scale gives billowing 3D cauliflower turrets
-                double sliceTile = 152.0 - h * 5.5;
-                double sunShiftX = sunX * h * 1.45;
-                double sunShiftZ = 0.25 * h;
+            float finalBotR = botR, finalBotG = botG, finalBotB = botB;
+            float finalTopR = topR, finalTopG = topG, finalTopB = topB;
+            float finalDeckAlpha = deckAlpha;
+            drawNow(CloudPass.CUMULUS, cumOut -> {
+                for (int i = slices - 1; i >= 0; i--) {
+                    float h = slices == 1 ? 0.5f : (float) i / (float) (slices - 1);
+                    // Vertical dome altitude creates genuine 3D parallax silhouettes when looking across the sky
+                    float apexY = baseApex + h * thickness;
+                    float domeDrop = apexY - 1.4f;
+                    // Subtle sunward volumetric lean + tapering crown scale gives billowing 3D cauliflower turrets
+                    double sliceTile = 152.0 - h * 5.5;
+                    double sunShiftX = sunX * h * 1.45;
+                    double sunShiftZ = 0.25 * h;
 
-                // Vertical light attenuation: shadowed cool base (h=0) -> blazing sunlit alabaster crown (h=1)
-                float vLit = smoothstep(0.0f, 1.0f, h);
-                float sliceCoolR = Mth.lerp(vLit * 0.78f, botR, topR);
-                float sliceCoolG = Mth.lerp(vLit * 0.78f, botG, topG);
-                float sliceCoolB = Mth.lerp(vLit * 0.78f, botB, topB);
+                    // Vertical light attenuation: shadowed cool base (h=0) -> blazing sunlit alabaster crown (h=1)
+                    float vLit = smoothstep(0.0f, 1.0f, h);
+                    float sliceCoolR = Mth.lerp(vLit * 0.78f, finalBotR, finalTopR);
+                    float sliceCoolG = Mth.lerp(vLit * 0.78f, finalBotG, finalTopG);
+                    float sliceCoolB = Mth.lerp(vLit * 0.78f, finalBotB, finalTopB);
 
-                float sliceWarmR = Mth.lerp(0.32f + vLit * 0.68f, botR, topR);
-                float sliceWarmG = Mth.lerp(0.32f + vLit * 0.68f, botG, topG);
-                float sliceWarmB = Mth.lerp(0.32f + vLit * 0.68f, botB, topB);
+                    float sliceWarmR = Mth.lerp(0.32f + vLit * 0.68f, finalBotR, finalTopR);
+                    float sliceWarmG = Mth.lerp(0.32f + vLit * 0.68f, finalBotG, finalTopG);
+                    float sliceWarmB = Mth.lerp(0.32f + vLit * 0.68f, finalBotB, finalTopB);
 
-                // Per-slice density weight: full core in lower-mid body, feathery translucent crown turrets
-                float densityProfile = 0.44f + 0.16f * (float) Math.sin(h * Math.PI);
-                if (slices == 3) densityProfile *= 1.42f;
-                float sliceAlpha = Mth.clamp(deckAlpha * densityProfile, 0.0f, 0.88f);
+                    // Per-slice density weight: full core in lower-mid body, feathery translucent crown turrets
+                    float densityProfile = 0.44f + 0.16f * (float) Math.sin(h * Math.PI);
+                    if (slices == 3) densityProfile *= 1.42f;
+                    float sliceAlpha = Mth.clamp(finalDeckAlpha * densityProfile, 0.0f, 0.88f);
 
-                drawCanopy(cumOut, mat, cam.x, cam.z, apexY, domeDrop, 112.0f,
-                    sliceTile, driftX + sunShiftX, driftZ + sunShiftZ,
-                    sunX, sunY, dusk * (0.65f + 0.35f * vLit),
-                    sliceCoolR, sliceCoolG, sliceCoolB, sliceWarmR, sliceWarmG, sliceWarmB, sliceAlpha);
-            }
-            buffers.endBatch(CloudPass.CUMULUS);
+                    drawCanopy(cumOut, mat, cam.x, cam.z, apexY, domeDrop, 112.0f,
+                        sliceTile, driftX + sunShiftX, driftZ + sunShiftZ,
+                        sunX, sunY, dusk * (0.65f + 0.35f * vLit),
+                        sliceCoolR, sliceCoolG, sliceCoolB, sliceWarmR, sliceWarmG, sliceWarmB, sliceAlpha);
+                }
+            });
         } finally {
             RenderSystem.setShaderFogStart(oldFogStart);
             RenderSystem.setShaderFogEnd(oldFogEnd);

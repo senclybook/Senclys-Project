@@ -109,10 +109,10 @@ void main() {
         // 1. 物理瑞利 + 米氏大气天空 + 航天太阳盘面
         vec3 atm = evalAtmosphereSky(rayDir, skyP, rainStrength, true);
 
-        // 2. 夜间星点（仅在环状气态巨星/亮星云实景区域柔和抑制，杜绝 celRaw.a 造成暗区边界线）
+        // 2. 夜间星点（在环状气态巨星/亮星云/轨道巨构实景区域柔和抑制，避免恒星穿透巨星暗面，且杜绝 celRaw.a 边界线）
         float celPeak = max(celRaw.r, max(celRaw.g, celRaw.b));
-        float starSuppress = smoothstep(0.04, 0.22, celPeak);
-        vec3 stars = evalBackgroundStars(rayDir, skyP.nightFactor, rainStrength) * (1.0 - starSuppress * 0.85);
+        float starSuppress = smoothstep(0.015, 0.14, celPeak);
+        vec3 stars = evalBackgroundStars(rayDir, skyP.nightFactor, rainStrength) * (1.0 - starSuppress * 0.92);
 
         // 3. 无缝合成 SkyEvolutionRenderer（深空星云 + 环状气态巨星 + 光环）
         vec3 celLin = toLinear(celRaw.rgb) * mix(1.45, 0.95, skyP.dayFactor);

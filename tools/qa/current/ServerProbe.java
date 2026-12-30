@@ -31,6 +31,7 @@ public final class ServerProbe {
         try {
             guard(server);
             var world=server.overworld();
+            plan.sencly.research.MatrixFlowProbe.check(world, PHASE.equals("resume"));
             if(PHASE.equals("runtime")){
                 LiveRecipes.inspect(world,ServerQuestFile.INSTANCE,"runtime.json");
                 TeamSeed.prepare(world,TEAM);

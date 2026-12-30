@@ -8,13 +8,14 @@ import plan.sencly.personal.PersonalTech;
 
 /** One file keeps both tabs and one-shot migration markers atomic across saves. */
 final class TeamProgress extends SavedData {
-    static final int SCHEMA = 5;
+    static final int DISK_VERSION = 4;
+    static final int PREVIEW_VERSION = 5;
     final Map<UUID, Entry> teams = new HashMap<>();
     final Map<UUID, UUID> migrated = new HashMap<>();
     UUID legacyOwner;
     boolean valid = true;
 
-    record LabPulse(long tick, int step, int activeColorMask, int storedMask, boolean powered) {
+    record LabPulse(long tick, int step, int activeColorMask, String target, boolean powered) {
         boolean active() { return activeColorMask != 0; }
     }
 
@@ -28,18 +29,29 @@ final class TeamProgress extends SavedData {
         final Map<String, int[]> invested = new LinkedHashMap<>();
         final Map<String, int[]> colorWork = new LinkedHashMap<>();
         final Map<Long, LabPulse> labPulses = new HashMap<>();
+        long nextLabSweep;
         CompoundTag personal = new CompoundTag();
         boolean treeUnlocked;
 
+        void settle(String target) {
+            queue.remove(target);
+            invested.remove(target);
+            colorWork.remove(target);
+        }
+
         // An import can grant queued research directly or via a prerequisite.
         // Keep every other paid job in its current lane order, with its remaining time.
-        boolean retireImportedJobs() {
-            advanced.keySet().removeIf(known::contains);
-            boolean removed = work.keySet().removeIf(known::contains);
-            removed |= queue.removeIf(known::contains);
+        boolean retireSettledTargets() {
+            boolean removed = queue.removeIf(known::contains);
             removed |= invested.keySet().removeIf(known::contains);
             removed |= colorWork.keySet().removeIf(known::contains);
             return removed;
+        }
+
+        boolean retireImportedJobs() {
+            advanced.keySet().removeIf(known::contains);
+            boolean removed = work.keySet().removeIf(known::contains);
+            return retireSettledTargets() || removed;
         }
     }
     Entry entry(UUID key) { return teams.computeIfAbsent(key, ignored -> new Entry()); }
@@ -86,7 +98,7 @@ final class TeamProgress extends SavedData {
 
     @Override public CompoundTag save(CompoundTag tag, HolderLookup.Provider lookup) {
         if (!valid) throw new IllegalStateException("Invalid team research file");
-        tag.putInt("Version", SCHEMA);
+        tag.putInt("Version", DISK_VERSION);
         var records = new CompoundTag();
         teams.forEach((id, entry) -> {
             var record = new CompoundTag();
@@ -107,28 +119,7 @@ final class TeamProgress extends SavedData {
             var inf = new CompoundTag();
             entry.infinite.forEach((track, lvl) -> { if (lvl > 0) inf.putInt(track, lvl); });
             record.put("Infinite", inf);
-            var queueTag = new ListTag();
-            for (String target : entry.queue) queueTag.add(StringTag.valueOf(target));
-            record.put("ResearchQueue", queueTag);
-            var invTag = new CompoundTag();
-            entry.invested.forEach((target, arr) -> {
-                if (arr != null && arr.length == 6) {
-                    boolean any = false;
-                    for (int v : arr) if (v > 0) { any = true; break; }
-                    if (any) invTag.putIntArray(target, arr.clone());
-                }
-            });
-            record.put("Invested", invTag);
-            var unitTag = new CompoundTag();
-            entry.colorWork.forEach((target, arr) -> {
-                if (arr != null && arr.length == 6) {
-                    boolean any = false;
-                    for (int v : arr) if (v > 0) { any = true; break; }
-                    if (any) unitTag.putIntArray(target, arr.clone());
-                }
-            });
-            record.put("ColorWork", unitTag);
-            record.put("Personal", entry.personal.copy());
+            record.put("Personal", LabQueueData.withQueue(entry));
             record.putBoolean("TreeUnlocked", entry.treeUnlocked);
             records.put(id.toString(), record);
         });
@@ -145,7 +136,7 @@ final class TeamProgress extends SavedData {
         result.valid = false;
         try {
             int schema=tag.getInt("Version");
-            if (schema<1 || schema>SCHEMA || !tag.contains("Teams",Tag.TAG_COMPOUND)
+            if (schema<1 || schema>PREVIEW_VERSION || !tag.contains("Teams",Tag.TAG_COMPOUND)
                     || !tag.contains("Imported",Tag.TAG_COMPOUND)) return result;
             if (tag.contains("LegacyOwner")) {
                 if (!tag.hasUUID("LegacyOwner")) return result;
@@ -189,48 +180,16 @@ final class TeamProgress extends SavedData {
                         if (lvl > 0 && InfiniteTech.byId(track) != null) entry.infinite.put(track, lvl);
                     }
                 }
-                if (schema>=5) {
-                    if (record.contains("ResearchQueue")) {
-                        if (!(record.get("ResearchQueue") instanceof ListTag qList)) return result;
-                        Set<String> seen = new HashSet<>();
-                        for (Tag item : qList) {
-                            if (!(item instanceof StringTag)) return result;
-                            String target = item.getAsString();
-                            if (target.isBlank() || !seen.add(target) || entry.queue.size() >= 8) return result;
-                            entry.queue.add(target);
-                        }
-                    }
-                    if (record.contains("Invested")) {
-                        if (!record.contains("Invested", Tag.TAG_COMPOUND)) return result;
-                        var inv = record.getCompound("Invested");
-                        for (String target : inv.getAllKeys()) {
-                            if (!inv.contains(target, Tag.TAG_INT_ARRAY)) return result;
-                            int[] arr = inv.getIntArray(target);
-                            if (arr.length != 6) return result;
-                            for (int v : arr) if (v < 0) return result;
-                            entry.invested.put(target, arr.clone());
-                        }
-                    }
-                    if (record.contains("ColorWork")) {
-                        if (!record.contains("ColorWork", Tag.TAG_COMPOUND)) return result;
-                        var cw = record.getCompound("ColorWork");
-                        for (String target : cw.getAllKeys()) {
-                            if (!cw.contains(target, Tag.TAG_INT_ARRAY)) return result;
-                            int[] arr = cw.getIntArray(target);
-                            if (arr.length != 6) return result;
-                            for (int v : arr) if (v < 0 || v > 1_000_000) return result;
-                            entry.colorWork.put(target, arr.clone());
-                        }
-                    }
-                }
+                if (!LabQueueData.read(entry, record, schema == PREVIEW_VERSION)) return result;
                 if (schema<3) ResearchTree.importPrerequisites(entry.known);
                 if (schema<3 || key.equals(result.legacyOwner))
                     repaired |= entry.retireImportedJobs();
+                else
+                    repaired |= entry.retireSettledTargets();
                 for (var node : ResearchTree.NODES.values())
                     if (entry.known.contains(node.id()) && !entry.known.containsAll(node.parents())) return result;
                 if(entry.known.contains("parallel_fabrication")&&!entry.known.contains("throughput")
                         &&!entry.known.contains("recovery"))return result;
-                entry.personal = record.getCompound("Personal").copy();
                 for (var track : PersonalTech.Track.values()) if (PersonalTech.rank(entry.personal, track) < 0) return result;
                 entry.treeUnlocked = record.getBoolean("TreeUnlocked") || !entry.known.isEmpty() || hasPersonal(entry.personal);
             }
@@ -243,7 +202,7 @@ final class TeamProgress extends SavedData {
             }
             if (result.legacyOwner != null && !result.teams.containsKey(result.legacyOwner)) return result;
             result.valid = true;
-            if(schema<SCHEMA || repaired)result.setDirty();
+            if(schema!=DISK_VERSION || repaired)result.setDirty();
         } catch (IllegalArgumentException invalid) { result.valid = false; }
         return result;
     }

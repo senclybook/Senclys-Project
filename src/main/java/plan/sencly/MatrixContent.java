@@ -140,12 +140,15 @@ public final class MatrixContent {
                     if (loaded > 0) {
                         server.getInventory().setChanged();
                         server.containerMenu.broadcastChanges();
-                        server.playNotifySound(net.minecraft.sounds.SoundEvents.ITEM_FRAME_ADD_ITEM,
+                        if (!FactoryMute.muted(server.serverLevel(), pos))
+                            server.playNotifySound(net.minecraft.sounds.SoundEvents.ITEM_FRAME_ADD_ITEM,
                             net.minecraft.sounds.SoundSource.BLOCKS, 0.7f, 1.25f);
                         server.displayClientMessage(Component.translatable("message.sencly.matrix_lab.loaded",
                             itemName, loaded), true);
-                        return;
+                    } else {
+                        server.displayClientMessage(Component.translatable("message.sencly.matrix_lab.full"), true);
                     }
+                    return;
                 }
                 Research.interact(server, held);
             }

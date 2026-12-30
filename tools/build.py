@@ -221,8 +221,15 @@ def compile_mod(p, dest):
     with tempfile.TemporaryDirectory(dir=CACHE, ignore_cleanup_errors=True) as tmp:
         output = Path(tmp)
         shutil.copytree(root / "src/main/resources", output, dirs_exist_ok=True)
-        subprocess.run([JDK / "bin/javac.exe", "-proc:none", "-encoding", "UTF-8", "--release", "21",
-                        "-classpath", os.pathsep.join(map(str, classpath)), "-d", output, *sources], check=True)
+        # Absolute source paths plus the NeoForge classpath exceed Windows' process limit
+        # in nested worktrees. Keep the source list in a javac argument file outside the jar.
+        with tempfile.TemporaryDirectory(dir=CACHE) as args:
+            files = Path(args) / "sources.txt"
+            files.write_text("".join(f'"{p.relative_to(root).as_posix()}"\n' for p in sources), encoding="utf8")
+            subprocess.run([JDK / "bin/javac.exe", "-J-Dfile.encoding=UTF-8", "-proc:none",
+                            "-encoding", "UTF-8", "--release", "21", "-d", output, "@" + str(files)],
+                           cwd=root, env={**os.environ, "CLASSPATH": os.pathsep.join(map(str, classpath))},
+                           check=True)
         if spec.run_art:
             subprocess.run([JDK / "bin/java.exe", "-Dfile.encoding=UTF-8", ROOT / "tools/art/Art.java", output], check=True)
             (STAGE / "PCL").mkdir(exist_ok=True, parents=True)

@@ -11,10 +11,10 @@ public final class InfiniteTech {
     public static final int MAX_LEVEL = 1000;
 
     public enum Track {
-        MINING_YIELD("mining_yield", 15, 200, "sencly:mining_field"),
-        LOGISTICS_SPEED("logistics_speed", 15, 200, "sencly:logistics_vessel"),
-        RAY_FOCUS("ray_focus", 12, 200, "sencly:ray_receiver"),
-        LAB_OVERCLOCK("lab_overclock", 20, 200, "sencly:matrix_lab");
+        MINING_YIELD("mining_yield", 15, 80, "sencly:mining_field"),
+        LOGISTICS_SPEED("logistics_speed", 15, 80, "sencly:logistics_vessel"),
+        RAY_FOCUS("ray_focus", 12, 80, "sencly:ray_receiver"),
+        LAB_OVERCLOCK("lab_overclock", 20, 80, "sencly:matrix_lab");
 
         public final String id;
         public final int stepPercent;

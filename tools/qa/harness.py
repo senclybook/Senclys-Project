@@ -28,6 +28,10 @@ JAVAC = b.JDK / "bin/javac.exe"
 CLIENT_ONLY = {"sodium", "iris", "appleskin", "mousetweaks", "controlling", "searchables",
                "moreoverlays", "jecharacters", "jeresources", "findme",
                "athena", "modernui", "immediatelyfast", "entityculling", "wick"}
+# The baseline predates the move to Sodium + Iris. Its server exclusions must
+# follow that lock, even if the current set of client mods changes again.
+LEGACY_CLIENT_ONLY = {"embeddium", "appleskin", "mousetweaks", "controlling", "searchables",
+                      "moreoverlays", "jecharacters", "jeresources", "findme", "athena"}
 MAX_LOG = 3800
 
 
@@ -52,31 +56,59 @@ def names():
         r'Map.entry\("([^"]+)", "([^"]+)"\)', java)))
 
 
+# This is the lock file in the BASE commit, independent of the candidate's optional addons.
+LEGACY_LOCK_SHA256 = "b4a5d1baf1b301eb49d1da8c1ee2857a3ec17e4f1bd83fb5d9009887cbca7583"
+
+
+def legacy_lock():
+    raw = (OLD / "mods.lock.json").read_bytes()
+    if hashlib.sha256(raw).hexdigest() != LEGACY_LOCK_SHA256:
+        raise RuntimeError(f"Wrong legacy dependency manifest for {BASE[:7]}")
+    return json.loads(raw)
+
+
+def legacy_dependency(entry, scratch=None):
+    # A shared artifact is safe only if its *old* filename and full digest match.
+    name = entry["file"]
+    for root in (b.STAGE / "mods", b.ADDONS, b.ROOT / "mods"):
+        source = root / name
+        if source.is_file() and b.digest(source) == entry["sha256"]:
+            return source
+    if scratch is not None:
+        # Removed dependencies can still be published blobs in the historical tree.
+        # Stream into the throwaway directory and authenticate before staging.
+        source = scratch / name
+        with source.open("wb") as out:
+            result = subprocess.run(["git", "cat-file", "blob", f"{BASE}:mods/{name}"],
+                                    cwd=b.ROOT, stdout=out, stderr=subprocess.PIPE)
+        if result.returncode == 0 and b.digest(source) == entry["sha256"]:
+            return source
+    raise RuntimeError(f"Missing or changed {BASE[:7]} dependency: {name}")
+
+
 def archive():
-    """Use the pinned local history. Never open the user's save or back up a modified instance in its place."""
+    """Recreate the published pack, including its exact binaries, from the pinned Git tree."""
     OLD.mkdir(exist_ok=True, parents=True)
-    path = OLD / "source.zip"
-    if not path.exists():
-        subprocess.run(["git", "archive", BASE, "--format=zip", "--output=" + str(path)], cwd=b.ROOT, check=True)
-    with ZipFile(path) as z:
-        if z.comment != BASE.encode():
-            raise RuntimeError("unexpected baseline in " + str(path))
-        if json.loads(z.read("mods.lock.json")) != b.LOCK:
-            raise RuntimeError("legacy fixtures require the pinned 9640e10 dependencies")
-        if not (OLD / "pack/keybindings.txt").is_file():
-            for f in z.namelist():
-                if f.startswith("pack/") and not f.endswith("/"):
-                    z.extract(f, OLD)
-        if not all((OLD / "mods" / n).is_file() for n in b.MODULE_BY_JAR):
-            source = Path(tempfile.mkdtemp(prefix="legacy-source-", dir=OLD))
-            for f in z.namelist():
-                if f.startswith(("pack/", "src/", "tools/", "modules/")) or f == "mods.lock.json":
-                    z.extract(f, source)
-            subprocess.run([sys.executable, "-B", "tools/build.py"], cwd=source, check=True,
-                           env={**os.environ, "JAVA_HOME": str(b.JDK), "PYTHONUTF8": "1"})
-            (OLD / "mods").mkdir(exist_ok=True)
-            for n in b.MODULE_BY_JAR:
-                shutil.copyfile(source / "dist" / n, OLD / "mods" / n)
+    if OLD.resolve() != OLD:
+        raise ValueError("Legacy QA must stay inside this worktree")
+    modules = ["mods/" + name for name in b.MODULE_BY_JAR]
+    # Do not trust an earlier candidate's extracted pack, probes or compiled classes.
+    with tempfile.TemporaryDirectory(dir=OLD) as temp:
+        path = Path(temp) / "source.zip"
+        subprocess.run(["git", "archive", "--format=zip", "--output=" + str(path),
+                        BASE, "--", "mods.lock.json", "pack", *modules], cwd=b.ROOT, check=True)
+        with ZipFile(path) as z:
+            if z.comment != BASE.encode():
+                raise RuntimeError("Unexpected legacy commit")
+            z.extract("mods.lock.json", OLD)
+            dependencies = legacy_lock()
+            for name in modules:
+                b.validate_module(Path(z.extract(name, OLD)))
+            for name in z.namelist():
+                if name.startswith("pack/") and not name.endswith("/"):
+                    z.extract(name, OLD)
+        for entry in dependencies.values():
+            shutil.copyfile(legacy_dependency(entry, Path(temp)), OLD / "mods" / entry["file"])
     return OLD
 
 
@@ -89,7 +121,8 @@ def classpath(target=b.STAGE, development=False):
         libs.append(b.CACHE / "industrial-classes")
     else:
         libs.extend(target / "mods" / n for n in b.MODULE_BY_JAR)
-    libs.extend(b.STAGE / "mods" / n for n in b.DEPS)
+    lock = legacy_lock() if target == OLD else b.LOCK
+    libs.extend(target / "mods" / dep["file"] for dep in lock.values())
     return os.pathsep.join(map(str, libs))
 
 
@@ -136,11 +169,14 @@ def folder(root, phase, classes, old=False, server=True, label=None):
     pack = OLD / "pack" if old else b.PACK
     for d in ("config", "kubejs"):
         shutil.copytree(pack / d, dst / d)
-    for key, entry in b.LOCK.items():
-        if not server or key not in CLIENT_ONLY:
-            shutil.copyfile(b.STAGE / "mods" / entry["file"], mods / entry["file"])
+    source = OLD if old else b.STAGE
+    lock = legacy_lock() if old else b.LOCK
+    client_only = LEGACY_CLIENT_ONLY if old else CLIENT_ONLY
+    for key, entry in lock.items():
+        if not server or key not in client_only:
+            shutil.copyfile(source / "mods" / entry["file"], mods / entry["file"])
     for name in b.MODULE_BY_JAR:
-        shutil.copyfile((OLD if old else b.STAGE) / "mods" / name, mods / name)
+        shutil.copyfile(source / "mods" / name, mods / name)
     if classes:
         inject(mods, classes)
     if not old:
@@ -255,9 +291,30 @@ def fingerprint(world):
     return {f.relative_to(world).as_posix(): b.digest(f) for f in sorted(world.rglob("*")) if f.is_file()}
 
 
+def queue_rollback(root):
+    """Let the actual previous main read, change and rewrite the candidate's research NBT."""
+    revision = "0c7982ef6bb7e954b496e178569b09047637c0a1"
+    current = b.STAGE / "mods" / b.MOD
+    previous = root / "v4-core.jar"
+    previous.write_bytes(subprocess.check_output(
+        ["git", "show", revision + ":mods/sencly-core-0.3.0.jar"], cwd=b.ROOT))
+    cp = classpath()
+    if cp.split(os.pathsep).count(str(current)) != 1:
+        raise RuntimeError("Unexpected core classpath")
+    out = javac(root / "rollback-probe", [HERE / "compat/QueueRollback.java"], cp)
+    for phase, jar in (("seed", current), ("old", previous), ("restore", current)):
+        entries = [str(jar) if part == str(current) else part for part in cp.split(os.pathsep)]
+        env = {**os.environ, "CLASSPATH": os.pathsep.join([str(out), *entries])}
+        subprocess.run([JAVA, "-ea", "plan.sencly.research.QueueRollback",
+                        phase, jar, root / "queue-roundtrip.dat"], cwd=root, env=env, check=True, timeout=90)
+    return f"Team NBT: candidate -> {revision[:7]} -> candidate, live and paused research intact"
+
+
 def upgrade(root, current, old):
+    rollback = queue_rollback(root)
+    print(rollback, flush=True)
     first = folder(root, "baseline", old, old=True)
-    report = [verdict(first, dedicated(first, "baseline"))]
+    report = [rollback, verdict(first, dedicated(first, "baseline"))]
     original = first / "trial"
     before = fingerprint(original)
     src = original

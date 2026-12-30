@@ -297,46 +297,46 @@ operation	reflux	fractionator	4	16000	bench_reactor	distillation	process/fractio
 operation	cryogenics	processing_array	4	16000	precision_cell	gravity_matrix	process/loop_cryo_graviton process/photon_pair process/loop_cryo_antimatter process/charge_bottle
 operation	field_winding	processing_array	4	16000	precision_cell	gravity_matrix	process/array_singularity process/warper process/warper_continuous process/loop_unipolar_container process/loop_unipolar_ring process/loop_unipolar_warper
 operation	composites	processing_array	2	4000	precision_cell	gravity_matrix	process/prism_film process/array_steel process/loop_spiniform_braiding
-tech	energy		4 0 0 0 0 0	power_data	sencly:material_data
-tech	mechanization	energy	5 2 0 0 0 0	servo_motor	sencly:timing_belt
-tech	metallurgy	energy	8 3 0 0 0 0		sencly:induction_furnace
-tech	chemistry	energy	8 3 0 0 0 0		sencly:chemical_reactor
-tech	grid_engineering	mechanization	10 4 0 0 0 0		sencly:transformer
-tech	wet_separation	chemistry mechanization metallurgy	8 6 0 0 0 0		sencly:wash_plant
-tech	structure	metallurgy chemistry mechanization	12 8 0 0 0 0	alloy_steel plastic_sheet	sencly:fabrication_data
-tech	precision	structure grid_engineering	12 8 6 0 0 0		sencly:vector_motor
-tech	parallel_lab	structure	8 8 4 0 0 0		sencly:matrix_lab
-tech	lithography	precision	14 10 6 0 0 0	silicon_wafer	sencly:lithography_array
-tech	orbital_survey	structure	10 8 4 0 0 0		sencly_stellaris:star_chart
-tech	flight_gear	precision	10 8 4 0 0 0		sencly:jetpack
-tech	shipbuilding	lithography orbital_survey	14 10 8 0 0 0	flight_computer survey	sencly:shipyard
-tech	interstellar_flight	shipbuilding	18 14 10 0 0 0	orbital_thruster	sencly_stellaris:orbital_thruster
-tech	titanium_metallurgy	interstellar_flight	20 14 10 0 0 0	sample_return	sencly_stellaris:titanium_alloy
-tech	orbital_fabrication	titanium_metallurgy	22 16 12 0 0 0	titanium_alloy	sencly:orbital_line
-tech	planetary_logistics	orbital_fabrication	22 18 12 0 0 0	photonic_core	sencly:planetary_tower
-tech	rapid_haul	planetary_logistics wet_separation	20 18 12 0 0 0		sencly:maglev_belt
-tech	extraction	planetary_logistics wet_separation	16 16 10 0 0 0		sencly:mining_field
-tech	information_matrix	planetary_logistics	26 18 14 0 0 0	delivery	sencly:routing_data
-tech	recovery	wet_separation information_matrix	18 12 10 4 0 0		sencly:wash_plant
-tech	throughput	information_matrix	18 12 10 4 0 0		sencly:pair_loader
-tech	distillation	information_matrix chemistry	22 16 12 5 0 0		sencly:fractionator
-tech	industrial_furnace	information_matrix metallurgy	22 16 12 5 0 0		sencly:blast_stack
-tech	continuous_chemistry	distillation	24 18 12 6 0 0		sencly:reaction_plant
-tech	parallel_fabrication	information_matrix	22 18 14 6 0 0		sencly:processing_array
-tech	interstellar_logistics	information_matrix parallel_fabrication	28 24 18 8 0 0	logistics_drone	sencly:interstellar_tower
-tech	cold_chain	continuous_chemistry	26 18 14 8 0 0		sencly:cryopump
-tech	gravity_matrix	interstellar_logistics wet_separation	30 24 18 10 0 0	freight_return	sencly:orbital_data
-tech	fusion	gravity_matrix cold_chain	32 24 20 14 6 0		sencly:fusion_station
-tech	stellar_materials	gravity_matrix industrial_furnace	34 26 20 14 6 0	superconducting_ring	sencly:phase_coil
-tech	dyson_swarm	stellar_materials fusion rapid_haul	36 28 22 18 8 0	stellar_alloy	sencly:rail_ejector
-tech	antimatter_engineering	dyson_swarm	40 32 24 20 10 0	orbital_power	sencly:critical_photon
-tech	annihilation_containment	antimatter_engineering	44 34 26 20 12 0	antimatter	sencly:annihilation_sphere
-tech	universe_matrix	annihilation_containment	48 36 28 24 14 0	antimatter_fuel_rod	sencly:deep_space_data
-tech	automated_sails	universe_matrix	0 0 20 18 12 4		sencly:solar_sail
-tech	logistics_autonomy	universe_matrix	0 0 20 18 12 4		sencly:logistics_vessel
-tech	remote_power	universe_matrix	0 0 24 20 14 6		sencly:ray_receiver
-tech	artificial_star	universe_matrix	52 40 32 28 16 8		sencly:artificial_star_core
-tech	expedition	planetary_logistics	14 12 8 0 0 0	defense/field_supply	sencly:logistics_drone
+tech	energy		16 0 0 0 0 0	power_data	sencly:material_data
+tech	mechanization	energy	32 16 0 0 0 0	servo_motor	sencly:timing_belt
+tech	metallurgy	energy	48 24 0 0 0 0		sencly:induction_furnace
+tech	chemistry	energy	48 24 0 0 0 0		sencly:chemical_reactor
+tech	grid_engineering	mechanization	64 32 0 0 0 0		sencly:transformer
+tech	wet_separation	chemistry mechanization metallurgy	72 40 0 0 0 0		sencly:wash_plant
+tech	structure	metallurgy chemistry mechanization	96 48 0 0 0 0	alloy_steel plastic_sheet	sencly:fabrication_data
+tech	precision	structure grid_engineering	96 56 28 0 0 0		sencly:vector_motor
+tech	parallel_lab	structure	64 40 20 0 0 0		sencly:matrix_lab
+tech	lithography	precision	128 72 36 0 0 0	silicon_wafer	sencly:lithography_array
+tech	orbital_survey	structure	80 44 20 0 0 0		sencly_stellaris:star_chart
+tech	flight_gear	precision	88 48 24 0 0 0		sencly:jetpack
+tech	shipbuilding	lithography orbital_survey	144 88 44 0 0 0	flight_computer survey	sencly:shipyard
+tech	interstellar_flight	shipbuilding	160 96 56 0 0 0	orbital_thruster	sencly_stellaris:orbital_thruster
+tech	titanium_metallurgy	interstellar_flight	192 112 68 0 0 0	sample_return	sencly_stellaris:titanium_alloy
+tech	orbital_fabrication	titanium_metallurgy	224 132 80 0 0 0	titanium_alloy	sencly:orbital_line
+tech	planetary_logistics	orbital_fabrication	256 152 96 0 0 0	photonic_core	sencly:planetary_tower
+tech	rapid_haul	planetary_logistics wet_separation	224 128 80 0 0 0		sencly:maglev_belt
+tech	extraction	planetary_logistics wet_separation	200 120 72 0 0 0		sencly:mining_field
+tech	information_matrix	planetary_logistics	288 172 104 0 0 0	delivery	sencly:routing_data
+tech	recovery	wet_separation information_matrix	208 128 76 40 0 0		sencly:mineral_separator
+tech	throughput	information_matrix	208 128 76 40 0 0		sencly:pair_loader
+tech	distillation	information_matrix chemistry	256 152 92 52 0 0		sencly:fractionator
+tech	industrial_furnace	information_matrix metallurgy	256 152 92 52 0 0		sencly:blast_stack
+tech	continuous_chemistry	distillation	320 192 112 64 0 0		sencly:reaction_plant
+tech	parallel_fabrication	information_matrix	320 192 112 68 0 0		sencly:processing_array
+tech	interstellar_logistics	information_matrix parallel_fabrication	448 264 152 92 0 0	logistics_drone	sencly:interstellar_tower
+tech	cold_chain	continuous_chemistry	352 208 128 84 0 0		sencly:cryopump
+tech	gravity_matrix	interstellar_logistics wet_separation	576 344 212 128 0 0	freight_return	sencly:orbital_data
+tech	fusion	gravity_matrix cold_chain	640 384 232 144 80 0		sencly:fusion_station
+tech	stellar_materials	gravity_matrix industrial_furnace	672 400 252 156 88 0	superconducting_ring	sencly:phase_coil
+tech	dyson_swarm	stellar_materials fusion rapid_haul	832 496 316 200 112 0	stellar_alloy	sencly:rail_ejector
+tech	antimatter_engineering	dyson_swarm	960 576 368 240 136 0	orbital_power	sencly:critical_photon
+tech	annihilation_containment	antimatter_engineering	1120 672 432 288 164 0	antimatter	sencly:annihilation_sphere
+tech	universe_matrix	annihilation_containment	1280 768 492 336 192 0	antimatter_fuel_rod	sencly:deep_space_data
+tech	automated_sails	universe_matrix	0 0 300 192 120 48		sencly:solar_sail
+tech	logistics_autonomy	universe_matrix	0 0 300 192 120 48		sencly:logistics_vessel
+tech	remote_power	universe_matrix	0 0 360 240 144 64		sencly:ray_receiver
+tech	artificial_star	universe_matrix	1600 960 600 392 248 144		sencly:artificial_star_core
+tech	expedition	planetary_logistics	176 96 56 0 0 0	defense/field_supply	sencly:logistics_drone
 study	sencly:power_data		60	4	minecraft:glass*2 minecraft:redstone*1 sencly:coil*1
 study	sencly:material_data	energy	100	4	sencly:circuit*1 sencly:coil*1 sencly:energy_substrate*1 sencly:vacuum_tube*1
 study	sencly:fabrication_data	structure	140	4	sencly:micro_crystal*1 sencly:process_board*1 sencly:processor*1 sencly:structure_substrate*1

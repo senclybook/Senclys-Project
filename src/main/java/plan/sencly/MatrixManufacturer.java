@@ -295,9 +295,9 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
                 }
             }
         }
-        // Otherwise place into an empty input slot.
+        // Keep one input per color, exactly as for a belt. Leave the remainder in hand.
         for (int i = 0; i < OUT && !held.isEmpty(); i++) {
-            if (items.get(i).isEmpty()) {
+            if (items.get(i).isEmpty() && canPlaceItemThroughFace(i, held, Direction.UP)) {
                 int take = Math.min(Math.min(held.getMaxStackSize(), getMaxStackSize()), held.getCount());
                 items.set(i, held.split(take));
                 break;

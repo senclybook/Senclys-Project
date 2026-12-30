@@ -35,7 +35,8 @@ import static plan.sencly.Fixture.*;
 @EventBusSubscriber(modid="sencly",value=Dist.CLIENT)
 public final class ConsoleTrial {
     private ConsoleTrial(){}
-    private static final String WORLD="ConsoleProof";
+    static final String WORLD="ConsoleProof";
+    private static final boolean RESEARCH=Files.isRegularFile(Path.of(".research-trial"));
     private static final ArrayList<Long> frames=new ArrayList<>();
     private static final StringBuilder failures=new StringBuilder();
     private static int phase,ticks,hoverFrames,mouseX,mouseY;
@@ -89,7 +90,7 @@ public final class ConsoleTrial {
         if(!PHASE.equals("console")||phase>=8)return;
         var mc=Minecraft.getInstance();
         try{
-            require(++ticks<1700,"timed out in phase "+phase);
+            require(++ticks<(RESEARCH?2400:1700),"timed out in phase "+phase);
             if(phase==0){
                 if(!(mc.screen instanceof TitleScreen)||mc.getOverlay()!=null||ticks<24)return;
                 require("console".equals(Files.readString(Path.of(".sencly-qa")).strip())&&
@@ -126,7 +127,12 @@ public final class ConsoleTrial {
                 return;
             }
             if(snapshot!=null)return;
-            if(phase==2&&ChartTrial.tick(mc))advance();
+            if(phase==2&&RESEARCH){
+                if(ResearchTrial.tick(mc)){
+                    mc.level.disconnect();mc.disconnect(new TitleScreen());mc.setScreen(new TitleScreen());
+                    phase=7;ticks=0;
+                }
+            }else if(phase==2&&ChartTrial.tick(mc))advance();
             else if(phase==3&&DeckTrial.tick(mc))advance();
             else if(phase==4&&OrbitTrial.tick(mc))advance();
             else if(phase==5&&JeiProbe.tick(mc))advance();
@@ -138,7 +144,7 @@ public final class ConsoleTrial {
             var out=new StringWriter();e.printStackTrace(new PrintWriter(out));
             failures.append("Phase ").append(phase).append('\n').append(out);
             e.printStackTrace();
-            if(phase>=2&&phase<=5){
+            if(!RESEARCH&&phase>=2&&phase<=5){
                 snapshot=null;mc.setScreen(null);advance();
             }else finish(mc);
         }

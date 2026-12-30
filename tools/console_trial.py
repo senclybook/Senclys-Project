@@ -22,7 +22,7 @@ def diagnostics(log):
         return Counter(line.split("] ", 2)[-1].strip() for line in lines if pattern.search(line))
 
 
-def run(compile_only=False, baseline=None):
+def run(compile_only=False, baseline=None, research=False):
     before = diagnostics(baseline) if baseline else None
     root = Path(tempfile.mkdtemp(prefix="qa-console-", dir=h.b.CACHE))
     print(root, flush=True)
@@ -39,6 +39,8 @@ def run(compile_only=False, baseline=None):
             raise RuntimeError("Unexpected client dependency " + dep["file"])
     (root / "artifacts.json").write_text(json.dumps(hashes, indent=2), encoding="utf8")
     dst = h.folder(root, "console", classes, server=False)
+    if research:
+        (dst / ".research-trial").touch()
     h.verdict(dst, h.client(dst, 0, 0, False), 570, "CLIENT")
     current = diagnostics(dst / "console.log")
     added = current - before if before is not None else Counter()
@@ -55,5 +57,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--compile-only", action="store_true")
     parser.add_argument("--baseline", type=Path, help="Optional prior console.log from the same pack and scenario")
+    parser.add_argument("--research", action="store_true", help="Play the single-station science introduction")
     args = parser.parse_args()
-    run(args.compile_only, args.baseline)
+    run(args.compile_only, args.baseline, args.research)

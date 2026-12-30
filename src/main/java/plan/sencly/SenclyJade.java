@@ -66,13 +66,24 @@ public final class SenclyJade implements IWailaPlugin {
             if (research) {
                 int fe = status.getInt("FE");
                 int stored = status.getInt("StoredMatrices");
-                if (status.contains("TargetName")) {
+                if (status.contains("TargetId")) {
                     int pct = status.getInt("ResearchPct");
                     int eta = status.getInt("ResearchEta");
                     boolean active = status.getBoolean("ResearchActive");
-                    String etaText = eta > 0 ? (eta >= 60 ? (eta / 60) + "分" + (eta % 60) + "秒" : eta + "秒") : "等待矩阵";
-                    tip.add(Component.literal((active ? "正在研究：" : "已选课题：")
-                        + status.getString("TargetName") + "  " + pct + "% · " + etaText)
+                    int missing = status.getInt("ResearchMissing");
+                    String etaText;
+                    if (fe < MatrixManufacturer.RATE) etaText = tr("tech.lab_unpowered").getString();
+                    else if (missing != 0) {
+                        var colors = new java.util.StringJoiner("/");
+                        for (int i = 0; i < 6; i++) if ((missing & (1 << i)) != 0)
+                            colors.add(tr("tech.currency." + i).getString().replace("矩阵", ""));
+                        etaText = tr("tech.lab_missing", colors + "矩阵").getString();
+                    } else if (eta > 0) etaText = eta >= 60 ? eta / 60 + "分" + eta % 60 + "秒" : eta + "秒";
+                    else etaText = tr("tech.lab_sync").getString();
+                    active &= fe >= MatrixManufacturer.RATE;
+                    tip.add(Component.literal(active ? "正在研究：" : "已选课题：")
+                        .append(plan.sencly.research.Research.targetTitle(status.getString("TargetId")))
+                        .append("  " + pct + "% · " + etaText)
                         .withStyle(active ? ChatFormatting.AQUA : ChatFormatting.GOLD));
                 }
                 tip.add(Component.literal("矩阵缓存 " + stored + " 个 · " + fe + " FE")

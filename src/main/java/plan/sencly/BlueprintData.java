@@ -20,6 +20,7 @@ public final class BlueprintData {
     );
     private static final java.util.regex.Pattern FACTORY_ID = java.util.regex.Pattern.compile("sencly:[a-z0-9_./-]+");
     static final int UP = 4, DOWN = 5;
+    public static final int MIRROR_NONE = 0, MIRROR_X = 1, MIRROR_Z = 2;
 
     /** Horizontal ordinals are SOUTH, WEST, NORTH, EAST. Vertical mounts do not turn. */
     public record Cell(int dx, int dy, int dz, String blockId, int facing2D, boolean extract,
@@ -38,6 +39,31 @@ public final class BlueprintData {
             }
             int rotFace = facing2D < 0 || facing2D >= UP ? facing2D : (facing2D + s) & 3;
             return new Cell(rx, dy, rz, blockId, rotFace, extract, filter, priorityOut, priorityIn);
+        }
+
+        public Cell mirrored(int mirrorMode, int sizeX, int sizeZ) {
+            int m = Math.floorMod(mirrorMode, 3);
+            if (m == MIRROR_NONE) return this;
+            int mx = m == MIRROR_X ? (sizeX - 1 - dx) : dx;
+            int mz = m == MIRROR_Z ? (sizeZ - 1 - dz) : dz;
+            int mFace = facing2D;
+            if (facing2D >= 0 && facing2D < UP) {
+                if (m == MIRROR_X) {
+                    // SOUTH(0)->0, WEST(1)<->EAST(3), NORTH(2)->2
+                    mFace = facing2D == 1 ? 3 : facing2D == 3 ? 1 : facing2D;
+                } else {
+                    // SOUTH(0)<->NORTH(2), WEST(1)->1, EAST(3)->3
+                    mFace = facing2D == 0 ? 2 : facing2D == 2 ? 0 : facing2D;
+                }
+            }
+            // Horizontal mirror reverses chirality: PrioritySplitter RIGHT(2) <-> LEFT(4)
+            int mOut = swapSidePriority(priorityOut);
+            int mIn = swapSidePriority(priorityIn);
+            return new Cell(mx, dy, mz, blockId, mFace, extract, filter, mOut, mIn);
+        }
+
+        private static int swapSidePriority(int code) {
+            return code == 2 ? 4 : code == 4 ? 2 : code;
         }
     }
 
@@ -97,6 +123,23 @@ public final class BlueprintData {
         var out = new ArrayList<Cell>(cells.size());
         for (Cell c : cells) out.add(c.rotatedCW(s, sizeX, sizeZ));
         return new BlueprintData(nx, sizeY, nz, out, oreAnchor);
+    }
+
+    /**
+     * Mirrors coordinates, horizontal facings, and PrioritySplitter side priorities.
+     * {@code 0 = none}, {@code 1 = mirror X (EAST <-> WEST)}, {@code 2 = mirror Z (NORTH <-> SOUTH)}.
+     */
+    public BlueprintData mirror(int mirrorMode) {
+        int m = Math.floorMod(mirrorMode, 3);
+        if (m == MIRROR_NONE) return this;
+        var out = new ArrayList<Cell>(cells.size());
+        for (Cell c : cells) out.add(c.mirrored(m, sizeX, sizeZ));
+        return new BlueprintData(sizeX, sizeY, sizeZ, out, oreAnchor);
+    }
+
+    /** Applies clockwise rotation first, then world-aligned X/Z mirror. */
+    public BlueprintData transformed(int cwSteps, int mirrorMode) {
+        return rotated(cwSteps).mirror(mirrorMode);
     }
 
     public Map<String, Integer> bill() {

@@ -55,6 +55,7 @@ public final class Sencly {
         Equipment.register(bus);
         BlueprintTool.register(bus);
         LineBuilder.register(bus);
+        BeltDragTool.register(bus);
         OrbitalCollector.register(bus);
         FxSounds.register(bus);
         FactoryMute.register();

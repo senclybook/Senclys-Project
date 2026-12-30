@@ -53,6 +53,10 @@ final class BlueprintPlacement {
         creative = player.isCreative();
     }
 
+    static void paste(ServerPlayer player, InteractionHand hand, BlockPos clicked, BlueprintData drawing, int rotation, int mirrorMode) {
+        paste(player, hand, clicked, drawing.transformed(rotation, mirrorMode));
+    }
+
     static void paste(ServerPlayer player, InteractionHand hand, BlockPos clicked, BlueprintData drawing) {
         var world = player.serverLevel();
         if (!world.getServer().isSameThread() || !player.getItemInHand(hand).is(BlueprintTool.ITEM.get())
@@ -102,7 +106,7 @@ final class BlueprintPlacement {
         var bill = new LinkedHashMap<Item, Integer>();
         for (var cell : drawing.cells) {
             var at = origin.offset(cell.dx(), cell.dy(), cell.dz());
-            if (!MultiblockHost.editAllowed(player, at)) return message("claim_blocked", at.toShortString());
+            if (!world.hasChunkAt(at) || !MultiblockHost.editAllowed(player, at)) return message("claim_blocked", at.toShortString());
             if (!ProcessAccess.authorized(player, cell.blockId())) return false;
             var state = BlueprintTool.placedState(cell);
             if (state == null || expected.containsKey(at)) return message("invalid");

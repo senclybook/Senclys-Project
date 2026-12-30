@@ -9,7 +9,10 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -27,6 +30,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.registries.DeferredItem;
 import plan.sencly.research.ProcessAccess;
 import plan.sencly.research.Research;
@@ -45,14 +49,53 @@ final class BlueprintTool extends Item {
 
     private static final String TAG_ANCHOR = "Anchor";
     private static final String TAG_ROT = "Rot";
+    private static final String TAG_MIRROR = "Mirror";
     private static final String TAG_SX = "SX", TAG_SY = "SY", TAG_SZ = "SZ";
     private static final String TAG_CELLS = "Cells";
     private static final String TAG_CLEAR_TICK = "ClearTick";
     private static final String TAG_ORE_LINE = "OreLine";
 
+    record Flip(boolean offhand) implements CustomPacketPayload {
+        static final Type<Flip> TYPE = new Type<>(ResourceLocation.parse("sencly:blueprint_mirror"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Flip> CODEC = StreamCodec.of(
+            (b, msg) -> b.writeBoolean(msg.offhand),
+            b -> new Flip(b.readBoolean()));
+        @Override public Type<Flip> type() { return TYPE; }
+    }
+
     private BlueprintTool(Properties p) { super(p); }
 
-    static void register(IEventBus bus) {}
+    static void register(IEventBus bus) {
+        bus.addListener(BlueprintTool::registerPayload);
+    }
+
+    private static void registerPayload(RegisterPayloadHandlersEvent event) {
+        event.registrar("1").playToServer(Flip.TYPE, Flip.CODEC, (msg, ctx) -> {
+            if (ctx.player() instanceof ServerPlayer sp) cycleMirror(sp, msg.offhand());
+        });
+    }
+
+    static void cycleMirror(ServerPlayer sp, boolean offhand) {
+        if (!sp.isAlive() || sp.isSpectator() || sp.containerMenu != sp.inventoryMenu) return;
+        InteractionHand hand = offhand ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+        ItemStack stack = sp.getItemInHand(hand);
+        if (!stack.is(ITEM.get())) return;
+        BlueprintData bp = readBlueprint(stack);
+        if (bp == null) return;
+        CompoundTag tag = data(stack);
+        tag.remove(TAG_CLEAR_TICK);
+        int next = (mirrorMode(stack) + 1) % 3;
+        if (next == BlueprintData.MIRROR_NONE) tag.remove(TAG_MIRROR);
+        else tag.putInt(TAG_MIRROR, next);
+        save(stack, tag);
+        sp.playNotifySound(SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.PLAYERS, 0.55f, next == 0 ? 1.05f : 1.32f);
+        String msg = switch (next) {
+            case BlueprintData.MIRROR_X -> "蓝图镜像：左右镜像 (X)";
+            case BlueprintData.MIRROR_Z -> "蓝图镜像：前后镜像 (Z)";
+            default -> "蓝图镜像：无（已恢复原始布局）";
+        };
+        sp.displayClientMessage(Component.literal(msg).withColor(next == 0 ? 0x3CE6F2 : 0xF28524), true);
+    }
 
     static CompoundTag data(ItemStack stack) {
         var cd = stack.get(DataComponents.CUSTOM_DATA);
@@ -69,7 +112,9 @@ final class BlueprintTool extends Item {
         if (!tag.contains(TAG_CELLS, Tag.TAG_LIST) || !tag.contains(TAG_SX, Tag.TAG_INT)
                 || !tag.contains(TAG_SY, Tag.TAG_INT) || !tag.contains(TAG_SZ, Tag.TAG_INT)
                 || tag.contains(TAG_ROT) && !tag.contains(TAG_ROT, Tag.TAG_INT)
-                || tag.getInt(TAG_ROT) < 0 || tag.getInt(TAG_ROT) > 3) return null;
+                || tag.getInt(TAG_ROT) < 0 || tag.getInt(TAG_ROT) > 3
+                || tag.contains(TAG_MIRROR) && (!tag.contains(TAG_MIRROR, Tag.TAG_INT)
+                    || tag.getInt(TAG_MIRROR) < 0 || tag.getInt(TAG_MIRROR) > 2)) return null;
         int sx = tag.getInt(TAG_SX), sy = tag.getInt(TAG_SY), sz = tag.getInt(TAG_SZ);
         if (sx < 1 || sy < 1 || sz < 1) return null;
         ListTag list = tag.getList(TAG_CELLS, Tag.TAG_COMPOUND);
@@ -101,6 +146,19 @@ final class BlueprintTool extends Item {
         return Math.floorMod(data(stack).getInt(TAG_ROT), 4);
     }
 
+    static int mirrorMode(ItemStack stack) {
+        int m = data(stack).getInt(TAG_MIRROR);
+        return (m == BlueprintData.MIRROR_X || m == BlueprintData.MIRROR_Z) ? m : BlueprintData.MIRROR_NONE;
+    }
+
+    static String mirrorLabel(int mode) {
+        return switch (mode) {
+            case BlueprintData.MIRROR_X -> "镜像X";
+            case BlueprintData.MIRROR_Z -> "镜像Z";
+            default -> "无";
+        };
+    }
+
     static BlockPos anchor(ItemStack stack) {
         CompoundTag tag = data(stack);
         return tag.contains(TAG_ANCHOR) ? BlockPos.of(tag.getLong(TAG_ANCHOR)) : null;
@@ -108,7 +166,7 @@ final class BlueprintTool extends Item {
 
     private static CompoundTag withoutDrawing(ItemStack stack) {
         var tag = data(stack);
-        for (String key : List.of(TAG_ANCHOR, TAG_CELLS, TAG_SX, TAG_SY, TAG_SZ, TAG_ROT, TAG_ORE_LINE, TAG_CLEAR_TICK))
+        for (String key : List.of(TAG_ANCHOR, TAG_CELLS, TAG_SX, TAG_SY, TAG_SZ, TAG_ROT, TAG_MIRROR, TAG_ORE_LINE, TAG_CLEAR_TICK))
             tag.remove(key);
         return tag;
     }
@@ -200,11 +258,19 @@ final class BlueprintTool extends Item {
         BlueprintData bp = readBlueprint(stack);
 
         if (bp != null) {
+            int rot = rotation(stack);
+            int mir = mirrorMode(stack);
             if (!sp.isShiftKeyDown()) {
-                sp.displayClientMessage(Component.translatable("blueprint.sencly.sneak_paste", bp.cells.size(), rotation(stack) * 90), true);
+                if (mir == BlueprintData.MIRROR_NONE) {
+                    sp.displayClientMessage(Component.translatable("blueprint.sencly.sneak_paste", bp.cells.size(), rot * 90), true);
+                } else {
+                    sp.displayClientMessage(Component.literal(
+                        "蓝图含 " + bp.cells.size() + " 个方块（" + (rot * 90) + "° · " + mirrorLabel(mir) + "）· 潜行右键地面施工 · 按 M 切换镜像")
+                        .withColor(0xFFCA58), true);
+                }
                 return InteractionResult.SUCCESS;
             }
-            BlueprintPlacement.paste(sp, ctx.getHand(), pos, bp.rotated(rotation(stack)));
+            BlueprintPlacement.paste(sp, ctx.getHand(), pos, bp.transformed(rot, mir));
             return InteractionResult.SUCCESS;
         }
 
@@ -348,9 +414,12 @@ final class BlueprintTool extends Item {
     public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> out, TooltipFlag flag) {
         BlueprintData bp = readBlueprint(stack);
         if (bp != null) {
+            int mir = mirrorMode(stack);
             out.add(Component.translatable("blueprint.sencly.tip_stored",
                 bp.cells.size(), bp.sizeX + "×" + bp.sizeY + "×" + bp.sizeZ, rotation(stack) * 90)
                 .withStyle(ChatFormatting.AQUA));
+            out.add(Component.literal("镜像状态：" + mirrorLabel(mir) + "（按 M 或 潜行+左键空气 切换）")
+                .withStyle(mir == BlueprintData.MIRROR_NONE ? ChatFormatting.GRAY : ChatFormatting.GOLD));
             out.add(Component.translatable("blueprint.sencly.tip_paste").withStyle(ChatFormatting.GRAY));
             if (bp.oreAnchor) out.add(Component.translatable("blueprint.sencly.starter_loaded").withStyle(ChatFormatting.GOLD));
         } else if (data(stack).contains(TAG_CELLS)) {

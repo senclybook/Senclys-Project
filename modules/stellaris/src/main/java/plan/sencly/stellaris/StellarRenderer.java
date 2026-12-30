@@ -421,34 +421,155 @@ final class StellarRenderer {
         double time=mc.level.getGameTime()+event.getPartialTick().getGameTimeDeltaPartialTick(false);
         int warp=StarshipClient.GameEvents.visualWarp(ship);
         double tunnel=warp>0 ? warp/(double)StarspaceMath.WARP_TICKS : -warp/(double)StarspaceMath.WAKE_TICKS;
-        double strength=tunnel>0?.45+.55*tunnel:ship.entryHeat()>0?ship.entryHeat():
-            ship.isPulseActive()?Math.clamp(ship.getDisplaySpeed()/240,.05,1):.25;
-        int color=(int)(255*red)<<16 | (int)(255*green)<<8 | (int)(255*blue);
+        float heat=ship.entryHeat();
+        boolean pulse=ship.isPulseActive();
+        float ignition=ship.ignitionTicks()/(float)StarspaceMath.PULSE_TICKS;
+        double strength=tunnel>0 ? .45+.55*tunnel
+            : heat>0 ? Math.clamp(heat,.08,1.0)
+            : pulse ? Math.clamp(ship.getDisplaySpeed()/240.0,.16,1.0)
+            : ignition>0 ? .10+.25*ignition
+            : .28;
+        int baseColor=(int)(255*red)<<16 | (int)(255*green)<<8 | (int)(255*blue);
         try (var pass=new Pass(event)) {
+            RenderSystem.blendFuncSeparate(GL11.GL_SRC_ALPHA,GL11.GL_ONE,GL11.GL_ONE,GL11.GL_ZERO);
             var pose=pass.stack.last();
             var out=quads(null);
-            for(int i=0;i<(warp!=0?204:86);i++){
-                double angle=i*2.3999632+time*.009*tunnel;
-                double tx=Math.cos(angle),ty=Math.sin(angle);
-                double phase=i*.75487766-time*(.018+.014*strength+.021*tunnel);
+            int count=warp!=0 ? 232 : heat>0 ? 136 : pulse ? 116 : 68;
+            // 1. Multi-layered cylindrical star-streak tunnel (inner/mid/outer parallax shells, clear center sightline).
+            for (int i=0;i<count;i++) {
+                int layer=i%3;
+                double shellOffset=layer==0 ? 3.65+(i%13)*.15
+                    : layer==1 ? 5.35+(i%17)*.22
+                    : 8.35+(i%19)*.29;
+                double speedMul=layer==0 ? 1.28 : layer==1 ? 1.0 : .76;
+                double widthMul=layer==0 ? .88 : layer==1 ? 1.15 : 1.46;
+                double swirl=warp!=0 ? time*(.011+.008*layer)*tunnel*(layer==1?-1:1) : 0;
+                double angle=i*2.3999632+swirl;
+                if (heat>0) angle+=.018*Math.sin(time*.72+i*1.9);
+                double tx=Math.cos(angle), ty=Math.sin(angle);
+                double rate=(.018+.016*strength+.024*tunnel)*speedMul;
+                double phase=i*.75487766-time*rate;
                 double along=phase-Math.floor(phase);
-                double depth=1.4+19*along;
-                double offset=4.1+(i%19)*.43;
-                double span=(2+20*tunnel+4*strength)*(1+.12*(i%3));
+                double depth=1.55+20.5*along;
+                double offset=warp!=0 ? shellOffset*(1-.14*tunnel) : shellOffset;
+                if (heat>0) offset+=.16*Math.sin(time*1.3+i*1.37);
+                double tailOffset=heat>0 ? offset*1.15 : offset;
+                double span=(warp!=0 ? 3.4+22.0*tunnel+3.2*strength
+                    : heat>0 ? 2.4+5.8*strength
+                    : 2.2+5.2*strength)*(1+.14*(i%3))*(layer==2?1.25:1.0);
                 var head=new Vec3(tx*offset,ty*offset,-depth);
-                var tail=head.add(0,0,-span);
-                var width=new Vec3(-ty,tx,0).scale((.007+.008*tunnel)*(1+.22*(i%4)));
-                int rgb=warp==0 ? color : i%3==0?0xa57aff:0x63eaff;
-                double fade=Math.min(1,(1-along)*5)*Math.min(1,along*16);
-                int peak=(int)((145+76*tunnel)*strength*fade)<<24|rgb;
+                var tail=new Vec3(tx*tailOffset,ty*tailOffset,-depth-span);
+                double wScale=(.0068+.0082*tunnel+(heat>0?.0045*strength:0))*widthMul*(1+.20*(i%4));
+                var width=new Vec3(-ty,tx,0).scale(wScale);
+                int rgb;
+                if (warp!=0) {
+                    rgb=i%5==0 ? 0xe0fcff : (i%3==0 ? 0x9e78ff : 0x5ceeff);
+                } else if (heat>0) {
+                    rgb=i%7==0 ? 0xffe6ad : (i%3==0 ? 0xff4c14 : i%2==0 ? 0xff7a28 : 0xffb444);
+                } else if (pulse || ignition>0) {
+                    rgb=i%5==0 ? 0xfff0c6 : (i%3==0 ? 0xccfff8 : 0x4ceeff);
+                } else {
+                    rgb=i%4==0 ? 0xdcf4ff : baseColor;
+                }
+                double fade=Math.min(1,(1-along)*5.2)*Math.min(1,along*16.0);
+                if (heat>0) fade*=.78+.22*Math.sin(time*1.85+i*2.1);
+                int peakAlpha=Math.clamp((int)((138+82*tunnel)*strength*fade),0,235);
+                int peak=(peakAlpha<<24)|rgb;
                 SpaceSky.quad(out,pose,head.subtract(width),head.add(width),tail,tail,peak,rgb);
-                if (warp!=0 || i%4==0) {
-                    var haze=width.scale(3.4);
-                    SpaceSky.quad(out,pose,head.subtract(haze),head.add(haze),tail,tail,
-                        (int)(42*strength*fade)<<24|rgb,rgb);
+                // Luminous outer plasma halo sheath on warp, re-entry, and prominent pulse needles
+                if (warp!=0 || heat>0 || i%3==0) {
+                    var haze=width.scale(warp!=0 ? 3.8 : heat>0 ? 3.5 : 3.0);
+                    int hazeAlpha=Math.clamp((int)((warp!=0?54:heat>0?48:34)*strength*fade),0,130);
+                    SpaceSky.quad(out,pose,head.subtract(haze),head.add(haze),tail,tail,(hazeAlpha<<24)|rgb,rgb);
                 }
             }
+            // 2. Concentric warp energy ribbons + radial shockwave halo rings during Warp Charge / Wake.
+            if (warp!=0) {
+                renderWarpRibbonsAndHalos(out,pose,time,warp,tunnel,strength);
+            }
+            // 3. Glowing amber-orange atmospheric bow-shock halo rings during Re-entry.
+            if (warp==0 && heat>0) {
+                renderReentryShockHalos(out,pose,time,heat);
+            }
             flush(out);
+        }
+    }
+
+    private static void renderWarpRibbonsAndHalos(BufferBuilder out,PoseStack.Pose pose,double time,
+                                                  int warp,double tunnel,double strength) {
+        // 16 helical plasma-violet & electric-cyan warp ribbons streaming along the outer cylinder
+        int ribbons=16, segs=5;
+        for (int r=0;r<ribbons;r++) {
+            double baseAngle=r*(Math.TAU/ribbons)+time*.019*tunnel*(r%2==0?1:-1);
+            double radius=(4.9+(r%4)*1.55)*(1-.12*tunnel);
+            double phase=(r*.371-time*(.028+.032*tunnel))%1.0;
+            if (phase<0) phase+=1.0;
+            double zStart=-2.2-12.0*phase;
+            double zLen=10.0+12.0*tunnel;
+            double twist=(r%2==0?1:-1)*(.36+.44*tunnel);
+            int rgb=r%2==0 ? 0x926bff : 0x3ce6f2;
+            double halfW=.055+.065*tunnel;
+            for (int s=0;s<segs;s++) {
+                double t0=s/(double)segs, t1=(s+1)/(double)segs;
+                double a0=baseAngle+twist*t0, a1=baseAngle+twist*t1;
+                double z0=zStart-zLen*t0, z1=zStart-zLen*t1;
+                double c0=Math.cos(a0), s0=Math.sin(a0), c1=Math.cos(a1), s1=Math.sin(a1);
+                var p0=new Vec3(c0*radius,s0*radius,z0);
+                var p1=new Vec3(c1*radius,s1*radius,z1);
+                var w0=new Vec3(-s0,c0,0).scale(halfW);
+                var w1=new Vec3(-s1,c1,0).scale(halfW);
+                double e0=Math.sin(Math.PI*t0), e1=Math.sin(Math.PI*t1);
+                int col0=(Math.clamp((int)(84*strength*tunnel*e0),0,170)<<24)|rgb;
+                int col1=(Math.clamp((int)(84*strength*tunnel*e1),0,170)<<24)|rgb;
+                out.addVertex(pose,(float)(p0.x-w0.x),(float)(p0.y-w0.y),(float)p0.z).setColor(col0);
+                out.addVertex(pose,(float)(p0.x+w0.x),(float)(p0.y+w0.y),(float)p0.z).setColor(col0);
+                out.addVertex(pose,(float)(p1.x+w1.x),(float)(p1.y+w1.y),(float)p1.z).setColor(col1);
+                out.addVertex(pose,(float)(p1.x-w1.x),(float)(p1.y-w1.y),(float)p1.z).setColor(col1);
+            }
+        }
+        // 3 concentric radial shockwave halo rings surging along the warp axis
+        for (int k=0;k<3;k++) {
+            double rp=(time*(warp>0?.052:.082)+k/3.0)%1.0;
+            double z=warp>0 ? -(16.5-14.0*rp) : -(10.5-8.5*rp);
+            double midR=warp>0 ? (4.4+2.4*(1-rp)*(1-.22*tunnel)) : (3.9+4.6*rp);
+            double band=.45+.65*tunnel;
+            double env=Math.sin(Math.PI*rp)*(.45+.55*tunnel);
+            int ridgeRgb=k%2==0 ? 0xaaf8ff : 0xb496ff;
+            int outerRgb=k%2==0 ? 0x6c66ff : 0x3ce6f2;
+            shockRing(out,pose,z,midR-band*.65,midR,midR+band,48,ridgeRgb,outerRgb,env*.52);
+        }
+    }
+
+    private static void renderReentryShockHalos(BufferBuilder out,PoseStack.Pose pose,double time,float heat) {
+        for (int k=0;k<2;k++) {
+            double pulse=.76+.24*Math.sin(time*(1.35+.45*k)+k*2.1);
+            double z=-5.6-3.2*k;
+            double midR=4.65+1.35*k+.22*Math.sin(time*.9+k);
+            shockRing(out,pose,z,midR-.75,midR,midR+1.35,36,0xffb854,0xff5214,heat*(.32-.07*k)*pulse);
+        }
+    }
+
+    private static void shockRing(BufferBuilder out,PoseStack.Pose pose,double z,
+                                  double rIn,double rMid,double rOut,int segs,
+                                  int ridgeRgb,int outerRgb,double opacity) {
+        int peakAlpha=Math.clamp((int)(opacity*255),0,210);
+        if (peakAlpha<2) return;
+        int ridge=(peakAlpha<<24)|(ridgeRgb&0xffffff);
+        int innerClear=ridgeRgb&0xffffff;
+        int outerClear=outerRgb&0xffffff;
+        double pc=1, ps=0;
+        for (int i=1;i<=segs;i++) {
+            double a=Math.TAU*i/segs;
+            double nc=Math.cos(a), ns=Math.sin(a);
+            var i0=new Vec3(pc*rIn,ps*rIn,z);
+            var i1=new Vec3(nc*rIn,ns*rIn,z);
+            var m0=new Vec3(pc*rMid,ps*rMid,z);
+            var m1=new Vec3(nc*rMid,ns*rMid,z);
+            var o0=new Vec3(pc*rOut,ps*rOut,z);
+            var o1=new Vec3(nc*rOut,ns*rOut,z);
+            SpaceSky.quad(out,pose,i0,i1,m1,m0,innerClear,ridge);
+            SpaceSky.quad(out,pose,m0,m1,o1,o0,ridge,outerClear);
+            pc=nc;ps=ns;
         }
     }
 }

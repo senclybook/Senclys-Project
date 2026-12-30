@@ -128,6 +128,11 @@ _FLIGHT = {
     "multiblock_form":  (.34, -26,  965, (150, 620), (880, 2460)),
     "ui_click":         (.23, -38,   78, (240, 820), (1320, 3870)),
     "tech_complete":    (.33, -26, 1060, (240, 620), (990, 2980)),
+    "elevator_hum":     (.36, -24, 2400, (42, 220),  (420, 1850)),
+    "singularity_pulse":(.38, -24, 2200, (36, 195),  (580, 2420)),
+    "star_reactor_hum": (.37, -23, 2400, (48, 250),  (390, 1920)),
+    "matrix_slot":      (.32, -30,  460, (260, 840), (1240, 3420)),
+    "belt_loop":        (.24, -31, 1600, (95, 420),  (780, 2650)),
 }
 NAMES = (*_CUES, *_FLIGHT)
 
@@ -189,6 +194,37 @@ def _jet_sample(name, t, span, low, high):
         return (.41*buzz + .13*high) * _hit(t,.003,.069) * (.82+.18*sin(43*a)) + .29*low*_hit(t,.002,.052)
     if name == "ui_click":
         return _hit(t,.0013,.013)*(.66*sin(a*(1300-4800*t)) + .32*sin(724*a) + .14*high) + .4*low*_hit(t,.001,.008)
+    if name == "elevator_hum":
+        # Deep resonant magnetic tether hum with subtle harmonic shimmer and climber glide.
+        env = _ramp(t/.38) * _ramp((span-t)/.48)
+        glide = tau*(62*t + 1.4*sin(0.9*a))
+        coil = .54*sin(glide) + .26*sin(2*glide + .25) + .14*sin(3*glide) + .09*sin(248*a + .4*sin(2.5*a))
+        return env * (coil + .22*low + .07*high*(.65 + .35*sin(1.8*a)))
+    if name == "singularity_pulse":
+        # Gravitational lens sub-harmonic pulse with crystalline orbital overtone.
+        env = _ramp(t/.28) * _ramp((span-t)/.56)
+        lfo = .66 + .34*sin(1.35*a - 1.2)
+        sub = .58*sin(46*a + .22*sin(2.7*a)) + .30*sin(92*a) + .14*sin(138.4*a)
+        glass = (.15*sin(442*a + .3*sin(3.1*a)) + .09*sin(663*a)) * _hit(t-.08, .18, .92)
+        return env * (lfo*(sub + .24*low) + glass + .05*high)
+    if name == "star_reactor_hum":
+        # Controlled magnetic plasma containment thrum with steady harmonic corona.
+        env = _ramp(t/.32) * _ramp((span-t)/.44)
+        plasma = .50*sin(78*a + .18*sin(6.5*a)) + .28*sin(156*a + .14*sin(11*a)) + .16*sin(234.5*a)
+        corona = .08*sin(468*a + .35*sin(9*a)) + .26*low + .10*high*(.75 + .25*sin(5.2*a))
+        return env * (plasma + corona)
+    if name == "matrix_slot":
+        # Crisp crystalline optical-lock chime when a matrix snaps into research/production.
+        tick = _hit(t, .0014, .016) * (.48*sin(a*(1480 - 3200*t)) + .30*high + .25*low)
+        chime = (_hit(t-.012, .005, .14) * (.56*sin(659.3*a) + .36*sin(987.8*a) + .20*sin(1318.5*a))
+                 + _hit(t-.055, .006, .18) * (.42*sin(880.0*a) + .22*sin(1760.0*a)))
+        return tick + chime
+    if name == "belt_loop":
+        # Gentle, unobtrusive mechanical conveyor roller whir for dense automated floors.
+        env = _ramp(t/.24) * _ramp((span-t)/.28)
+        rollers = (.36*low + .22*high) * (.78 + .22*sin(9.5*a))
+        servo = .24*sin(118*a + .12*sin(19*a)) + .12*sin(236*a)
+        return env * (rollers + servo)
     # A single struck resonator with different partials for a structure lock and a lab receipt.
     lab = name == "tech_complete"
     modes = ((493.9, .64), (740.8, .46), (987.9, .31), (1244.5, .24)) if lab else (

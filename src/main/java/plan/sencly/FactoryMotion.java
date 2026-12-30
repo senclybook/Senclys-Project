@@ -1,6 +1,7 @@
 package plan.sencly;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import java.util.Arrays;
 import java.util.WeakHashMap;
@@ -13,6 +14,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import org.joml.Matrix4f;
 import plan.sencly.multiblock.CoreDetail;
 import plan.sencly.multiblock.MultiblockBlocks;
 import plan.sencly.multiblock.MultiblockBlueprint.Role;
@@ -87,6 +89,8 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
                 };
             } else if(device instanceof Fabricator m && m.station==2)
                 box=box.inflate(2).expandTowards(16*depth.getStepX(),3,16*depth.getStepZ());
+            else if(device instanceof MatrixManufacturer)
+                box=box.inflate(4,1,4).expandTowards(4*depth.getStepX(),56,4*depth.getStepZ());
             v.bounds=box;
         }
         return v;
@@ -175,12 +179,337 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
                 trail(m,view(m),m.station==0?Trail.HEAT:Trail.LIGHT);
         }
     }
+    // Active Matrix color table: Electromagnetic, Energy, Structure, Information, Gravity, Universe
+    private static final int[] MATRIX_PRIMARY = {0x3CE6F2, 0xFF6B4A, 0xFFCA58, 0xB87AFF, 0x52F2B0, 0xE6F8FF};
+    private static final int[] MATRIX_CORE    = {0xDCFFFF, 0xFFE2D4, 0xFFF6D6, 0xF0DEFF, 0xDCFFF0, 0xFFFFFF};
+    private static final int[] MATRIX_ACCENT  = {0x22A8F2, 0xFF9B32, 0xF28524, 0x8258FF, 0x20CC94, 0x7CE8FF};
+
+    private static int mixRgb(int a, int b, float f) {
+        float t = Mth.clamp(f, 0f, 1f);
+        int ar = (a >> 16) & 0xFF, ag = (a >> 8) & 0xFF, ab = a & 0xFF;
+        int br = (b >> 16) & 0xFF, bg = (b >> 8) & 0xFF, bb = b & 0xFF;
+        int r = (int) (ar + (br - ar) * t);
+        int g = (int) (ag + (bg - ag) * t);
+        int bl = (int) (ab + (bb - ab) * t);
+        return (r << 16) | (g << 8) | bl;
+    }
+
+    /** Resolves primary (0), core (1), or orbital scanner accent (2) color for a Matrix Lab's active matrix mask. */
+    static int matrixColor(int mask, float time, int layer) {
+        int bits = mask & 0x3F;
+        if (bits == 0) {
+            float pulse = 0.5f + 0.5f * Mth.sin(time * 0.06f);
+            if (layer == 1) return SNOW;
+            if (layer == 2) return mixRgb(0xFFCA58, ORANGE_BRIGHT, pulse * 0.45f);
+            return mixRgb(0x3CE6F2, 0x7CF4FF, pulse * 0.55f);
+        }
+        int count = Integer.bitCount(bits);
+        int idx0 = 0, idx1 = 0;
+        float blend = 0f;
+        if (count == 1) {
+            idx0 = idx1 = Integer.numberOfTrailingZeros(bits);
+        } else {
+            float cycle = (time / 90f) % count;
+            int slot0 = (int) cycle;
+            int slot1 = (slot0 + 1) % count;
+            float frac = cycle - slot0;
+            blend = frac > 0.72f ? (frac - 0.72f) / 0.28f : 0f;
+            int seen = 0;
+            for (int i = 0; i < 6; i++) {
+                if ((bits & (1 << i)) == 0) continue;
+                if (seen == slot0) idx0 = i;
+                if (seen == slot1) idx1 = i;
+                seen++;
+            }
+        }
+        if (layer == 2 && count > 1) {
+            return resolveMatrixLayer(idx1, time, 0);
+        }
+        int c0 = resolveMatrixLayer(idx0, time, layer);
+        if (idx0 == idx1 || blend <= 1e-4f) return c0;
+        return mixRgb(c0, resolveMatrixLayer(idx1, time, layer), blend);
+    }
+
+    private static int resolveMatrixLayer(int idx, float time, int layer) {
+        if (idx == 5) {
+            // Universe Matrix: luminous prismatic shifting glow anchored on crystalline #E6F8FF.
+            float phase = (time * 0.032f) % 5f;
+            int a = (int) phase;
+            int b = (a + 1) % 5;
+            int spectral = mixRgb(MATRIX_PRIMARY[a], MATRIX_PRIMARY[b], phase - a);
+            if (layer == 1) return mixRgb(spectral, 0xFFFFFF, 0.82f);
+            if (layer == 2) return mixRgb(spectral, 0xE6F8FF, 0.35f);
+            return mixRgb(spectral, 0xE6F8FF, 0.62f);
+        }
+        return layer == 1 ? MATRIX_CORE[idx] : (layer == 2 ? MATRIX_ACCENT[idx] : MATRIX_PRIMARY[idx]);
+    }
+
     private static final class MatrixLights implements BlockEntityRenderer<MatrixManufacturer> {
-        @Override public int getViewDistance(){return 32;}
+        private static final int RANGE = 128;
+
+        @Override public int getViewDistance(){return RANGE;}
         @Override public AABB getRenderBoundingBox(MatrixManufacturer m){return view(m).bounds;}
+        @Override public boolean shouldRenderOffScreen(MatrixManufacturer m){
+            return !m.isRemoved() && m.getBlockState().getValue(WorkshopVisual.WORKING);
+        }
+
         @Override public void render(MatrixManufacturer m,float partial,PoseStack pose,MultiBufferSource buffers,int light,int overlay) {
+            var level = m.getLevel();
+            if (level == null || m.isRemoved()) return;
+            var state = m.getBlockState();
+            if (!state.getValue(WorkshopVisual.WORKING)) return;
+            var v = view(m);
             // The initial power-data recipe can run on the controller alone.
-            if(m.getBlockState().getValue(WorkshopVisual.WORKING))trail(m,view(m),Trail.LIGHT);
+            trail(m, v, Trail.LIGHT);
+
+            boolean formed = state.getValue(WorkshopVisual.FORMED);
+            int tiers = formed ? Math.max(1, m.clientTiers()) : 0;
+            var origin = m.getBlockPos();
+            var hub = formed ? origin.relative(v.front.getOpposite(), 2) : origin;
+            var eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+            double dx = eye.x - (hub.getX() + 0.5);
+            double dz = eye.z - (hub.getZ() + 0.5);
+            double dy = (eye.y - (hub.getY() + (formed ? tiers * 2.0 + 12.0 : 10.0))) * 0.45;
+            double dSq = dx * dx + dz * dz + dy * dy;
+            CoreDetail lod = dSq < 42 * 42 ? NEAR : (dSq < 88 * 88 ? MEDIUM : (dSq < RANGE * RANGE ? DISTANT : HIDDEN));
+            if (lod == HIDDEN) return;
+
+            float time = (level.getGameTime() % 72000L) + partial;
+            int mask = m.clientMatrixMask();
+            boolean research = m.clientResearchMode();
+            int primary = matrixColor(mask, time, 0);
+            int core = matrixColor(mask, time, 1);
+            int accent = matrixColor(mask, time, 2);
+
+            float baseY = formed ? (tiers * 2.0f + 3.02f) : 1.03f;
+            float bob = (formed ? 0.14f : 0.075f) * Mth.sin(time * 0.085f + (origin.hashCode() & 63) * 0.17f);
+            float crystalY = baseY + (formed ? 1.15f : 0.68f) + bob;
+            float crystalR = formed ? 0.44f : 0.24f;
+            float haloR = formed ? 0.92f : 0.48f;
+            float beamHeight = formed ? (34.0f + tiers * 2.0f) : 29.0f;
+
+            pose.pushPose();
+            try {
+                pose.translate(0.5, 0.0, 0.5);
+                pose.mulPose(v.orientation);
+                if (formed) pose.translate(0.0, 0.0, -2.0);
+
+                // Pass 1: Translucent outer holographic matrix crystal shell (readable even in bright daylight)
+                if (lod != DISTANT) {
+                    VertexConsumer plasma = buffers.getBuffer(PLASMA);
+                    pose.pushPose();
+                    try {
+                        pose.translate(0.0, crystalY, 0.0);
+                        pose.mulPose(Axis.YP.rotationDegrees(time * 2.35f));
+                        pose.mulPose(Axis.XP.rotationDegrees(35.26f + 15f * Mth.sin(time * 0.042f)));
+                        pose.mulPose(Axis.ZP.rotationDegrees(time * 1.10f));
+                        flatBox(plasma, pose.last().pose(), 0f, 0f, 0f, crystalR, crystalR, crystalR, primary, 112);
+                    } finally { pose.popPose(); }
+                }
+
+                // Pass 2: Additive emissive holographic crystal, orbital scanner halos, glass-tier energy bands & skyward beam
+                VertexConsumer glow = buffers.getBuffer(LIGHT);
+                if (formed && lod != DISTANT) {
+                    renderGlassChamberGlow(pose.last().pose(), glow, tiers, primary, core, accent, time);
+                }
+                renderEmitterCradle(pose.last().pose(), glow, lod, baseY, crystalY, haloR, primary, core, accent, time);
+                renderHolographicCrystal(pose, glow, lod, crystalY, crystalR, haloR, primary, core, accent, time);
+                renderTelemetryBeam(pose, glow, lod, baseY, beamHeight, formed, research, primary, core, accent, time);
+            } finally { pose.popPose(); }
+        }
+
+        /** Glowing matrix-tinted scan ribbons & corner resonance bars visible cleanly through each glass tier. */
+        private static void renderGlassChamberGlow(Matrix4f m, VertexConsumer v, int tiers,
+                                                   int primary, int core, int accent, float time) {
+            for (int n = 0; n < tiers; n++) {
+                float yBase = 1.0f + n * 2.0f;
+                float scan = 0.22f + 0.56f * (0.5f + 0.5f * Mth.sin(time * 0.11f + n * 1.25f));
+                float pulse = 0.78f + 0.22f * Mth.sin(time * 0.16f - n * 0.9f);
+                int aBar = (int) (178 * pulse);
+                int aCore = (int) (215 * pulse);
+                // Front 3-wide glass observation bay (z = +2.525 facing outward toward controller front)
+                flatBox(v, m, 0f, yBase + scan, 2.525f, 1.26f, 0.055f, 0.014f, core, aCore);
+                flatBox(v, m, 0f, yBase + 0.50f, 2.520f, 1.32f, 0.22f, 0.010f, primary, (int) (82 * pulse));
+                // Twin side & rear glass observation bays flanking the structural beams/bus
+                for (int s = -1; s <= 1; s += 2) {
+                    flatBox(v, m, s * 2.525f, yBase + scan, 1.0f, 0.014f, 0.052f, 0.38f, primary, aBar);
+                    flatBox(v, m, s * 2.525f, yBase + scan, -1.0f, 0.014f, 0.052f, 0.38f, accent, aBar);
+                    flatBox(v, m, s * 1.0f, yBase + scan, -2.525f, 0.38f, 0.052f, 0.014f, primary, aBar);
+                }
+            }
+        }
+
+        /** Optical focus collar and upward holographic cradle anchored cleanly on the lab / tower crown. */
+        private static void renderEmitterCradle(Matrix4f m, VertexConsumer v, CoreDetail lod,
+                                                float baseY, float crystalY, float haloR,
+                                                int primary, int core, int accent, float time) {
+            var c = lod == NEAR ? C24 : C12;
+            float pulse = 0.84f + 0.16f * Mth.sin(time * 0.14f);
+            float rBase = haloR * 0.52f;
+            strip(v, m, c, rBase * 0.55f, rBase, baseY, baseY, core, (int) (205 * pulse), primary, (int) (135 * pulse));
+            if (lod == DISTANT) return;
+            strip(v, m, c, rBase * 0.72f, haloR * 0.86f, baseY, crystalY - 0.18f, primary, (int) (68 * pulse), accent, 0);
+        }
+
+        /** Levitating dual-axis rotating holographic matrix cube/crystal surrounded by counter-rotating orbital scanner halos. */
+        private static void renderHolographicCrystal(PoseStack pose, VertexConsumer v, CoreDetail lod,
+                                                     float crystalY, float r, float haloR,
+                                                     int primary, int core, int accent, float time) {
+            float pulse = 0.86f + 0.14f * Mth.sin(time * 0.15f);
+            pose.pushPose();
+            try {
+                pose.translate(0.0, crystalY, 0.0);
+
+                // 1) Outer dual-axis rotating holographic wireframe cube (12 crisp glowing matrix prism edges)
+                pose.pushPose();
+                try {
+                    pose.mulPose(Axis.YP.rotationDegrees(time * 2.35f));
+                    pose.mulPose(Axis.XP.rotationDegrees(35.26f + 15f * Mth.sin(time * 0.042f)));
+                    pose.mulPose(Axis.ZP.rotationDegrees(time * 1.10f));
+                    var cm = pose.last().pose();
+                    if (lod == DISTANT) {
+                        flatBox(v, cm, 0f, 0f, 0f, r * 0.85f, r * 0.85f, r * 0.85f, primary, 185);
+                        flatBox(v, cm, 0f, 0f, 0f, r * 0.45f, r * 0.45f, r * 0.45f, core, 235);
+                    } else {
+                        float e = r * 0.085f;
+                        int edgeAlpha = (int) (225 * pulse);
+                        for (int a = -1; a <= 1; a += 2) {
+                            for (int b = -1; b <= 1; b += 2) {
+                                flatBox(v, cm, 0f, a * r, b * r, r + e, e, e, core, edgeAlpha);
+                                flatBox(v, cm, a * r, 0f, b * r, e, r + e, e, primary, edgeAlpha);
+                                flatBox(v, cm, a * r, b * r, 0f, e, e, r + e, core, edgeAlpha);
+                            }
+                        }
+                    }
+                } finally { pose.popPose(); }
+
+                // 2) Counter-rotating incandescent inner crystal core (catches selective HDR Bloom cleanly!)
+                if (lod != DISTANT) {
+                    pose.pushPose();
+                    try {
+                        pose.mulPose(Axis.YP.rotationDegrees(-time * 3.40f));
+                        pose.mulPose(Axis.XP.rotationDegrees(45f));
+                        pose.mulPose(Axis.ZP.rotationDegrees(45f - time * 1.6f));
+                        var im = pose.last().pose();
+                        float cr = r * 0.50f;
+                        flatBox(v, im, 0f, 0f, 0f, cr, cr, cr, primary, (int) (185 * pulse));
+                        flatBox(v, im, 0f, 0f, 0f, cr * 0.62f, cr * 0.62f, cr * 0.62f, core, (int) (245 * pulse));
+                    } finally { pose.popPose(); }
+                }
+
+                // 3) Subtle counter-rotating orbital scanner halo (and outer reticle ring at NEAR LOD)
+                if (lod != DISTANT) {
+                    var c = lod == NEAR ? C32 : C16;
+                    pose.pushPose();
+                    try {
+                        pose.mulPose(Axis.YP.rotationDegrees(-time * 2.15f));
+                        pose.mulPose(Axis.XP.rotationDegrees(24f));
+                        var hm = pose.last().pose();
+                        strip(v, hm, c, haloR - 0.045f, haloR + 0.045f, 0f, 0f, accent, (int) (175 * pulse), primary, (int) (120 * pulse));
+                        strip(v, hm, c, haloR, haloR, -0.025f, 0.025f, core, (int) (185 * pulse), primary, (int) (145 * pulse));
+                        for (int k = 0; k < 4; k++) {
+                            int idx = k * (c.count / 4);
+                            segment(v, hm, c, idx, haloR - 0.12f, haloR + 0.12f, 0f, 0f, core, 235, accent, 110);
+                        }
+                    } finally { pose.popPose(); }
+
+                    if (lod == NEAR) {
+                        pose.pushPose();
+                        try {
+                            pose.mulPose(Axis.YP.rotationDegrees(time * 1.40f + 45f));
+                            pose.mulPose(Axis.XP.rotationDegrees(-31f));
+                            var om = pose.last().pose();
+                            float r2 = haloR * 1.24f;
+                            for (int k = 0; k < 2; k++) {
+                                int start = k * (c.count / 2);
+                                int span = c.count / 4;
+                                for (int s = 0; s < span; s++) {
+                                    float f = (s + 0.5f) / span;
+                                    int a = (int) (155 * Mth.sin(f * Mth.PI) * pulse);
+                                    segment(v, om, c, (start + s) % c.count, r2 - 0.025f, r2 + 0.025f, 0f, 0f, core, a, primary, a / 2);
+                                }
+                            }
+                            flatBox(v, om, r2, 0f, 0f, 0.045f, 0.045f, 0.045f, core, 225);
+                            flatBox(v, om, -r2, 0f, 0f, 0.045f, 0.045f, 0.045f, core, 225);
+                        } finally { pose.popPose(); }
+                    }
+                }
+            } finally { pose.popPose(); }
+        }
+
+        private static float beamFade(float y, float height) {
+            float top = Mth.clamp((height - y) / (height * 0.28f), 0f, 1f);
+            return top * top * (3f - 2f * top);
+        }
+
+        /** Slender skyward holographic telemetry beam with soft top taper, rising data pulse rings & telemetry motes. */
+        private static void renderTelemetryBeam(PoseStack pose, VertexConsumer v, CoreDetail lod,
+                                                float baseY, float height, boolean formed, boolean research,
+                                                int primary, int core, int accent, float time) {
+            var c = lod == NEAR ? C12 : C8;
+            float rCore0 = formed ? 0.082f : 0.050f;
+            float rMid0  = formed ? 0.210f : 0.124f;
+            float rOut0  = formed ? 0.380f : 0.225f;
+
+            // Twist the slender beam prism gently for crisp specular shimmer from all angles
+            pose.pushPose();
+            try {
+                pose.translate(0.0, baseY, 0.0);
+                pose.mulPose(Axis.YP.rotationDegrees(time * 0.85f));
+                var m = pose.last().pose();
+                int segs = lod == DISTANT ? 3 : 6;
+                for (int i = 0; i < segs; i++) {
+                    float f0 = i / (float) segs;
+                    float f1 = (i + 1) / (float) segs;
+                    float y0 = height * f0, y1 = height * f1;
+                    float a0 = beamFade(y0, height), a1 = beamFade(y1, height);
+                    float taper0 = 1f - 0.58f * f0 * f0;
+                    float taper1 = 1f - 0.58f * f1 * f1;
+                    strip(v, m, c, rCore0 * taper0, rCore0 * taper1, y0, y1, core, (int) (124 * a0), core, (int) (124 * a1));
+                    strip(v, m, c, rMid0 * taper0, rMid0 * taper1, y0, y1, primary, (int) (142 * a0), primary, (int) (142 * a1));
+                    if (lod != DISTANT) {
+                        strip(v, m, c, rOut0 * taper0, rOut0 * taper1, y0, y1, accent, (int) (46 * a0), accent, (int) (46 * a1));
+                    }
+                }
+            } finally { pose.popPose(); }
+
+            if (lod == DISTANT) return;
+
+            // Rising holographic data pulse rings climbing steadily along the skyward telemetry beam
+            pose.pushPose();
+            try {
+                pose.translate(0.0, baseY, 0.0);
+                var rm = pose.last().pose();
+                int rings = research ? 7 : 5;
+                float period = research ? 90f : 120f;
+                for (int i = 0; i < rings; i++) {
+                    float u = ((time / period) + i / (float) rings) % 1f;
+                    float ry = u * height;
+                    float fadeIn = Mth.clamp(u / 0.08f, 0f, 1f);
+                    float alphaScale = fadeIn * beamFade(ry, height);
+                    if (alphaScale <= 0.02f) continue;
+                    float ringR = rMid0 * (1.28f + 0.72f * u) * (1f - 0.35f * u * u);
+                    int aCore = (int) (224 * alphaScale);
+                    int aEdge = (int) (152 * alphaScale);
+                    strip(v, rm, c, ringR * 0.68f, ringR, ry, ry, core, aCore, primary, aEdge);
+                    strip(v, rm, c, ringR * 0.56f, ringR, ry - 1.15f, ry, accent, 0, primary, (int) (78 * alphaScale));
+                }
+
+                // Delicate rising helical data motes at NEAR LOD
+                if (lod == NEAR) {
+                    int motes = research ? 10 : 6;
+                    for (int i = 0; i < motes; i++) {
+                        float u = ((time / 72f) + i / (float) motes) % 1f;
+                        float my = 0.6f + u * (height - 1.2f);
+                        float alphaScale = Mth.clamp(u / 0.08f, 0f, 1f) * beamFade(my, height);
+                        if (alphaScale <= 0.04f) continue;
+                        float angle = (u * 3.5f + i * 0.7f) * Mth.TWO_PI;
+                        float mr = rMid0 * (1.15f - 0.40f * u * u);
+                        float mx = mr * Mth.cos(angle), mz = mr * Mth.sin(angle);
+                        flatBox(v, rm, mx, my, mz, 0.036f, 0.16f, 0.036f, i % 2 == 0 ? core : accent, (int) (205 * alphaScale));
+                    }
+                }
+            } finally { pose.popPose(); }
         }
     }
     @Override public AABB getRenderBoundingBox(ProcessPlant plant){return view(plant).bounds;}

@@ -195,7 +195,139 @@ class RenderConfigs(unittest.TestCase):
                 for inc in include_re.findall(text):
                     self.assertTrue((shaders / inc.lstrip("/")).is_file(), f"{src} -> {inc}")
                     checked += 1
+        for folder in (shaders / "program", shaders / "lib"):
+            for src in folder.glob("*.glsl"):
+                text = src.read_text(encoding="utf-8")
+                for inc in include_re.findall(text):
+                    self.assertTrue((shaders / inc.lstrip("/")).is_file(), f"{src} -> {inc}")
+                    checked += 1
         self.assertGreaterEqual(checked, 200)
+
+    def test_sencly_aero_shaders_2_0_options_lang_and_integrity(self):
+        shaders = ROOT / "pack/shaderpacks/Sencly-Aero-Shaders/shaders"
+        settings_src = (shaders / "lib/settings.glsl").read_text(encoding="utf-8")
+        props_src = (shaders / "shaders.properties").read_text(encoding="utf-8")
+        lang_bytes = (shaders / "lang/zh_CN.lang").read_bytes()
+        self.assertFalse(lang_bytes.startswith(b"\xef\xbb\xbf"), "zh_CN.lang must be UTF-8 without BOM")
+        lang_src = lang_bytes.decode("utf-8")
+
+        # Parse all options and allowed values from lib/settings.glsl.
+        defined_opts = {}
+        for line in settings_src.splitlines():
+            m = re.match(r'^\s*#define\s+([A-Z0-9_]+)(?:\s+([^\s/]+))?(?:\s*//\s*\[([^\]]+)\])?', line)
+            if m:
+                name, default, values = m.groups()
+                defined_opts[name] = (default, values.split() if values else None)
+                continue
+            m = re.match(r'^\s*const\s+\w+\s+(\w+)\s*=\s*([^;]+);\s*(?://\s*\[([^\]]+)\])?', line)
+            if m:
+                name, default, values = m.groups()
+                defined_opts[name] = (default.strip(), values.split() if values else None)
+
+        required_2_0_defines = (
+            "WATER_SSR", "WATER_CAUSTICS", "CLOUD_SHADOWS",
+            "GODRAYS_ENABLED", "GODRAYS_STRENGTH", "WETNESS_PUDDLES", "HANDHELD_LIGHT",
+        )
+        for key in required_2_0_defines:
+            self.assertIn(key, defined_opts, f"Missing Shader 2.0 define in lib/settings.glsl: {key}")
+
+        # Parse shaders.properties profiles and screens.
+        props = {}
+        for line in props_src.splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            props[k.strip()] = v.strip()
+
+        def parse_profile(name):
+            entries = {}
+            for tok in props[f"profile.{name}"].split():
+                k, v = tok.split("=", 1)
+                entries[k] = v
+                self.assertIn(k, defined_opts, f"profile.{name} references undefined option {k}")
+                _, allowed = defined_opts[k]
+                if allowed is not None:
+                    self.assertIn(v, allowed, f"profile.{name} sets {k}={v} outside {allowed}")
+            return entries
+
+        low = parse_profile("LOW")
+        med = parse_profile("MEDIUM")
+        high = parse_profile("HIGH")
+
+        self.assertEqual(low["WATER_SSR"], "false")
+        self.assertEqual(low["WATER_CAUSTICS"], "true")
+        self.assertEqual(low["CLOUD_SHADOWS"], "false")
+        self.assertEqual(low["GODRAYS_ENABLED"], "false")
+        self.assertEqual(low["WETNESS_PUDDLES"], "false")
+        self.assertEqual(low["HANDHELD_LIGHT"], "true")
+        for prof in (med, high):
+            for key in ("WATER_SSR", "WATER_CAUSTICS", "CLOUD_SHADOWS",
+                        "GODRAYS_ENABLED", "WETNESS_PUDDLES", "HANDHELD_LIGHT"):
+                self.assertEqual(prof[key], "true", f"{key} must be true on MEDIUM/HIGH")
+
+        # Parse zh_CN.lang keys and ensure every profile, screen, and screen option has Simplified Chinese UI text.
+        lang = {}
+        for line in lang_src.splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            lang[k.strip()] = v.strip()
+
+        for p in ("LOW", "MEDIUM", "HIGH"):
+            self.assertIn(f"profile.{p}", lang)
+        screens = re.findall(r'\[([A-Z0-9_]+)\]', props["screen"])
+        self.assertGreaterEqual(len(screens), 4)
+        for scr in screens:
+            self.assertIn(f"screen.{scr}", props, f"Missing screen.{scr} in shaders.properties")
+            self.assertIn(f"screen.{scr}", lang, f"Missing Chinese label screen.{scr} in zh_CN.lang")
+            for opt in props[f"screen.{scr}"].split():
+                self.assertIn(opt, defined_opts, f"screen.{scr} option {opt} missing in settings.glsl")
+                self.assertIn(f"option.{opt}", lang, f"Missing zh_CN.lang label for {opt}")
+                self.assertIn(f"option.{opt}.comment", lang, f"Missing zh_CN.lang tooltip for {opt}")
+                self.assertTrue(any("\u4e00" <= ch <= "\u9fff" for ch in lang[f"option.{opt}"]),
+                                f"option.{opt} should have Chinese text")
+
+        # Verify core Shader 2.0 implementations are wired in their target shaders.
+        water_lib = (shaders / "lib/water.glsl").read_text(encoding="utf-8")
+        self.assertIn("computeRainRippleGrad(", water_lib)
+        self.assertIn("evalWaterCaustics(", water_lib)
+
+        clouds_lib = (shaders / "lib/clouds.glsl").read_text(encoding="utf-8")
+        self.assertIn("cloudWeatherAt(", clouds_lib)
+        self.assertIn("evalCloudShadow(", clouds_lib)
+        self.assertIn("evalExoAtmosphereWisps(", clouds_lib)
+
+        water_fsh = (shaders / "program/gbuffers_water.fsh.glsl").read_text(encoding="utf-8")
+        for sym in ("traceWaterSSR", "colortex6", "depthtex1", "WATER_SSR", "WATER_CAUSTICS", "WORLD_EXOPLANET"):
+            self.assertIn(sym, water_fsh)
+
+        deferred_fsh = (shaders / "program/deferred.fsh.glsl").read_text(encoding="utf-8")
+        for sym in ("evalCloudShadow", "WETNESS_PUDDLES", "HANDHELD_LIGHT",
+                    "heldBlockLightValue", "heldBlockLightValue2",
+                    "analyzeExoAtmosphere", "evalExoAtmosphereWisps"):
+            self.assertIn(sym, deferred_fsh)
+
+        composite_fsh = (shaders / "program/composite.fsh.glsl").read_text(encoding="utf-8")
+        for sym in ("GODRAYS_ENABLED", "GODRAYS_STRENGTH", "depthtex0"):
+            self.assertIn(sym, composite_fsh)
+
+        # Static syntax hygiene across all GLSL sources: balanced #if/#endif, braces, and parentheses.
+        for src in list((shaders / "lib").glob("*.glsl")) + list((shaders / "program").glob("*.glsl")):
+            text = src.read_text(encoding="utf-8")
+            stripped = re.sub(r'//[^\n]*|/\*.*?\*/', '', text, flags=re.S)
+            if_depth = 0
+            for line in stripped.splitlines():
+                s = line.strip()
+                if re.match(r'^#\s*if(?:def|ndef)?\b', s):
+                    if_depth += 1
+                elif re.match(r'^#\s*endif\b', s):
+                    if_depth -= 1
+                    self.assertGreaterEqual(if_depth, 0, f"Unmatched #endif in {src}")
+            self.assertEqual(if_depth, 0, f"Unclosed #if/#ifdef block in {src}")
+            self.assertEqual(stripped.count("{"), stripped.count("}"), f"Unbalanced braces in {src}")
+            self.assertEqual(stripped.count("("), stripped.count(")"), f"Unbalanced parens in {src}")
 
 
 if __name__ == "__main__":

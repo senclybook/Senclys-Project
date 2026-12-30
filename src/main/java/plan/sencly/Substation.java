@@ -402,12 +402,15 @@ final class Substation {
             boolean beforeActive = coreRunning;
             coreRunning = false;
             super.tick(server);
-            if (formed && coreRunning && server.getGameTime() % 6 == 0) {
+            if (formed && coreRunning) {
                 var center = MultiblockHost.toBlockPos(front.toWorld(MultiblockHost.toPos(worldPosition), 0, 3, 4));
-                server.sendParticles(ParticleTypes.END_ROD, center.getX() + 0.5, center.getY() + 0.5, center.getZ() + 0.5,
-                    4, 0.55, 0.55, 0.55, 0.02);
-                server.sendParticles(ParticleTypes.FLAME, center.getX() + 0.5, center.getY() + 0.5, center.getZ() + 0.5,
-                    3, 0.35, 0.35, 0.35, 0.015);
+                UtilityFeedback.starReactor(server, worldPosition, center);
+                if (server.getGameTime() % 6 == 0) {
+                    server.sendParticles(ParticleTypes.END_ROD, center.getX() + 0.5, center.getY() + 0.5, center.getZ() + 0.5,
+                        4, 0.55, 0.55, 0.55, 0.02);
+                    server.sendParticles(ParticleTypes.FLAME, center.getX() + 0.5, center.getY() + 0.5, center.getZ() + 0.5,
+                        3, 0.35, 0.35, 0.35, 0.015);
+                }
             }
             if (beforeActive != coreRunning && formed) {
                 server.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);

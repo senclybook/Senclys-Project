@@ -139,3 +139,56 @@ vec3 evalAtmosphereSky(vec3 dir, SkyPalette p, float rain, bool includeSunDisc) 
 
     return max(sky, vec3(0.0));
 }
+
+// =========================================================================
+// 外星生态感知大气分析器 (WORLD_EXOPLANET / world11)
+// 基于 PlanetSky 传入的 fogColor 色相与亮度自动识别：
+// - 冰川/冻原 (coolWeight)：清冽冰蓝青色大气、地表冰霜菲涅尔光泽与凛冽冰雾透视
+// - 玄武岩/红岩台地/裂谷 (warmWeight)：暖红/琥珀火山尘霾与逆光暖边散射
+// - 盐沼/高反照浅色星球 (paleWeight)：锐利高反差外星恒星高光与层次景深
+// =========================================================================
+struct ExoBiomeProfile {
+    float coolWeight;
+    float warmWeight;
+    float paleWeight;
+    float atmStrength;
+    vec3 fogLin;
+    vec3 accentTint;
+};
+
+ExoBiomeProfile analyzeExoAtmosphere(vec3 fogSRGB) {
+    ExoBiomeProfile e;
+    e.fogLin = toLinear(max(fogSRGB, vec3(0.0)));
+    float fogLum = luma(fogSRGB);
+    float maxC = max(fogSRGB.r, max(fogSRGB.g, fogSRGB.b));
+    float minC = min(fogSRGB.r, min(fogSRGB.g, fogSRGB.b));
+    float sat = (maxC > 0.01) ? (maxC - minC) / maxC : 0.0;
+
+    vec3 hue = fogSRGB / max(maxC, 0.02);
+
+    // 高蓝/青色调：冰川 (GLACIER) 与冻原 (TUNDRA)
+    float blueCyan = (hue.b * 0.65 + hue.g * 0.35) - hue.r;
+    e.coolWeight = smoothstep(0.08, 0.36, blueCyan);
+
+    // 暖红/琥珀/火山尘色调：红岩台地 (MESA)、裂谷 (RIFT)、玄武岩 (BASALT)
+    float warmScore = max(hue.r - hue.b, (hue.r - hue.g) * 0.90);
+    e.warmWeight = smoothstep(0.05, 0.32, warmScore);
+
+    // 高反照浅色/盐沼大气：高亮度或浅青象牙色低饱和雾色
+    e.paleWeight = saturate(
+        smoothstep(0.42, 0.72, fogLum) * (1.0 - sat * 0.55)
+        + smoothstep(0.50, 0.78, fogLum) * 0.42
+    );
+
+    // 大气可见光学厚度（极暗真空夜空趋近 0，日间大气世界趋近 1）
+    e.atmStrength = smoothstep(0.04, 0.36, fogLum);
+
+    vec3 coolTint = vec3(0.46, 0.80, 1.00);
+    vec3 warmTint = vec3(1.00, 0.52, 0.26);
+    vec3 paleTint = vec3(0.92, 0.96, 1.00);
+    vec3 baseTint = normalize(e.fogLin + vec3(0.06));
+    e.accentTint = mix(baseTint, coolTint, e.coolWeight * 0.55);
+    e.accentTint = mix(e.accentTint, warmTint, e.warmWeight * 0.60);
+    e.accentTint = mix(e.accentTint, paleTint, e.paleWeight * 0.42);
+    return e;
+}

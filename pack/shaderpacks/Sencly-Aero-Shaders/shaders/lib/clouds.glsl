@@ -82,8 +82,8 @@ float billowDetail3D(vec3 p) {
     return n1 * n1 * 0.62 + n2 * n2 * 0.38;
 }
 
-// 2D 对流天气图：单团积云群尺度 ~420m，保证抬头天顶到中空、地平线均有错落有致的立体云团
-vec2 sampleWeather(vec2 xz, float time, float rain) {
+// 2D 对流天气宏覆盖场：单团积云群尺度 ~420m，同时驱动 3D 体积云与地面动态云影保持 100% 同步
+vec2 cloudWeatherAt(vec2 xz, float time, float rain) {
     vec2 wind = vec2(time * 4.5, time * 1.8);
     vec2 q = (xz + wind) * 0.00215;
 
@@ -100,6 +100,29 @@ vec2 sampleWeather(vec2 xz, float time, float rain) {
     // 塔状浓积云高度起伏因子
     float cloudType = smoothstep(0.22, 0.78, valueNoise2D(q * 0.85 + vec2(17.1, 23.7)));
     return vec2(cov, cloudType);
+}
+
+vec2 sampleWeather(vec2 xz, float time, float rain) {
+    return cloudWeatherAt(xz, time, rain);
+}
+
+// 轻量动态地面云影：沿主光照方向将世界坐标投影至云层基准高度 (CLOUD_ALTITUDE + 16.0)，
+// 复用与头顶 3D 体积云完全一致的 cloudWeatherAt 飘移与覆盖场，在白橙广场与巨构表面投下流动云影
+float evalCloudShadow(vec3 wPos, vec3 lightDir, float time, float rain) {
+    #ifndef CLOUD_SHADOWS
+    return 0.0;
+    #endif
+    float cloudPlaneY = CLOUD_ALTITUDE + 16.0;
+    if (wPos.y >= cloudPlaneY + 32.0 || lightDir.y <= 0.04) return 0.0;
+
+    float altFade = smoothstep(cloudPlaneY + 32.0, cloudPlaneY - 12.0, wPos.y);
+    float deltaY = max(cloudPlaneY - wPos.y, 0.0);
+    vec2 projXZ = wPos.xz + lightDir.xz * (deltaY / max(lightDir.y, 0.18));
+
+    vec2 weather = cloudWeatherAt(projXZ, time, rain);
+    float shadowMask = smoothstep(0.16, 0.82, weather.x) * mix(0.72, 1.0, weather.y);
+    // 雨天太阳直射已被整体压暗，适度柔化云影反差避免过黑
+    return saturate(shadowMask * altFade * (1.0 - rain * 0.65));
 }
 
 // 多尺度 3D Perlin-Worley 花椰菜积云密度场
@@ -344,4 +367,46 @@ vec4 renderVolumetricClouds(vec3 camPos, vec3 rd, SkyPalette p, float time, floa
     vec3 finalLight = accumLight + transmittance * (cirrus.rgb * cirrus.a);
     float finalTrans = transmittance * (1.0 - cirrus.a);
     return vec4(finalLight, finalTrans);
+}
+
+// 外星高空轻盈稀薄大气云丝（WORLD_EXOPLANET 专属，纯叠加微光，仅在 PlanetSky 较暗天区浮现，
+// 绝不遮挡外星极光、璀璨星空、恒星光晕或破坏 PlanetSky 水平地平线）
+vec3 evalExoAtmosphereWisps(vec3 camPos, vec3 rd, ExoBiomeProfile exo, vec3 sunDir, vec3 celRawRGB, float time) {
+    if (rd.y <= 0.06 || exo.atmStrength <= 0.02) return vec3(0.0);
+
+    float celPeak = max(celRawRGB.r, max(celRawRGB.g, celRawRGB.b));
+    float celMin  = min(celRawRGB.r, min(celRawRGB.g, celRawRGB.b));
+    float celSat  = (celPeak > 0.01) ? (celPeak - celMin) / celPeak : 0.0;
+
+    // 仅在 celRaw 较暗区域浮现，保护 PlanetSky 亮星、恒星光晕与高饱和极光幕帘
+    float dimMask = 1.0 - smoothstep(0.36, 0.70, celPeak);
+    float auroraGuard = 1.0 - smoothstep(0.48, 0.80, celSat) * (1.0 - exo.atmStrength * 0.75);
+    float elevBand = smoothstep(0.07, 0.24, rd.y) * smoothstep(0.96, 0.38, rd.y);
+    float mask = dimMask * auroraGuard * elevBand * exo.atmStrength;
+    if (mask <= 0.005) return vec3(0.0);
+
+    const float R_EXO = 36000.0;
+    float wispAlt = 1420.0;
+    vec3 ro = vec3(0.0, R_EXO + camPos.y, 0.0);
+    vec2 hit = intersectSphere(ro, rd, R_EXO + wispAlt);
+    if (hit.y <= 0.0) return vec3(0.0);
+
+    vec3 worldP = camPos + rd * hit.y;
+    vec2 wind = vec2(time * 2.4, -time * 1.1);
+    vec2 uv = (worldP.xz + wind) * 0.00042;
+
+    // 异星高空急流带纹理
+    vec2 shear = vec2(uv.x * 0.32 - uv.y * 0.16, uv.x * 0.28 + uv.y * 1.55);
+    shear.y += (valueNoise2D(uv * 1.8 + vec2(4.2, 9.7)) - 0.5) * 0.22;
+
+    float f = valueNoise2D(shear * 2.1) * 0.50
+            + valueNoise2D(shear * 4.7 + vec2(7.3, 2.9)) * 0.32
+            + valueNoise2D(shear * 9.8 + vec2(15.1, 6.4)) * 0.18;
+    float patchMask = smoothstep(0.42, 0.78, valueNoise2D(uv * 0.65 + vec2(11.3, 5.1)));
+    float wisps = smoothstep(0.54, 0.86, f) * patchMask;
+
+    float sunFwd = pow(max(dot(rd, sunDir), 0.0), 4.0);
+    vec3 wispCol = mix(exo.fogLin * 1.18 + vec3(0.02), exo.accentTint * 0.85, 0.42);
+    wispCol *= (0.75 + 0.45 * sunFwd);
+    return wispCol * (wisps * mask * 0.16);
 }

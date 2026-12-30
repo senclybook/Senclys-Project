@@ -69,7 +69,9 @@ public final class LandmarkRenderer<T extends LandmarkController> implements Blo
     private static final int TEAL = CYAN, BLUE = DEEP_BLUE, WHITE = SOLAR_WHITE;
     private static final int RANGE = 352;
     private static final float HORIZON = 1.65f, CABLE_TOP = 360f;
+    private static final float HALO_Y = ElevatorArchitecture.HALO_Y;
     private static final float GATE_Y = ElevatorArchitecture.GATE_Y;
+    static final float CLIMBER_MIN_Y = 6.0f, CLIMBER_MAX_Y = 336.0f, CLIMBER_CYCLE = 1200.0f;
     private final boolean lift;
 
     private LandmarkRenderer(boolean lift) { this.lift = lift; }
@@ -191,8 +193,300 @@ public final class LandmarkRenderer<T extends LandmarkController> implements Blo
         // sharing the exact block-atlas textures & sky-light shading of the physical ground terminal!
         ElevatorArchitecture.renderSuperstructure(pose, buffers, lod, t, active);
 
+        // Dual counter-moving industrial orbital climber carriages riding the opposing 360-block tether rails (y = 6 .. 336)
+        orbitalClimbersSolid(pose, buffers.getBuffer(SOLID), lod, t);
+
         if (active) {
-            cable(buffers.getBuffer(LIGHT), m, lod, t);
+            var glow = buffers.getBuffer(LIGHT);
+            orbitalClimbersGlow(pose, glow, lod, t);
+            cable(glow, m, lod, t);
+        }
+    }
+
+    /** Motion sample for one of the two counter-moving orbital climber carriages. */
+    record ClimberPose(float y, float velocity, float radius, float tiltDeg, float docking) {}
+
+    /** Continuous tapered exterior guide rail radius along y = 4 .. 339 (clears dock, Transfer Station, Citadel & buoys). */
+    static float orbitalRailRadius(float y) {
+        if (y <= 168.0f) return 11.85f;
+        if (y < 212.0f) {
+            float f = (y - 168.0f) / 44.0f;
+            return 11.85f - 1.50f * (0.5f - 0.5f * Mth.cos(Mth.PI * f));
+        }
+        float f = Mth.clamp((y - 212.0f) / 126.0f, 0f, 1f);
+        return 10.35f - 1.70f * f;
+    }
+
+    /**
+     * Smooth sinusoidal docking trajectory for opposing orbital climber carriage (index 0 or 1, 180 deg out of phase)
+     * spanning y = 6 .. 336 with smooth zero-velocity docking deceleration at ground base, HALO_Y, GATE_Y and upper ring.
+     */
+    static ClimberPose orbitalClimberPose(float t, int index) {
+        float u = Mth.positiveModulo(t / CLIMBER_CYCLE + (index & 1) * 0.5f, 1.0f);
+        boolean ascending = u < 0.5f;
+        float s = ascending ? u * 2.0f : (1.0f - u) * 2.0f;
+        float dir = ascending ? 1.0f : -1.0f;
+        float halfPeriod = CLIMBER_CYCLE * 0.5f;
+        float y, vel;
+        if (s < 0.05f) {
+            y = CLIMBER_MIN_Y;
+            vel = 0f;
+        } else if (s < 0.27f) {
+            float span = 0.22f, f = (s - 0.05f) / span;
+            float dy = HALO_Y - CLIMBER_MIN_Y;
+            y = CLIMBER_MIN_Y + dy * (0.5f - 0.5f * Mth.cos(Mth.PI * f));
+            vel = dir * (dy * 0.5f * Mth.PI * Mth.sin(Mth.PI * f)) / (span * halfPeriod);
+        } else if (s < 0.33f) {
+            y = HALO_Y;
+            vel = 0f;
+        } else if (s < 0.53f) {
+            float span = 0.20f, f = (s - 0.33f) / span;
+            float dy = GATE_Y - HALO_Y;
+            y = HALO_Y + dy * (0.5f - 0.5f * Mth.cos(Mth.PI * f));
+            vel = dir * (dy * 0.5f * Mth.PI * Mth.sin(Mth.PI * f)) / (span * halfPeriod);
+        } else if (s < 0.59f) {
+            y = GATE_Y;
+            vel = 0f;
+        } else if (s < 0.94f) {
+            float span = 0.35f, f = (s - 0.59f) / span;
+            float dy = CLIMBER_MAX_Y - GATE_Y;
+            y = GATE_Y + dy * (0.5f - 0.5f * Mth.cos(Mth.PI * f));
+            vel = dir * (dy * 0.5f * Mth.PI * Mth.sin(Mth.PI * f)) / (span * halfPeriod);
+        } else {
+            y = CLIMBER_MAX_Y;
+            vel = 0f;
+        }
+        float r = orbitalRailRadius(y);
+        float dr = orbitalRailRadius(y + 1.0f) - orbitalRailRadius(y - 1.0f);
+        float tiltDeg = (float) Math.toDegrees(Math.atan2(-dr, 2.0));
+        float docking = 1.0f - Mth.clamp(Math.abs(vel) / 0.22f, 0f, 1.0f);
+        return new ClimberPose(y, vel, r, tiltDeg, docking);
+    }
+
+    /** Opposing continuous guide rails (y = 4 .. 338.5), structural tether anchors, upper crown ring & twin White-Orange carriages. */
+    private static void orbitalClimbersSolid(PoseStack pose, VertexConsumer body, CoreDetail lod, float t) {
+        // 1) Twin opposing guide rails along azimuth 45 deg and 225 deg + upper orbital terminus ring
+        if (lod != DISTANT) {
+            float[] knots = {4f, 36f, 84f, 156f, 168f, 179f, 190f, 201f, 212f, 268f, 324f, 338.5f};
+            for (int side = 0; side < 2; side++) {
+                pose.pushPose();
+                try {
+                    pose.mulPose(Axis.YP.rotationDegrees(45f + side * 180f));
+                    var rm = pose.last().pose();
+                    for (int i = 0; i < knots.length - 1; i++) {
+                        float y0 = knots[i], y1 = knots[i + 1];
+                        float r0 = orbitalRailRadius(y0), r1 = orbitalRailRadius(y1);
+                        for (int s = -1; s <= 1; s += 2) {
+                            float z = s * 0.34f;
+                            shadedStrut(body, rm, r0 - 0.14f, y0, z, r1 - 0.14f, y1, z, 0.115f, TITANIUM_DARK, 1f);
+                        }
+                        if (lod == NEAR) {
+                            shadedStrut(body, rm, r0 - 0.26f, y0, 0f, r1 - 0.26f, y1, 0f, 0.065f, SLATE, 1f);
+                        }
+                    }
+                    // Safety-orange guide clamp brackets & structural anchor tie-backs at station datums
+                    float[] anchors = {6f, 35.5f, 84f, 156f, 212f, 268f, 324f, 338.5f};
+                    float[] innerR  = {9.1f, 10.9f, 13.7f, 19.6f, 5.8f, 4.9f, 4.0f, 2.2f};
+                    for (int k = 0; k < anchors.length; k++) {
+                        float ay = anchors[k], ar = orbitalRailRadius(ay);
+                        shadedBox(body, rm, ar - 0.16f, ay, 0f, 0.20f, 0.26f, 0.52f, TITANIUM);
+                        shadedBox(body, rm, ar - 0.26f, ay, 0f, 0.14f, 0.14f, 0.58f, ORANGE);
+                        // Anchor bridge tying the rail structurally to the megastructure / station ring
+                        shadedStrut(body, rm, innerR[k], ay, 0f, ar - 0.22f, ay, 0f, 0.16f, TITANIUM_DARK, 1f);
+                        if (lod == NEAR && k > 0 && k < anchors.length - 1) {
+                            shadedStrut(body, rm, innerR[k], ay - 2.4f, 0f, ar - 0.22f, ay - 0.15f, 0f, 0.095f, SLATE, 1f);
+                        }
+                    }
+                } finally { pose.popPose(); }
+            }
+            // Sleek upper orbital terminus ring crowning the dual rails at y = 338.5
+            var topM = pose.last().pose();
+            float topR = orbitalRailRadius(338.5f);
+            shadedTorus(body, topM, lod == NEAR ? C24 : C12, topR, 338.5f, 0.34f, 0.24f, TITANIUM_DARK, 1f);
+            shadedTorus(body, topM, lod == NEAR ? C24 : C12, topR + 0.18f, 338.8f, 0.20f, 0.16f, CERAMIC, 1f);
+        }
+
+        // 2) Dual counter-moving White-Orange Aerospace orbital climber carriages
+        for (int index = 0; index < 2; index++) {
+            var p = orbitalClimberPose(t, index);
+            pose.pushPose();
+            try {
+                pose.mulPose(Axis.YP.rotationDegrees(45f + index * 180f));
+                pose.translate(p.radius() + 0.16f, p.y(), 0.0);
+                if (Math.abs(p.tiltDeg()) > 0.05f) pose.mulPose(Axis.ZP.rotationDegrees(p.tiltDeg()));
+                pose.scale(1.38f, 1.38f, 1.38f);
+                var cm = pose.last().pose();
+
+                if (lod == DISTANT) {
+                    // Lightweight high-contrast White-Orange silhouette visible cleanly across 300+ blocks
+                    shadedBox(body, cm, 0.18f, 0f, 0f, 0.48f, 1.85f, 1.12f, CERAMIC);
+                    shadedBox(body, cm, -0.14f, 0f, 0f, 0.26f, 2.05f, 0.62f, TITANIUM_DARK);
+                    shadedBox(body, cm, 0.22f, 1.48f, 0f, 0.56f, 0.20f, 1.24f, ORANGE);
+                    shadedBox(body, cm, 0.22f, -1.48f, 0f, 0.56f, 0.20f, 1.24f, ORANGE);
+                    continue;
+                }
+
+                // Dark titanium rail-clamp bogies physically gripping the twin vertical guide rails
+                for (int s = -1; s <= 1; s += 2) {
+                    shadedBox(body, cm, -0.14f, 0f, s * 0.44f, 0.14f, 2.10f, 0.12f, TITANIUM);
+                }
+                for (int end = -1; end <= 1; end += 2) {
+                    float by = end * 1.78f;
+                    shadedBevelBox(body, cm, -0.14f, by, 0f, 0.34f, 0.38f, 0.68f, 0.06f, TITANIUM_DARK, 1f);
+                    shadedBox(body, cm, -0.34f, by, 0f, 0.14f, 0.24f, 0.74f, SLATE);
+                    shadedBox(body, cm, -0.02f, by, 0f, 0.18f, 0.16f, 0.78f, ORANGE_DEEP);
+                }
+
+                // Warm ceramic armored pressurized cabin shell + recessed panoramic dark-graphite observation band
+                shadedBevelBox(body, cm, 0.18f, 0f, 0f, 0.44f, 1.46f, 1.12f, 0.09f, CERAMIC, 1f);
+                shadedBox(body, cm, 0.22f, 0.08f, 0f, 0.455f, 0.42f, 1.145f, GRAPHITE);
+                shadedBox(body, cm, 0.24f, 0.54f, 0f, 0.475f, 0.075f, 1.18f, TITANIUM);
+                shadedBox(body, cm, 0.24f, -0.38f, 0f, 0.475f, 0.075f, 1.18f, TITANIUM);
+
+                // Aerodynamic multi-step ceramic nose & tail cones + safety-orange wrap-around docking bumpers
+                for (int end = -1; end <= 1; end += 2) {
+                    float shY = 1.72f * end;
+                    float capY = 2.24f * end;
+                    if (end > 0) {
+                        shadedFrustumY(body, cm, 0.18f, shY, 0f, 0.46f, 1.14f, 0.36f, 0.88f, 0.26f, CERAMIC_BRIGHT, 1f);
+                        shadedFrustumY(body, cm, 0.18f, capY, 0f, 0.35f, 0.86f, 0.22f, 0.54f, 0.26f, CERAMIC, 1f);
+                    } else {
+                        shadedFrustumY(body, cm, 0.18f, shY, 0f, 0.36f, 0.88f, 0.46f, 1.14f, 0.26f, CERAMIC_SHADE, 1f);
+                        shadedFrustumY(body, cm, 0.18f, capY, 0f, 0.22f, 0.54f, 0.35f, 0.86f, 0.26f, TITANIUM, 1f);
+                    }
+                    // High-visibility aerospace safety-orange docking bumpers & outward bumper guards
+                    shadedBevelBox(body, cm, 0.20f, 1.44f * end, 0f, 0.52f, 0.14f, 1.24f, 0.04f, ORANGE, 1f);
+                    shadedBox(body, cm, 0.68f, 1.44f * end, 0f, 0.07f, 0.17f, 0.96f, ORANGE_DEEP);
+                }
+
+                if (lod == NEAR) {
+                    // Window mullions, lateral stabilizer radiator fins & twin lower/upper thruster bell nozzles
+                    for (int s = -1; s <= 1; s += 2) {
+                        shadedBox(body, cm, 0.69f, 0.08f, s * 0.54f, 0.032f, 0.46f, 0.055f, TITANIUM);
+                        // Lateral aerodynamic ceramic-titanium stabilizer winglets
+                        shadedBevelBox(body, cm, 0.14f, -0.04f, s * 1.30f, 0.24f, 0.92f, 0.14f, 0.04f, CERAMIC_SHADE, 1f);
+                        shadedBox(body, cm, 0.16f, -0.04f, s * 1.45f, 0.18f, 0.78f, 0.04f, ORANGE);
+                        // Twin lower main thruster bell nozzles & twin upper retro-braking nozzles
+                        float nz = s * 0.44f;
+                        shadedCylinder(body, cm, C12, 0.18f, -2.52f, nz, 0.24f, 0.16f, -0.26f, 0.06f, TITANIUM_DARK, 1f, false, true);
+                        shadedCylinder(body, cm, C12, 0.18f, -2.48f, nz, 0.20f, 0.20f, 0.01f, 0.07f, ORANGE_DEEP, 1f, false, false);
+                        shadedCylinder(body, cm, C12, 0.18f,  2.52f, nz, 0.15f, 0.21f, -0.05f, 0.22f, TITANIUM_DARK, 1f, true, false);
+                    }
+                    shadedBox(body, cm, 0.69f, 0.08f, 0f, 0.032f, 0.46f, 0.050f, SLATE);
+                }
+            } finally { pose.popPose(); }
+        }
+    }
+
+    /** Glowing electromagnetic propulsion rails, carriage windows, docking beacons & dynamic upward/downward thruster flares. */
+    private static void orbitalClimbersGlow(PoseStack pose, VertexConsumer glow, CoreDetail lod, float t) {
+        float pulse = 0.84f + 0.16f * Mth.sin(t * 0.20f);
+        float strobe = 0.55f + 0.45f * Mth.sin(t * 0.34f);
+
+        // 1) Continuous plasma-cyan electromagnetic propulsion strips along both opposing rails
+        float[] knots = {5f, 84f, 156f, 168f, 190f, 212f, 275f, 338f};
+        for (int side = 0; side < 2; side++) {
+            pose.pushPose();
+            try {
+                pose.mulPose(Axis.YP.rotationDegrees(45f + side * 180f));
+                var rm = pose.last().pose();
+                for (int i = 0; i < knots.length - 1; i++) {
+                    float y0 = knots[i], y1 = knots[i + 1];
+                    float r0 = orbitalRailRadius(y0) - 0.02f, r1 = orbitalRailRadius(y1) - 0.02f;
+                    int a0 = (int) (132 * fade(y0)), a1 = (int) (132 * fade(y1));
+                    ribbon(glow, rm, r0, y0, 0f, r1, y1, 0f, 0f, 0f, 0.085f, CYAN, a0, a1);
+                    if (lod == NEAR) {
+                        ribbon(glow, rm, r0, y0, 0f, r1, y1, 0f, 0f, 0f, 0.035f, SNOW, (int) (175 * fade(y0)), (int) (175 * fade(y1)));
+                    }
+                }
+            } finally { pose.popPose(); }
+        }
+
+        // 2) Per-carriage propulsion coils, panoramic observation glass, status beacons & thruster flares
+        for (int index = 0; index < 2; index++) {
+            var p = orbitalClimberPose(t, index);
+            float topFade = fade(p.y());
+            if (topFade <= 0.03f) continue;
+            float speedNorm = Mth.clamp(Math.abs(p.velocity()) / 1.35f, 0f, 1f);
+            int accent = index == 0 ? CYAN : GOLD;
+
+            pose.pushPose();
+            try {
+                pose.mulPose(Axis.YP.rotationDegrees(45f + index * 180f));
+                pose.translate(p.radius() + 0.16f, p.y(), 0.0);
+                if (Math.abs(p.tiltDeg()) > 0.05f) pose.mulPose(Axis.ZP.rotationDegrees(p.tiltDeg()));
+                pose.scale(1.38f, 1.38f, 1.38f);
+                var cm = pose.last().pose();
+
+                // Glowing plasma-cyan linear-induction propulsion coils gripping the rail
+                int coilAlpha = (int) ((145 + 95 * speedNorm) * topFade);
+                flatBox(glow, cm, -0.34f, 0f, 0f, 0.045f, 2.05f, 0.22f, CYAN, coilAlpha);
+                flatBox(glow, cm, -0.36f, 0f, 0f, 0.025f, 1.92f, 0.085f, SNOW, (int) (coilAlpha * 0.95f));
+
+                // Luminous cyan panoramic observation deck windows (outer & flank)
+                flatBox(glow, cm, 0.682f, 0.08f, 0f, 0.022f, 0.36f, 1.06f, CYAN, (int) (198 * pulse * topFade));
+                flatBox(glow, cm, 0.690f, 0.24f, 0f, 0.016f, 0.075f, 1.02f, ICE_WHITE, (int) (182 * pulse * topFade));
+                if (lod != DISTANT) {
+                    for (int s = -1; s <= 1; s += 2) {
+                        flatBox(glow, cm, 0.22f, 0.08f, s * 1.155f, 0.36f, 0.36f, 0.020f, CYAN, (int) (176 * pulse * topFade));
+                    }
+                }
+
+                // Docking bumper status beacons & docking lock illumination near ground/HALO_Y/GATE_Y/orbit
+                int beaconAlpha = (int) ((140 + 110 * Math.max(strobe, p.docking())) * topFade);
+                int beaconCol = p.docking() > 0.35f ? SNOW : (index == 0 ? ORANGE_BRIGHT : ICE);
+                for (int end = -1; end <= 1; end += 2) {
+                    flatBox(glow, cm, 0.76f, 1.44f * end, 0f, 0.032f, 0.068f, 0.74f, beaconCol, beaconAlpha);
+                    for (int s = -1; s <= 1; s += 2) {
+                        flatBox(glow, cm, 0.42f, 1.44f * end, s * 1.28f, 0.065f, 0.065f, 0.045f,
+                            end > 0 ? ICE : ORANGE_BRIGHT, (int) (220 * strobe * topFade));
+                    }
+                }
+
+                // Dynamic downward main thruster flares (ascent) & upward retro-braking thruster flares (descent)
+                var plumeCircle = lod == NEAR ? C12 : C8;
+                if (p.velocity() > 0.015f) {
+                    float len = (2.1f + 6.8f * speedNorm) * topFade;
+                    for (int s = -1; s <= 1; s += 2) {
+                        pose.pushPose();
+                        try {
+                            pose.translate(0.18f, -2.76f, s * 0.44f);
+                            var pm = pose.last().pose();
+                            strip(glow, pm, plumeCircle, 0.24f, 0.06f, 0f, -len, BLUE, (int) (94 * topFade), BLUE, 0);
+                            strip(glow, pm, plumeCircle, 0.17f, 0.04f, 0f, -0.78f * len, accent, (int) (188 * topFade), BLUE, 0);
+                            strip(glow, pm, plumeCircle, 0.095f, 0.022f, 0f, -0.48f * len, SNOW, (int) (242 * topFade), ICE, 0);
+                        } finally { pose.popPose(); }
+                    }
+                } else if (p.velocity() < -0.015f) {
+                    // Upward retro-braking plasma flares + subtle downward hover-stabilizer glow
+                    float retroLen = (1.7f + 5.2f * speedNorm) * topFade;
+                    for (int s = -1; s <= 1; s += 2) {
+                        pose.pushPose();
+                        try {
+                            pose.translate(0.18f, 2.74f, s * 0.44f);
+                            var pm = pose.last().pose();
+                            strip(glow, pm, plumeCircle, 0.20f, 0.05f, 0f, retroLen, ORANGE_BRIGHT, (int) (98 * topFade), ORANGE_DEEP, 0);
+                            strip(glow, pm, plumeCircle, 0.135f, 0.032f, 0f, 0.72f * retroLen, GOLD, (int) (192 * topFade), ORANGE_BRIGHT, 0);
+                            strip(glow, pm, plumeCircle, 0.075f, 0.018f, 0f, 0.42f * retroLen, SOLAR_WHITE, (int) (238 * topFade), GOLD, 0);
+                        } finally { pose.popPose(); }
+                        pose.pushPose();
+                        try {
+                            pose.translate(0.18f, -2.76f, s * 0.44f);
+                            var dm = pose.last().pose();
+                            strip(glow, dm, plumeCircle, 0.14f, 0.035f, 0f, -1.25f * topFade, CYAN, (int) (125 * topFade), BLUE, 0);
+                        } finally { pose.popPose(); }
+                    }
+                } else {
+                    // Docked standby thruster glow + glowing magnetic docking lock beam
+                    for (int s = -1; s <= 1; s += 2) {
+                        flatBox(glow, cm, 0.18f, -2.72f, s * 0.44f, 0.12f, 0.08f, 0.12f, ICE, (int) (155 * pulse * topFade));
+                    }
+                    if (lod != DISTANT) {
+                        ribbon(glow, cm, -0.35f, 0f, 0f, -1.45f, 0f, 0f, 0f, 0.14f, 0f, CYAN, (int) (165 * pulse * topFade), 0);
+                        ribbon(glow, cm, -0.35f, 0f, 0f, -1.45f, 0f, 0f, 0f, 0f, 0.14f, SNOW, (int) (135 * pulse * topFade), 0);
+                    }
+                }
+            } finally { pose.popPose(); }
         }
     }
 

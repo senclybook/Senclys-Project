@@ -39,6 +39,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
 import plan.sencly.multiblock.LandmarkModules.Kind;
+import plan.sencly.multiblock.LandmarkShapes;
 import plan.sencly.multiblock.MultiblockBlocks;
 import plan.sencly.multiblock.MultiblockBlueprint;
 import plan.sencly.multiblock.MultiblockBlueprint.*;
@@ -176,6 +177,8 @@ public final class SpaceElevator extends LandmarkController {
                 gasProgress -= 300;
                 for (int i = 0; i < gas.length; i++) if (gas[i] <= TANK - GAS_YIELD[i]) gas[i] += GAS_YIELD[i];
             }
+            var front = getBlockState().getOptionalValue(BlockStateProperties.HORIZONTAL_FACING).orElse(Direction.NORTH);
+            UtilityFeedback.elevator(world, worldPosition, worldPosition.relative(front.getOpposite(), LandmarkShapes.ELEVATOR_DEPTH));
             setChanged();
         }
         feedGrid(world);
@@ -453,6 +456,9 @@ abstract class LandmarkController extends BlockEntity implements MultiblockHost,
                 .withStyle(attached ? ChatFormatting.GREEN : ChatFormatting.GRAY));
         }
         p.sendSystemMessage(status);
+        if (this instanceof SpaceElevator && formed && operating()) {
+            UtilityFeedback.elevatorInspect(world, worldPosition);
+        }
         if (!formed) MultiblockBlocks.ProjectorItem.inspect(world, p, worldPosition, this);
     }
 

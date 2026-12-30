@@ -39,7 +39,7 @@ def java():
 # Some build hosts only have a JDK and Python. Bind the exporter source (LF
 # normalized) and the ordered set of Ogg bytes to a single reviewed digest.
 # A changed cue OR exporter always requires fresh synthesis, never a silent skip.
-AUDIO_FINGERPRINT = "3ae6f6451d39de8958d7a2d6ecac9811b1c92a428c4d5f6c24352440ec647781"
+AUDIO_FINGERPRINT = "2b3e594f604d4ff033463658350d9a8d785e0f2f6790f5be2449086cb4b42d35"
 
 
 def sound_fingerprint(root):

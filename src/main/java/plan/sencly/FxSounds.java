@@ -45,6 +45,11 @@ public final class FxSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> MULTIBLOCK_FORM = add("multiblock_form");
     public static final DeferredHolder<SoundEvent, SoundEvent> UI_CLICK = add("ui_click");
     public static final DeferredHolder<SoundEvent, SoundEvent> TECH_COMPLETE = add("tech_complete");
+    public static final DeferredHolder<SoundEvent, SoundEvent> ELEVATOR_HUM = add("elevator_hum");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SINGULARITY_PULSE = add("singularity_pulse");
+    public static final DeferredHolder<SoundEvent, SoundEvent> STAR_REACTOR_HUM = add("star_reactor_hum");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MATRIX_SLOT = add("matrix_slot");
+    public static final DeferredHolder<SoundEvent, SoundEvent> BELT_LOOP = add("belt_loop");
 
     private FxSounds() {}
 

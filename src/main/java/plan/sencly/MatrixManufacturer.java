@@ -12,13 +12,16 @@ import java.util.function.Supplier;
 import net.minecraft.core.*;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.*;
 import net.minecraft.world.entity.player.*;
 import net.minecraft.world.inventory.*;
 import net.minecraft.world.item.*;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.IEventBus;
@@ -51,8 +54,44 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
     private MultiblockBlueprint.Facing lastFacing = MultiblockBlueprint.Facing.NORTH;
     private int energy, progress, progressCarry, checkTicks;
     private String running = "";
+    // Client-synced visual cues only (not persisted; zero impact on save/Jade contracts).
+    private int visualMask;
+    private int visualTiers;
+    private boolean visualResearch = true;
 
     MatrixManufacturer(BlockPos pos, BlockState state) { super(TYPE.get(), pos, state); lastFacing=MultiblockVisual.front(state); }
+
+    int clientMatrixMask() { return visualMask; }
+    int clientTiers() { return visualTiers; }
+    boolean clientResearchMode() { return visualResearch; }
+
+    private int bufferedMatrixMask() {
+        int mask = 0;
+        for (int i = 0; i < OUT; i++) {
+            ItemStack st = items.get(i);
+            if (!st.isEmpty()) {
+                int idx = Research.matrixIndex(st.getItem());
+                if (idx >= 0) mask |= (1 << idx);
+            }
+        }
+        return mask;
+    }
+
+    private int activeManufacturingMask(String product) {
+        if (product == null || product.isEmpty()) return 0;
+        int idx = Research.matrixIndex(item(product));
+        return idx >= 0 ? (1 << idx) : 0;
+    }
+
+    private void syncVisual(ServerLevel server, int mask, int tierCount, boolean researchMode) {
+        int clampedMask = mask & 0x3F;
+        int clampedTiers = Math.clamp(tierCount, 0, 4);
+        if (visualMask == clampedMask && visualTiers == clampedTiers && visualResearch == researchMode) return;
+        visualMask = clampedMask;
+        visualTiers = clampedTiers;
+        visualResearch = researchMode;
+        server.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+    }
 
     @Override public UUID factoryTeam() { return researchTeam; }
     @Override public MultiblockBlueprint blueprint() { return MultiblockBlueprint.MATRIX_TOWER; }
@@ -94,6 +133,10 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
     void toggle() {
         manufacturing = !manufacturing;
         if (!manufacturing) WorkshopVisual.set(level,worldPosition,false);
+        if (level instanceof ServerLevel server) {
+            syncVisual(server, manufacturing ? activeManufacturingMask(running) : bufferedMatrixMask(),
+                formed ? tiers : 0, !manufacturing);
+        }
         setChanged();
     }
 
@@ -207,16 +250,22 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
                 server, researchTeam, worldPosition, formed, tiers, energy >= RATE, items, OUT,
                 () -> { energy -= RATE; setChanged(); },
                 () -> {
+                    UtilityFeedback.matrixSlot(server, worldPosition, true);
                     MachineFx.MATRIX.pulse(level, worldPosition, Direction.NORTH, true);
                     setChanged();
                 });
+            syncVisual(server, bufferedMatrixMask(), formed ? tiers : 0, true);
             WorkshopVisual.set(level, worldPosition, legacyRan > 0 || active);
             return;
         }
         Batch batch = manufacturing && energy >= RATE ? nextBatch() : null;
         if (batch == null) {
+            if (level instanceof ServerLevel server) syncVisual(server, 0, formed ? tiers : 0, false);
             WorkshopVisual.set(level, worldPosition, false);
             return;
+        }
+        if (level instanceof ServerLevel server) {
+            syncVisual(server, activeManufacturingMask(batch.product()), formed ? tiers : 0, false);
         }
         if (!running.equals(batch.product())) {
             running = batch.product();
@@ -267,6 +316,7 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
             if(level instanceof ServerLevel server) {
                 Research.produced(server,researchTeam,items.get(OUT));
                 FactoryTelemetry.produced(server,researchTeam,productItem,OUTPUT_COUNT);
+                UtilityFeedback.matrixSlot(server, worldPosition, false);
             }
             MachineFx.MATRIX.pulse(level, worldPosition, Direction.NORTH, true);
         }
@@ -383,6 +433,32 @@ public final class MatrixManufacturer extends BaseContainerBlockEntity implement
                 for (int i = 0; i < 9; i++) addSlot(new Slot(inventory, i, 8 + 18*i, 107));
             }
         };
+    }
+
+    @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        var tag = new CompoundTag();
+        if (level instanceof ServerLevel) {
+            visualTiers = formed ? Math.clamp(tiers, 1, 4) : 0;
+            visualResearch = !manufacturing;
+            if (visualMask == 0) {
+                visualMask = (manufacturing ? activeManufacturingMask(running) : bufferedMatrixMask()) & 0x3F;
+            }
+        }
+        tag.putInt("VisMask", visualMask);
+        tag.putInt("VisTiers", visualTiers);
+        tag.putBoolean("VisResearch", visualResearch);
+        return tag;
+    }
+    @Override public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
+        visualMask = tag.getInt("VisMask") & 0x3F;
+        visualTiers = Math.clamp(tag.getInt("VisTiers"), 0, 4);
+        visualResearch = tag.getBoolean("VisResearch");
+    }
+    @Override public ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+    @Override public void onDataPacket(Connection net, ClientboundBlockEntityDataPacket packet, HolderLookup.Provider registries) {
+        handleUpdateTag(packet.getTag(), registries);
     }
 
     @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {

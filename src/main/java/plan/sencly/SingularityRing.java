@@ -1,6 +1,7 @@
 package plan.sencly;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -9,6 +10,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import plan.sencly.multiblock.LandmarkShapes;
 import plan.sencly.multiblock.MultiblockBlocks;
 import plan.sencly.multiblock.MultiblockBlueprint;
 import static plan.sencly.multiblock.LandmarkModules.*;
@@ -72,6 +75,9 @@ public final class SingularityRing extends LandmarkController {
             else stock.get(PRODUCT).grow(amount);
             FactoryTelemetry.produced(world, owner, result, amount);
         }
+        var front = getBlockState().getOptionalValue(BlockStateProperties.HORIZONTAL_FACING).orElse(Direction.NORTH);
+        var center = worldPosition.relative(front.getOpposite(), LandmarkShapes.RING_DEPTH).above(LandmarkShapes.RING_Y);
+        UtilityFeedback.singularity(world, worldPosition, center, running > 0);
         setChanged();
         return true;
     }

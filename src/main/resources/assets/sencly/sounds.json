@@ -118,5 +118,35 @@
     "sounds": [
       "sencly:tech_complete"
     ]
+  },
+  "elevator_hum": {
+    "subtitle": "subtitles.sencly.elevator_hum",
+    "sounds": [
+      "sencly:elevator_hum"
+    ]
+  },
+  "singularity_pulse": {
+    "subtitle": "subtitles.sencly.singularity_pulse",
+    "sounds": [
+      "sencly:singularity_pulse"
+    ]
+  },
+  "star_reactor_hum": {
+    "subtitle": "subtitles.sencly.star_reactor_hum",
+    "sounds": [
+      "sencly:star_reactor_hum"
+    ]
+  },
+  "matrix_slot": {
+    "subtitle": "subtitles.sencly.matrix_slot",
+    "sounds": [
+      "sencly:matrix_slot"
+    ]
+  },
+  "belt_loop": {
+    "subtitle": "subtitles.sencly.belt_loop",
+    "sounds": [
+      "sencly:belt_loop"
+    ]
   }
 }

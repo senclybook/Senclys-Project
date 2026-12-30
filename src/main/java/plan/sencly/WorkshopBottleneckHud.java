@@ -820,8 +820,7 @@ public final class WorkshopBottleneckHud {
 
         GuiGraphics g = event.getGuiGraphics();
         Font font = mc.font;
-        int x = 10;
-        int y = 26;
+        int y = 10;
         int h = 16;
 
         String title = "◆ 车间巡检";
@@ -841,7 +840,8 @@ public final class WorkshopBottleneckHud {
         if (s.total() == 0) {
             String okText = "✓ 周边产线运行正常";
             int contentW = font.width(title) + 8 + font.width(okText);
-            int w = Math.min(contentW + padL + padR, Math.max(120, g.guiWidth() - x - 10));
+            int w = Math.min(contentW + padL + padR, Math.max(120, g.guiWidth() - 20));
+            int x = Math.max(10, g.guiWidth() - w - 10);
             drawAerospacePill(g, x, y, w, h, accent, false, pulse);
             int tx = x + padL;
             int ty = y + (h - font.lineHeight) / 2 + 1;
@@ -869,7 +869,8 @@ public final class WorkshopBottleneckHud {
         int blkW = font.width(blkTxt);
 
         int fullW = padL + titleW + 8 + pwrW + sepW + stvW + sepW + blkW + padR;
-        int w = Math.min(fullW, Math.max(120, g.guiWidth() - x - 10));
+        int w = Math.min(fullW, Math.max(120, g.guiWidth() - 20));
+        int x = Math.max(10, g.guiWidth() - w - 10);
         drawAerospacePill(g, x, y, w, h, accent, urgent, pulse);
 
         int tx = x + padL;

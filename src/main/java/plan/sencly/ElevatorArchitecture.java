@@ -3,18 +3,15 @@ package plan.sencly;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import org.joml.Matrix4f;
 import plan.sencly.multiblock.CoreDetail;
 import static plan.sencly.MegastructureDetail.*;
+import static plan.sencly.AtlasArchitecture.*;
 import static plan.sencly.multiblock.CoreDetail.*;
 
 /**
@@ -32,45 +29,7 @@ final class ElevatorArchitecture {
     static final float GATE_Y = 156f;
     static final float CABLE_TOP = 360f;
 
-    // Exact LandmarkFinish material palette tints (applied cleanly onto block-atlas sprites)
-    private static final int TINT_WHITE   = 0xFFFFFF;
-    private static final int TINT_IVORY   = 0xF4F4EB;
-    private static final int TINT_TITAN   = 0xD8E2EC;
-    private static final int TINT_DARK    = 0xA8B6C6;
-    private static final int TINT_ORANGE  = 0xFE892D;
-    private static final int TINT_BURNT   = 0xDC6D1E;
-    private static final int TINT_GLASS   = 0xD8F8FF;
-
-    private static final ResourceLocation TEX_CAP         = ResourceLocation.fromNamespaceAndPath("sencly", "block/industrial/cap");
-    private static final ResourceLocation TEX_TREAD       = ResourceLocation.fromNamespaceAndPath("sencly", "block/industrial/tread");
-    private static final ResourceLocation TEX_RIB         = ResourceLocation.fromNamespaceAndPath("sencly", "block/workshop/rib");
-    private static final ResourceLocation TEX_LOUVER      = ResourceLocation.fromNamespaceAndPath("sencly", "block/workshop/louver");
-    private static final ResourceLocation TEX_GUIDE       = ResourceLocation.fromNamespaceAndPath("sencly", "block/industrial/guide");
-    private static final ResourceLocation TEX_GLASS       = ResourceLocation.fromNamespaceAndPath("sencly", "block/research_glass");
-    private static final ResourceLocation TEX_SOLAR       = ResourceLocation.fromNamespaceAndPath("sencly", "block/solar_panel_top");
-    private static final ResourceLocation TEX_PANEL_CLEAN = ResourceLocation.fromNamespaceAndPath("sencly", "block/workshop/panel_clean");
-    private static final ResourceLocation TEX_PANEL_DYSON = ResourceLocation.fromNamespaceAndPath("sencly", "block/workshop/panel_dyson");
-    private static final ResourceLocation TEX_CERAMIC     = ResourceLocation.withDefaultNamespace("block/quartz_block_bottom");
-
-    private static final class Sprites {
-        final TextureAtlasSprite cap, tread, rib, louver, guide, glass, solar, panelClean, panelDyson, ceramic;
-
-        Sprites() {
-            var atlas = Minecraft.getInstance().getTextureAtlas(TextureAtlas.LOCATION_BLOCKS);
-            cap        = atlas.apply(TEX_CAP);
-            tread      = atlas.apply(TEX_TREAD);
-            rib        = atlas.apply(TEX_RIB);
-            louver     = atlas.apply(TEX_LOUVER);
-            guide      = atlas.apply(TEX_GUIDE);
-            glass      = atlas.apply(TEX_GLASS);
-            solar      = atlas.apply(TEX_SOLAR);
-            panelClean = atlas.apply(TEX_PANEL_CLEAN);
-            panelDyson = atlas.apply(TEX_PANEL_DYSON);
-            ceramic    = atlas.apply(TEX_CERAMIC);
-        }
-    }
-
-    private static final Circle C16_RING = new Circle(16);
+    private static final float[] SERVICE_DECKS = {52f, 102f, 134f};
 
     static void renderSuperstructure(PoseStack pose, MultiBufferSource buffers, CoreDetail lod, float t, boolean active) {
         var sp = new Sprites();
@@ -186,10 +145,8 @@ final class ElevatorArchitecture {
                     if (Math.abs(y - HALO_Y) < 4.5f) continue;
                     texBox(v, pose, 3.75f, y, 0f, 0.52f, 0.55f, 2.85f, sp.tread, TINT_WHITE, light, 2.0f);
                     texBox(v, pose, 4.18f, y, 0f, 0.22f, 0.42f, 2.45f, sp.louver, TINT_WHITE, light, 1.5f);
-                    // Crisp orange clamp collars around all 4 corner pylons every 8 blocks
-                    for (int s = -1; s <= 1; s += 2) {
-                        texBox(v, pose, 3.92f, y, s * 3.92f, 1.24f, 0.34f, 1.24f, sp.ceramic, TINT_ORANGE, light, 2.0f);
-                    }
+                    // One sleeve per corner. The adjacent face shares this joint.
+                    texBox(v, pose, 3.92f, y, 3.92f, 1.24f, 0.34f, 1.24f, sp.tread, TINT_WHITE, light, tile);
                     // Tight diagonal steel K-truss bracing in every bay (NEAR & MEDIUM LOD)
                     if (lod != DISTANT && y + 8f <= 148f && Math.abs(y + 4f - HALO_Y) > 4.5f) {
                         texStrut(v, pose, 3.65f, y + 0.5f, -2.75f, 3.65f, y + 7.5f, 2.75f, 0.24f, sp.rib, TINT_DARK, light, 2.4f);
@@ -199,14 +156,14 @@ final class ElevatorArchitecture {
             } finally { pose.popPose(); }
         }
 
-        // 3) Six Heavy Cantilevered Mechanical Relay, Propellant Tank & Radiator Equipment Decks
-        float[] equipDecks = { 52f, 66f, 102f, 118f, 134f, 146f };
-        for (int di = 0; di < equipDecks.length; di++) {
-            float y = equipDecks[di];
+        // 3) Three Heavy Cantilevered Mechanical Relay, Propellant Tank & Radiator Equipment Decks
+
+        for (int di = 0; di < SERVICE_DECKS.length; di++) {
+            float y = SERVICE_DECKS[di];
             // Octagonal cantilevered dark-titanium structural collar deck + ceramic armored parapet
-            texRing16(v, pose, 5.85f, y, 1.35f, 0.65f, sp.tread, TINT_WHITE, light, 2.0f);
-            texRing16(v, pose, 6.45f, y + 0.62f, 0.65f, 0.42f, sp.cap, TINT_WHITE, light, 2.0f);
-            texRing16(v, pose, 6.72f, y + 0.25f, 0.22f, 0.22f, sp.ceramic, TINT_ORANGE, light, 2.0f);
+            texRing(v, pose, C16, 5.85f, y, 1.35f, 0.65f, sp.tread, TINT_WHITE, light, 2.0f);
+            texRing(v, pose, C16, 6.45f, y + 0.62f, 0.65f, 0.42f, sp.cap, TINT_WHITE, light, 2.0f);
+            texRing(v, pose, C16, 6.72f, y + 0.25f, 0.22f, 0.22f, sp.ceramic, TINT_ORANGE, light, 2.0f);
             if (lod == DISTANT) continue;
             // 4 Cardinal recessed industrial control & louver modules + 4 diagonal pressurized coolant tanks!
             for (int arm = 0; arm < 4; arm++) {
@@ -244,18 +201,18 @@ final class ElevatorArchitecture {
         try {
             pose.translate(0.0, HALO_Y, 0.0);
 
-            // 1) Massive 3-stratum 5-block-tall armored 16-gon orbital ring hull (r = 22.0, width = 4.8 blocks!)
+            // 1) Massive 3-stratum 5-block-tall armored 48-segment orbital ring hull (r = 22.0, width = 4.8 blocks!)
             //    - Lower heavy dark-titanium armored keel + ceramic underside framing ribs
-            texRing16(v, pose, 22.0f, -1.75f, 2.25f, 1.05f, sp.tread, TINT_WHITE, light, tile);
-            texRing16(v, pose, 22.2f, -2.85f, 1.75f, 0.32f, sp.cap, TINT_WHITE, light, tile);
+            texRing(v, pose, C48, 22.0f, -1.75f, 2.25f, 1.05f, sp.tread, TINT_WHITE, light, tile);
+            texRing(v, pose, C48, 22.2f, -2.85f, 1.75f, 0.32f, sp.cap, TINT_WHITE, light, tile);
             //    - Mid panoramic observation concourse (flush-recessed glowing research_glass visible 360 deg!)
-            texRing16(v, pose, 22.05f, 0.35f, 2.22f, 1.15f, sp.glass, TINT_GLASS, active ? emit : light, 2.2f);
+            texRing(v, pose, C48, 22.05f, 0.35f, 2.22f, 1.15f, sp.glass, TINT_GLASS, active ? emit : light, 2.2f);
             //    - Upper ceramic-white armored equipment roof + crisp safety-orange beltway trim
-            texRing16(v, pose, 22.1f, 2.15f, 2.45f, 0.82f, sp.cap, TINT_WHITE, light, tile);
-            texRing16(v, pose, 24.42f, -0.88f, 0.28f, 0.34f, sp.ceramic, TINT_ORANGE, light, 2.0f);
-            texRing16(v, pose, 24.48f, 1.48f, 0.26f, 0.26f, sp.ceramic, TINT_ORANGE, light, 2.0f);
+            texRing(v, pose, C48, 22.1f, 2.15f, 2.45f, 0.82f, sp.cap, TINT_WHITE, light, tile);
+            texRing(v, pose, C48, 24.42f, -0.88f, 0.28f, 0.34f, sp.ceramic, TINT_ORANGE, light, 2.0f);
+            texRing(v, pose, C48, 24.48f, 1.48f, 0.26f, 0.26f, sp.ceramic, TINT_ORANGE, light, 2.0f);
             //    - Inner ring corridor trim wall
-            texRing16(v, pose, 19.65f, 0.35f, 0.35f, 1.45f, sp.tread, TINT_WHITE, light, tile);
+            texRing(v, pose, C48, 19.65f, 0.35f, 0.35f, 1.45f, sp.tread, TINT_WHITE, light, tile);
 
             // 2) 16 Heavy Radial Armored Bulkhead Piers + 8 Two-Story Modular Hangar Superstructures on Roof!
             for (int k = 0; k < 16; k++) {
@@ -338,7 +295,7 @@ final class ElevatorArchitecture {
 
             // 4) Inner Counter-Rotating Electromagnetic Stabilization Ring (r = 13.8)
             pose.mulPose(Axis.YP.rotationDegrees(-t * 0.42f));
-            texRing16(v, pose, 13.8f, 0.1f, 0.85f, 0.68f, sp.rib, TINT_TITAN, light, 2.0f);
+            texRing(v, pose, C48, 13.8f, 0.1f, 0.85f, 0.68f, sp.rib, TINT_TITAN, light, 2.0f);
             if (lod != DISTANT) {
                 for (int k = 0; k < 12; k++) {
                     pose.pushPose();
@@ -371,9 +328,9 @@ final class ElevatorArchitecture {
         try {
             pose.translate(0.0, y, 0.0);
             // Heavy armored octagonal maglev carriage ring wrapping outside the 10.2-block tower (r = 6.2)
-            texRing16(v, pose, 6.25f, 0f, 0.95f, 1.45f, sp.tread, TINT_WHITE, light, 2.0f);
-            texRing16(v, pose, 6.85f, 0.68f, 0.55f, 0.62f, sp.cap, TINT_WHITE, light, 1.8f);
-            texRing16(v, pose, 6.85f, -0.78f, 0.55f, 0.52f, sp.cap, TINT_WHITE, light, 1.8f);
+            texRing(v, pose, C16, 6.25f, 0f, 0.95f, 1.45f, sp.tread, TINT_WHITE, light, 2.0f);
+            texRing(v, pose, C16, 6.85f, 0.68f, 0.55f, 0.62f, sp.cap, TINT_WHITE, light, 1.8f);
+            texRing(v, pose, C16, 6.85f, -0.78f, 0.55f, 0.52f, sp.cap, TINT_WHITE, light, 1.8f);
             // 4 Heavy Diagonal Maglev Clamp Bogies gripping the 4 corner super-pylons
             for (int sx = -1; sx <= 1; sx += 2) {
                 for (int sz = -1; sz <= 1; sz += 2) {
@@ -407,8 +364,42 @@ final class ElevatorArchitecture {
     }
 
     // =========================================================================
-    // ZONE 5: UPPER ORBITAL MASS-DRIVER CITADEL & 97-BLOCK SOLAR CROWN (y = 156)
+    // ZONE 5: UPPER ORBITAL MASS-DRIVER CITADEL & SWEPT SOLAR CROWN (y = 156)
     // =========================================================================
+
+    // The long axis carries raked solar arrays, the short axis carries
+    // downward facing telemetry horns. Navigation lights share the same hinge.
+    private static void wingHinge(PoseStack pose, int arm) {
+        pose.translate(33.6f, 0.25f, 0f);
+        pose.mulPose(Axis.ZP.rotationDegrees(arm % 2 == 0 ? 28f : -38f));
+    }
+
+    private static void renderWing(PoseStack pose, VertexConsumer v, Sprites sp, CoreDetail lod,
+                                   int arm, int light, int lamp, float tile) {
+        wingHinge(pose, arm);
+        texBox(v, pose, 7.8f, 0, 0, 8.1f, 0.84f, 1.05f, sp.tread, TINT_WHITE, light, tile);
+        texBox(v, pose, 7.6f, 0.78f, 0, 7.9f, 0.36f, 1.14f, sp.cap, TINT_WHITE, light, tile);
+        texBox(v, pose, 15.45f, 0, 0, 0.58f, 1.18f, 1.26f, sp.ceramic, TINT_ORANGE, light, tile);
+        for (int side = -1; side <= 1; side += 2) {
+            if (arm % 2 != 0) {
+                texBeam(v,pose, 0,0,side*4, 13,0,side, 0.52f,0.78f,sp.cap,TINT_IVORY,light,tile);
+                texBox(v,pose, 2,0,side*2, 2.2f,1.25f,1.5f,sp.louver,TINT_WHITE,light,tile);
+                texBox(v,pose, 10,-0.84f,side*0.72f, 4,0.14f,0.14f,sp.guide,TINT_WHITE,lamp,tile);
+                continue;
+            }
+            for (int bank = 0; bank < 4; bank++) {
+                float x = 2.1f + 3.7f * bank;
+                float span = 10.8f - 2.1f * bank;
+                float z = side * (1 + span / 2);
+                texBox(v,pose,x,0,z,1.72f,0.22f,span/2,sp.solar,TINT_WHITE,light,tile);
+                texBox(v,pose,x,0,side*(1+span),1.82f,0.39f,0.3f,
+                        sp.ceramic,bank == 0 ? TINT_ORANGE : TINT_IVORY,light,tile);
+                if (lod == DISTANT) continue;
+                texBox(v,pose,x-1.8f,0,z,0.16f,0.38f,span/2,sp.rib,TINT_TITAN,light,tile);
+                texStrut(v,pose,x,-0.6f,side,x,-0.25f,side*span,0.15f,sp.cap,TINT_WHITE,light,tile);
+            }
+        }
+    }
 
     private static void renderMassDriverCitadel(PoseStack pose, VertexConsumer v, Sprites sp, CoreDetail lod,
                                                 float t, int light, int emit, float tile, boolean active) {
@@ -426,8 +417,8 @@ final class ElevatorArchitecture {
             float[] coilYs = { 12.5f, 21.0f, 29.5f, 37.5f };
             float[] coilRs = { 5.4f, 4.7f, 3.9f, 3.2f };
             for (int i = 0; i < coilYs.length; i++) {
-                texRing16(v, pose, coilRs[i], coilYs[i], 0.85f, 0.72f, sp.tread, TINT_WHITE, light, 2.0f);
-                texRing16(v, pose, coilRs[i] + 0.55f, coilYs[i] + 0.15f, 0.42f, 0.42f, sp.ceramic, TINT_ORANGE, light, 2.0f);
+                texRing(v, pose, C16, coilRs[i], coilYs[i], 0.85f, 0.72f, sp.tread, TINT_WHITE, light, 2.0f);
+                texRing(v, pose, C16, coilRs[i] + 0.55f, coilYs[i] + 0.15f, 0.42f, 0.42f, sp.ceramic, TINT_ORANGE, light, 2.0f);
             }
             // 4 Armored vertical thermal radiator fins hugging the Launch Citadel Spire
             for (int arm = 0; arm < 4; arm++) {
@@ -440,13 +431,13 @@ final class ElevatorArchitecture {
             }
 
             // 2) Colossal 64-Block-Wide 3-Stratum Armored Mass-Driver Ring (r = 31.0, 6.4 blocks tall × 5.6 blocks wide!)
-            texRing16(v, pose, 31.0f, -2.15f, 2.75f, 1.25f, sp.tread, TINT_WHITE, light, tile);
-            texRing16(v, pose, 31.2f, -3.55f, 2.15f, 0.42f, sp.cap, TINT_WHITE, light, tile);
-            texRing16(v, pose, 31.05f, 0.35f, 2.72f, 1.38f, sp.glass, TINT_GLASS, active ? emit : light, 2.4f);
-            texRing16(v, pose, 31.1f,  2.55f, 2.95f, 1.05f, sp.cap, TINT_WHITE, light, tile);
-            texRing16(v, pose, 34.05f, -1.05f, 0.34f, 0.42f, sp.ceramic, TINT_ORANGE, light, 2.2f);
-            texRing16(v, pose, 34.12f,  1.85f, 0.34f, 0.34f, sp.ceramic, TINT_ORANGE, light, 2.2f);
-            texRing16(v, pose, 28.2f,   0.35f, 0.42f, 1.85f, sp.tread, TINT_WHITE, light, tile);
+            texRing(v, pose, C48, 31.0f, -2.15f, 2.75f, 1.25f, sp.tread, TINT_WHITE, light, tile);
+            texRing(v, pose, C48, 31.2f, -3.55f, 2.15f, 0.42f, sp.cap, TINT_WHITE, light, tile);
+            texRing(v, pose, C48, 31.05f, 0.35f, 2.72f, 1.38f, sp.glass, TINT_GLASS, active ? emit : light, 2.4f);
+            texRing(v, pose, C48, 31.1f,  2.55f, 2.95f, 1.05f, sp.cap, TINT_WHITE, light, tile);
+            texRing(v, pose, C48, 34.05f, -1.05f, 0.34f, 0.42f, sp.ceramic, TINT_ORANGE, light, 2.2f);
+            texRing(v, pose, C48, 34.12f,  1.85f, 0.34f, 0.34f, sp.ceramic, TINT_ORANGE, light, 2.2f);
+            texRing(v, pose, C48, 28.2f,   0.35f, 0.42f, 1.85f, sp.tread, TINT_WHITE, light, tile);
 
             // 3) 12 Bulky Radial Electromagnetic Mass-Driver Accelerator Modules mounted around the 64-block Citadel Ring!
             for (int k = 0; k < 12; k++) {
@@ -466,7 +457,7 @@ final class ElevatorArchitecture {
                 } finally { pose.popPose(); }
             }
 
-            // 4) Four Monumental Enclosed Viaduct Bridges + Heavy Haunch Buttresses + 97-Block Textured Solar Collector Wings!
+            // 4) Four Monumental Enclosed Viaduct Bridges + Heavy Haunch Buttresses + Raked Solar Arrays and Antennas!
             for (int arm = 0; arm < 4; arm++) {
                 pose.pushPose();
                 try {
@@ -491,29 +482,13 @@ final class ElevatorArchitecture {
                         }
                     }
 
-                    // Colossal Textured Orbital Solar Collector & Radiator Wing Array (r = 34.0 .. 49.0 => 98-block wingspan!)
-                    texBox(v, pose, 41.2f, 0.25f, 0f, 7.6f, 0.85f, 1.15f, sp.cap, TINT_WHITE, light, 2.2f);
-                    texBox(v, pose, 41.2f, -0.75f, 0f, 7.4f, 0.45f, 0.88f, sp.tread, TINT_WHITE, light, 2.2f);
-                    texBox(v, pose, 49.0f, 0.25f, 0f, 0.82f, 1.25f, 1.65f, sp.ceramic, TINT_ORANGE, light, 1.8f);
-                    // Three stepped banks of REAL textured solar_panel_top photovoltaic collector wings on each flank!
-                    for (int s = -1; s <= 1; s += 2) {
-                        // Outer white ceramic structural wing fence + orange leading tip
-                        texBox(v, pose, 41.0f, 0.25f, s * 7.25f, 7.4f, 0.42f, 0.34f, sp.cap, TINT_WHITE, light, 2.2f);
-                        texBox(v, pose, 48.2f, 0.25f, s * 4.20f, 0.34f, 0.38f, 3.15f, sp.ceramic, TINT_ORANGE, light, 2.0f);
-                        // 3 distinct stepped photovoltaic panel modules (r=34.5..38.5, 39.0..43.0, 43.5..47.5)
-                        for (int bi = 0; bi < 3; bi++) {
-                            float bx = 36.6f + bi * 4.45f;
-                            texBox(v, pose, bx, 0.22f, s * 4.15f, 1.98f, 0.22f, 2.85f, sp.solar, TINT_WHITE, light, 1.5f);
-                            // Structural cross-spar between panel banks
-                            texBox(v, pose, bx + 2.22f, 0.24f, s * 4.15f, 0.26f, 0.34f, 3.05f, sp.rib, TINT_TITAN, light, 1.8f);
-                        }
-                    }
+                    renderWing(pose, v, sp, lod, arm, light, active ? emit : light, tile);
                 } finally { pose.popPose(); }
             }
 
             // 5) Counter-rotating inner Electromagnetic Accelerator Ring (r = 20.5)
             pose.mulPose(Axis.YP.rotationDegrees(t * 0.34f));
-            texRing16(v, pose, 20.5f, 0.25f, 1.05f, 0.85f, sp.rib, TINT_TITAN, light, 2.2f);
+            texRing(v, pose, C48, 20.5f, 0.25f, 1.05f, 0.85f, sp.rib, TINT_TITAN, light, 2.2f);
             if (lod != DISTANT) {
                 for (int k = 0; k < 16; k++) {
                     pose.pushPose();
@@ -546,8 +521,8 @@ final class ElevatorArchitecture {
         for (int i = 0; i < buoys.length; i++) {
             float y = buoys[i];
             float r = 5.6f - i * 0.45f;
-            texRing16(v, pose, r, y, 0.68f, 0.56f, sp.tread, TINT_WHITE, light, 2.0f);
-            texRing16(v, pose, r + 0.25f, y + 0.48f, 0.52f, 0.32f, sp.cap, TINT_WHITE, light, 2.0f);
+            texRing(v, pose, C16, r, y, 0.68f, 0.56f, sp.tread, TINT_WHITE, light, 2.0f);
+            texRing(v, pose, C16, r + 0.25f, y + 0.48f, 0.52f, 0.32f, sp.cap, TINT_WHITE, light, 2.0f);
             for (int arm = 0; arm < 4; arm++) {
                 pose.pushPose();
                 try {
@@ -588,9 +563,9 @@ final class ElevatorArchitecture {
         float strobe = 0.55f + 0.45f * Mth.sin(t * 0.24f);
 
         // 1) Equipment deck corner aviation & telemetry beacons along the super-tower
-        float[] decks = { 52f, 66f, 102f, 118f, 134f, 146f };
-        for (int i = 0; i < decks.length; i++) {
-            float y = decks[i];
+
+        for (int i = 0; i < SERVICE_DECKS.length; i++) {
+            float y = SERVICE_DECKS[i];
             int col = i % 2 == 0 ? ORANGE_BRIGHT : CYAN;
             int a = (int) (145 + 100 * (0.5f + 0.5f * Mth.sin(t * 0.18f - i * 0.9f)));
             for (int sx = -1; sx <= 1; sx += 2) {
@@ -679,12 +654,9 @@ final class ElevatorArchitecture {
                     pose.mulPose(Axis.YP.rotationDegrees(-arm * 90f));
                     var am = pose.last().pose();
                     flatBox(v, am, 17.0f, -2.68f, 0f, 10.6f, 0.08f, 0.45f, CYAN, 172);
-                    for (int s = -1; s <= 1; s += 2) {
-                        flatBox(v, am, 41.0f, 0.50f, s * 4.15f, 6.4f, 0.04f, 0.16f, CYAN, 145);
-                        flatBox(v, am, 41.0f, -0.06f, s * 4.15f, 6.4f, 0.04f, 0.22f, ICE, 155);
-                    }
-                    flatBox(v, am, 49.95f, 0.25f, 0f, 0.42f, 0.68f, 0.68f,
-                        arm % 2 == 0 ? ORANGE_BRIGHT : SNOW, (int) (235 * strobe));
+                    wingHinge(pose, arm);
+                    flatBox(v, pose.last().pose(), 16.1f, 0f, 0f, 0.34f, 0.42f, 0.42f,
+                            arm % 2 == 0 ? ORANGE_BRIGHT : SNOW, (int)(225 * strobe));
                 } finally { pose.popPose(); }
             }
             pose.mulPose(Axis.YP.rotationDegrees(t * 0.34f));
@@ -740,135 +712,4 @@ final class ElevatorArchitecture {
         } finally { pose.popPose(); }
     }
 
-    // =========================================================================
-    // ZERO-ALLOCATION WORLD-SCALE TILED ATLAS PRIMITIVES (NO STRETCH, NO BLEED!)
-    // =========================================================================
-
-    private static void texBox(VertexConsumer v, PoseStack pose, float cx, float cy, float cz,
-                               float hx, float hy, float hz, TextureAtlasSprite sp, int rgb, int light, float tile) {
-        var last = pose.last();
-        int r = (rgb >> 16) & 0xFF, g = (rgb >> 8) & 0xFF, b = rgb & 0xFF;
-        float x0 = cx - hx, x1 = cx + hx, y0 = cy - hy, y1 = cy + hy, z0 = cz - hz, z1 = cz + hz;
-        float w = hx * 2f, h = hy * 2f, d = hz * 2f;
-        // +Z (South)
-        tiledQuad(v, last, x0, y0, z1,  w, 0, 0,  0, h, 0,  0, 0, 1,  w, h, sp, r, g, b, light, tile);
-        // -Z (North)
-        tiledQuad(v, last, x1, y0, z0, -w, 0, 0,  0, h, 0,  0, 0, -1, w, h, sp, r, g, b, light, tile);
-        // +X (East)
-        tiledQuad(v, last, x1, y0, z1,  0, 0, -d, 0, h, 0,  1, 0, 0,  d, h, sp, r, g, b, light, tile);
-        // -X (West)
-        tiledQuad(v, last, x0, y0, z0,  0, 0, d,  0, h, 0, -1, 0, 0,  d, h, sp, r, g, b, light, tile);
-        // +Y (Top)
-        tiledQuad(v, last, x0, y1, z1,  w, 0, 0,  0, 0, -d, 0, 1, 0,  w, d, sp, r, g, b, light, tile);
-        // -Y (Bottom)
-        tiledQuad(v, last, x0, y0, z0,  w, 0, 0,  0, 0, d,  0, -1, 0, w, d, sp, r, g, b, light, tile);
-    }
-
-    /** Subdivides a rectangular face cleanly so each tile maps strictly within [u0..u1] x [v0..v1] of the atlas sprite. */
-    private static void tiledQuad(VertexConsumer v, PoseStack.Pose pose,
-                                  float ox, float oy, float oz,
-                                  float ux, float uy, float uz,
-                                  float vx, float vy, float vz,
-                                  float nx, float ny, float nz,
-                                  float uLen, float vLen,
-                                  TextureAtlasSprite sp, int r, int g, int b, int light, float tile) {
-        int nu = Math.max(1, Math.min(24, (int) Math.ceil(uLen / tile)));
-        int nv = Math.max(1, Math.min(36, (int) Math.ceil(vLen / tile)));
-        float u0 = sp.getU0(), u1 = sp.getU1();
-        float v0 = sp.getV0(), v1 = sp.getV1();
-        float du = u1 - u0, dv = v1 - v0;
-
-        for (int iu = 0; iu < nu; iu++) {
-            float su0 = (float) iu / nu, su1 = (float) (iu + 1) / nu;
-            float tu1 = u0 + du * Math.min(1f, (uLen / tile) - iu * (uLen / (tile * nu)));
-            if (nu > 1) tu1 = u1;
-            for (int iv = 0; iv < nv; iv++) {
-                float sv0 = (float) iv / nv, sv1 = (float) (iv + 1) / nv;
-                float tv1 = v0 + dv * Math.min(1f, (vLen / tile) - iv * (vLen / (tile * nv)));
-                if (nv > 1) tv1 = v1;
-
-                float ax = ox + ux * su0 + vx * sv0, ay = oy + uy * su0 + vy * sv0, az = oz + uz * su0 + vz * sv0;
-                float bx = ox + ux * su1 + vx * sv0, by = oy + uy * su1 + vy * sv0, bz = oz + uz * su1 + vz * sv0;
-                float cx = ox + ux * su1 + vx * sv1, cy = oy + uy * su1 + vy * sv1, cz = oz + uz * su1 + vz * sv1;
-                float dx = ox + ux * su0 + vx * sv1, dy = oy + uy * su0 + vy * sv1, dz = oz + uz * su0 + vz * sv1;
-
-                emit(v, pose, ax, ay, az, r, g, b, u0,  tv1, light, nx, ny, nz);
-                emit(v, pose, bx, by, bz, r, g, b, tu1, tv1, light, nx, ny, nz);
-                emit(v, pose, cx, cy, cz, r, g, b, tu1, v0,  light, nx, ny, nz);
-                emit(v, pose, dx, dy, dz, r, g, b, u0,  v0,  light, nx, ny, nz);
-            }
-        }
-    }
-
-    /** Crisp 16-sided architectural ring built from world-tiled textured quad segments. */
-    private static void texRing16(VertexConsumer v, PoseStack pose, float radius, float yCenter,
-                                  float halfW, float halfH, TextureAtlasSprite sp, int rgb, int light, float tile) {
-        var last = pose.last();
-        int r = (rgb >> 16) & 0xFF, g = (rgb >> 8) & 0xFF, b = rgb & 0xFF;
-        float rIn = radius - halfW, rOut = radius + halfW;
-        float y0 = yCenter - halfH, y1 = yCenter + halfH;
-        float h = halfH * 2f, w = halfW * 2f;
-        float segOutLen = radius * Mth.TWO_PI / C16_RING.count;
-
-        for (int i = 0; i < C16_RING.count; i++) {
-            float c0 = C16_RING.x[i], s0 = C16_RING.z[i];
-            float c1 = C16_RING.x[i + 1], s1 = C16_RING.z[i + 1];
-            float mx = (c0 + c1) * 0.5f, mz = (s0 + s1) * 0.5f;
-            float mLen = Mth.sqrt(mx * mx + mz * mz);
-            float onx = mx / mLen, onz = mz / mLen;
-
-            float ox0 = c0 * rOut, oz0 = s0 * rOut, ox1 = c1 * rOut, oz1 = s1 * rOut;
-            float ix0 = c0 * rIn,  iz0 = s0 * rIn,  ix1 = c1 * rIn,  iz1 = s1 * rIn;
-
-            // Outer wall
-            tiledQuad(v, last, ox0, y0, oz0, ox1 - ox0, 0, oz1 - oz0, 0, h, 0, onx, 0, onz, segOutLen, h, sp, r, g, b, light, tile);
-            // Inner wall
-            tiledQuad(v, last, ix1, y0, iz1, ix0 - ix1, 0, iz0 - iz1, 0, h, 0, -onx, 0, -onz, segOutLen, h, sp, r, g, b, light, tile);
-            // Top face
-            tiledQuad(v, last, ix0, y1, iz0, ix1 - ix0, 0, iz1 - iz0, ox0 - ix0, 0, oz0 - iz0, 0, 1, 0, segOutLen, w, sp, r, g, b, light, tile);
-            // Bottom face
-            tiledQuad(v, last, ox0, y0, oz0, ox1 - ox0, 0, oz1 - oz0, ix0 - ox0, 0, iz0 - oz0, 0, -1, 0, segOutLen, w, sp, r, g, b, light, tile);
-        }
-    }
-
-    /** World-tiled 3D textured steel girder / diagonal haunch strut connecting A to B. */
-    private static void texStrut(VertexConsumer v, PoseStack pose,
-                                 float ax, float ay, float az, float bx, float by, float bz,
-                                 float halfR, TextureAtlasSprite sp, int rgb, int light, float tile) {
-        float dx = bx - ax, dy = by - ay, dz = bz - az;
-        float len = Mth.sqrt(dx * dx + dy * dy + dz * dz);
-        if (len < 1e-4f) return;
-        float dnx = dx / len, dny = dy / len, dnz = dz / len;
-        float refX = Math.abs(dny) > 0.92f ? 1f : 0f;
-        float refY = Math.abs(dny) > 0.92f ? 0f : 1f;
-        float ux = -dnz * refY, uy = dnz * refX, uz = dnx * refY;
-        float uLen = Mth.sqrt(ux * ux + uy * uy + uz * uz);
-        if (uLen < 1e-5f) return;
-        ux /= uLen; uy /= uLen; uz /= uLen;
-        float wx = dny * uz - dnz * uy;
-        float wy = dnz * ux - dnx * uz;
-        float wz = dnx * uy - dny * ux;
-
-        float urx = ux * halfR, ury = uy * halfR, urz = uz * halfR;
-        float wrx = wx * halfR, wry = wy * halfR, wrz = wz * halfR;
-        var last = pose.last();
-        int r = (rgb >> 16) & 0xFF, g = (rgb >> 8) & 0xFF, b = rgb & 0xFF;
-        float w = halfR * 2f;
-
-        tiledQuad(v, last, ax - urx + wrx, ay - ury + wry, az - urz + wrz, 2*urx, 2*ury, 2*urz, dx, dy, dz,  wx,  wy,  wz, w, len, sp, r, g, b, light, tile);
-        tiledQuad(v, last, ax + urx - wrx, ay + ury - wry, az + urz - wrz, -2*urx, -2*ury, -2*urz, dx, dy, dz, -wx, -wy, -wz, w, len, sp, r, g, b, light, tile);
-        tiledQuad(v, last, ax + urx - wrx, ay + ury - wry, az + urz - wrz, 2*wrx, 2*wry, 2*wrz, dx, dy, dz,  ux,  uy,  uz, w, len, sp, r, g, b, light, tile);
-        tiledQuad(v, last, ax - urx + wrx, ay - ury + wry, az - urz + wrz, -2*wrx, -2*wry, -2*wrz, dx, dy, dz, -ux, -uy, -uz, w, len, sp, r, g, b, light, tile);
-    }
-
-    private static void emit(VertexConsumer v, PoseStack.Pose pose,
-                             float x, float y, float z, int r, int g, int b,
-                             float u, float vCoord, int light, float nx, float ny, float nz) {
-        v.addVertex(pose, x, y, z)
-            .setColor(r, g, b, 255)
-            .setUv(u, vCoord)
-            .setOverlay(OverlayTexture.NO_OVERLAY)
-            .setLight(light)
-            .setNormal(pose, nx, ny, nz);
-    }
 }

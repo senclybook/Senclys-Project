@@ -72,6 +72,7 @@ final class DysonArchitecture {
     private static final float[] RECEIVER_PYLON_R = { 14.6f, 15.8f, 11.8f, 6.4f, 2.9f };
     private static final float[] RECEIVER_PYLON_Y = { 13.4f, 21.6f, 30.4f, 36.0f, 38.0f };
 
+    private static final float SILO_FRONT_Y = 20.8f;
     private static final float[] SILO_COLLAR_YS = { 11.0f, 20.0f, 29.0f, 38.0f, 47.0f, 55.2f };
     private static final float[] SILO_ARM_YS    = { 20.0f, 32.0f, 44.0f };
 
@@ -715,21 +716,50 @@ final class DysonArchitecture {
         texBox(v, pose, 0f, 6.25f, c, 4.45f, 0.85f, 0.85f, sp.tread, TINT_WHITE, WORLD_LIGHT, 2.0f);
         texBox(v, pose, 0f, 7.22f, c + 0.15f, 4.25f, 0.28f, 0.68f, sp.ceramic, TINT_ORANGE, WORLD_LIGHT, 1.8f);
 
-        // 2) Four Colossal Heavy White-Orange Lattice Service Gantry Towers at (+-5.2, -1..56, +-5.2)
+        // 2) Stepped launch gantry
         for (int sx = -1; sx <= 1; sx += 2) {
             for (int sz = -1; sz <= 1; sz += 2) {
                 float px = sx * c, pz = sz * c;
                 // Wide armored ground anchor shoe extending to y = -1.0
                 texBox(v, pose, px, 0.65f, pz, 1.65f, 1.65f, 1.65f, sp.tread, TINT_WHITE, WORLD_LIGHT, 2.0f);
                 texFrustumY(v, pose, px, 3.25f, pz, 1.52f, 1.52f, 1.15f, 1.15f, 0.95f, sp.cap, TINT_WHITE, WORLD_LIGHT, 2.0f);
-                // Main soaring 56-block ceramic-clad gantry column + recessed dark-titanium core
-                texBox(v, pose, px, 29.8f, pz, 0.88f, 25.8f, 0.88f, sp.rib, TINT_TITAN, WORLD_LIGHT, tile);
-                texBox(v, pose, px + sx * 0.44f, 29.8f, pz, 0.48f, 25.8f, 0.72f, sp.cap, TINT_WHITE, WORLD_LIGHT, tile);
-                texBox(v, pose, px, 29.8f, pz + sz * 0.44f, 0.72f, 25.8f, 0.48f, sp.cap, TINT_WHITE, WORLD_LIGHT, tile);
-                // Corner aviation beacon mast crowning y = 56.0
-                texBox(v, pose, px, SILO_TOP_Y - 0.15f, pz, 0.36f, 0.55f, 0.36f, sp.guide, TINT_WHITE, emit, 1.2f);
+                // Rear service towers carry the swing arms. The forward pair
+                // end at the first access deck so the payload stays visible.
+                float top = sz > 0 ? SILO_FRONT_Y : SILO_TOP_Y;
+                float half = (top - 4.4f) / 2;
+                texBox(v, pose, px, 4 + half, pz, 0.88f, half, 0.88f, sp.rib, TINT_TITAN, WORLD_LIGHT, tile);
+                texBox(v, pose, px + sx*0.44f, 4 + half, pz, 0.48f, half, 0.72f, sp.cap, TINT_WHITE, WORLD_LIGHT, tile);
+                texBox(v, pose, px, 4 + half, pz + sz*0.44f, 0.72f, half, 0.48f, sp.cap, TINT_WHITE, WORLD_LIGHT, tile);
+                texBox(v, pose, px, top - 0.15f, pz, 0.36f, 0.55f, 0.36f, sp.guide, TINT_WHITE, emit, 1.2f);
+                if (sz > 0) {
+                    texBeam(v,pose,px,19,pz,px,38,-c,0.84f,0.85f,sp.tread,TINT_WHITE,WORLD_LIGHT,tile);
+                    texBeam(v,pose,px+sx*0.8f,19,pz,px+sx*0.8f,38,-c,0.4f,0.66f,sp.cap,TINT_WHITE,WORLD_LIGHT,tile);
+                    texBox(v,pose,px,28.5f,0,1.3f,0.85f,1.42f,sp.ceramic,TINT_ORANGE,WORLD_LIGHT,tile);
+                    texBox(v,pose,px,29,-2.6f,0.75f,0.62f,2.7f,sp.rib,TINT_WHITE,WORLD_LIGHT,tile);
+                    texBox(v,pose,px,38,-c,1.32f,1.26f,1.26f,sp.cap,TINT_WHITE,WORLD_LIGHT,tile);
+                    texBox(v,pose,px+sx*1.34f,38,-c,0.1f,0.86f,0.86f,sp.louver,TINT_WHITE,WORLD_LIGHT,tile);
+                }
             }
         }
+
+        // Separate service mast on the rear, with a stepped observation room
+        // and an exposed riser. Leave the central launch cylinder completely clear.
+        texBox(v,pose,-3,22,-8,1.85f,21,1.46f,sp.tread,TINT_WHITE,WORLD_LIGHT,tile);
+        texBox(v,pose,-3,23,-9.45f,1.4f,19,0.25f,sp.cap,TINT_IVORY,WORLD_LIGHT,tile);
+        texBox(v,pose,-5,25,-8,0.44f,21,0.44f,sp.ceramic,TINT_ORANGE,WORLD_LIGHT,tile);
+        for (int level = 0; level < 3; level++) {
+            float y = 11 + level*13.5f;
+            texBox(v,pose,-3,y,-7.5f,2.8f,0.45f,2.8f,sp.rib,TINT_TITAN,WORLD_LIGHT,tile);
+            if (lod != DISTANT) {
+                texBox(v,pose,-3,y+1,-9.85f,1.85f,0.58f,0.15f,sp.louver,TINT_WHITE,WORLD_LIGHT,tile);
+                texStrut(v,pose,-5,y,-8,-5,y+5,-5,0.32f,sp.cap,TINT_WHITE,WORLD_LIGHT,tile);
+            }
+        }
+        texFrustumY(v,pose,-3,43,-8,2,1.5f,3.5f,2.5f,1.5f,sp.cap,TINT_IVORY,WORLD_LIGHT,tile);
+        texBox(v,pose,-3,45.4f,-8,3.35f,0.93f,2.32f,sp.glass,TINT_GLASS,emit,tile);
+        texBox(v,pose,-3,46.6f,-8,3.62f,0.38f,2.65f,sp.cap,TINT_IVORY,WORLD_LIGHT,tile);
+        texBox(v,pose,-5,51,-9,0.22f,4.3f,0.22f,sp.rib,TINT_WHITE,WORLD_LIGHT,tile);
+        texBox(v,pose,-5,55.5f,-9,0.28f,0.35f,0.28f,sp.guide,TINT_WHITE,emit,tile);
 
         // 3) Dense Horizontal Truss Collars every 9 blocks (y = 11, 20, 29, 38, 47, 55.2) + Diagonal Steel K-Bracing
         for (int face = 0; face < 4; face++) {
@@ -739,17 +769,19 @@ final class DysonArchitecture {
                 for (int ci = 0; ci < SILO_COLLAR_YS.length; ci++) {
                     float y = SILO_COLLAR_YS[ci];
                     boolean crown = ci == SILO_COLLAR_YS.length - 1;
-                    // Horizontal perimeter truss girder spanning between adjacent corner gantry towers
-                    texBox(v, pose, c, y, 0f, crown ? 0.92f : 0.62f, crown ? 0.88f : 0.56f, 4.35f,
-                        sp.tread, TINT_WHITE, WORLD_LIGHT, 2.0f);
-                    texBox(v, pose, c + (crown ? 0.78f : 0.52f), y + 0.18f, 0f, 0.24f, crown ? 0.46f : 0.28f, 4.25f,
-                        sp.ceramic, TINT_ORANGE, WORLD_LIGHT, 2.0f);
-                    // Crisp orange tower clamp sleeve at every collar elevation
-                    for (int s = -1; s <= 1; s += 2) {
-                        texBox(v, pose, c, y, s * c, 1.26f, 0.42f, 1.26f, sp.ceramic, TINT_ORANGE, WORLD_LIGHT, 1.8f);
-                    }
+                    // Open the viewing bay towards +Z. Only the rear and
+                    // side frames carry continuous bracing and maintenance rails.
+                    if (face != 1 && ci > 1) break;
+                    boolean open = face == 3 && ci > 0;
+                    texBox(v,pose,c,y,c,1.18f,0.42f,1.18f,sp.ceramic,
+                            crown || ci == 0 ? TINT_ORANGE : TINT_IVORY,WORLD_LIGHT,tile);
+                    if (open) continue;
+                    texBox(v,pose,c,y,0,crown ? 0.92f : 0.62f,crown ? 0.88f : 0.56f,4.35f,
+                            sp.tread,TINT_WHITE,WORLD_LIGHT,tile);
+                    texBox(v,pose,c+(crown ? 0.78f : 0.52f),y+0.18f,0,0.24f,crown ? 0.46f : 0.28f,4.25f,
+                            sp.ceramic,crown ? TINT_ORANGE : TINT_IVORY,WORLD_LIGHT,tile);
                     // Diagonal steel K-bracing truss chords in every 9-block bay (NEAR & MEDIUM)
-                    if (lod != DISTANT && ci < SILO_COLLAR_YS.length - 1) {
+                    if (lod != DISTANT && (face == 1 || (ci == 0 && face != 3)) && !crown) {
                         float yNext = SILO_COLLAR_YS[ci + 1];
                         float yMid = (y + yNext) * 0.5f;
                         texStrut(v, pose, c, y + 0.5f, -4.25f, c, yMid, 0f, 0.22f, sp.rib, TINT_DARK, WORLD_LIGHT, 2.4f);
@@ -759,16 +791,21 @@ final class DysonArchitecture {
                     }
                 }
                 // Crowning telemetry glazing on the y = 55.2 launch-control gantry gallery
-                texBox(v, pose, c + 0.85f, 54.65f, 0f, 0.10f, 0.42f, 3.25f, sp.glass, TINT_GLASS, emit, 1.8f);
+                if (face == 1) texBox(v, pose, c + 0.85f, 54.65f, 0f, 0.10f, 0.42f, 3.25f, sp.glass, TINT_GLASS, emit, 1.8f);
             } finally {
                 pose.popPose();
             }
         }
 
-        // Crowning octagonal launch-control gallery ring seated flush on the 4 corner gantry towers (r = 7.20)
-        Circle crownC = lod == NEAR ? C16 : C12;
-        texRing(v, pose, crownC, 7.18f, 55.35f, 0.68f, 0.48f, sp.cap, TINT_WHITE, WORLD_LIGHT, 2.2f);
-        texRing(v, pose, crownC, 7.82f, 55.40f, 0.16f, 0.24f, sp.ceramic, TINT_ORANGE, WORLD_LIGHT, 2.0f);
+        // Cantilevered service crane, offset beyond the launch envelope.
+        texBox(v,pose,c,54,-2,0.82f,0.74f,6,sp.cap,TINT_WHITE,WORLD_LIGHT,tile);
+        texBeam(v,pose,c,47,-c,c,53,3,0.48f,0.48f,sp.rib,TINT_TITAN,WORLD_LIGHT,tile);
+        texBox(v,pose,c,54,4,1,0.92f,0.68f,sp.ceramic,TINT_ORANGE,WORLD_LIGHT,tile);
+        if (lod != DISTANT) {
+            for (int side = -1; side <= 1; side += 2)
+                texBox(v,pose,c+side*0.34f,50,4,0.06f,4,0.06f,sp.tread,TINT_WHITE,WORLD_LIGHT,tile);
+            texBox(v,pose,c,46,4,0.65f,0.44f,0.48f,sp.ceramic,TINT_ORANGE,WORLD_LIGHT,tile);
+        }
 
         // 4) Three Cantilevered Safety-Orange Umbilical Service Swing Arms at y = 20, 32, 44
         //    Mounted on the rear gantry mast (z = -5.2) and swinging cleanly back during rocket liftoff!
@@ -904,11 +941,11 @@ final class DysonArchitecture {
         Matrix4f m = pose.last().pose();
         float flicker = 0.88f + 0.12f * Mth.sin(time * (Mth.TWO_PI / 7.5f));
 
-        // 1) Aviation strobe beacons crowning all 4 gantry towers at y = 56.4 + countdown lights
+        // 1) Aviation strobe beacons crowning the two pairs of gantry towers
         float strobe = 0.55f + 0.45f * Mth.sin(time * (Mth.TWO_PI / 30f));
         for (int sx = -1; sx <= 1; sx += 2) {
             for (int sz = -1; sz <= 1; sz += 2) {
-                flatBox(vc, m, sx * SILO_TOWER_OFFSET, SILO_TOP_Y + 0.45f, sz * SILO_TOWER_OFFSET,
+                flatBox(vc, m, sx * SILO_TOWER_OFFSET, (sz > 0 ? SILO_FRONT_Y : SILO_TOP_Y) + 0.45f, sz * SILO_TOWER_OFFSET,
                     0.34f, 0.34f, 0.34f, (sx * sz > 0) ? ORANGE_BRIGHT : CYAN, (int) (240 * strobe));
             }
         }

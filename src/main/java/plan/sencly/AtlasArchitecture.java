@@ -95,18 +95,27 @@ final class AtlasArchitecture {
         int r = (rgb >> 16) & 0xFF, g = (rgb >> 8) & 0xFF, b = rgb & 0xFF;
         float y0 = cy - hy, y1 = cy + hy, h = hy * 2f;
         float avgW = hx0 + hx1, avgD = hz0 + hz1;
-        // +Z
-        emitQuadSimple(v, last, cx - hx0, y0, cz + hz0, cx + hx0, y0, cz + hz0,
-            cx + hx1, y1, cz + hz1, cx - hx1, y1, cz + hz1, 0, (hz0 - hz1) / h, 1, sp, r, g, b, light);
-        // -Z
-        emitQuadSimple(v, last, cx + hx0, y0, cz - hz0, cx - hx0, y0, cz - hz0,
-            cx - hx1, y1, cz - hz1, cx + hx1, y1, cz - hz1, 0, (hz0 - hz1) / h, -1, sp, r, g, b, light);
-        // +X
-        emitQuadSimple(v, last, cx + hx0, y0, cz + hz0, cx + hx0, y0, cz - hz0,
-            cx + hx1, y1, cz - hz1, cx + hx1, y1, cz + hz1, 1, (hx0 - hx1) / h, 0, sp, r, g, b, light);
-        // -X
-        emitQuadSimple(v, last, cx - hx0, y0, cz - hz0, cx - hx0, y0, cz + hz0,
-            cx - hx1, y1, cz + hz1, cx - hx1, y1, cz - hz1, -1, (hx0 - hx1) / h, 0, sp, r, g, b, light);
+        // Keep seams aligned along long tapered masts instead of stretching
+        // a single armour texture over the entire height.
+        int rows = Math.min(24, Math.max(1, (int)Math.ceil(h / tile)));
+        for (int row = 0; row < rows; row++) {
+            float start = (float)row / rows, end = (float)(row+1) / rows;
+            float low = Mth.lerp(start,y0,y1), high = Mth.lerp(end,y0,y1);
+            float ax = Mth.lerp(start,hx0,hx1), az = Mth.lerp(start,hz0,hz1);
+            float bx = Mth.lerp(end,hx0,hx1), bz = Mth.lerp(end,hz0,hz1);
+            // +Z
+            emitQuadSimple(v, last, cx - ax, low, cz + az, cx + ax, low, cz + az,
+                cx + bx, high, cz + bz, cx - bx, high, cz + bz, 0, (hz0 - hz1) / h, 1, sp, r, g, b, light);
+            // -Z
+            emitQuadSimple(v, last, cx + ax, low, cz - az, cx - ax, low, cz - az,
+                cx - bx, high, cz - bz, cx + bx, high, cz - bz, 0, (hz0 - hz1) / h, -1, sp, r, g, b, light);
+            // +X
+            emitQuadSimple(v, last, cx + ax, low, cz + az, cx + ax, low, cz - az,
+                cx + bx, high, cz - bz, cx + bx, high, cz + bz, 1, (hx0 - hx1) / h, 0, sp, r, g, b, light);
+            // -X
+            emitQuadSimple(v, last, cx - ax, low, cz - az, cx - ax, low, cz + az,
+                cx - bx, high, cz + bz, cx - bx, high, cz - bz, -1, (hx0 - hx1) / h, 0, sp, r, g, b, light);
+        }
         // Top & bottom
         if (hx1 > 1e-3f && hz1 > 1e-3f) {
             tiledQuad(v, last, cx - hx1, y1, cz + hz1, hx1 * 2f, 0, 0, 0, 0, -hz1 * 2f, 0, 1, 0,
@@ -140,8 +149,23 @@ final class AtlasArchitecture {
 
             tiledQuad(v, last, ox0, y0, oz0, ox1 - ox0, 0, oz1 - oz0, 0, h, 0, onx, 0, onz, segLen, h, sp, r, g, b, light, tile);
             tiledQuad(v, last, ix1, y0, iz1, ix0 - ix1, 0, iz0 - iz1, 0, h, 0, -onx, 0, -onz, segLen, h, sp, r, g, b, light, tile);
-            tiledQuad(v, last, ix0, y1, iz0, ix1 - ix0, 0, iz1 - iz0, ox0 - ix0, 0, oz0 - iz0, 0, 1, 0, segLen, w, sp, r, g, b, light, tile);
-            tiledQuad(v, last, ox0, y0, oz0, ox1 - ox0, 0, oz1 - oz0, ix0 - ox0, 0, iz0 - oz0, 0, -1, 0, segLen, w, sp, r, g, b, light, tile);
+            // Annular sectors are trapezoids. A parallelogram here leaves daylight
+            // between adjacent panels, particularly on the broad docking decks.
+            int lanes = Math.max(1, (int)Math.ceil(w / tile));
+            int spans = Math.max(1, (int)Math.ceil(segLen / tile));
+            for (int lane = 0; lane < lanes; lane++) {
+                float lo = Mth.lerp((float)lane / lanes, rIn, rOut);
+                float hi = Mth.lerp((float)(lane+1) / lanes, rIn, rOut);
+                for (int j = 0; j < spans; j++) {
+                    float a = (float)j / spans, b1 = (float)(j+1) / spans;
+                    float x = Mth.lerp(a,c0,c1), z = Mth.lerp(a,s0,s1);
+                    float X = Mth.lerp(b1,c0,c1), Z = Mth.lerp(b1,s0,s1);
+                    emitQuadSimple(v,last, x*lo,y1,z*lo, X*lo,y1,Z*lo, X*hi,y1,Z*hi, x*hi,y1,z*hi,
+                            0,1,0,sp,r,g,b,light);
+                    emitQuadSimple(v,last, x*hi,y0,z*hi, X*hi,y0,Z*hi, X*lo,y0,Z*lo, x*lo,y0,z*lo,
+                            0,-1,0,sp,r,g,b,light);
+                }
+            }
         }
     }
 

@@ -44,6 +44,7 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.model.BakedModelWrapper;
 import net.neoforged.neoforge.client.model.QuadTransformers;
 import net.neoforged.neoforge.client.model.data.ModelData;
@@ -74,13 +75,43 @@ public final class LandmarkRenderer<T extends LandmarkController> implements Blo
 
     private LandmarkRenderer(boolean lift) { this.lift = lift; }
 
+    // A section renderer may skip the entire controller section when looking
+    // up at a dock. Track actual BER submissions, not just visible chunks.
+    private static final Set<LandmarkController> submitted = new HashSet<>();
+    private static final LandmarkRenderer<LandmarkController> LIFT = new LandmarkRenderer<>(true);
+    private static final LandmarkRenderer<LandmarkController> RING = new LandmarkRenderer<>(false);
+
+    @SubscribeEvent public static void skyline(RenderLevelStageEvent event) {
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
+            submitted.clear();
+            return;
+        }
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) return;
+        var mc = Minecraft.getInstance();
+        var eye = event.getCamera().getPosition();
+        var pose = event.getPoseStack();
+        for (var unit : LandmarkController.CLIENT_HUBS) {
+            if (unit.getLevel() != mc.level || submitted.contains(unit) || !formed(unit)) continue;
+            var renderer = unit instanceof SpaceElevator ? LIFT : RING;
+            if (!renderer.shouldRender(unit, eye)
+                    || !event.getFrustum().isVisible(renderer.getRenderBoundingBox(unit))) continue;
+            var at = unit.getBlockPos();
+            pose.pushPose();
+            try {
+                pose.translate(at.getX()-eye.x, at.getY()-eye.y, at.getZ()-eye.z);
+                renderer.render(unit, event.getPartialTick().getGameTimeDeltaPartialTick(false),
+                        pose, mc.renderBuffers().bufferSource(), 0, 0);
+            } finally { pose.popPose(); }
+        }
+    }
+
     @SubscribeEvent public static void register(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(MultiblockBlocks.ELEVATOR_TYPE.get(), ctx -> new LandmarkRenderer<>(true));
         event.registerBlockEntityRenderer(MultiblockBlocks.RING_TYPE.get(), ctx -> new LandmarkRenderer<>(false));
     }
     @SubscribeEvent public static void bake(ModelEvent.ModifyBakingResult event) { LandmarkFinish.bake(event); }
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) { LandmarkFinish.tick(); }
-    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { LandmarkFinish.clear(); }
+    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { submitted.clear(); LandmarkFinish.clear(); }
 
     private static Circle circle(CoreDetail detail) {
         return detail == NEAR ? C48 : detail == MEDIUM ? C24 : C12;
@@ -138,6 +169,7 @@ public final class LandmarkRenderer<T extends LandmarkController> implements Blo
         var at = centre(be);
         var lod = detail(camera.getPosition(), at);
         if (lod == HIDDEN) return;
+        submitted.add(be);
         var origin = be.getBlockPos();
         float t = be.getLevel().getGameTime() % 7200L + partial;
         boolean active = lit(be);

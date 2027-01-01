@@ -823,7 +823,7 @@ final class StarArchitecture {
         int light = WORLD_LIGHT;
         int emit = working ? FULL_BRIGHT : WORLD_LIGHT;
         float tile = lod == CoreDetail.NEAR ? 2.2f : (lod == CoreDetail.MEDIUM ? 3.8f : 6.5f);
-        Circle ringC = lod == CoreDetail.DISTANT ? Rings.C12 : Rings.C16;
+        Circle ringC = lod == CoreDetail.DISTANT ? Rings.C24 : Rings.C48;
         float spinT = working ? t : 0f;
 
         // Zone A: Panoramic Orbital Traffic Control Gallery (y = 22 .. 36)
@@ -931,10 +931,23 @@ final class StarArchitecture {
         texRing(v, pose, ringC, 2.15f, INTERSTELLAR_RING_HIGH_Y, 0.55f, 0.82f, sp.tread, TINT_WHITE, light, tile);
         texRing(v, pose, ringC, 2.58f, INTERSTELLAR_RING_HIGH_Y, 0.22f, 0.36f, sp.ceramic, TINT_ORANGE, light, 1.8f);
 
-        // Intermediate orange clamp rings & recessed cyan spine guides
-        for (float y : new float[]{ 38.5f, 48.0f, 57.5f }) {
-            float r = y < 45f ? 2.45f : (y < 52f ? 2.05f : 1.65f);
-            texBox(v, pose, 0f, y, 0f, r, 0.32f, r, sp.ceramic, TINT_ORANGE, light, 1.8f);
+        // Two lateral traffic-control galleries rise out of the roof.
+        // Stop below the low rotor so the rotating spokes never sweep the bays.
+        for (int side = -1; side <= 1; side += 2) {
+            float x = side * 6.5f;
+            texBeam(v,pose,side*3,35,0,x,38,0,1.18f,0.78f,sp.tread,TINT_WHITE,light,tile);
+            texBox(v,pose,x,38,0,2.05f,0.48f,1.65f,sp.cap,TINT_IVORY,light,tile);
+            texBox(v,pose,x,38.96f,0,1.88f,0.49f,1.48f,sp.glass,TINT_GLASS,emit,tile);
+            texBox(v,pose,x,39.68f,0,2.15f,0.28f,1.83f,sp.cap,TINT_IVORY,light,tile);
+            texBox(v,pose,x+side*2,38.96f,0,0.22f,0.58f,1.5f,sp.ceramic,TINT_ORANGE,light,tile);
+            texBeam(v,pose,x,38,0,side*2,40,0,0.74f,0.42f,sp.rib,TINT_TITAN,light,tile);
+            if (lod == CoreDetail.DISTANT) continue;
+            for (int face = -1; face <= 1; face += 2) {
+                texBox(v,pose,x,38.93f,face*1.5f,0.11f,0.6f,0.1f,sp.rib,TINT_WHITE,light,tile);
+                texBeam(v,pose,side*1.72f,44,face,side*1.42f,52,face,
+                        0.32f,0.46f,sp.louver,TINT_WHITE,light,tile);
+                texBox(v,pose,side*2.16f,47,face,0.12f,1.55f,0.11f,sp.guide,TINT_WHITE,emit,tile);
+            }
         }
 
         // Twin-Pronged Subspace Tuning Fork Spire (y = 55.0 .. 68.0) along +-Z!

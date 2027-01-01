@@ -285,6 +285,41 @@ final class SingularityArchitecture {
     //          (x = +-38.5, outer span +-43.0 = 86 blocks, y = 0 .. 74)
     // =========================================================================
 
+    // x, elevation, depth. The outer rib bows away from the spine then
+    // curls over the trunnion. The lower chord meets the 240/300 degree pods.
+    private static final float[][] YOKE = {
+        {40, 4, 4}, {45, 17, 6}, {48, 34, 8}, {46, 47, 7}, {39, 56, 5},
+        {37, 65, 4}, {31, 74, 3}, {23, 82, 2}
+    };
+
+    private static void renderCradle(PoseStack pose, VertexConsumer v, Sprites sp, CoreDetail lod,
+                                     float sx, int light, int lamp, float tile) {
+        for (int side = -1; side <= 1; side += 2) {
+            for (int i = 1; i < YOKE.length; i++) {
+                float[] a = YOKE[i-1], b = YOKE[i];
+                float x = sx*a[0], y = a[1], z = side*a[2];
+                float u = sx*b[0], h = b[1], w = side*b[2];
+                float width = i < 5 ? 1.8f : 1.32f;
+                texBeam(v,pose,x,y,z,u,h,w, width,width,sp.tread,TINT_WHITE,light,tile);
+                texBeam(v,pose,x,y,z+side*width,u,h,w+side*width,0.55f,width*0.84f,
+                        sp.cap,TINT_IVORY,light,tile);
+                boolean joint = i == 2 || i == 4;
+                texBox(v,pose,u,h,w,width+0.18f,width,width+0.62f,
+                        sp.ceramic,joint ? TINT_ORANGE : TINT_IVORY,light,tile);
+                if (lod == DISTANT) continue;
+                texBox(v,pose,u,h,w+side*(width+0.65f),width*0.76f,width*0.74f,0.16f,
+                        sp.louver,TINT_WHITE,light,tile);
+                if (joint) {
+                    texBox(v,pose,u,h,w+side*(width+0.87f),width*0.55f,0.19f,0.1f,
+                            sp.guide,TINT_WHITE,lamp,tile);
+                    texStrut(v,pose,u,h,w,39*sx,h-8,side*3,0.58f,sp.rib,TINT_TITAN,light,tile);
+                }
+            }
+            texBeam(v,pose,39*sx,5,4*side,18*sx,26,3*side,1.28f,1.45f,sp.cap,TINT_IVORY,light,tile);
+            texStrut(v,pose,39*sx,8,4*side,19*sx,28,3*side,0.51f,sp.rib,TINT_WHITE,light,tile);
+        }
+    }
+
     private static void renderButtressTowers(PoseStack pose, VertexConsumer v, Sprites sp, CoreDetail lod,
                                              int light, int emit, float tile, boolean active) {
         for (int side = -1; side <= 1; side += 2) {
@@ -325,27 +360,8 @@ final class SingularityArchitecture {
                 }
             }
 
-            // 5) Horizontal Cross-Bracing Tie Bays & X-Truss Bracing every 10 blocks
-            for (float y = 12f; y <= 52f; y += 10f) {
-                float tNorm = y / 56f;
-                float xOut = Mth.lerp(tNorm, 42.3f, 39.6f);
-                float xIn = Mth.lerp(tNorm, 35.3f, 37.4f);
-                float zLeg = Mth.lerp(tNorm, 4.3f, 2.75f);
-                float xMid = (xOut + xIn) * 0.5f;
-                float xHalf = Math.abs(xOut - xIn) * 0.5f + 0.45f;
-                for (int sz = -1; sz <= 1; sz += 2) {
-                    texBox(v, pose, sx * xMid, y, sz * zLeg, xHalf, 0.46f, 0.48f, sp.tread, TINT_WHITE, light, 2.0f);
-                }
-                texBox(v, pose, sx * xOut, y, 0f, 0.48f, 0.46f, zLeg, sp.tread, TINT_WHITE, light, 2.0f);
-                if (lod != DISTANT && y <= 42f) {
-                    float yNext = y + 10f;
-                    float tNext = yNext / 56f;
-                    float xOutN = Mth.lerp(tNext, 42.3f, 39.6f);
-                    float zLegN = Mth.lerp(tNext, 4.3f, 2.75f);
-                    texStrut(v, pose, sx * xOut, y + 0.4f, -zLeg, sx * xOutN, yNext - 0.4f, zLegN, 0.28f, sp.rib, TINT_DARK, light, 2.6f);
-                    texStrut(v, pose, sx * xOut, y + 0.4f, zLeg, sx * xOutN, yNext - 0.4f, -zLegN, 0.28f, sp.rib, TINT_DARK, light, 2.6f);
-                }
-            }
+            // Paired load paths from the footing to the magnetic bearing.
+            renderCradle(pose, v, sp, lod, sx, light, active ? emit : light, tile);
 
             // 6) Three Cantilevered Maintenance Catwalk Decks (y = 26, 44, 58)
             for (int di = 0; di < BUTTRESS_DECKS.length; di++) {
@@ -407,7 +423,7 @@ final class SingularityArchitecture {
         pose.pushPose();
         try {
             pose.translate(0.0, CORE_Y, 0.0);
-            Circle ringCircle = lod == DISTANT ? C16 : C24;
+            Circle ringCircle = C48;
 
             // 1) Multi-stratum circular architectural ring rotated into the vertical X-Y plane (z = 0)
             pose.pushPose();
@@ -459,14 +475,30 @@ final class SingularityArchitecture {
                         continue;
                     }
 
+                    // Three stepped pole shoes give each non-axial sector a
+                    // distinct ceramic silhouette and a recessed instrument rail.
+                    if (k % 3 != 0) {
+                        for (int face = -1; face <= 1; face += 2) {
+                            for (int i = 1; i <= 3; i++) {
+                                float reach = 7.8f - i * 1.42f;
+                                float x = 32.1f + (i-1)*1.38f;
+                                texBox(v,pose,x,0,face*4.05f,0.64f,reach,0.42f,
+                                        i == 2 ? sp.rib : sp.cap,TINT_WHITE,light,tile);
+                                if (lod != DISTANT && i == 2) {
+                                    texBox(v,pose,x,0,face*4.49f,0.22f,reach-0.35f,0.08f,
+                                            sp.guide,TINT_WHITE,active ? emit : light,tile);
+                                }
+                            }
+                        }
+                    }
                     // Layered warm ceramic-white armored capacitor drum cowl (r = 30.65 .. 36.25, z = +-3.98)
-                    texBox(v, pose, 33.45f, 0f, 0f, 2.80f, 2.35f, 3.98f, sp.cap, TINT_WHITE, light, 2.2f);
+                    texBox(v, pose, 33.45f, 0f, 0f, 2.80f, 2.35f, 4.64f, sp.cap, TINT_WHITE, light, 2.2f);
                     // Sculpted outer ceramic thermal cap reaching exact RING_OUTER_R = 36.50
                     texBox(v, pose, 36.28f, 0f, 0f, 0.22f, 1.75f, 3.15f, sp.tread, TINT_WHITE, light, 2.0f);
 
                     // Twin safety-orange inductor collars clamping inner & outer drum waists
-                    texBox(v, pose, 31.65f, 0f, 0f, 0.40f, 2.58f, 4.10f, sp.ceramic, TINT_ORANGE, light, 2.0f);
-                    texBox(v, pose, 35.15f, 0f, 0f, 0.40f, 2.58f, 4.10f, sp.ceramic, TINT_ORANGE, light, 2.0f);
+                    texBox(v, pose, 31.65f, 0f, 0f, 0.40f, 2.58f, 4.78f, sp.ceramic, TINT_ORANGE, light, 2.0f);
+                    texBox(v, pose, 35.15f, 0f, 0f, 0.40f, 2.58f, 4.78f, sp.ceramic, TINT_ORANGE, light, 2.0f);
 
                     if (lod != DISTANT) {
                         // Flanking louvered deep-titanium cooling vents on tangential sides
@@ -476,11 +508,11 @@ final class SingularityArchitecture {
                         // Front & rear recessed glowing cyan/gold phase optical bars + diagnostic panels
                         int barTint = (k % 3 == 0) ? TINT_GOLD : TINT_CYAN;
                         for (int sz = -1; sz <= 1; sz += 2) {
-                            texBox(v, pose, 33.40f, 0f, sz * 4.04f, 1.15f, 0.48f, 0.08f, sp.guide, barTint, active ? emit : light, 1.6f);
+                            texBox(v, pose, 33.40f, 0f, sz * 4.70f, 1.15f, 0.48f, 0.08f, sp.guide, barTint, active ? emit : light, 1.6f);
                             if (lod == NEAR) {
-                                texBox(v, pose, 33.40f, 1.32f, sz * 4.02f, 0.95f, 0.56f, 0.06f,
+                                texBox(v, pose, 33.40f, 1.32f, sz * 4.68f, 0.95f, 0.56f, 0.06f,
                                     k % 2 == 0 ? sp.panelClean : sp.panelDyson, TINT_WHITE, active ? emit : light, 1.6f);
-                                texBox(v, pose, 33.40f, -1.32f, sz * 4.02f, 0.95f, 0.56f, 0.06f,
+                                texBox(v, pose, 33.40f, -1.32f, sz * 4.68f, 0.95f, 0.56f, 0.06f,
                                     sp.louver, TINT_WHITE, light, 1.6f);
                             }
                         }
@@ -992,7 +1024,7 @@ final class SingularityArchitecture {
         try {
             pose.translate(0.0, CORE_Y, 0.0);
             pose.mulPose(Axis.XP.rotationDegrees(90f));
-            Circle rc = lod == DISTANT ? C16 : C24;
+            Circle rc = C48;
             var rm = pose.last().pose();
             strip(v, rm, rc, 29.36f, 29.36f, -0.58f, 0.58f, CYAN, (int) (136 * pulse), ICE, (int) (168 * pulse));
             if (lod != DISTANT) {

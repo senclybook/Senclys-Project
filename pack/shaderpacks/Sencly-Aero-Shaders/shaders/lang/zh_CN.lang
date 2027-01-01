@@ -31,7 +31,7 @@ option.SSAO_ENABLED.comment=增强白橙工业机器接缝、平台与钢架的�
 option.CERAMIC_SPECULAR=白橙瓷面与钛钢高光
 option.CERAMIC_SPECULAR.comment=为天书工程陶瓷外壳与金属构件提供洁净的方向高光与轮廓反光。
 option.WETNESS_PUDDLES=雨天水洼与湿润反射
-option.WETNESS_PUDDLES.comment=雨天在露天泊位甲板与瓷白广场汇聚程序化水洼，叠加雨滴涟漪与天空菲涅尔倒影。
+option.WETNESS_PUDDLES.comment=仅在降雨群系下雨及停雨极短余湿期内于露天泊位甲板与瓷白广场汇聚程序化水洼，叠加雨滴涟漪与天空菲涅尔倒影；晴天、旱地与雪原自动归零无残留倒影。
 option.HANDHELD_LIGHT=动态手持光源
 option.HANDHELD_LIGHT.comment=零 TPS 开销着色器实时手持照明，手持火把或发光工具可平滑照亮洞穴与夜间厂房。
 

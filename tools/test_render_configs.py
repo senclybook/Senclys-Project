@@ -306,8 +306,15 @@ class RenderConfigs(unittest.TestCase):
         deferred_fsh = (shaders / "program/deferred.fsh.glsl").read_text(encoding="utf-8")
         for sym in ("evalCloudShadow", "WETNESS_PUDDLES", "HANDHELD_LIGHT",
                     "heldBlockLightValue", "heldBlockLightValue2",
-                    "analyzeExoAtmosphere", "evalExoAtmosphereWisps"):
+                    "analyzeExoAtmosphere", "evalExoAtmosphereWisps",
+                    "uniform int biome_precipitation;", "biome_precipitation == 1", "rainWet"):
             self.assertIn(sym, deferred_fsh)
+        # Dry-weather puddle guard: never gate puddles or ceramic wet gloss directly on raw Iris wetness.
+        self.assertNotIn("wetness > 0.01", deferred_fsh)
+        self.assertNotIn("wetBoost = wetness", deferred_fsh)
+        self.assertIn("rainWet > 0.01", deferred_fsh)
+        self.assertIn("wetBoost = rainWet", deferred_fsh)
+        self.assertIn("const float wetnessHalflife = 35.0;", settings_src)
 
         composite_fsh = (shaders / "program/composite.fsh.glsl").read_text(encoding="utf-8")
         for sym in ("GODRAYS_ENABLED", "GODRAYS_STRENGTH", "depthtex0"):

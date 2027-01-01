@@ -29,6 +29,7 @@ uniform mat4 gbufferProjectionInverse;
 uniform float frameTimeCounter;
 uniform float rainStrength;
 uniform float wetness;
+uniform int biome_precipitation;
 uniform float nightVision;
 uniform float blindness;
 uniform float darknessFactor;
@@ -185,12 +186,23 @@ void main() {
     bool isCeramic = abs(matId - 0.35) < 0.08 || abs(matId - 0.40) < 0.08;
     bool isMetal   = abs(matId - 0.55) < 0.08;
 
-    // 雨天露天积水洼与湿润多孔变暗计算（泊位深钛甲板 berth_deck 与瓷白广场 clean_casing 呈现写实雨后镜面水洼）
+    // 仅在真正降液态雨的群系 (biome_precipitation == 1) 且正在下雨或停雨极短余湿期内形成积水。
+    // 规避 Iris 1.8.12 底层 drynessHalflife 固定 20s 半衰期导致的晴天残余假水洼（停雨约 15 秒彻底收干，晴天/旱地/雪原 100% 零积水）。
+    #ifdef WORLD_OVERWORLD
+    float rainBiome    = (biome_precipitation == 1) ? 1.0 : 0.0;
+    float activeRain   = smoothstep(0.06, 0.45, rainStrength);
+    float postRainTail = smoothstep(0.56, 0.94, wetness);
+    float rainWet      = max(activeRain, postRainTail * 0.42) * rainBiome;
+    #else
+    float rainWet      = 0.0;
+    #endif
+
+    // 雨天露天积水洼与湿润多孔变暗计算（泊位深钛甲板 berth_deck 与瓷白广场 clean_casing 呈现写实雨天水洼）
     #if defined(WORLD_OVERWORLD) && defined(WETNESS_PUDDLES)
     float puddleMask = 0.0;
     float dampMask   = 0.0;
     vec3 puddleNormal = worldNormal;
-    if (!isHand && wetness > 0.01 && skyLight > 0.85 && worldNormal.y > 0.65) {
+    if (!isHand && rainWet > 0.01 && skyLight > 0.85 && worldNormal.y > 0.65) {
         float upFade  = smoothstep(0.65, 0.92, worldNormal.y);
         float skyFade = smoothstep(0.85, 0.97, skyLight);
         float isFoliage = 1.0 - smoothstep(0.04, 0.10, abs(matId - 0.75));
@@ -202,9 +214,10 @@ void main() {
         float nFine  = valueNoise2D(pXZ * 1.15 + vec2(7.1, 29.3));
         float poolField = nMacro * 0.58 + nMid * 0.30 + nFine * 0.12;
 
-        float thresh = (isCeramic || isMetal) ? mix(0.68, 0.44, wetness) : mix(0.74, 0.52, wetness);
-        puddleMask = smoothstep(thresh, thresh + 0.13, poolField) * wetness * solidFlat;
-        dampMask   = wetness * upFade * skyFade * (1.0 - isFoliage * 0.50);
+        float thresh = (isCeramic || isMetal) ? mix(0.70, 0.46, rainWet) : mix(0.76, 0.54, rainWet);
+        float puddleCurve = rainWet * rainWet;
+        puddleMask = smoothstep(thresh, thresh + 0.14, poolField) * puddleCurve * solidFlat;
+        dampMask   = rainWet * upFade * skyFade * (1.0 - isFoliage * 0.50);
 
         // 湿润多孔表面柔和压暗并微提饱和度（洁净瓷白保持清爽，黑钛甲板与石面呈现深邃湿润感）
         float porous = isMetal ? 0.14 : (isCeramic ? 0.18 : 0.30);
@@ -361,7 +374,7 @@ void main() {
     // 4. 白橙航天陶瓷 & 深钛钢金属微高光 + 雨天水洼湿润锐利高光
     vec3 specular = exoBiomeSpec;
     #ifdef CERAMIC_SPECULAR
-    float wetBoost = wetness * smoothstep(0.55, 0.95, skyLight) * smoothstep(0.2, 0.8, worldNormal.y);
+    float wetBoost = rainWet * smoothstep(0.55, 0.95, skyLight) * smoothstep(0.2, 0.8, worldNormal.y);
 
     if (isCeramic || isMetal || wetBoost > 0.05) {
         vec3 hVec = normalize(lDir + viewDir);
@@ -404,8 +417,8 @@ void main() {
             vec3 pSky = evalAtmosphereSky(pReflDir, skyP, rainStrength, false);
             float pNdotV = max(dot(puddleNormal, viewDir), 0.001);
             float pFresnel = schlickFresnel(pNdotV, 0.038);
-            float reflBlend = saturate(puddleMask * (0.14 + 0.78 * pFresnel));
-            litColor = mix(litColor, pSky * (0.68 + 0.32 * combinedAO), reflBlend);
+            float reflBlend = saturate(puddleMask * (0.10 + 0.62 * pFresnel));
+            litColor = mix(litColor, pSky * (0.62 + 0.38 * combinedAO), reflBlend);
         }
     }
     #endif

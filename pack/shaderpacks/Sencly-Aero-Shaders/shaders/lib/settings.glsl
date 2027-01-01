@@ -5,6 +5,7 @@ const float shadowDistance = 128.0; // [80.0 96.0 128.0 160.0 192.0]
 const float shadowIntervalSize = 2.0;
 const float sunPathRotation = -28.0;
 const float ambientOcclusionLevel = 0.85;
+const float wetnessHalflife = 35.0;
 const bool generateShadowMipmap = false;
 const bool shadowHardwareFiltering0 = true;
 const bool shadowHardwareFiltering1 = true;

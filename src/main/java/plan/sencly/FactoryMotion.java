@@ -83,7 +83,7 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
                     case "mining_field" -> box.inflate(8,5,8);
                     case "chemical_reactor" -> box.inflate(3,1,3).expandTowards(0,FIRST_RACK+ROWS,0);
                     case "blast_stack" -> box.inflate(1).expandTowards(depth.getStepX()*3,10,depth.getStepZ()*3);
-                    case "fusion_station" -> box.inflate(6,2,6).expandTowards(depth.getStepX()*10,8,depth.getStepZ()*10);
+                    case "fusion_station" -> box.inflate(22,4,22).expandTowards(depth.getStepX()*10,44,depth.getStepZ()*10);
                     default -> p.productionHall()
                         ?box.inflate(3.5,1,3.5).expandTowards(depth.getStepX()*9,8,depth.getStepZ()*9):box.inflate(.2);
                 };
@@ -513,7 +513,10 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
         }
     }
     @Override public AABB getRenderBoundingBox(ProcessPlant plant){return view(plant).bounds;}
-    @Override public int getViewDistance(){return 96;}
+    @Override public int getViewDistance(){return 224;}
+    @Override public boolean shouldRenderOffScreen(ProcessPlant plant){
+        return plant.station.equals("fusion_station") && plant.getBlockState().getValue(WorkshopVisual.FORMED);
+    }
     private static Block steel(){return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("sencly","clean_casing"));}
     private static Block rail(){return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("sencly","dyson_casing"));}
     private static Block orange(){return MultiblockBlocks.KIT.get(Role.SERVICE).get();}
@@ -525,10 +528,11 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
         if(level==null || plant.isRemoved())return;
         var state=plant.getBlockState();
         boolean yard=plant.station.equals("shipyard");
+        boolean fusion=plant.station.equals("fusion_station");
         if(plant.design!=null && !state.getValue(WorkshopVisual.FORMED))return;
         boolean working=state.getValue(WorkshopVisual.WORKING);
         boolean dressed=plant.builtBays>0&&WorkshopShell.present(plant.station);
-        if(yard?plant.yardSignal==0:!working&&!dressed)return;
+        if(yard?plant.yardSignal==0:!working&&!dressed&&!fusion)return;
         var v=view(plant);
         if(working)switch(ProcessSeries.source(plant.station)) {
             case "blast_stack","vacuum_furnace","induction_furnace","refiner","oritech:foundry_block","casting_pot" -> trail(plant,v,Trail.HEAT);
@@ -538,8 +542,7 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
         long now=level.getGameTime();
         float time=(float)(now%72000)+partial;
         boolean hall=plant.productionHall();
-        boolean mine=plant.station.equals("mining_field"),tower=plant.station.equals("chemical_reactor"),
-            fusion=plant.station.equals("fusion_station");
+        boolean mine=plant.station.equals("mining_field"),tower=plant.station.equals("chemical_reactor");
         if(!yard && !mine && !fusion) {
             var p=plant.getBlockPos();
             var eye=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
@@ -587,148 +590,17 @@ public final class FactoryMotion implements BlockEntityRenderer<ProcessPlant> {
         else if(fusion){
             var hub=plant.getBlockPos().relative(v.front.getOpposite(),5);
             var eye=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-            double dSq=eye.distanceToSqr(hub.getX()+.5,hub.getY()+3.5,hub.getZ()+.5);
-            CoreDetail lod=dSq<36*36?NEAR:dSq<68*68?MEDIUM:dSq<96*96?DISTANT:HIDDEN;
+            double dx=eye.x-(hub.getX()+.5), dz=eye.z-(hub.getZ()+.5), dy=(eye.y-(hub.getY()+15.5))*.5;
+            double dSq=dx*dx+dz*dz+dy*dy;
+            CoreDetail lod=dSq<84*84?NEAR:dSq<152*152?MEDIUM:dSq<224*224?DISTANT:HIDDEN;
             if(lod!=HIDDEN){
-                var roof=hub.above(6);
-                if(level.hasChunkAt(roof)){
-                    int air=LevelRenderer.getLightColor(level,roof);
-                    light=LightTexture.pack(Math.max(10,LightTexture.block(air)),LightTexture.sky(air));
-                }
-                fusionTorus(time,pose,buffers,light,lod);
+                FusionArchitecture.render(pose,buffers,lod,working?time:0f,working);
             }
         }
         else if(tower)reflux(v,time,pose,buffers,light);
         else if(hall)WorkshopMotion.render(plant,time,pose,buffers,light,overlay,working);
         else rotor(time,pose,buffers,light);
         pose.popPose();
-    }
-    /** Ring Fusion Station: multi-layered glowing plasma torus (y=3.0, r=2.15) + 8 White-Orange crown clamps (y=5.15, r=2.35..3.85). */
-    private static void fusionTorus(float time,PoseStack pose,MultiBufferSource buf,int light,CoreDetail lod){
-        float pulse=.84f+.16f*Mth.sin(time*.11f);
-        float env=.64f+.36f*Math.max(LightTexture.sky(light),Math.max(LightTexture.block(light),10))/15f;
-        pose.pushPose();
-        try{
-            pose.translate(0f,0f,-5.0f);
-            // PASS 1: 8 sculpted directional-shaded White-Orange toroidal magnetic stabilizer clamps on the upper crown
-            if(lod!=DISTANT){
-                var body=buf.getBuffer(SOLID);
-                var baseM=pose.last().pose();
-                // Continuous dark-titanium deck collector rail anchoring all 8 clamps at y=5.07
-                shadedTorus(body,baseM,lod==NEAR?C32:C16,3.66f,5.07f,.14f,.065f,TITANIUM_DARK,env);
-                for(int k=0;k<8;k++){
-                    pose.pushPose();
-                    try{
-                        pose.mulPose(Axis.YP.rotationDegrees(-k*45f));
-                        var cm=pose.last().pose();
-                        // Outer deck anchor foot seated on the y=5.00 torus roof (r=3.55..3.88)
-                        shadedBevelBox(body,cm,3.70f,5.18f,0f,.17f,.17f,.28f,.04f,TITANIUM_DARK,env);
-                        shadedBox(body,cm,3.84f,5.12f,0f,.06f,.10f,.22f,SLATE,env);
-                        // Inner ceramic-titanium lip resting cleanly over the y=6.00 upper crown rim (r=2.35..2.65)
-                        shadedBevelBox(body,cm,2.48f,6.08f,0f,.14f,.075f,.24f,.025f,TITANIUM,env);
-                        // Upper ceramic-white arched crest hood (r=2.55..3.22, y=5.94..6.16)
-                        shadedTaperX(body,cm,2.90f,6.04f,0f,.34f,.12f,.27f,.14f,.30f,CERAMIC_BRIGHT,env);
-                        // Sloped outer ceramic-white fairing hood sweeping smoothly down to the outer foot
-                        pose.pushPose();
-                        try{
-                            pose.translate(3.43f,5.64f,0f);
-                            pose.mulPose(Axis.ZP.rotationDegrees(-44f));
-                            var hm=pose.last().pose();
-                            shadedBevelBox(body,hm,0f,0f,0f,.38f,.13f,.28f,.035f,CERAMIC,env);
-                            // Recessed dark-graphite diagnostic window bezel on the sloped outer face
-                            shadedBox(body,hm,.02f,.125f,0f,.18f,.022f,.15f,GRAPHITE,env);
-                        }finally{pose.popPose();}
-                        // Safety-orange conduit manifold clamping across the arch knee & side hydraulic rails
-                        shadedBevelBox(body,cm,3.18f,5.96f,0f,.14f,.13f,.34f,.028f,ORANGE,env);
-                        for(int s=-1;s<=1;s+=2){
-                            float z=s*.285f;
-                            shadedBox(body,cm,3.18f,5.88f,z,.12f,.055f,.055f,ORANGE_DEEP,env);
-                            // Dark-titanium flanking structural ribs
-                            shadedBox(body,cm,3.62f,5.32f,z,.14f,.18f,.045f,TITANIUM,env);
-                            if(lod==NEAR){
-                                // Arched internal dark-titanium structural support ribs framing the plasma throat
-                                shadedStrut(body,cm,2.56f,5.94f,s*.18f,3.16f,5.84f,s*.18f,.046f,TITANIUM_DARK,env);
-                                shadedStrut(body,cm,3.16f,5.84f,s*.18f,3.64f,5.24f,s*.18f,.052f,TITANIUM,env);
-                                // Safety-orange exterior hydraulic conduit pipe sweeping along the outer cheek
-                                shadedStrut(body,cm,2.74f,6.04f,s*.31f,3.26f,5.92f,s*.31f,.032f,ORANGE,env);
-                                shadedStrut(body,cm,3.26f,5.92f,s*.31f,3.68f,5.34f,s*.31f,.032f,ORANGE_DEEP,env);
-                            }
-                        }
-                    }finally{pose.popPose();}
-                }
-            }
-
-            // PASS 2: Multi-layered glowing toroidal plasma ring, helical swirling flux ribbons & wave-cycling diagnostics
-            var vc=buf.getBuffer(LIGHT);
-            Circle pc=lod==NEAR?C32:lod==MEDIUM?C24:C12;
-            int sides=lod==NEAR?6:4;
-
-            // Core toroidal plasma inside the open cavity (y=3.0, r=2.15)
-            pose.pushPose();
-            try{
-                pose.mulPose(Axis.YP.rotationDegrees((time*1.8f)%360f));
-                var pm=pose.last().pose();
-                // Incandescent ice-white inner core filament
-                plasmaTube(vc,pm,pc,2.15f,.088f,3.0f,sides,SNOW,(int)(235*pulse));
-                // Luminous cyan plasma mantle
-                plasmaTube(vc,pm,pc,2.15f,.178f,3.0f,sides,CYAN,(int)(146*pulse));
-                if(lod!=DISTANT){
-                    // Outer deep-blue magnetic plasma sheath
-                    plasmaTube(vc,pm,pc,2.15f,.278f,3.0f,sides,DEEP_BLUE,(int)(72*pulse));
-                    // 2 helical swirling plasma flux ribbons spiraling smoothly around the torus
-                    int steps=lod==NEAR?96:48;
-                    float hPhase=time*.095f;
-                    helicalRibbon(vc,pm,2.15f,.305f,6,steps,hPhase,3.0f,.048f,ICE_WHITE,(int)(210*pulse));
-                    if(lod==NEAR){
-                        helicalRibbon(vc,pm,2.15f,.305f,6,steps,hPhase+Mth.PI,3.0f,.042f,CYAN,(int)(185*pulse));
-                    }
-                }
-            }finally{pose.popPose();}
-
-            // Upper magnetic flux ring threading cleanly through the 8 stabilizer clamp arches (y=5.48, r=3.16)
-            pose.pushPose();
-            try{
-                pose.mulPose(Axis.YP.rotationDegrees(-(time*1.25f)%360f));
-                var um=pose.last().pose();
-                plasmaTube(vc,um,pc,3.16f,.046f,5.48f,4,ICE_WHITE,(int)(186*pulse));
-                plasmaTube(vc,um,pc,3.16f,.102f,5.48f,4,CYAN,(int)(102*pulse));
-                if(lod!=DISTANT){
-                    strip(vc,um,pc,3.82f,3.92f,5.36f,5.36f,GOLD,(int)(118*pulse),AMBER,0);
-                }
-            }finally{pose.popPose();}
-
-            // Glowing cyan/amber diagnostic phase strips on all 8 clamps cycling smoothly in wave order
-            if(lod!=DISTANT){
-                float waveIdx=(time*.14f)%8.0f;
-                for(int k=0;k<8;k++){
-                    float dist=Math.abs(k-waveIdx);
-                    float wrap=Math.min(dist,8.0f-dist);
-                    float hit=Mth.clamp(1.0f-wrap*.48f,0f,1f);
-                    int stripRgb=hit>.38f?(hit>.78f?SNOW:CYAN):AMBER;
-                    int alpha=(int)(108+142*hit);
-                    pose.pushPose();
-                    try{
-                        pose.mulPose(Axis.YP.rotationDegrees(-k*45f));
-                        var dm=pose.last().pose();
-                        // Top crest diagnostic indicator bar cleanly proud of ceramic crest
-                        flatBox(vc,dm,2.86f,6.198f,0f,.14f,.020f,.12f,stripRgb,alpha);
-                        // Inward plasma throat emitter slit projecting onto the threading magnetic ring
-                        flatBox(vc,dm,3.16f,5.78f,0f,.06f,.032f,.16f,hit>.38f?ICE_WHITE:GOLD,(int)(130+105*hit));
-                        // Sloped exterior diagnostic phase strip recessed cleanly on the ceramic hood
-                        pose.pushPose();
-                        try{
-                            pose.translate(3.43f,5.64f,0f);
-                            pose.mulPose(Axis.ZP.rotationDegrees(-44f));
-                            var hm=pose.last().pose();
-                            flatBox(vc,hm,.02f,.160f,0f,.15f,.015f,.115f,stripRgb,alpha);
-                            if(hit>.55f&&lod==NEAR){
-                                flatBox(vc,hm,.02f,.172f,0f,.18f,.012f,.145f,CYAN,(int)(135*hit));
-                            }
-                        }finally{pose.popPose();}
-                    }finally{pose.popPose();}
-                }
-            }
-        }finally{pose.popPose();}
     }
     private static void excavators(float time,PoseStack pose,MultiBufferSource buf,int light){
         Minecraft mc=Minecraft.getInstance();

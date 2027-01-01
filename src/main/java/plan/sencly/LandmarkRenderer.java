@@ -11,7 +11,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -50,7 +49,6 @@ import net.neoforged.neoforge.client.model.QuadTransformers;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import net.neoforged.neoforge.client.model.data.ModelProperty;
 import org.joml.Matrix4f;
-import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import plan.sencly.multiblock.CoreDetail;
 import plan.sencly.multiblock.LandmarkModules;
@@ -68,7 +66,7 @@ import static plan.sencly.multiblock.LandmarkShapes.*;
 public final class LandmarkRenderer<T extends LandmarkController> implements BlockEntityRenderer<T> {
     private static final int TEAL = CYAN, BLUE = DEEP_BLUE, WHITE = SOLAR_WHITE;
     private static final int RANGE = 352;
-    private static final float HORIZON = 1.65f, CABLE_TOP = 360f;
+    private static final float CABLE_TOP = 360f;
     private static final float HALO_Y = ElevatorArchitecture.HALO_Y;
     private static final float GATE_Y = ElevatorArchitecture.GATE_Y;
     static final float CLIMBER_MIN_Y = 6.0f, CLIMBER_MAX_Y = 336.0f, CLIMBER_CYCLE = 1200.0f;
@@ -105,7 +103,7 @@ public final class LandmarkRenderer<T extends LandmarkController> implements Blo
     @Override public AABB getRenderBoundingBox(T be) {
         var at = centre(be);
         return lift ? new AABB(at).inflate(54, 2, 54).expandTowards(0, CABLE_TOP + 24, 0)
-                    : new AABB(at.above(RING_Y)).inflate(18, 16, 18);
+                    : new AABB(at).inflate(54, 10, 54).expandTowards(0, 168, 0);
     }
     @Override public int getViewDistance() { return RANGE; }
     // The crown and the cable may be visible even if the entire controller section is off-screen.
@@ -120,15 +118,18 @@ public final class LandmarkRenderer<T extends LandmarkController> implements Blo
             if (d < 210 * 210) return MEDIUM;
             return d < RANGE * RANGE ? DISTANT : HIDDEN;
         }
-        double d = camera.distanceToSqr(at.getX()+.5, at.getY()+RING_Y+.5, at.getZ()+.5);
-        if (d < 48*48) return NEAR;
-        if (d < 112*112) return MEDIUM;
-        return d < 192*192 ? DISTANT : HIDDEN;
+        double dx = camera.x - (at.getX() + 0.5);
+        double dz = camera.z - (at.getZ() + 0.5);
+        double dy = (camera.y - (at.getY() + SingularityArchitecture.CORE_Y)) * 0.5;
+        double d = dx * dx + dz * dz + dy * dy;
+        if (d < 112 * 112) return NEAR;
+        if (d < 224 * 224) return MEDIUM;
+        return d < RANGE * RANGE ? DISTANT : HIDDEN;
     }
     @Override public boolean shouldRender(T be, Vec3 camera) {
         if (be.isRemoved() || be.getLevel() == null) return false;
         var lod = detail(camera, centre(be));
-        return lod != HIDDEN && ((lift && formed(be)) || lit(be) || (lod != DISTANT && LandmarkFinish.sweep(be, 0) >= 0));
+        return lod != HIDDEN && (formed(be) || lit(be) || (lod != DISTANT && LandmarkFinish.sweep(be, 0) >= 0));
     }
 
     @Override public void render(T be, float partial, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
@@ -140,19 +141,28 @@ public final class LandmarkRenderer<T extends LandmarkController> implements Blo
         var origin = be.getBlockPos();
         float t = be.getLevel().getGameTime() % 7200L + partial;
         boolean active = lit(be);
-        boolean showLift = lift && formed(be);
+        boolean show = formed(be);
         pose.pushPose();
         try {
-            pose.translate(at.getX()-origin.getX()+.5, lift ? 0 : RING_Y+.5, at.getZ()-origin.getZ()+.5);
+            pose.translate(at.getX() - origin.getX() + 0.5, 0.0, at.getZ() - origin.getZ() + 0.5);
             float sweep = lod == DISTANT ? -1 : LandmarkFinish.sweep(be, partial);
             if (sweep >= 0) commissioning(pose.last().pose(), buffers.getBuffer(PLASMA), lod, sweep);
-            if (!active && !showLift) return;
-            if (!lift) singularity(pose, buffers, camera, at, lod, t);
-            // Local +Z points into the building. Leave camera-aligned lensing in world space.
-            pose.mulPose(Axis.YP.rotationDegrees(180 - be.getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING).toYRot()));
-            if (showLift) elevator(pose, buffers, lod, active ? t : 0f, active);
-            if (active && lod != DISTANT && be.syncedModules() != 0) {
-                bridges(be, pose.last().pose(), buffers.getBuffer(LIGHT), lod, t);
+            if (!active && !show) return;
+            // Local +Z points into the building. Keep world-space camera-aligned lensing outside this rotation.
+            pose.pushPose();
+            try {
+                pose.mulPose(Axis.YP.rotationDegrees(180 - be.getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING).toYRot()));
+                if (lift) {
+                    elevator(pose, buffers, lod, active ? t : 0f, active);
+                } else {
+                    SingularityArchitecture.renderSuperstructure(pose, buffers, lod, active ? t : 0f, active, be.syncedModules());
+                }
+                if (active && lod != DISTANT && be.syncedModules() != 0) {
+                    bridges(be, pose.last().pose(), buffers.getBuffer(LIGHT), lod, t);
+                }
+            } finally { pose.popPose(); }
+            if (!lift && active) {
+                SingularityArchitecture.renderLensing(pose, buffers.getBuffer(PLASMA), camera, at, lod, t);
             }
         } finally { pose.popPose(); }
     }
@@ -164,7 +174,6 @@ public final class LandmarkRenderer<T extends LandmarkController> implements Blo
         float y = -1 + p * (lift ? 41 : 23);
         float r = lift ? 10.9f - 5.7f * Mth.clamp(Math.min(y-11, 33-y)/6, 0, 1)
                        : 13.2f - 5.6f * Mth.clamp((y-14)/6, 0, 1);
-        if (!lift) y -= RING_Y + .5f;
         float strength = Mth.clamp(Math.min(p,1-p)*7,0,1);
         strip(v,m,c,r,r,y-2.3f,y,TEAL,0,TEAL,(int)(88*strength));
         strip(v,m,c,r,r,y,y+.095f,ICE,(int)(210*strength),SNOW,(int)(240*strength));
@@ -792,386 +801,6 @@ public final class LandmarkRenderer<T extends LandmarkController> implements Blo
     }
 
 
-    private static void singularity(PoseStack pose, MultiBufferSource buffers, Camera camera, BlockPos at,
-                                    CoreDetail lod, float t) {
-        var body = buffers.getBuffer(SOLID);
-        // A uniform depth-writing horizon. Never add a UV seam or a lit pole.
-        int bands = lod == DISTANT ? 8 : 16;
-        var sphere = lod == DISTANT ? C12 : C24;
-        for (int j = 0; j < bands; j++) {
-            float a = Mth.PI*(j/(float)bands-.5f), b = a + Mth.PI/bands;
-            strip(body,pose.last().pose(),sphere,HORIZON*Mth.cos(a),HORIZON*Mth.cos(b),
-                HORIZON*Mth.sin(a),HORIZON*Mth.sin(b),BLACK,255,BLACK,255);
-        }
-        if (lod != DISTANT) {
-            gimbalsSolid(pose, body, lod, t);
-            focusSolid(pose, body, lod);
-        }
-        var plasma = buffers.getBuffer(PLASMA);
-        pose.pushPose();
-        try {
-            pose.mulPose(Axis.XP.rotationDegrees(16));
-            disk(pose,plasma,lod,t);
-        } finally { pose.popPose(); }
-        // The lensed light wraps around the projected horizon, even over a bright foreground band.
-        lens(pose,plasma,camera,at,lod,t);
-        var glow = buffers.getBuffer(LIGHT);
-        pose.pushPose();
-        try {
-            pose.mulPose(Axis.XP.rotationDegrees(16));
-            jets(glow,pose.last().pose(),lod,t);
-        } finally { pose.popPose(); }
-        if (lod != DISTANT) {
-            gimbalsGlow(pose, glow, lod, t);
-            focusGlow(pose, glow, lod, t);
-            containmentField(pose, glow, lod, t);
-        }
-    }
-
-    private static void lens(PoseStack pose, VertexConsumer v, Camera camera, BlockPos at, CoreDetail lod, float t) {
-        pose.pushPose();
-        try {
-            // Correct the screen-facing dial to the actual eye ray. The silhouette otherwise
-            // slides outside the halo at the edges of the screen or in a close flyby.
-            var p = camera.getPosition();
-            var eye = new Vector3f((float)(p.x-at.getX()-.5), (float)(p.y-at.getY()-RING_Y-.5),
-                (float)(p.z-at.getZ()-.5));
-            float range = eye.length();
-            if (range <= HORIZON) return;
-            camera.rotation().transformInverse(eye).normalize();
-            pose.mulPose(camera.rotation());
-            pose.mulPose(new Quaternionf().rotationTo(0,0,1,eye.x,eye.y,eye.z));
-            pose.translate(0,0, HORIZON*HORIZON / (range + Math.sqrt(range*range - HORIZON*HORIZON)));
-            pose.mulPose(Axis.XP.rotationDegrees(90));
-            var m = pose.last().pose();
-            Circle c = lod == DISTANT ? C24 : circle(lod);
-            int pulse = (int)(115+15*Mth.sin(t*Mth.TWO_PI/60));
-            strip(v,m,c,1.66f,1.74f,0,0,WHITE,255,WHITE,254);
-            strip(v,m,c,1.74f,1.92f,0,0,WHITE,230,0xffd276,pulse);
-            strip(v,m,c,1.92f,2.55f,0,0,GOLD,pulse,GOLD,0);
-            if (lod == NEAR) {
-                strip(v,m,c,2.03f,2.06f,0,0,WHITE,105,GOLD,57);
-                strip(v,m,c,2.16f,3.18f,0,0,GOLD,33,GOLD,0);
-                for (int i = 0; i < c.count; i++) {
-                    int amp = (int)(93 + 72*c.z[i]*c.z[i] + 30*Mth.cos(.07f*t+i*Mth.TWO_PI*3/c.count));
-                    segment(v,m,c,i,1.93f,1.96f,0,0,GOLD,amp,WHITE,amp/3);
-                    segment(v,m,c,i,2.12f,2.19f,0,0,GOLD,amp/3,GOLD,0);
-                }
-            }
-        } finally { pose.popPose(); }
-    }
-
-    // Split the incandescent inner band at the shear boundary. Angular speeds follow
-    // r^(-3/2), rounded to whole revolutions over the animation clock.
-    private static final float[] EDGES = {2.1f,2.53f,3.0f,4.3f,5.7f,7.4f};
-    private static final float[] SPIN = {4.1f,3.15f,2.05f,1.30f,.85f};
-    private static final int[] PLASMA_BAND = {WHITE,0xffdc87,GOLD,0x71e0ff,0x7266ff,0x4430cf};
-    private static final int[] OPACITY = {245,220,185,136,85,0};
-    private static void disk(PoseStack pose, VertexConsumer v, CoreDetail lod, float t) {
-        var c = circle(lod);
-        if (lod == DISTANT) {
-            strip(v,pose.last().pose(),c,2.15f,4.25f,0,0,WHITE,180,GOLD,112);
-            strip(v,pose.last().pose(),c,4.25f,7.4f,0,0,ICE,111,VIOLET,0);
-            return;
-        }
-        for (int k = 0; k < SPIN.length; k++) {
-            pose.pushPose();
-            try {
-                pose.mulPose(Axis.YP.rotationDegrees(t*SPIN[k]+k*71));
-                var m = pose.last().pose();
-                float r = EDGES[k], s = EDGES[k+1];
-                strip(v,m,c,r,s,0,0,PLASMA_BAND[k],OPACITY[k],PLASMA_BAND[k+1],OPACITY[k+1]);
-                // Raised hot rims and tapered streaks make the disk readable edge-on.
-                float thickness = .06f + k*.021f;
-                strip(v,m,c,r,r,-thickness,thickness,PLASMA_BAND[k],52,PLASMA_BAND[k],64);
-                if (lod == NEAR) {
-                    strip(v,m,c,r,s,thickness*.6f,0,PLASMA_BAND[k],34,PLASMA_BAND[k+1],0);
-                    strip(v,m,c,r,s,-thickness*.6f,0,PLASMA_BAND[k],34,PLASMA_BAND[k+1],0);
-                }
-                int trails = lod == NEAR ? 7 : 2;
-                for (int i = 0; i < trails; i++) {
-                    int start = (k*7+i*17)%c.count;
-                    float offset = (i+.55f)/trails;
-                    int span = c.count/(i%2 == 0 ? 2 : 3);
-                    int color = i%3 == 0 ? (k <= 2 ? WHITE : ICE)
-                        : k < 3 ? 0xffc04e : 0x91aaff;
-                    // Taper the two ends of a spiral filament. Sharing the last two vertices
-                    // prevents the shearing bands from breaking up into dotted lines.
-                    float prev = r+(s-r)*offset, py = 0, width = 0;
-                    int alpha = 0;
-                    for (int j = 1; j <= span; j++) {
-                        int n = (start+j-1)%c.count;
-                        float u = j/(float)span, taper = 4*u*(1-u);
-                        float a = r+(s-r)*(offset-.14f*u);
-                        float h = (i%2 == 0 ? 1 : -1)*thickness*taper*(1+.32f*c.z[n]);
-                        float w = (.033f+.018f*k)*taper;
-                        int glow = (int)(taper*(76+154*u));
-                        vertex(v,m,c.x[n]*prev,py,c.z[n]*prev,color,alpha);
-                        vertex(v,m,c.x[n]*(prev+width),py+width*.36f,c.z[n]*(prev+width),color,alpha);
-                        vertex(v,m,c.x[n+1]*(a+w),h+w*.36f,c.z[n+1]*(a+w),color,glow);
-                        vertex(v,m,c.x[n+1]*a,h,c.z[n+1]*a,color,glow);
-                        prev = a; py = h; width = w; alpha = glow;
-                    }
-                }
-            } finally { pose.popPose(); }
-        }
-    }
-
-    private static void jets(VertexConsumer v, Matrix4f m, CoreDetail lod, float t) {
-        var c = lod == NEAR ? C24 : C12;
-        for (int pole = -1; pole <= 1; pole += 2) {
-            float base = 1.69f*pole, tip = 13*pole;
-            strip(v,m,c,.15f,.035f,base,tip,SNOW,189,SNOW,0);
-            strip(v,m,c,.26f,.48f,base,tip,ICE,106,BLUE,0);
-            if (lod == DISTANT) continue;
-            strip(v,m,c,.37f,.85f,base,tip,BLUE,68,VIOLET,0);
-            strip(v,m,c,.58f,1.18f,base,tip,VIOLET,36,VIOLET,0);
-            strip(v,m,c,.79f,.21f,base,3.55f*pole,VIOLET,82,TEAL,0);
-            int count = lod == NEAR ? 17 : 7;
-            for (int i = 0; i < count; i++) {
-                float f = (i/(float)count + t/50f)%1, angle = (f*2.5f - t/120f)*Mth.TWO_PI*pole;
-                float radius = .35f+.71f*f;
-                flatBox(v,m,radius*Mth.cos(angle),pole*(1.84f+f*11),radius*Mth.sin(angle),
-                    .047f,.115f,.047f,i%3 == 0 ? SNOW : ICE,(int)(219*(1-f*f)));
-            }
-        }
-    }
-
-    private static final float[] RADII = {5.8f,6.8f,7.9f};
-    private static final float[] TILTS = {38,-54,76};
-
-    private static void gimbalPose(PoseStack pose, int i, float t) {
-        pose.mulPose(Axis.YP.rotationDegrees(i * 60f + t * (i == 1 ? -0.2f : 0.15f)));
-        pose.mulPose(Axis.XP.rotationDegrees(TILTS[i]));
-        pose.mulPose(Axis.YP.rotationDegrees(t * (i == 1 ? -0.75f : 0.55f)));
-    }
-
-    /** 3 nested directional-shaded aerospace gimbals with ceramic outer armor arches & 6 hydraulic clamps per ring. */
-    private static void gimbalsSolid(PoseStack pose, VertexConsumer v, CoreDetail lod, float t) {
-        var c = circle(lod);
-        int sector = c.count / 6;
-        int archSpan = Math.max(1, sector - 2);
-        for (int i = 0; i < 3; i++) {
-            pose.pushPose();
-            try {
-                float r = RADII[i];
-                int chassis = i == 1 ? 0x2F2B34 : TITANIUM;
-                gimbalPose(pose, i, t);
-                var m = pose.last().pose();
-                // Dark-titanium structural inner chassis + recessed inner stiffening flange
-                if (lod == NEAR) {
-                    shadedBevelRing(v, m, c, r, 0f, 0.115f, 0.115f, 0.036f, chassis, 1f);
-                    shadedTorus(v, m, C24, r - 0.125f, 0f, 0.028f, 0.068f, TITANIUM_DARK, 1f);
-                } else {
-                    shadedTorus(v, m, c, r, 0f, 0.108f, 0.108f, chassis, 1f);
-                }
-                // 6 beveled ceramic-white outer armor arches spanning cleanly between clamps
-                for (int k = 0; k < 6; k++) {
-                    int start = k * sector + 1;
-                    shadedRingArc(v, m, c, start, archSpan, r + 0.055f, 0f, 0.095f, 0.132f, 0.035f, CERAMIC, 1f, true);
-                    if (lod == NEAR && archSpan > 2) {
-                        shadedRingArc(v, m, c, start + 1, archSpan - 2, r + 0.145f, 0f, 0.030f, 0.070f, 0.015f, CERAMIC_SHADE, 1f, true);
-                    }
-                    // Multi-part sculpted industrial safety-orange hydraulic clamp module tangent to the ring
-                    pose.pushPose();
-                    try {
-                        pose.mulPose(Axis.YP.rotationDegrees(-k * 60f));
-                        pose.translate(r, 0f, 0f);
-                        var cm = pose.last().pose();
-                        // Base dark-titanium saddle hugging the ring
-                        shadedBox(v, cm, 0f, 0f, 0f, 0.195f, 0.185f, 0.235f, TITANIUM_DARK);
-                        // Twin beveled ceramic-white cheek plates flanking the hydraulic saddle
-                        for (int s = -1; s <= 1; s += 2) {
-                            shadedBevelBox(v, cm, 0.02f, 0f, s * 0.255f, 0.22f, 0.165f, 0.066f, 0.028f, CERAMIC, 1f);
-                        }
-                        // Central protruding industrial safety-orange hydraulic clamp collar
-                        shadedBevelBox(v, cm, 0.025f, 0f, 0f, 0.245f, 0.088f, 0.165f, 0.024f, ORANGE, 1f);
-                        if (lod == NEAR) {
-                            // Upper & lower hydraulic lock cylinders & paired outer cooling fins
-                            for (int s = -1; s <= 1; s += 2) {
-                                shadedBox(v, cm, 0.03f, s * 0.168f, 0f, 0.135f, 0.048f, 0.115f, ORANGE_DEEP);
-                                shadedBox(v, cm, 0.268f, s * 0.118f, 0f, 0.042f, 0.018f, 0.148f, SLATE);
-                                shadedBox(v, cm, 0.262f, s * 0.068f, 0f, 0.034f, 0.015f, 0.136f, TITANIUM);
-                            }
-                            // Recessed dark inner bezel framing the inward optical slit
-                            shadedBox(v, cm, -0.228f, 0f, 0f, 0.016f, 0.105f, 0.128f, GRAPHITE);
-                        }
-                    } finally { pose.popPose(); }
-                }
-            } finally { pose.popPose(); }
-        }
-    }
-
-    private static void gimbalsGlow(PoseStack pose, VertexConsumer v, CoreDetail lod, float t) {
-        var c = circle(lod);
-        for (int i = 0; i < 3; i++) {
-            pose.pushPose();
-            try {
-                float r = RADII[i];
-                int rgb = i == 1 ? GOLD : i == 2 ? TEAL : ICE;
-                gimbalPose(pose, i, t);
-                var m = pose.last().pose();
-                // Continuous inner & outer luminous containment rails cleanly proud of titanium & ceramic rims
-                strip(v, m, c, r + 0.160f, r + 0.160f, -0.052f, 0.052f, rgb, 178, rgb, 218);
-                strip(v, m, c, r - 0.160f, r - 0.160f, -0.048f, 0.048f, rgb, 148, rgb, 188);
-                for (int side = -1; side <= 1; side += 2) {
-                    float y = side * 0.142f;
-                    strip(v, m, c, r - 0.095f, r + 0.095f, y, y, rgb, 96, rgb, 168);
-                    for (int k = 0; k < c.count; k += c.count / 6) {
-                        segment(v, m, c, k, r - 0.28f, r + 0.28f, y, y, WHITE, 182, rgb, 108);
-                    }
-                }
-                // Glowing cyan/amber optical status slits mounted cleanly on all 6 clamps
-                for (int k = 0; k < 6; k++) {
-                    float pulse = 0.78f + 0.22f * Mth.sin(t * 0.14f + k * 1.05f + i * 2.1f);
-                    pose.pushPose();
-                    try {
-                        pose.mulPose(Axis.YP.rotationDegrees(-k * 60f));
-                        pose.translate(r, 0f, 0f);
-                        var cm = pose.last().pose();
-                        flatBox(v, cm, 0.280f, 0f, 0f, 0.015f, 0.038f, 0.118f, rgb, (int) (232 * pulse));
-                        flatBox(v, cm, -0.248f, 0f, 0f, 0.014f, 0.068f, 0.098f, i == 1 ? WHITE : SNOW, (int) (238 * pulse));
-                        if (lod == NEAR) {
-                            flatBox(v, cm, -0.260f, 0f, 0f, 0.012f, 0.096f, 0.125f, rgb, (int) (136 * pulse));
-                        }
-                    } finally { pose.popPose(); }
-                }
-            } finally { pose.popPose(); }
-        }
-    }
-
-    /** 4 sculpted White-Orange-Titanium axial emitter pylons seated at r=7.3..8.3 on the cardinal OPTICS axes. */
-    private static void focusSolid(PoseStack pose, VertexConsumer v, CoreDetail lod) {
-        pose.pushPose();
-        try {
-            for (int axis = 0; axis < 4; axis++) {
-                var m = pose.last().pose();
-                // Rear dark-titanium mounting collar seated onto the cardinal OPTICS socket (r=8.06..8.36)
-                shadedBevelBox(v, m, 8.21f, 0f, 0f, 0.15f, 0.48f, 0.48f, 0.06f, TITANIUM_DARK, 1f);
-                // Multi-step tapered ceramic-white housing shrouds (r=7.56..8.08)
-                shadedTaperX(v, m, 7.95f, 0f, 0f, 0.13f, 0.37f, 0.37f, 0.44f, 0.44f, CERAMIC, 1f);
-                shadedTaperX(v, m, 7.69f, 0f, 0f, 0.13f, 0.28f, 0.28f, 0.36f, 0.36f, CERAMIC_BRIGHT, 1f);
-                // Safety-orange accelerator focusing collar (r=7.40..7.58)
-                shadedTaperX(v, m, 7.49f, 0f, 0f, 0.09f, 0.26f, 0.26f, 0.31f, 0.31f, ORANGE, 1f);
-                shadedBox(v, m, 7.42f, 0f, 0f, 0.032f, 0.275f, 0.275f, ORANGE_DEEP);
-                // Recessed dark-titanium emitter muzzle throat framing the plasma lens
-                shadedBox(v, m, 7.38f, 0f, 0f, 0.035f, 0.20f, 0.20f, GRAPHITE);
-                if (lod == NEAR) {
-                    // 4 protruding ceramic-tipped focusing prongs around muzzle (reaching r=7.26)
-                    for (int s = -1; s <= 1; s += 2) {
-                        shadedTaperX(v, m, 7.35f, s * 0.24f, 0f, 0.10f, 0.038f, 0.072f, 0.058f, 0.095f, CERAMIC_SHADE, 1f);
-                        shadedTaperX(v, m, 7.35f, 0f, s * 0.24f, 0.10f, 0.072f, 0.038f, 0.095f, 0.058f, CERAMIC_SHADE, 1f);
-                        // Dark-titanium longitudinal heatsink fin banks on +-Y and +-Z flanks
-                        for (int f = -1; f <= 1; f++) {
-                            float off = f * 0.12f;
-                            shadedBox(v, m, 7.90f, s * 0.43f, off, 0.24f, 0.055f, 0.022f, f == 0 ? SLATE : TITANIUM);
-                            shadedBox(v, m, 7.90f, off, s * 0.43f, 0.24f, 0.022f, 0.055f, f == 0 ? SLATE : TITANIUM);
-                        }
-                    }
-                }
-                pose.mulPose(Axis.YP.rotationDegrees(90f));
-            }
-        } finally { pose.popPose(); }
-    }
-
-    /** Layered core + sheath axial calibration beams, recessed glowing plasma lenses & inward flux packets. */
-    private static void focusGlow(PoseStack pose, VertexConsumer v, CoreDetail lod, float t) {
-        pose.pushPose();
-        try {
-            for (int axis = 0; axis < 4; axis++) {
-                var m = pose.last().pose();
-                int color = axis % 2 == 0 ? TEAL : GOLD;
-                int core = axis % 2 == 0 ? SNOW : WHITE;
-                float lensPulse = 0.84f + 0.16f * Mth.sin(t * 0.16f + axis * Mth.HALF_PI);
-                // Recessed glowing plasma lens inside the pylon muzzle
-                flatBox(v, m, 7.34f, 0f, 0f, 0.032f, 0.175f, 0.175f, color, (int) (218 * lensPulse));
-                flatBox(v, m, 7.31f, 0f, 0f, 0.024f, 0.105f, 0.105f, core, (int) (245 * lensPulse));
-                // Inner incandescent core beam filament
-                ribbon(v, m, 7.34f, 0f, 0f, 1.84f, 0f, 0f, 0f, 0.026f, 0f, core, 232, 162);
-                ribbon(v, m, 7.34f, 0f, 0f, 1.84f, 0f, 0f, 0f, 0f, 0.026f, core, 232, 162);
-                // Mid luminous plasma beam
-                ribbon(v, m, 7.34f, 0f, 0f, 1.86f, 0f, 0f, 0f, 0.056f, 0f, color, 182, 112);
-                ribbon(v, m, 7.34f, 0f, 0f, 1.86f, 0f, 0f, 0f, 0f, 0.056f, color, 182, 112);
-                if (lod == NEAR) {
-                    // Outer translucent magnetic energy sheath + muzzle flare
-                    ribbon(v, m, 7.34f, 0f, 0f, 1.92f, 0f, 0f, 0f, 0.115f, 0f, color, 72, 22);
-                    ribbon(v, m, 7.34f, 0f, 0f, 1.92f, 0f, 0f, 0f, 0f, 0.115f, color, 72, 22);
-                    ribbon(v, m, 7.34f, 0f, 0f, 6.55f, 0f, 0f, 0f, 0.19f, 0f, color, 92, 0);
-                    ribbon(v, m, 7.34f, 0f, 0f, 6.55f, 0f, 0f, 0f, 0f, 0.19f, color, 92, 0);
-                    // Side telemetry status slits cleanly proud of the sloped ceramic pylon housing
-                    for (int s = -1; s <= 1; s += 2) {
-                        flatBox(v, m, 7.74f, 0f, s * 0.355f, 0.13f, 0.028f, 0.015f, color, 196);
-                    }
-                    // 5 pulsing inward flux packets driving into the singularity
-                    for (int j = 0; j < 5; j++) {
-                        float u = (t / 34f + axis * 0.17f + j * 0.2f) % 1f;
-                        float px = 7.30f - 5.42f * u;
-                        float fade = 1f - u * 0.85f;
-                        flatBox(v, m, px, 0f, 0f, 0.19f, 0.052f, 0.052f, core, (int) (225 * fade));
-                        flatBox(v, m, px + 0.06f, 0f, 0f, 0.26f, 0.095f, 0.095f, color, (int) (115 * fade));
-                    }
-                }
-                pose.mulPose(Axis.YP.rotationDegrees(90f));
-            }
-        } finally { pose.popPose(); }
-    }
-
-    /** Crisp translucent cyan multi-arc geodesic containment lattice (r=8.8..9.6) framing the singularity cleanly. */
-    private static void containmentField(PoseStack pose, VertexConsumer v, CoreDetail lod, float t) {
-        var c = circle(lod);
-        float pulse = 0.80f + 0.20f * Mth.sin(t * Mth.TWO_PI / 90f);
-        int arcs = lod == NEAR ? 3 : 2;
-        for (int arc = 0; arc < arcs; arc++) {
-            pose.pushPose();
-            try {
-                float dir = arc == 1 ? -1f : 1f;
-                float r = 8.85f + arc * 0.36f;
-                float yaw = arc * 60f + t * (arc == 0 ? 0.16f : arc == 1 ? -0.13f : 0.09f);
-                float pitch = arc == 0 ? 56f : arc == 1 ? -56f : 14f;
-                float roll = arc == 1 ? 12f : arc == 2 ? -10f : 0f;
-                pose.mulPose(Axis.YP.rotationDegrees(yaw));
-                pose.mulPose(Axis.XP.rotationDegrees(pitch));
-                if (roll != 0f) pose.mulPose(Axis.ZP.rotationDegrees(roll));
-                var m = pose.last().pose();
-                float opacity = (arc == 2 ? 0.72f : 1.0f) * pulse;
-                // Twin razor-crisp translucent cyan geodesic wireframe rails
-                strip(v, m, c, r - 0.045f, r - 0.012f, 0f, 0f, ICE, (int) (96 * opacity), TEAL, (int) (54 * opacity));
-                strip(v, m, c, r + 0.012f, r + 0.045f, 0f, 0f, TEAL, (int) (54 * opacity), ICE, (int) (96 * opacity));
-                strip(v, m, c, r, r, -0.028f, 0.028f, TEAL, (int) (72 * opacity), ICE, (int) (72 * opacity));
-                // Geodesic lattice cross-bracing ticks
-                int tickStep = Math.max(2, c.count / 12);
-                for (int k = 0; k < c.count; k += tickStep) {
-                    segment(v, m, c, k, r - 0.17f, r + 0.17f, 0f, 0f, SNOW, (int) (132 * opacity), TEAL, (int) (36 * opacity));
-                }
-                if (lod != NEAR) continue;
-                // Delicate harmonic energy ribbon undulating gently along the geodesic ring
-                float phase = t * 0.06f * dir + arc * 1.9f;
-                float px = 0f, py = 0f, pz = 0f;
-                for (int i = 0; i <= c.count; i++) {
-                    int idx = i % c.count;
-                    float theta = i * Mth.TWO_PI / c.count;
-                    float wave = Mth.sin(theta * 4f + phase);
-                    float rr = r + 0.08f * Mth.cos(theta * 4f + phase);
-                    float x = c.x[idx] * rr, y = 0.18f * wave, z = c.z[idx] * rr;
-                    if (i > 0) {
-                        int ha = (int) ((44 + 34 * Math.abs(wave)) * opacity);
-                        ribbon(v, m, px, py, pz, x, y, z, 0f, 0.032f, 0f, ICE_WHITE, ha, ha);
-                    }
-                    px = x; py = y; pz = z;
-                }
-                // 6 animated orbital phase nodes gliding smoothly along each geodesic track
-                for (int n = 0; n < 6; n++) {
-                    float theta = n * (Mth.TWO_PI / 6f) + t * 0.014f * dir;
-                    float nx = Mth.cos(theta) * r, nz = Mth.sin(theta) * r;
-                    int nodeRgb = n % 2 == 0 ? SNOW : ICE;
-                    flatBox(v, m, nx, 0f, nz, 0.085f, 0.085f, 0.085f, nodeRgb, (int) (188 * opacity));
-                    flatBox(v, m, nx, 0f, nz, 0.145f, 0.032f, 0.145f, TEAL, (int) (108 * opacity));
-                }
-            } finally { pose.popPose(); }
-        }
-    }
-
-
     private void bridges(T unit, Matrix4f m, VertexConsumer v, CoreDetail lod, float t) {
         var sockets = LandmarkModules.sockets(unit.blueprint());
         for (int i = 0; i < sockets.size(); i++) {
@@ -1184,34 +813,68 @@ public final class LandmarkRenderer<T extends LandmarkController> implements Blo
                 case GAS -> ICE;
                 case LOGISTICS -> SNOW;
             };
-            // Start just above the beacon cap. The calibration arcs bend around the C ribs.
-            float y = socket.foot().y()+7 - (lift ? 0 : RING_Y+.5f);
-            int paths = lift ? 1 : 2;
-            for (int strand = 0; strand < paths; strand++) {
-                float px = x, py = y, pz = z;
-                int rgb = strand == 0 ? color : ICE;
-                for (int j = 1; j <= 12; j++) {
-                    float f = j/12f, u = 1-f, weight = 2*u*f;
-                    float angle = Mth.TWO_PI*(f*2 - t/60f) + strand*Mth.PI;
-                    float d = Math.abs(x)+Math.abs(z);
-                    float distance = u*u*d + weight*d*.65f + f*f*(lift ? 3.46f : 7.35f);
-                    float side = lift ? 0 : weight*(6.65f+.53f*Mth.sin(angle));
-                    float bx = (x*distance-z*side)/d, bz = (z*distance+x*side)/d;
-                    float by = u*u*y + weight*(lift ? 21.2f : 8.7f + .53f*Mth.cos(angle))
-                        + f*f*(lift ? 14.5f : 0);
-                    float pulse = .5f+.5f*Mth.cos((f*2-t/30f+i*.17f)*Mth.TWO_PI);
-                    float width = .054f+.054f*pulse;
-                    ribbon(v,m,px,py,pz,bx,by,bz,-z*width/d,0,x*width/d,rgb,170,204);
-                    ribbon(v,m,px,py,pz,bx,by,bz,0,width,0,rgb,136,170);
-                    if (lod == NEAR) {
-                        ribbon(v,m,px,py,pz,bx,by,bz,-z*.23f/d,0,x*.23f/d,rgb,27,25);
-                        float bead = (t/60f + strand*.25f + i*.125f)*12 % 6;
-                        float k = bead - ((j-1)%6);
-                        if (k >= 0 && k < 1) flatBox(v,m,Mth.lerp(k,px,bx),Mth.lerp(k,py,by),
-                            Mth.lerp(k,pz,bz),.135f,.135f,.135f,SNOW,214);
+            if (!lift) {
+                // Route dual glowing curved calibration arcs from the monumental 26.5-block obelisk
+                // spire tips cleanly around the front & rear of the colossal ring up into the y=56 equator.
+                float sx = Integer.signum(x);
+                float x0 = SingularityArchitecture.obeliskTipX(x);
+                float y0 = SingularityArchitecture.OBELISK_SPIRE_TOP_Y;
+                float z0 = z;
+                float x2 = sx * 28.1f, y2 = SingularityArchitecture.CORE_Y, z2 = 0f;
+                int segs = lod == NEAR ? 18 : 12;
+                for (int strand = 0; strand < 2; strand++) {
+                    float px = x0, py = y0, pz = z0;
+                    int rgb = strand == 0 ? color : ICE;
+                    float sideSign = strand == 0 ? -1f : 1f;
+                    for (int j = 1; j <= segs; j++) {
+                        float f = j / (float) segs, u = 1f - f, weight = 2f * u * f;
+                        float angle = Mth.TWO_PI * (f * 2f - t / 60f) + strand * Mth.PI;
+                        float cx = sx * 25.5f;
+                        float cy = 42.5f + 0.85f * Mth.cos(angle);
+                        float cz = z0 + sideSign * (10.5f + 0.85f * Mth.sin(angle));
+                        float bx = u * u * x0 + weight * cx + f * f * x2;
+                        float by = u * u * y0 + weight * cy + f * f * y2;
+                        float bz = u * u * z0 + weight * cz + f * f * z2;
+                        float pulse = 0.5f + 0.5f * Mth.cos((f * 2f - t / 30f + i * 0.17f) * Mth.TWO_PI);
+                        float width = 0.11f + 0.11f * pulse;
+                        ribbon(v, m, px, py, pz, bx, by, bz, 0f, 0f, width, rgb, 178, 212);
+                        ribbon(v, m, px, py, pz, bx, by, bz, 0f, width, 0f, rgb, 146, 180);
+                        if (lod == NEAR) {
+                            ribbon(v, m, px, py, pz, bx, by, bz, 0f, 0f, 0.38f, rgb, 34, 28);
+                            float bead = (t / 60f + strand * 0.25f + i * 0.125f) * segs % 6f;
+                            float k = bead - ((j - 1) % 6);
+                            if (k >= 0f && k < 1f) {
+                                flatBox(v, m, Mth.lerp(k, px, bx), Mth.lerp(k, py, by),
+                                    Mth.lerp(k, pz, bz), 0.26f, 0.26f, 0.26f, SNOW, 224);
+                            }
+                        }
+                        px = bx; py = by; pz = bz;
                     }
-                    px = bx; py = by; pz = bz;
                 }
+                flatBox(v, m, x0, y0, z0, 0.48f, 0.26f, 0.48f, color, 172);
+                continue;
+            }
+            // Start just above the beacon cap.
+            float y = socket.foot().y()+7;
+            float px = x, py = y, pz = z;
+            for (int j = 1; j <= 12; j++) {
+                float f = j/12f, u = 1-f, weight = 2*u*f;
+                float d = Math.abs(x)+Math.abs(z);
+                float distance = u*u*d + weight*d*.65f + f*f*3.46f;
+                float bx = (x*distance)/d, bz = (z*distance)/d;
+                float by = u*u*y + weight*21.2f + f*f*14.5f;
+                float pulse = .5f+.5f*Mth.cos((f*2-t/30f+i*.17f)*Mth.TWO_PI);
+                float width = .054f+.054f*pulse;
+                ribbon(v,m,px,py,pz,bx,by,bz,-z*width/d,0,x*width/d,color,170,204);
+                ribbon(v,m,px,py,pz,bx,by,bz,0,width,0,color,136,170);
+                if (lod == NEAR) {
+                    ribbon(v,m,px,py,pz,bx,by,bz,-z*.23f/d,0,x*.23f/d,color,27,25);
+                    float bead = (t/60f + i*.125f)*12 % 6;
+                    float k = bead - ((j-1)%6);
+                    if (k >= 0 && k < 1) flatBox(v,m,Mth.lerp(k,px,bx),Mth.lerp(k,py,by),
+                        Mth.lerp(k,pz,bz),.135f,.135f,.135f,SNOW,214);
+                }
+                px = bx; py = by; pz = bz;
             }
             flatBox(v,m,x,y,z,.29f,.14f,.29f,color,148);
         }

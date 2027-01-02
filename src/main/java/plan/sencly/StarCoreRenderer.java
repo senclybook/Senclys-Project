@@ -296,7 +296,7 @@ public final class StarCoreRenderer implements BlockEntityRenderer<Substation.Un
                 if (interstellar) {
                     StarArchitecture.renderInterstellarTower(pose, buffer, lod, t, working);
                 } else {
-                    StarArchitecture.renderPlanetaryTower(pose, buffer, lod, t, working);
+                    PlanetaryRelay.render(pose, buffer, lod, t, working);
                 }
             } finally { pose.popPose(); }
         }
@@ -348,7 +348,7 @@ public final class StarCoreRenderer implements BlockEntityRenderer<Substation.Un
         }
 
         void draw(VertexConsumer out, PoseStack.Pose pose, float radius, boolean active) {
-            int color = active ? 0xffffffff : 0xffbc8765;
+            int color = active ? 0xffffbd88 : 0xffbc8765;
             for (var p : quads)
                 out.addVertex(pose, radius * p.x, radius * p.y, radius * p.z).setColor(color)
                     .setUv(p.u, p.v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT)

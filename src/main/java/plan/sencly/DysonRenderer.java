@@ -123,8 +123,8 @@ public final class DysonRenderer<T extends OrbitalUnit> implements BlockEntityRe
             pose.translate(0.5, 0.0, 0.5);
             pose.mulPose(Axis.YP.rotationDegrees(-front.toYRot()));
             switch (kind) {
-                case EJECTOR -> DysonArchitecture.renderEjector(pose, buffers, lod, time, active);
-                case RECEIVER -> DysonArchitecture.renderReceiver(pose, buffers, lod, time, active);
+                case EJECTOR -> RailEjectorFrame.render(pose, buffers, lod, time, active);
+                case RECEIVER -> ReceiverFrame.render(pose, buffers, lod, time, active);
                 case SILO -> DysonArchitecture.renderSilo(pose, buffers, lod, time, active);
             }
         } finally {

@@ -105,7 +105,7 @@ final class SingularityArchitecture {
      */
     static void renderSuperstructure(PoseStack pose, MultiBufferSource buffers, CoreDetail lod,
                                      float t, boolean active, int syncedModules) {
-        var sp = new Sprites();
+        var sp = sprites();
         VertexConsumer atlas = solidBuffer(buffers);
         float tile = lod == NEAR ? 2.4f : (lod == MEDIUM ? 3.4f : 5.2f);
 

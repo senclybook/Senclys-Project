@@ -17,11 +17,24 @@ public final class MonumentalStarAndPortTest {
     public static void main(String[] args) {
         checkArtificialStarDimensions();
         checkArchAndRadiatorGeometry();
+        checkCollectorMotion();
         checkInterstellarAndPlanetaryTowers();
         checkLandingPadClearances();
+        checkLocalFlightCorridors();
         checkLodSchedules();
         checkLegacyCoreDetailUntouched();
         System.out.println("PASS: MonumentalStarAndPortTest (72x48 Star Matrix, 68m Interstellar & 30m Planetary Towers, clearances, LODs)");
+    }
+
+    private static void checkCollectorMotion() {
+        for (int i=0; i<StarArchitecture.STAR_COLLECTOR_RADII.length; i++) {
+            float start = StarArchitecture.collectorYaw(i,0);
+            float end = StarArchitecture.collectorYaw(i,7200);
+            float step = StarArchitecture.collectorYaw(i,1)-start;
+            check(Math.abs(Math.IEEEremainder(end-start,360)) < .001, "Collector jumps at time wrap: " + i);
+            check(Math.abs(end-StarArchitecture.collectorYaw(i,7199)-step) < .001, "Collector speed: " + i);
+            check(i==1 ? step<0 : step>0, "Collector lost counter-rotation: " + i);
+        }
     }
 
     private static void checkArtificialStarDimensions() {
@@ -111,6 +124,30 @@ public final class MonumentalStarAndPortTest {
             .anyMatch(s -> s.lx() == 0 && s.ly() == StarArchitecture.PLANETARY_GUIDE_Y
                 && s.lz() == StarArchitecture.PLANETARY_DEPTH && s.role() == Role.GUIDE);
         check(hasPlanetaryGuide, "Planetary tower missing GUIDE anchor at (0,11,4)");
+    }
+
+    private static void checkLocalFlightCorridors() {
+        double xLimit=Double.POSITIVE_INFINITY, zLimit=0;
+        int samples=0;
+        for (var s:MultiblockBlueprint.PLANETARY_TOWER.slotsForTiers(1)) {
+            if (s.role()!=Role.AIR || s.ly()!=10) continue;
+            xLimit=Math.min(xLimit,Math.abs(s.lx())-.5);
+            zLimit=Math.max(zLimit,Math.abs(s.lz()-StarArchitecture.PLANETARY_DEPTH)+.5);
+            samples++;
+        }
+        check(samples==12 && xLimit==2.5 && zLimit==1.5, "Local drone pad slots changed");
+        check(PlanetaryRelay.CAB_HALF_WIDTH<xLimit, "Cab blocks the vertical takeoff corridor");
+        for (int i=PlanetaryRelay.ARC_START; i<=PlanetaryRelay.ARC_END; i++) {
+            double z=PlanetaryRelay.ARRAY_INNER*Math.sin(Math.PI*2*i/PlanetaryRelay.ARC_FACETS);
+            check(z>zLimit, "Array reaches across the vertical takeoff corridor");
+        }
+        for (int t=0; t<=7200; t++) {
+            double angle=Math.toRadians(PlanetaryRelay.sweep(t));
+            double span=Math.abs(Math.cos(angle))*PlanetaryRelay.SCANNER_HALF_SPAN
+                    + Math.abs(Math.sin(angle))*PlanetaryRelay.SCANNER_HALF_DEPTH;
+            check(span+.04 < xLimit, "Turning antenna crosses the pad at tick "+t);
+        }
+        check(PlanetaryRelay.sweep(7200)%360==0, "Antenna phase discontinuity");
     }
 
     private static void checkLandingPadClearances() {

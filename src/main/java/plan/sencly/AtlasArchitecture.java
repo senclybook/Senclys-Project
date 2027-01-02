@@ -51,12 +51,35 @@ final class AtlasArchitecture {
     private static final ResourceLocation TEX_PANEL_DYSON = ResourceLocation.fromNamespaceAndPath("sencly", "block/workshop/panel_dyson");
     private static final ResourceLocation TEX_CERAMIC     = ResourceLocation.withDefaultNamespace("block/quartz_block_bottom");
 
+    private static final ResourceLocation TEX_GLAZING = ResourceLocation.fromNamespaceAndPath("sencly", "block/industrial/glass");
+    private static final ResourceLocation TEX_SHIELD = ResourceLocation.fromNamespaceAndPath("sencly", "block/industrial/thermal_tile");
+    private static final ResourceLocation TEX_CRYO = ResourceLocation.fromNamespaceAndPath("sencly", "block/industrial/cryofin");
+    private static final ResourceLocation TEX_PRISM = ResourceLocation.fromNamespaceAndPath("sencly", "block/industrial/prism_mirror");
+    private static final ResourceLocation TEX_PIVOT = ResourceLocation.fromNamespaceAndPath("sencly", "block/industrial/pivot");
+    private static final ResourceLocation TEX_ENAMEL = ResourceLocation.fromNamespaceAndPath("sencly", "block/industrial/enamel");
+    private static final ResourceLocation TEX_PANEL = ResourceLocation.fromNamespaceAndPath("sencly", "block/industrial/panel");
+    private static final ResourceLocation TEX_FIN = ResourceLocation.fromNamespaceAndPath("sencly", "block/industrial/fin");
+    private static final ResourceLocation TEX_WINDING = ResourceLocation.fromNamespaceAndPath("sencly", "block/industrial/winding");
+
+    // All monumental renderers share the block atlas. A restitch replaces the cap sprite,
+    // so the render thread can refresh the whole palette without retaining stale UVs.
+    private static Sprites palette;
+
+    static Sprites sprites() {
+        var atlas = Minecraft.getInstance().getTextureAtlas(TextureAtlas.LOCATION_BLOCKS);
+        var cap = atlas.apply(TEX_CAP);
+        if (palette == null || palette.cap != cap) palette = new Sprites(atlas, cap);
+        return palette;
+    }
+
     static final class Sprites {
         final TextureAtlasSprite cap, tread, rib, louver, guide, glass, solar, panelClean, panelDyson, ceramic;
 
-        Sprites() {
-            var atlas = Minecraft.getInstance().getTextureAtlas(TextureAtlas.LOCATION_BLOCKS);
-            cap        = atlas.apply(TEX_CAP);
+        final TextureAtlasSprite glazing, shield, cryo, prism, pivot, enamel, panel, fin, winding;
+
+        private Sprites(java.util.function.Function<ResourceLocation, TextureAtlasSprite> atlas, TextureAtlasSprite cap) {
+            this.cap   = cap;
+            glazing    = atlas.apply(TEX_GLAZING);
             tread      = atlas.apply(TEX_TREAD);
             rib        = atlas.apply(TEX_RIB);
             louver     = atlas.apply(TEX_LOUVER);
@@ -66,6 +89,14 @@ final class AtlasArchitecture {
             panelClean = atlas.apply(TEX_PANEL_CLEAN);
             panelDyson = atlas.apply(TEX_PANEL_DYSON);
             ceramic    = atlas.apply(TEX_CERAMIC);
+            shield     = atlas.apply(TEX_SHIELD);
+            cryo       = atlas.apply(TEX_CRYO);
+            prism      = atlas.apply(TEX_PRISM);
+            pivot      = atlas.apply(TEX_PIVOT);
+            enamel     = atlas.apply(TEX_ENAMEL);
+            panel      = atlas.apply(TEX_PANEL);
+            fin        = atlas.apply(TEX_FIN);
+            winding    = atlas.apply(TEX_WINDING);
         }
     }
 
@@ -91,9 +122,16 @@ final class AtlasArchitecture {
     static void texFrustumY(VertexConsumer v, PoseStack pose, float cx, float cy, float cz,
                             float hx0, float hz0, float hx1, float hz1, float hy,
                             TextureAtlasSprite sp, int rgb, int light, float tile) {
+        texRaked(v,pose,cz, cx,cy-hy,hx0,hz0, cx,cy+hy,hx1,hz1, sp,rgb,light,tile);
+    }
+
+    /** Tapered fairing with an offset centreline. Horizontal end sections close flush at a knee. */
+    static void texRaked(VertexConsumer v, PoseStack pose, float cz,
+                         float x0, float y0, float hx0, float hz0, float x1, float y1, float hx1, float hz1,
+                         TextureAtlasSprite sp, int rgb, int light, float tile) {
         var last = pose.last();
         int r = (rgb >> 16) & 0xFF, g = (rgb >> 8) & 0xFF, b = rgb & 0xFF;
-        float y0 = cy - hy, y1 = cy + hy, h = hy * 2f;
+        float h = y1-y0;
         float avgW = hx0 + hx1, avgD = hz0 + hz1;
         // Keep seams aligned along long tapered masts instead of stretching
         // a single armour texture over the entire height.
@@ -103,28 +141,62 @@ final class AtlasArchitecture {
             float low = Mth.lerp(start,y0,y1), high = Mth.lerp(end,y0,y1);
             float ax = Mth.lerp(start,hx0,hx1), az = Mth.lerp(start,hz0,hz1);
             float bx = Mth.lerp(end,hx0,hx1), bz = Mth.lerp(end,hz0,hz1);
+            float lowerX = Mth.lerp(start,x0,x1), upperX = Mth.lerp(end,x0,x1);
             // +Z
-            emitQuadSimple(v, last, cx - ax, low, cz + az, cx + ax, low, cz + az,
-                cx + bx, high, cz + bz, cx - bx, high, cz + bz, 0, (hz0 - hz1) / h, 1, sp, r, g, b, light);
+            emitQuadSimple(v, last, lowerX - ax, low, cz + az, lowerX + ax, low, cz + az,
+                upperX + bx, high, cz + bz, upperX - bx, high, cz + bz, 0, (hz0 - hz1) / h, 1, sp, r, g, b, light);
             // -Z
-            emitQuadSimple(v, last, cx + ax, low, cz - az, cx - ax, low, cz - az,
-                cx - bx, high, cz - bz, cx + bx, high, cz - bz, 0, (hz0 - hz1) / h, -1, sp, r, g, b, light);
+            emitQuadSimple(v, last, lowerX + ax, low, cz - az, lowerX - ax, low, cz - az,
+                upperX - bx, high, cz - bz, upperX + bx, high, cz - bz, 0, (hz0 - hz1) / h, -1, sp, r, g, b, light);
             // +X
-            emitQuadSimple(v, last, cx + ax, low, cz + az, cx + ax, low, cz - az,
-                cx + bx, high, cz - bz, cx + bx, high, cz + bz, 1, (hx0 - hx1) / h, 0, sp, r, g, b, light);
+            emitQuadSimple(v, last, lowerX + ax, low, cz + az, lowerX + ax, low, cz - az,
+                upperX + bx, high, cz - bz, upperX + bx, high, cz + bz, 1, (hx0 - hx1 + x0 - x1) / h, 0, sp, r, g, b, light);
             // -X
-            emitQuadSimple(v, last, cx - ax, low, cz - az, cx - ax, low, cz + az,
-                cx - bx, high, cz + bz, cx - bx, high, cz - bz, -1, (hx0 - hx1) / h, 0, sp, r, g, b, light);
+            emitQuadSimple(v, last, lowerX - ax, low, cz - az, lowerX - ax, low, cz + az,
+                upperX - bx, high, cz + bz, upperX - bx, high, cz - bz, -1, (hx0 - hx1 + x1 - x0) / h, 0, sp, r, g, b, light);
         }
         // Top & bottom
         if (hx1 > 1e-3f && hz1 > 1e-3f) {
-            tiledQuad(v, last, cx - hx1, y1, cz + hz1, hx1 * 2f, 0, 0, 0, 0, -hz1 * 2f, 0, 1, 0,
+            tiledQuad(v, last, x1 - hx1, y1, cz + hz1, hx1 * 2f, 0, 0, 0, 0, -hz1 * 2f, 0, 1, 0,
                 Math.max(0.5f, avgW), Math.max(0.5f, avgD), sp, r, g, b, light, tile);
         }
         if (hx0 > 1e-3f && hz0 > 1e-3f) {
-            tiledQuad(v, last, cx - hx0, y0, cz - hz0, hx0 * 2f, 0, 0, 0, 0, hz0 * 2f, 0, -1, 0,
+            tiledQuad(v, last, x0 - hx0, y0, cz - hz0, hx0 * 2f, 0, 0, 0, 0, hz0 * 2f, 0, -1, 0,
                 Math.max(0.5f, avgW), Math.max(0.5f, avgD), sp, r, g, b, light, tile);
         }
+    }
+
+    /**
+     * Closed strip of a conical shell, from index first up to (but not including) end.
+     * Both skins share their radial seams. A constant vertical thickness means adjacent
+     * rows meet even when the slope changes. One complete sprite per facet, no UV crop.
+     */
+    static void texSector(VertexConsumer v, PoseStack pose, Circle c, int first, int end,
+                          float r0, float y0, float r1, float y1, float depth,
+                          TextureAtlasSprite face, TextureAtlasSprite back, TextureAtlasSprite edge,
+                          int light) {
+        var p = pose.last();
+        float low = y0 - depth, high = y1 - depth;
+        float dr = r1-r0, fall = y0-y1;
+        for (int i = first; i < end; i++) {
+            float a = c.x[i], b = c.z[i], x = c.x[i+1], z = c.z[i+1];
+            float mx = (a+x)*.5f, mz = (b+z)*.5f;
+            float ny = dr*(mx*mx + mz*mz);
+            emitQuadSimple(v,p, a*r0,y0,b*r0, x*r0,y0,z*r0, x*r1,y1,z*r1, a*r1,y1,b*r1,
+                    mx*fall,ny,mz*fall, face,255,255,255,light);
+            emitQuadSimple(v,p, a*r1,high,b*r1, x*r1,high,z*r1, x*r0,low,z*r0, a*r0,low,b*r0,
+                    -mx*fall,-ny,-mz*fall, back,255,255,255,light);
+            emitQuadSimple(v,p, x*r1,high,z*r1, a*r1,high,b*r1, a*r1,y1,b*r1, x*r1,y1,z*r1,
+                    mx,0,mz, edge,255,255,255,light);
+            emitQuadSimple(v,p, a*r0,low,b*r0, x*r0,low,z*r0, x*r0,y0,z*r0, a*r0,y0,b*r0,
+                    -mx,0,-mz, edge,255,255,255,light);
+        }
+        if (end-first == c.count) return;
+        float a=c.x[first], b=c.z[first], x=c.x[end], z=c.z[end];
+        emitQuadSimple(v,p, a*r1,high,b*r1, a*r0,low,b*r0, a*r0,y0,b*r0, a*r1,y1,b*r1,
+                b,0,-a,edge,255,255,255,light);
+        emitQuadSimple(v,p, x*r0,low,z*r0, x*r1,high,z*r1, x*r1,y1,z*r1, x*r0,y0,z*r0,
+                -z,0,x,edge,255,255,255,light);
     }
 
     /** Crisp horizontal architectural ring built from world-tiled textured quad segments around Y axis. */

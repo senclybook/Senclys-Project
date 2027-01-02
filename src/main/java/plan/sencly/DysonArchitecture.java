@@ -4,7 +4,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.util.Mth;
 import org.joml.Matrix4f;
 import plan.sencly.multiblock.CoreDetail;
@@ -13,13 +12,8 @@ import static plan.sencly.MegastructureDetail.*;
 import static plan.sencly.multiblock.CoreDetail.*;
 
 /**
- * Monumental White-Orange Aerospace 3D superstructures for the three Dyson Swarm installations:
- *   1. Rail Ejector  (RAIL_EJECTOR)  — 48-block-long 36-deg Twin-Rail Electromagnetic Mass Driver
- *   2. Ray Receiver  (RAY_RECEIVER)  — 46-block-tall x 38-block-diameter Parabolic Dyson Collector Dish
- *   3. Vertical Silo (VERTICAL_SILO) — 56-block-tall Aerospace Carrier Rocket Service Gantry Tower
- *
- * Uses shared TextureAtlas.LOCATION_BLOCKS sprites with real world sky-light shading (WORLD_LIGHT)
- * and zero per-frame allocations inside draw loops.
+ * Shared orbital installation dimensions and motion, plus the launch silo gantry.
+ * ReceiverFrame and RailEjectorFrame draw the other two structures in this same local frame.
  */
 final class DysonArchitecture {
     private DysonArchitecture() {}
@@ -64,14 +58,11 @@ final class DysonArchitecture {
     static final int   SILO_CYCLE             = 240; // divides 7200 cleanly (7200 / 240 = 30)
 
     // Static precomputed geometry tables (zero allocations during rendering)
-    private static final float[] RECEIVER_TIER_R = { 5.4f, 10.0f, 14.5f, 19.0f };
-    private static final float[] RECEIVER_TIER_Y = {
-        receiverDishY(5.4f), receiverDishY(10.0f), receiverDishY(14.5f), receiverDishY(19.0f)
-    };
-    private static final float[] RECEIVER_PYLON_ANGLES = { 270.0f, 30.0f, 150.0f }; // back (-Z) + two front-flanking
-    private static final float[] RECEIVER_PYLON_R = { 14.6f, 15.8f, 11.8f, 6.4f, 2.9f };
-    private static final float[] RECEIVER_PYLON_Y = { 13.4f, 21.6f, 30.4f, 36.0f, 38.0f };
-
+    private static final float[] RECEIVER_TIER_R = { RECEIVER_DISH_INNER_R, 8.42f, 11.52f, 14.5f, 16.94f, RECEIVER_DISH_R };
+    private static final float[] RECEIVER_TIER_Y = new float[RECEIVER_TIER_R.length];
+    static {
+        for (int i=0;i<RECEIVER_TIER_R.length;i++) RECEIVER_TIER_Y[i]=receiverDishY(RECEIVER_TIER_R[i]);
+    }
     private static final float SILO_FRONT_Y = 20.8f;
     private static final float[] SILO_COLLAR_YS = { 11.0f, 20.0f, 29.0f, 38.0f, 47.0f, 55.2f };
     private static final float[] SILO_ARM_YS    = { 20.0f, 32.0f, 44.0f };
@@ -85,6 +76,10 @@ final class DysonArchitecture {
         if (u > 1f) u = 1f;
         return RECEIVER_DISH_INNER_Y + (RECEIVER_DISH_RIM_Y - RECEIVER_DISH_INNER_Y) * (0.45f * u + 0.55f * u * u);
     }
+
+    static int receiverRings() { return RECEIVER_TIER_R.length; }
+    static float receiverHeight(int i) { return RECEIVER_TIER_Y[i]; }
+    static float receiverRadius(int i) { return RECEIVER_TIER_R[i]; }
 
     /** Normalized 240-tick cycle phase u in [0, 1) for the Vertical Launch Silo. */
     static float siloPhase(float time) {
@@ -137,524 +132,28 @@ final class DysonArchitecture {
         return EJECTOR_BREECH_Z - EJECTOR_LENGTH * (float) Math.cos(Math.toRadians(EJECTOR_ELEV_DEG));
     }
 
-    // =========================================================================
-    // 1. ELECTROMAGNETIC RAIL EJECTOR (48-BLOCK 36-DEG TWIN-RAIL MASS DRIVER)
-    // =========================================================================
-
-    static void renderEjector(PoseStack pose, MultiBufferSource buffers, CoreDetail lod, float time, boolean active) {
-        var sp = new Sprites();
-        VertexConsumer solid = solidBuffer(buffers);
-        float tile = lod == NEAR ? 2.2f : (lod == MEDIUM ? 3.2f : 4.8f);
-        int emit = active ? FULL_BRIGHT : WORLD_LIGHT;
-
-        // 1) Heavy Breech Anchor Cradle & Flanking Recoil Housings straddling the physical x=-2..2, z=0..-10 base
-        renderEjectorBreechAndSupports(pose, solid, sp, lod, emit, tile);
-
-        // 2) 46.8-Block-Long 36-Degree Elevated Twin-Rail Accelerator Barrel + 7 Safety-Orange Ring Collars
-        pose.pushPose();
-        try {
-            pose.translate(0f, EJECTOR_BREECH_Y, EJECTOR_BREECH_Z);
-            // Right-handed +X rotation maps local (0, 0, -s) -> (0, +s*sin(36), -s*cos(36))
-            pose.mulPose(Axis.XP.rotationDegrees(EJECTOR_ELEV_DEG));
-
-            renderEjectorBarrelSolid(pose, solid, sp, lod, emit, tile);
-
-            if (active) {
-                VertexConsumer glow = buffers.getBuffer(LIGHT);
-                renderEjectorActiveFX(pose, glow, lod, time);
-            }
-        } finally {
-            pose.popPose();
-        }
+    /** Seven open induction yokes. The copper windings recede into the rail towards the exit. */
+    static float stageWidth(int i) {
+        return switch (i) {
+            case 0 -> 5.16f;
+            case 1 -> 4.88f;
+            case 2 -> 4.37f;
+            case 3 -> 4.21f;
+            case 4 -> 3.98f;
+            case 5 -> 3.86f;
+            case 6 -> 3.65f;
+            default -> throw new IllegalArgumentException("stage " + i);
+        };
     }
 
-    private static void renderEjectorBreechAndSupports(PoseStack pose, VertexConsumer v, Sprites sp,
-                                                       CoreDetail lod, int emit, float tile) {
-        // Flanking ceramic-titanium trunnion walls seated solidly on the plaza outside the physical breech
-        for (int sx = -1; sx <= 1; sx += 2) {
-            texBox(v, pose, sx * 3.15f, 1.55f, -5.8f, 0.92f, 2.55f, 4.45f, sp.tread, TINT_WHITE, WORLD_LIGHT, tile);
-            texBox(v, pose, sx * 3.35f, 3.85f, -6.2f, 0.78f, 2.25f, 3.85f, sp.cap, TINT_WHITE, WORLD_LIGHT, tile);
-            texBox(v, pose, sx * 3.72f, 5.45f, -6.2f, 0.56f, 0.58f, 3.25f, sp.ceramic, TINT_ORANGE, WORLD_LIGHT, 2.0f);
-            // Ground anchor shoe extending to y = -1.0
-            texBox(v, pose, sx * 3.35f, -0.35f, -5.8f, 1.25f, 0.65f, 4.95f, sp.tread, TINT_WHITE, WORLD_LIGHT, 2.0f);
-            if (lod != DISTANT) {
-                texBox(v, pose, sx * 4.18f, 3.15f, -6.2f, 0.12f, 1.45f, 2.65f, sp.louver, TINT_WHITE, WORLD_LIGHT, 1.6f);
-                texBox(v, pose, sx * 3.35f, 3.45f, -2.28f, 0.52f, 0.95f, 0.10f, sp.panelDyson, TINT_WHITE, emit, 1.6f);
-            }
-        }
-        // Overhead breech capacitor bridge clearing the controller (z = 0, y = 0..1)
-        texBox(v, pose, 0f, 3.65f, -2.65f, 2.85f, 1.35f, 1.05f, sp.cap, TINT_WHITE, WORLD_LIGHT, 2.0f);
-        texBox(v, pose, 0f, 5.15f, -2.65f, 2.55f, 0.36f, 0.88f, sp.ceramic, TINT_ORANGE, WORLD_LIGHT, 1.8f);
+    static final float EJECTOR_CLEARANCE = 1.28f;
 
-        // Two Heavy Grounded A-Frame Hydraulic Recoil Support Strut Gantries at z = -14 and z = -24
-        // Barrel underside heights: at z = -14 => y = 9.9; at z = -24 => y = 17.2
-        renderEjectorAFrame(pose, v, sp, lod, -14.0f,  9.9f, 6.2f, -10.2f, tile);
-        renderEjectorAFrame(pose, v, sp, lod, -24.0f, 17.2f, 7.8f, -19.2f, tile);
-
-        // Forward angled cantilever brace extending from the z = -24 gantry foot up toward z = -31.5, y = 22.4
-        if (lod != DISTANT) {
-            for (int sx = -1; sx <= 1; sx += 2) {
-                texBeam(v, pose, sx * 4.2f, 11.2f, -24.0f, sx * 2.55f, 22.4f, -31.2f,
-                    0.46f, 0.48f, sp.rib, TINT_TITAN, WORLD_LIGHT, tile);
-            }
-        }
-    }
-
-    private static void renderEjectorAFrame(PoseStack pose, VertexConsumer v, Sprites sp, CoreDetail lod,
-                                            float zPos, float topY, float footX, float recoilFootZ, float tile) {
-        // Horizontal cradle crossbeam clasping the underside of the elevated twin-rail barrel
-        texBox(v, pose, 0f, topY, zPos, 3.25f, 0.72f, 1.15f, sp.tread, TINT_WHITE, WORLD_LIGHT, 2.0f);
-        texBox(v, pose, 0f, topY - 0.65f, zPos, 2.95f, 0.32f, 0.95f, sp.ceramic, TINT_ORANGE, WORLD_LIGHT, 1.8f);
-
-        for (int sx = -1; sx <= 1; sx += 2) {
-            // Heavy armored ground anchor plinth seated down to y = -1.0
-            texBox(v, pose, sx * footX, 0.15f, zPos, 1.65f, 1.15f, 1.85f, sp.tread, TINT_WHITE, WORLD_LIGHT, 2.0f);
-            texFrustumY(v, pose, sx * footX, 1.85f, zPos, 1.45f, 1.55f, 1.05f, 1.15f, 0.55f, sp.cap, TINT_WHITE, WORLD_LIGHT, 1.8f);
-
-            // Primary sloped ceramic-titanium A-frame strut leg
-            texBeam(v, pose, sx * footX, 1.8f, zPos, sx * 2.55f, topY, zPos, 0.74f, 0.78f, sp.cap, TINT_WHITE, WORLD_LIGHT, tile);
-            if (lod != DISTANT) {
-                texBeam(v, pose, sx * (footX - 0.75f), 1.8f, zPos, sx * 2.05f, topY - 0.4f, zPos,
-                    0.38f, 0.36f, sp.rib, TINT_TITAN, WORLD_LIGHT, tile);
-            }
-
-            // Safety-Orange hydraulic recoil absorber cylinder bracing forward recoil into rear thrust shoe
-            texBox(v, pose, sx * (footX * 0.72f), -0.15f, recoilFootZ, 1.05f, 0.85f, 1.25f, sp.tread, TINT_WHITE, WORLD_LIGHT, 1.8f);
-            texStrut(v, pose, sx * (footX * 0.72f), 0.75f, recoilFootZ, sx * 2.65f, topY - 0.25f, zPos,
-                0.42f, sp.ceramic, TINT_ORANGE, WORLD_LIGHT, 2.0f);
-        }
-
-        // Mid-elevation horizontal steel tie-beam & X-bracing between the A-frame legs
-        float midY = topY * 0.52f;
-        float midX = 2.55f + (footX - 2.55f) * 0.48f;
-        texBox(v, pose, 0f, midY, zPos, midX, 0.42f, 0.48f, sp.rib, TINT_TITAN, WORLD_LIGHT, tile);
-        if (lod != DISTANT) {
-            texStrut(v, pose, -midX * 0.92f, midY, zPos,  2.55f, topY - 0.5f, zPos, 0.24f, sp.rib, TINT_DARK, WORLD_LIGHT, 2.4f);
-            texStrut(v, pose,  midX * 0.92f, midY, zPos, -2.55f, topY - 0.5f, zPos, 0.24f, sp.rib, TINT_DARK, WORLD_LIGHT, 2.4f);
-        }
-    }
-
-    private static void renderEjectorBarrelSolid(PoseStack pose, VertexConsumer v, Sprites sp,
-                                                 CoreDetail lod, int emit, float tile) {
-        float halfLen = EJECTOR_LENGTH * 0.5f;
-        float midZ = -halfLen;
-
-        // 1) Twin Armored Ceramic Outer Accelerator Rails (x = +-2.6) + Recessed Dark-Titanium Rail Channels
-        for (int sx = -1; sx <= 1; sx += 2) {
-            // Main ceramic-white armored outer accelerator rail
-            texBox(v, pose, sx * 2.62f, 0.0f, midZ, 0.72f, 1.24f, halfLen, sp.cap, TINT_WHITE, WORLD_LIGHT, tile);
-            // Upper & lower beveled ceramic rail fairings
-            texBox(v, pose, sx * 2.70f,  1.38f, midZ, 0.54f, 0.26f, halfLen - 0.8f, sp.cap, TINT_IVORY, WORLD_LIGHT, tile);
-            texBox(v, pose, sx * 2.70f, -1.38f, midZ, 0.54f, 0.26f, halfLen - 0.8f, sp.cap, TINT_IVORY, WORLD_LIGHT, tile);
-            // Outer dark-titanium structural bus spine
-            texBox(v, pose, sx * 3.42f, 0.0f, midZ, 0.20f, 0.76f, halfLen - 1.2f, sp.tread, TINT_WHITE, WORLD_LIGHT, tile);
-            // Recessed inner dark-titanium magnetic accelerator rail channel (sp.rib + sp.tread)
-            texBox(v, pose, sx * 1.70f, 0.0f, midZ, 0.32f, 0.88f, halfLen, sp.rib, TINT_TITAN, WORLD_LIGHT, tile);
-            texBox(v, pose, sx * 1.62f, -0.78f, midZ, 0.42f, 0.28f, halfLen, sp.tread, TINT_WHITE, WORLD_LIGHT, tile);
-            // Glowing cyan magnetic rail guide track lining the central launch trough
-            texBox(v, pose, sx * 1.34f, 0.0f, midZ, 0.07f, 0.34f, halfLen - 0.5f, sp.guide, TINT_WHITE, emit, 2.2f);
-        }
-
-        // Underside continuous dark-titanium structural keel spine tying both twin rails together
-        texBox(v, pose, 0f, -1.42f, midZ, 2.15f, 0.36f, halfLen - 0.6f, sp.tread, TINT_WHITE, WORLD_LIGHT, tile);
-        if (lod != DISTANT) {
-            texBox(v, pose, 0f, -1.82f, midZ, 1.35f, 0.14f, halfLen - 2.0f, sp.louver, TINT_WHITE, WORLD_LIGHT, 2.0f);
-        }
-
-        // 2) Seven Monumental Safety-Orange Superconducting Accelerator Ring Collars spaced every 6 blocks
-        for (int i = 0; i < EJECTOR_COLLAR_COUNT; i++) {
-            float cz = -(i + 1) * EJECTOR_COLLAR_SPACING;
-            float taper = 1.06f - i * 0.032f;
-            float wx = 3.85f * taper;
-            float hy = 2.08f * taper;
-
-            // Upper & lower armored yoke bridge beams framing the open central magnetic launch trough
-            texBox(v, pose, 0f,  hy, cz, wx, 0.52f, 0.94f, sp.cap, TINT_WHITE, WORLD_LIGHT, 2.0f);
-            texBox(v, pose, 0f, -hy, cz, wx, 0.52f, 0.94f, sp.tread, TINT_WHITE, WORLD_LIGHT, 2.0f);
-            texBox(v, pose, 0f,  hy + 0.44f, cz, wx * 0.86f, 0.24f, 0.72f, sp.ceramic, TINT_ORANGE, WORLD_LIGHT, 1.8f);
-
-            // Twin massive Safety-Orange superconducting field-coil cheek housings
-            for (int sx = -1; sx <= 1; sx += 2) {
-                texBox(v, pose, sx * (wx - 0.25f), 0f, cz, 0.62f, hy + 0.35f, 1.08f, sp.ceramic, TINT_ORANGE, WORLD_LIGHT, 2.0f);
-                if (lod != DISTANT) {
-                    texBox(v, pose, sx * (wx + 0.32f), 0f, cz, 0.22f, hy * 0.78f, 1.24f, sp.tread, TINT_WHITE, WORLD_LIGHT, 1.8f);
-                    texBox(v, pose, sx * (wx + 0.48f), 0f, cz, 0.08f, hy * 0.52f, 0.56f, sp.guide, TINT_WHITE, emit, 1.6f);
-                }
-            }
-        }
-
-        // 3) Aerodynamic Twin-Prong Magnetic Muzzle Collimator Fork (z = -45.2 .. -48.0)
-        for (int sx = -1; sx <= 1; sx += 2) {
-            texBox(v, pose, sx * 2.48f, 0.0f, -EJECTOR_LENGTH - 0.55f, 0.56f, 0.95f, 1.35f, sp.tread, TINT_WHITE, WORLD_LIGHT, 1.8f);
-            texBox(v, pose, sx * 2.65f, 0.0f, -EJECTOR_LENGTH - 1.10f, 0.44f, 0.62f, 0.72f, sp.ceramic, TINT_ORANGE, WORLD_LIGHT, 1.6f);
-        }
-    }
-
-    private static void renderEjectorActiveFX(PoseStack pose, VertexConsumer vc, CoreDetail lod, float time) {
-        float u = ((time % EJECTOR_CYCLE) + EJECTOR_CYCLE) % EJECTOR_CYCLE / (float) EJECTOR_CYCLE;
-        Matrix4f m = pose.last().pose();
-
-        // 1) Central glowing cyan magnetic launch trough intensifying during charge phase (0.00..0.64)
-        float chargeGlow = u < 0.64f ? (0.45f + 0.55f * (u / 0.64f)) : Mth.clamp(1.0f - (u - 0.64f) * 2.2f, 0.35f, 1.0f);
-        flatBox(vc, m, 0f, -0.35f, -EJECTOR_LENGTH * 0.5f, 0.48f, 0.14f, EJECTOR_LENGTH * 0.49f, CYAN, (int) (145 * chargeGlow));
-        flatBox(vc, m, 0f, -0.35f, -EJECTOR_LENGTH * 0.5f, 0.18f, 0.08f, EJECTOR_LENGTH * 0.49f, ICE_WHITE, (int) (205 * chargeGlow));
-
-        // 2) Sequential travelling electromagnetic charge wave lighting all 7 accelerator ring collars
-        float wavePos = u < 0.66f ? (u / 0.66f) * (EJECTOR_COLLAR_COUNT + 0.5f) : -2.0f;
-        for (int i = 0; i < EJECTOR_COLLAR_COUNT; i++) {
-            float cz = -(i + 1) * EJECTOR_COLLAR_SPACING;
-            float dist = Math.abs(i - wavePos);
-            float hit = wavePos >= 0f ? Mth.clamp(1.0f - dist * 0.62f, 0f, 1f) : 0.12f;
-            int col = hit > 0.65f ? SNOW : (hit > 0.25f ? CYAN : ORANGE_BRIGHT);
-            int a = (int) (85 + 165 * hit);
-            float taper = 1.06f - i * 0.032f;
-            float wx = 3.85f * taper;
-            float hy = 2.08f * taper;
-            // Glowing inner accelerator throat halo + outer cheek pulse bars
-            flatBox(vc, m, 0f,  hy - 0.58f, cz, 1.35f, 0.12f, 0.42f, col, a);
-            flatBox(vc, m, 0f, -hy + 0.58f, cz, 1.35f, 0.12f, 0.42f, col, a);
-            for (int sx = -1; sx <= 1; sx += 2) {
-                flatBox(vc, m, sx * (wx + 0.58f), 0f, cz, 0.12f, hy * 0.68f, 0.44f, col, a);
-            }
-        }
-
-        // 3) Blinding Solar Sail EM Projectile Streak & Expanding Cyan Plasma Muzzle Shock Rings (u = 0.56 .. 0.96)
-        if (u >= 0.56f && u <= 0.96f) {
-            float p = (u - 0.56f) / 0.40f;
-            float headS = EJECTOR_LENGTH - 4.0f + p * EJECTOR_STREAK_RANGE;
-            float tailS = Math.max(4.0f, headS - (18.0f + 26.0f * p));
-            float fade = p < 0.72f ? 1.0f : Mth.clamp((1.0f - p) / 0.28f, 0f, 1f);
-
-            // Crossed volumetric projectile streak ribbons racing 115 blocks skyward along -Z (elevated 36 deg)
-            ribbonGrad(vc, m, 0f, 0f, -tailS, 0f, 0f, -headS, 0.52f, 0f, 0f, DEEP_BLUE, 0, CYAN, (int) (215 * fade));
-            ribbonGrad(vc, m, 0f, 0f, -tailS, 0f, 0f, -headS, 0f, 0.52f, 0f, DEEP_BLUE, 0, CYAN, (int) (215 * fade));
-            ribbonGrad(vc, m, 0f, 0f, -Math.max(tailS, headS - 14f), 0f, 0f, -headS, 0.22f, 0f, 0f, CYAN, 0, SNOW, (int) (248 * fade));
-            ribbonGrad(vc, m, 0f, 0f, -Math.max(tailS, headS - 14f), 0f, 0f, -headS, 0f, 0.22f, 0f, CYAN, 0, SNOW, (int) (248 * fade));
-            // Gleaming golden-white Solar Sail payload head
-            flatBox(vc, m, 0f, 0f, -headS, 0.48f, 0.48f, 1.45f, SOLAR_WHITE, (int) (250 * fade));
-            flatBox(vc, m, 0f, 0f, -headS, 1.05f, 0.14f, 0.85f, GOLD, (int) (215 * fade));
-
-            // 3 Expanding Cyan Plasma Muzzle Shock Rings blooming outward at launch (p in 0.0..0.48)
-            if (p < 0.48f && lod != DISTANT) {
-                Circle sc = lod == NEAR ? C24 : C16;
-                float sp = p / 0.48f;
-                for (int rIdx = 0; rIdx < 3; rIdx++) {
-                    float rp = Mth.clamp(sp * 1.35f - rIdx * 0.16f, 0f, 1f);
-                    if (rp <= 0.01f || rp >= 0.99f) continue;
-                    float ringZ = -(EJECTOR_LENGTH + 0.6f + rIdx * 2.3f + rp * 3.8f);
-                    float rad = 1.6f + rp * (4.8f - rIdx * 0.7f);
-                    int alpha = (int) (215 * (1.0f - rp) * (1.0f - rp));
-                    pose.pushPose();
-                    try {
-                        pose.translate(0f, 0f, ringZ);
-                        pose.mulPose(Axis.XP.rotationDegrees(90f));
-                        Matrix4f rm = pose.last().pose();
-                        strip(vc, rm, sc, rad - 0.34f, rad + 0.34f, 0f, 0f, ICE_WHITE, alpha, CYAN, alpha / 3);
-                    } finally {
-                        pose.popPose();
-                    }
-                }
-            }
-        }
-    }
-
-    // =========================================================================
-    // 2. PARABOLIC DYSON RAY RECEIVER (46-BLOCK-TALL x 38-BLOCK-WIDE DISH)
-    // =========================================================================
-
-    static void renderReceiver(PoseStack pose, MultiBufferSource buffers, CoreDetail lod, float time, boolean active) {
-        var sp = new Sprites();
-        VertexConsumer solid = solidBuffer(buffers);
-        float tile = lod == NEAR ? 2.4f : (lod == MEDIUM ? 3.4f : 5.0f);
-        int emit = active ? FULL_BRIGHT : WORLD_LIGHT;
-
-        pose.pushPose();
-        try {
-            // Origin (0, 0, 0) becomes the ground-deck center of the physical ray_receiver base
-            pose.translate(0f, 0f, RECEIVER_CENTER_Z);
-
-            renderReceiverDishAndPiers(pose, solid, sp, lod, emit, tile);
-            renderReceiverTripodAndFocalHub(pose, solid, sp, lod, emit, tile);
-
-            if (!active) return;
-            VertexConsumer glow = buffers.getBuffer(LIGHT);
-            renderReceiverActiveBeam(pose, glow, lod, time);
-        } finally {
-            pose.popPose();
-        }
-    }
-
-    private static void renderReceiverDishAndPiers(PoseStack pose, VertexConsumer v, Sprites sp,
-                                                   CoreDetail lod, int emit, float tile) {
-        Circle rimC = lod == NEAR ? C32 : (lod == MEDIUM ? C24 : C12);
-
-        // 1) Concentric structural collector rings: inner hub collar, mid elevation ring, outer armored collector rim
-        texRing(v, pose, rimC, 5.25f,  5.95f, 0.72f, 0.62f, sp.tread, TINT_WHITE, WORLD_LIGHT, 2.0f);
-        texRing(v, pose, rimC, 14.50f, 13.15f, 0.78f, 0.68f, sp.rib, TINT_TITAN, WORLD_LIGHT, tile);
-        texRing(v, pose, rimC, RECEIVER_DISH_R, RECEIVER_DISH_RIM_Y, 0.78f, 0.68f, sp.cap, TINT_WHITE, WORLD_LIGHT, tile);
-        texRing(v, pose, rimC, RECEIVER_DISH_R + 0.68f, RECEIVER_DISH_RIM_Y + 0.12f, 0.24f, 0.34f,
-            sp.ceramic, TINT_ORANGE, WORLD_LIGHT, 2.0f);
-
-        // 2) 12 Sculpted Radial White-Orange-Titanium Parabolic Reflector Petal Arrays (r = 5.4 .. 19.0)
-        float halfStep = (float) (Math.PI / RECEIVER_PETAL_COUNT);
-        float petalHalfAng = halfStep * 0.88f; // crisp radial expansion seams between the 12 dish petals
-        for (int k = 0; k < RECEIVER_PETAL_COUNT; k++) {
-            float centerAng = k * (Mth.TWO_PI / RECEIVER_PETAL_COUNT);
-            float a0 = centerAng - petalHalfAng;
-            float a1 = centerAng + petalHalfAng;
-            float ca0 = Mth.cos(a0), sa0 = Mth.sin(a0);
-            float ca1 = Mth.cos(a1), sa1 = Mth.sin(a1);
-            float cm = Mth.cos(centerAng), sm = Mth.sin(centerAng);
-
-            // Parabolic reflective collector facets across 3 concentric tiers (solar + panelDyson top, ceramic underside)
-            for (int ti = 0; ti < RECEIVER_TIER_R.length - 1; ti++) {
-                float r0 = RECEIVER_TIER_R[ti], y0 = RECEIVER_TIER_Y[ti];
-                float r1 = RECEIVER_TIER_R[ti + 1], y1 = RECEIVER_TIER_Y[ti + 1];
-                float dr = r1 - r0, dy = y1 - y0;
-                float slen = Mth.sqrt(dr * dr + dy * dy);
-                // Inward-upward normal of concave parabolic surface
-                float nx = -cm * (dy / slen), ny = dr / slen, nz = -sm * (dy / slen);
-                float midW = ((r0 + r1) * 0.5f) * (a1 - a0);
-
-                TextureAtlasSprite topSp = ti == 0 ? sp.panelDyson : sp.solar;
-                int topRgb = ti == 0 ? TINT_TITAN : TINT_WHITE;
-                emitDishPetalQuad(v, pose.last(),
-                    ca0 * r0, y0, sa0 * r0,  ca1 * r0, y0, sa1 * r0,
-                    ca1 * r1, y1, sa1 * r1,  ca0 * r1, y1, sa0 * r1,
-                    nx, ny, nz, midW, slen, topSp, topRgb, WORLD_LIGHT, 2.2f);
-
-                // Sculpted ceramic-white underside backing armor shell (offset 0.48 blocks outward along -normal)
-                float ox = -nx * 0.48f, oy = -ny * 0.48f, oz = -nz * 0.48f;
-                emitDishPetalQuad(v, pose.last(),
-                    ca1 * r0 + ox, y0 + oy, sa1 * r0 + oz,  ca0 * r0 + ox, y0 + oy, sa0 * r0 + oz,
-                    ca0 * r1 + ox, y1 + oy, sa0 * r1 + oz,  ca1 * r1 + ox, y1 + oy, sa1 * r1 + oz,
-                    -nx, -ny, -nz, midW, slen, sp.cap, TINT_WHITE, WORLD_LIGHT, tile);
-            }
-
-            // Sweeping underside radial ceramic-titanium structural rib spine supporting each petal
-            pose.pushPose();
-            try {
-                pose.mulPose(Axis.YP.rotationDegrees(-k * 30f));
-                for (int ti = 0; ti < RECEIVER_TIER_R.length - 1; ti++) {
-                    texBeam(v, pose,
-                        RECEIVER_TIER_R[ti],     RECEIVER_TIER_Y[ti] - 0.62f, 0f,
-                        RECEIVER_TIER_R[ti + 1], RECEIVER_TIER_Y[ti + 1] - 0.62f, 0f,
-                        0.48f, 0.52f, ti == 1 ? sp.rib : sp.cap, ti == 1 ? TINT_TITAN : TINT_WHITE, WORLD_LIGHT, tile);
-                }
-                // Outer collector rim sensor pod & safety-orange rib tip cap
-                texBox(v, pose, RECEIVER_DISH_R + 0.25f, RECEIVER_DISH_RIM_Y + 0.25f, 0f,
-                    0.78f, 0.72f, 0.86f, sp.tread, TINT_WHITE, WORLD_LIGHT, 1.8f);
-                texBox(v, pose, RECEIVER_DISH_R + 0.45f, RECEIVER_DISH_RIM_Y + 0.88f, 0f,
-                    0.56f, 0.26f, 0.62f, sp.ceramic, TINT_ORANGE, WORLD_LIGHT, 1.6f);
-                if (lod != DISTANT) {
-                    texBox(v, pose, RECEIVER_DISH_R - 0.58f, RECEIVER_DISH_RIM_Y + 0.35f, 0f,
-                        0.12f, 0.36f, 0.48f, sp.guide, TINT_WHITE, emit, 1.4f);
-                }
-            } finally {
-                pose.popPose();
-            }
-        }
-
-        // 3) Four Grounded Outer Anchor Piers (r = 14.5, y = -1 .. 13.4) + Safety-Orange Hydraulic Elevation Trusses
-        for (int p = 0; p < RECEIVER_PIER_COUNT; p++) {
-            pose.pushPose();
-            try {
-                // 45, 135, 225, 315 deg — keeps the front (+Z) controller plaza completely open
-                pose.mulPose(Axis.YP.rotationDegrees(-(p * 90f + 45f)));
-                // Broad grounded anchor foot extending to y = -1.0
-                texBox(v, pose, 14.5f, 0.25f, 0f, 2.05f, 1.25f, 2.05f, sp.tread, TINT_WHITE, WORLD_LIGHT, 2.0f);
-                texFrustumY(v, pose, 14.5f, 2.55f, 0f, 1.85f, 1.85f, 1.38f, 1.38f, 1.05f, sp.cap, TINT_WHITE, WORLD_LIGHT, 2.0f);
-                // Main ceramic-titanium elevation pier column
-                texBox(v, pose, 14.5f, 8.15f, 0f, 1.18f, 4.55f, 1.25f, sp.cap, TINT_WHITE, WORLD_LIGHT, tile);
-                texBox(v, pose, 14.5f, 12.65f, 0f, 1.38f, 0.55f, 1.42f, sp.tread, TINT_WHITE, WORLD_LIGHT, 2.0f);
-                texBox(v, pose, 14.5f, 5.25f, 0f, 1.34f, 0.36f, 1.38f, sp.ceramic, TINT_ORANGE, WORLD_LIGHT, 1.8f);
-                if (lod != DISTANT) {
-                    texBox(v, pose, 15.72f, 8.25f, 0f, 0.10f, 2.45f, 0.85f, sp.louver, TINT_WHITE, WORLD_LIGHT, 1.6f);
-                }
-                // Safety-Orange hydraulic elevation trusses supporting both the outer dish rim and mid dish bowl
-                for (int s = -1; s <= 1; s += 2) {
-                    texStrut(v, pose, 14.5f, 8.8f, s * 0.85f, 18.7f, 18.6f, s * 0.65f, 0.38f, sp.ceramic, TINT_ORANGE, WORLD_LIGHT, 2.0f);
-                    texStrut(v, pose, 14.2f, 4.6f, s * 0.85f, 10.2f,  8.8f, s * 0.65f, 0.36f, sp.rib, TINT_TITAN, WORLD_LIGHT, 2.0f);
-                }
-            } finally {
-                pose.popPose();
-            }
-        }
-    }
-
-    private static void renderReceiverTripodAndFocalHub(PoseStack pose, VertexConsumer v, Sprites sp,
-                                                        CoreDetail lod, int emit, float tile) {
-        Circle hubC = lod == NEAR ? C24 : C16;
-
-        // 1) Three Colossal Sweeping Tripod Optical Receiver Pylons converging at y = 38.0
-        for (int p = 0; p < RECEIVER_PYLON_COUNT; p++) {
-            pose.pushPose();
-            try {
-                // Angles 270 (-Z back), 30, 150 -> 120-deg tripod with front +Z completely unobstructed
-                pose.mulPose(Axis.YP.rotationDegrees(-RECEIVER_PYLON_ANGLES[p]));
-
-                // Heavy dish-perimeter pylon root turret seated on the r=14.5 structural ring
-                texBox(v, pose, 14.6f, 13.8f, 0f, 1.45f, 1.25f, 1.35f, sp.tread, TINT_WHITE, WORLD_LIGHT, 2.0f);
-                texBox(v, pose, 14.8f, 15.1f, 0f, 1.25f, 0.42f, 1.22f, sp.ceramic, TINT_ORANGE, WORLD_LIGHT, 1.8f);
-
-                for (int i = 0; i < RECEIVER_PYLON_R.length - 1; i++) {
-                    float r0 = RECEIVER_PYLON_R[i], y0 = RECEIVER_PYLON_Y[i];
-                    float r1 = RECEIVER_PYLON_R[i + 1], y1 = RECEIVER_PYLON_Y[i + 1];
-                    float w = 0.84f - i * 0.11f;
-                    // Primary sweeping ceramic-white armored pylon girder
-                    texBeam(v, pose, r0, y0, 0f, r1, y1, 0f, w, w * 1.08f, sp.cap, TINT_WHITE, WORLD_LIGHT, tile);
-                    if (lod != DISTANT) {
-                        // Inner dark-titanium structural chord truss bracing the sweeping arch
-                        texStrut(v, pose, r0 - 0.85f, y0 - 0.35f, 0f, r1 - 0.72f, y1 - 0.35f, 0f,
-                            0.32f, sp.rib, TINT_TITAN, WORLD_LIGHT, tile);
-                    }
-                }
-                // Safety-orange elbow clamp collars at the outer knee (y=21.6) and upper shoulder (y=30.4)
-                texBox(v, pose, 15.8f, 21.6f, 0f, 1.05f, 1.05f, 1.12f, sp.ceramic, TINT_ORANGE, WORLD_LIGHT, 1.8f);
-                texBox(v, pose, 11.8f, 30.4f, 0f, 0.88f, 0.88f, 0.96f, sp.ceramic, TINT_ORANGE, WORLD_LIGHT, 1.8f);
-            } finally {
-                pose.popPose();
-            }
-        }
-
-        // 2) Suspended Armored Graviton Focal Collector Chamber (y = 33.8 .. 40.8, centered at y = 38.0)
-        // Downward optical concentrator nozzle aimed cleanly at the physical y=6.5 receiver optics hub
-        texFrustumY(v, pose, 0f, 34.8f, 0f, 1.15f, 1.15f, 2.35f, 2.35f, 1.05f, sp.tread, TINT_WHITE, WORLD_LIGHT, 1.8f);
-        // Lower & upper ceramic-titanium armored collector collars
-        texRing(v, pose, hubC, 3.15f, 36.25f, 0.78f, 0.56f, sp.tread, TINT_WHITE, WORLD_LIGHT, 2.0f);
-        texRing(v, pose, hubC, 3.35f, 39.75f, 0.85f, 0.62f, sp.cap, TINT_WHITE, WORLD_LIGHT, 2.0f);
-        // Central Safety-Orange tripod suspension yoke ring at y = 38.0
-        texRing(v, pose, hubC, 3.75f, RECEIVER_FOCAL_Y, 0.52f, 0.44f, sp.ceramic, TINT_ORANGE, WORLD_LIGHT, 1.8f);
-        // Panoramic glowing graviton lens drum inside the chamber (y = 36.7 .. 39.3)
-        texRing(v, pose, hubC, 2.45f, RECEIVER_FOCAL_Y, 0.36f, 1.25f, sp.glass, TINT_GLASS, emit, 1.8f);
-
-        // 3) Crowning Slender Optical Antenna Spire (y = 40.4 .. 46.0)
-        texFrustumY(v, pose, 0f, 41.4f, 0f, 2.25f, 2.25f, 0.82f, 0.82f, 1.05f, sp.cap, TINT_WHITE, WORLD_LIGHT, 1.8f);
-        texFrustumY(v, pose, 0f, 44.1f, 0f, 0.62f, 0.62f, 0.18f, 0.18f, 1.75f, sp.rib, TINT_TITAN, WORLD_LIGHT, 1.6f);
-        texRing(v, pose, hubC, 2.25f, 42.4f, 0.24f, 0.18f, sp.ceramic, TINT_ORANGE, WORLD_LIGHT, 1.6f);
-        texRing(v, pose, hubC, 1.45f, 44.2f, 0.18f, 0.16f, sp.cap, TINT_WHITE, WORLD_LIGHT, 1.6f);
-        texBox(v, pose, 0f, RECEIVER_TOP_Y - 0.18f, 0f, 0.28f, 0.28f, 0.28f, sp.guide, TINT_WHITE, emit, 1.0f);
-    }
-
-    private static void renderReceiverActiveBeam(PoseStack pose, VertexConsumer vc, CoreDetail lod, float time) {
-        Circle bc = lod == NEAR ? C24 : (lod == MEDIUM ? C16 : C12);
-        float pulse = 0.86f + 0.14f * Mth.sin(time * (Mth.TWO_PI / 48f));
-        Matrix4f m = pose.last().pose();
-
-        // 1) Towering Continuous Golden-Cyan Dyson Swarm Energy Reception Beam (y = 180 -> y = 38)
-        strip(vc, m, bc, 0.56f, 0.44f, RECEIVER_FOCAL_Y, RECEIVER_BEAM_TOP_Y, SOLAR_WHITE, (int) (240 * pulse), GOLD, 185);
-        strip(vc, m, bc, 1.18f, 0.96f, RECEIVER_FOCAL_Y, RECEIVER_BEAM_TOP_Y, GOLD, (int) (145 * pulse), AMBER, 95);
-        strip(vc, m, bc, 1.92f, 1.62f, RECEIVER_FOCAL_Y, RECEIVER_BEAM_TOP_Y, CYAN, (int) (78 * pulse), DEEP_BLUE, 28);
-
-        // 6 Pulsing Downward Energy Compression Rings streaming smoothly from y = 175 into the y = 38 focal chamber
-        float flow = ((time % 120f) + 120f) % 120f / 120f;
-        int ringCount = lod == DISTANT ? 3 : 6;
-        for (int i = 0; i < ringCount; i++) {
-            float u = (flow + i / (float) ringCount) % 1.0f;
-            float ry = RECEIVER_BEAM_TOP_Y - 5.0f - u * (RECEIVER_BEAM_TOP_Y - 5.0f - RECEIVER_FOCAL_Y);
-            float rad = 2.65f - u * 0.55f;
-            int a = (int) (215 * Mth.sin(u * Mth.PI));
-            strip(vc, m, bc, rad - 0.52f, rad + 0.52f, ry, ry, SOLAR_WHITE, a, CYAN, a / 3);
-            strip(vc, m, bc, rad, rad, ry - 0.42f, ry + 0.42f, GOLD, a, CYAN, 0);
-        }
-
-        // 2) Blazing Graviton Focal Core inside y = 38 chamber
-        pose.pushPose();
-        try {
-            pose.translate(0f, RECEIVER_FOCAL_Y, 0f);
-            pose.mulPose(Axis.YP.rotationDegrees((time * 2.2f) % 360f));
-            Matrix4f fm = pose.last().pose();
-            flatBox(vc, fm, 0f, 0f, 0f, 1.05f, 1.05f, 1.05f, SOLAR_WHITE, (int) (245 * pulse));
-            flatBox(vc, fm, 0f, 0f, 0f, 1.65f, 0.45f, 1.65f, GOLD, (int) (185 * pulse));
-            if (lod != DISTANT) {
-                pose.mulPose(Axis.XP.rotationDegrees(26f));
-                strip(vc, pose.last().pose(), bc, 2.75f, 3.35f, 0f, 0f, CYAN, (int) (175 * pulse), ICE_WHITE, 60);
-            }
-        } finally {
-            pose.popPose();
-        }
-
-        // 3) 12 Luminous Collector Rays refracting from the parabolic dish petals into the y = 38 focal hub
-        if (lod != DISTANT) {
-            int rayStep = lod == NEAR ? 1 : 2;
-            for (int k = 0; k < RECEIVER_PETAL_COUNT; k += rayStep) {
-                float ang = k * (Mth.TWO_PI / RECEIVER_PETAL_COUNT);
-                float ca = Mth.cos(ang), sa = Mth.sin(ang);
-                float px = ca * 14.5f, pz = sa * 14.5f;
-                float py = RECEIVER_TIER_Y[2] + 0.45f;
-                float shimmer = 0.65f + 0.35f * Mth.sin(time * (Mth.TWO_PI / 45f) + k * 0.85f);
-                // Crossed additive laser rays connecting petal collector face to the focal chamber
-                ribbonGrad(vc, m, px, py, pz, ca * 1.4f, RECEIVER_FOCAL_Y - 1.2f, sa * 1.4f,
-                    -sa * 0.24f, 0f, ca * 0.24f, GOLD, (int) (125 * shimmer), SOLAR_WHITE, (int) (205 * shimmer));
-                ribbonGrad(vc, m, px, py, pz, ca * 1.4f, RECEIVER_FOCAL_Y - 1.2f, sa * 1.4f,
-                    0f, 0.22f, 0f, CYAN, (int) (95 * shimmer), ICE_WHITE, (int) (175 * shimmer));
-            }
-            // Subtle shimmering golden-cyan collector halo hugging the 38-block parabolic dish rim
-            strip(vc, m, bc, RECEIVER_DISH_R - 0.8f, RECEIVER_DISH_R + 0.2f,
-                RECEIVER_DISH_RIM_Y + 0.35f, RECEIVER_DISH_RIM_Y + 0.35f, GOLD, (int) (115 * pulse), CYAN, 0);
-        }
-
-        // 4) Concentrated Vertical Plasma Power Conduit plunging straight down from y = 34.5 into the y = 6.5 receiver hub
-        strip(vc, m, bc, 0.42f, 0.52f, 6.4f, 34.6f, SOLAR_WHITE, (int) (238 * pulse), ICE_WHITE, (int) (220 * pulse));
-        strip(vc, m, bc, 0.92f, 1.05f, 6.4f, 34.6f, CYAN, (int) (142 * pulse), GOLD, (int) (132 * pulse));
-        if (lod != DISTANT) {
-            float downPhase = ((time % 40f) + 40f) % 40f / 40f;
-            for (int i = 0; i < 3; i++) {
-                float u = (downPhase + i / 3.0f) % 1.0f;
-                float cy = 34.2f - u * 27.2f;
-                int a = (int) (210 * Mth.sin(u * Mth.PI));
-                strip(vc, m, bc, 0.85f, 1.65f, cy, cy, ICE_WHITE, a, CYAN, 0);
-            }
-        }
-    }
-
-    /** Emits a world-tiled quadrilateral facet for a sculpted parabolic collector petal. */
-    private static void emitDishPetalQuad(VertexConsumer v, PoseStack.Pose pose,
-                                          float ax, float ay, float az,
-                                          float bx, float by, float bz,
-                                          float cx, float cy, float cz,
-                                          float dx, float dy, float dz,
-                                          float nx, float ny, float nz,
-                                          float uLen, float vLen,
-                                          TextureAtlasSprite sp, int rgb, int light, float tile) {
-        int r = (rgb >> 16) & 0xFF, g = (rgb >> 8) & 0xFF, b = rgb & 0xFF;
-        int nu = Math.max(1, Math.min(8, (int) Math.ceil(uLen / tile)));
-        int nv = Math.max(1, Math.min(8, (int) Math.ceil(vLen / tile)));
-        float u0 = sp.getU0(), u1 = sp.getU1(), v0 = sp.getV0(), v1 = sp.getV1();
-
-        for (int iu = 0; iu < nu; iu++) {
-            float su0 = (float) iu / nu, su1 = (float) (iu + 1) / nu;
-            for (int iv = 0; iv < nv; iv++) {
-                float sv0 = (float) iv / nv, sv1 = (float) (iv + 1) / nv;
-
-                float p00x = bilerp(ax, bx, dx, cx, su0, sv0);
-                float p00y = bilerp(ay, by, dy, cy, su0, sv0);
-                float p00z = bilerp(az, bz, dz, cz, su0, sv0);
-
-                float p10x = bilerp(ax, bx, dx, cx, su1, sv0);
-                float p10y = bilerp(ay, by, dy, cy, su1, sv0);
-                float p10z = bilerp(az, bz, dz, cz, su1, sv0);
-
-                float p11x = bilerp(ax, bx, dx, cx, su1, sv1);
-                float p11y = bilerp(ay, by, dy, cy, su1, sv1);
-                float p11z = bilerp(az, bz, dz, cz, su1, sv1);
-
-                float p01x = bilerp(ax, bx, dx, cx, su0, sv1);
-                float p01y = bilerp(ay, by, dy, cy, su0, sv1);
-                float p01z = bilerp(az, bz, dz, cz, su0, sv1);
-
-                emit(v, pose, p00x, p00y, p00z, r, g, b, u0, v1, light, nx, ny, nz);
-                emit(v, pose, p10x, p10y, p10z, r, g, b, u1, v1, light, nx, ny, nz);
-                emit(v, pose, p11x, p11y, p11z, r, g, b, u1, v0, light, nx, ny, nz);
-                emit(v, pose, p01x, p01y, p01z, r, g, b, u0, v0, light, nx, ny, nz);
-            }
-        }
-    }
-
-    private static float bilerp(float p00, float p10, float p01, float p11, float u, float v) {
-        float a = p00 + (p10 - p00) * u;
-        float b = p01 + (p11 - p01) * u;
-        return a + (b - a) * v;
+    /** Recoil starts with the launch pulse, then the fork returns home before the next charge. */
+    static float feederStroke(float time) {
+        float u = (time % EJECTOR_CYCLE) / EJECTOR_CYCLE;
+        if (u<=.56f || u>=.96f) return 0;
+        float f = u<.62f ? (u-.56f)/.06f : (.96f-u)/.34f;
+        return .82f*f*f*(3-2*f);
     }
 
     // =========================================================================
@@ -662,7 +161,7 @@ final class DysonArchitecture {
     // =========================================================================
 
     static void renderSilo(PoseStack pose, MultiBufferSource buffers, CoreDetail lod, float time, boolean active) {
-        var sp = new Sprites();
+        var sp = sprites();
         VertexConsumer solid = solidBuffer(buffers);
         float tile = lod == NEAR ? 2.2f : (lod == MEDIUM ? 3.2f : 4.8f);
         int emit = active ? FULL_BRIGHT : WORLD_LIGHT;

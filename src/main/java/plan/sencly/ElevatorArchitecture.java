@@ -32,7 +32,7 @@ final class ElevatorArchitecture {
     private static final float[] SERVICE_DECKS = {52f, 102f, 134f};
 
     static void renderSuperstructure(PoseStack pose, MultiBufferSource buffers, CoreDetail lod, float t, boolean active) {
-        var sp = new Sprites();
+        var sp = sprites();
         // World sky-light 15 tracks real Day / Sunset / Midnight ambient shading, while block-light 6
         // matches the ground terminal's guidance_beacon-lit ceramic armor luminance to the pixel!
         int worldLight = LightTexture.pack(6, 15);

@@ -657,6 +657,76 @@ final class FactorySurfaces {
         badge("vertical_silo",  "....+....","...+++...","..+++++..","....+....","#...+...#","#...+...#","#.......#","##.....##",".#######.");
     }
 
+    /** Large panels read as one surface from the ground. Detail lives at the access edges. */
+    void powerPlant()throws IOException{
+        // Recessed heat shield with a stepped serial stripe and two captive latches.
+        stock(ALLOY);
+        plate(1,1,62,62,4,CERAMIC);
+        plate(3,3,58,58,3,PEARL);
+        for(int y=4;y<60;y++){
+            int x=45+Math.clamp((16-Math.abs(32-y))/2,0,6);
+            bar(x-2,y,1,1,SATIN);
+            bar(x,y,7,1,y<57?TANGERINE:ORANGE);
+        }
+        for(int x:new int[]{8,31}){
+            bar(x,8,5,3,RAIL);bar(x+1,9,3,2,SATIN);
+            bar(x,53,5,3,RAIL);bar(x+1,54,3,2,SATIN);
+        }
+        bar(10,41,23,7,COOL);
+        for(int i=0;i<5;i++)bar(12+i*4,42,2,5,ALLOY);
+        bar(9,20,11,2,SATIN);bar(9,23,6,1,SATIN);
+        save("thermal_tile");
+
+        // Deep longitudinal fins, with two insulated coolant lines in a recessed manifold.
+        stock(GRAPHITE);
+        for(int x=3;x<62;x+=7){
+            bar(x,0,5,64,RAIL);bar(x,0,2,64,ALLOY);bar(x,0,1,64,SATIN);
+            bar(x+4,0,1,64,TI);
+        }
+        for(int x:new int[]{14,42}){
+            bar(x,0,9,64,GRAPHITE);bar(x+2,0,5,64,NAVY);bar(x+2,0,2,64,TEAL);
+            bar(x+3,0,1,64,SEA);
+            for(int y:new int[]{5,53})plate(x-1,y,11,6,1,STEEL);
+        }
+        save("cryofin");
+
+        // Faceted dielectric mirror. Broad stepped reflections keep the dish legible at a distance.
+        stock(TI);
+        for(int j=0;j<2;j++)for(int i=0;i<2;i++){
+            int x0=i*32,y0=j*32;
+            for(int y=1;y<31;y++)for(int x=1;x<31;x++){
+                int v=x+y+i*6-j*9;
+                int col=v<12?0x91cbd9:v<17?0x80bdce:v<32?0x62a2b9:v<38?0x5491ab:
+                        v<41?0x80b2c3:v<55?0x3a708b:0x335775;
+                if(x==1||y==1)col=mix(col,ICE,.6);
+                if(x==30||y==30)col=mix(col,TI,.5);
+                pixel(x0+x,y0+y,col);
+            }
+        }
+        for(int x:new int[]{0,31,62})for(int y:new int[]{0,31,62})bar(x,y,2,2,SATIN);
+        save("prism_mirror");
+
+        // Split trunnion housing, inset steel axle and a single orange locking dog.
+        stock(TI);
+        plate(1,1,62,62,7,RAIL);
+        plate(3,3,58,58,6,ALLOY);
+        plate(5,5,54,54,5,TI);
+        for(int x:new int[]{9,54})for(int y:new int[]{9,54})bolt(x,y);
+        round(32,31,24,GRAPHITE);round(32,31,22,RAIL);
+        round(32,30,20,STEEL);round(32,32,19,ALLOY);
+        round(32,32,16,TI);
+        plate(20,20,25,25,6,SATIN);plate(22,22,21,21,5,COOL);
+        bar(26,30,13,5,ALLOY);bar(26,30,13,3,TI);
+        for(int x:new int[]{6,46}){
+            plate(x,23,12,19,3,SLATE);
+            bar(x+2,27,8,2,STEEL);bar(x+2,35,8,2,STEEL);
+        }
+        plate(21,47,23,10,2,ORANGE);
+        bar(25,50,14,2,BRONZE);
+        bar(26,9,12,3,TEAL);bar(27,9,10,2,SEA);
+        save("pivot");
+    }
+
     void industrial()throws IOException{
         String[] names={"charcoal","alloy","titan","ceramic","enamel","graphite","porcelain",
             "glass","ocean","marine","arc","reactor","arc_light","copper","bronze","satin"};
@@ -744,7 +814,7 @@ final class FactorySurfaces {
         stock(RAIL);
         for(int x:new int[]{6,39}){plate(x,0,19,64,0,TI);plate(x+3,0,13,64,0,ALLOY);bar(x+4,0,2,64,SATIN);}
         bar(30,0,4,64,TEAL);bar(30,5,4,20,SEA);save("guide");
-        badges();photosphere();
+        badges();photosphere();powerPlant();
     }
 
     public static void main(String[] args)throws IOException {

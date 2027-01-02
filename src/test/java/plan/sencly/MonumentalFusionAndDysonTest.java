@@ -22,9 +22,11 @@ public final class MonumentalFusionAndDysonTest {
         checkFusionDimensions();
         checkDysonDimensionsAndCycles();
         checkReceiverParabolicDish();
+        checkMirrorFacets();
+        checkRailClearanceAndRecoil();
         checkSiloRocketKinematics();
         checkEntityCullingWhitelist();
-        System.out.println("PASS: MonumentalFusionAndDysonTest (Tokamak 42x38, Ejector 48, Receiver 46x38, Silo 56, entityculling)");
+        System.out.println("PASS: MonumentalFusionAndDysonTest (Tokamak 42x43, Ejector 48, Receiver 46x38, Silo 56, entityculling)");
     }
 
     private static void checkFusionDimensions() {
@@ -34,10 +36,55 @@ public final class MonumentalFusionAndDysonTest {
             "Fusion elevated plasma torus radius must be >= 11 blocks, got " + FusionArchitecture.FUSION_TORUS_R);
         check(FusionArchitecture.FUSION_OUTER_R >= 18.0f,
             "Fusion D-coil outer radius must span >= 36 blocks wide, got r=" + FusionArchitecture.FUSION_OUTER_R);
+        float half=FusionArchitecture.PLASMA_BORE+.2f;
+        check(FusionArchitecture.FUSION_TORUS_Y-half>FusionArchitecture.PORT_FLOOR
+                        && FusionArchitecture.FUSION_TORUS_Y+half<FusionArchitecture.PORT_CEILING,
+                "Plasma sheaths must be visible through the vessel ports");
+        check(FusionArchitecture.FUSION_TORUS_R+half < FusionArchitecture.FUSION_OUTER_R-1.5f,
+                "Plasma hits magnetic yoke");
         check(FusionArchitecture.FUSION_COIL_COUNT == 8, "Expected 8 toroidal field coil arches");
         check(FusionArchitecture.FUSION_PYLON_COUNT == 4, "Expected 4 grounded cryo-radiator pylons");
         check(7200 % FusionArchitecture.FUSION_CYCLE == 0,
             "Fusion cycle must divide 7200-tick animation clock, got " + FusionArchitecture.FUSION_CYCLE);
+    }
+
+    private static void checkMirrorFacets() {
+        int n = DysonArchitecture.receiverRings();
+        check(n>=5, "Dish must have enough radial subdivisions to follow the parabola");
+        check(DysonArchitecture.receiverRadius(0)==DysonArchitecture.RECEIVER_DISH_INNER_R,
+                "Reflector must seat on the inner collar");
+        check(DysonArchitecture.receiverRadius(n-1)==DysonArchitecture.RECEIVER_DISH_R,
+                "Reflector must meet the rim");
+        for (int i=1; i<n; i++) {
+            float r0=DysonArchitecture.receiverRadius(i-1), r1=DysonArchitecture.receiverRadius(i);
+            check(r1>r0,"Inverted dish row " + i);
+            float mid=(r0+r1)/2;
+            float chord=(DysonArchitecture.receiverDishY(r0)+DysonArchitecture.receiverDishY(r1))/2;
+            check(Math.abs(chord-DysonArchitecture.receiverDishY(mid))<.1f,"Coarse reflector row " + i);
+        }
+    }
+
+    private static void checkRailClearanceAndRecoil() {
+        check(DysonArchitecture.EJECTOR_CLEARANCE-.13f > 1.05f, "Sail clips the inner guide lights");
+        float prev=Float.POSITIVE_INFINITY;
+        for (int i=0; i<DysonArchitecture.EJECTOR_COLLAR_COUNT; i++) {
+            float width=DysonArchitecture.stageWidth(i);
+            check(width<prev && width>DysonArchitecture.EJECTOR_CLEARANCE+2,
+                    "Yokes should narrow without closing the launch channel at " + i);
+            check((i+1)*DysonArchitecture.EJECTOR_COLLAR_SPACING < DysonArchitecture.EJECTOR_LENGTH,
+                    "Inductor extends beyond the muzzle");
+            prev=width;
+        }
+        float peak=0, last=0;
+        for (int i=0; i<=1000; i++) {
+            float t=DysonArchitecture.EJECTOR_CYCLE*(i/1000f);
+            float stroke=DysonArchitecture.feederStroke(t);
+            check(stroke>=0 && stroke<.83f && Math.abs(stroke-last)<.025f, "Rough recoil at tick " + t);
+            if (i<560 || i>960) check(stroke==0, "Magazine moved while docked");
+            peak=Math.max(peak,stroke);
+            last=stroke;
+        }
+        check(peak>.81f && DysonArchitecture.feederStroke(7200)==0, "Feeder cycle failed to reset");
     }
 
     private static void checkDysonDimensionsAndCycles() {
